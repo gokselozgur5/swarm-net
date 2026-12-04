@@ -3,6 +3,7 @@
 pub mod auction;
 pub mod avoidance;
 pub mod cot;
+pub mod failover;
 pub mod formation;
 pub mod ghostmesh;
 pub mod jamming;
@@ -17,6 +18,9 @@ pub mod zenoh_bus;
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use cot::{CotEvent, CotPoint};
+pub use failover::{
+    FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
+};
 pub use formation::{generate_formation, FormationKind};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
