@@ -1,0 +1,47 @@
+"""Unit tests for ATAK/TAK Cursor-on-Target (CoT) XML serializer."""
+
+from datetime import datetime, timezone
+import unittest
+import xml.etree.ElementTree as ET
+
+from swarm_net.cot import (
+    CoTConfig,
+    drone_to_cot_xml,
+    local_to_wgs84,
+    swarm_to_cot_xml,
+    task_to_cot_xml,
+)
+from swarm_net.models import DroneState, Task, Vec3
+
+
+class CoTSerializerTests(unittest.TestCase):
+    def test_local_to_wgs84_origin_returns_config_origin(self) -> None:
+        cfg = CoTConfig(origin_lat=41.0, origin_lon=29.0, origin_hae=100.0)
+        lat, lon, hae = local_to_wgs84(Vec3(0.0, 0.0, 15.0), cfg)
+        self.assertAlmostEqual(lat, 41.0, places=6)
+        self.assertAlmostEqual(lon, 29.0, places=6)
+        self.assertAlmostEqual(hae, 115.0, places=2)
+
+    def test_drone_to_cot_xml_valid_structure(self) -> None:
+        now = datetime(2026, 12, 4, 5, 0, 0, tzinfo=timezone.utc)
+        drone = DroneState("d1", Vec3(10.0, 20.0, 30.0), battery=85.0, active_task_id="t1")
+        root = ET.fromstring(drone_to_cot_xml(drone, now=now))
+        self.assertEqual(root.attrib["uid"], "swarm-d1")
+        self.assertEqual(root.attrib["type"], "a-f-A-M-F-Q")
+        self.assertEqual(root.find("detail/contact").attrib["callsign"], "d1")
+        self.assertIn("battery=85.0%", root.find("detail/remarks").text)
+
+    def test_task_to_cot_xml_valid_structure(self) -> None:
+        now = datetime(2026, 12, 4, 5, 0, 0, tzinfo=timezone.utc)
+        task = Task("t1", Vec3(0.0, 0.0, 10.0), priority=3, assigned_to="d1")
+        root = ET.fromstring(task_to_cot_xml(task, now=now))
+        self.assertEqual(root.attrib["uid"], "task-t1")
+        self.assertEqual(root.attrib["type"], "b-m-p-s-p-i")
+        self.assertIn("assigned:d1", root.find("detail/remarks").text)
+
+    def test_swarm_to_cot_xml_combines_drones_and_tasks(self) -> None:
+        drones = [DroneState("d1", Vec3(0.0, 0.0, 10.0)), DroneState("d2", Vec3(5.0, 0.0, 10.0))]
+        tasks = [Task("t1", Vec3(10.0, 10.0, 10.0))]
+        events = swarm_to_cot_xml(drones, tasks=tasks)
+        self.assertEqual(len(events), 3)
+        self.assertTrue(all(ET.fromstring(ev).tag == "event" for ev in events))
