@@ -47,3 +47,26 @@ def _dm_to_deg(raw: str, hemi: str) -> float:
     minutes = float(raw[deg_digits:])
     val = deg + minutes / 60.0
     return -val if hemi in ("S", "W") else val
+
+
+def parse_gga(sentence: str) -> GgaFix:
+    """Parse and validate an NMEA GGA sentence into a GgaFix."""
+    line = sentence.strip()
+    if "*" in line:
+        payload, cs_hex = line.split("*", 1)
+        if int(cs_hex[:2], 16) != nmea_checksum(payload):
+            raise ValueError("NMEA checksum mismatch")
+    else:
+        payload = line
+    fields = payload.split(",")
+    if len(fields) < 10 or not fields[0].endswith("GGA"):
+        raise ValueError("Invalid GGA sentence")
+    return GgaFix(
+        utc_time=fields[1],
+        lat_deg=_dm_to_deg(fields[2], fields[3]),
+        lon_deg=_dm_to_deg(fields[4], fields[5]),
+        quality=FixQuality(int(fields[6])),
+        satellites=int(fields[7]),
+        hdop=float(fields[8]),
+        alt_m=float(fields[9]),
+    )
