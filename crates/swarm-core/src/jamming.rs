@@ -23,3 +23,20 @@ impl JamZone {
         self.center.sub(pos).norm_sq() <= self.radius * self.radius
     }
 }
+
+/// Deterministic pseudo-random roll in [0.0, 1.0) from packet metadata.
+pub fn deterministic_roll(src_id: u64, dst_id: u64, seq: u64, seed: u64) -> f64 {
+    let mut x = src_id.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x ^= dst_id.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x ^= seq.wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^= seed;
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^= x >> 31;
+    (x >> 11) as f64 / ((1u64 << 53) as f64)
+}
+
+/// Evaluate whether a packet is dropped by a single zone at `pos`.
+pub fn is_packet_dropped(zone: &JamZone, pos: Vec3, src_id: u64, dst_id: u64, seq: u64, seed: u64) -> bool {
+    zone.contains(pos) && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
+}
