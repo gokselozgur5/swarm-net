@@ -41,3 +41,41 @@ pub struct BoustroPath {
     pub lane_count: usize,
     pub total_length: f64,
 }
+
+fn rotate_point(p: Waypoint2D, origin: Waypoint2D, cos_a: f64, sin_a: f64) -> Waypoint2D {
+    Waypoint2D {
+        x: origin.x + p.x * cos_a - p.y * sin_a,
+        y: origin.y + p.x * sin_a + p.y * cos_a,
+    }
+}
+
+pub fn generate_boustrophedon_path(cfg: &BoustroConfig) -> Result<BoustroPath, BoustroError> {
+    if cfg.width <= 0.0 || cfg.height <= 0.0 {
+        return Err(BoustroError::InvalidDimensions);
+    }
+    if cfg.swath_width <= 0.0 {
+        return Err(BoustroError::InvalidSwath);
+    }
+    let lane_count = ((cfg.height / cfg.swath_width).ceil() as usize).max(1);
+    let (sin_a, cos_a) = cfg.angle_rad.sin_cos();
+    let mut waypoints = Vec::with_capacity(lane_count * 2);
+    for i in 0..lane_count {
+        let y = ((i as f64 + 0.5) * cfg.swath_width).min(cfg.height);
+        let (x0, x1) = if i % 2 == 0 {
+            (-cfg.overshoot, cfg.width + cfg.overshoot)
+        } else {
+            (cfg.width + cfg.overshoot, -cfg.overshoot)
+        };
+        waypoints.push(rotate_point(Waypoint2D { x: x0, y }, cfg.origin, cos_a, sin_a));
+        waypoints.push(rotate_point(Waypoint2D { x: x1, y }, cfg.origin, cos_a, sin_a));
+    }
+    let total_length = waypoints
+        .windows(2)
+        .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
+        .sum();
+    Ok(BoustroPath {
+        waypoints,
+        lane_count,
+        total_length,
+    })
+}
