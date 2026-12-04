@@ -87,3 +87,40 @@ impl SpectrumAllocator {
         Ok(signal_dbm - ch.noise_floor_dbm)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_channel() {
+        assert_eq!(SpectrumChannel::new(1, 0.0, 20.0, -95.0), Err(SpectrumError::InvalidChannel));
+        assert_eq!(SpectrumChannel::new(1, 2412.0, -5.0, -95.0), Err(SpectrumError::InvalidChannel));
+    }
+
+    #[test]
+    fn allocates_non_overlapping_and_rejects_overlap() {
+        let mut alloc = SpectrumAllocator::new();
+        let ch1 = SpectrumChannel::new(1, 2412.0, 20.0, -95.0).unwrap();
+        let ch2 = SpectrumChannel::new(2, 2417.0, 20.0, -95.0).unwrap();
+        let ch6 = SpectrumChannel::new(6, 2437.0, 20.0, -95.0).unwrap();
+        alloc.register_channel(ch1);
+        alloc.register_channel(ch2);
+        alloc.register_channel(ch6);
+
+        assert_eq!(alloc.allocate(10, 1), Ok(()));
+        assert_eq!(alloc.allocate(20, 2), Err(SpectrumError::ChannelBusy));
+        assert_eq!(alloc.allocate(20, 6), Ok(()));
+    }
+
+    #[test]
+    fn releases_and_computes_snr() {
+        let mut alloc = SpectrumAllocator::new();
+        let ch = SpectrumChannel::new(1, 5180.0, 20.0, -92.0).unwrap();
+        alloc.register_channel(ch);
+        alloc.allocate(1, 1).unwrap();
+        assert_eq!(alloc.release(1), Ok(1));
+        assert_eq!(alloc.release(1), Err(SpectrumError::NotAllocated));
+        assert_eq!(alloc.channel_snr_db(1, -62.0), Ok(30.0));
+    }
+}
