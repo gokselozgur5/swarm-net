@@ -141,3 +141,43 @@ impl PredictiveFailover {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(t: f64, bat: f64, rssi: f64, loss: f64) -> HealthSample {
+        HealthSample { timestamp_s: t, battery_pct: bat, rssi_dbm: rssi, packet_loss_pct: loss }
+    }
+
+    #[test]
+    fn nominal_when_stable() {
+        let mut p = PredictiveFailover::new(FailoverConfig::default());
+        p.push_sample(sample(0.0, 90.0, -60.0, 1.0));
+        p.push_sample(sample(10.0, 89.5, -61.0, 1.0));
+        let pred = p.evaluate();
+        assert_eq!(pred.risk, RiskLevel::Nominal);
+        assert!(!pred.should_failover);
+    }
+
+    #[test]
+    fn predicts_degrading_on_battery_drain_trend() {
+        let mut p = PredictiveFailover::new(FailoverConfig::default());
+        p.push_sample(sample(0.0, 40.0, -65.0, 2.0));
+        p.push_sample(sample(10.0, 30.0, -65.0, 2.0));
+        let pred = p.evaluate();
+        assert_eq!(pred.risk, RiskLevel::Degrading);
+        assert!(pred.should_failover);
+        assert!(pred.battery_slope_per_s < -0.9);
+    }
+
+    #[test]
+    fn critical_on_immediate_packet_loss_or_rssi() {
+        let mut p = PredictiveFailover::new(FailoverConfig::default());
+        p.push_sample(sample(0.0, 80.0, -70.0, 5.0));
+        p.push_sample(sample(5.0, 79.0, -88.0, 30.0));
+        let pred = p.evaluate();
+        assert_eq!(pred.risk, RiskLevel::Critical);
+        assert!(pred.should_failover);
+    }
+}
