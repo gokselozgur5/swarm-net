@@ -3,8 +3,10 @@
 import argparse
 from dataclasses import asdict
 import json
+import sys
 from typing import Dict, List, Optional
 
+from swarm_net.demo import run_demo
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
 from swarm_net.telemetry import compute_telemetry, export_cot_events
@@ -84,8 +86,11 @@ def run_cli(argv: Optional[List[str]] = None) -> str:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """CLI entrypoint printing formatted telemetry to stdout."""
-    print(run_cli(argv))
+    """CLI entrypoint printing formatted telemetry or running the demo."""
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "demo":
+        return run_demo()
+    print(run_cli(args))
     return 0
 
 
