@@ -1,0 +1,15 @@
+# swarm-net Engineering Roadmap
+
+This document defines the phased engineering milestones for transitioning `swarm-net` from pure-Python simulation to a decentralized, hardware-in-the-loop (HIL) and software-in-the-loop (SITL) autonomous drone swarm platform.
+
+## 1. Flight & Physics (PX4 SITL + Gazebo)
+
+- **Multi-Vehicle PX4 SITL:** Parameterized launch profiles supporting 3 to 50+ concurrent PX4 instances with isolated MAVLink/uXRCE-DDS ports and deterministic spawn coordinates.
+- **Gazebo Worlds & Launchers:** Custom Gazebo Harmonic/Garden worlds featuring obstacle fields, RF-attenuated zones, and GPS-denied corridors.
+- **Offboard Control Loop:** High-frequency trajectory setpoint and attitude/velocity offboard bridge translating `swarm-net` kinematics into PX4 `VehicleLocalPosition` and `TrajectorySetpoint` messages.
+
+## 2. Middleware & Transport (ROS 2 Jazzy + uXRCE-DDS + Zenoh)
+
+- **ROS 2 Jazzy Core:** Native Python/C++ ROS 2 nodes for decentralized auctioning, ORCA collision avoidance, and health heartbeats.
+- **Micro-XRCE-DDS (`uXRCE-DDS`):** Low-overhead PX4-to-ROS 2 topic bindings over serial/UDP for onboard companion computers.
+- **Zenoh (`rmw_zenoh_cpp`):** Peer-to-peer inter-vehicle discovery and WAN/mesh routing without a centralized DDS discovery broker.
