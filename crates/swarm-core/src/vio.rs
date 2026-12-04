@@ -99,3 +99,39 @@ impl VioEstimator {
         self.state.confidence = (self.state.confidence * (1.0 - gain) + gain).clamp(0.0, 1.0);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imu_prediction_integrates_linear_acceleration() {
+        let mut vio = VioEstimator::new(VioConfig::default());
+        vio.predict_imu(ImuSample {
+            accel_mps2: Vec3::new(2.0, 0.0, 9.80665),
+            gyro_rps: Vec3::new(0.0, 0.0, 0.0),
+            dt_s: 0.1,
+        });
+        let s = vio.state();
+        assert!((s.velocity_mps.x - 0.2).abs() < 1e-6);
+        assert!((s.position_m.x - 0.01).abs() < 1e-6);
+        assert!(s.velocity_mps.z.abs() < 1e-6);
+    }
+
+    #[test]
+    fn visual_update_fuses_velocity_and_rejects_low_features() {
+        let mut vio = VioEstimator::new(VioConfig::default());
+        vio.update_visual(
+            VisualFeature { delta_pos_m: Vec3::new(1.0, 0.0, 0.0), quality: 1.0, tracked_count: 3 },
+            0.1,
+        );
+        assert_eq!(vio.state().position_m.x, 0.0);
+
+        vio.update_visual(
+            VisualFeature { delta_pos_m: Vec3::new(1.0, 0.0, 0.0), quality: 1.0, tracked_count: 20 },
+            0.1,
+        );
+        assert!(vio.state().velocity_mps.x > 3.0);
+        assert!(vio.state().confidence > 0.3);
+    }
+}
