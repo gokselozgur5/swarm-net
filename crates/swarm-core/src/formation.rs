@@ -39,3 +39,31 @@ fn generate_vee(count: usize, spacing: f64) -> Vec<Vec3> {
     }
     out
 }
+
+fn generate_grid(count: usize, spacing: f64) -> Vec<Vec3> {
+    let cols = (count as f64).sqrt().ceil() as usize;
+    let rows = count.div_ceil(cols);
+    let half_c = (cols as f64 - 1.0) * 0.5;
+    let half_r = (rows as f64 - 1.0) * 0.5;
+    (0..count)
+        .map(|i| {
+            let r = (i / cols) as f64;
+            let c = (i % cols) as f64;
+            Vec3::new((c - half_c) * spacing, (r - half_r) * spacing, 0.0)
+        })
+        .collect()
+}
+
+fn generate_ring(count: usize, spacing: f64) -> Vec<Vec3> {
+    if count == 1 {
+        return vec![Vec3::new(0.0, 0.0, 0.0)];
+    }
+    let step = std::f64::consts::TAU / (count as f64);
+    let radius = spacing / (2.0 * (step * 0.5).sin());
+    (0..count)
+        .map(|i| {
+            let angle = (i as f64) * step;
+            Vec3::new(radius * angle.cos(), radius * angle.sin(), 0.0)
+        })
+        .collect()
+}
