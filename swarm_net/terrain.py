@@ -42,3 +42,39 @@ class ElevationGrid:
             + z01 * (1.0 - tx) * ty
             + z11 * tx * ty
         )
+
+
+@dataclass(frozen=True)
+class AGLController:
+    """Above Ground Level (AGL) clearance controller."""
+
+    grid: ElevationGrid
+    min_agl: float = 10.0
+    target_agl: float = 20.0
+    kp_z: float = 1.0
+    max_vz: float = 5.0
+
+    def __post_init__(self) -> None:
+        if self.min_agl < 0.0:
+            raise ValueError("min_agl must be non-negative")
+        if self.target_agl < self.min_agl:
+            raise ValueError("target_agl must be >= min_agl")
+        if self.kp_z <= 0.0 or self.max_vz <= 0.0:
+            raise ValueError("kp_z and max_vz must be positive")
+
+    def agl_at(self, x: float, y: float, z: float) -> float:
+        """Return current Above Ground Level clearance at (x, y, z)."""
+        return z - self.grid.elevation_at(x, y)
+
+    def is_safe(self, x: float, y: float, z: float) -> bool:
+        """Return True if altitude z maintains at least min_agl clearance."""
+        return self.agl_at(x, y, z) >= self.min_agl
+
+    def target_altitude(self, x: float, y: float) -> float:
+        """Return desired MSL altitude to maintain target_agl over terrain."""
+        return self.grid.elevation_at(x, y) + self.target_agl
+
+    def vertical_command(self, x: float, y: float, z: float) -> float:
+        """Return clamped vertical velocity command (m/s) toward target_agl."""
+        error = self.target_altitude(x, y) - z
+        return max(-self.max_vz, min(self.max_vz, self.kp_z * error))
