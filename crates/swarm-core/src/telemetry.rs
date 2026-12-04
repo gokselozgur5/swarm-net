@@ -92,4 +92,21 @@ mod tests {
         assert_eq!(snap.total_heartbeats, 2);
         assert_eq!(snap.total_failovers, 0);
     }
+
+    #[test]
+    fn failover_records_event_and_updates_rate() {
+        let mut recorder = TelemetryRecorder::new(3);
+        assert_eq!(recorder.failover_rate(), 0.0);
+
+        recorder.record_heartbeat(0);
+        recorder.record_heartbeat(1);
+        recorder.record_failover(7, FailoverReason::HeartbeatTimeout, 1200);
+
+        let snap = recorder.snapshot();
+        assert_eq!(snap.active_nodes, 2);
+        assert_eq!(snap.total_failovers, 1);
+        assert!((recorder.failover_rate() - 0.5).abs() < f64::EPSILON);
+        assert_eq!(recorder.failovers().len(), 1);
+        assert_eq!(recorder.failovers()[0].node_id, 7);
+    }
 }
