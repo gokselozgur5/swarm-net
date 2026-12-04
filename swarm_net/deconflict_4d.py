@@ -61,3 +61,38 @@ def interpolate_position(traj: Trajectory4D, t: float) -> tuple[float, float, fl
                 w0.z + alpha * (w1.z - w0.z),
             )
     return (wps[-1].x, wps[-1].y, wps[-1].z)
+
+
+def detect_conflicts(
+    trajectories: list[Trajectory4D],
+    min_sep: float = 5.0,
+    dt: float = 0.5,
+) -> list[Conflict4D]:
+    """Sample all trajectory pairs at dt steps and return 4D separation violations."""
+    if not trajectories:
+        return []
+    t_start = min(tr.waypoints[0].t for tr in trajectories if tr.waypoints)
+    t_end = max(tr.waypoints[-1].t for tr in trajectories if tr.waypoints)
+    conflicts: list[Conflict4D] = []
+    t = t_start
+    while t <= t_end + 1e-9:
+        for i in range(len(trajectories)):
+            p_a = interpolate_position(trajectories[i], t)
+            if p_a is None:
+                continue
+            for j in range(i + 1, len(trajectories)):
+                p_b = interpolate_position(trajectories[j], t)
+                if p_b is None:
+                    continue
+                dist = math.dist(p_a, p_b)
+                if dist < min_sep:
+                    conflicts.append(
+                        Conflict4D(
+                            agent_a=trajectories[i].agent_id,
+                            agent_b=trajectories[j].agent_id,
+                            t=round(t, 6),
+                            distance=dist,
+                        )
+                    )
+        t += dt
+    return conflicts
