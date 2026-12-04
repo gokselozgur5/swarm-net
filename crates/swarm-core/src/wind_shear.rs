@@ -114,3 +114,29 @@ pub fn estimate_gust(samples: &[WindSample]) -> GustEstimate {
         gust_factor: factor,
     }
 }
+
+/// Classify flight safety alert level from shear magnitude (1/s) and gust spread (m/s).
+pub fn classify_alert(shear_s: f64, gust_spread_mps: f64, config: &ShearConfig) -> WindShearAlert {
+    if shear_s >= config.critical_shear_s || gust_spread_mps >= config.critical_gust_mps {
+        WindShearAlert::Critical
+    } else if shear_s >= config.warning_shear_s || gust_spread_mps >= config.warning_gust_mps {
+        WindShearAlert::Warning
+    } else if shear_s >= config.advisory_shear_s || gust_spread_mps >= config.advisory_gust_mps {
+        WindShearAlert::Advisory
+    } else {
+        WindShearAlert::Nominal
+    }
+}
+
+/// Evaluate a slice of recent wind samples and return the highest shear alert level.
+pub fn evaluate_wind_shear(samples: &[WindSample], config: &ShearConfig) -> WindShearAlert {
+    let gust = estimate_gust(samples);
+    let mut max_shear = 0.0_f64;
+    for pair in samples.windows(2) {
+        let s = compute_total_shear(&pair[0], &pair[1], config);
+        if s > max_shear {
+            max_shear = s;
+        }
+    }
+    classify_alert(max_shear, gust.gust_spread_mps, config)
+}
