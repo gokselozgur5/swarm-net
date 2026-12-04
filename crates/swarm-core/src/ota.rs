@@ -44,3 +44,59 @@ pub enum OtaError {
     IncompleteImage,
     NodeNotFound,
 }
+
+/// Tracks chunked firmware download and verification for a manifest.
+#[derive(Debug, Clone)]
+pub struct OtaSession {
+    manifest: OtaManifest,
+    chunks: BTreeMap<usize, Vec<u8>>,
+    received_bytes: usize,
+}
+
+impl OtaSession {
+    pub fn new(manifest: OtaManifest) -> Result<Self, OtaError> {
+        if manifest.total_bytes == 0 || manifest.chunk_size == 0 {
+            return Err(OtaError::InvalidManifest);
+        }
+        Ok(Self {
+            manifest,
+            chunks: BTreeMap::new(),
+            received_bytes: 0,
+        })
+    }
+
+    pub fn expected_chunks(&self) -> usize {
+        self.manifest.total_bytes.div_ceil(self.manifest.chunk_size)
+    }
+
+    pub fn receive_chunk(&mut self, index: usize, data: Vec<u8>) -> Result<(), OtaError> {
+        if index >= self.expected_chunks() || data.is_empty() {
+            return Err(OtaError::ChunkOutOfRange);
+        }
+        if let Some(prev) = self.chunks.insert(index, data) {
+            self.received_bytes -= prev.len();
+        }
+        self.received_bytes += self.chunks[&index].len();
+        Ok(())
+    }
+
+    pub fn verify_image(&self) -> Result<(), OtaError> {
+        if self.received_bytes != self.manifest.total_bytes {
+            return Err(OtaError::IncompleteImage);
+        }
+        let mut hash: u32 = 0x811c_9dc5;
+        for chunk in self.chunks.values() {
+            for &b in chunk {
+                hash ^= b as u32;
+                hash = hash.wrapping_mul(0x0100_0193);
+            }
+        }
+        if hash != self.manifest.checksum {
+            return Err(OtaError::ChecksumMismatch {
+                expected: self.manifest.checksum,
+                actual: hash,
+            });
+        }
+        Ok(())
+    }
+}
