@@ -1,0 +1,47 @@
+"""Unit tests for Search-and-Rescue (SAR) grid coverage planners."""
+
+import pytest
+
+from swarm_net.models import Vec3
+from swarm_net.sar_grid import (
+    SARConfig,
+    path_length,
+    plan_expanding_square,
+    plan_lawnmower,
+)
+
+
+def test_lawnmower_boustrophedon_order() -> None:
+    cfg = SARConfig(origin=Vec3(0.0, 0.0, 10.0), width=100.0, height=50.0, spacing=25.0)
+    wps = plan_lawnmower(cfg)
+    assert len(wps) == 6
+    assert wps[0] == Vec3(0.0, 0.0, 10.0)
+    assert wps[1] == Vec3(100.0, 0.0, 10.0)
+    assert wps[2] == Vec3(100.0, 25.0, 10.0)
+    assert wps[3] == Vec3(0.0, 25.0, 10.0)
+    assert wps[4] == Vec3(0.0, 50.0, 10.0)
+    assert wps[5] == Vec3(100.0, 50.0, 10.0)
+    assert path_length(wps) == pytest.approx(350.0)
+
+
+def test_lawnmower_invalid_config() -> None:
+    with pytest.raises(ValueError):
+        SARConfig(origin=Vec3(0.0, 0.0, 0.0), width=0.0, height=10.0, spacing=5.0)
+
+
+def test_expanding_square_geometry() -> None:
+    wps = plan_expanding_square(center=Vec3(0.0, 0.0, 20.0), spacing=10.0, rings=2)
+    assert len(wps) == 5
+    assert wps[0] == Vec3(0.0, 0.0, 20.0)
+    assert wps[1] == Vec3(10.0, 0.0, 20.0)
+    assert wps[2] == Vec3(10.0, 10.0, 20.0)
+    assert wps[3] == Vec3(-10.0, 10.0, 20.0)
+    assert wps[4] == Vec3(-10.0, -10.0, 20.0)
+    assert path_length(wps) == pytest.approx(60.0)
+
+
+def test_expanding_square_validation() -> None:
+    with pytest.raises(ValueError):
+        plan_expanding_square(center=Vec3(0.0, 0.0, 0.0), spacing=-1.0, rings=1)
+    with pytest.raises(ValueError):
+        plan_expanding_square(center=Vec3(0.0, 0.0, 0.0), spacing=5.0, rings=0)
