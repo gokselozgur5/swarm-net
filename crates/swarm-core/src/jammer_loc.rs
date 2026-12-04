@@ -56,14 +56,18 @@ pub fn localize_jammer(
         return Err(JammerLocError::InsufficientObservations);
     }
     let mut sum_w = 0.0;
-    let mut acc = Vec3::zero();
+    let mut acc = Vec3::new(0.0, 0.0, 0.0);
     let mut min_dist = f64::INFINITY;
     for obs in observations {
         let d = estimate_distance_m(obs.rssi_dbm, tx_power_1m_dbm, path_loss_exp)?;
         let snr_factor = (obs.snr_db.max(0.0) + 1.0).min(30.0);
         let w = snr_factor / (d * d);
         sum_w += w;
-        acc = acc + obs.sensor_pos * w;
+        acc = Vec3::new(
+            acc.x + obs.sensor_pos.x * w,
+            acc.y + obs.sensor_pos.y * w,
+            acc.z + obs.sensor_pos.z * w,
+        );
         if d < min_dist {
             min_dist = d;
         }
@@ -71,7 +75,54 @@ pub fn localize_jammer(
     if sum_w <= 0.0 || !sum_w.is_finite() {
         return Err(JammerLocError::DegenerateGeometry);
     }
-    let position = acc * (1.0 / sum_w);
+    let inv = 1.0 / sum_w;
+    let position = Vec3::new(acc.x * inv, acc.y * inv, acc.z * inv);
     let confidence = (observations.len() as f64 / 6.0).clamp(0.1, 1.0);
     Ok(JammerEstimate { position, uncertainty_m: min_dist * 0.25, confidence })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_estimate_distance_nominal() {
+        let d = estimate_distance_m(-40.0, -40.0, 2.0).unwrap();
+        assert!((d - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_estimate_distance_invalid_params() {
+        assert_eq!(
+            estimate_distance_m(-50.0, -40.0, 0.0),
+            Err(JammerLocError::InvalidModelParams)
+        );
+    }
+
+    #[test]
+    fn test_localize_jammer_insufficient() {
+        let obs = [SensorObservation {
+            sensor_pos: Vec3::new(0.0, 0.0, 0.0),
+            rssi_dbm: -50.0,
+            snr_db: 10.0,
+        }];
+        assert_eq!(
+            localize_jammer(&obs, -40.0, 2.0),
+            Err(JammerLocError::InsufficientObservations)
+        );
+    }
+
+    #[test]
+    fn test_localize_jammer_centroid() {
+        let obs = [
+            SensorObservation { sensor_pos: Vec3::new(10.0, 0.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
+            SensorObservation { sensor_pos: Vec3::new(-10.0, 0.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
+            SensorObservation { sensor_pos: Vec3::new(0.0, 10.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
+            SensorObservation { sensor_pos: Vec3::new(0.0, -10.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
+        ];
+        let est = localize_jammer(&obs, -40.0, 2.0).unwrap();
+        assert!(est.position.x.abs() < 1e-6);
+        assert!(est.position.y.abs() < 1e-6);
+        assert!(est.confidence > 0.5);
+    }
 }
