@@ -45,3 +45,58 @@ pub struct BatteryModel {
     config: BatteryConfig,
     state: BatteryState,
 }
+
+impl BatteryModel {
+    pub fn new(config: BatteryConfig) -> Self {
+        let state = BatteryState {
+            remaining_mah: config.capacity_mah.max(0.0),
+            voltage: config.nominal_voltage,
+            current_amps: config.hover_draw_amps,
+        };
+        Self { config, state }
+    }
+
+    pub fn state(&self) -> BatteryState {
+        self.state
+    }
+
+    pub fn percentage(&self) -> f64 {
+        if self.config.capacity_mah <= 0.0 {
+            return 0.0;
+        }
+        ((self.state.remaining_mah / self.config.capacity_mah) * 100.0).clamp(0.0, 100.0)
+    }
+
+    pub fn status(&self) -> BatteryStatus {
+        let pct = self.percentage();
+        if pct <= 0.0 {
+            BatteryStatus::Depleted
+        } else if pct <= self.config.critical_pct {
+            BatteryStatus::Critical
+        } else if pct <= self.config.low_pct {
+            BatteryStatus::Low
+        } else {
+            BatteryStatus::Nominal
+        }
+    }
+
+    pub fn step(&mut self, dt_secs: f64, load_amps: f64) -> BatteryStatus {
+        let amps = load_amps.max(0.0);
+        let consumed_mah = amps * (dt_secs.max(0.0) / 3600.0) * 1000.0;
+        self.state.remaining_mah = (self.state.remaining_mah - consumed_mah).max(0.0);
+        self.state.current_amps = amps;
+        self.status()
+    }
+
+    pub fn remaining_flight_secs(&self) -> f64 {
+        let amps = self.state.current_amps.max(self.config.hover_draw_amps);
+        if amps <= 0.0 || self.state.remaining_mah <= 0.0 {
+            return 0.0;
+        }
+        (self.state.remaining_mah / 1000.0) / amps * 3600.0
+    }
+
+    pub fn needs_rtl(&self) -> bool {
+        matches!(self.status(), BatteryStatus::Critical | BatteryStatus::Depleted)
+    }
+}
