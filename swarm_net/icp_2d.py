@@ -59,3 +59,43 @@ def best_fit_transform(
         rot = vt_mat.T @ u_mat.T
     trans = tgt_mean - rot @ src_mean
     return rot, trans
+
+
+def icp_2d(
+    source: np.ndarray,
+    target: np.ndarray,
+    config: ICPConfig | None = None,
+) -> ICPResult:
+    """Align 2D source points to target points using ICP."""
+    cfg = config or ICPConfig()
+    if len(source) == 0 or len(target) == 0:
+        raise ValueError("Source and target point clouds must be non-empty")
+    current = np.array(source, dtype=float, copy=True)
+    total_rot = np.eye(2)
+    total_trans = np.zeros(2)
+    prev_rmse = float("inf")
+    converged = False
+    iters = 0
+    for iters in range(1, cfg.max_iterations + 1):
+        src_idx, tgt_idx, dists = find_nearest_neighbors(
+            current, target, cfg.max_correspondence_distance
+        )
+        if len(src_idx) == 0:
+            break
+        rot, trans = best_fit_transform(current[src_idx], target[tgt_idx])
+        current = (rot @ current.T).T + trans
+        total_rot = rot @ total_rot
+        total_trans = rot @ total_trans + trans
+        rmse = float(np.sqrt(np.mean(dists**2)))
+        if abs(prev_rmse - rmse) < cfg.tolerance:
+            converged = True
+            prev_rmse = rmse
+            break
+        prev_rmse = rmse
+    return ICPResult(
+        rotation=total_rot,
+        translation=total_trans,
+        iterations=iters,
+        converged=converged,
+        rmse=prev_rmse,
+    )
