@@ -5,6 +5,7 @@ pub mod cot;
 pub mod formation;
 pub mod jamming;
 pub mod orca;
+pub mod tak_sender;
 pub mod telemetry;
 pub mod vec3;
 
@@ -13,5 +14,6 @@ pub use cot::{CotEvent, CotPoint};
 pub use formation::{generate_formation, FormationKind};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use orca::{orca_step, AgentState};
+pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
 pub use vec3::Vec3;
