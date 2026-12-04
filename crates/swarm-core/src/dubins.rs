@@ -49,3 +49,75 @@ impl DubinsPath {
 fn mod2pi(theta: f64) -> f64 {
     theta.rem_euclid(TAU)
 }
+
+fn solve_word(word: DubinsWord, a: f64, b: f64, d: f64) -> Option<[f64; 3]> {
+    let (sa, ca, sb, cb) = (a.sin(), a.cos(), b.sin(), b.cos());
+    match word {
+        DubinsWord::LSL => {
+            let p2 = 2.0 + d * d - 2.0 * (a - b).cos() + 2.0 * d * (sa - sb);
+            if p2 < 0.0 { return None; }
+            let t = mod2pi((cb - ca).atan2(d + sa - sb) - a);
+            let p = p2.sqrt();
+            let q = mod2pi(b - (cb - ca).atan2(d + sa - sb));
+            Some([t, p, q])
+        }
+        DubinsWord::RSR => {
+            let p2 = 2.0 + d * d - 2.0 * (a - b).cos() + 2.0 * d * (sb - sa);
+            if p2 < 0.0 { return None; }
+            let t = mod2pi(a - (ca - cb).atan2(d - sa + sb));
+            let p = p2.sqrt();
+            let q = mod2pi(-b + (ca - cb).atan2(d - sa + sb));
+            Some([t, p, q])
+        }
+        DubinsWord::LSR => {
+            let p2 = -2.0 + d * d + 2.0 * (a - b).cos() + 2.0 * d * (sa + sb);
+            if p2 < 0.0 { return None; }
+            let p = p2.sqrt();
+            let th = (-ca - cb).atan2(d + sa + sb) - (-2.0_f64).atan2(p);
+            Some([mod2pi(th - a), p, mod2pi(th - b)])
+        }
+        DubinsWord::RSL => {
+            let p2 = d * d - 2.0 + 2.0 * (a - b).cos() - 2.0 * d * (sa + sb);
+            if p2 < 0.0 { return None; }
+            let p = p2.sqrt();
+            let th = (ca + cb).atan2(d - sa - sb) - 2.0_f64.atan2(p);
+            Some([mod2pi(a - th), p, mod2pi(b - th)])
+        }
+        DubinsWord::RLR => {
+            let tmp = (6.0 - d * d + 2.0 * (a - b).cos() + 2.0 * d * (sa - sb)) / 8.0;
+            if tmp.abs() > 1.0 { return None; }
+            let p = mod2pi(TAU - tmp.acos());
+            let t = mod2pi(a - (ca - cb).atan2(d - sa + sb) + p / 2.0);
+            Some([t, p, mod2pi(a - b - t + p)])
+        }
+        DubinsWord::LRL => {
+            let tmp = (6.0 - d * d + 2.0 * (a - b).cos() + 2.0 * d * (sb - sa)) / 8.0;
+            if tmp.abs() > 1.0 { return None; }
+            let p = mod2pi(TAU - tmp.acos());
+            let t = mod2pi(-a - (ca - cb).atan2(d + sa - sb) + p / 2.0);
+            Some([t, p, mod2pi(mod2pi(b) - a - t + mod2pi(p))])
+        }
+    }
+}
+
+pub fn plan_dubins_path(start: Pose2D, goal: Pose2D, radius: f64) -> Result<DubinsPath, DubinsError> {
+    if !radius.is_finite() || radius <= 0.0 {
+        return Err(DubinsError::InvalidRadius);
+    }
+    let dx = goal.x - start.x;
+    let dy = goal.y - start.y;
+    let d = (dx * dx + dy * dy).sqrt() / radius;
+    let theta = dy.atan2(dx);
+    let a = mod2pi(start.yaw - theta);
+    let b = mod2pi(goal.yaw - theta);
+    let words = [
+        DubinsWord::LSL, DubinsWord::RSR, DubinsWord::LSR,
+        DubinsWord::RSL, DubinsWord::RLR, DubinsWord::LRL,
+    ];
+    words
+        .into_iter()
+        .filter_map(|w| solve_word(w, a, b, d).map(|l| (w, [l[0] * radius, l[1] * radius, l[2] * radius])))
+        .min_by(|(_, l1), (_, l2)| l1.iter().sum::<f64>().total_cmp(&l2.iter().sum::<f64>()))
+        .map(|(word, lengths)| DubinsPath { start, word, lengths, radius })
+        .ok_or(DubinsError::NoPathFound)
+}
