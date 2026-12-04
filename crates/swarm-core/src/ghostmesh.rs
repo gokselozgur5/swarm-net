@@ -43,3 +43,47 @@ pub struct WireFrame {
     pub seq: u32,
     pub payload: Vec<u8>,
 }
+
+impl WireFrame {
+    const HEADER_LEN: usize = 16;
+
+    /// Encode the wire frame into a big-endian byte vector.
+    pub fn encode(&self) -> Vec<u8> {
+        let len = (self.payload.len() as u16).to_be_bytes();
+        let mut buf = Vec::with_capacity(Self::HEADER_LEN + self.payload.len());
+        buf.extend_from_slice(&MAGIC);
+        buf.push(PROTOCOL_VERSION);
+        buf.push(self.kind as u8);
+        buf.extend_from_slice(&self.sender_id.to_be_bytes());
+        buf.extend_from_slice(&self.seq.to_be_bytes());
+        buf.extend_from_slice(&len);
+        buf.extend_from_slice(&self.payload);
+        buf
+    }
+
+    /// Decode a wire frame from raw bytes.
+    pub fn decode(bytes: &[u8]) -> Result<Self, FrameError> {
+        if bytes.len() < Self::HEADER_LEN {
+            return Err(FrameError::Truncated);
+        }
+        if bytes[0..4] != MAGIC {
+            return Err(FrameError::InvalidMagic);
+        }
+        if bytes[4] != PROTOCOL_VERSION {
+            return Err(FrameError::UnsupportedVersion(bytes[4]));
+        }
+        let kind = FrameKind::from_u8(bytes[5])?;
+        let sender_id = u32::from_be_bytes(bytes[6..10].try_into().unwrap());
+        let seq = u32::from_be_bytes(bytes[10..14].try_into().unwrap());
+        let payload_len = u16::from_be_bytes(bytes[14..16].try_into().unwrap()) as usize;
+        if bytes.len() < Self::HEADER_LEN + payload_len {
+            return Err(FrameError::Truncated);
+        }
+        Ok(Self {
+            kind,
+            sender_id,
+            seq,
+            payload: bytes[16..16 + payload_len].to_vec(),
+        })
+    }
+}
