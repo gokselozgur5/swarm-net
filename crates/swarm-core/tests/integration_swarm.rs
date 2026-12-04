@@ -36,3 +36,26 @@ fn twenty_drone_scale_formation_and_avoidance_step() {
         assert!(next_vel.length() <= agent.max_speed + 1e-4);
     }
 }
+
+#[test]
+fn twenty_drone_auction_assigns_all_unique_tasks() {
+    let positions = build_fleet_positions(20, 10.0);
+    let mut bids = Vec::with_capacity(40);
+    for (drone_idx, pos) in positions.iter().enumerate() {
+        let task_a = drone_idx;
+        let task_b = (drone_idx + 1) % 20;
+        bids.push(Bid {
+            agent_id: drone_idx as u32,
+            task_id: task_a as u32,
+            cost: pos.length() + 1.0,
+        });
+        bids.push(Bid {
+            agent_id: drone_idx as u32,
+            task_id: task_b as u32,
+            cost: pos.length() + 5.0,
+        });
+    }
+
+    let assignments = assign_tasks(&bids);
+    assert_eq!(assignments.len(), 20);
+}
