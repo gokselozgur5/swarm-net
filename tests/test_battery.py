@@ -1,0 +1,44 @@
+"""Unit tests for LiPo battery discharge, RTH threshold, and flight time estimator."""
+
+import pytest
+
+from swarm_net.battery import BatteryConfig, BatteryModel, lipo_cell_voltage
+
+
+def test_lipo_cell_voltage_monotonic() -> None:
+    cfg = BatteryConfig()
+    v_full = lipo_cell_voltage(1.0, cfg)
+    v_mid = lipo_cell_voltage(0.5, cfg)
+    v_low = lipo_cell_voltage(0.1, cfg)
+    v_empty = lipo_cell_voltage(0.0, cfg)
+    assert v_full == pytest.approx(cfg.cell_full_v)
+    assert v_empty == pytest.approx(cfg.cell_empty_v)
+    assert v_full > v_mid > v_low > v_empty
+
+
+def test_battery_step_discharge_and_clamp() -> None:
+    cfg = BatteryConfig(capacity_mah=1000.0, cells=4, hover_current_a=10.0)
+    bat = BatteryModel(cfg)
+    state = bat.step(180.0)
+    assert state.consumed_mah == pytest.approx(500.0)
+    assert state.soc == pytest.approx(0.5)
+    assert state.elapsed_s == pytest.approx(180.0)
+    bat.step(600.0)
+    assert bat.state.soc == pytest.approx(0.0)
+    assert bat.state.consumed_mah == pytest.approx(1000.0)
+
+
+def test_remaining_flight_time_and_rth_threshold() -> None:
+    cfg = BatteryConfig(
+        capacity_mah=3600.0,
+        hover_current_a=3.6,
+        rth_soc_threshold=0.25,
+        reserve_soc=0.10,
+    )
+    bat = BatteryModel(cfg)
+    assert bat.remaining_flight_time_s() == pytest.approx(3240.0)
+    assert not bat.should_rth(return_time_s=600.0)
+    bat.step(2700.0)
+    assert bat.state.soc == pytest.approx(0.25)
+    assert bat.should_rth()
+    assert bat.remaining_flight_time_s() == pytest.approx(540.0)
