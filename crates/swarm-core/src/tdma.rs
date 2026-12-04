@@ -86,3 +86,36 @@ impl TdmaScheduler {
         self.owners[slot] == Some(node_id) && self.in_tx_window(now_ms)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_validation_rejects_invalid_params() {
+        let zero_slot = TdmaConfig { slot_duration_ms: 0, guard_time_ms: 0, frame_slots: 4 };
+        assert_eq!(zero_slot.validate(), Err(TdmaError::InvalidSlotDuration));
+
+        let bad_guard = TdmaConfig { slot_duration_ms: 10, guard_time_ms: 10, frame_slots: 4 };
+        assert_eq!(bad_guard.validate(), Err(TdmaError::GuardExceedsSlot));
+
+        let empty = TdmaConfig { slot_duration_ms: 10, guard_time_ms: 2, frame_slots: 0 };
+        assert_eq!(empty.validate(), Err(TdmaError::EmptyFrame));
+    }
+
+    #[test]
+    fn scheduler_enforces_slot_ownership_and_guard_window() {
+        let cfg = TdmaConfig { slot_duration_ms: 100, guard_time_ms: 10, frame_slots: 4 };
+        assert_eq!(cfg.frame_duration_ms(), 400);
+
+        let mut sched = TdmaScheduler::new(cfg).unwrap();
+        sched.assign_slot(0, 7).unwrap();
+        sched.assign_slot(2, 9).unwrap();
+        assert_eq!(sched.assign_slot(4, 1), Err(TdmaError::SlotOutOfBounds));
+
+        assert!(sched.can_transmit(50, 7));
+        assert!(!sched.can_transmit(95, 7));
+        assert!(!sched.can_transmit(50, 9));
+        assert!(sched.can_transmit(650, 9));
+    }
+}
