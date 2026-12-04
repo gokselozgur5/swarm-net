@@ -22,3 +22,15 @@ impl Default for AvoidanceConfig {
         }
     }
 }
+
+/// Computes the 3D repulsion vector pushing `agent` away from `neighbor`.
+pub fn pairwise_repulsion(agent: Vec3, neighbor: Vec3, config: AvoidanceConfig) -> Vec3 {
+    let diff = agent.sub(neighbor);
+    let dist_sq = diff.norm_sq();
+    if dist_sq <= 1e-12 || dist_sq >= config.separation_radius * config.separation_radius {
+        return Vec3::zero();
+    }
+    let dist = dist_sq.sqrt();
+    let strength = config.repulsion_gain * (config.separation_radius - dist) / dist;
+    diff.scale(strength)
+}
