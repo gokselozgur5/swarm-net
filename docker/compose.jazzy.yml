@@ -22,3 +22,22 @@ services:
     restart: unless-stopped
     networks:
       - swarm_net
+
+  swarm-net-jazzy:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.jazzy
+    container_name: swarm-net-jazzy
+    environment:
+      - RMW_IMPLEMENTATION=rmw_zenoh_cpp
+      - ZENOH_ROUTER_CHECK_ATTEMPTS=5
+    depends_on:
+      - zenoh-router
+      - micro-xrce-agent
+    restart: unless-stopped
+    networks:
+      - swarm_net
+
+networks:
+  swarm_net:
+    driver: bridge
