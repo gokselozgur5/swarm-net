@@ -42,3 +42,38 @@ def _clamp_speed(v: Vec3, max_speed: float) -> Vec3:
     if speed <= max_speed or speed == 0.0:
         return v
     return _scale(v, max_speed / speed)
+
+
+@dataclass(frozen=True)
+class HalfPlane3D:
+    """3D ORCA half-plane constraint: (v - point) . normal >= 0."""
+
+    point: Vec3
+    normal: Vec3
+
+
+def _compute_orca_plane(
+    pos_self: Vec3,
+    vel_self: Vec3,
+    pos_other: Vec3,
+    vel_other: Vec3,
+    cfg: OrcaConfig,
+) -> HalfPlane3D:
+    """Compute pairwise 3D ORCA half-plane for self relative to other."""
+    rel_pos = _sub(pos_other, pos_self)
+    rel_vel = _sub(vel_self, vel_other)
+    dist_sq = _dot(rel_pos, rel_pos)
+    comb_r = 2.0 * cfg.agent_radius
+    inv_tau = 1.0 / max(cfg.time_horizon, 1e-6)
+    if dist_sq > comb_r * comb_r:
+        w = _sub(rel_vel, _scale(rel_pos, inv_tau))
+        w_len = _norm(w)
+        unit_w = _scale(w, 1.0 / w_len) if w_len > 1e-9 else Vec3(1.0, 0.0, 0.0)
+        u = _scale(unit_w, comb_r * inv_tau - w_len)
+        normal = unit_w
+    else:
+        dist = math.sqrt(dist_sq)
+        normal = _scale(rel_pos, -1.0 / dist) if dist > 1e-9 else Vec3(1.0, 0.0, 0.0)
+        u = _scale(normal, (comb_r - dist) * 2.0)
+    point = _add(vel_self, _scale(u, cfg.responsibility))
+    return HalfPlane3D(point=point, normal=normal)
