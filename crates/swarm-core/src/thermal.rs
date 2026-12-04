@@ -96,3 +96,37 @@ impl ThermalMonitor {
         }
     }
 }
+
+impl ThermalMonitor {
+    /// Returns the current thermal severity level.
+    pub fn level(&self) -> ThermalLevel {
+        self.level
+    }
+
+    /// Returns the compute throttle factor in `[0.0, 1.0]` for the current level.
+    pub fn throttle_factor(&self) -> f32 {
+        match self.level {
+            ThermalLevel::Normal => 1.0,
+            ThermalLevel::Warning => self.config.warning_throttle,
+            ThermalLevel::Critical => self.config.critical_throttle,
+            ThermalLevel::Shutdown => 0.0,
+        }
+    }
+
+    /// Returns the most recent temperature reading in Celsius.
+    pub fn last_temp_c(&self) -> Option<f32> {
+        self.last_temp_c
+    }
+
+    /// Returns the peak temperature observed since creation or last reset.
+    pub fn max_temp_c(&self) -> Option<f32> {
+        self.max_temp_c
+    }
+
+    /// Resets the monitor state back to normal.
+    pub fn reset(&mut self) {
+        self.level = ThermalLevel::Normal;
+        self.last_temp_c = None;
+        self.max_temp_c = None;
+    }
+}
