@@ -1,0 +1,36 @@
+"""Tests for polygon geofence containment and boundary projection."""
+
+import pytest
+
+from swarm_net.poly_fence import PolyFence, point_in_polygon, project_to_boundary
+
+SQUARE = ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0))
+L_SHAPE = ((0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0))
+
+
+def test_point_in_polygon_square_and_concave() -> None:
+    assert point_in_polygon((5.0, 5.0), SQUARE) is True
+    assert point_in_polygon((12.0, 5.0), SQUARE) is False
+    assert point_in_polygon((0.0, 5.0), SQUARE) is True
+    assert point_in_polygon((1.5, 4.5), L_SHAPE) is True
+    assert point_in_polygon((4.5, 4.5), L_SHAPE) is False
+
+
+def test_project_to_boundary_edges_and_corners() -> None:
+    assert project_to_boundary((12.0, 5.0), SQUARE) == pytest.approx((10.0, 5.0))
+    assert project_to_boundary((12.0, 14.0), SQUARE) == pytest.approx((10.0, 10.0))
+    assert project_to_boundary((5.0, -2.0), SQUARE) == pytest.approx((5.0, 0.0))
+
+
+def test_poly_fence_contains_and_clamp() -> None:
+    fence = PolyFence(SQUARE)
+    assert fence.contains((3.0, 4.0)) is True
+    assert fence.clamp((3.0, 4.0)) == (3.0, 4.0)
+    assert fence.clamp((15.0, 4.0)) == pytest.approx((10.0, 4.0))
+
+
+def test_invalid_polygon_raises() -> None:
+    with pytest.raises(ValueError):
+        point_in_polygon((0.0, 0.0), ((0.0, 0.0), (1.0, 1.0)))
+    with pytest.raises(ValueError):
+        project_to_boundary((0.0, 0.0), ((0.0, 0.0),))
