@@ -70,3 +70,36 @@ def parse_gga(sentence: str) -> GgaFix:
         hdop=float(fields[8]),
         alt_m=float(fields[9]),
     )
+
+
+def apply_baseline_correction(
+    fix: GgaFix,
+    north_m: float,
+    east_m: float,
+    up_m: float = 0.0,
+) -> GgaFix:
+    """Apply local NEU baseline offset in meters to a GGA fix."""
+    import math
+
+    earth_r = 6378137.0
+    d_lat = math.degrees(north_m / earth_r)
+    cos_lat = math.cos(math.radians(fix.lat_deg))
+    d_lon = math.degrees(east_m / (earth_r * max(cos_lat, 1e-6)))
+    return GgaFix(
+        utc_time=fix.utc_time,
+        lat_deg=fix.lat_deg + d_lat,
+        lon_deg=fix.lon_deg + d_lon,
+        quality=fix.quality,
+        satellites=fix.satellites,
+        hdop=fix.hdop,
+        alt_m=fix.alt_m + up_m,
+    )
+
+
+def is_rtk_fixed(fix: GgaFix, min_sats: int = 8, max_hdop: float = 1.5) -> bool:
+    """Return True when fix has RTK_FIXED quality within satellite and HDOP bounds."""
+    return (
+        fix.quality == FixQuality.RTK_FIXED
+        and fix.satellites >= min_sats
+        and fix.hdop <= max_hdop
+    )
