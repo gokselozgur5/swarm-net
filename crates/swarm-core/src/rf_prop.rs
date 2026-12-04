@@ -75,3 +75,37 @@ pub fn evaluate_link_budget(distance_m: f64, cfg: &RfLinkConfig) -> RfLinkBudget
         viable: margin_db >= 0.0,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fspl_increases_with_distance() {
+        let near = free_space_path_loss_db(100.0, 2400.0);
+        let far = free_space_path_loss_db(1000.0, 2400.0);
+        assert!((far - near - 20.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn log_distance_clamps_below_ref_dist() {
+        let at_ref = log_distance_path_loss_db(1.0, 915.0, 1.0, 3.0);
+        let below_ref = log_distance_path_loss_db(0.1, 915.0, 1.0, 3.0);
+        assert!((at_ref - below_ref).abs() < 1e-9);
+    }
+
+    #[test]
+    fn link_budget_viability() {
+        let cfg = RfLinkConfig {
+            tx_power_dbm: 20.0,
+            tx_gain_dbi: 2.0,
+            rx_gain_dbi: 2.0,
+            freq_mhz: 2400.0,
+            noise_floor_dbm: -95.0,
+            min_snr_db: 10.0,
+            model: RfModel::FreeSpace,
+        };
+        assert!(evaluate_link_budget(100.0, &cfg).viable);
+        assert!(!evaluate_link_budget(50_000.0, &cfg).viable);
+    }
+}
