@@ -60,3 +60,26 @@ impl JammingFilter {
             .any(|zone| is_packet_dropped(zone, pos, src_id, dst_id, seq, self.seed))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jam_zone_contains_and_clamps() {
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.5);
+        assert_eq!(z.loss_prob, 1.0);
+        assert!(z.contains(Vec3::new(6.0, 8.0, 0.0)));
+        assert!(!z.contains(Vec3::new(10.1, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn deterministic_filter_is_reproducible() {
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 0.5);
+        let filter = JammingFilter::new(vec![z], 42);
+        let pos = Vec3::new(1.0, 1.0, 0.0);
+        let first = filter.should_drop(pos, 1, 2, 99);
+        assert_eq!(first, filter.should_drop(pos, 1, 2, 99));
+        assert!(!filter.should_drop(Vec3::new(10.0, 0.0, 0.0), 1, 2, 99));
+    }
+}
