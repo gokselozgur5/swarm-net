@@ -41,7 +41,7 @@ Install test dependencies (`pytest`, `numpy`, `pytest-asyncio`) and run the test
 
 ```bash
 pip install pytest numpy pytest-asyncio
-pytest
+python -m pytest -q
 ```
 
 ## Roadmap
