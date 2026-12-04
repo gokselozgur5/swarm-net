@@ -43,3 +43,56 @@ impl DemGrid {
         Ok(Self { cols, rows, resolution_m, elevations_m })
     }
 }
+
+/// Guidance output for terrain-following flight.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TerrainGuidance {
+    pub ground_elevation_m: f64,
+    pub agl_m: f64,
+    pub target_msl_m: f64,
+    pub climb_rate_mps: f64,
+    pub clearance_ok: bool,
+}
+
+impl DemGrid {
+    /// Bilinearly interpolates terrain elevation at local `(x_m, y_m)`.
+    pub fn sample_elevation(&self, x_m: f64, y_m: f64) -> Result<f64, TerrainNavError> {
+        let max_x = (self.cols - 1) as f64 * self.resolution_m;
+        let max_y = (self.rows - 1) as f64 * self.resolution_m;
+        if x_m < 0.0 || y_m < 0.0 || x_m > max_x || y_m > max_y || !x_m.is_finite() || !y_m.is_finite() {
+            return Err(TerrainNavError::OutOfBounds);
+        }
+        let gx = x_m / self.resolution_m;
+        let gy = y_m / self.resolution_m;
+        let ix = (gx.floor() as usize).min(self.cols - 2);
+        let iy = (gy.floor() as usize).min(self.rows - 2);
+        let fx = gx - ix as f64;
+        let fy = gy - iy as f64;
+        let idx = |cx: usize, cy: usize| cy * self.cols + cx;
+        let e00 = self.elevations_m[idx(ix, iy)];
+        let e10 = self.elevations_m[idx(ix + 1, iy)];
+        let e01 = self.elevations_m[idx(ix, iy + 1)];
+        let e11 = self.elevations_m[idx(ix + 1, iy + 1)];
+        let top = e00 + fx * (e10 - e00);
+        let bot = e01 + fx * (e11 - e01);
+        Ok(top + fy * (bot - top))
+    }
+}
+
+/// Computes terrain-following climb rate and clearance status.
+pub fn compute_terrain_guidance(
+    grid: &DemGrid,
+    x_m: f64,
+    y_m: f64,
+    current_msl_m: f64,
+    cfg: &TerrainNavConfig,
+) -> Result<TerrainGuidance, TerrainNavError> {
+    if cfg.target_agl_m <= 0.0 || cfg.min_agl_m <= 0.0 || cfg.min_agl_m > cfg.target_agl_m || cfg.max_climb_rate_mps <= 0.0 || cfg.gain <= 0.0 {
+        return Err(TerrainNavError::InvalidConfig);
+    }
+    let ground_elevation_m = grid.sample_elevation(x_m, y_m)?;
+    let agl_m = current_msl_m - ground_elevation_m;
+    let target_msl_m = ground_elevation_m + cfg.target_agl_m;
+    let climb_rate_mps = ((target_msl_m - current_msl_m) * cfg.gain).clamp(-cfg.max_climb_rate_mps, cfg.max_climb_rate_mps);
+    Ok(TerrainGuidance { ground_elevation_m, agl_m, target_msl_m, climb_rate_mps, clearance_ok: agl_m >= cfg.min_agl_m })
+}
