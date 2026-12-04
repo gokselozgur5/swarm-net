@@ -90,3 +90,17 @@ def task_to_cot_xml(
     state = "completed" if task.completed else (f"assigned:{task.assigned_to}" if task.assigned_to else "pending")
     remarks = f"priority={task.priority} state={state}"
     return _build_cot_event(f"task-{task.task_id}", cfg.task_type, task.target, task.task_id, remarks, cfg, ts)
+
+
+def swarm_to_cot_xml(
+    drones: list[DroneState],
+    tasks: list[Task] | None = None,
+    cfg: CoTConfig = CoTConfig(),
+    now: datetime | None = None,
+) -> list[str]:
+    """Serialize all drones and optional tasks into a list of CoT XML events."""
+    ts = now or datetime.now(timezone.utc)
+    events = [drone_to_cot_xml(drone, cfg=cfg, now=ts) for drone in drones]
+    if tasks:
+        events.extend(task_to_cot_xml(task, cfg=cfg, now=ts) for task in tasks)
+    return events
