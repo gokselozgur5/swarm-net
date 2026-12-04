@@ -66,3 +66,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format for telemetry export.",
     )
     return parser
+
+
+def run_cli(argv: Optional[List[str]] = None) -> str:
+    """Execute a scenario from CLI arguments and return formatted output."""
+    args = build_parser().parse_args(argv)
+    if args.steps < 0:
+        raise ValueError("steps must be non-negative")
+    sim = build_scenario(args.scenario)
+    for _ in range(args.steps):
+        sim.step(dt=args.dt)
+    if args.format == "cot":
+        payload = export_cot_events(sim)
+    else:
+        payload = asdict(compute_telemetry(sim))
+    return json.dumps(payload, indent=2)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """CLI entrypoint printing formatted telemetry to stdout."""
+    print(run_cli(argv))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
