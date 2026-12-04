@@ -2,6 +2,8 @@
 
 Decentralized autonomous drone swarm simulation and mesh coordination engine for ROS 2 and PX4.
 
+![Swarm-Net Demo](assets/swarm-demo.gif)
+
 ## Live Demo
 
 Run the interactive swarm simulation demo using either the Rust core CLI or the Python package CLI.
