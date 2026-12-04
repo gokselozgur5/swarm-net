@@ -11,6 +11,7 @@ pub mod tak_sender;
 pub mod telemetry;
 pub mod uxrce;
 pub mod vec3;
+pub mod zenoh_bus;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
@@ -23,3 +24,4 @@ pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
+pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
