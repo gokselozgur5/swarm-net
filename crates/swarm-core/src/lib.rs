@@ -11,6 +11,7 @@ pub mod formation;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod jamming;
+pub mod metrics;
 pub mod orca;
 pub mod path_astar;
 pub mod replay;
@@ -39,6 +40,7 @@ pub use formation::{generate_formation, FormationKind};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
+pub use metrics::{LatencyStats, SwarmMetrics};
 pub use orca::{orca_step, AgentState};
 <<<<<<< HEAD
 pub use path_astar::{plan_path, GridCell, GridMap};
