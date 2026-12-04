@@ -24,12 +24,14 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
     """Query Thor LLMPlanner and update shared Foxglove mission state in place."""
     plan = planner.plan(_SCHEMA_HINT + prompt)
     wp = plan.waypoints[0]
-    state["goal"] = "return" if "home" in prompt.lower() or "eve" in prompt.lower() else plan.mission_name
-    state["formation"] = plan.formation
+    lower_p = prompt.lower()
+    formation = "line" if "line" in lower_p else ("circle" if "circle" in lower_p or "orbit" in lower_p else plan.formation)
+    state["goal"] = "return" if "home" in lower_p or "eve" in lower_p else plan.mission_name
+    state["formation"] = formation
     state["target_x"] = wp.x
     state["target_y"] = wp.y
     state["target_z"] = wp.z
-    return {"mission": plan.mission_name, "formation": plan.formation, "target": (wp.x, wp.y, wp.z)}
+    return {"mission": plan.mission_name, "formation": formation, "target": (wp.x, wp.y, wp.z)}
 
 
 async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 8765) -> None:
