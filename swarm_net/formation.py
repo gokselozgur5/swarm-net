@@ -90,3 +90,25 @@ def ring_formation(
             )
         )
     return points
+
+
+_GENERATORS = {
+    "line": line_formation,
+    "vee": vee_formation,
+    "grid": grid_formation,
+    "ring": ring_formation,
+}
+
+
+def generate_formation(
+    kind: str,
+    center: Vec3,
+    count: int,
+    spacing: float = 5.0,
+    heading: float = 0.0,
+) -> list[Vec3]:
+    """Dispatch formation generation by topology name."""
+    generator = _GENERATORS.get(kind.lower())
+    if generator is None:
+        raise ValueError(f"Unknown formation kind: {kind!r}")
+    return generator(center, count, spacing=spacing, heading=heading)
