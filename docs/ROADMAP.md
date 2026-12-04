@@ -24,3 +24,11 @@ This document defines the phased engineering milestones for transitioning `swarm
 
 - **Live ATAK/TAK CoT Streaming:** Cursor-on-Target (CoT) XML/Protobuf event emission over UDP/TCP multicast for real-time friendly force and target-lock tracks.
 - **Lightweight TUI & Web 3D Viewer:** Terminal telemetry dashboard for headless CI/field ops alongside a browser-based 3D WebGL/Three.js visualizer for trajectory and mesh-link inspection.
+
+## 5. Verification Matrix
+
+| Gate | Scope | Target Metric |
+| :--- | :--- | :--- |
+| **Jamming & Loss Chaos** | Synthetic RF attenuation, burst packet loss (0-60%), and partition-heal | 100% CRDT convergence within 2s after link recovery |
+| **Failover Benchmarks** | Sudden node drop / heartbeat timeout during active task execution | Task reassignment latency < 500ms with zero duplicate locks |
+| **Multi-Drone Scale** | 10, 25, and 50+ vehicle SITL + Gazebo / headless stress runs | Collision-free ORCA separation and < 5% CPU overhead per node |
