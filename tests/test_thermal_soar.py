@@ -1,0 +1,45 @@
+"""Tests for thermal updraft detector and soaring controller."""
+
+import pytest
+
+from swarm_net.thermal_soar import (
+    SoarMode,
+    SoaringController,
+    ThermalDetector,
+    ThermalSample,
+)
+
+
+def test_detector_ignores_weak_lift() -> None:
+    detector = ThermalDetector(min_lift_mps=1.0, window=4)
+    core = detector.update(ThermalSample(0.0, 0.0, 100.0, 0.4, 15.0))
+    assert core is None
+
+
+def test_detector_estimates_weighted_core() -> None:
+    detector = ThermalDetector(min_lift_mps=0.5, window=4)
+    detector.update(ThermalSample(0.0, 0.0, 120.0, 1.0, 15.0))
+    core = detector.update(ThermalSample(30.0, 60.0, 125.0, 3.0, 15.0))
+    assert core is not None
+    assert core.x == pytest.approx(22.5)
+    assert core.y == pytest.approx(45.0)
+    assert core.strength_mps == pytest.approx(2.0)
+    assert core.confidence == pytest.approx(0.5)
+
+
+def test_soaring_controller_modes_and_energy_saving() -> None:
+    ctrl = SoaringController(cruise_throttle=0.7, soar_throttle=0.1, max_altitude_m=300.0)
+    cruise_cmd = ctrl.step(ThermalSample(0.0, 0.0, 150.0, 0.1, 14.0))
+    assert cruise_cmd.mode == SoarMode.CRUISE
+    assert cruise_cmd.throttle == pytest.approx(0.7)
+    assert cruise_cmd.turn_rate_rad_s == 0.0
+
+    soar_cmd = ctrl.step(ThermalSample(10.0, 20.0, 160.0, 2.2, 14.0))
+    assert soar_cmd.mode == SoarMode.THERMAL_ORBIT
+    assert soar_cmd.throttle == pytest.approx(0.1)
+    assert soar_cmd.turn_rate_rad_s > 0.0
+    assert soar_cmd.target_x == pytest.approx(10.0)
+
+    exit_cmd = ctrl.step(ThermalSample(10.0, 20.0, 310.0, 2.2, 14.0))
+    assert exit_cmd.mode == SoarMode.CRUISE
+    assert exit_cmd.throttle == pytest.approx(0.7)
