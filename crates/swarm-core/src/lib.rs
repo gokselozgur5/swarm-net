@@ -21,6 +21,7 @@ pub mod metrics;
 pub mod orca;
 pub mod orchestrator;
 pub mod path_astar;
+pub mod pid;
 pub mod replay;
 pub mod rf_prop;
 pub mod sim;
@@ -62,6 +63,7 @@ pub use orchestrator::{
     DroneNode, MissionPhase, OrchestratorConfig, OrchestratorError, SwarmOrchestrator,
 };
 pub use path_astar::{plan_path, GridCell, GridMap};
+pub use pid::{PidConfig, PidController};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use rf_prop::{
     evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
