@@ -79,3 +79,50 @@ pub fn build_topic_key(domain: &str, agent_id: &str, topic: &str) -> Result<Stri
     validate_keyexpr(&key)?;
     Ok(key)
 }
+
+/// In-memory Zenoh QoS topic router for deterministic simulation and bus dispatch.
+#[derive(Debug, Default)]
+pub struct ZenohTopicRouter {
+    routes: HashMap<String, ZenohQos>,
+    queues: HashMap<String, Vec<Vec<u8>>>,
+}
+
+impl ZenohTopicRouter {
+    /// Creates an empty topic router.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Registers a key expression with a QoS profile.
+    pub fn register(&mut self, keyexpr: &str, qos: ZenohQos) -> Result<(), ZenohError> {
+        validate_keyexpr(keyexpr)?;
+        self.routes.insert(keyexpr.to_string(), qos);
+        self.queues.entry(keyexpr.to_string()).or_default();
+        Ok(())
+    }
+
+    /// Returns the QoS profile registered for a key expression.
+    pub fn qos_for(&self, keyexpr: &str) -> Option<ZenohQos> {
+        self.routes.get(keyexpr).copied()
+    }
+
+    /// Publishes a payload to a registered topic.
+    pub fn publish(&mut self, keyexpr: &str, payload: Vec<u8>) -> Result<(), ZenohError> {
+        validate_keyexpr(keyexpr)?;
+        let queue = self
+            .queues
+            .get_mut(keyexpr)
+            .ok_or_else(|| ZenohError::RouteNotFound(keyexpr.to_string()))?;
+        queue.push(payload);
+        Ok(())
+    }
+
+    /// Drains all queued payloads for a registered topic.
+    pub fn drain_topic(&mut self, keyexpr: &str) -> Result<Vec<Vec<u8>>, ZenohError> {
+        let queue = self
+            .queues
+            .get_mut(keyexpr)
+            .ok_or_else(|| ZenohError::RouteNotFound(keyexpr.to_string()))?;
+        Ok(std::mem::take(queue))
+    }
+}
