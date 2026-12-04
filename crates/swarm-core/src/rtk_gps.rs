@@ -48,3 +48,44 @@ pub struct RtkSolution {
     pub rtcm_age_ms: u64,
     pub baseline_m: f64,
 }
+
+/// Validates an RTK solution against configured precision thresholds.
+pub fn validate_solution(sol: &RtkSolution, cfg: &RtkConfig) -> Result<(), RtkError> {
+    if sol.rtcm_age_ms > cfg.max_rtcm_age_ms {
+        return Err(RtkError::StaleCorrections {
+            age_ms: sol.rtcm_age_ms,
+            max_age_ms: cfg.max_rtcm_age_ms,
+        });
+    }
+    if sol.satellites < cfg.min_satellites {
+        return Err(RtkError::InsufficientSatellites {
+            count: sol.satellites,
+            min_required: cfg.min_satellites,
+        });
+    }
+    if sol.hdop > cfg.max_hdop {
+        return Err(RtkError::ExcessiveHdop {
+            hdop: sol.hdop,
+            max_hdop: cfg.max_hdop,
+        });
+    }
+    if sol.baseline_m > cfg.max_baseline_m {
+        return Err(RtkError::BaselineTooLong {
+            baseline_m: sol.baseline_m,
+            max_m: cfg.max_baseline_m,
+        });
+    }
+    Ok(())
+}
+
+/// Estimates horizontal accuracy in meters from fix mode and HDOP.
+pub fn estimated_accuracy_m(mode: RtkFixMode, hdop: f64) -> f64 {
+    let base = match mode {
+        RtkFixMode::RtkFixed => 0.015,
+        RtkFixMode::RtkFloat => 0.25,
+        RtkFixMode::Dgps => 0.80,
+        RtkFixMode::Single => 2.50,
+        RtkFixMode::NoFix => f64::INFINITY,
+    };
+    base * hdop.max(0.5)
+}
