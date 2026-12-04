@@ -13,6 +13,7 @@ pub mod formation;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod jamming;
+pub mod mavlink;
 pub mod mesh_crypto;
 pub mod metrics;
 pub mod orca;
