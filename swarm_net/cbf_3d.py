@@ -51,3 +51,44 @@ def project_halfspace(u: Vec3, normal: Vec3, rhs: float) -> Vec3:
         return u
     scale = margin / n_sq
     return (u[0] - scale * normal[0], u[1] - scale * normal[1], u[2] - scale * normal[2])
+
+
+def clamp_speed(v: Vec3, max_speed: float) -> Vec3:
+    """Clamp 3D velocity vector magnitude to max_speed."""
+    spd = math.sqrt(_norm_sq(v))
+    if spd <= max_speed or spd <= 1e-12:
+        return v
+    scale = max_speed / spd
+    return (v[0] * scale, v[1] * scale, v[2] * scale)
+
+
+class CBFSafetyFilter:
+    """Projects nominal 3D velocity onto safe CBF half-spaces."""
+
+    def __init__(self, config: CBFConfig | None = None) -> None:
+        self.config = config or CBFConfig()
+
+    def filter_velocity(
+        self,
+        pos: Vec3,
+        u_nom: Vec3,
+        obstacles: list[Obstacle3D] | None = None,
+        neighbors: list[Vec3] | None = None,
+    ) -> Vec3:
+        """Return minimally modified safe 3D velocity."""
+        u = u_nom
+        cfg = self.config
+        obs_list = obstacles or []
+        nbr_list = neighbors or []
+        for _ in range(cfg.iterations):
+            for obs in obs_list:
+                diff = _sub(pos, obs.center)
+                h = _norm_sq(diff) - obs.radius * obs.radius
+                u = project_halfspace(u, (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h)
+            for nbr in nbr_list:
+                diff = _sub(pos, nbr)
+                h = _norm_sq(diff) - cfg.min_separation * cfg.min_separation
+                u = project_halfspace(u, (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h)
+            u = project_halfspace(u, (0.0, 0.0, 1.0), -cfg.alpha * (pos[2] - cfg.min_altitude))
+            u = project_halfspace(u, (0.0, 0.0, -1.0), -cfg.alpha * (cfg.max_altitude - pos[2]))
+        return clamp_speed(u, cfg.max_speed)
