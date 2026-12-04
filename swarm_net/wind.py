@@ -36,3 +36,29 @@ class WindField:
             cfg.base_wind.y + gy,
             cfg.base_wind.z + gz,
         )
+
+
+class DriftCompensator:
+    """Computes velocity feedforward to reject wind drift."""
+
+    def __init__(self, field: WindField, gain: float = 1.0) -> None:
+        self.field = field
+        self.gain = max(0.0, min(gain, 1.0))
+
+    def compensate_velocity(
+        self,
+        desired_velocity: Vec3,
+        position: Vec3,
+        time_s: float,
+    ) -> Vec3:
+        """Return wind-compensated airspeed command clamped to max speed."""
+        wind = self.field.sample(position, time_s)
+        vx = desired_velocity.x - self.gain * wind.x
+        vy = desired_velocity.y - self.gain * wind.y
+        vz = desired_velocity.z - self.gain * wind.z
+        speed = math.sqrt(vx * vx + vy * vy + vz * vz)
+        limit = self.field.config.max_compensation_speed
+        if speed > limit > 0.0:
+            scale = limit / speed
+            return Vec3(vx * scale, vy * scale, vz * scale)
+        return Vec3(vx, vy, vz)
