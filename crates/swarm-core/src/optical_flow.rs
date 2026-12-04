@@ -44,3 +44,51 @@ impl fmt::Display for OpticalFlowError {
 }
 
 impl std::error::Error for OpticalFlowError {}
+
+/// Estimates dense Lucas-Kanade optical flow between two grayscale frames.
+pub fn estimate_flow_lucas_kanade(
+    prev: &[f32],
+    curr: &[f32],
+    width: usize,
+    height: usize,
+    config: FlowConfig,
+) -> Result<Vec<FlowVector>, OpticalFlowError> {
+    if width < 3 || height < 3 {
+        return Err(OpticalFlowError::InvalidDimensions);
+    }
+    if prev.len() != width * height || curr.len() != width * height {
+        return Err(OpticalFlowError::BufferLengthMismatch);
+    }
+    let mut flow = vec![FlowVector { dx: 0.0, dy: 0.0 }; width * height];
+    let r = config.window_radius.max(1);
+    for y in 1..height - 1 {
+        for x in 1..width - 1 {
+            let (mut sxx, mut syy, mut sxy, mut sxt, mut syt) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            let y0 = y.saturating_sub(r).max(1);
+            let y1 = (y + r).min(height - 2);
+            let x0 = x.saturating_sub(r).max(1);
+            let x1 = (x + r).min(width - 2);
+            for wy in y0..=y1 {
+                for wx in x0..=x1 {
+                    let idx = wy * width + wx;
+                    let ix = 0.5 * (prev[idx + 1] - prev[idx - 1]);
+                    let iy = 0.5 * (prev[idx + width] - prev[idx - width]);
+                    let it = curr[idx] - prev[idx];
+                    sxx += ix * ix;
+                    syy += iy * iy;
+                    sxy += ix * iy;
+                    sxt += ix * it;
+                    syt += iy * it;
+                }
+            }
+            let det = sxx * syy - sxy * sxy;
+            if det.abs() >= config.min_determinant {
+                flow[y * width + x] = FlowVector {
+                    dx: (-syy * sxt + sxy * syt) / det,
+                    dy: (sxy * sxt - sxx * syt) / det,
+                };
+            }
+        }
+    }
+    Ok(flow)
+}
