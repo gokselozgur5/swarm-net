@@ -12,6 +12,7 @@ pub mod ffi;
 pub mod formation;
 pub mod geofence;
 pub mod ghostmesh;
+pub mod hungarian;
 pub mod jamming;
 pub mod mavlink;
 pub mod mesh_crypto;
@@ -49,6 +50,7 @@ pub use ffi::{
 pub use formation::{generate_formation, FormationKind};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
+pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use mesh_crypto::{compute_tag, verify_tag, AuthTag, CryptoError, ReplayWindow};
 pub use metrics::{LatencyStats, SwarmMetrics};
