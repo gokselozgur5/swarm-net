@@ -43,3 +43,20 @@ def _clamp(v: Vec3, max_norm: float) -> Vec3:
     if norm <= max_norm or norm == 0.0:
         return v
     return _scale(v, max_norm / norm)
+
+
+def compute_pairwise_repulsion(
+    origin: Vec3,
+    neighbor: Vec3,
+    config: AvoidanceConfig = AvoidanceConfig(),
+) -> Vec3:
+    """Compute repulsion vector pushing origin away from a single neighbor."""
+    diff = _sub(origin, neighbor)
+    dist = _magnitude(diff)
+    if dist >= config.safe_distance:
+        return Vec3(0.0, 0.0, 0.0)
+    if dist < config.epsilon:
+        return Vec3(config.max_force, 0.0, 0.0)
+    strength = config.repulsion_gain * (1.0 / dist - 1.0 / config.safe_distance)
+    unit_dir = _scale(diff, 1.0 / dist)
+    return _scale(unit_dir, strength)
