@@ -33,3 +33,36 @@ def build_scenario(name: str) -> SwarmSimulation:
         }
         return SwarmSimulation(drones=drones, tasks=tasks)
     raise ValueError(f"Unknown scenario: {name}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Create the argument parser for the swarm-net CLI."""
+    parser = argparse.ArgumentParser(
+        prog="swarm-net",
+        description="Run swarm-net scenarios and export JSON or CoT telemetry.",
+    )
+    parser.add_argument(
+        "--scenario",
+        choices=("default", "grid"),
+        default="default",
+        help="Built-in scenario name to execute.",
+    )
+    parser.add_argument(
+        "--steps",
+        type=int,
+        default=5,
+        help="Number of simulation steps to run.",
+    )
+    parser.add_argument(
+        "--dt",
+        type=float,
+        default=1.0,
+        help="Time delta per simulation step in seconds.",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("json", "cot"),
+        default="json",
+        help="Output format for telemetry export.",
+    )
+    return parser
