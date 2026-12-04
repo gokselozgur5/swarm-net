@@ -62,3 +62,32 @@ class PredictiveFailoverAnalyzer:
     def record(self, drone_id: str, sample: TelemetrySample) -> None:
         """Append a telemetry sample to the drone's sliding window."""
         self._history[drone_id].append(sample)
+
+    def evaluate(self, drone_id: str) -> FailoverPrediction:
+        """Evaluate current window and predict imminent link loss."""
+        samples = list(self._history.get(drone_id, ()))
+        if not samples:
+            return FailoverPrediction(drone_id, False, False, ())
+        times = [s.timestamp for s in samples]
+        latest = samples[-1]
+        reasons: list[str] = []
+        ttfs: list[float] = []
+        checks = [
+            ("battery", [s.battery_pct for s in samples], latest.battery_pct, self.config.min_battery_pct, -1),
+            ("rssi", [s.rssi_dbm for s in samples], latest.rssi_dbm, self.config.min_rssi_dbm, -1),
+            ("packet_loss", [s.packet_loss for s in samples], latest.packet_loss, self.config.max_packet_loss, 1),
+        ]
+        for name, vals, cur, limit, direction in checks:
+            if (direction < 0 and cur <= limit) or (direction > 0 and cur >= limit):
+                reasons.append(f"{name}_threshold")
+                ttfs.append(0.0)
+                continue
+            slope = compute_slope(times, vals)
+            if (direction < 0 and slope < 0.0) or (direction > 0 and slope > 0.0):
+                ttf = (limit - cur) / slope
+                if 0.0 <= ttf <= self.config.horizon_sec:
+                    reasons.append(f"{name}_trend")
+                    ttfs.append(ttf)
+        imminent = bool(reasons)
+        min_ttf = min(ttfs) if ttfs else None
+        return FailoverPrediction(drone_id, imminent, imminent, tuple(reasons), min_ttf)
