@@ -77,3 +77,21 @@ def _compute_orca_plane(
         u = _scale(normal, (comb_r - dist) * 2.0)
     point = _add(vel_self, _scale(u, cfg.responsibility))
     return HalfPlane3D(point=point, normal=normal)
+
+
+def clamp_velocity_3d(
+    pos_self: Vec3,
+    vel_self: Vec3,
+    pref_vel: Vec3,
+    neighbors: Iterable[Tuple[Vec3, Vec3]],
+    config: OrcaConfig | None = None,
+) -> Vec3:
+    """Clamp preferred 3D velocity against pairwise ORCA half-planes."""
+    cfg = config or OrcaConfig()
+    v = _clamp_speed(pref_vel, cfg.max_speed)
+    for pos_other, vel_other in neighbors:
+        plane = _compute_orca_plane(pos_self, vel_self, pos_other, vel_other, cfg)
+        signed_dist = _dot(_sub(v, plane.point), plane.normal)
+        if signed_dist < 0.0:
+            v = _sub(v, _scale(plane.normal, signed_dist))
+    return _clamp_speed(v, cfg.max_speed)
