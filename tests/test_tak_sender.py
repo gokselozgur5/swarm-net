@@ -1,0 +1,56 @@
+"""Unit tests for UDP, TCP, and TLS CoT senders."""
+
+import socket
+import threading
+import unittest
+from unittest.mock import MagicMock, patch
+
+from swarm_net.tak_sender import TakSender, TakSenderConfig, build_ssl_context
+
+
+class TestTakSender(unittest.TestCase):
+    """Verify UDP, TCP, TLS, and error paths for TakSender."""
+
+    def test_udp_sender_delivers_payload(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as srv:
+            srv.bind(("127.0.0.1", 0))
+            port = srv.getsockname()[1]
+            sender = TakSender(TakSenderConfig(host="127.0.0.1", port=port, protocol="udp"))
+            sent = sender.send("<event uid='u1'/>")
+            data, _ = srv.recvfrom(1024)
+            self.assertEqual(sent, len(data))
+            self.assertEqual(data, b"<event uid='u1'/>")
+
+    def test_tcp_sender_delivers_payload(self) -> None:
+        received: list[bytes] = []
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
+            srv.bind(("127.0.0.1", 0))
+            srv.listen(1)
+            port = srv.getsockname()[1]
+
+            def accept_once() -> None:
+                conn, _ = srv.accept()
+                with conn:
+                    received.append(conn.recv(1024))
+
+            t = threading.Thread(target=accept_once, daemon=True)
+            t.start()
+            sender = TakSender(TakSenderConfig(host="127.0.0.1", port=port, protocol="tcp"))
+            sent = sender.send("<event uid='t1'/>")
+            t.join(timeout=2.0)
+            self.assertEqual(sent, len(b"<event uid='t1'/>"))
+            self.assertEqual(received, [b"<event uid='t1'/>"])
+
+    @patch("swarm_net.tak_sender.socket.create_connection")
+    @patch("swarm_net.tak_sender.build_ssl_context")
+    def test_tls_sender_wraps_and_sends(self, mock_ctx: MagicMock, mock_conn: MagicMock) -> None:
+        tls_sock = MagicMock()
+        mock_ctx.return_value.wrap_socket.return_value.__enter__.return_value = tls_sock
+        cfg = TakSenderConfig(host="tak.local", port=8089, protocol="tls", cert_file="c.pem")
+        sent = TakSender(cfg).send("<event uid='s1'/>")
+        self.assertEqual(sent, len(b"<event uid='s1'/>"))
+        tls_sock.sendall.assert_called_once_with(b"<event uid='s1'/>")
+
+    def test_unsupported_protocol_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            TakSender(TakSenderConfig(host="127.0.0.1", port=8087, protocol="ws")).send("<e/>")
