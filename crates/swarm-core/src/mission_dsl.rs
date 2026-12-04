@@ -36,3 +36,52 @@ impl fmt::Display for DslError {
 }
 
 impl std::error::Error for DslError {}
+
+fn parse_f64(token: Option<&str>, name: &str, line: usize) -> Result<f64, DslError> {
+    let raw = token.ok_or_else(|| DslError::ParseError {
+        line,
+        message: format!("missing {name}"),
+    })?;
+    raw.parse::<f64>().map_err(|_| DslError::ParseError {
+        line,
+        message: format!("invalid {name}: '{raw}'"),
+    })
+}
+
+/// Parse a multi-line mission DSL script into typed steps.
+pub fn parse_mission(script: &str) -> Result<Vec<MissionStep>, DslError> {
+    let mut steps = Vec::new();
+    for (idx, raw_line) in script.lines().enumerate() {
+        let line_no = idx + 1;
+        let trimmed = raw_line.split('#').next().unwrap_or("").trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        let cmd = parts.next().unwrap_or("");
+        let step = match cmd.to_ascii_uppercase().as_str() {
+            "TAKEOFF" => MissionStep::Takeoff {
+                altitude_m: parse_f64(parts.next(), "altitude_m", line_no)?,
+            },
+            "WAYPOINT" => MissionStep::Waypoint {
+                x: parse_f64(parts.next(), "x", line_no)?,
+                y: parse_f64(parts.next(), "y", line_no)?,
+                z: parse_f64(parts.next(), "z", line_no)?,
+                speed_mps: parse_f64(parts.next(), "speed_mps", line_no)?,
+            },
+            "HOVER" => MissionStep::Hover {
+                duration_s: parse_f64(parts.next(), "duration_s", line_no)?,
+            },
+            "LAND" => MissionStep::Land,
+            "RTL" => MissionStep::Rtl,
+            other => {
+                return Err(DslError::ParseError {
+                    line: line_no,
+                    message: format!("unknown command '{other}'"),
+                });
+            }
+        };
+        steps.push(step);
+    }
+    Ok(steps)
+}
