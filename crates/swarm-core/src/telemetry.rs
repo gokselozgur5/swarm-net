@@ -24,3 +24,54 @@ pub struct FailoverEvent {
     pub reason: FailoverReason,
     pub timestamp_ms: u64,
 }
+
+/// Aggregates swarm heartbeats and failover metrics.
+#[derive(Debug, Default)]
+pub struct TelemetryRecorder {
+    snapshot: TelemetrySnapshot,
+    failovers: Vec<FailoverEvent>,
+}
+
+impl TelemetryRecorder {
+    pub fn new(active_nodes: usize) -> Self {
+        Self {
+            snapshot: TelemetrySnapshot {
+                active_nodes,
+                ..TelemetrySnapshot::default()
+            },
+            failovers: Vec::new(),
+        }
+    }
+
+    pub fn record_heartbeat(&mut self, degraded_nodes: usize) {
+        self.snapshot.degraded_nodes = degraded_nodes;
+        self.snapshot.total_heartbeats += 1;
+    }
+
+    pub fn record_failover(&mut self, node_id: u32, reason: FailoverReason, timestamp_ms: u64) {
+        self.snapshot.total_failovers += 1;
+        if self.snapshot.active_nodes > 0 {
+            self.snapshot.active_nodes -= 1;
+        }
+        self.failovers.push(FailoverEvent {
+            node_id,
+            reason,
+            timestamp_ms,
+        });
+    }
+
+    pub fn snapshot(&self) -> TelemetrySnapshot {
+        self.snapshot
+    }
+
+    pub fn failovers(&self) -> &[FailoverEvent] {
+        &self.failovers
+    }
+
+    pub fn failover_rate(&self) -> f64 {
+        if self.snapshot.total_heartbeats == 0 {
+            return 0.0;
+        }
+        self.snapshot.total_failovers as f64 / self.snapshot.total_heartbeats as f64
+    }
+}
