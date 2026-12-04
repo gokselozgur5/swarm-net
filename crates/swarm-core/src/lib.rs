@@ -171,4 +171,6 @@ pub mod vio;
 pub use vio::{ImuSample, VioConfig, VioEstimator, VioState, VisualFeature};
 pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
 pub use wind::WindField;
+pub mod wind_shear;
+pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
 pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
