@@ -23,6 +23,7 @@ pub mod mavlink;
 pub mod mesh_crypto;
 pub mod metrics;
 pub mod mpc;
+pub mod optical_flow;
 pub mod orca;
 pub mod orchestrator;
 pub mod path_astar;
