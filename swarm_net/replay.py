@@ -81,3 +81,43 @@ class FlightRecorder:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+class FlightReplayer:
+    """Deterministic JSONL flight log reader and comparator."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+
+    def frames(self) -> Iterator[ReplayFrame]:
+        """Yield ReplayFrame objects in recorded tick order."""
+        with self.path.open("r", encoding="utf-8") as fp:
+            for line in fp:
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                raw = json.loads(stripped)
+                drones = {
+                    did: _deserialize_drone(d)
+                    for did, d in raw["drones"].items()
+                }
+                yield ReplayFrame(
+                    tick=int(raw["tick"]),
+                    drones=drones,
+                    events=list(raw.get("events", [])),
+                )
+
+    def load(self) -> list[ReplayFrame]:
+        """Load all frames into memory."""
+        return list(self.frames())
+
+    def seek(self, tick: int) -> Optional[ReplayFrame]:
+        """Return the first frame matching the requested tick, or None."""
+        for frame in self.frames():
+            if frame.tick == tick:
+                return frame
+        return None
+
+    def matches(self, other_path: str | Path) -> bool:
+        """Return True if another recording has identical frame sequence."""
+        return self.load() == FlightReplayer(other_path).load()
