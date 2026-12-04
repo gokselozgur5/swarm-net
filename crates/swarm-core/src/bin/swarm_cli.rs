@@ -1,6 +1,7 @@
 //! CLI and benchmark binary for swarm-core.
 
 use std::env;
+use std::time::Instant;
 
 use swarm_core::{generate_formation, orca_step, AgentState, FormationKind, Vec3};
 
@@ -77,10 +78,31 @@ pub fn run_demo() {
     );
 }
 
+/// Benchmark 20-drone simulation steps and return average microseconds per step.
+pub fn run_bench(steps: usize) -> f64 {
+    let mut agents = build_agents(DRONE_COUNT);
+    let start = Instant::now();
+    for _ in 0..steps {
+        run_swarm_step(&mut agents, TIME_STEP);
+    }
+    let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
+    let avg_us = if steps > 0 { elapsed_us / steps as f64 } else { 0.0 };
+    println!(
+        "bench complete: drones={} steps={} total_us={:.2} avg_step_us={:.2}",
+        agents.len(),
+        steps,
+        elapsed_us,
+        avg_us
+    );
+    avg_us
+}
+
 fn main() {
     match parse_args(env::args()) {
         Ok(CliCommand::Demo) => run_demo(),
-        Ok(CliCommand::Bench { .. }) => {}
+        Ok(CliCommand::Bench { steps }) => {
+            run_bench(steps);
+        }
         Err(err) => {
             eprintln!("{err}");
             std::process::exit(1);
