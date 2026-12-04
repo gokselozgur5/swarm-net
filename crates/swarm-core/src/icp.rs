@@ -48,3 +48,39 @@ pub enum IcpError {
     EmptyScan,
     NoCorrespondences,
 }
+
+/// Apply a 2D rigid transform to a point.
+pub fn transform_point(p: Point2D, t: Transform2D) -> Point2D {
+    let (s, c) = t.theta_rad.sin_cos();
+    Point2D {
+        x: c * p.x - s * p.y + t.tx,
+        y: s * p.x + c * p.y + t.ty,
+    }
+}
+
+/// Find nearest-neighbor correspondences within `max_dist`.
+pub fn find_correspondences(
+    source: &[Point2D],
+    target: &[Point2D],
+    max_dist: f64,
+) -> Vec<(Point2D, Point2D)> {
+    let max_d2 = max_dist * max_dist;
+    let mut pairs = Vec::with_capacity(source.len());
+    for &sp in source {
+        let mut best_d2 = max_d2;
+        let mut best_tp = None;
+        for &tp in target {
+            let dx = sp.x - tp.x;
+            let dy = sp.y - tp.y;
+            let d2 = dx * dx + dy * dy;
+            if d2 <= best_d2 {
+                best_d2 = d2;
+                best_tp = Some(tp);
+            }
+        }
+        if let Some(tp) = best_tp {
+            pairs.push((sp, tp));
+        }
+    }
+    pairs
+}
