@@ -1,0 +1,55 @@
+"""Unit tests for the one-command TUI demo runner."""
+
+import io
+import unittest
+
+from swarm_net.demo import (
+    apply_demo_events,
+    build_default_sim,
+    format_telemetry_summary,
+    render_radar_grid,
+    run_demo,
+)
+from swarm_net.models import DroneState, Vec3
+
+
+class TestDemoTui(unittest.TestCase):
+    """Verify ASCII radar rendering, events, telemetry, and demo execution."""
+
+    def test_render_radar_grid_marks_alive_and_dead(self) -> None:
+        drones = {
+            "uav-1": DroneState("uav-1", Vec3(0.0, 0.0, 10.0), alive=True),
+            "uav-2": DroneState("uav-2", Vec3(100.0, 100.0, 10.0), alive=False),
+        }
+        grid = render_radar_grid(drones, width=10, height=5)
+        self.assertIn("1", grid)
+        self.assertIn("X", grid)
+        self.assertTrue(grid.startswith("+----------+"))
+
+    def test_apply_demo_events_jam_and_failover(self) -> None:
+        sim = build_default_sim()
+        jammed: set[str] = set()
+        ev1 = apply_demo_events(sim, 3, jammed)
+        self.assertEqual(len(ev1), 1)
+        self.assertIn("JAMMING", ev1[0])
+        self.assertFalse(sim.drones["uav-1"].alive)
+        ev2 = apply_demo_events(sim, 6, jammed)
+        self.assertEqual(len(ev2), 1)
+        self.assertIn("FAILOVER", ev2[0])
+        self.assertTrue(sim.drones["uav-1"].alive)
+
+    def test_format_telemetry_summary_and_run_demo(self) -> None:
+        sim = build_default_sim()
+        summary = format_telemetry_summary(sim, ["JAMMING: test"])
+        self.assertIn("ALIVE: 3/3", summary)
+        self.assertIn("EVENT: JAMMING: test", summary)
+        buf = io.StringIO()
+        code = run_demo(steps=7, delay=0.0, stream=buf)
+        self.assertEqual(code, 0)
+        output = buf.getvalue()
+        self.assertIn("STEP 7/7", output)
+        self.assertIn("FAILOVER", output)
+
+
+if __name__ == "__main__":
+    unittest.main()
