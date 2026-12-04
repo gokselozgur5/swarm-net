@@ -31,6 +31,24 @@ class TestThorLLME2E(unittest.TestCase):
             timeout_s=2.0,
         )
 
+    def test_thor_openai_request_contract(self) -> None:
+        valid_plan = {
+            "mission_name": "thor-perimeter",
+            "drone_count": 4,
+            "formation": "grid",
+            "waypoints": [{"x": 50.0, "y": 75.0, "z": 35.0}],
+        }
+        mock_resp = _mock_openai_response(valid_plan)
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp) as mock_open:
+            self.planner.plan("Deploy 4 drones in grid")
+        req = mock_open.call_args.args[0]
+        self.assertEqual(req.full_url, THOR_ENDPOINT)
+        self.assertEqual(req.get_header("Authorization"), "Bearer thor-local-key")
+        sent = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(sent["model"], THOR_MODEL)
+        self.assertFalse(sent["stream"])
+        self.assertEqual(sent["messages"], [{"role": "user", "content": "Deploy 4 drones in grid"}])
+
 
 if __name__ == "__main__":
     unittest.main()
