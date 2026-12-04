@@ -131,3 +131,45 @@ pub unsafe extern "C" fn swarm_orca_step(
     };
     orca_step(&a, &neighbors, horizon).into()
 }
+
+/// Create a new heap-allocated `SwarmSimHandle` with default config.
+#[no_mangle]
+pub extern "C" fn swarm_sim_new(dt: f64, orca_horizon: f64) -> *mut SwarmSimHandle {
+    let mut cfg = SimConfig::default();
+    if dt > 0.0 {
+        cfg.dt = dt;
+    }
+    if orca_horizon > 0.0 {
+        cfg.orca_horizon = orca_horizon;
+    }
+    let sim = SwarmSimulator::new(cfg, Vec::new(), Vec::new());
+    Box::into_raw(Box::new(SwarmSimHandle(sim)))
+}
+
+/// Free a `SwarmSimHandle` previously created by `swarm_sim_new`.
+///
+/// # Safety
+/// `handle` must be null or a valid pointer returned by `swarm_sim_new`.
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
+    if !handle.is_null() {
+        drop(Box::from_raw(handle));
+    }
+}
+
+/// Advance the simulator by one step and return metrics.
+///
+/// # Safety
+/// `handle` must be a valid pointer returned by `swarm_sim_new`.
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMetrics {
+    if handle.is_null() {
+        return FfiSimMetrics { step_index: 0, assignments: 0, dropped_packets: 0 };
+    }
+    let m = (*handle).0.step();
+    FfiSimMetrics {
+        step_index: m.step_index,
+        assignments: m.assignments,
+        dropped_packets: m.dropped_packets,
+    }
+}
