@@ -89,3 +89,48 @@ pub fn estimated_accuracy_m(mode: RtkFixMode, hdop: f64) -> f64 {
     };
     base * hdop.max(0.5)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nominal_solution() -> RtkSolution {
+        RtkSolution {
+            mode: RtkFixMode::RtkFixed,
+            satellites: 14,
+            hdop: 0.8,
+            rtcm_age_ms: 400,
+            baseline_m: 1_200.0,
+        }
+    }
+
+    #[test]
+    fn test_validate_solution_nominal() {
+        let cfg = RtkConfig::default();
+        assert_eq!(validate_solution(&nominal_solution(), &cfg), Ok(()));
+    }
+
+    #[test]
+    fn test_validate_solution_stale_rtcm() {
+        let cfg = RtkConfig::default();
+        let mut sol = nominal_solution();
+        sol.rtcm_age_ms = 2_500;
+        assert_eq!(
+            validate_solution(&sol, &cfg),
+            Err(RtkError::StaleCorrections { age_ms: 2_500, max_age_ms: 2_000 })
+        );
+    }
+
+    #[test]
+    fn test_validate_solution_low_sats_and_accuracy() {
+        let cfg = RtkConfig::default();
+        let mut sol = nominal_solution();
+        sol.satellites = 5;
+        assert!(matches!(
+            validate_solution(&sol, &cfg),
+            Err(RtkError::InsufficientSatellites { .. })
+        ));
+        assert!(estimated_accuracy_m(RtkFixMode::RtkFixed, 0.8) < 0.02);
+        assert!(estimated_accuracy_m(RtkFixMode::NoFix, 1.0).is_infinite());
+    }
+}
