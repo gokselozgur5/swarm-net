@@ -1,0 +1,59 @@
+"""Unit tests for quorum leader election and partition-safe state sync."""
+
+from __future__ import annotations
+
+import pytest
+
+from swarm_net.consensus import ConsensusNode, NodeRole, quorum_size
+
+
+def test_quorum_size() -> None:
+    assert quorum_size(1) == 1
+    assert quorum_size(3) == 2
+    assert quorum_size(5) == 3
+    with pytest.raises(ValueError):
+        quorum_size(0)
+
+
+def test_normal_leader_election() -> None:
+    nodes = [ConsensusNode(node_id=f"n{i}", cluster_size=3) for i in range(3)]
+    term, cand_id, ver = nodes[0].start_election()
+    assert nodes[0].role == NodeRole.CANDIDATE
+
+    for peer in nodes[1:]:
+        granted = peer.receive_vote_request(term, cand_id, ver)
+        assert granted is True
+        nodes[0].receive_vote_response(term, peer.node_id, granted)
+
+    assert nodes[0].role == NodeRole.LEADER
+    assert nodes[0].leader_id == "n0"
+    for peer in nodes[1:]:
+        assert peer.receive_heartbeat(term, "n0") is True
+        assert peer.leader_id == "n0"
+
+
+def test_split_brain_minority_cannot_commit_and_steps_down() -> None:
+    leader = ConsensusNode(node_id="n0", cluster_size=5)
+    leader.start_election()
+    leader.receive_vote_response(1, "n1", True)
+    leader.receive_vote_response(1, "n2", True)
+    assert leader.role == NodeRole.LEADER
+
+    # Minority partition: only 1 peer reachable (2 total < quorum 3)
+    assert leader.propose_state({"mode": "stale"}, reachable_peers=1) is False
+    assert leader.role == NodeRole.FOLLOWER
+    assert leader.state_version == 0
+
+
+def test_partition_heal_state_sync_convergence() -> None:
+    minority = ConsensusNode(node_id="n0", cluster_size=3, term=1, state={"k": "old"}, state_version=1)
+    majority_leader = ConsensusNode(node_id="n1", cluster_size=3, term=2, role=NodeRole.LEADER, leader_id="n1")
+    assert majority_leader.propose_state({"k": "new", "epoch": 2}, reachable_peers=1) is True
+
+    # Partition heals: minority syncs from majority leader
+    synced = minority.sync_state(majority_leader.term, majority_leader.state_version, majority_leader.state)
+    assert synced is True
+    assert minority.term == 2
+    assert minority.state == {"k": "new", "epoch": 2}
+    assert minority.state_version == 1
+    assert minority.role == NodeRole.FOLLOWER
