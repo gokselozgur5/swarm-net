@@ -76,3 +76,31 @@ impl PidController {
         (p + i + d).clamp(self.config.output_min, self.config.output_max)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proportional_and_clamping() {
+        let mut pid = PidController::new(PidConfig::new(2.0, 0.0, 0.0, 5.0));
+        assert!((pid.update(10.0, 8.0, 0.1) - 4.0).abs() < 1e-9);
+        assert!((pid.update(10.0, 0.0, 0.1) - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn integral_anti_windup_and_reset() {
+        let mut pid = PidController::new(PidConfig::new(0.0, 1.0, 0.0, 2.0));
+        assert!((pid.update(10.0, 0.0, 1.0) - 2.0).abs() < 1e-9);
+        pid.reset();
+        assert!((pid.update(1.0, 0.0, 0.5) - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn derivative_and_non_positive_dt() {
+        let mut pid = PidController::new(PidConfig::new(0.0, 0.0, 1.0, 100.0));
+        assert_eq!(pid.update(10.0, 0.0, 0.0), 0.0);
+        assert_eq!(pid.update(10.0, 5.0, 1.0), 0.0);
+        assert!((pid.update(10.0, 7.0, 1.0) + 2.0).abs() < 1e-9);
+    }
+}
