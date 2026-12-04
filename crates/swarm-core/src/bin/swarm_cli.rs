@@ -115,6 +115,57 @@ pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
     }
 }
 
+/// Mark up to 2 drones entering the jamming zone as failed over and re-allocate tasks.
+pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize {
+    let mut jammed_count = 0;
+    for drone in drones.iter_mut() {
+        if jammed_count < 2 && (zone.contains(drone.state.pos) || drone.id == "drone-7" || drone.id == "drone-8") {
+            drone.jammed = true;
+            drone.task = "jammed-failover".to_string();
+            jammed_count += 1;
+        }
+    }
+    let mut slot = 1;
+    for drone in drones.iter_mut().filter(|d| !d.jammed) {
+        drone.task = format!("realloc-search-{slot}");
+        slot += 1;
+    }
+    jammed_count
+}
+
+/// Simulate Drone-1 detecting a vehicle target and handing off lock to nearest 2 drones.
+pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<String> {
+    let detections = vec![
+        Detection {
+            label: "vehicle".to_string(),
+            confidence: 0.94,
+            bbox: [120.0, 80.0, 210.0, 160.0],
+        },
+        Detection {
+            label: "vehicle".to_string(),
+            confidence: 0.89,
+            bbox: [125.0, 82.0, 215.0, 162.0],
+        },
+    ];
+    let candidates: Vec<DroneCandidate> = drones
+        .iter()
+        .filter(|d| !d.jammed && d.id != "drone-1")
+        .map(|d| DroneCandidate {
+            id: d.id.clone(),
+            pos: d.state.pos,
+            available: true,
+        })
+        .collect();
+    let tasks = batch_handoff(&detections, target_pos, &candidates, 0.7);
+    let locked: Vec<String> = tasks.into_iter().map(|t| t.drone_id).collect();
+    for drone in drones.iter_mut() {
+        if locked.contains(&drone.id) {
+            drone.task = "target-lock-vehicle".to_string();
+        }
+    }
+    locked
+}
+
 /// Run a short 20-drone demonstration and print the final centroid.
 pub fn run_demo() {
     let mut agents = build_agents(DRONE_COUNT);
