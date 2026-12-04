@@ -60,7 +60,7 @@ class MissionAuditLog:
 
     @property
     def entries(self) -> tuple[AuditEntry, ...]:
-        return tuple(self._entries)
+        return tuple(copy.deepcopy(entry) for entry in self._entries)
 
     def append(
         self,
@@ -85,7 +85,7 @@ class MissionAuditLog:
             entry_hash=entry_hash,
         )
         self._entries.append(entry)
-        return entry
+        return copy.deepcopy(entry)
 
     def verify(self) -> tuple[bool, int | None]:
         """Verify full chain integrity; return (True, None) or (False, bad_seq)."""
