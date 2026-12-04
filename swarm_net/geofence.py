@@ -56,3 +56,57 @@ class GeofenceBounds:
             y=min(max(pos.y, self.min_corner.y), self.max_corner.y),
             z=min(max(pos.z, self.min_corner.z), self.max_corner.z),
         )
+
+
+class GeofenceManager:
+    """Enforces 3D geofence bounds and no-fly zone rerouting."""
+
+    def __init__(
+        self,
+        bounds: GeofenceBounds | None = None,
+        zones: Iterable[NoFlyCylinder | NoFlyBox] = (),
+        safety_margin: float = 2.0,
+    ) -> None:
+        """Initialize manager with optional bounds and no-fly zones."""
+        self.bounds = bounds
+        self.zones: List[NoFlyCylinder | NoFlyBox] = list(zones)
+        self.safety_margin = safety_margin
+
+    def is_safe(self, pos: Vec3) -> bool:
+        """Return True if pos is inside bounds and outside all no-fly zones."""
+        if self.bounds and self.bounds.clamp(pos) != pos:
+            return False
+        return not any(z.contains(pos, self.safety_margin) for z in self.zones)
+
+    def clamp_position(self, pos: Vec3) -> Vec3:
+        """Clamp pos to operational bounds if configured."""
+        return self.bounds.clamp(pos) if self.bounds else pos
+
+    def reroute_waypoint(self, start: Vec3, goal: Vec3) -> List[Vec3]:
+        """Return safe waypoint list from start to goal, adding detour if blocked."""
+        clamped_goal = self.clamp_position(goal)
+        midpoint = Vec3(
+            (start.x + clamped_goal.x) * 0.5,
+            (start.y + clamped_goal.y) * 0.5,
+            (start.z + clamped_goal.z) * 0.5,
+        )
+        if self.is_safe(midpoint) and self.is_safe(clamped_goal):
+            return [clamped_goal]
+        detour = self._find_detour(midpoint, clamped_goal)
+        return [detour, clamped_goal] if detour != clamped_goal else [clamped_goal]
+
+    def _find_detour(self, blocked: Vec3, fallback: Vec3) -> Vec3:
+        """Probe lateral and vertical offsets to find a safe detour point."""
+        step = max(self.safety_margin * 2.0, 5.0)
+        candidates = (
+            Vec3(blocked.x + step, blocked.y, blocked.z),
+            Vec3(blocked.x - step, blocked.y, blocked.z),
+            Vec3(blocked.x, blocked.y + step, blocked.z),
+            Vec3(blocked.x, blocked.y - step, blocked.z),
+            Vec3(blocked.x, blocked.y, blocked.z + step),
+        )
+        for cand in candidates:
+            clamped = self.clamp_position(cand)
+            if self.is_safe(clamped):
+                return clamped
+        return fallback
