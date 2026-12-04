@@ -55,3 +55,39 @@ impl PolygonFence {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square_fence(mode: FenceMode) -> PolygonFence {
+        PolygonFence {
+            vertices: vec![
+                Point2D { x: 0.0, y: 0.0 },
+                Point2D { x: 10.0, y: 0.0 },
+                Point2D { x: 10.0, y: 10.0 },
+                Point2D { x: 0.0, y: 10.0 },
+            ],
+            mode,
+            min_alt: 5.0,
+            max_alt: 50.0,
+        }
+    }
+
+    #[test]
+    fn keep_in_allows_inside_and_blocks_outside() {
+        let fence = square_fence(FenceMode::KeepIn);
+        assert!(fence.is_allowed(5.0, 5.0, 20.0));
+        assert!(!fence.is_allowed(15.0, 5.0, 20.0));
+        assert!(!fence.is_allowed(5.0, 5.0, 2.0));
+        assert!(!fence.is_allowed(5.0, 5.0, 60.0));
+    }
+
+    #[test]
+    fn keep_out_blocks_inside_and_allows_outside_or_above() {
+        let fence = square_fence(FenceMode::KeepOut);
+        assert!(!fence.is_allowed(5.0, 5.0, 20.0));
+        assert!(fence.is_allowed(15.0, 5.0, 20.0));
+        assert!(fence.is_allowed(5.0, 5.0, 60.0));
+    }
+}
