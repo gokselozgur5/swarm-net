@@ -106,3 +106,47 @@ def decode_command_long(payload: bytes) -> dict[str, float | int | tuple[float, 
         "confirmation": confirmation,
         "params": tuple(params),
     }
+
+
+_POS_TARGET_LOCAL_NED_FMT = "<IfffffffffffHBBB"
+
+
+def encode_set_position_target_local_ned(
+    time_boot_ms: int,
+    x: float,
+    y: float,
+    z: float,
+    vx: float = 0.0,
+    vy: float = 0.0,
+    vz: float = 0.0,
+    afx: float = 0.0,
+    afy: float = 0.0,
+    afz: float = 0.0,
+    yaw: float = 0.0,
+    yaw_rate: float = 0.0,
+    type_mask: int = 0b0000_1111_1111_1000,
+    target_system: int = 1,
+    target_component: int = 1,
+    coordinate_frame: int = 1,
+    seq: int = 0,
+    sys_id: int = 1,
+    comp_id: int = 1,
+) -> bytes:
+    """Encode a MAVLink v2 SET_POSITION_TARGET_LOCAL_NED (msg_id=84) frame."""
+    payload = struct.pack(
+        _POS_TARGET_LOCAL_NED_FMT,
+        time_boot_ms, x, y, z, vx, vy, vz, afx, afy, afz, yaw, yaw_rate,
+        type_mask, target_system, target_component, coordinate_frame,
+    )
+    return encode_frame(MSG_SET_POSITION_TARGET_LOCAL_NED, payload, seq=seq, sys_id=sys_id, comp_id=comp_id)
+
+
+def decode_set_position_target_local_ned(payload: bytes) -> dict[str, float | int]:
+    """Decode a SET_POSITION_TARGET_LOCAL_NED payload into a field dictionary."""
+    fields = struct.unpack(_POS_TARGET_LOCAL_NED_FMT, payload)
+    keys = (
+        "time_boot_ms", "x", "y", "z", "vx", "vy", "vz",
+        "afx", "afy", "afz", "yaw", "yaw_rate",
+        "type_mask", "target_system", "target_component", "coordinate_frame",
+    )
+    return dict(zip(keys, fields, strict=True))
