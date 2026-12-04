@@ -1,0 +1,57 @@
+//! 2D polygon geofence containment and keep-in/keep-out evaluation.
+
+/// A 2D planar vertex in local ENU coordinates (meters).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point2D {
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Enforcement mode for a polygon geofence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FenceMode {
+    KeepIn,
+    KeepOut,
+}
+
+/// 2D polygon geofence with optional altitude bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PolygonFence {
+    pub vertices: Vec<Point2D>,
+    pub mode: FenceMode,
+    pub min_alt: f64,
+    pub max_alt: f64,
+}
+
+impl PolygonFence {
+    /// Returns true if `(x, y)` lies inside the polygon using ray-casting.
+    pub fn contains_2d(&self, x: f64, y: f64) -> bool {
+        let n = self.vertices.len();
+        if n < 3 {
+            return false;
+        }
+        let mut inside = false;
+        let mut j = n - 1;
+        for i in 0..n {
+            let vi = self.vertices[i];
+            let vj = self.vertices[j];
+            let intersects = ((vi.y > y) != (vj.y > y))
+                && (x < (vj.x - vi.x) * (y - vi.y) / (vj.y - vi.y) + vi.x);
+            if intersects {
+                inside = !inside;
+            }
+            j = i;
+        }
+        inside
+    }
+
+    /// Evaluates whether `(x, y, z)` is permitted under `FenceMode` and altitude bounds.
+    pub fn is_allowed(&self, x: f64, y: f64, z: f64) -> bool {
+        let in_alt = z >= self.min_alt && z <= self.max_alt;
+        let in_poly = self.contains_2d(x, y);
+        match self.mode {
+            FenceMode::KeepIn => in_poly && in_alt,
+            FenceMode::KeepOut => !(in_poly && in_alt),
+        }
+    }
+}
