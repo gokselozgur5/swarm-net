@@ -6,6 +6,7 @@ pub mod formation;
 pub mod jamming;
 pub mod orca;
 pub mod telemetry;
+pub mod uxrce;
 pub mod vec3;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
@@ -14,4 +15,5 @@ pub use formation::{generate_formation, FormationKind};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use orca::{orca_step, AgentState};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
+pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
