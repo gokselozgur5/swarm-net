@@ -1,0 +1,24 @@
+services:
+  zenoh-router:
+    image: eclipse/zenoh:latest
+    container_name: swarm-zenoh-router
+    ports:
+      - "7447:7447"
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - swarm_net
+
+  micro-xrce-agent:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.jazzy
+    container_name: swarm-micro-xrce-agent
+    command: ["MicroXRCEAgent", "udp4", "-p", "8888"]
+    ports:
+      - "8888:8888/udp"
+    depends_on:
+      - zenoh-router
+    restart: unless-stopped
+    networks:
+      - swarm_net
