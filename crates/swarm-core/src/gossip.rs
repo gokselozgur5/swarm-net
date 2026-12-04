@@ -82,3 +82,47 @@ impl GossipNode {
         updated
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upsert_bumps_version_and_get_returns_entry() {
+        let mut node = GossipNode::new(1);
+        assert_eq!(node.upsert("leader", "uav-1"), 1);
+        assert_eq!(node.upsert("leader", "uav-2"), 2);
+        let entry = node.get("leader").unwrap();
+        assert_eq!(entry.value, "uav-2");
+        assert_eq!(entry.version, 2);
+        assert_eq!(entry.origin_id, 1);
+    }
+
+    #[test]
+    fn anti_entropy_sync_converges_nodes() {
+        let mut a = GossipNode::new(1);
+        let mut b = GossipNode::new(2);
+        a.upsert("mode", "patrol");
+        b.upsert("battery", "85");
+
+        let diff_a_to_b = a.diff_for_digest(&b.digest());
+        assert_eq!(b.merge_entries(&diff_a_to_b), 1);
+        assert_eq!(b.get("mode").unwrap().value, "patrol");
+
+        let diff_b_to_a = b.diff_for_digest(&a.digest());
+        assert_eq!(a.merge_entries(&diff_b_to_a), 1);
+        assert_eq!(a.get("battery").unwrap().value, "85");
+    }
+
+    #[test]
+    fn merge_tie_breaks_by_higher_origin_id() {
+        let mut a = GossipNode::new(1);
+        let mut b = GossipNode::new(5);
+        a.upsert("k", "from-1");
+        b.upsert("k", "from-5");
+
+        let incoming = b.diff_for_digest(&BTreeMap::new());
+        assert_eq!(a.merge_entries(&incoming), 1);
+        assert_eq!(a.get("k").unwrap().value, "from-5");
+    }
+}
