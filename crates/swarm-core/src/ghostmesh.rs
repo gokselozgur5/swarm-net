@@ -87,3 +87,53 @@ impl WireFrame {
         })
     }
 }
+
+use std::collections::BTreeMap;
+
+/// Active peer record tracked by the beacon adapter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeerEntry {
+    pub peer_id: u32,
+    pub last_seq: u32,
+    pub last_seen_ms: u64,
+}
+
+/// Beacon adapter for ghostmesh peer discovery and liveness.
+#[derive(Debug, Default)]
+pub struct BeaconAdapter {
+    ttl_ms: u64,
+    peers: BTreeMap<u32, PeerEntry>,
+}
+
+impl BeaconAdapter {
+    /// Create a beacon adapter with the given peer expiry TTL in milliseconds.
+    pub fn new(ttl_ms: u64) -> Self {
+        Self { ttl_ms, peers: BTreeMap::new() }
+    }
+
+    /// Build a beacon wire frame for `local_id` at `seq`.
+    pub fn build_beacon(local_id: u32, seq: u32) -> WireFrame {
+        WireFrame { kind: FrameKind::Beacon, sender_id: local_id, seq, payload: Vec::new() }
+    }
+
+    /// Ingest an inbound beacon or heartbeat frame and update peer liveness.
+    pub fn ingest_frame(&mut self, frame: &WireFrame, now_ms: u64) {
+        if matches!(frame.kind, FrameKind::Beacon | FrameKind::Heartbeat) {
+            self.peers.insert(
+                frame.sender_id,
+                PeerEntry { peer_id: frame.sender_id, last_seq: frame.seq, last_seen_ms: now_ms },
+            );
+        }
+    }
+
+    /// Remove peers whose last seen timestamp exceeds `ttl_ms` and return active count.
+    pub fn prune_expired(&mut self, now_ms: u64) -> usize {
+        self.peers.retain(|_, p| now_ms.saturating_sub(p.last_seen_ms) <= self.ttl_ms);
+        self.peers.len()
+    }
+
+    /// Return the number of currently tracked peers.
+    pub fn peer_count(&self) -> usize {
+        self.peers.len()
+    }
+}
