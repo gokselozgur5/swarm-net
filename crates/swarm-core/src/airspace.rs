@@ -89,3 +89,42 @@ fn point_to_segment_dist_2d(p: Vec3, a: Vec3, b: Vec3) -> f64 {
     let proj_y = a.y + t * aby;
     ((p.x - proj_x).powi(2) + (p.y - proj_y).powi(2)).sqrt()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_corridor(id: &str) -> AirspaceCorridor {
+        AirspaceCorridor {
+            id: id.to_string(),
+            start: Vec3::new(0.0, 0.0, 50.0),
+            end: Vec3::new(100.0, 0.0, 50.0),
+            radius_m: 15.0,
+            band: AltitudeBand::new(40.0, 80.0).expect("valid band"),
+        }
+    }
+
+    #[test]
+    fn altitude_band_validation_and_bounds() {
+        assert_eq!(AltitudeBand::new(80.0, 40.0), Err(AirspaceError::InvalidAltitudeBand));
+        let band = AltitudeBand::new(20.0, 60.0).expect("valid band");
+        assert!(band.contains(20.0));
+        assert!(band.contains(60.0));
+        assert!(!band.contains(61.0));
+    }
+
+    #[test]
+    fn corridor_conflict_and_removal() {
+        let mut mgr = AirspaceManager::new();
+        mgr.add_corridor(sample_corridor("c1")).expect("add c1");
+        assert_eq!(
+            mgr.add_corridor(sample_corridor("c1")),
+            Err(AirspaceError::DuplicateCorridor("c1".to_string()))
+        );
+        assert!(!mgr.is_clear(Vec3::new(50.0, 10.0, 55.0)));
+        assert!(mgr.is_clear(Vec3::new(50.0, 10.0, 90.0)));
+        assert!(mgr.is_clear(Vec3::new(50.0, 30.0, 55.0)));
+        mgr.remove_corridor("c1").expect("remove c1");
+        assert!(mgr.is_clear(Vec3::new(50.0, 10.0, 55.0)));
+    }
+}
