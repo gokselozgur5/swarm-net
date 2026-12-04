@@ -36,3 +36,5 @@ python3 -m unittest discover -s tests -v
 2. **Collision Avoidance & Formation:** ORCA/Boids local avoidance and dynamic formation controller.
 3. **ROS 2 & PX4 SITL Bridge:** Micro-XRCE-DDS (`uXRCE-DDS`) PX4 topic bindings, Zenoh (`rmw_zenoh_cpp`) inter-agent routing, and multi-vehicle Gazebo SITL integration on ROS 2 Jazzy.
 4. **CoT / ATAK Telemetry:** Cursor-on-Target state streaming for live situational awareness.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) for the full engineering roadmap, subsystem architecture, and verification matrix.
