@@ -31,6 +31,7 @@ pub mod gimbal;
 pub mod gossip;
 pub mod health;
 pub mod hungarian;
+pub mod icp;
 pub mod imu_preint;
 pub mod jammer_loc;
 pub mod jamming;
