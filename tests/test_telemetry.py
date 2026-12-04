@@ -30,3 +30,20 @@ class TestTelemetry(unittest.TestCase):
         self.assertEqual(snap.completion_rate, 0.5)
         self.assertEqual(snap.avg_battery, 70.0)
         self.assertEqual(snap.mesh_connectivity_ratio, 1.0)
+
+    def test_export_cot_events_filters_dead_drones(self) -> None:
+        drones = {
+            "d1": DroneState("d1", Vec3(1.0, 2.0, 3.0), battery=95.0, active_task_id="t1"),
+            "d2": DroneState("d2", Vec3(4.0, 5.0, 6.0), alive=False),
+        }
+        sim = SwarmSimulation(drones=drones, tasks={})
+        sim.sim_time = 4.0
+        events = export_cot_events(sim)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["uid"], "d1")
+        self.assertEqual(events[0]["point"], {"x": 1.0, "y": 2.0, "z": 3.0})
+        self.assertEqual(events[0]["detail"]["active_task_id"], "t1")
+
+
+if __name__ == "__main__":
+    unittest.main()
