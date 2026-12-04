@@ -38,6 +38,17 @@ class TestChaosScale(unittest.TestCase):
         self.assertTrue(all(t.completed for t in tasks.values()))
         self.assertEqual(sum(1 for d in drones.values() if d.alive), 20)
 
+    def test_twenty_drone_attrition_failover(self) -> None:
+        drones, tasks = _build_fleet(20)
+        sim = SwarmSimulation(drones, tasks, speed_mps=20.0)
+        sim.step(dt=1.0)
+        for idx in range(5):
+            drones[f"uav-{idx}"].alive = False
+        for _ in range(30):
+            sim.step(dt=1.0)
+        self.assertTrue(all(t.completed for t in tasks.values()))
+        self.assertEqual(sum(1 for d in drones.values() if d.alive), 15)
+
 
 if __name__ == "__main__":
     unittest.main()
