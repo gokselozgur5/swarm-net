@@ -44,3 +44,15 @@ def test_jsonl_roundtrip():
     assert restored.verify() == (True, None)
     assert len(restored.entries) == 2
     assert restored.entries[1].actor == "drone-2"
+
+
+def test_append_isolates_nested_payload_from_caller_mutation():
+    log = MissionAuditLog()
+    payload = {"nested": {"armed": True}, "waypoints": [1, 2]}
+    entry = log.append("MISSION_UPDATE", "coordinator", payload, timestamp="2026-01-01T00:00:00Z")
+
+    payload["nested"]["armed"] = False
+    payload["waypoints"].append(3)
+
+    assert entry.payload == {"nested": {"armed": True}, "waypoints": [1, 2]}
+    assert log.verify() == (True, None)
