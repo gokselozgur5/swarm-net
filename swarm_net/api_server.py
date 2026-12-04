@@ -85,7 +85,7 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
                 prompt = str(body.get("prompt", "")).strip()
                 if not prompt:
                     raise ValueError("prompt is required")
-                plan = self.api_state.planner.plan_mission(prompt)
+                plan = self.api_state.planner.plan(prompt)
                 self._send_json(200, plan.to_dict())
             elif self.path == "/swarm/step":
                 dt = float(body.get("dt", 1.0))
