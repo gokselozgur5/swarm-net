@@ -89,3 +89,42 @@ pub fn batch_handoff(
     }
     tasks
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn drone(id: u32, x: f64, y: f64, available: bool) -> DroneCandidate {
+        DroneCandidate { drone_id: id, position: Vec3::new(x, y, 0.0), available }
+    }
+
+    fn det(id: u64, conf: f64, x: f64, y: f64) -> Detection {
+        Detection { id, label: "target".to_string(), confidence: conf, position: Vec3::new(x, y, 0.0) }
+    }
+
+    #[test]
+    fn selects_nearest_available_drone() {
+        let candidates = vec![drone(1, 0.0, 0.0, false), drone(2, 10.0, 0.0, true), drone(3, 3.0, 4.0, true)];
+        let task = handoff_detection(&det(10, 0.9, 0.0, 0.0), &candidates, 0.5).unwrap();
+        assert_eq!(task.drone_id, 3);
+        assert!((task.distance - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn filters_low_confidence_detection() {
+        let candidates = vec![drone(1, 0.0, 0.0, true)];
+        assert!(handoff_detection(&det(11, 0.4, 0.0, 0.0), &candidates, 0.5).is_none());
+    }
+
+    #[test]
+    fn batch_handoff_assigns_distinct_drones_by_confidence() {
+        let candidates = vec![drone(1, 0.0, 0.0, true), drone(2, 10.0, 0.0, true)];
+        let detections = vec![det(1, 0.7, 1.0, 0.0), det(2, 0.95, 0.5, 0.0)];
+        let tasks = batch_handoff(&detections, &candidates, 0.5);
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].detection_id, 2);
+        assert_eq!(tasks[0].drone_id, 1);
+        assert_eq!(tasks[1].detection_id, 1);
+        assert_eq!(tasks[1].drone_id, 2);
+    }
+}
