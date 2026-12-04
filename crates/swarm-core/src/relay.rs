@@ -68,3 +68,31 @@ pub fn plan_relay_positions(
     }
     Ok(positions)
 }
+
+/// Selects the best candidate relay that bridges `origin` and `target` within range.
+pub fn select_best_relay(
+    origin: Vec3,
+    target: Vec3,
+    candidates: &[RelayNode],
+    config: &RelayConfig,
+) -> Result<RelayNode, RelayError> {
+    if config.max_hop_range_m <= 0.0 {
+        return Err(RelayError::InvalidRange);
+    }
+    if candidates.is_empty() {
+        return Err(RelayError::EmptyCandidates);
+    }
+    let mut best: Option<(f64, RelayNode)> = None;
+    for &node in candidates {
+        let d1 = distance_m(origin, node.position);
+        let d2 = distance_m(node.position, target);
+        let worst_hop = d1.max(d2);
+        if worst_hop <= config.max_hop_range_m {
+            let score = node.battery_pct - 0.05 * worst_hop;
+            if best.map_or(true, |(b_score, _)| score > b_score) {
+                best = Some((score, node));
+            }
+        }
+    }
+    best.map(|(_, node)| node).ok_or(RelayError::UnreachableTarget)
+}
