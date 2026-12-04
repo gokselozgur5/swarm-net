@@ -61,6 +61,7 @@ pub mod uwb;
 pub mod uxrce;
 pub mod vec3;
 pub mod vision;
+pub mod voronoi;
 pub mod wind;
 pub mod zenoh_bus;
 
