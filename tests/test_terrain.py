@@ -1,0 +1,43 @@
+"""Unit tests for DEM elevation grid and AGL clearance controller."""
+
+import pytest
+
+from swarm_net.terrain import AGLController, ElevationGrid
+
+
+def test_elevation_grid_bilinear_and_clamping() -> None:
+    grid = ElevationGrid(
+        elevations=(
+            (0.0, 10.0),
+            (20.0, 30.0),
+        ),
+        origin_x=0.0,
+        origin_y=0.0,
+        cell_size=10.0,
+    )
+    assert grid.elevation_at(0.0, 0.0) == pytest.approx(0.0)
+    assert grid.elevation_at(10.0, 10.0) == pytest.approx(30.0)
+    assert grid.elevation_at(5.0, 5.0) == pytest.approx(15.0)
+    assert grid.elevation_at(-5.0, -5.0) == pytest.approx(0.0)
+    assert grid.elevation_at(25.0, 25.0) == pytest.approx(30.0)
+
+
+def test_elevation_grid_validation() -> None:
+    with pytest.raises(ValueError):
+        ElevationGrid(elevations=((0.0,),), cell_size=0.0)
+    with pytest.raises(ValueError):
+        ElevationGrid(elevations=())
+    with pytest.raises(ValueError):
+        ElevationGrid(elevations=((0.0, 1.0), (2.0,)))
+
+
+def test_agl_controller_clearance_and_command() -> None:
+    grid = ElevationGrid(elevations=((100.0, 100.0), (100.0, 100.0)))
+    ctrl = AGLController(grid=grid, min_agl=10.0, target_agl=25.0, kp_z=0.5, max_vz=4.0)
+    assert ctrl.agl_at(0.5, 0.5, 115.0) == pytest.approx(15.0)
+    assert ctrl.is_safe(0.5, 0.5, 110.0) is True
+    assert ctrl.is_safe(0.5, 0.5, 109.9) is False
+    assert ctrl.target_altitude(0.5, 0.5) == pytest.approx(125.0)
+    assert ctrl.vertical_command(0.5, 0.5, 121.0) == pytest.approx(2.0)
+    assert ctrl.vertical_command(0.5, 0.5, 100.0) == pytest.approx(4.0)
+    assert ctrl.vertical_command(0.5, 0.5, 150.0) == pytest.approx(-4.0)
