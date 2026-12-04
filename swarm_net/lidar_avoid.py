@@ -31,3 +31,24 @@ class SectorBin:
     index: int
     center_angle: float
     min_range: float
+
+
+def bin_sectors(scan: LaserScan, num_sectors: int = 36) -> list[SectorBin]:
+    """Bin a 360-degree LaserScan into equal angular sectors."""
+    if num_sectors <= 0:
+        raise ValueError("num_sectors must be positive")
+    sector_width = (2.0 * math.pi) / num_sectors
+    mins = [math.inf] * num_sectors
+    n = len(scan.ranges)
+    inc = scan.angle_increment or ((2.0 * math.pi) / n if n else 0.0)
+    for i, r in enumerate(scan.ranges):
+        if not math.isfinite(r) or r < scan.range_min or r > scan.range_max:
+            continue
+        angle = (scan.angle_min + i * inc) % (2.0 * math.pi)
+        idx = int(angle / sector_width) % num_sectors
+        if r < mins[idx]:
+            mins[idx] = r
+    return [
+        SectorBin(i, (i + 0.5) * sector_width, mins[i])
+        for i in range(num_sectors)
+    ]
