@@ -27,6 +27,7 @@ pub mod path_astar;
 pub mod pid;
 pub mod replay;
 pub mod rf_prop;
+pub mod ros2_bridge;
 pub mod sar_grid;
 pub mod sim;
 pub mod tak_sender;
@@ -77,6 +78,10 @@ pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use rf_prop::{
     evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
     RfLinkBudget, RfLinkConfig, RfModel,
+};
+pub use ros2_bridge::{
+    build_namespaced_topic, validate_topic_name, Durability, HistoryPolicy, Reliability, Ros2Bridge,
+    Ros2Error, Ros2Header, Ros2Message, Ros2Qos,
 };
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
