@@ -59,3 +59,26 @@ fn twenty_drone_auction_assigns_all_unique_tasks() {
     let assignments = assign_tasks(&bids);
     assert_eq!(assignments.len(), 20);
 }
+
+#[test]
+fn jamming_failover_triggers_ghostmesh_recovery() {
+    let zone = JamZone {
+        center: Vec3::new(10.0, 0.0, 0.0),
+        radius: 15.0,
+        drop_prob: 1.0,
+    };
+    let filter = JammingFilter::new(vec![zone]);
+    let mut recorder = TelemetryRecorder::new();
+
+    if filter.should_drop(Vec3::new(10.0, 0.0, 0.0), 42) {
+        recorder.record_failover(1, FailoverReason::JammingDetected, 100);
+    }
+
+    let mut mesh = BeaconAdapter::new(1);
+    let frame = mesh.encode_heartbeat(Vec3::new(10.0, 0.0, 0.0), 200);
+    let decoded = mesh.decode_frame(&frame).expect("valid ghostmesh frame");
+    assert_eq!(decoded.sender_id, 1);
+
+    let snap = recorder.snapshot();
+    assert_eq!(snap.failover_count, 1);
+}
