@@ -85,3 +85,39 @@ fn reconstruct_path(came_from: &HashMap<GridCell, GridCell>, mut cur: GridCell) 
     path.reverse();
     path
 }
+
+/// Computes a shortest 8-connected path from `start` to `goal` on `grid`.
+pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<GridCell>> {
+    if !grid.is_walkable(start) || !grid.is_walkable(goal) {
+        return None;
+    }
+    let mut open = BinaryHeap::new();
+    let mut came_from: HashMap<GridCell, GridCell> = HashMap::new();
+    let mut g_score: HashMap<GridCell, i32> = HashMap::from([(start, 0)]);
+    open.push(OpenNode { cell: start, f_cost: octile_heuristic(start, goal), g_cost: 0 });
+    while let Some(current) = open.pop() {
+        if current.cell == goal {
+            return Some(reconstruct_path(&came_from, goal));
+        }
+        if current.g_cost > *g_score.get(&current.cell).unwrap_or(&i32::MAX) {
+            continue;
+        }
+        for (dx, dy, step_cost) in [
+            (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10),
+            (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14),
+        ] {
+            let next = GridCell::new(current.cell.x + dx, current.cell.y + dy);
+            if !grid.is_walkable(next) {
+                continue;
+            }
+            let tentative_g = current.g_cost + step_cost;
+            if tentative_g < *g_score.get(&next).unwrap_or(&i32::MAX) {
+                came_from.insert(next, current.cell);
+                g_score.insert(next, tentative_g);
+                let f_cost = tentative_g + octile_heuristic(next, goal);
+                open.push(OpenNode { cell: next, f_cost, g_cost: tentative_g });
+            }
+        }
+    }
+    None
+}
