@@ -65,6 +65,21 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
     ts = _timestamp()
     jammed_ids = set(mission_state.get("jammed_ids", (2, 4))) if mission_state else {2, 4}
     locked_ids = set(mission_state.get("locked_ids", (1, 3))) if mission_state else {1, 3}
+    if mission_state and mission_state.get("sim") is not None:
+        sim = mission_state["sim"]
+        sim.step(0.1)
+        entities = []
+        for idx, drone in enumerate(sim.drones.values()):
+            jammed = idx in jammed_ids and (10 <= int(t) % 30 < 20)
+            color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0}
+            entities.append({
+                "timestamp": ts, "frame_id": "map", "id": drone.drone_id,
+                "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
+                "cubes": [{"pose": {"position": {"x": drone.position.x, "y": drone.position.y, "z": drone.position.z},
+                                    "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}},
+                           "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
+            })
+        return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
     tx = float(mission_state.get("target_x", 0.0)) if mission_state else 0.0
     ty = float(mission_state.get("target_y", 0.0)) if mission_state else 0.0
     tz = float(mission_state.get("target_z", 4.0)) if mission_state else 4.0
@@ -92,11 +107,16 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
 
 
 def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
-    """Build mission state hook from thor / llm_planner when available."""
+    """Build mission state hook from thor / llm_planner and real SwarmSimulation."""
     state: dict[str, Any] = {"goal": goal, "planner": "thor", "jammed_ids": [2, 4], "locked_ids": [1, 3]}
     try:
         from swarm_net import llm_planner  # noqa: F401
+        from swarm_net.models import DroneState, Task, Vec3
+        from swarm_net.sim import SwarmSimulation
+        drones = {f"drone-{i + 1}": DroneState(drone_id=f"drone-{i + 1}", position=Vec3(float(i), 0.0, 4.0)) for i in range(8)}
+        tasks = {"patrol-1": Task(task_id="patrol-1", target=Vec3(0.0, 0.0, 4.0))}
         state["planner"] = "llm_planner"
+        state["sim"] = SwarmSimulation(drones=drones, tasks=tasks)
     except Exception:
         pass
     return state
