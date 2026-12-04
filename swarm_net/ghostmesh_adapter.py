@@ -88,3 +88,29 @@ class GhostMeshAdapter:
             seq=int(data["seq"]),
             neighbors=tuple(str(n) for n in data.get("neighbors", [])),
         )
+
+
+    def encode_task(self, task: Task) -> bytes:
+        """Encode a Task into a ghostmesh task wire frame."""
+        payload: Dict[str, Any] = {
+            "task_id": task.task_id,
+            "target": [round(task.target.x, 3), round(task.target.y, 3), round(task.target.z, 3)],
+            "priority": task.priority,
+            "assigned_to": task.assigned_to,
+            "completed": task.completed,
+        }
+        return encode_wire_frame(FRAME_TASK, payload)
+
+    def decode_task(self, raw: bytes) -> GhostTaskFrame:
+        """Decode raw wire bytes into a GhostTaskFrame dataclass."""
+        frame_type, data = decode_wire_frame(raw)
+        if frame_type != FRAME_TASK:
+            raise ValueError(f"Expected task frame, got {frame_type!r}")
+        target = data["target"]
+        return GhostTaskFrame(
+            task_id=str(data["task_id"]),
+            target=(float(target[0]), float(target[1]), float(target[2])),
+            priority=int(data["priority"]),
+            assigned_to=data.get("assigned_to"),
+            completed=bool(data.get("completed", False)),
+        )
