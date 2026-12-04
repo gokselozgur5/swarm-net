@@ -1,0 +1,41 @@
+"""Unit tests for autonomous charging pad queue and precision landing."""
+
+import pytest
+
+from swarm_net.charging_dock import ChargingDockQueue, LandingPose, PadState
+
+
+def test_priority_queue_orders_by_lowest_battery_then_time() -> None:
+    dock = ChargingDockQueue(["pad-1"])
+    dock.enqueue("drone-a", battery_pct=45.0, requested_at=1.0)
+    dock.enqueue("drone-b", battery_pct=18.0, requested_at=2.0)
+    dock.enqueue("drone-c", battery_pct=18.0, requested_at=1.5)
+
+    assert dock.assign_next() == ("pad-1", "drone-c")
+    assert dock.assign_next() is None
+
+
+def test_precision_landing_tolerance_and_release() -> None:
+    dock = ChargingDockQueue(["pad-1"], max_pos_m=0.08, max_yaw_deg=5.0)
+    dock.enqueue("drone-a", battery_pct=20.0, requested_at=1.0)
+    pad_id, drone_id = dock.assign_next()
+
+    assert dock.attempt_landing(pad_id, drone_id, LandingPose(0.10, 0.0, 1.0)) is False
+    assert dock.pads[pad_id].state == PadState.LANDING
+
+    assert dock.attempt_landing(pad_id, drone_id, LandingPose(0.03, 0.04, -3.0)) is True
+    assert dock.pads[pad_id].state == PadState.CHARGING
+
+    dock.release_pad(pad_id)
+    assert dock.pads[pad_id].state == PadState.IDLE
+    assert dock.pads[pad_id].assigned_drone is None
+
+
+def test_invalid_inputs_raise_value_error() -> None:
+    with pytest.raises(ValueError):
+        ChargingDockQueue([])
+    dock = ChargingDockQueue(["pad-1"])
+    with pytest.raises(ValueError):
+        dock.enqueue("drone-a", battery_pct=105.0, requested_at=1.0)
+    with pytest.raises(ValueError):
+        dock.attempt_landing("pad-1", "drone-a", LandingPose(0.0, 0.0, 0.0))
