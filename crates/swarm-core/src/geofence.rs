@@ -49,4 +49,32 @@ impl Geofence {
             }
         }
     }
+
+    /// Clamp `point` to the nearest position inside or on the boundary.
+    pub fn clamp_position(&self, point: Vec3) -> Vec3 {
+        match self.shape {
+            GeofenceShape::Cylinder {
+                center,
+                radius,
+                min_z,
+                max_z,
+            } => {
+                let dx = point.x - center.x;
+                let dy = point.y - center.y;
+                let dist_sq = dx * dx + dy * dy;
+                let (cx, cy) = if dist_sq > radius * radius && dist_sq > 0.0 {
+                    let scale = radius / dist_sq.sqrt();
+                    (center.x + dx * scale, center.y + dy * scale)
+                } else {
+                    (point.x, point.y)
+                };
+                Vec3::new(cx, cy, point.z.clamp(min_z, max_z))
+            }
+            GeofenceShape::Aabb { min, max } => Vec3::new(
+                point.x.clamp(min.x, max.x),
+                point.y.clamp(min.y, max.y),
+                point.z.clamp(min.z, max.z),
+            ),
+        }
+    }
 }
