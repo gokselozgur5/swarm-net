@@ -25,3 +25,24 @@ class JamZone:
             return 0.0
         factor = 1.0 - (dist / self.radius)
         return max(0.0, min(1.0, self.peak_loss * factor))
+
+
+class JammingSimulator:
+    """Evaluates combined RF jamming loss and deterministic packet drops."""
+
+    def __init__(self, zones: Iterable[JamZone] = (), seed: int = 42) -> None:
+        self.zones: List[JamZone] = list(zones)
+        self._rng = random.Random(seed)
+
+    def link_loss(self, sender: Vec3, receiver: Vec3) -> float:
+        """Compute combined packet-loss probability across all jam zones."""
+        survive = 1.0
+        for zone in self.zones:
+            endpoint_loss = max(zone.attenuation_at(sender), zone.attenuation_at(receiver))
+            survive *= 1.0 - endpoint_loss
+        return max(0.0, min(1.0, 1.0 - survive))
+
+    def should_drop(self, sender: Vec3, receiver: Vec3) -> bool:
+        """Return True when a packet is dropped under current jam-zone loss."""
+        loss = self.link_loss(sender, receiver)
+        return self._rng.random() < loss
