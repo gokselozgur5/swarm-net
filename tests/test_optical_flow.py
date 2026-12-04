@@ -1,0 +1,41 @@
+"""Unit tests for GPS-denied optical flow velocity and drift estimator."""
+
+import pytest
+
+from swarm_net.optical_flow import (
+    OpticalFlowEstimator,
+    OpticalFlowSample,
+    compensate_gyro,
+    estimate_velocity,
+)
+
+
+def test_compensate_gyro_removes_rotation() -> None:
+    fx, fy = compensate_gyro(1.5, -0.5, 0.5, 1.0)
+    assert fx == pytest.approx(0.5)
+    assert fy == pytest.approx(0.0)
+
+
+def test_estimate_velocity_scales_by_altitude() -> None:
+    sample = OpticalFlowSample(flow_x_rad_s=2.0, flow_y_rad_s=-1.0, altitude_m=3.0)
+    vx, vy = estimate_velocity(sample)
+    assert vx == pytest.approx(6.0)
+    assert vy == pytest.approx(-3.0)
+
+
+def test_estimator_integrates_and_tracks_drift() -> None:
+    est = OpticalFlowEstimator(min_quality=0.5, drift_rate_m_s=0.1)
+    out = est.update(OpticalFlowSample(flow_x_rad_s=1.0, flow_y_rad_s=0.0, altitude_m=2.0, dt_s=0.5))
+    assert out.valid is True
+    assert out.vx_m_s == pytest.approx(2.0)
+    assert out.pos_x_m == pytest.approx(1.0)
+    assert out.drift_radius_m > 0.0
+
+
+def test_estimator_rejects_low_quality_and_resets() -> None:
+    est = OpticalFlowEstimator(min_quality=0.6)
+    out = est.update(OpticalFlowSample(flow_x_rad_s=2.0, flow_y_rad_s=0.0, quality=0.3, dt_s=0.5))
+    assert out.valid is False
+    assert out.pos_x_m == 0.0
+    est.reset()
+    assert est.drift_radius_m == 0.0
