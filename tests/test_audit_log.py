@@ -56,3 +56,25 @@ def test_append_isolates_nested_payload_from_caller_mutation():
 
     assert entry.payload == {"nested": {"armed": True}, "waypoints": [1, 2]}
     assert log.verify() == (True, None)
+
+
+def test_append_return_value_mutation_does_not_affect_log():
+    log = MissionAuditLog()
+    entry = log.append("ARM", "drone-1", {"nested": {"armed": True}}, timestamp="2026-01-01T00:00:00Z")
+    before_jsonl = log.to_jsonl()
+
+    entry.payload["nested"]["armed"] = False
+
+    assert log.to_jsonl() == before_jsonl
+    assert log.verify() == (True, None)
+
+
+def test_entries_mutation_does_not_affect_log():
+    log = MissionAuditLog()
+    log.append("ARM", "drone-1", {"nested": {"armed": True}}, timestamp="2026-01-01T00:00:00Z")
+    before_jsonl = log.to_jsonl()
+
+    log.entries[0].payload["nested"]["armed"] = False
+
+    assert log.to_jsonl() == before_jsonl
+    assert log.verify() == (True, None)
