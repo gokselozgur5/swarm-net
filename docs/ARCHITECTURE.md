@@ -30,3 +30,16 @@
 - **Owns:** `MeshNetwork.jam`, `MeshNetwork.clear_jam`, and `MeshNetwork.discover_neighbors`.
 - **Must Not:** Mutate `Task` state, drone positions, or battery levels.
 - **Boundary Contract:** `discover_neighbors(drones)` clears and repopulates `drone.neighbors` for each alive, unjammed drone whose Euclidean distance to another alive, unjammed drone is `<= comm_range` and passes the `packet_loss` RNG check.
+
+### `swarm_net.coordinator`
+
+- **Owns:** `SwarmCoordinator.reclaim_stale_tasks` and `SwarmCoordinator.allocate_tasks`.
+- **Must Not:** Move drones, drain battery, or alter `MeshNetwork` topology.
+- **Boundary Contract:** `reclaim_stale_tasks(drones, tasks, now)` releases incomplete tasks owned by missing, dead, or timed-out (`now - owner.last_heartbeat > heartbeat_timeout`) drones.
+- **Allocation Rule:** `allocate_tasks(drones, tasks)` sorts incomplete, unassigned tasks by `(-priority, task_id)` and assigns each to the alive, idle (`active_task_id is None`), `battery > 10.0` drone minimizing `distance_to(target) / max(battery, 1.0)`.
+
+### `swarm_net.sim`
+
+- **Owns:** `SwarmSimulation.step` and kinematics/battery updates.
+- **Must Not:** Reimplement neighbor discovery or auction bidding logic.
+- **Boundary Contract:** `step(dt)` advances `sim_time`, refreshes `last_heartbeat` for alive drones, invokes `mesh.discover_neighbors`, `coordinator.reclaim_stale_tasks`, and `coordinator.allocate_tasks`, then advances assigned drones toward targets at `speed_mps * dt` while draining `0.1 * dt` battery.
