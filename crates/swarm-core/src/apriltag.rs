@@ -42,3 +42,40 @@ pub struct TagPose {
     pub yaw_rad: f64,
     pub reprojection_error_px: f64,
 }
+
+/// Estimate 3D camera-frame pose from a detected planar AprilTag quad.
+pub fn estimate_tag_pose(
+    detection: &TagDetection,
+    tag_size_m: f64,
+    intrinsics: CameraIntrinsics,
+    max_hamming: u8,
+) -> Result<TagPose, AprilTagError> {
+    if intrinsics.fx <= 0.0 || intrinsics.fy <= 0.0 {
+        return Err(AprilTagError::InvalidIntrinsics);
+    }
+    if tag_size_m <= 0.0 {
+        return Err(AprilTagError::InvalidTagSize);
+    }
+    if detection.hamming > max_hamming {
+        return Err(AprilTagError::InvalidHammingDistance);
+    }
+    let c = &detection.corners;
+    let top_w = ((c[1][0] - c[0][0]).powi(2) + (c[1][1] - c[0][1]).powi(2)).sqrt();
+    let bot_w = ((c[2][0] - c[3][0]).powi(2) + (c[2][1] - c[3][1]).powi(2)).sqrt();
+    let mean_px = 0.5 * (top_w + bot_w);
+    if mean_px <= 1e-6 {
+        return Err(AprilTagError::DegenerateQuad);
+    }
+    let z = intrinsics.fx * tag_size_m / mean_px;
+    let u_center = 0.25 * (c[0][0] + c[1][0] + c[2][0] + c[3][0]);
+    let v_center = 0.25 * (c[0][1] + c[1][1] + c[2][1] + c[3][1]);
+    let x = (u_center - intrinsics.cx) * z / intrinsics.fx;
+    let y = (v_center - intrinsics.cy) * z / intrinsics.fy;
+    let yaw_rad = (c[1][1] - c[0][1]).atan2(c[1][0] - c[0][0]);
+    let reprojection_error_px = (top_w - bot_w).abs() * 0.5;
+    Ok(TagPose {
+        translation: [x, y, z],
+        yaw_rad,
+        reprojection_error_px,
+    })
+}
