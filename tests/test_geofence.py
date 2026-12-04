@@ -1,0 +1,39 @@
+"""Unit tests for 3D no-fly zones and geofence clamp/reroute."""
+
+from swarm_net.geofence import (
+    GeofenceBounds,
+    GeofenceManager,
+    NoFlyBox,
+    NoFlyCylinder,
+)
+from swarm_net.models import Vec3
+
+
+def test_cylinder_and_box_containment() -> None:
+    """Verify cylinder and box no-fly zone containment with margins."""
+    cyl = NoFlyCylinder(center_x=10.0, center_y=10.0, radius=5.0, min_z=0.0, max_z=50.0)
+    assert cyl.contains(Vec3(10.0, 10.0, 20.0))
+    assert not cyl.contains(Vec3(10.0, 10.0, 60.0))
+    assert cyl.contains(Vec3(16.0, 10.0, 20.0), margin=2.0)
+
+    box = NoFlyBox(min_corner=Vec3(0.0, 0.0, 0.0), max_corner=Vec3(10.0, 10.0, 10.0))
+    assert box.contains(Vec3(5.0, 5.0, 5.0))
+    assert not box.contains(Vec3(15.0, 5.0, 5.0))
+
+
+def test_bounds_clamp_and_reroute() -> None:
+    """Verify operational bounds clamping and obstacle detour generation."""
+    bounds = GeofenceBounds(
+        min_corner=Vec3(-100.0, -100.0, 0.0),
+        max_corner=Vec3(100.0, 100.0, 80.0),
+    )
+    cyl = NoFlyCylinder(center_x=10.0, center_y=0.0, radius=2.5, min_z=0.0, max_z=50.0)
+    mgr = GeofenceManager(bounds=bounds, zones=[cyl], safety_margin=2.0)
+
+    clamped = mgr.clamp_position(Vec3(150.0, -120.0, 95.0))
+    assert clamped == Vec3(100.0, -100.0, 80.0)
+
+    route = mgr.reroute_waypoint(Vec3(0.0, 0.0, 10.0), Vec3(20.0, 0.0, 10.0))
+    assert len(route) == 2
+    assert mgr.is_safe(route[0])
+    assert route[-1] == Vec3(20.0, 0.0, 10.0)
