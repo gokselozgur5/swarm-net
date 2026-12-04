@@ -1,0 +1,54 @@
+"""Minimal MAVLink v2 frame codec for HEARTBEAT, COMMAND_LONG, and SET_POSITION_TARGET_LOCAL_NED."""
+
+from __future__ import annotations
+
+import struct
+
+MAVLINK_V2_STX = 0xFD
+MSG_HEARTBEAT = 0
+MSG_COMMAND_LONG = 76
+MSG_SET_POSITION_TARGET_LOCAL_NED = 84
+
+CRC_EXTRA: dict[int, int] = {
+    MSG_HEARTBEAT: 50,
+    MSG_COMMAND_LONG: 152,
+    MSG_SET_POSITION_TARGET_LOCAL_NED: 143,
+}
+
+
+def crc16_mcrf4xx(data: bytes, crc_extra: int) -> int:
+    """Compute MAVLink X.25 / MCRF4XX CRC-16 over header+payload+crc_extra."""
+    crc = 0xFFFF
+    for byte in (*data, crc_extra & 0xFF):
+        tmp = byte ^ (crc & 0xFF)
+        tmp ^= (tmp << 4) & 0xFF
+        crc = ((crc >> 8) ^ (tmp << 8) ^ (tmp << 3) ^ (tmp >> 4)) & 0xFFFF
+    return crc
+
+
+def encode_frame(msg_id: int, payload: bytes, seq: int = 0, sys_id: int = 1, comp_id: int = 1) -> bytes:
+    """Encode a MAVLink v2 frame with header, payload, and CRC-16."""
+    if msg_id not in CRC_EXTRA:
+        raise ValueError(f"Unsupported MAVLink message ID: {msg_id}")
+    msg_bytes = msg_id.to_bytes(3, "little")
+    header = bytes([len(payload) & 0xFF, 0, 0, seq & 0xFF, sys_id & 0xFF, comp_id & 0xFF]) + msg_bytes
+    crc = crc16_mcrf4xx(header + payload, CRC_EXTRA[msg_id])
+    return bytes([MAVLINK_V2_STX]) + header + payload + struct.pack("<H", crc)
+
+
+def decode_frame(raw: bytes) -> tuple[int, int, int, int, bytes]:
+    """Decode and validate a MAVLink v2 frame into (seq, sys_id, comp_id, msg_id, payload)."""
+    if len(raw) < 12 or raw[0] != MAVLINK_V2_STX:
+        raise ValueError("Invalid MAVLink v2 frame header")
+    length = raw[1]
+    if len(raw) != 12 + length:
+        raise ValueError(f"Frame length mismatch: expected {12 + length}, got {len(raw)}")
+    msg_id = int.from_bytes(raw[7:10], "little")
+    if msg_id not in CRC_EXTRA:
+        raise ValueError(f"Unsupported MAVLink message ID: {msg_id}")
+    payload = raw[10 : 10 + length]
+    expected_crc = crc16_mcrf4xx(raw[1 : 10 + length], CRC_EXTRA[msg_id])
+    (actual_crc,) = struct.unpack("<H", raw[10 + length : 12 + length])
+    if actual_crc != expected_crc:
+        raise ValueError("MAVLink v2 CRC mismatch")
+    return raw[4], raw[5], raw[6], msg_id, payload
