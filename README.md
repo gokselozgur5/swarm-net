@@ -2,7 +2,7 @@
 
 Decentralized autonomous drone swarm simulation and mesh coordination engine for ROS 2 and PX4.
 
-![Swarm-Net Demo](assets/swarm-demo.gif)
+![Swarm-Net Demo](assets/foxglove-live.gif)
 
 ## Live Demo
 
