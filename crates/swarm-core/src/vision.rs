@@ -27,3 +27,40 @@ pub struct HandoffTask {
     pub distance: f64,
     pub target: Vec3,
 }
+
+fn euclidean_distance(a: &Vec3, b: &Vec3) -> f64 {
+    let dx = a.x - b.x;
+    let dy = a.y - b.y;
+    let dz = a.z - b.z;
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// Select the nearest available drone to `target`.
+pub fn select_nearest_drone(
+    target: &Vec3,
+    candidates: &[DroneCandidate],
+) -> Option<(u32, f64)> {
+    candidates
+        .iter()
+        .filter(|c| c.available)
+        .map(|c| (c.drone_id, euclidean_distance(target, &c.position)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+/// Assign a single detection to the nearest available drone above `min_confidence`.
+pub fn handoff_detection(
+    detection: &Detection,
+    candidates: &[DroneCandidate],
+    min_confidence: f64,
+) -> Option<HandoffTask> {
+    if detection.confidence < min_confidence {
+        return None;
+    }
+    let (drone_id, distance) = select_nearest_drone(&detection.position, candidates)?;
+    Some(HandoffTask {
+        detection_id: detection.id,
+        drone_id,
+        distance,
+        target: detection.position,
+    })
+}
