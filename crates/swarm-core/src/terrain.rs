@@ -64,4 +64,22 @@ impl TerrainGrid {
         let ex1 = e01 + (e11 - e01) * tx;
         ex0 + (ex1 - ex0) * ty
     }
+
+    /// Checks whether the straight segment between `a` and `b` clears the terrain.
+    pub fn has_line_of_sight(&self, a: Vec3, b: Vec3, step_size: f64) -> bool {
+        let step = if step_size > 0.0 { step_size } else { self.cell_size * 0.5 };
+        let dist = a.distance(b);
+        if dist <= f64::EPSILON {
+            return a.z >= self.elevation_at(a.x, a.y);
+        }
+        let steps = (dist / step).ceil().max(1.0) as usize;
+        for i in 0..=steps {
+            let t = i as f64 / steps as f64;
+            let p = a + (b - a) * t;
+            if p.z < self.elevation_at(p.x, p.y) {
+                return false;
+            }
+        }
+        true
+    }
 }
