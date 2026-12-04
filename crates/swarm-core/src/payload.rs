@@ -119,3 +119,49 @@ impl PayloadController {
         self.state = PayloadState::Fault;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_normal_load_arm_release_cycle() {
+        let mut ctrl = PayloadController::new(PayloadConfig::default());
+        assert_eq!(ctrl.state(), PayloadState::Empty);
+        let spec = PayloadSpec { id: 1, mass_kg: 2.5, fragile: false };
+        ctrl.load(spec.clone()).unwrap();
+        assert_eq!(ctrl.state(), PayloadState::Locked);
+        ctrl.arm().unwrap();
+        assert_eq!(ctrl.state(), PayloadState::Armed);
+        ctrl.release(10.0, 0.5).unwrap();
+        assert_eq!(ctrl.state(), PayloadState::Releasing);
+        let released = ctrl.confirm_released().unwrap();
+        assert_eq!(released, spec);
+        assert_eq!(ctrl.state(), PayloadState::Released);
+        assert!(ctrl.current_payload().is_none());
+    }
+
+    #[test]
+    fn test_rejects_overweight_and_invalid_mass() {
+        let mut ctrl = PayloadController::new(PayloadConfig::default());
+        assert_eq!(
+            ctrl.load(PayloadSpec { id: 2, mass_kg: 6.0, fragile: true }),
+            Err(PayloadError::Overweight { mass_kg: 6.0, max_kg: 5.0 })
+        );
+        assert_eq!(
+            ctrl.load(PayloadSpec { id: 3, mass_kg: 0.0, fragile: false }),
+            Err(PayloadError::InvalidMass(0.0))
+        );
+    }
+
+    #[test]
+    fn test_release_interlocks_and_fault() {
+        let mut ctrl = PayloadController::new(PayloadConfig::default());
+        ctrl.load(PayloadSpec { id: 4, mass_kg: 1.0, fragile: false }).unwrap();
+        ctrl.arm().unwrap();
+        assert!(matches!(ctrl.release(0.5, 0.0), Err(PayloadError::InterlockFailed(_))));
+        assert!(matches!(ctrl.release(10.0, 5.0), Err(PayloadError::InterlockFailed(_))));
+        ctrl.trigger_fault();
+        assert_eq!(ctrl.state(), PayloadState::Fault);
+    }
+}
