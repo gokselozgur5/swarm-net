@@ -53,3 +53,47 @@ def decode_broadcast(raw: str) -> AdsbBroadcast:
         timestamp=float(data["ts"]),
         squawk=str(data.get("squawk", "1200")),
     )
+
+
+def compute_cpa(
+    own_pos: Vec3,
+    own_vel: Vec3,
+    intruder_pos: Vec3,
+    intruder_vel: Vec3,
+) -> tuple[float, float]:
+    """Return (time_to_cpa, cpa_distance) in seconds and meters."""
+    rx = intruder_pos.x - own_pos.x
+    ry = intruder_pos.y - own_pos.y
+    rz = intruder_pos.z - own_pos.z
+    vx = intruder_vel.x - own_vel.x
+    vy = intruder_vel.y - own_vel.y
+    vz = intruder_vel.z - own_vel.z
+    v_sq = vx * vx + vy * vy + vz * vz
+    if v_sq <= 1e-9:
+        return 0.0, math.sqrt(rx * rx + ry * ry + rz * rz)
+    t_cpa = max(0.0, -(rx * vx + ry * vy + rz * vz) / v_sq)
+    dx = rx + vx * t_cpa
+    dy = ry + vy * t_cpa
+    dz = rz + vz * t_cpa
+    return t_cpa, math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def evaluate_intruder(
+    own_pos: Vec3,
+    own_vel: Vec3,
+    intruder: AdsbBroadcast,
+    warn_distance: float = 50.0,
+    critical_distance: float = 20.0,
+    horizon: float = 30.0,
+) -> Optional[ConflictAlert]:
+    """Evaluate CPA against an intruder broadcast and return an alert if needed."""
+    t_cpa, d_cpa = compute_cpa(own_pos, own_vel, intruder.position, intruder.velocity)
+    if t_cpa > horizon or d_cpa > warn_distance:
+        return None
+    severity = "CRITICAL" if d_cpa <= critical_distance else "WARNING"
+    return ConflictAlert(
+        intruder_id=intruder.icao_id,
+        time_to_cpa=t_cpa,
+        cpa_distance=d_cpa,
+        severity=severity,
+    )
