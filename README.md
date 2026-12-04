@@ -5,7 +5,7 @@ Decentralized autonomous drone swarm simulation and mesh coordination engine for
 ## Technology Stack
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
-- **Middleware & Networking:** ROS 2 Humble + CycloneDDS + peer-to-peer Mesh/Gossip layer
+- **Middleware & Networking:** ROS 2 Jazzy + CycloneDDS + peer-to-peer Mesh/Gossip layer
 - **Swarm Engine:** Python 3.11+ / C++ decentralized coordination (auction/consensus task allocation, ORCA/Boids collision avoidance, automatic failover)
 - **Tactical Telemetry:** CoT / ATAK integration
 
