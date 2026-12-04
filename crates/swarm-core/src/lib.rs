@@ -5,6 +5,7 @@ pub mod avoidance;
 pub mod battery;
 pub mod consensus;
 pub mod cot;
+pub mod ekf;
 pub mod failover;
 pub mod ffi;
 pub mod formation;
@@ -28,6 +29,7 @@ pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
+pub use ekf::{Ekf6D, EkfConfig};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
 };
