@@ -1,0 +1,10 @@
+[package]
+name = "swarm-core"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance Rust core for swarm-net kinematics, ORCA, and task auction"
+license = "MIT"
+
+[lib]
+name = "swarm_core"
+path = "src/lib.rs"
