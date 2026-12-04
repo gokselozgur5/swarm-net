@@ -44,3 +44,43 @@ TF_SCHEMA = json.dumps({
         }}},
     },
 })
+
+
+def _timestamp() -> dict[str, int]:
+    now = time.time()
+    sec = int(now)
+    return {"sec": sec, "nsec": int((now - sec) * 1e9)}
+
+
+def _tf_payload() -> bytes:
+    return json.dumps({
+        "transforms": [{
+            "timestamp": _timestamp(),
+            "parent_frame_id": "world",
+            "child_frame_id": "map",
+            "translation": {"x": 0.0, "y": 0.0, "z": 0.0},
+            "rotation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+        }]
+    }).encode("utf-8")
+
+
+def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> bytes:
+    ts = _timestamp()
+    jammed_ids = set(mission_state.get("jammed_ids", (2, 4))) if mission_state else {2, 4}
+    locked_ids = set(mission_state.get("locked_ids", (1, 3))) if mission_state else {1, 3}
+    entities = []
+    for i in range(8):
+        angle = t * 0.4 + i * (math.pi / 4.0)
+        jammed = (i in jammed_ids) and (10 <= int(t) % 30 < 20)
+        locked = (i in locked_ids) and (int(t) % 30 >= 20)
+        r = 3.0 if locked else (6.0 + math.sin(t * 0.5 + i))
+        z = 2.0 if jammed else 4.0 + 0.5 * math.sin(t + i)
+        color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else ({"r": 1.0, "g": 0.85, "b": 0.1, "a": 1.0} if locked else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0})
+        entities.append({
+            "timestamp": ts, "frame_id": "map", "id": f"drone-{i + 1}",
+            "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
+            "cubes": [{"pose": {"position": {"x": r * math.cos(angle), "y": r * math.sin(angle), "z": z},
+                                "orientation": {"x": 0.0, "y": 0.0, "z": math.sin(angle / 2), "w": math.cos(angle / 2)}},
+                       "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
+        })
+    return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
