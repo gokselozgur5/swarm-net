@@ -64,3 +64,28 @@ pub fn handoff_detection(
         target: detection.position,
     })
 }
+
+/// Assign multiple detections to distinct available drones, highest confidence first.
+pub fn batch_handoff(
+    detections: &[Detection],
+    candidates: &[DroneCandidate],
+    min_confidence: f64,
+) -> Vec<HandoffTask> {
+    let mut ordered: Vec<&Detection> = detections
+        .iter()
+        .filter(|d| d.confidence >= min_confidence)
+        .collect();
+    ordered.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
+
+    let mut pool: Vec<DroneCandidate> = candidates.to_vec();
+    let mut tasks = Vec::new();
+    for det in ordered {
+        if let Some(task) = handoff_detection(det, &pool, min_confidence) {
+            if let Some(used) = pool.iter_mut().find(|c| c.drone_id == task.drone_id) {
+                used.available = false;
+            }
+            tasks.push(task);
+        }
+    }
+    tasks
+}
