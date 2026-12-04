@@ -99,3 +99,50 @@ pub fn solve_hungarian(costs: &[Vec<f64>]) -> Result<AssignmentResult, Hungarian
     assignments.sort_unstable_by_key(|&(w, _)| w);
     Ok(AssignmentResult { assignments, total_cost })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn square_matrix_optimal() {
+        let costs = vec![
+            vec![4.0, 1.0, 3.0],
+            vec![2.0, 0.0, 5.0],
+            vec![3.0, 2.0, 2.0],
+        ];
+        let res = solve_hungarian(&costs).unwrap();
+        assert_eq!(res.assignments, vec![(0, 1), (1, 0), (2, 2)]);
+        assert!((res.total_cost - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rectangular_more_tasks_than_workers() {
+        let costs = vec![
+            vec![10.0, 2.0, 8.0],
+            vec![1.0, 5.0, 3.0],
+        ];
+        let res = solve_hungarian(&costs).unwrap();
+        assert_eq!(res.assignments, vec![(0, 1), (1, 0)]);
+        assert!((res.total_cost - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rectangular_more_workers_than_tasks() {
+        let costs = vec![
+            vec![9.0, 2.0],
+            vec![1.0, 8.0],
+            vec![5.0, 6.0],
+        ];
+        let res = solve_hungarian(&costs).unwrap();
+        assert_eq!(res.assignments, vec![(0, 1), (1, 0)]);
+        assert!((res.total_cost - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn empty_and_invalid_inputs() {
+        assert_eq!(solve_hungarian(&[]).unwrap().assignments, Vec::<(usize, usize)>::new());
+        assert_eq!(solve_hungarian(&[vec![1.0], vec![1.0, 2.0]]), Err(HungarianError::RaggedMatrix));
+        assert_eq!(solve_hungarian(&[vec![f64::NAN]]), Err(HungarianError::InvalidCost));
+    }
+}
