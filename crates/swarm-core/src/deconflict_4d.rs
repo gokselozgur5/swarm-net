@@ -116,3 +116,33 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
     }
     best
 }
+
+/// Resolves 4D conflicts by shifting later trajectories in time.
+pub fn deconflict_trajectories(
+    trajectories: &[Trajectory4D],
+    cfg: DeconflictConfig,
+) -> Result<Vec<Trajectory4D>, DeconflictError> {
+    if cfg.shift_step_s <= 0.0 || cfg.max_shifts == 0 {
+        return Err(DeconflictError::InvalidConfig("shift_step_s and max_shifts must be positive"));
+    }
+    let mut resolved = trajectories.to_vec();
+    for t in &resolved {
+        t.validate()?;
+    }
+    for i in 1..resolved.len() {
+        let mut shifts = 0;
+        while resolved[..i].iter().any(|prev| pair_conflict(prev, &resolved[i], cfg).is_some()) {
+            if shifts >= cfg.max_shifts {
+                return Err(DeconflictError::UnresolvableConflict(
+                    resolved[i - 1].id.clone(),
+                    resolved[i].id.clone(),
+                ));
+            }
+            for w in &mut resolved[i].waypoints {
+                w.time_s += cfg.shift_step_s;
+            }
+            shifts += 1;
+        }
+    }
+    Ok(resolved)
+}
