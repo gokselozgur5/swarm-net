@@ -72,3 +72,28 @@ def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
         tid = str(wp.get("task_id") or f"wp-{idx + 1}")
         waypoints.append(WaypointPlan(task_id=tid, x=x, y=y, z=z, priority=prio))
     return MissionPlan(mission_name=name, drone_count=count, formation=formation, waypoints=tuple(waypoints))
+
+
+def _offline_parse(prompt: str) -> MissionPlan:
+    """Deterministic offline natural-language fallback parser."""
+    text = prompt.lower()
+    count_match = re.search(r"\b(\d+)\s+drones?\b", text)
+    drone_count = min(max(int(count_match.group(1)), 1), MAX_DRONES) if count_match else 4
+    formation = "grid"
+    for candidate in sorted(VALID_FORMATIONS):
+        if candidate.replace("_", " ") in text or candidate in text:
+            formation = candidate
+            break
+    alt_match = re.search(r"\b(?:at|altitude)\s+(\d+(?:\.\d+)?)\s*m?\b", text)
+    altitude = min(float(alt_match.group(1)), MAX_ALTITUDE_M) if alt_match else 30.0
+    coords = re.findall(r"\((-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\)", text)
+    waypoints = [
+        {"task_id": f"wp-{i + 1}", "x": float(cx), "y": float(cy), "z": altitude, "priority": 1}
+        for i, (cx, cy) in enumerate(coords)
+    ] or [{"task_id": "wp-1", "x": 100.0, "y": 100.0, "z": altitude, "priority": 1}]
+    return validate_mission_plan({
+        "mission_name": "offline-mission",
+        "drone_count": drone_count,
+        "formation": formation,
+        "waypoints": waypoints,
+    })
