@@ -41,14 +41,17 @@ class TestDemoTui(unittest.TestCase):
     def test_format_telemetry_summary_and_run_demo(self) -> None:
         sim = build_default_sim()
         summary = format_telemetry_summary(sim, ["JAMMING: test"])
-        self.assertIn("ALIVE: 3/3", summary)
+        self.assertIn("ALIVE: 8/8", summary)
         self.assertIn("EVENT: JAMMING: test", summary)
         buf = io.StringIO()
-        code = run_demo(steps=7, delay=0.0, stream=buf)
+        code = run_demo(steps=10, delay=0.0, stream=buf)
         self.assertEqual(code, 0)
         output = buf.getvalue()
-        self.assertIn("STEP 7/7", output)
+        self.assertIn("STEP 10/10", output)
         self.assertIn("FAILOVER", output)
+        self.assertIn("VISION HANDOFF", output)
+        self.assertIn("=== COT XML ===", output)
+        self.assertIn("=== JSON SUMMARY ===", output)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,9 @@ class TestCli(unittest.TestCase):
     def test_main_returns_zero(self) -> None:
         self.assertEqual(main(["--steps", "1"]), 0)
 
+    def test_main_demo_returns_zero(self) -> None:
+        self.assertEqual(main(["demo"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
