@@ -1,0 +1,63 @@
+"""Decentralized auction task allocation and automatic failover."""
+
+from typing import Dict, Optional
+
+from swarm_net.models import DroneState, Task
+
+
+class SwarmCoordinator:
+    """Computes local auction bids and recovers tasks from failed drones."""
+
+    def __init__(self, heartbeat_timeout: float = 3.0) -> None:
+        self.heartbeat_timeout = heartbeat_timeout
+
+    def reclaim_stale_tasks(
+        self,
+        drones: Dict[str, DroneState],
+        tasks: Dict[str, Task],
+        now: float,
+    ) -> int:
+        """Release tasks held by dead or timed-out drones."""
+        reclaimed = 0
+        for task in tasks.values():
+            if task.completed or task.assigned_to is None:
+                continue
+            owner = drones.get(task.assigned_to)
+            if owner is None or not owner.alive or (now - owner.last_heartbeat) > self.heartbeat_timeout:
+                task.assigned_to = None
+                reclaimed += 1
+        return reclaimed
+
+    def allocate_tasks(
+        self,
+        drones: Dict[str, DroneState],
+        tasks: Dict[str, Task],
+    ) -> int:
+        """Assign unassigned tasks to the lowest-cost available drone."""
+        assigned = 0
+        ordered = sorted(tasks.values(), key=lambda t: (-t.priority, t.task_id))
+        for task in ordered:
+            if task.completed or task.assigned_to is not None:
+                continue
+            winner: Optional[DroneState] = self._best_bidder(drones, task)
+            if winner is not None:
+                task.assigned_to = winner.drone_id
+                winner.active_task_id = task.task_id
+                assigned += 1
+        return assigned
+
+    def _best_bidder(
+        self,
+        drones: Dict[str, DroneState],
+        task: Task,
+    ) -> Optional[DroneState]:
+        candidates = [
+            d for d in drones.values()
+            if d.alive and d.active_task_id is None and d.battery > 10.0
+        ]
+        if not candidates:
+            return None
+        return min(
+            candidates,
+            key=lambda d: (d.position.distance_to(task.target) / max(d.battery, 1.0), d.drone_id),
+        )
