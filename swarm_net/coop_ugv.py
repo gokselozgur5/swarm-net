@@ -65,3 +65,37 @@ def _solve_intercept_time(a: float, b: float, c: float) -> float | None:
     sqrt_d = math.sqrt(disc)
     roots = [r for r in ((-b - sqrt_d) / (2.0 * a), (-b + sqrt_d) / (2.0 * a)) if r >= 0.0]
     return min(roots) if roots else None
+
+
+class CarrierSyncController:
+    """State machine synchronizing UAV approach and landing onto a moving UGV."""
+
+    def __init__(
+        self, align_radius_m: float = 2.0, dock_alt_m: float = 0.25, min_battery_pct: float = 12.0
+    ) -> None:
+        self.align_radius_m = align_radius_m
+        self.dock_alt_m = dock_alt_m
+        self.min_battery_pct = min_battery_pct
+        self.state = RendezvousState.IDLE
+
+    def step(
+        self, uav: CarrierPose, ugv: CarrierPose, uav_speed: float, battery_pct: float
+    ) -> tuple[RendezvousState, tuple[float, float, float]]:
+        """Advance sync state and return (state, (vx_cmd, vy_cmd, vz_cmd))."""
+        if battery_pct < self.min_battery_pct and self.state != RendezvousState.DOCKED:
+            self.state = RendezvousState.ABORTED
+            return self.state, (0.0, 0.0, 0.0)
+        dx, dy, dz = ugv.x - uav.x, ugv.y - uav.y, ugv.z - uav.z
+        horiz_dist = math.hypot(dx, dy)
+        if horiz_dist <= self.align_radius_m and abs(dz) <= self.dock_alt_m:
+            self.state = RendezvousState.DOCKED
+            return self.state, (ugv.vx, ugv.vy, 0.0)
+        if horiz_dist <= self.align_radius_m:
+            self.state = RendezvousState.ALIGN
+            vz_cmd = max(-1.5, min(1.5, dz))
+            return self.state, (ugv.vx + dx, ugv.vy + dy, vz_cmd)
+        self.state = RendezvousState.APPROACH
+        plan = predict_rendezvous(uav, ugv, uav_speed)
+        tx, ty = (plan.x - uav.x, plan.y - uav.y) if plan.reachable else (dx, dy)
+        norm = math.hypot(tx, ty) or 1.0
+        return self.state, (uav_speed * tx / norm, uav_speed * ty / norm, 0.0)
