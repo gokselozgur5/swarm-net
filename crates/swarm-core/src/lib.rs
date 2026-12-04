@@ -17,6 +17,7 @@ pub mod replay;
 pub mod sim;
 pub mod tak_sender;
 pub mod telemetry;
+pub mod uwb;
 pub mod uxrce;
 pub mod vec3;
 pub mod vision;
@@ -40,15 +41,12 @@ pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use orca::{orca_step, AgentState};
-<<<<<<< HEAD
 pub use path_astar::{plan_path, GridCell, GridMap};
-pub use replay::{ReplayFrame, ReplayLog};
-=======
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
->>>>>>> b04360a (feat(replay): add ReplayPlayer for deterministic playback)
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
+pub use uwb::{trilaterate_2d, UwbAnchor, UwbError, UwbMeasurement};
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
 pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
