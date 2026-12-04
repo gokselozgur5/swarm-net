@@ -42,12 +42,8 @@ pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use metrics::{LatencyStats, SwarmMetrics};
 pub use orca::{orca_step, AgentState};
-<<<<<<< HEAD
 pub use path_astar::{plan_path, GridCell, GridMap};
-pub use replay::{ReplayFrame, ReplayLog};
-=======
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
->>>>>>> b04360a (feat(replay): add ReplayPlayer for deterministic playback)
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};

@@ -65,3 +65,35 @@ impl SwarmMetrics {
         *self = Self::default();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latency_stats_tracks_min_max_mean() {
+        let mut stats = LatencyStats::default();
+        assert_eq!(stats.mean_ms(), 0.0);
+        stats.record(10.0);
+        stats.record(20.0);
+        stats.record(30.0);
+        assert_eq!(stats.count, 3);
+        assert_eq!(stats.min_ms, 10.0);
+        assert_eq!(stats.max_ms, 30.0);
+        assert!((stats.mean_ms() - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn swarm_metrics_counters_drop_rate_and_reset() {
+        let mut m = SwarmMetrics::new();
+        assert_eq!(m.drop_rate(), 0.0);
+        m.set_active_agents(12);
+        m.inc_packets(90, 10);
+        m.record_step(5.5);
+        assert_eq!(m.active_agents, 12);
+        assert!((m.drop_rate() - 0.1).abs() < 1e-9);
+        assert_eq!(m.step_latency.count, 1);
+        m.reset();
+        assert_eq!(m, SwarmMetrics::default());
+    }
+}
