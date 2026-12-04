@@ -1,0 +1,55 @@
+"""CoT transport senders for UDP, TCP, and TLS-secured TAK Server."""
+
+from dataclasses import dataclass
+from pathlib import Path
+import socket
+import ssl
+import subprocess
+import tempfile
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class TakSenderConfig:
+    """Connection and TLS configuration for a TAK Server CoT sender."""
+
+    host: str
+    port: int
+    protocol: str = "tcp"
+    cert_file: Optional[str] = None
+    key_file: Optional[str] = None
+    p12_file: Optional[str] = None
+    passphrase: Optional[str] = None
+    ca_file: Optional[str] = None
+    timeout: float = 5.0
+
+
+def _load_p12_into_context(
+    ctx: ssl.SSLContext, p12_path: str, passphrase: Optional[str]
+) -> None:
+    """Convert a PKCS#12 bundle to temporary PEM and load it into SSLContext."""
+    pw = passphrase or ""
+    with tempfile.NamedTemporaryFile(suffix=".pem") as pem_tmp:
+        subprocess.run(
+            [
+                "openssl", "pkcs12", "-in", str(Path(p12_path)),
+                "-out", pem_tmp.name, "-nodes", "-passin", f"pass:{pw}",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        ctx.load_cert_chain(certfile=pem_tmp.name)
+
+
+def build_ssl_context(cfg: TakSenderConfig) -> ssl.SSLContext:
+    """Build an SSLContext from PEM cert/key or PKCS#12 credentials."""
+    ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=cfg.ca_file)
+    if cfg.p12_file:
+        _load_p12_into_context(ctx, cfg.p12_file, cfg.passphrase)
+    elif cfg.cert_file:
+        ctx.load_cert_chain(
+            certfile=cfg.cert_file,
+            keyfile=cfg.key_file,
+            password=cfg.passphrase,
+        )
+    return ctx
