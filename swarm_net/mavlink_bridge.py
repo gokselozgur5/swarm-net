@@ -52,3 +52,57 @@ def decode_frame(raw: bytes) -> tuple[int, int, int, int, bytes]:
     if actual_crc != expected_crc:
         raise ValueError("MAVLink v2 CRC mismatch")
     return raw[4], raw[5], raw[6], msg_id, payload
+
+
+_HEARTBEAT_FMT = "<IBBBBB"
+_COMMAND_LONG_FMT = "<fffffffHBBB"
+
+
+def encode_heartbeat(
+    custom_mode: int = 0,
+    mav_type: int = 2,
+    autopilot: int = 3,
+    base_mode: int = 0,
+    system_status: int = 4,
+    mavlink_version: int = 3,
+    seq: int = 0,
+    sys_id: int = 1,
+    comp_id: int = 1,
+) -> bytes:
+    """Encode a MAVLink v2 HEARTBEAT (msg_id=0) frame."""
+    payload = struct.pack(_HEARTBEAT_FMT, custom_mode, mav_type, autopilot, base_mode, system_status, mavlink_version)
+    return encode_frame(MSG_HEARTBEAT, payload, seq=seq, sys_id=sys_id, comp_id=comp_id)
+
+
+def decode_heartbeat(payload: bytes) -> dict[str, int]:
+    """Decode a HEARTBEAT payload into a dictionary of fields."""
+    fields = struct.unpack(_HEARTBEAT_FMT, payload)
+    keys = ("custom_mode", "mav_type", "autopilot", "base_mode", "system_status", "mavlink_version")
+    return dict(zip(keys, fields, strict=True))
+
+
+def encode_command_long(
+    command: int,
+    target_system: int = 1,
+    target_component: int = 1,
+    confirmation: int = 0,
+    params: tuple[float, float, float, float, float, float, float] = (0.0,) * 7,
+    seq: int = 0,
+    sys_id: int = 1,
+    comp_id: int = 1,
+) -> bytes:
+    """Encode a MAVLink v2 COMMAND_LONG (msg_id=76) frame."""
+    payload = struct.pack(_COMMAND_LONG_FMT, *params, command, target_system, target_component, confirmation)
+    return encode_frame(MSG_COMMAND_LONG, payload, seq=seq, sys_id=sys_id, comp_id=comp_id)
+
+
+def decode_command_long(payload: bytes) -> dict[str, float | int | tuple[float, ...]]:
+    """Decode a COMMAND_LONG payload into command, targets, confirmation, and params."""
+    *params, command, target_system, target_component, confirmation = struct.unpack(_COMMAND_LONG_FMT, payload)
+    return {
+        "command": command,
+        "target_system": target_system,
+        "target_component": target_component,
+        "confirmation": confirmation,
+        "params": tuple(params),
+    }
