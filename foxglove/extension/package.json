@@ -1,0 +1,17 @@
+{
+  "name": "swarm-net-foxglove-panel",
+  "displayName": "Swarm-Net Control Panel",
+  "version": "0.1.0",
+  "description": "Lightweight Foxglove Studio panel extension for swarm-net control and telemetry.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "foxglove-extension build",
+    "package": "foxglove-extension package",
+    "local-install": "foxglove-extension install"
+  },
+  "devDependencies": {
+    "@foxglove/extension": "^1.8.0",
+    "foxglove-extension": "^1.5.0",
+    "typescript": "^5.4.0"
+  }
+}
