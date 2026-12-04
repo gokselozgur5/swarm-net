@@ -76,3 +76,42 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
             self._send_json(200, self.api_state.get_state())
             return
         self._send_json(404, {"error": "not_found"})
+
+    def do_POST(self) -> None:
+        """Handle POST requests."""
+        try:
+            body = self._read_json()
+            if self.path == "/mission/plan":
+                prompt = str(body.get("prompt", "")).strip()
+                if not prompt:
+                    raise ValueError("prompt is required")
+                plan = self.api_state.planner.plan_mission(prompt)
+                self._send_json(200, plan.to_dict())
+            elif self.path == "/swarm/step":
+                dt = float(body.get("dt", 1.0))
+                self.api_state.sim.step(dt=dt)
+                self._send_json(200, self.api_state.get_state())
+            elif self.path == "/vision/detect":
+                label = str(body.get("label", "unknown"))
+                conf = float(body.get("confidence", 0.0))
+                det = {"label": label, "confidence": conf, "frame_id": body.get("frame_id", 0)}
+                self.api_state.detections.append(det)
+                self._send_json(200, {"accepted": True, "total": len(self.api_state.detections)})
+            else:
+                self._send_json(404, {"error": "not_found"})
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._send_json(400, {"error": str(exc)})
+
+
+def create_server(
+    host: str = "127.0.0.1",
+    port: int = 0,
+    api_state: SwarmAPIState | None = None,
+) -> HTTPServer:
+    """Create configured HTTPServer bound to host and port."""
+    state = api_state or SwarmAPIState()
+
+    class BoundHandler(SwarmRequestHandler):
+        api_state = state
+
+    return HTTPServer((host, port), BoundHandler)
