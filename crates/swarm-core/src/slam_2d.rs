@@ -81,3 +81,27 @@ impl OccupancyGrid2D {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    #[test]
+    fn pose_odometry_rotates_and_translates() {
+        let mut pose = Pose2D::new(1.0, 2.0, FRAC_PI_2);
+        pose.apply_odom(1.0, 0.0, 0.0);
+        assert!((pose.x - 1.0).abs() < 1e-9);
+        assert!((pose.y - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn grid_scan_marks_occupied_cell() {
+        let mut grid = OccupancyGrid2D::new(10, 10, 0.5);
+        let pose = Pose2D::new(1.0, 1.0, 0.0);
+        grid.update_scan(&pose, &[(1.0, 0.0), (1.0, FRAC_PI_2)]);
+        assert_eq!(grid.cell(4, 2), Some(100));
+        assert_eq!(grid.cell(2, 4), Some(100));
+        assert_eq!(grid.cell(0, 0), Some(-1));
+    }
+}
