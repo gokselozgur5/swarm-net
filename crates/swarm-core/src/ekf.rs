@@ -94,3 +94,40 @@ impl Ekf6D {
         self.cov = next_cov;
     }
 }
+
+impl Ekf6D {
+    /// Update state and covariance with a 3D position measurement.
+    pub fn update_position(&mut self, measured: Vec3) {
+        let z = [measured.x, measured.y, measured.z];
+        let r = self.config.measurement_noise_pos;
+        for axis in 0..3 {
+            let s = self.cov[axis][axis] + r;
+            if s <= 1e-12 {
+                continue;
+            }
+            let k_pos = self.cov[axis][axis] / s;
+            let k_vel = self.cov[axis + 3][axis] / s;
+            let innovation = z[axis] - self.state[axis];
+            self.state[axis] += k_pos * innovation;
+            self.state[axis + 3] += k_vel * innovation;
+
+            let p_pp = self.cov[axis][axis];
+            let p_pv = self.cov[axis][axis + 3];
+            let p_vp = self.cov[axis + 3][axis];
+            let p_vv = self.cov[axis + 3][axis + 3];
+            self.cov[axis][axis] = (1.0 - k_pos) * p_pp;
+            self.cov[axis][axis + 3] = (1.0 - k_pos) * p_pv;
+            self.cov[axis + 3][axis] = p_vp - k_vel * p_pp;
+            self.cov[axis + 3][axis + 3] = p_vv - k_vel * p_pv;
+        }
+    }
+
+    /// Reset state and covariance to a new initial estimate.
+    pub fn reset(&mut self, pos: Vec3, vel: Vec3) {
+        self.state = [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z];
+        self.cov = [[0.0; 6]; 6];
+        for i in 0..6 {
+            self.cov[i][i] = self.config.initial_covariance;
+        }
+    }
+}
