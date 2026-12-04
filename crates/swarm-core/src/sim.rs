@@ -78,4 +78,45 @@ impl SwarmSimulator {
         }
         assign_tasks(&bids)
     }
+
+    /// Advance the simulation by one `dt` step.
+    pub fn step(&mut self) -> SimStepMetrics {
+        let assignments = self.assign_current_tasks();
+        let mut dropped_packets = 0usize;
+        let snapshot: Vec<AgentState> = self.agents.iter().map(|a| a.state).collect();
+        let positions: Vec<Vec3> = snapshot.iter().map(|s| s.pos).collect();
+        let mut next_states = snapshot.clone();
+
+        for (i, agent) in self.agents.iter().enumerate() {
+            let neighbors: Vec<AgentState> =
+                snapshot.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, s)| *s).collect();
+            let neighbor_pos: Vec<Vec3> =
+                positions.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, p)| *p).collect();
+
+            if let Some(a) = assignments.iter().find(|a| a.agent_id == agent.id) {
+                if self.jamming.should_drop(agent.state.pos, agent.id as u64, a.task_id as u64, self.step_count as u64) {
+                    dropped_packets += 1;
+                } else if let Some(task) = self.tasks.iter().find(|t| t.id == a.task_id) {
+                    let dir = task.pos.sub(agent.state.pos);
+                    let dist = dir.norm();
+                    next_states[i].pref_vel = if dist > 1e-6 { dir.scale(agent.state.max_speed / dist) } else { Vec3::default() };
+                }
+            }
+            let orca_v = orca_step(&next_states[i], &neighbors, self.config.orca_horizon);
+            let rep = separation_vector(next_states[i].pos, &neighbor_pos, self.config.avoidance);
+            let vel = orca_v.add(rep).clamp_norm(agent.state.max_speed);
+            next_states[i].vel = vel;
+            next_states[i].pos = next_states[i].pos.add(vel.scale(self.config.dt));
+        }
+        for (agent, st) in self.agents.iter_mut().zip(next_states) {
+            agent.state = st;
+        }
+        self.step_count += 1;
+        SimStepMetrics { step_index: self.step_count, assignments: assignments.len(), dropped_packets }
+    }
+
+    /// Run `steps` simulation iterations and collect per-step metrics.
+    pub fn run(&mut self, steps: usize) -> Vec<SimStepMetrics> {
+        (0..steps).map(|_| self.step()).collect()
+    }
 }
