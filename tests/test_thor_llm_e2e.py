@@ -49,6 +49,26 @@ class TestThorLLME2E(unittest.TestCase):
         self.assertFalse(sent["stream"])
         self.assertEqual(sent["messages"], [{"role": "user", "content": "Deploy 4 drones in grid"}])
 
+    def test_thor_openai_response_parsing(self) -> None:
+        valid_plan = {
+            "mission_name": "thor-v-sweep",
+            "drone_count": 6,
+            "formation": "v_formation",
+            "waypoints": [
+                {"task_id": "alpha", "x": 120.0, "y": -40.0, "z": 60.0, "priority": 2},
+                {"task_id": "bravo", "x": 240.0, "y": 80.0, "z": 75.0, "priority": 4},
+            ],
+        }
+        mock_resp = _mock_openai_response(valid_plan)
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+            plan = self.planner.plan("Sweep sector in v formation")
+        self.assertEqual(plan.mission_name, "thor-v-sweep")
+        self.assertEqual(plan.drone_count, 6)
+        self.assertEqual(plan.formation, "v_formation")
+        self.assertEqual(len(plan.waypoints), 2)
+        self.assertEqual(plan.waypoints[0].task_id, "alpha")
+        self.assertEqual(plan.waypoints[1].priority, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
