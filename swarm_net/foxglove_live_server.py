@@ -95,3 +95,27 @@ def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
     except Exception:
         pass
     return state
+
+
+async def main(host: str = "0.0.0.0", port: int = 8765) -> None:
+    mission_state = build_mission_state()
+    async with FoxgloveServer(host, port, "swarm-net") as server:
+        chan_id: ChannelId = await server.add_channel({
+            "topic": "/swarm/scene", "encoding": "json",
+            "schemaName": "foxglove.SceneUpdate", "schema": SCENE_SCHEMA, "schemaEncoding": "jsonschema",
+        })
+        tf_id: ChannelId = await server.add_channel({
+            "topic": "/tf", "encoding": "json",
+            "schemaName": "foxglove.FrameTransforms", "schema": TF_SCHEMA, "schemaEncoding": "jsonschema",
+        })
+        print(f"Foxglove WebSocket listening on ws://{host}:{port}", flush=True)
+        t0 = time.monotonic()
+        while True:
+            t = time.monotonic() - t0
+            await server.send_message(tf_id, time.time_ns(), _tf_payload())
+            await server.send_message(chan_id, time.time_ns(), _scene_payload(t, mission_state))
+            await asyncio.sleep(0.1)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
