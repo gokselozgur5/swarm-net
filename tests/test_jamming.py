@@ -22,3 +22,30 @@ class TestJammingAndRebid(unittest.TestCase):
         )
         self.assertGreater(drops, 120)
         self.assertLess(drops, 190)
+
+    def test_consensus_auction_rebid_under_jamming(self) -> None:
+        zone = JamZone(zone_id="jz-core", center=Vec3(0.0, 0.0, 0.0), radius=5.0, peak_loss=1.0)
+        sim = JammingSimulator(zones=[zone], seed=1)
+        coord = SwarmCoordinator(heartbeat_timeout=2.0)
+
+        drones = {
+            "uav-1": DroneState("uav-1", Vec3(1.0, 0.0, 0.0), battery=95.0, last_heartbeat=0.0),
+            "uav-2": DroneState("uav-2", Vec3(20.0, 0.0, 0.0), battery=90.0, last_heartbeat=3.0),
+        }
+        tasks = {"t-1": Task("t-1", Vec3(10.0, 0.0, 0.0), priority=2)}
+
+        self.assertEqual(coord.allocate_tasks(drones, tasks), 1)
+        self.assertEqual(tasks["t-1"].assigned_to, "uav-1")
+
+        # uav-1 enters jam zone so its heartbeat packet drops at t=3.0
+        self.assertTrue(sim.should_drop(drones["uav-1"].position, Vec3(20.0, 0.0, 0.0)))
+        reclaimed = coord.reclaim_stale_tasks(drones, tasks, now=3.0)
+        self.assertEqual(reclaimed, 1)
+
+        drones["uav-1"].alive = False
+        self.assertEqual(coord.allocate_tasks(drones, tasks), 1)
+        self.assertEqual(tasks["t-1"].assigned_to, "uav-2")
+
+
+if __name__ == "__main__":
+    unittest.main()
