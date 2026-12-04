@@ -1,6 +1,11 @@
 # Architecture
 
-`swarm-net` models a decentralized UAV swarm simulation with range-limited mesh networking, auction-based task allocation, and automatic failover.
+`swarm-net` models a decentralized UAV swarm simulation with range-limited mesh networking, auction-based task allocation, and automatic failover across two implementation layers:
+
+- **Python layer (`swarm_net/`):** Simulation, prototyping, and test harness.
+- **Rust core (`crates/swarm-core/`):** High-performance coordination engine and `swarm_cli` binary.
+
+> **Audit Log Format Note:** Python (`swarm_net/audit_log.py`) and Rust (`crates/swarm-core/src/audit_log.rs`) `audit_log` implementations do not share a common wire or storage format yet.
 
 ## Module Map
 
