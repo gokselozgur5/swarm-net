@@ -34,3 +34,16 @@ pub fn pairwise_repulsion(agent: Vec3, neighbor: Vec3, config: AvoidanceConfig) 
     let strength = config.repulsion_gain * (config.separation_radius - dist) / dist;
     diff.scale(strength)
 }
+
+/// Computes the clamped 3D separation vector for `agent` across all `neighbors`.
+pub fn separation_vector(agent: Vec3, neighbors: &[Vec3], config: AvoidanceConfig) -> Vec3 {
+    let mut total = Vec3::zero();
+    for &neighbor in neighbors {
+        total = total.add(pairwise_repulsion(agent, neighbor, config));
+    }
+    let mag_sq = total.norm_sq();
+    if mag_sq > config.max_force * config.max_force && mag_sq > 1e-12 {
+        return total.scale(config.max_force / mag_sq.sqrt());
+    }
+    total
+}
