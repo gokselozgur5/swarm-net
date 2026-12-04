@@ -60,3 +60,20 @@ def compute_pairwise_repulsion(
     strength = config.repulsion_gain * (1.0 / dist - 1.0 / config.safe_distance)
     unit_dir = _scale(diff, 1.0 / dist)
     return _scale(unit_dir, strength)
+
+
+def compute_separation_vector(
+    self_drone: DroneState,
+    neighbors: Iterable[DroneState],
+    config: AvoidanceConfig = AvoidanceConfig(),
+) -> Vec3:
+    """Aggregate clamped separation vector from alive nearby neighbors."""
+    total = Vec3(0.0, 0.0, 0.0)
+    for other in neighbors:
+        if other.drone_id == self_drone.drone_id or not other.alive:
+            continue
+        repulsion = compute_pairwise_repulsion(
+            self_drone.position, other.position, config
+        )
+        total = _add(total, repulsion)
+    return _clamp(total, config.max_force)
