@@ -57,7 +57,7 @@ pub fn calibrate_qnh(pressure_hpa: f64, known_altitude_m: f64) -> Result<f64, Ba
     if !ratio.is_finite() || ratio <= 0.0 {
         return Err(BaroError::InvalidQnh);
     }
-    Ok(pressure_hpa / ratio.powf(5.25587611))
+    Ok(pressure_hpa / ratio.powf(1.0 / 0.19029495718))
 }
 
 /// Stateful barometric altimeter with EMA altitude and variometer filtering.
@@ -97,5 +97,40 @@ impl BaroAltimeter {
             altitude_m: filtered_alt,
             vertical_speed_mps: self.vertical_speed_mps,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sea_level_pressure_gives_zero_altitude() {
+        let alt = pressure_to_altitude(ISA_SEA_LEVEL_HPA, ISA_SEA_LEVEL_HPA).unwrap();
+        assert!(alt.abs() < 1e-6);
+    }
+
+    #[test]
+    fn calibrate_qnh_roundtrips_altitude() {
+        let qnh = calibrate_qnh(950.0, 500.0).unwrap();
+        let alt = pressure_to_altitude(950.0, qnh).unwrap();
+        assert!((alt - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn invalid_inputs_return_errors() {
+        assert_eq!(pressure_to_altitude(0.0, 1013.25), Err(BaroError::InvalidPressure));
+        assert_eq!(pressure_to_altitude(1013.25, -1.0), Err(BaroError::InvalidQnh));
+        let mut altimeter = BaroAltimeter::new(BaroConfig::default());
+        assert_eq!(altimeter.update(1013.25, 0.0), Err(BaroError::InvalidDt));
+    }
+
+    #[test]
+    fn altimeter_tracks_climb_and_positive_vario() {
+        let mut altimeter = BaroAltimeter::new(BaroConfig::default());
+        let r1 = altimeter.update(1013.25, 0.1).unwrap();
+        let r2 = altimeter.update(1001.29, 0.1).unwrap();
+        assert!(r2.altitude_m > r1.altitude_m);
+        assert!(r2.vertical_speed_mps > 0.0);
     }
 }
