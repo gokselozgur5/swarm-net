@@ -28,3 +28,66 @@ pub struct DockSlot {
     pub occupant_id: Option<u32>,
     pub soc_pct: f32,
 }
+
+/// Multi-slot autonomous docking and charging station.
+#[derive(Debug, Clone)]
+pub struct DockStation {
+    pub slots: Vec<DockSlot>,
+    pub charge_rate_pct_per_sec: f32,
+}
+
+impl DockStation {
+    /// Creates a new station with `num_slots` idle pads.
+    pub fn new(num_slots: u8, charge_rate_pct_per_sec: f32) -> Self {
+        let slots = (0..num_slots)
+            .map(|slot_id| DockSlot {
+                slot_id,
+                state: DockState::Idle,
+                occupant_id: None,
+                soc_pct: 0.0,
+            })
+            .collect();
+        Self { slots, charge_rate_pct_per_sec: charge_rate_pct_per_sec.max(0.0) }
+    }
+
+    /// Reserves the first idle slot for `drone_id` in `Approach` state.
+    pub fn request_dock(&mut self, drone_id: u32) -> Result<u8, DockError> {
+        let slot = self.slots.iter_mut().find(|s| s.state == DockState::Idle).ok_or(DockError::SlotOccupied)?;
+        slot.state = DockState::Approach;
+        slot.occupant_id = Some(drone_id);
+        Ok(slot.slot_id)
+    }
+
+    /// Transitions an occupied slot to `Charging` with initial battery SoC.
+    pub fn start_charging(&mut self, slot_id: u8, initial_soc_pct: f32) -> Result<(), DockError> {
+        let slot = self.slots.get_mut(slot_id as usize).ok_or(DockError::SlotNotFound)?;
+        if slot.state == DockState::Fault {
+            return Err(DockError::StationInFault);
+        }
+        if slot.occupant_id.is_none() {
+            return Err(DockError::SlotEmpty);
+        }
+        slot.state = DockState::Charging;
+        slot.soc_pct = initial_soc_pct.clamp(0.0, 100.0);
+        Ok(())
+    }
+
+    /// Advances charging for all active `Charging` slots by `dt_sec`.
+    pub fn tick(&mut self, dt_sec: f32) {
+        let delta = self.charge_rate_pct_per_sec * dt_sec.max(0.0);
+        for slot in &mut self.slots {
+            if slot.state == DockState::Charging {
+                slot.soc_pct = (slot.soc_pct + delta).min(100.0);
+            }
+        }
+    }
+
+    /// Releases a docked drone and resets the slot to `Idle`.
+    pub fn release(&mut self, slot_id: u8) -> Result<u32, DockError> {
+        let slot = self.slots.get_mut(slot_id as usize).ok_or(DockError::SlotNotFound)?;
+        let drone_id = slot.occupant_id.take().ok_or(DockError::SlotEmpty)?;
+        slot.state = DockState::Idle;
+        slot.soc_pct = 0.0;
+        Ok(drone_id)
+    }
+}
