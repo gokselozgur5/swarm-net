@@ -45,4 +45,40 @@ impl GossipNode {
     pub fn get(&self, key: &str) -> Option<&GossipEntry> {
         self.entries.get(key)
     }
+
+    /// Builds a compact version digest of all local keys.
+    pub fn digest(&self) -> BTreeMap<String, u64> {
+        self.entries
+            .iter()
+            .map(|(k, v)| (k.clone(), v.version))
+            .collect()
+    }
+
+    /// Returns entries that are newer than the remote digest.
+    pub fn diff_for_digest(&self, remote: &BTreeMap<String, u64>) -> Vec<GossipEntry> {
+        self.entries
+            .iter()
+            .filter(|(k, v)| remote.get(*k).map_or(true, |&rv| v.version > rv))
+            .map(|(_, v)| v.clone())
+            .collect()
+    }
+
+    /// Merges incoming entries, keeping higher versions (tie-break by origin_id).
+    pub fn merge_entries(&mut self, incoming: &[GossipEntry]) -> usize {
+        let mut updated = 0;
+        for entry in incoming {
+            let replace = match self.entries.get(&entry.key) {
+                None => true,
+                Some(cur) => {
+                    entry.version > cur.version
+                        || (entry.version == cur.version && entry.origin_id > cur.origin_id)
+                }
+            };
+            if replace {
+                self.entries.insert(entry.key.clone(), entry.clone());
+                updated += 1;
+            }
+        }
+        updated
+    }
 }
