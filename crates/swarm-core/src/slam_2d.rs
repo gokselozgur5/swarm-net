@@ -43,3 +43,41 @@ impl OccupancyGrid2D {
         }
     }
 }
+
+impl OccupancyGrid2D {
+    /// Converts world coordinates (meters) to grid indices if in bounds.
+    pub fn world_to_cell(&self, x: f64, y: f64) -> Option<(usize, usize)> {
+        if x < 0.0 || y < 0.0 || self.resolution <= 0.0 {
+            return None;
+        }
+        let gx = (x / self.resolution).floor() as usize;
+        let gy = (y / self.resolution).floor() as usize;
+        (gx < self.width && gy < self.height).then_some((gx, gy))
+    }
+
+    /// Sets occupancy value (0 = free, 100 = occupied) at grid coordinates.
+    pub fn set_cell(&mut self, gx: usize, gy: usize, value: i8) {
+        if gx < self.width && gy < self.height {
+            self.cells[gy * self.width + gx] = value;
+        }
+    }
+
+    /// Returns occupancy value at grid coordinates, or None if out of bounds.
+    pub fn cell(&self, gx: usize, gy: usize) -> Option<i8> {
+        (gx < self.width && gy < self.height).then(|| self.cells[gy * self.width + gx])
+    }
+
+    /// Marks scan endpoints (range, angle_rad) from the given pose as occupied.
+    pub fn update_scan(&mut self, pose: &Pose2D, ranges: &[(f64, f64)]) {
+        for &(range, angle) in ranges {
+            if range <= 0.0 {
+                continue;
+            }
+            let wx = pose.x + range * (pose.theta + angle).cos();
+            let wy = pose.y + range * (pose.theta + angle).sin();
+            if let Some((gx, gy)) = self.world_to_cell(wx, wy) {
+                self.set_cell(gx, gy, 100);
+            }
+        }
+    }
+}
