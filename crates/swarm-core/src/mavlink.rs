@@ -76,3 +76,57 @@ impl Heartbeat {
         })
     }
 }
+
+/// Encodes a MAVLink v2 frame into a byte vector.
+pub fn encode_v2(
+    seq: u8,
+    sysid: u8,
+    compid: u8,
+    msgid: u32,
+    crc_extra: u8,
+    payload: &[u8],
+) -> Vec<u8> {
+    let mut frame = Vec::with_capacity(12 + payload.len());
+    frame.push(MAVLINK_V2_STX);
+    frame.push(payload.len() as u8);
+    frame.push(0); // incompat_flags
+    frame.push(0); // compat_flags
+    frame.push(seq);
+    frame.push(sysid);
+    frame.push(compid);
+    let id_bytes = msgid.to_le_bytes();
+    frame.extend_from_slice(&id_bytes[..3]);
+    frame.extend_from_slice(payload);
+    let crc = crc16_mcrf4xx(&frame[1..], crc_extra);
+    frame.extend_from_slice(&crc.to_le_bytes());
+    frame
+}
+
+/// Decodes and validates a MAVLink v2 frame, returning header and payload slice.
+pub fn decode_v2(buf: &[u8], crc_extra: u8) -> Result<(MavlinkHeader, &[u8]), MavlinkError> {
+    if buf.len() < 12 {
+        return Err(MavlinkError::BufferTooShort);
+    }
+    if buf[0] != MAVLINK_V2_STX {
+        return Err(MavlinkError::InvalidStartByte(buf[0]));
+    }
+    let len = buf[1] as usize;
+    if buf.len() < 12 + len {
+        return Err(MavlinkError::BufferTooShort);
+    }
+    let expected = crc16_mcrf4xx(&buf[1..10 + len], crc_extra);
+    let actual = u16::from_le_bytes([buf[10 + len], buf[11 + len]]);
+    if expected != actual {
+        return Err(MavlinkError::ChecksumMismatch { expected, actual });
+    }
+    let header = MavlinkHeader {
+        len: buf[1],
+        incompat_flags: buf[2],
+        compat_flags: buf[3],
+        seq: buf[4],
+        sysid: buf[5],
+        compid: buf[6],
+        msgid: u32::from_le_bytes([buf[7], buf[8], buf[9], 0]),
+    };
+    Ok((header, &buf[10..10 + len]))
+}
