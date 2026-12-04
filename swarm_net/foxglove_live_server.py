@@ -84,3 +84,14 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
                        "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
         })
     return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
+
+
+def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
+    """Build mission state hook from thor / llm_planner when available."""
+    state: dict[str, Any] = {"goal": goal, "planner": "thor", "jammed_ids": [2, 4], "locked_ids": [1, 3]}
+    try:
+        from swarm_net import llm_planner  # noqa: F401
+        state["planner"] = "llm_planner"
+    except Exception:
+        pass
+    return state
