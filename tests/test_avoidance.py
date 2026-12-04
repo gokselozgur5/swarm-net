@@ -1,0 +1,43 @@
+"""Unit tests for decentralized collision avoidance."""
+
+import unittest
+
+from swarm_net.avoidance import (
+    AvoidanceConfig,
+    compute_pairwise_repulsion,
+    compute_separation_vector,
+)
+from swarm_net.models import DroneState, Vec3
+
+
+class TestCollisionAvoidance(unittest.TestCase):
+    """Verify repulsion and separation vector invariants."""
+
+    def test_outside_safe_distance_returns_zero(self) -> None:
+        cfg = AvoidanceConfig(safe_distance=5.0)
+        vec = compute_pairwise_repulsion(Vec3(0.0, 0.0, 0.0), Vec3(6.0, 0.0, 0.0), cfg)
+        self.assertEqual(vec, Vec3(0.0, 0.0, 0.0))
+
+    def test_coincident_positions_return_max_force_fallback(self) -> None:
+        cfg = AvoidanceConfig(max_force=8.0)
+        vec = compute_pairwise_repulsion(Vec3(1.0, 1.0, 0.0), Vec3(1.0, 1.0, 0.0), cfg)
+        self.assertEqual(vec, Vec3(8.0, 0.0, 0.0))
+
+    def test_separation_ignores_self_and_dead_drones(self) -> None:
+        me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
+        dead = DroneState("d2", Vec3(1.0, 0.0, 0.0), alive=False)
+        near = DroneState("d3", Vec3(2.0, 0.0, 0.0), alive=True)
+        vec = compute_separation_vector(me, [me, dead, near])
+        self.assertLess(vec.x, 0.0)
+        self.assertEqual(vec.y, 0.0)
+
+    def test_separation_clamps_to_max_force(self) -> None:
+        cfg = AvoidanceConfig(safe_distance=10.0, repulsion_gain=50.0, max_force=3.0)
+        me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
+        near = DroneState("d2", Vec3(0.1, 0.0, 0.0))
+        vec = compute_separation_vector(me, [near], cfg)
+        self.assertAlmostEqual(abs(vec.x), 3.0, places=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
