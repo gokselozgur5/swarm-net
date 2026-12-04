@@ -65,18 +65,23 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
     ts = _timestamp()
     jammed_ids = set(mission_state.get("jammed_ids", (2, 4))) if mission_state else {2, 4}
     locked_ids = set(mission_state.get("locked_ids", (1, 3))) if mission_state else {1, 3}
+    tx = float(mission_state.get("target_x", 0.0)) if mission_state else 0.0
+    ty = float(mission_state.get("target_y", 0.0)) if mission_state else 0.0
+    tz = float(mission_state.get("target_z", 4.0)) if mission_state else 4.0
+    home_mode = bool(mission_state and mission_state.get("goal", "").lower().startswith("return"))
+    home_progress = min(1.0, t / 8.0) if home_mode else 0.0
     entities = []
     for i in range(8):
         angle = t * 0.4 + i * (math.pi / 4.0)
-        jammed = (i in jammed_ids) and (10 <= int(t) % 30 < 20)
-        locked = (i in locked_ids) and (int(t) % 30 >= 20)
-        r = 3.0 if locked else (6.0 + math.sin(t * 0.5 + i))
-        z = 2.0 if jammed else 4.0 + 0.5 * math.sin(t + i)
+        jammed = (not home_mode) and (i in jammed_ids) and (10 <= int(t) % 30 < 20)
+        locked = (not home_mode) and (i in locked_ids) and (int(t) % 30 >= 20)
+        r = (6.0 * (1.0 - home_progress) + 1.2 * home_progress) if home_mode else (3.0 if locked else (6.0 + math.sin(t * 0.5 + i)))
+        z = (4.0 * (1.0 - home_progress) + 1.5 * home_progress) if home_mode else (2.0 if jammed else tz + 0.5 * math.sin(t + i))
         color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else ({"r": 1.0, "g": 0.85, "b": 0.1, "a": 1.0} if locked else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0})
         entities.append({
             "timestamp": ts, "frame_id": "map", "id": f"drone-{i + 1}",
             "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
-            "cubes": [{"pose": {"position": {"x": r * math.cos(angle), "y": r * math.sin(angle), "z": z},
+            "cubes": [{"pose": {"position": {"x": tx + r * math.cos(angle), "y": ty + r * math.sin(angle), "z": z},
                                 "orientation": {"x": 0.0, "y": 0.0, "z": math.sin(angle / 2), "w": math.cos(angle / 2)}},
                        "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
         })
