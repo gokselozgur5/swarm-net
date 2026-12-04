@@ -92,3 +92,34 @@ pub fn estimate_flow_lucas_kanade(
     }
     Ok(flow)
 }
+
+/// Computes the mean flow vector across a flow field.
+pub fn average_flow(flow: &[FlowVector]) -> FlowVector {
+    if flow.is_empty() {
+        return FlowVector { dx: 0.0, dy: 0.0 };
+    }
+    let (mut sx, mut sy) = (0.0f32, 0.0f32);
+    for v in flow {
+        sx += v.dx;
+        sy += v.dy;
+    }
+    let n = flow.len() as f32;
+    FlowVector {
+        dx: sx / n,
+        dy: sy / n,
+    }
+}
+
+/// Estimates 2D ground ego-velocity (m/s) from mean pixel flow, altitude (m), focal length (px), and dt (s).
+pub fn estimate_ego_velocity(
+    mean_flow: FlowVector,
+    altitude_m: f32,
+    focal_length_px: f32,
+    dt_s: f32,
+) -> Result<(f32, f32), OpticalFlowError> {
+    if altitude_m <= 0.0 || focal_length_px <= 0.0 || dt_s <= 0.0 {
+        return Err(OpticalFlowError::NonPositiveParameter);
+    }
+    let scale = altitude_m / (focal_length_px * dt_s);
+    Ok((-mean_flow.dx * scale, -mean_flow.dy * scale))
+}
