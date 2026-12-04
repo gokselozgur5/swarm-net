@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from swarm_net.cot import CoTConfig, task_to_cot
+from swarm_net.cot import CoTConfig, task_to_cot_xml
 from swarm_net.models import DroneState, Task, Vec3
 
 
@@ -100,7 +100,7 @@ class VisionHandoffPipeline:
         )
         drone.active_task_id = task.task_id
         ts = now or datetime.now(timezone.utc)
-        cot_xml = task_to_cot(task, self.config.cot_config, now=ts)
+        cot_xml = task_to_cot_xml(task, self.config.cot_config, now=ts)
         return HandoffResult(
             detection_id=detection.detection_id,
             accepted=True,
