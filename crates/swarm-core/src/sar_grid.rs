@@ -108,3 +108,42 @@ impl SarGridPlanner {
         visited as f64 / self.sectors.len() as f64
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_config() -> SarGridConfig {
+        SarGridConfig {
+            origin_x: 0.0,
+            origin_y: 0.0,
+            width_m: 20.0,
+            height_m: 20.0,
+            cell_size_m: 10.0,
+            altitude_m: 30.0,
+        }
+    }
+
+    #[test]
+    fn grid_dimensions_and_lawnmower_order() {
+        let planner = SarGridPlanner::new(sample_config()).unwrap();
+        assert_eq!(planner.dimensions(), (2, 2));
+        let paths = planner.lawnmower_waypoints(1).unwrap();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0][0], [5.0, 5.0, 30.0]);
+        assert_eq!(paths[0][1], [15.0, 5.0, 30.0]);
+        assert_eq!(paths[0][2], [15.0, 15.0, 30.0]);
+        assert_eq!(paths[0][3], [5.0, 15.0, 30.0]);
+    }
+
+    #[test]
+    fn coverage_tracking_and_validation() {
+        let mut planner = SarGridPlanner::new(sample_config()).unwrap();
+        assert_eq!(planner.coverage_ratio(), 0.0);
+        assert!(planner.mark_visited(0));
+        assert!(planner.mark_visited(2));
+        assert!(!planner.mark_visited(99));
+        assert!((planner.coverage_ratio() - 0.5).abs() < f64::EPSILON);
+        assert_eq!(planner.lawnmower_waypoints(0), Err(SarGridError::InvalidAgentCount));
+    }
+}
