@@ -70,3 +70,34 @@ def compute_horizontal_gust_delta(samples: Sequence[WindSample3D]) -> float:
         return 0.0
     speeds = [hypot(s.vx, s.vy) for s in samples]
     return max(speeds) - min(speeds)
+
+
+def classify_wind_shear(
+    vertical_shear_s: float,
+    gust_delta_mps: float,
+    thresholds: ShearThresholds | None = None,
+) -> ShearAlertLevel:
+    """Classify wind shear severity from vertical shear and horizontal gust delta."""
+    cfg = thresholds or ShearThresholds()
+    if vertical_shear_s >= cfg.extreme_shear_s:
+        return ShearAlertLevel.EXTREME
+    if vertical_shear_s >= cfg.severe_shear_s or gust_delta_mps >= cfg.gust_delta_mps * 1.5:
+        return ShearAlertLevel.SEVERE
+    if vertical_shear_s >= cfg.moderate_shear_s or gust_delta_mps >= cfg.gust_delta_mps:
+        return ShearAlertLevel.MODERATE
+    return ShearAlertLevel.NONE
+
+
+def assess_wind_shear(
+    samples: Sequence[WindSample3D],
+    thresholds: ShearThresholds | None = None,
+) -> WindShearReport:
+    """Compute vertical shear, horizontal gust delta, and alert classification."""
+    vertical_shear = compute_vertical_shear(samples)
+    gust_delta = compute_horizontal_gust_delta(samples)
+    alert_level = classify_wind_shear(vertical_shear, gust_delta, thresholds)
+    return WindShearReport(
+        vertical_shear_s=vertical_shear,
+        gust_delta_mps=gust_delta,
+        alert_level=alert_level,
+    )
