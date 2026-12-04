@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Set
+import sys
+import time
+from typing import Dict, List, Optional, Set, TextIO
 
-from swarm_net.models import DroneState
+from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
 
 
@@ -67,3 +69,43 @@ def format_telemetry_summary(sim: SwarmSimulation, events: List[str]) -> str:
     for event in events[-3:]:
         lines.append(f"EVENT: {event}")
     return "\n".join(lines)
+
+
+def build_default_sim() -> SwarmSimulation:
+    """Create a default 3-drone, 3-task simulation for the TUI demo."""
+    drones = {
+        "uav-1": DroneState("uav-1", Vec3(10.0, 15.0, 10.0)),
+        "uav-2": DroneState("uav-2", Vec3(50.0, 20.0, 10.0)),
+        "uav-3": DroneState("uav-3", Vec3(80.0, 75.0, 10.0)),
+    }
+    tasks = {
+        "t-1": Task("t-1", Vec3(85.0, 20.0, 10.0)),
+        "t-2": Task("t-2", Vec3(20.0, 80.0, 10.0)),
+        "t-3": Task("t-3", Vec3(50.0, 50.0, 10.0)),
+    }
+    return SwarmSimulation(drones=drones, tasks=tasks, speed_mps=12.0)
+
+
+def run_demo(
+    steps: int = 12,
+    delay: float = 0.0,
+    stream: Optional[TextIO] = None,
+) -> int:
+    """Run the one-command ASCII radar and telemetry demo."""
+    out = stream or sys.stdout
+    sim = build_default_sim()
+    jammed: Set[str] = set()
+    event_log: List[str] = []
+    for idx in range(1, steps + 1):
+        event_log.extend(apply_demo_events(sim, idx, jammed))
+        sim.step(dt=1.0)
+        frame = render_radar_grid(sim.drones)
+        summary = format_telemetry_summary(sim, event_log)
+        out.write(f"=== STEP {idx}/{steps} ===\n{frame}\n{summary}\n\n")
+        if delay > 0.0:
+            time.sleep(delay)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_demo())
