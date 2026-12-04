@@ -24,3 +24,25 @@ def calibrate_hard_iron(samples: np.ndarray) -> np.ndarray:
     if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] < 2:
         raise ValueError("samples must have shape (N, 3) with N >= 2")
     return 0.5 * (np.max(arr, axis=0) + np.min(arr, axis=0))
+
+
+def calibrate_magnetometer(
+    samples: np.ndarray,
+    target_field: float = 1.0,
+) -> MagCalibration:
+    """Fit hard-iron offset and soft-iron whitening matrix from 3-axis samples."""
+    if target_field <= 0.0:
+        raise ValueError("target_field must be positive")
+    arr = np.asarray(samples, dtype=float)
+    hard_iron = calibrate_hard_iron(arr)
+    if arr.shape[0] < 4:
+        raise ValueError("at least 4 samples required for soft-iron fit")
+    centered = arr - hard_iron
+    cov = np.cov(centered, rowvar=False)
+    eigvals, eigvecs = np.linalg.eigh(cov)
+    if np.any(eigvals <= 1e-12):
+        raise ValueError("degenerate sample distribution for soft-iron fit")
+    # Scale by sqrt(3) so uniform sphere covariance (r^2 / 3 * I) maps to target_field.
+    inv_sqrt = (target_field / np.sqrt(3.0)) / np.sqrt(eigvals)
+    soft_iron = eigvecs @ np.diag(inv_sqrt) @ eigvecs.T
+    return MagCalibration(hard_iron=hard_iron, soft_iron=soft_iron)
