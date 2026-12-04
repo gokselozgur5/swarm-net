@@ -50,3 +50,53 @@ class ThermalDetector:
         strength = total_w / len(updrafts)
         confidence = min(1.0, len(updrafts) / self.window)
         return ThermalCore(x=cx, y=cy, strength_mps=strength, confidence=confidence)
+
+
+class SoarMode(str, Enum):
+    """Operating mode for energy-saving soaring controller."""
+
+    CRUISE = "cruise"
+    THERMAL_ORBIT = "thermal_orbit"
+
+
+@dataclass(frozen=True)
+class SoarCommand:
+    """Control output from the soaring controller."""
+
+    mode: SoarMode
+    throttle: float
+    turn_rate_rad_s: float
+    target_x: float | None = None
+    target_y: float | None = None
+
+
+class SoaringController:
+    """Switches between cruise and thermal orbit to save propulsion energy."""
+
+    def __init__(
+        self,
+        detector: ThermalDetector | None = None,
+        cruise_throttle: float = 0.65,
+        soar_throttle: float = 0.15,
+        max_altitude_m: float = 400.0,
+        orbit_radius_m: float = 35.0,
+    ) -> None:
+        self.detector = detector or ThermalDetector()
+        self.cruise_throttle = cruise_throttle
+        self.soar_throttle = soar_throttle
+        self.max_altitude_m = max_altitude_m
+        self.orbit_radius_m = max(5.0, orbit_radius_m)
+
+    def step(self, sample: ThermalSample) -> SoarCommand:
+        """Compute throttle and turn-rate command for current sample."""
+        core = self.detector.update(sample)
+        if core is None or sample.altitude_m >= self.max_altitude_m:
+            return SoarCommand(mode=SoarMode.CRUISE, throttle=self.cruise_throttle, turn_rate_rad_s=0.0)
+        turn_rate = math.copysign(sample.airspeed_mps / self.orbit_radius_m, 1.0)
+        return SoarCommand(
+            mode=SoarMode.THERMAL_ORBIT,
+            throttle=self.soar_throttle,
+            turn_rate_rad_s=turn_rate,
+            target_x=core.x,
+            target_y=core.y,
+        )
