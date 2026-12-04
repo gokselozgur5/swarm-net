@@ -9,6 +9,7 @@ pub mod avoidance;
 pub mod baro;
 pub mod battery;
 pub mod bench_sim;
+pub mod cbf_3d;
 pub mod consensus;
 pub mod cot;
 pub mod dock;
