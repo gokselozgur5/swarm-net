@@ -38,6 +38,7 @@ pub mod path_astar;
 pub mod payload;
 pub mod pid;
 pub mod poly_fence;
+pub mod relay;
 pub mod replay;
 pub mod rf_prop;
 pub mod ros2_bridge;
@@ -108,6 +109,7 @@ pub use path_astar::{plan_path, GridCell, GridMap};
 pub use payload::{PayloadConfig, PayloadController, PayloadError, PayloadSpec, PayloadState};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
+pub use relay::{RelayConfig, RelayError, RelayNode};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use rtk_gps::{
     estimated_accuracy_m, validate_solution, RtkConfig, RtkError, RtkFixMode, RtkSolution,
