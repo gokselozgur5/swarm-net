@@ -34,6 +34,7 @@ pub mod orca;
 pub mod orchestrator;
 pub mod ota;
 pub mod path_astar;
+pub mod payload;
 pub mod pid;
 pub mod poly_fence;
 pub mod replay;
@@ -102,6 +103,7 @@ pub use orchestrator::{
 };
 pub use ota::{OtaError, OtaManager, OtaManifest, OtaSession, OtaStage, OtaVersion};
 pub use path_astar::{plan_path, GridCell, GridMap};
+pub use payload::{PayloadConfig, PayloadController, PayloadError, PayloadSpec, PayloadState};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
