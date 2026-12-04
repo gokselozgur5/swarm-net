@@ -86,3 +86,14 @@ impl TakSender {
         Ok(sent)
     }
 }
+
+impl TakSender {
+    fn send_tcp(&self, payload: &[u8]) -> Result<usize, TakSenderError> {
+        use std::io::Write;
+        let mut stream = TcpStream::connect_timeout(&self.target, self.timeout)?;
+        stream.set_write_timeout(Some(self.timeout))?;
+        stream.write_all(payload)?;
+        stream.flush()?;
+        Ok(payload.len())
+    }
+}
