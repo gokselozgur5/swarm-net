@@ -98,3 +98,46 @@ where
     });
     if den.abs() < 1e-9 { 0.0 } else { num / den }
 }
+
+impl PredictiveFailover {
+    /// Evaluates current and projected metrics over the configured horizon.
+    pub fn evaluate(&self) -> FailoverPrediction {
+        let Some(latest) = self.samples.back() else {
+            return FailoverPrediction {
+                risk: RiskLevel::Nominal,
+                should_failover: false,
+                battery_slope_per_s: 0.0,
+                rssi_slope_per_s: 0.0,
+                packet_loss_slope_per_s: 0.0,
+            };
+        };
+        let bat_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.battery_pct)));
+        let rssi_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.rssi_dbm)));
+        let loss_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.packet_loss_pct)));
+
+        let immediate_breach = latest.battery_pct <= self.config.min_battery_pct
+            || latest.rssi_dbm <= self.config.min_rssi_dbm
+            || latest.packet_loss_pct >= self.config.max_packet_loss_pct;
+
+        let h = self.config.horizon_s;
+        let projected_breach = (latest.battery_pct + bat_slope * h) <= self.config.min_battery_pct
+            || (latest.rssi_dbm + rssi_slope * h) <= self.config.min_rssi_dbm
+            || (latest.packet_loss_pct + loss_slope * h) >= self.config.max_packet_loss_pct;
+
+        let risk = if immediate_breach {
+            RiskLevel::Critical
+        } else if projected_breach {
+            RiskLevel::Degrading
+        } else {
+            RiskLevel::Nominal
+        };
+
+        FailoverPrediction {
+            risk,
+            should_failover: immediate_breach || projected_breach,
+            battery_slope_per_s: bat_slope,
+            rssi_slope_per_s: rssi_slope,
+            packet_loss_slope_per_s: loss_slope,
+        }
+    }
+}
