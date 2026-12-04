@@ -65,3 +65,43 @@ pub fn trilaterate_2d(
     let z = pairs.iter().map(|(p, _)| p.z).sum::<f64>() / pairs.len() as f64;
     Ok(Vec3::new(x, y, z))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_anchors() -> Vec<UwbAnchor> {
+        vec![
+            UwbAnchor { id: 1, position: Vec3::new(0.0, 0.0, 2.0) },
+            UwbAnchor { id: 2, position: Vec3::new(10.0, 0.0, 2.0) },
+            UwbAnchor { id: 3, position: Vec3::new(0.0, 10.0, 2.0) },
+        ]
+    }
+
+    #[test]
+    fn test_trilaterate_2d_exact() {
+        let anchors = sample_anchors();
+        let target = Vec3::new(3.0, 4.0, 2.0);
+        let meas: Vec<UwbMeasurement> = anchors
+            .iter()
+            .map(|a| UwbMeasurement {
+                anchor_id: a.id,
+                distance_m: ((target.x - a.position.x).powi(2) + (target.y - a.position.y).powi(2)).sqrt(),
+                rssi_dbm: -60.0,
+            })
+            .collect();
+        let est = trilaterate_2d(&anchors, &meas).unwrap();
+        assert!((est.x - 3.0).abs() < 1e-6);
+        assert!((est.y - 4.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_trilaterate_2d_errors() {
+        let anchors = sample_anchors();
+        let short = vec![UwbMeasurement { anchor_id: 1, distance_m: 5.0, rssi_dbm: -60.0 }];
+        assert_eq!(trilaterate_2d(&anchors, &short), Err(UwbError::InsufficientAnchors));
+
+        let neg = vec![UwbMeasurement { anchor_id: 1, distance_m: -1.0, rssi_dbm: -60.0 }];
+        assert_eq!(trilaterate_2d(&anchors, &neg), Err(UwbError::InvalidDistance));
+    }
+}
