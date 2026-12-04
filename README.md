@@ -20,7 +20,7 @@ python3 -m swarm_net.cli demo
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
 - **Middleware & Networking:** ROS 2 Jazzy + Micro-XRCE-DDS (`uXRCE-DDS`) + Zenoh (`rmw_zenoh_cpp`) peer-to-peer Mesh/Gossip layer
-- **Swarm Engine:** Python 3.11+ / C++ decentralized coordination (auction/consensus task allocation, ORCA/Boids collision avoidance, automatic failover)
+- **Swarm Engine:** Python 3.11+ package (`swarm_net/`) for simulation/prototyping and Rust core (`crates/swarm-core/`) for high-performance coordination; C++ is used only in ROS 2/PX4 middleware dependencies (`rmw_zenoh_cpp`, `uXRCE-DDS`)
 - **Tactical Telemetry:** CoT / ATAK integration
 
 ## Virtual Environment & Scenarios
@@ -31,17 +31,17 @@ python3 -m swarm_net.cli demo
 
 ## Architecture
 
-- `swarm_net/models.py`: `Vec3`, `Task`, and `DroneState` data structures.
-- `swarm_net/mesh.py`: Peer-to-peer gossip/mesh link with jamming and packet-loss simulation.
-- `swarm_net/coordinator.py`: Decentralized auction task allocation and automatic failover.
-- `swarm_net/sim.py`: Multi-step virtual swarm simulation runner.
+- `swarm_net/`: Python 3.11+ simulation and prototyping package (`models.py`, `mesh.py`, `coordinator.py`, `sim.py`, `audit_log.py`).
+- `crates/swarm-core/`: Rust core workspace for high-performance swarm coordination and CLI (`swarm_cli`).
+- **Audit Log Note:** Python and Rust `audit_log` implementations do not share a common wire or storage format yet.
 
 ## Quickstart
 
-Run the core simulation and unit test suite:
+Install test dependencies (`pytest`, `numpy`, `pytest-asyncio`) and run the test suite:
 
 ```bash
-python3 -m unittest discover -s tests -v
+pip install pytest numpy pytest-asyncio
+pytest
 ```
 
 ## Roadmap
