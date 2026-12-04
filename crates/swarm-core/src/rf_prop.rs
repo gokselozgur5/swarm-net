@@ -50,3 +50,28 @@ pub fn log_distance_path_loss_db(
     let pl0 = free_space_path_loss_db(d0, freq_mhz);
     pl0 + 10.0 * exponent * (d / d0).log10()
 }
+
+/// Computes path loss in dB for the configured RF model.
+pub fn path_loss_db(distance_m: f64, cfg: &RfLinkConfig) -> f64 {
+    match cfg.model {
+        RfModel::FreeSpace => free_space_path_loss_db(distance_m, cfg.freq_mhz),
+        RfModel::LogDistance { ref_dist_m, exponent } => {
+            log_distance_path_loss_db(distance_m, cfg.freq_mhz, ref_dist_m, exponent)
+        }
+    }
+}
+
+/// Evaluates the full RF link budget at the given distance in meters.
+pub fn evaluate_link_budget(distance_m: f64, cfg: &RfLinkConfig) -> RfLinkBudget {
+    let pl = path_loss_db(distance_m, cfg);
+    let rx_power_dbm = cfg.tx_power_dbm + cfg.tx_gain_dbi + cfg.rx_gain_dbi - pl;
+    let snr_db = rx_power_dbm - cfg.noise_floor_dbm;
+    let margin_db = snr_db - cfg.min_snr_db;
+    RfLinkBudget {
+        path_loss_db: pl,
+        rx_power_dbm,
+        snr_db,
+        margin_db,
+        viable: margin_db >= 0.0,
+    }
+}

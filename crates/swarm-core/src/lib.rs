@@ -20,6 +20,7 @@ pub mod orca;
 pub mod orchestrator;
 pub mod path_astar;
 pub mod replay;
+pub mod rf_prop;
 pub mod sim;
 pub mod tak_sender;
 pub mod tdma;
@@ -58,6 +59,10 @@ pub use orchestrator::{
 };
 pub use path_astar::{plan_path, GridCell, GridMap};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
+pub use rf_prop::{
+    evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
+    RfLinkBudget, RfLinkConfig, RfModel,
+};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
