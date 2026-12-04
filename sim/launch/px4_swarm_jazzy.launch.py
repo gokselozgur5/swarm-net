@@ -22,3 +22,37 @@ def _build_core_processes(world_path: str, dds_port: str, zenoh_port: str) -> li
         output="screen",
     )
     return [gazebo, uxrce_agent, zenoh_bridge]
+
+
+def _spawn_px4_swarm(context) -> list:
+    """Spawn N PX4 SITL vehicle instances with unique namespaces and poses."""
+    num_drones = int(LaunchConfiguration("num_drones").perform(context))
+    world_path = LaunchConfiguration("world").perform(context)
+    dds_port = LaunchConfiguration("dds_port").perform(context)
+    zenoh_port = LaunchConfiguration("zenoh_port").perform(context)
+    actions = _build_core_processes(world_path, dds_port, zenoh_port)
+    for idx in range(num_drones):
+        actions.append(
+            ExecuteProcess(
+                cmd=["px4", "-i", str(idx), "-d"],
+                additional_env={
+                    "PX4_SYS_AUTOSTART": "4001",
+                    "PX4_GZ_MODEL_POSE": f"{idx * 2.0},0,0.2,0,0,0",
+                    "PX4_UXRCE_DDS_NS": f"px4_{idx}",
+                },
+                output="screen",
+            )
+        )
+    return actions
+
+
+def generate_launch_description() -> LaunchDescription:
+    """Build the ROS 2 Jazzy multi-vehicle PX4 swarm launch description."""
+    default_world = str(Path(__file__).resolve().parents[1] / "worlds" / "swarm_arena.sdf")
+    return LaunchDescription([
+        DeclareLaunchArgument("num_drones", default_value="4"),
+        DeclareLaunchArgument("world", default_value=default_world),
+        DeclareLaunchArgument("dds_port", default_value="8888"),
+        DeclareLaunchArgument("zenoh_port", default_value="7447"),
+        OpaqueFunction(function=_spawn_px4_swarm),
+    ])
