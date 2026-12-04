@@ -137,3 +137,40 @@ impl Ros2Bridge {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_topic_name() {
+        assert_eq!(validate_topic_name("/drone_1/pose"), Ok(()));
+        assert_eq!(validate_topic_name(""), Err(Ros2Error::EmptyTopic));
+        assert_eq!(validate_topic_name("drone_1/pose"), Err(Ros2Error::InvalidTopicPrefix));
+        assert_eq!(validate_topic_name("/drone_1//pose"), Err(Ros2Error::InvalidTopicSegment));
+    }
+
+    #[test]
+    fn test_build_namespaced_topic() {
+        assert_eq!(build_namespaced_topic("/uav_01/", "cmd_vel"), Ok("/uav_01/cmd_vel".to_string()));
+        assert_eq!(build_namespaced_topic("", "global_pose"), Ok("/global_pose".to_string()));
+    }
+
+    #[test]
+    fn test_ros2_bridge_map_pose() {
+        let bridge = Ros2Bridge::new("drone_2", Ros2Qos::default());
+        assert_eq!(bridge.resolve_topic("odom"), Ok("/drone_2/odom".to_string()));
+        let msg = bridge.map_pose(2_500_000_000, "map", Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(
+            msg,
+            Ros2Message::PoseStamped {
+                header: Ros2Header {
+                    stamp_sec: 2,
+                    stamp_nanosec: 500_000_000,
+                    frame_id: "map".to_string(),
+                },
+                position: Vec3::new(1.0, 2.0, 3.0),
+            }
+        );
+    }
+}
