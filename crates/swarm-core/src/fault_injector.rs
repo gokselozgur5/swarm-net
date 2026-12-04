@@ -93,3 +93,37 @@ impl ChaosFaultInjector {
         (self.state as f64) / (u64::MAX as f64)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disabled_injector_always_passes() {
+        let mut inj = ChaosFaultInjector::new(FaultConfig { drop_rate: 1.0, ..Default::default() });
+        for _ in 0..20 {
+            assert_eq!(inj.next_decision(), FaultDecision::Pass);
+        }
+        assert_eq!(inj.stats().passed, 20);
+        assert_eq!(inj.stats().dropped, 0);
+    }
+
+    #[test]
+    fn deterministic_replay_matches_sequence() {
+        let cfg = FaultConfig { enabled: true, drop_rate: 0.3, corrupt_rate: 0.2, delay_rate: 0.2, delay_ms: 45, seed: 42 };
+        let mut a = ChaosFaultInjector::new(cfg.clone());
+        let mut b = ChaosFaultInjector::new(cfg);
+        let seq_a: Vec<_> = (0..50).map(|_| a.next_decision()).collect();
+        let seq_b: Vec<_> = (0..50).map(|_| b.next_decision()).collect();
+        assert_eq!(seq_a, seq_b);
+    }
+
+    #[test]
+    fn full_drop_rate_drops_all() {
+        let mut inj = ChaosFaultInjector::new(FaultConfig { enabled: true, drop_rate: 1.0, seed: 99, ..Default::default() });
+        for _ in 0..10 {
+            assert_eq!(inj.next_decision(), FaultDecision::Drop);
+        }
+        assert_eq!(inj.stats().dropped, 10);
+    }
+}
