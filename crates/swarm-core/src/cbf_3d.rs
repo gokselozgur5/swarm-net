@@ -34,3 +34,31 @@ pub fn barrier_value(pos: Vec3, obstacle: Vec3, safety_radius: f64) -> f64 {
     let diff = pos - obstacle;
     diff.norm_sq() - safety_radius * safety_radius
 }
+
+/// Project nominal velocity `u_nom` onto the safe half-spaces of all obstacles.
+pub fn filter_velocity(
+    pos: Vec3,
+    u_nom: Vec3,
+    obstacles: &[Vec3],
+    cfg: &CbfConfig,
+) -> Result<Vec3, CbfError> {
+    if cfg.safety_radius <= 0.0 || cfg.alpha <= 0.0 || cfg.max_speed <= 0.0 {
+        return Err(CbfError::InvalidConfig("parameters must be positive"));
+    }
+    let mut u = u_nom;
+    for &obs in obstacles {
+        let diff = pos - obs;
+        let dist_sq = diff.norm_sq();
+        if dist_sq < 1e-12 {
+            continue;
+        }
+        let h = dist_sq - cfg.safety_radius * cfg.safety_radius;
+        let grad_dot_u = 2.0 * diff.dot(u);
+        let rhs = -cfg.alpha * h;
+        if grad_dot_u < rhs {
+            let step = (rhs - grad_dot_u) / (4.0 * dist_sq);
+            u = u + diff * (2.0 * step);
+        }
+    }
+    Ok(u.clamp_magnitude(cfg.max_speed))
+}

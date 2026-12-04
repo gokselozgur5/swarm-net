@@ -70,6 +70,7 @@ pub use baro::{
 };
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
+pub use cbf_3d::{barrier_value, filter_velocity, CbfConfig, CbfError};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
 pub use dock::{DockError, DockSlot, DockState, DockStation};
