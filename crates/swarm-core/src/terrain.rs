@@ -68,18 +68,61 @@ impl TerrainGrid {
     /// Checks whether the straight segment between `a` and `b` clears the terrain.
     pub fn has_line_of_sight(&self, a: Vec3, b: Vec3, step_size: f64) -> bool {
         let step = if step_size > 0.0 { step_size } else { self.cell_size * 0.5 };
-        let dist = a.distance(b);
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dz = b.z - a.z;
+        let dist = (dx * dx + dy * dy + dz * dz).sqrt();
         if dist <= f64::EPSILON {
             return a.z >= self.elevation_at(a.x, a.y);
         }
         let steps = (dist / step).ceil().max(1.0) as usize;
         for i in 0..=steps {
             let t = i as f64 / steps as f64;
-            let p = a + (b - a) * t;
-            if p.z < self.elevation_at(p.x, p.y) {
+            let x = a.x + dx * t;
+            let y = a.y + dy * t;
+            let z = a.z + dz * t;
+            if z < self.elevation_at(x, y) {
                 return false;
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_grid_dimensions() {
+        assert!(TerrainGrid::new(0.0, 0.0, 0.0, 2, 2, vec![0.0; 4]).is_none());
+        assert!(TerrainGrid::new(0.0, 0.0, 10.0, 2, 2, vec![0.0; 3]).is_none());
+    }
+
+    #[test]
+    fn bilinear_elevation_interpolates_and_clamps() {
+        let grid = TerrainGrid::new(0.0, 0.0, 10.0, 2, 2, vec![0.0, 10.0, 20.0, 30.0]).unwrap();
+        assert!((grid.elevation_at(5.0, 5.0) - 15.0).abs() < 1e-9);
+        assert!((grid.elevation_at(-5.0, -5.0) - 0.0).abs() < 1e-9);
+        assert!((grid.elevation_at(25.0, 25.0) - 30.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn line_of_sight_detects_ridge_occlusion() {
+        let grid = TerrainGrid::new(
+            0.0,
+            0.0,
+            10.0,
+            3,
+            1,
+            vec![0.0, 50.0, 0.0],
+        )
+        .unwrap();
+        let a = Vec3::new(0.0, 0.0, 10.0);
+        let b = Vec3::new(20.0, 0.0, 10.0);
+        assert!(!grid.has_line_of_sight(a, b, 2.0));
+        let high_a = Vec3::new(0.0, 0.0, 60.0);
+        let high_b = Vec3::new(20.0, 0.0, 60.0);
+        assert!(grid.has_line_of_sight(high_a, high_b, 2.0));
     }
 }
