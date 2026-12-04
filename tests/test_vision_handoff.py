@@ -36,3 +36,36 @@ class VisionHandoffHelperTests(unittest.TestCase):
         chosen = select_nearest_drone(Vec3(0.0, 0.0, 0.0), drones, min_battery=20.0)
         self.assertIsNotNone(chosen)
         self.assertEqual(chosen.drone_id, "uav-near")
+
+
+class VisionHandoffPipelineTests(unittest.TestCase):
+    """Tests for end-to-end vision detection handoff and CoT alert generation."""
+
+    def test_process_detection_assigns_nearest_drone_and_emits_cot(self) -> None:
+        pipeline = VisionHandoffPipeline(HandoffConfig(min_confidence=0.7))
+        drones = {
+            "uav-1": DroneState("uav-1", Vec3(100.0, 0.0, 10.0), battery=80.0),
+            "uav-2": DroneState("uav-2", Vec3(15.0, 0.0, 10.0), battery=75.0),
+        }
+        detection = VisionDetection("det-99", "intruder", 0.91, Vec3(10.0, 0.0, 0.0), "uav-1")
+        now = datetime(2026, 12, 4, 8, 0, 0, tzinfo=timezone.utc)
+
+        result = pipeline.process_detection(detection, drones, now=now)
+
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.assigned_drone_id, "uav-2")
+        self.assertEqual(drones["uav-2"].active_task_id, "vision-det-99")
+        self.assertIsNotNone(result.cot_xml)
+        root = ET.fromstring(result.cot_xml)
+        self.assertEqual(root.attrib["uid"], "task-vision-det-99")
+
+    def test_process_batch_rejects_low_confidence_and_exhausted_fleet(self) -> None:
+        pipeline = VisionHandoffPipeline(HandoffConfig(min_confidence=0.75))
+        drones = {"uav-1": DroneState("uav-1", Vec3(5.0, 0.0, 0.0), battery=90.0)}
+        detections = [
+            VisionDetection("d-low", "debris", 0.5, Vec3(1.0, 0.0, 0.0), "uav-0"),
+            VisionDetection("d-ok", "person", 0.9, Vec3(2.0, 0.0, 0.0), "uav-0"),
+            VisionDetection("d-none", "vehicle", 0.95, Vec3(3.0, 0.0, 0.0), "uav-0"),
+        ]
+        results = pipeline.process_batch(detections, drones)
+        self.assertEqual([r.reason for r in results], ["below_confidence_threshold", "assigned", "no_eligible_drone"])
