@@ -62,3 +62,11 @@ def compute_vertical_shear(samples: Sequence[WindSample3D]) -> float:
         if shear > peak_shear:
             peak_shear = shear
     return peak_shear
+
+
+def compute_horizontal_gust_delta(samples: Sequence[WindSample3D]) -> float:
+    """Return horizontal wind speed spread (max - min) in m/s."""
+    if len(samples) < 2:
+        return 0.0
+    speeds = [hypot(s.vx, s.vy) for s in samples]
+    return max(speeds) - min(speeds)
