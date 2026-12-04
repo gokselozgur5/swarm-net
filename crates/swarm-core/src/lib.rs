@@ -10,6 +10,7 @@ pub mod battery;
 pub mod bench_sim;
 pub mod consensus;
 pub mod cot;
+pub mod dock;
 pub mod ekf;
 pub mod failover;
 pub mod fault_injector;
@@ -65,6 +66,7 @@ pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
+pub use dock::{DockError, DockSlot, DockState, DockStation};
 pub use ekf::{Ekf6D, EkfConfig};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
