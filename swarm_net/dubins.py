@@ -93,3 +93,77 @@ def _lrl(alpha: float, beta: float, d: float) -> tuple[float, float, float] | No
     p = _mod2pi(2.0 * math.pi - math.acos(tmp))
     t = _mod2pi(-alpha - math.atan2(ca - cb, d + sa - sb) + p / 2.0)
     return t, p, _mod2pi(beta - alpha - t + p)
+
+
+_WORD_SOLVERS = (
+    (DubinsWord.LSL, _lsl),
+    (DubinsWord.RSR, _rsr),
+    (DubinsWord.LSR, _lsr),
+    (DubinsWord.RSL, _rsl),
+    (DubinsWord.RLR, _rlr),
+    (DubinsWord.LRL, _lrl),
+)
+
+
+def plan_dubins_path(
+    start: tuple[float, float, float],
+    goal: tuple[float, float, float],
+    turn_radius: float,
+) -> DubinsPath:
+    """Compute the shortest 2D Dubins path between two SE(2) poses."""
+    if turn_radius <= 0.0:
+        raise ValueError("turn_radius must be positive")
+    dx = goal[0] - start[0]
+    dy = goal[1] - start[1]
+    d = math.hypot(dx, dy) / turn_radius
+    theta = _mod2pi(math.atan2(dy, dx))
+    alpha = _mod2pi(start[2] - theta)
+    beta = _mod2pi(goal[2] - theta)
+    best: DubinsPath | None = None
+    for word, solver in _WORD_SOLVERS:
+        lengths = solver(alpha, beta, d)
+        if lengths is None:
+            continue
+        candidate = DubinsPath(word=word, lengths=lengths, turn_radius=turn_radius)
+        if best is None or candidate.total_length < best.total_length:
+            best = candidate
+    if best is None:
+        raise RuntimeError("No valid Dubins path found")
+    return best
+
+
+def _step_segment(
+    x: float, y: float, yaw: float, seg_type: str, arc_len: float, radius: float
+) -> tuple[float, float, float]:
+    if seg_type == "S":
+        return x + arc_len * radius * math.cos(yaw), y + arc_len * radius * math.sin(yaw), yaw
+    turn = arc_len if seg_type == "L" else -arc_len
+    new_yaw = yaw + turn
+    dx = radius * (math.sin(new_yaw) - math.sin(yaw)) if seg_type == "L" else radius * (math.sin(yaw) - math.sin(new_yaw))
+    dy = radius * (math.cos(yaw) - math.cos(new_yaw)) if seg_type == "L" else radius * (math.cos(new_yaw) - math.cos(yaw))
+    return x + dx, y + dy, _mod2pi(new_yaw)
+
+
+def sample_dubins_path(
+    start: tuple[float, float, float], path: DubinsPath, step_size: float
+) -> list[tuple[float, float, float]]:
+    """Sample SE(2) poses along a DubinsPath at fixed metric step_size."""
+    if step_size <= 0.0:
+        raise ValueError("step_size must be positive")
+    total = path.total_length
+    if total == 0.0:
+        return [(start[0], start[1], _mod2pi(start[2]))]
+    poses: list[tuple[float, float, float]] = []
+    n_steps = max(1, int(math.ceil(total / step_size)))
+    for i in range(n_steps + 1):
+        s_norm = (total * i / n_steps) / path.turn_radius
+        x, y, yaw = start[0], start[1], start[2]
+        rem = s_norm
+        for seg_type, seg_len in zip(path.word.value, path.lengths):
+            if rem <= 0.0:
+                break
+            step = min(rem, seg_len)
+            x, y, yaw = _step_segment(x, y, yaw, seg_type, step, path.turn_radius)
+            rem -= step
+        poses.append((x, y, _mod2pi(yaw)))
+    return poses
