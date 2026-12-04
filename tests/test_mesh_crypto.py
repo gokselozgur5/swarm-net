@@ -1,0 +1,56 @@
+"""Unit tests for HMAC-SHA256 frame signing, replay-nonce window, and key rotation."""
+
+from dataclasses import replace
+import pytest
+
+from swarm_net.mesh_crypto import MeshCrypto, NonceWindow
+
+
+def test_sign_and_verify_roundtrip() -> None:
+    sender = MeshCrypto("k1", b"secret-one")
+    receiver = MeshCrypto("k1", b"secret-one")
+    frame = sender.sign(b"telemetry:42")
+    assert receiver.verify(frame) is True
+
+
+def test_tampered_payload_fails_verification() -> None:
+    crypto = MeshCrypto("k1", b"secret-one")
+    frame = crypto.sign(b"telemetry:42")
+    tampered = replace(frame, payload=b"telemetry:99")
+    assert crypto.verify(tampered) is False
+
+
+def test_replay_nonce_rejected_and_evicted_after_capacity() -> None:
+    crypto = MeshCrypto("k1", b"secret-one", window_capacity=2)
+    f1 = crypto.sign(b"a", nonce="n1")
+    f2 = crypto.sign(b"b", nonce="n2")
+    f3 = crypto.sign(b"c", nonce="n3")
+    assert crypto.verify(f1) is True
+    assert crypto.verify(f1) is False
+    assert crypto.verify(f2) is True
+    assert crypto.verify(f3) is True
+    assert crypto.verify(f1) is True
+
+
+def test_key_rotation_grace_and_eviction() -> None:
+    sender = MeshCrypto("k1", b"secret-one")
+    receiver = MeshCrypto("k1", b"secret-one")
+    f_k1 = sender.sign(b"before-rotate")
+
+    sender.rotate_key("k2", b"secret-two")
+    receiver.rotate_key("k2", b"secret-two")
+    f_k2 = sender.sign(b"after-rotate")
+
+    assert receiver.verify(f_k1) is True
+    assert receiver.verify(f_k2) is True
+
+    receiver.rotate_key("k3", b"secret-three")
+    f_k1_late = MeshCrypto("k1", b"secret-one").sign(b"too-old")
+    assert receiver.verify(f_k1_late) is False
+
+
+def test_invalid_inputs_raise() -> None:
+    with pytest.raises(ValueError):
+        NonceWindow(capacity=0)
+    with pytest.raises(ValueError):
+        MeshCrypto("", b"secret")
