@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import logging
+import os
 import readline  # noqa: F401 - enables arrow-key history in input()
 import threading
 from typing import Any
@@ -11,7 +13,7 @@ from typing import Any
 from swarm_net.foxglove_live_server import _scene_payload, _tf_payload, build_mission_state
 from swarm_net.llm_planner import LLMPlanner
 
-DEFAULT_ENDPOINT = "http://192.168.88.55:11434/v1/chat/completions"
+DEFAULT_ENDPOINT: str | None = None
 DEFAULT_MODEL = "qwen3-coder:30b"
 _SCHEMA_HINT = (
     'Return ONLY valid JSON (no markdown, no backticks) matching: '
@@ -52,11 +54,18 @@ async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 87
             t += 0.1
 
 
-def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
+def resolve_endpoint(endpoint: str | None = None) -> str | None:
+    """Resolve LLM endpoint from explicit argument, SWARM_LLM_ENDPOINT env, or offline default."""
+    if endpoint is not None:
+        return endpoint
+    return os.environ.get("SWARM_LLM_ENDPOINT") or DEFAULT_ENDPOINT
+
+
+def run_tui(endpoint: str | None = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
     logging.disable(logging.INFO)
     state = build_mission_state("patrol")
-    planner = LLMPlanner(endpoint=endpoint, model=model, timeout_s=60.0)
+    planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
     threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
     print("SWARM-NET TUI | Foxglove WS: ws://0.0.0.0:8765 | Type 'quit' to exit")
     while True:
@@ -72,4 +81,8 @@ def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> Non
 
 
 if __name__ == "__main__":
-    run_tui()
+    parser = argparse.ArgumentParser(description="Interactive Swarm-Net Mission TUI")
+    parser.add_argument("--endpoint", default=None, help="LLM endpoint URL (or set SWARM_LLM_ENDPOINT)")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="LLM model name")
+    args = parser.parse_args()
+    run_tui(endpoint=args.endpoint, model=args.model)
