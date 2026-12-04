@@ -8,3 +8,7 @@ license = "MIT"
 [lib]
 name = "swarm_core"
 path = "src/lib.rs"
+
+[[bin]]
+name = "swarm_cli"
+path = "src/bin/swarm_cli.rs"
