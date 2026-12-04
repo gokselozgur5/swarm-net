@@ -46,3 +46,32 @@ class AlignCommand:
     vz_mps: float
     yaw_rate_rps: float
     aligned: bool
+
+
+class AprilTagAlignController:
+    """Proportional body-frame alignment controller with descent gating."""
+
+    def __init__(self, config: AlignConfig | None = None) -> None:
+        self.config = config or AlignConfig()
+
+    def compute_command(self, obs: AprilTagObservation) -> AlignCommand:
+        """Compute bounded velocity and yaw-rate command from observation."""
+        if not obs.valid or obs.altitude_m <= 0.0:
+            return AlignCommand(0.0, 0.0, 0.0, 0.0, aligned=False)
+
+        vx = clamp(self.config.kp_xy * obs.dx_m, self.config.max_vel_mps)
+        vy = clamp(self.config.kp_xy * obs.dy_m, self.config.max_vel_mps)
+        yaw_rate = clamp(
+            self.config.kp_yaw * obs.yaw_err_rad,
+            self.config.max_yaw_rate_rps,
+        )
+        radial_err = math.hypot(obs.dx_m, obs.dy_m)
+        aligned = radial_err <= self.config.align_radius_m
+        vz = -self.config.descent_speed_mps if aligned else 0.0
+        return AlignCommand(
+            vx_mps=vx,
+            vy_mps=vy,
+            vz_mps=vz,
+            yaw_rate_rps=yaw_rate,
+            aligned=aligned,
+        )
