@@ -26,6 +26,7 @@ pub mod path_astar;
 pub mod pid;
 pub mod replay;
 pub mod rf_prop;
+pub mod sar_grid;
 pub mod sim;
 pub mod tak_sender;
 pub mod tdma;
@@ -75,6 +76,7 @@ pub use rf_prop::{
     evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
     RfLinkBudget, RfLinkConfig, RfModel,
 };
+pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
