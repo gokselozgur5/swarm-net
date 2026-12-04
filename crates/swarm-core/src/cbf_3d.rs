@@ -31,8 +31,8 @@ pub enum CbfError {
 
 /// Evaluate barrier function h(p, obs) = ||p - obs||^2 - R^2.
 pub fn barrier_value(pos: Vec3, obstacle: Vec3, safety_radius: f64) -> f64 {
-    let diff = pos - obstacle;
-    diff.norm_sq() - safety_radius * safety_radius
+    let diff = pos.sub(obstacle);
+    diff.dot(diff) - safety_radius * safety_radius
 }
 
 /// Project nominal velocity `u_nom` onto the safe half-spaces of all obstacles.
@@ -47,8 +47,8 @@ pub fn filter_velocity(
     }
     let mut u = u_nom;
     for &obs in obstacles {
-        let diff = pos - obs;
-        let dist_sq = diff.norm_sq();
+        let diff = pos.sub(obs);
+        let dist_sq = diff.dot(diff);
         if dist_sq < 1e-12 {
             continue;
         }
@@ -57,8 +57,40 @@ pub fn filter_velocity(
         let rhs = -cfg.alpha * h;
         if grad_dot_u < rhs {
             let step = (rhs - grad_dot_u) / (4.0 * dist_sq);
-            u = u + diff * (2.0 * step);
+            u = u.add(diff.scale(2.0 * step));
         }
     }
-    Ok(u.clamp_magnitude(cfg.max_speed))
+    Ok(u.clamp_norm(cfg.max_speed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserves_safe_nominal_velocity() {
+        let cfg = CbfConfig::default();
+        let pos = Vec3::new(10.0, 0.0, 0.0);
+        let u_nom = Vec3::new(1.0, 0.0, 0.0);
+        let u = filter_velocity(pos, u_nom, &[Vec3::default()], &cfg).unwrap();
+        assert!(u.sub(u_nom).norm() < 1e-9);
+    }
+
+    #[test]
+    fn deflects_head_on_collision_velocity() {
+        let cfg = CbfConfig::default();
+        let pos = Vec3::new(2.1, 0.0, 0.0);
+        let u_nom = Vec3::new(-5.0, 0.0, 0.0);
+        let u = filter_velocity(pos, u_nom, &[Vec3::default()], &cfg).unwrap();
+        assert!(u.x > u_nom.x);
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        let cfg = CbfConfig { safety_radius: 0.0, ..Default::default() };
+        assert!(matches!(
+            filter_velocity(Vec3::default(), Vec3::default(), &[], &cfg),
+            Err(CbfError::InvalidConfig(_))
+        ));
+    }
 }
