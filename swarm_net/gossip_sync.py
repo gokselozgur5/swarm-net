@@ -44,3 +44,44 @@ class LWWElementSet(Generic[T]):
             self.add(el, ts)
         for el, ts in other.remove_set.items():
             self.remove(el, ts)
+
+
+@dataclass
+class GossipSyncNode(Generic[T]):
+    """Epidemic gossip synchronization node backed by an LWWElementSet."""
+
+    node_id: str
+    state: LWWElementSet[T] = field(default_factory=LWWElementSet)
+    fanout: int = 2
+    _rng: random.Random = field(default_factory=random.Random, repr=False)
+
+    def set_seed(self, seed: int) -> None:
+        """Seed the internal RNG for deterministic peer selection."""
+        self._rng.seed(seed)
+
+    def local_add(self, element: T, timestamp: float) -> None:
+        """Apply a local addition to this node's CRDT state."""
+        self.state.add(element, timestamp)
+
+    def local_remove(self, element: T, timestamp: float) -> None:
+        """Apply a local removal to this node's CRDT state."""
+        self.state.remove(element, timestamp)
+
+    def select_peers(self, peers: Iterable[GossipSyncNode[T]]) -> List[GossipSyncNode[T]]:
+        """Select up to `fanout` distinct peers excluding self."""
+        candidates = [p for p in peers if p.node_id != self.node_id]
+        if len(candidates) <= self.fanout:
+            return candidates
+        return self._rng.sample(candidates, self.fanout)
+
+    def push_pull(self, peer: GossipSyncNode[T]) -> None:
+        """Exchange and merge CRDT states bidirectionally with a peer."""
+        self.state.merge(peer.state)
+        peer.state.merge(self.state)
+
+    def gossip_round(self, peers: Iterable[GossipSyncNode[T]]) -> List[str]:
+        """Run one epidemic gossip round with selected peers."""
+        selected = self.select_peers(peers)
+        for peer in selected:
+            self.push_pull(peer)
+        return [p.node_id for p in selected]
