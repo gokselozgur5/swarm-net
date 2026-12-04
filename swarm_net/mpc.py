@@ -51,3 +51,35 @@ class MPCTracker:
             max(-lim, min(lim, accel[0])),
             max(-lim, min(lim, accel[1])),
         )
+
+    def solve_step(self, state: MPCState, reference: Sequence[MPCState]) -> Vec2:
+        """Compute optimal clamped acceleration over the receding horizon."""
+        if not reference:
+            return (0.0, 0.0)
+        cfg = self.config
+        dt = cfg.dt
+        n = min(cfg.horizon, len(reference))
+        ax_sum, ay_sum, weight_sum = 0.0, 0.0, 0.0
+        for k in range(1, n + 1):
+            ref = reference[k - 1]
+            t = k * dt
+            w = 1.0 / k
+            px_err = ref.x - (state.x + state.vx * t)
+            py_err = ref.y - (state.y + state.vy * t)
+            vx_err = ref.vx - state.vx
+            vy_err = ref.vy - state.vy
+            gain = cfg.q_pos / (0.5 * t * t + cfg.r_acc)
+            ax_sum += w * (gain * px_err + cfg.q_vel * vx_err)
+            ay_sum += w * (gain * py_err + cfg.q_vel * vy_err)
+            weight_sum += w
+        return self._clamp_accel((ax_sum / weight_sum, ay_sum / weight_sum))
+
+    def track(self, initial: MPCState, reference: Sequence[MPCState]) -> list[MPCState]:
+        """Simulate closed-loop trajectory tracking over reference states."""
+        trajectory = [initial]
+        curr = initial
+        for idx in range(len(reference)):
+            accel = self.solve_step(curr, reference[idx:])
+            curr = self.step_dynamics(curr, accel)
+            trajectory.append(curr)
+        return trajectory
