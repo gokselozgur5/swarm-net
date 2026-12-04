@@ -100,3 +100,39 @@ impl BatteryModel {
         matches!(self.status(), BatteryStatus::Critical | BatteryStatus::Depleted)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_battery_discharge_thresholds() {
+        let mut bat = BatteryModel::new(BatteryConfig::default());
+        assert_eq!(bat.status(), BatteryStatus::Nominal);
+        assert!(!bat.needs_rtl());
+        assert!((bat.percentage() - 100.0).abs() < 1e-6);
+
+        // Drain 4000 mAh (20A for 720s -> 4000 mAh) -> 20% remaining (Low)
+        assert_eq!(bat.step(720.0, 20.0), BatteryStatus::Low);
+        assert!(!bat.needs_rtl());
+
+        // Drain another 500 mAh (20A for 90s) -> 10% remaining (Critical)
+        assert_eq!(bat.step(90.0, 20.0), BatteryStatus::Critical);
+        assert!(bat.needs_rtl());
+
+        // Drain remaining -> Depleted
+        assert_eq!(bat.step(3600.0, 20.0), BatteryStatus::Depleted);
+        assert_eq!(bat.remaining_flight_secs(), 0.0);
+    }
+
+    #[test]
+    fn test_remaining_flight_secs() {
+        let bat = BatteryModel::new(BatteryConfig {
+            capacity_mah: 5000.0,
+            hover_draw_amps: 18.0,
+            ..BatteryConfig::default()
+        });
+        // 5 Ah / 18 A * 3600 = 1000 s
+        assert!((bat.remaining_flight_secs() - 1000.0).abs() < 1e-6);
+    }
+}
