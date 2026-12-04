@@ -32,3 +32,23 @@ class ThermalState:
     ambient_c: float = 25.0
     heat_capacity_j_per_k: float = 900.0
     thermal_resistance_k_per_w: float = 1.5
+
+
+def step_thermal_state(
+    state: ThermalState,
+    power_loss_w: float,
+    dt_s: float,
+) -> ThermalState:
+    """Advance battery temperature by dt_s using a single-node RC model."""
+    if dt_s <= 0.0:
+        raise ValueError("dt_s must be positive")
+    if state.heat_capacity_j_per_k <= 0.0 or state.thermal_resistance_k_per_w <= 0.0:
+        raise ValueError("thermal parameters must be positive")
+    cooling_w = (state.temp_c - state.ambient_c) / state.thermal_resistance_k_per_w
+    d_temp = ((power_loss_w - cooling_w) / state.heat_capacity_j_per_k) * dt_s
+    return ThermalState(
+        temp_c=state.temp_c + d_temp,
+        ambient_c=state.ambient_c,
+        heat_capacity_j_per_k=state.heat_capacity_j_per_k,
+        thermal_resistance_k_per_w=state.thermal_resistance_k_per_w,
+    )
