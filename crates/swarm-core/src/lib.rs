@@ -11,6 +11,7 @@ pub mod avoidance;
 pub mod baro;
 pub mod battery;
 pub mod bench_sim;
+pub mod boustrophedon;
 pub mod cbf_3d;
 pub mod checkpoint;
 pub mod consensus;
@@ -88,6 +89,9 @@ pub use baro::{
 };
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
+pub use boustrophedon::{
+    generate_boustrophedon_path, BoustroConfig, BoustroError, BoustroPath, Waypoint2D,
+};
 pub use cbf_3d::{barrier_value, filter_velocity, CbfConfig, CbfError};
 pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
