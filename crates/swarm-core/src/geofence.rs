@@ -6,9 +6,9 @@ pub enum GeofenceShape {
     /// Vertical cylinder centered at `(center.x, center.y)` with `radius` and altitude `[min_z, max_z]`.
     Cylinder {
         center: Vec3,
-        radius: f32,
-        min_z: f32,
-        max_z: f32,
+        radius: f64,
+        min_z: f64,
+        max_z: f64,
     },
     /// Axis-aligned bounding box defined by `min` and `max` corners.
     Aabb { min: Vec3, max: Vec3 },
