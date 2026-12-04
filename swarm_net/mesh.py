@@ -1,0 +1,47 @@
+"""Decentralized peer-to-peer mesh link with jamming and packet-loss simulation."""
+
+import random
+from typing import Dict, List
+
+from swarm_net.models import DroneState
+
+
+class MeshNetwork:
+    """Range-limited peer-to-peer gossip mesh with configurable packet loss."""
+
+    def __init__(
+        self,
+        comm_range: float = 120.0,
+        packet_loss: float = 0.0,
+        seed: int = 42,
+    ) -> None:
+        self.comm_range = comm_range
+        self.packet_loss = packet_loss
+        self._rng = random.Random(seed)
+        self.jammed_nodes: set[str] = set()
+
+    def jam(self, drone_id: str) -> None:
+        """Simulate RF jamming on a specific drone."""
+        self.jammed_nodes.add(drone_id)
+
+    def clear_jam(self, drone_id: str) -> None:
+        """Restore RF link for a previously jammed drone."""
+        self.jammed_nodes.discard(drone_id)
+
+    def discover_neighbors(self, drones: Dict[str, DroneState]) -> None:
+        """Update neighbor sets for all alive drones within communication range."""
+        ids: List[str] = list(drones.keys())
+        for src_id in ids:
+            src = drones[src_id]
+            src.neighbors.clear()
+            if not src.alive or src_id in self.jammed_nodes:
+                continue
+            for dst_id in ids:
+                if src_id == dst_id or dst_id in self.jammed_nodes:
+                    continue
+                dst = drones[dst_id]
+                if not dst.alive:
+                    continue
+                if src.position.distance_to(dst.position) <= self.comm_range:
+                    if self._rng.random() >= self.packet_loss:
+                        src.neighbors.add(dst_id)
