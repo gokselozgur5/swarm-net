@@ -1,8 +1,9 @@
 //! C ABI (`extern "C"`) FFI bindings for `swarm-core`.
 
 use crate::auction::{assign_tasks, Bid};
+use crate::jamming::JammingFilter;
 use crate::orca::{orca_step, AgentState};
-use crate::sim::{SimAgent, SimConfig, SimTask, SwarmSimulator};
+use crate::sim::{SimConfig, SwarmSimulator};
 use crate::vec3::Vec3;
 
 /// C-compatible 3D vector.
@@ -142,7 +143,7 @@ pub extern "C" fn swarm_sim_new(dt: f64, orca_horizon: f64) -> *mut SwarmSimHand
     if orca_horizon > 0.0 {
         cfg.orca_horizon = orca_horizon;
     }
-    let sim = SwarmSimulator::new(cfg, Vec::new(), Vec::new());
+    let sim = SwarmSimulator::new(Vec::new(), Vec::new(), JammingFilter::default(), cfg);
     Box::into_raw(Box::new(SwarmSimHandle(sim)))
 }
 
@@ -171,5 +172,54 @@ pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMe
         step_index: m.step_index,
         assignments: m.assignments,
         dropped_packets: m.dropped_packets,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ffi_assign_tasks_solves_highest_bids() {
+        let bids = [
+            FfiBid { agent_id: 1, task_id: 10, score: 5.0 },
+            FfiBid { agent_id: 1, task_id: 20, score: 9.0 },
+            FfiBid { agent_id: 2, task_id: 20, score: 8.0 },
+        ];
+        let mut out = [FfiTaskAssignment { agent_id: 0, task_id: 0 }; 2];
+        let count = unsafe { swarm_assign_tasks(bids.as_ptr(), bids.len(), out.as_mut_ptr(), out.len()) };
+        assert_eq!(count, 1);
+        assert_eq!(out[0], FfiTaskAssignment { agent_id: 1, task_id: 20 });
+    }
+
+    #[test]
+    fn ffi_orca_step_deflects_head_on_neighbor() {
+        let agent = FfiAgentState {
+            pos: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
+            vel: FfiVec3 { x: 1.0, y: 0.0, z: 0.0 },
+            pref_vel: FfiVec3 { x: 1.0, y: 0.0, z: 0.0 },
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let neighbor = FfiAgentState {
+            pos: FfiVec3 { x: 0.8, y: 0.0, z: 0.0 },
+            vel: FfiVec3 { x: -1.0, y: 0.0, z: 0.0 },
+            pref_vel: FfiVec3 { x: -1.0, y: 0.0, z: 0.0 },
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let v = unsafe { swarm_orca_step(&agent, &neighbor, 1, 1.5) };
+        assert!(v.x < 1.0);
+    }
+
+    #[test]
+    fn ffi_sim_lifecycle_advances_steps() {
+        let handle = swarm_sim_new(0.1, 1.5);
+        assert!(!handle.is_null());
+        let m1 = unsafe { swarm_sim_step(handle) };
+        let m2 = unsafe { swarm_sim_step(handle) };
+        assert_eq!(m1.step_index, 1);
+        assert_eq!(m2.step_index, 2);
+        unsafe { swarm_sim_free(handle) };
     }
 }
