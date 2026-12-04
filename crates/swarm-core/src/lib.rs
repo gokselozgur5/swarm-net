@@ -48,6 +48,7 @@ pub mod rtk_gps;
 pub mod sar_grid;
 pub mod sim;
 pub mod slam_2d;
+pub mod spectrum;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
@@ -130,6 +131,7 @@ pub use ros2_bridge::{
 };
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
+pub use spectrum::{SpectrumAllocator, SpectrumChannel, SpectrumError};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
