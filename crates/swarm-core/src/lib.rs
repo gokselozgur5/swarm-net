@@ -36,6 +36,7 @@ pub mod poly_fence;
 pub mod replay;
 pub mod rf_prop;
 pub mod ros2_bridge;
+pub mod rtk_gps;
 pub mod sar_grid;
 pub mod sim;
 pub mod slam_2d;
@@ -98,6 +99,9 @@ pub use path_astar::{plan_path, GridCell, GridMap};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
+pub use rtk_gps::{
+    estimated_accuracy_m, validate_solution, RtkConfig, RtkError, RtkFixMode, RtkSolution,
+};
 pub use rf_prop::{
     evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
     RfLinkBudget, RfLinkConfig, RfModel,
