@@ -67,3 +67,32 @@ fn generate_ring(count: usize, spacing: f64) -> Vec<Vec3> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{generate_formation, FormationKind};
+    use crate::vec3::Vec3;
+
+    #[test]
+    fn empty_and_line_formations() {
+        assert!(generate_formation(FormationKind::Line, 0, 2.0).is_empty());
+        let line = generate_formation(FormationKind::Line, 3, 2.0);
+        assert_eq!(line, vec![Vec3::new(-2.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)]);
+    }
+
+    #[test]
+    fn vee_grid_and_ring_formations() {
+        let vee = generate_formation(FormationKind::Vee, 3, 2.0);
+        assert_eq!(vee, vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(-2.0, 2.0, 0.0), Vec3::new(-2.0, -2.0, 0.0)]);
+
+        let grid = generate_formation(FormationKind::Grid, 4, 2.0);
+        assert_eq!(grid.len(), 4);
+        assert_eq!(grid[0], Vec3::new(-1.0, -1.0, 0.0));
+        assert_eq!(grid[3], Vec3::new(1.0, 1.0, 0.0));
+
+        let ring = generate_formation(FormationKind::Ring, 4, 2.0);
+        assert_eq!(ring.len(), 4);
+        assert!((ring[0].sub(ring[1]).norm() - 2.0).abs() < 1e-9);
+        assert_eq!(generate_formation(FormationKind::Ring, 1, 2.0), vec![Vec3::new(0.0, 0.0, 0.0)]);
+    }
+}
