@@ -134,6 +134,8 @@ pub use thermal::{ThermalConfig, ThermalError, ThermalLevel, ThermalMonitor};
 pub use uwb::{trilaterate_2d, UwbAnchor, UwbError, UwbMeasurement};
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
+pub mod vio;
+pub use vio::{ImuSample, VioConfig, VioEstimator, VioState, VisualFeature};
 pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
 pub use wind::WindField;
 pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
