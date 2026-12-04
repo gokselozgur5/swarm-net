@@ -45,3 +45,30 @@ def compute_telemetry(sim: SwarmSimulation) -> TelemetrySnapshot:
         avg_battery=round(avg_battery, 2),
         mesh_connectivity_ratio=round(mesh_ratio, 4),
     )
+
+
+def export_cot_events(sim: SwarmSimulation) -> List[Dict[str, Any]]:
+    """Export alive drones as Cursor-on-Target (CoT) ready event payloads."""
+    events: List[Dict[str, Any]] = []
+    for drone in sim.drones.values():
+        if not drone.alive:
+            continue
+        events.append(
+            {
+                "uid": drone.drone_id,
+                "type": "a-f-A-M-F-Q",
+                "how": "m-g",
+                "sim_time": sim.sim_time,
+                "point": {
+                    "x": round(drone.position.x, 3),
+                    "y": round(drone.position.y, 3),
+                    "z": round(drone.position.z, 3),
+                },
+                "detail": {
+                    "battery": round(drone.battery, 2),
+                    "active_task_id": drone.active_task_id,
+                    "neighbor_count": len(drone.neighbors),
+                },
+            }
+        )
+    return events
