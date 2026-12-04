@@ -47,3 +47,69 @@ class ConsensusNode:
             self.role = NodeRole.LEADER
             self.leader_id = self.node_id
         return (self.term, self.node_id, self.state_version)
+
+    def receive_vote_request(self, term: int, candidate_id: str, candidate_version: int) -> bool:
+        """Grant vote if term is current and candidate state is at least as fresh."""
+        if term < self.term:
+            return False
+        if term > self.term:
+            self._step_down(term)
+        up_to_date = candidate_version >= self.state_version
+        if up_to_date and self.voted_for in (None, candidate_id):
+            self.voted_for = candidate_id
+            return True
+        return False
+
+    def receive_vote_response(self, term: int, voter_id: str, granted: bool) -> bool:
+        """Record vote and promote to leader once quorum is reached."""
+        if term > self.term:
+            self._step_down(term)
+            return False
+        if not granted or self.role != NodeRole.CANDIDATE or term != self.term:
+            return False
+        self.votes_received.add(voter_id)
+        if len(self.votes_received) >= quorum_size(self.cluster_size):
+            self.role = NodeRole.LEADER
+            self.leader_id = self.node_id
+            return True
+        return False
+
+    def receive_heartbeat(self, term: int, leader_id: str) -> bool:
+        """Accept leader heartbeat if term is at least current."""
+        if term < self.term:
+            return False
+        if term > self.term or self.role != NodeRole.FOLLOWER:
+            self._step_down(term)
+        self.leader_id = leader_id
+        return True
+
+    def propose_state(self, updates: dict[str, Any], reachable_peers: int) -> bool:
+        """Apply state update only if this node is leader with active quorum."""
+        if self.role != NodeRole.LEADER:
+            return False
+        if reachable_peers + 1 < quorum_size(self.cluster_size):
+            self._step_down(self.term)
+            return False
+        self.state.update(updates)
+        self.state_version += 1
+        return True
+
+    def sync_state(self, term: int, version: int, state: dict[str, Any]) -> bool:
+        """Adopt peer state when term or version supersedes local state."""
+        if term < self.term:
+            return False
+        if term > self.term or version > self.state_version:
+            if term > self.term:
+                self._step_down(term)
+            self.state = dict(state)
+            self.state_version = version
+            return True
+        return False
+
+    def _step_down(self, new_term: int) -> None:
+        """Reset to follower state for a new or higher term."""
+        self.term = new_term
+        self.role = NodeRole.FOLLOWER
+        self.voted_for = None
+        self.leader_id = None
+        self.votes_received.clear()
