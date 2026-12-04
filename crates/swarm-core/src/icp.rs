@@ -84,3 +84,36 @@ pub fn find_correspondences(
     }
     pairs
 }
+
+/// Solve 2D rigid transform aligning `pairs` (source -> target) via 2x2 SVD/Procrustes.
+pub fn solve_rigid_2d(pairs: &[(Point2D, Point2D)]) -> Result<Transform2D, IcpError> {
+    if pairs.is_empty() {
+        return Err(IcpError::NoCorrespondences);
+    }
+    let n = pairs.len() as f64;
+    let (mut sx, mut sy, mut tx_sum, mut ty_sum) = (0.0, 0.0, 0.0, 0.0);
+    for &(s, t) in pairs {
+        sx += s.x;
+        sy += s.y;
+        tx_sum += t.x;
+        ty_sum += t.y;
+    }
+    let (msx, msy) = (sx / n, sy / n);
+    let (mtx, mty) = (tx_sum / n, ty_sum / n);
+
+    let (mut s_xx, mut s_xy, mut s_yx, mut s_yy) = (0.0, 0.0, 0.0, 0.0);
+    for &(s, t) in pairs {
+        let (dx_s, dy_s) = (s.x - msx, s.y - msy);
+        let (dx_t, dy_t) = (t.x - mtx, t.y - mty);
+        s_xx += dx_s * dx_t;
+        s_xy += dx_s * dy_t;
+        s_yx += dy_s * dx_t;
+        s_yy += dy_s * dy_t;
+    }
+
+    let theta_rad = (s_xy - s_yx).atan2(s_xx + s_yy);
+    let (sin_t, cos_t) = theta_rad.sin_cos();
+    let tx = mtx - (cos_t * msx - sin_t * msy);
+    let ty = mty - (sin_t * msx + cos_t * msy);
+    Ok(Transform2D { theta_rad, tx, ty })
+}
