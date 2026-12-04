@@ -130,3 +130,42 @@ impl ThermalMonitor {
         self.max_temp_c = None;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_thresholds() {
+        let mut cfg = ThermalConfig::default();
+        cfg.critical_c = cfg.warning_c;
+        assert_eq!(ThermalMonitor::new(cfg).unwrap_err(), ThermalError::InvalidThresholds);
+    }
+
+    #[test]
+    fn transitions_with_hysteresis_and_throttle() {
+        let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
+        assert_eq!(mon.update(65.0).unwrap(), ThermalLevel::Normal);
+        assert_eq!(mon.throttle_factor(), 1.0);
+        assert_eq!(mon.update(72.0).unwrap(), ThermalLevel::Warning);
+        assert_eq!(mon.throttle_factor(), 0.75);
+        assert_eq!(mon.update(68.0).unwrap(), ThermalLevel::Warning);
+        assert_eq!(mon.update(66.5).unwrap(), ThermalLevel::Normal);
+        assert_eq!(mon.update(86.0).unwrap(), ThermalLevel::Critical);
+        assert_eq!(mon.throttle_factor(), 0.35);
+        assert_eq!(mon.update(96.0).unwrap(), ThermalLevel::Shutdown);
+        assert_eq!(mon.throttle_factor(), 0.0);
+        assert_eq!(mon.max_temp_c(), Some(96.0));
+    }
+
+    #[test]
+    fn rejects_non_finite_and_resets_cleanly() {
+        let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
+        assert_eq!(mon.update(f32::NAN).unwrap_err(), ThermalError::NonFiniteTemperature);
+        mon.update(80.0).unwrap();
+        mon.reset();
+        assert_eq!(mon.level(), ThermalLevel::Normal);
+        assert_eq!(mon.last_temp_c(), None);
+        assert_eq!(mon.max_temp_c(), None);
+    }
+}
