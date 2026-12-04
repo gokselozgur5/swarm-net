@@ -95,3 +95,24 @@ def clamp_velocity_3d(
         if signed_dist < 0.0:
             v = _sub(v, _scale(plane.normal, signed_dist))
     return _clamp_speed(v, cfg.max_speed)
+
+
+def resolve_swarm_velocities(
+    positions: Dict[str, Vec3],
+    velocities: Dict[str, Vec3],
+    preferred: Dict[str, Vec3],
+    config: OrcaConfig | None = None,
+) -> Dict[str, Vec3]:
+    """Compute collision-free 3D velocities for every agent in the swarm."""
+    cfg = config or OrcaConfig()
+    resolved: Dict[str, Vec3] = {}
+    for agent_id, pos in positions.items():
+        vel = velocities.get(agent_id, Vec3(0.0, 0.0, 0.0))
+        pref = preferred.get(agent_id, vel)
+        neighbors: List[Tuple[Vec3, Vec3]] = [
+            (other_pos, velocities.get(other_id, Vec3(0.0, 0.0, 0.0)))
+            for other_id, other_pos in positions.items()
+            if other_id != agent_id
+        ]
+        resolved[agent_id] = clamp_velocity_3d(pos, vel, pref, neighbors, cfg)
+    return resolved
