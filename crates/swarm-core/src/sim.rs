@@ -120,3 +120,39 @@ impl SwarmSimulator {
         (0..steps).map(|_| self.step()).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jamming::JamZone;
+
+    fn mk_agent(id: u32, pos: Vec3) -> SimAgent {
+        SimAgent {
+            id,
+            state: AgentState { pos, vel: Vec3::default(), pref_vel: Vec3::default(), radius: 0.5, max_speed: 2.0 },
+        }
+    }
+
+    #[test]
+    fn agents_advance_toward_assigned_tasks() {
+        let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0)), mk_agent(2, Vec3::new(0.0, 20.0, 0.0))];
+        let tasks = vec![SimTask { id: 10, pos: Vec3::new(10.0, 0.0, 0.0) }, SimTask { id: 20, pos: Vec3::new(10.0, 20.0, 0.0) }];
+        let mut sim = SwarmSimulator::new(agents, tasks, JammingFilter::default(), SimConfig::default());
+        let metrics = sim.run(5);
+        assert_eq!(metrics.len(), 5);
+        assert_eq!(metrics[0].assignments, 2);
+        assert!(sim.agents[0].state.pos.x > 0.5);
+        assert!(sim.agents[1].state.pos.x > 0.5);
+    }
+
+    #[test]
+    fn jamming_zone_drops_packets_inside_radius() {
+        let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0))];
+        let tasks = vec![SimTask { id: 10, pos: Vec3::new(10.0, 0.0, 0.0) }];
+        let zone = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 1.0);
+        let mut sim = SwarmSimulator::new(agents, tasks, JammingFilter::new(vec![zone], 7), SimConfig::default());
+        let m = sim.step();
+        assert_eq!(m.dropped_packets, 1);
+        assert_eq!(sim.agents[0].state.pos.x, 0.0);
+    }
+}
