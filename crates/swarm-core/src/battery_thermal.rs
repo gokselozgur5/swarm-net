@@ -57,3 +57,18 @@ pub fn step_thermal(
     let d_temp = ((joule_heat_w - cooling_w) / cfg.thermal_capacitance_j_k) * dt_s;
     temp_c + d_temp
 }
+
+/// Computes the power derating factor in `[0.0, 1.0]` based on cell temperature.
+///
+/// Returns `1.0` below `warn_temp_c`, `0.0` at or above `critical_temp_c`,
+/// and linearly interpolates in between.
+pub fn derating_factor(temp_c: f64, cfg: &BatteryThermalConfig) -> f64 {
+    if temp_c <= cfg.warn_temp_c {
+        return 1.0;
+    }
+    if temp_c >= cfg.critical_temp_c || cfg.critical_temp_c <= cfg.warn_temp_c {
+        return 0.0;
+    }
+    let span = cfg.critical_temp_c - cfg.warn_temp_c;
+    ((cfg.critical_temp_c - temp_c) / span).clamp(0.0, 1.0)
+}
