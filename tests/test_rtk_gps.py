@@ -1,0 +1,41 @@
+"""Unit tests for RTK-GPS NMEA GGA parser and baseline correction."""
+
+import pytest
+
+from swarm_net.rtk_gps import (
+    FixQuality,
+    apply_baseline_correction,
+    is_rtk_fixed,
+    nmea_checksum,
+    parse_gga,
+)
+
+
+def _with_cs(payload: str) -> str:
+    return f"{payload}*{nmea_checksum(payload):02X}"
+
+
+def test_parse_gga_rtk_fixed() -> None:
+    raw = _with_cs("$GPGGA,123519,4807.038,N,01131.000,E,4,12,0.8,545.4,M,46.9,M,,")
+    fix = parse_gga(raw)
+    assert fix.quality == FixQuality.RTK_FIXED
+    assert fix.satellites == 12
+    assert abs(fix.lat_deg - 48.1173) < 1e-4
+    assert abs(fix.lon_deg - 11.5166667) < 1e-4
+    assert is_rtk_fixed(fix)
+
+
+def test_parse_gga_bad_checksum_raises() -> None:
+    raw = "$GPGGA,123519,4807.038,N,01131.000,E,4,12,0.8,545.4,M,46.9,M,,*00"
+    with pytest.raises(ValueError, match="checksum"):
+        parse_gga(raw)
+
+
+def test_apply_baseline_correction() -> None:
+    raw = _with_cs("$GNGGA,120000,3955.500,N,03251.000,E,5,09,1.2,900.0,M,0.0,M,,")
+    fix = parse_gga(raw)
+    assert not is_rtk_fixed(fix)
+    corrected = apply_baseline_correction(fix, north_m=10.0, east_m=-5.0, up_m=2.5)
+    assert corrected.lat_deg > fix.lat_deg
+    assert corrected.lon_deg < fix.lon_deg
+    assert corrected.alt_m == pytest.approx(902.5)
