@@ -90,13 +90,13 @@ impl MpcController {
             return Err(MpcError::EmptyReference);
         }
         let n = self.config.horizon;
-        let mut u = vec![Vec3::ZERO; n];
+        let mut u = vec![Vec3::default(); n];
         for _ in 0..self.config.iterations {
             let (xs, vs) = self.rollout(pos, vel, &u);
             let grads = self.backward_grad(&xs, &vs, &u, refs);
             for (uk, gk) in u.iter_mut().zip(grads.iter()) {
-                let next = *uk - *gk * self.config.step_size;
-                *uk = clamp_mag(next, self.config.max_accel);
+                let next = uk.sub(gk.scale(self.config.step_size));
+                *uk = next.clamp_norm(self.config.max_accel);
             }
         }
         let (xs, vs) = self.rollout(pos, vel, &u);
@@ -118,8 +118,10 @@ impl MpcController {
         for &ak in u {
             let prev_x = *xs.last().unwrap();
             let prev_v = *vs.last().unwrap();
-            let next_v = clamp_mag(prev_v + ak * dt, self.config.max_speed);
-            let next_x = prev_x + prev_v * dt + ak * (0.5 * dt * dt);
+            let next_v = prev_v.add(ak.scale(dt)).clamp_norm(self.config.max_speed);
+            let next_x = prev_x
+                .add(prev_v.scale(dt))
+                .add(ak.scale(0.5 * dt * dt));
             vs.push(next_v);
             xs.push(next_x);
         }
@@ -128,15 +130,18 @@ impl MpcController {
 
     fn backward_grad(&self, xs: &[Vec3], vs: &[Vec3], u: &[Vec3], refs: &[Vec3]) -> Vec<Vec3> {
         let dt = self.config.dt;
-        let mut grads = vec![Vec3::ZERO; u.len()];
-        let mut lx = Vec3::ZERO;
-        let mut lv = Vec3::ZERO;
+        let mut grads = vec![Vec3::default(); u.len()];
+        let mut lx = Vec3::default();
+        let mut lv = Vec3::default();
         for k in (0..u.len()).rev() {
             let target = refs[k.min(refs.len() - 1)];
-            lx = lx + (xs[k + 1] - target) * (2.0 * self.config.pos_weight);
-            lv = lv + vs[k + 1] * (2.0 * self.config.vel_weight);
-            grads[k] = u[k] * (2.0 * self.config.accel_weight) + lv * dt + lx * (0.5 * dt * dt);
-            lv = lv + lx * dt;
+            lx = lx.add(xs[k + 1].sub(target).scale(2.0 * self.config.pos_weight));
+            lv = lv.add(vs[k + 1].scale(2.0 * self.config.vel_weight));
+            grads[k] = u[k]
+                .scale(2.0 * self.config.accel_weight)
+                .add(lv.scale(dt))
+                .add(lx.scale(0.5 * dt * dt));
+            lv = lv.add(lx.scale(dt));
         }
         grads
     }
@@ -146,7 +151,7 @@ impl MpcController {
             .enumerate()
             .map(|(k, &uk)| {
                 let target = refs[k.min(refs.len() - 1)];
-                let dp = xs[k + 1] - target;
+                let dp = xs[k + 1].sub(target);
                 let v = vs[k + 1];
                 self.config.pos_weight * dp.dot(dp)
                     + self.config.vel_weight * v.dot(v)
@@ -156,11 +161,52 @@ impl MpcController {
     }
 }
 
-fn clamp_mag(v: Vec3, max_mag: f64) -> Vec3 {
-    let len = v.length();
-    if len > max_mag && len > 1e-12 {
-        v * (max_mag / len)
-    } else {
-        v
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config() {
+        let mut cfg = MpcConfig::default();
+        cfg.horizon = 0;
+        assert_eq!(MpcController::new(cfg).unwrap_err(), MpcError::InvalidHorizon);
+
+        let mut cfg = MpcConfig::default();
+        cfg.dt = -0.1;
+        assert_eq!(MpcController::new(cfg).unwrap_err(), MpcError::InvalidTimeStep);
+    }
+
+    #[test]
+    fn rejects_empty_reference() {
+        let mpc = MpcController::new(MpcConfig::default()).unwrap();
+        assert_eq!(
+            mpc.solve(Vec3::default(), Vec3::default(), &[]).unwrap_err(),
+            MpcError::EmptyReference
+        );
+    }
+
+    #[test]
+    fn steers_toward_target_within_accel_bound() {
+        let cfg = MpcConfig::default();
+        let mpc = MpcController::new(cfg.clone()).unwrap();
+        let target = Vec3::new(10.0, 0.0, 0.0);
+        let sol = mpc.solve(Vec3::default(), Vec3::default(), &[target]).unwrap();
+        assert!(sol.command_accel.x > 0.0);
+        assert!(sol.command_accel.norm() <= cfg.max_accel + 1e-9);
+        assert!(sol.predicted_pos.x > 0.0);
+    }
+
+    #[test]
+    fn closed_loop_converges_to_waypoint() {
+        let mpc = MpcController::new(MpcConfig::default()).unwrap();
+        let target = Vec3::new(5.0, -3.0, 2.0);
+        let mut pos = Vec3::default();
+        let mut vel = Vec3::default();
+        for _ in 0..80 {
+            let sol = mpc.solve(pos, vel, &[target]).unwrap();
+            pos = sol.predicted_pos;
+            vel = sol.predicted_vel;
+        }
+        assert!(pos.sub(target).norm() < 0.25);
     }
 }
