@@ -1,5 +1,6 @@
 //! High-performance core primitives for swarm-net.
 
+pub mod acoustic;
 pub mod adsb;
 pub mod airspace;
 pub mod auction;
