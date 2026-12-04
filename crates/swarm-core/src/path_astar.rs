@@ -49,3 +49,39 @@ impl GridMap {
             && !self.obstacles.contains(&cell)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct OpenNode {
+    cell: GridCell,
+    f_cost: i32,
+    g_cost: i32,
+}
+
+impl Ord for OpenNode {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.f_cost.cmp(&self.f_cost).then_with(|| other.g_cost.cmp(&self.g_cost))
+    }
+}
+
+impl PartialOrd for OpenNode {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+fn octile_heuristic(a: GridCell, b: GridCell) -> i32 {
+    let dx = (a.x - b.x).abs();
+    let dy = (a.y - b.y).abs();
+    let (min_d, max_d) = if dx < dy { (dx, dy) } else { (dy, dx) };
+    14 * min_d + 10 * (max_d - min_d)
+}
+
+fn reconstruct_path(came_from: &HashMap<GridCell, GridCell>, mut cur: GridCell) -> Vec<GridCell> {
+    let mut path = vec![cur];
+    while let Some(&prev) = came_from.get(&cur) {
+        cur = prev;
+        path.push(cur);
+    }
+    path.reverse();
+    path
+}
