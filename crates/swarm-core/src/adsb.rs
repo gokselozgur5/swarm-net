@@ -48,3 +48,76 @@ pub struct AircraftState {
     pub heading_deg: Option<f64>,
     pub last_seen_ms: u64,
 }
+
+const MODES_CRC24_POLY: u32 = 0xFFF409;
+const CALLSIGN_CHARSET: &[u8; 64] =
+    b"#ABCDEFGHIJKLMNOPQRSTUVWXYZ##### ###############0123456789######";
+
+/// Compute Mode-S 24-bit CRC over the first 11 bytes (88 bits).
+pub fn crc24(frame: &[u8]) -> u32 {
+    let mut crc: u32 = 0;
+    for &byte in &frame[..11] {
+        crc ^= (byte as u32) << 16;
+        for _ in 0..8 {
+            crc = if (crc & 0x80_0000) != 0 {
+                ((crc << 1) ^ MODES_CRC24_POLY) & 0xFF_FFFF
+            } else {
+                (crc << 1) & 0xFF_FFFF
+            };
+        }
+    }
+    crc
+}
+
+/// Decode a 14-byte (112-bit) Mode-S DF17 ADS-B frame.
+pub fn decode_df17_frame(frame: &[u8]) -> Result<AdsbFrame, AdsbError> {
+    if frame.len() != 14 {
+        return Err(AdsbError::InvalidLength(frame.len()));
+    }
+    let df = frame[0] >> 3;
+    if df != 17 {
+        return Err(AdsbError::UnsupportedDf(df));
+    }
+    let expected_crc = ((frame[11] as u32) << 16) | ((frame[12] as u32) << 8) | (frame[13] as u32);
+    if crc24(frame) != expected_crc {
+        return Err(AdsbError::BadCrc);
+    }
+    let icao = IcaoAddress(((frame[1] as u32) << 16) | ((frame[2] as u32) << 8) | (frame[3] as u32));
+    let tc = frame[4] >> 3;
+    let payload = match tc {
+        1..=4 => AdsbPayload::Identification { callsign: decode_callsign(&frame[5..11]) },
+        9..=18 => AdsbPayload::AirbornePosition { altitude_ft: decode_altitude_ft(&frame[5..7]) },
+        19 => decode_velocity(&frame[5..11]),
+        _ => AdsbPayload::Other { type_code: tc },
+    };
+    Ok(AdsbFrame { icao, type_code: tc, payload })
+}
+
+fn decode_callsign(bytes: &[u8]) -> String {
+    let mut chars = Vec::with_capacity(8);
+    let bits: u64 = bytes.iter().fold(0u64, |acc, &b| (acc << 8) | (b as u64));
+    for shift in (0..8).rev() {
+        let idx = ((bits >> (shift * 6)) & 0x3F) as usize;
+        chars.push(CALLSIGN_CHARSET[idx] as char);
+    }
+    chars.into_iter().collect::<String>().trim().to_string()
+}
+
+fn decode_altitude_ft(bytes: &[u8]) -> i32 {
+    let raw = ((bytes[0] as u16) << 8) | (bytes[1] as u16);
+    let q_bit = (raw & 0x0010) != 0;
+    let n = (((raw & 0x0FE0) >> 1) | (raw & 0x000F)) as i32;
+    if q_bit { n * 25 - 1000 } else { n * 100 - 1000 }
+}
+
+fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
+    let ew_sign = if (bytes[1] & 0x04) != 0 { -1.0 } else { 1.0 };
+    let ew_vel = (((bytes[1] & 0x03) as u16) << 8 | (bytes[2] as u16)) as f64 - 1.0;
+    let ns_sign = if (bytes[3] & 0x80) != 0 { -1.0 } else { 1.0 };
+    let ns_vel = (((bytes[3] & 0x7F) as u16) << 3 | ((bytes[4] >> 5) as u16)) as f64 - 1.0;
+    let vx = ew_sign * ew_vel.max(0.0);
+    let vy = ns_sign * ns_vel.max(0.0);
+    let speed_kts = (vx * vx + vy * vy).sqrt();
+    let heading_deg = vx.atan2(vy).to_degrees().rem_euclid(360.0);
+    AdsbPayload::AirborneVelocity { speed_kts, heading_deg }
+}
