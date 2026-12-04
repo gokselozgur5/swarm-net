@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
+import json
 import sys
 import time
 from typing import Dict, List, Optional, Set, TextIO
 
+from swarm_net.cot import swarm_to_cot_xml
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
+from swarm_net.telemetry import compute_telemetry
 
 
 def render_radar_grid(
@@ -48,6 +52,8 @@ def apply_demo_events(
         jammed_ids.remove(recovered)
         sim.drones[recovered].alive = True
         events.append(f"FAILOVER: {recovered} recovered and rejoined mesh")
+    elif step_idx == 9 and ordered:
+        events.append(f"VISION HANDOFF: target detected; {ordered[-1]} tasked")
     return events
 
 
@@ -108,6 +114,9 @@ def run_demo(
         out.write(f"=== STEP {idx}/{steps} ===\n{frame}\n{summary}\n\n")
         if delay > 0.0:
             time.sleep(delay)
+    cot_xml = swarm_to_cot_xml(sim.drones, sim.tasks)
+    summary_json = json.dumps(asdict(compute_telemetry(sim)), indent=2)
+    out.write(f"=== COT XML ===\n{cot_xml}\n\n=== JSON SUMMARY ===\n{summary_json}\n")
     return 0
 
 
