@@ -78,3 +78,33 @@ def send_cot_tcp(
     with socket.create_connection((host, port), timeout=timeout) as sock:
         sock.sendall(data)
     return len(data)
+
+
+def send_cot_tls(
+    cot_xml: str | bytes, cfg: TakSenderConfig
+) -> int:
+    """Send a CoT XML payload over TLS-secured TCP and return bytes transmitted."""
+    data = _encode_payload(cot_xml)
+    ctx = build_ssl_context(cfg)
+    with socket.create_connection((cfg.host, cfg.port), timeout=cfg.timeout) as raw:
+        with ctx.wrap_socket(raw, server_hostname=cfg.host) as tls_sock:
+            tls_sock.sendall(data)
+    return len(data)
+
+
+class TakSender:
+    """Unified CoT sender dispatching across UDP, TCP, and TLS transports."""
+
+    def __init__(self, cfg: TakSenderConfig) -> None:
+        self.cfg = cfg
+
+    def send(self, cot_xml: str | bytes) -> int:
+        """Send a CoT XML payload using the configured transport protocol."""
+        proto = self.cfg.protocol.lower()
+        if proto == "udp":
+            return send_cot_udp(cot_xml, self.cfg.host, self.cfg.port, self.cfg.timeout)
+        if proto == "tcp":
+            return send_cot_tcp(cot_xml, self.cfg.host, self.cfg.port, self.cfg.timeout)
+        if proto == "tls":
+            return send_cot_tls(cot_xml, self.cfg)
+        raise ValueError(f"Unsupported TAK protocol: {self.cfg.protocol}")
