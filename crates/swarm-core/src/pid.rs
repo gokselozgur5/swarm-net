@@ -52,4 +52,27 @@ impl PidController {
         self.prev_error = 0.0;
         self.has_prev = false;
     }
+
+    /// Computes the next control output for `setpoint` and `measurement` over `dt` seconds.
+    pub fn update(&mut self, setpoint: f64, measurement: f64, dt: f64) -> f64 {
+        if !dt.is_finite() || dt <= 0.0 {
+            return 0.0;
+        }
+        let error = setpoint - measurement;
+        let p = self.config.kp * error;
+
+        let limit = self.config.integral_limit.abs();
+        self.integral = (self.integral + error * dt).clamp(-limit, limit);
+        let i = self.config.ki * self.integral;
+
+        let d = if self.has_prev {
+            self.config.kd * ((error - self.prev_error) / dt)
+        } else {
+            0.0
+        };
+        self.prev_error = error;
+        self.has_prev = true;
+
+        (p + i + d).clamp(self.config.output_min, self.config.output_max)
+    }
 }
