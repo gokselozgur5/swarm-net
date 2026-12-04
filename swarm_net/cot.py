@@ -33,3 +33,60 @@ def local_to_wgs84(pos: Vec3, cfg: CoTConfig) -> tuple[float, float, float]:
 def _format_cot_time(dt: datetime) -> str:
     """Format a UTC datetime as an ISO-8601 CoT timestamp."""
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _build_cot_event(
+    uid: str,
+    cot_type: str,
+    pos: Vec3,
+    callsign: str,
+    remarks: str,
+    cfg: CoTConfig,
+    now: datetime,
+) -> str:
+    """Build a serialized CoT XML event string."""
+    lat, lon, hae = local_to_wgs84(pos, cfg)
+    stale = now + timedelta(seconds=cfg.stale_seconds)
+    event = ET.Element(
+        "event",
+        version="2.0",
+        uid=uid,
+        type=cot_type,
+        how="m-g",
+        time=_format_cot_time(now),
+        start=_format_cot_time(now),
+        stale=_format_cot_time(stale),
+    )
+    ET.SubElement(
+        event,
+        "point",
+        lat=f"{lat:.7f}",
+        lon=f"{lon:.7f}",
+        hae=f"{hae:.2f}",
+        ce="5.0",
+        le="5.0",
+    )
+    detail = ET.SubElement(event, "detail")
+    ET.SubElement(detail, "contact", callsign=callsign)
+    ET.SubElement(detail, "remarks").text = remarks
+    return ET.tostring(event, encoding="unicode")
+
+
+def drone_to_cot_xml(
+    drone: DroneState, cfg: CoTConfig = CoTConfig(), now: datetime | None = None
+) -> str:
+    """Serialize a DroneState into a CoT XML event string."""
+    ts = now or datetime.now(timezone.utc)
+    status = "alive" if drone.alive else "lost"
+    remarks = f"battery={drone.battery:.1f}% status={status} task={drone.active_task_id or 'none'}"
+    return _build_cot_event(f"swarm-{drone.drone_id}", cfg.drone_type, drone.position, drone.drone_id, remarks, cfg, ts)
+
+
+def task_to_cot_xml(
+    task: Task, cfg: CoTConfig = CoTConfig(), now: datetime | None = None
+) -> str:
+    """Serialize a Task waypoint into a CoT XML event string."""
+    ts = now or datetime.now(timezone.utc)
+    state = "completed" if task.completed else (f"assigned:{task.assigned_to}" if task.assigned_to else "pending")
+    remarks = f"priority={task.priority} state={state}"
+    return _build_cot_event(f"task-{task.task_id}", cfg.task_type, task.target, task.task_id, remarks, cfg, ts)
