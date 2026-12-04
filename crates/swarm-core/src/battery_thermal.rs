@@ -37,3 +37,23 @@ impl Default for BatteryThermalConfig {
         }
     }
 }
+
+/// Advances battery cell temperature by one RC thermal step.
+///
+/// Computes Joule heating (`I^2 * R`) minus convective cooling to ambient,
+/// integrated over `dt_s` seconds.
+pub fn step_thermal(
+    temp_c: f64,
+    ambient_c: f64,
+    current_a: f64,
+    dt_s: f64,
+    cfg: &BatteryThermalConfig,
+) -> f64 {
+    if dt_s <= 0.0 || cfg.thermal_capacitance_j_k <= 0.0 || cfg.thermal_resistance_k_w <= 0.0 {
+        return temp_c;
+    }
+    let joule_heat_w = current_a * current_a * cfg.internal_resistance_ohm;
+    let cooling_w = (temp_c - ambient_c) / cfg.thermal_resistance_k_w;
+    let d_temp = ((joule_heat_w - cooling_w) / cfg.thermal_capacitance_j_k) * dt_s;
+    temp_c + d_temp
+}
