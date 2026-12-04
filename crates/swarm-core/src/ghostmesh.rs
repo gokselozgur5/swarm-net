@@ -137,3 +137,41 @@ impl BeaconAdapter {
         self.peers.len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_frame_round_trip() {
+        let frame = WireFrame {
+            kind: FrameKind::Payload,
+            sender_id: 42,
+            seq: 7,
+            payload: b"ping".to_vec(),
+        };
+        let encoded = frame.encode();
+        let decoded = WireFrame::decode(&encoded).expect("valid frame");
+        assert_eq!(decoded, frame);
+    }
+
+    #[test]
+    fn wire_frame_rejects_bad_magic_and_short_buf() {
+        assert_eq!(WireFrame::decode(&[0u8; 4]), Err(FrameError::Truncated));
+        let mut bad = BeaconAdapter::build_beacon(1, 1).encode();
+        bad[0] = b'X';
+        assert_eq!(WireFrame::decode(&bad), Err(FrameError::InvalidMagic));
+    }
+
+    #[test]
+    fn beacon_adapter_tracks_and_prunes_peers() {
+        let mut adapter = BeaconAdapter::new(1_000);
+        let b1 = BeaconAdapter::build_beacon(10, 1);
+        let b2 = BeaconAdapter::build_beacon(20, 2);
+        adapter.ingest_frame(&b1, 100);
+        adapter.ingest_frame(&b2, 800);
+        assert_eq!(adapter.peer_count(), 2);
+        assert_eq!(adapter.prune_expired(1_200), 1);
+        assert_eq!(adapter.peer_count(), 1);
+    }
+}
