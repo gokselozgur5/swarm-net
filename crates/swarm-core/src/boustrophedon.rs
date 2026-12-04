@@ -79,3 +79,43 @@ pub fn generate_boustrophedon_path(cfg: &BoustroConfig) -> Result<BoustroPath, B
         total_length,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generates_alternating_lanes() {
+        let cfg = BoustroConfig {
+            origin: Waypoint2D { x: 0.0, y: 0.0 },
+            width: 100.0,
+            height: 20.0,
+            swath_width: 10.0,
+            angle_rad: 0.0,
+            overshoot: 0.0,
+        };
+        let path = generate_boustrophedon_path(&cfg).expect("valid config");
+        assert_eq!(path.lane_count, 2);
+        assert_eq!(path.waypoints.len(), 4);
+        assert!((path.waypoints[0].x - 0.0).abs() < 1e-9);
+        assert!((path.waypoints[1].x - 100.0).abs() < 1e-9);
+        assert!((path.waypoints[2].x - 100.0).abs() < 1e-9);
+        assert!((path.waypoints[3].x - 0.0).abs() < 1e-9);
+        assert!((path.total_length - 210.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let bad_dim = BoustroConfig {
+            origin: Waypoint2D { x: 0.0, y: 0.0 },
+            width: 0.0,
+            height: 10.0,
+            swath_width: 5.0,
+            angle_rad: 0.0,
+            overshoot: 0.0,
+        };
+        assert_eq!(generate_boustrophedon_path(&bad_dim), Err(BoustroError::InvalidDimensions));
+        let bad_swath = BoustroConfig { width: 10.0, swath_width: -1.0, ..bad_dim };
+        assert_eq!(generate_boustrophedon_path(&bad_swath), Err(BoustroError::InvalidSwath));
+    }
+}
