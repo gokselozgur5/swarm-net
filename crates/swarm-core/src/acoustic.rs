@@ -50,8 +50,8 @@ impl MicArray {
 
     /// Computes expected TDOA (seconds) between mic `i` and mic `j` for a source at `src`.
     pub fn expected_tdoa(&self, i: usize, j: usize, src: Vec3) -> f64 {
-        let di = self.positions[i].distance(src);
-        let dj = self.positions[j].distance(src);
+        let di = dist(self.positions[i], src);
+        let dj = dist(self.positions[j], src);
         (di - dj) / self.config.speed_of_sound
     }
 
@@ -60,22 +60,73 @@ impl MicArray {
         if arrival_times.len() != self.positions.len() {
             return Err(AcousticError::InsufficientMics);
         }
-        let mut dir = Vec3::new(0.0, 0.0, 0.0);
+        let (mut dx, mut dy, mut dz) = (0.0, 0.0, 0.0);
         for i in 0..self.positions.len() {
             for j in (i + 1)..self.positions.len() {
-                let delta = self.positions[j] - self.positions[i];
-                let norm = delta.length();
+                let (vx, vy, vz) = (
+                    self.positions[j].x - self.positions[i].x,
+                    self.positions[j].y - self.positions[i].y,
+                    self.positions[j].z - self.positions[i].z,
+                );
+                let norm = (vx * vx + vy * vy + vz * vz).sqrt();
                 if norm > 1e-9 {
-                    let dt = arrival_times[i] - arrival_times[j];
-                    let weight = (dt * self.config.speed_of_sound) / norm;
-                    dir = dir + delta * (weight / norm);
+                    let w = ((arrival_times[i] - arrival_times[j]) * self.config.speed_of_sound) / (norm * norm);
+                    dx += vx * w;
+                    dy += vy * w;
+                    dz += vz * w;
                 }
             }
         }
-        let len = dir.length();
+        let len = (dx * dx + dy * dy + dz * dz).sqrt();
         if len < 1e-9 {
             return Err(AcousticError::SingularGeometry);
         }
-        Ok(dir * (1.0 / len))
+        Ok(Vec3::new(dx / len, dy / len, dz / len))
+    }
+}
+
+fn dist(a: Vec3, b: Vec3) -> f64 {
+    ((a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2)).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_insufficient_mics_and_bad_speed() {
+        let cfg = AcousticConfig::default();
+        assert_eq!(
+            MicArray::new(vec![Vec3::new(0.0, 0.0, 0.0)], cfg).unwrap_err(),
+            AcousticError::InsufficientMics
+        );
+        let bad_cfg = AcousticConfig {
+            speed_of_sound: -1.0,
+            ..cfg
+        };
+        assert_eq!(
+            MicArray::new(vec![Vec3::default(); 3], bad_cfg).unwrap_err(),
+            AcousticError::InvalidSpeedOfSound
+        );
+    }
+
+    #[test]
+    fn estimates_bearing_toward_far_source() {
+        let mics = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(0.0, 0.0, 1.0),
+        ];
+        let arr = MicArray::new(mics, AcousticConfig::default()).unwrap();
+        let src = Vec3::new(100.0, 0.0, 0.0);
+        let times: Vec<f64> = arr
+            .positions
+            .iter()
+            .map(|p| dist(*p, src) / arr.config.speed_of_sound)
+            .collect();
+        let bearing = arr.estimate_bearing(&times).unwrap();
+        assert!(bearing.x > 0.8);
+        assert!(bearing.y.abs() < 0.4);
     }
 }
