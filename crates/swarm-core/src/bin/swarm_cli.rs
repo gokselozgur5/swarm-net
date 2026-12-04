@@ -3,10 +3,32 @@
 use std::env;
 use std::time::Instant;
 
-use swarm_core::{generate_formation, orca_step, AgentState, FormationKind, Vec3};
+use swarm_core::{
+    batch_handoff, generate_formation, orca_step, AgentState, CotEvent, Detection,
+    DroneCandidate, FormationKind, JamZone, Vec3,
+};
 
 const DRONE_COUNT: usize = 20;
+const DEMO_DRONE_COUNT: usize = 8;
 const TIME_STEP: f64 = 0.1;
+
+/// State of a single drone in the 8-drone demo mission.
+#[derive(Debug, Clone)]
+pub struct DemoDrone {
+    pub id: String,
+    pub state: AgentState,
+    pub jammed: bool,
+    pub task: String,
+}
+
+/// Summary metrics produced by `run_demo_mission`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DemoReport {
+    pub active_drones: usize,
+    pub jammed_drones: usize,
+    pub locked_drones: Vec<String>,
+    pub cot_xml: String,
+}
 
 /// Supported CLI subcommands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +78,40 @@ pub fn run_swarm_step(agents: &mut [AgentState], dt: f64) {
         agent.vel = next_vel;
         agent.pos = agent.pos.add(next_vel.scale(dt));
         let _ = idx;
+    }
+}
+
+/// Build initial 8-drone Area Search formation for the demo mission.
+pub fn init_demo_drones() -> Vec<DemoDrone> {
+    generate_formation(FormationKind::Grid, DEMO_DRONE_COUNT, 10.0)
+        .into_iter()
+        .enumerate()
+        .map(|(i, pos)| DemoDrone {
+            id: format!("drone-{}", i + 1),
+            state: AgentState {
+                pos,
+                vel: Vec3::default(),
+                pref_vel: Vec3::new(1.5, 0.4, 0.0),
+                radius: 1.5,
+                max_speed: 5.0,
+            },
+            jammed: false,
+            task: format!("area-search-{}", i + 1),
+        })
+        .collect()
+}
+
+/// Advance active demo drones by one ORCA step.
+pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
+    let active_states: Vec<AgentState> = drones
+        .iter()
+        .filter(|d| !d.jammed)
+        .map(|d| d.state)
+        .collect();
+    for drone in drones.iter_mut().filter(|d| !d.jammed) {
+        let next_vel = orca_step(&drone.state, &active_states, 2.0);
+        drone.state.vel = next_vel;
+        drone.state.pos = drone.state.pos.add(next_vel.scale(dt));
     }
 }
 
