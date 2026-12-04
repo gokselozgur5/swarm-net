@@ -33,3 +33,38 @@ def test_formation_error_matched_drones() -> None:
 def test_link_uptime_empty_and_mixed() -> None:
     assert compute_link_uptime([]) == 0.0
     assert compute_link_uptime([True, False, True, True]) == pytest.approx(0.75)
+
+
+def test_energy_kpis_ignores_dead_drones() -> None:
+    drones = [
+        DroneState("d1", Vec3(0.0, 0.0, 0.0), battery=80.0, alive=True),
+        DroneState("d2", Vec3(5.0, 0.0, 0.0), battery=40.0, alive=True),
+        DroneState("d3", Vec3(10.0, 0.0, 0.0), battery=5.0, alive=False),
+    ]
+    mean_bat, min_bat = compute_energy_kpis(drones)
+    assert mean_bat == pytest.approx(60.0)
+    assert min_bat == pytest.approx(40.0)
+    assert compute_energy_kpis([]) == (0.0, 0.0)
+
+
+def test_collision_margin_and_aggregator() -> None:
+    drones = [
+        DroneState("d1", Vec3(0.0, 0.0, 0.0), battery=90.0, alive=True),
+        DroneState("d2", Vec3(3.0, 0.0, 0.0), battery=70.0, alive=True),
+    ]
+    min_sep, margin = compute_collision_margin(drones, safe_radius_m=2.0)
+    assert min_sep == pytest.approx(3.0)
+    assert margin == pytest.approx(1.0)
+    assert math.isinf(compute_collision_margin(drones[:1])[0])
+
+    report = compute_swarm_kpis(
+        drones,
+        targets={"d1": Vec3(0.0, 0.0, 0.0), "d2": Vec3(3.0, 0.0, 0.0)},
+        link_samples=[True, True],
+        safe_radius_m=2.0,
+    )
+    assert report.formation_error_m == pytest.approx(0.0)
+    assert report.link_uptime_ratio == pytest.approx(1.0)
+    assert report.mean_battery_pct == pytest.approx(80.0)
+    assert report.min_battery_pct == pytest.approx(70.0)
+    assert report.collision_margin_m == pytest.approx(1.0)
