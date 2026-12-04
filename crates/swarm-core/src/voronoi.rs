@@ -99,3 +99,36 @@ pub fn lloyd_relax(
     }
     current
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nearest_site_selects_closest() {
+        let sites = vec![Point2D::new(0.0, 0.0), Point2D::new(10.0, 10.0)];
+        assert_eq!(nearest_site(Point2D::new(1.0, 1.0), &sites), Some(0));
+        assert_eq!(nearest_site(Point2D::new(9.0, 8.0), &sites), Some(1));
+        assert_eq!(nearest_site(Point2D::new(0.0, 0.0), &[]), None);
+    }
+
+    #[test]
+    fn lloyd_relax_spreads_clustered_sites() {
+        let bounds = BoundingBox::new(0.0, 10.0, 0.0, 10.0);
+        let initial = vec![Point2D::new(1.0, 5.0), Point2D::new(2.0, 5.0)];
+        let relaxed = lloyd_relax(&initial, bounds, 20, 10);
+        let dist_before = initial[0].dist_sq(initial[1]);
+        let dist_after = relaxed[0].dist_sq(relaxed[1]);
+        assert!(dist_after > dist_before);
+        assert!((relaxed[0].y - 5.0).abs() < 0.5);
+        assert!((relaxed[1].y - 5.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn lloyd_step_handles_empty_and_zero_res() {
+        let bounds = BoundingBox::new(0.0, 10.0, 0.0, 10.0);
+        assert!(lloyd_step(&[], bounds, 10).is_empty());
+        let sites = vec![Point2D::new(3.0, 4.0)];
+        assert_eq!(lloyd_step(&sites, bounds, 0), sites);
+    }
+}
