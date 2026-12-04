@@ -10,6 +10,10 @@ Run the interactive swarm simulation demo using either the Rust core CLI or the 
 cargo run --manifest-path crates/swarm-core/Cargo.toml --bin swarm_cli -- demo
 ```
 
+```bash
+python3 -m swarm_net.cli demo
+```
+
 ## Technology Stack
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
