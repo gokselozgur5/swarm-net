@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import readline  # noqa: F401 - enables arrow-key history in input()
 import threading
 from typing import Any
 
