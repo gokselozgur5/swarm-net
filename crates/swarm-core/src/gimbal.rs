@@ -84,14 +84,53 @@ fn move_toward(cur: f64, target: f64, max_delta: f64) -> f64 {
 
 /// Computes desired gimbal pitch and yaw (roll = 0) to point from `origin` to `target`.
 pub fn point_at(origin: Vec3, target: Vec3) -> GimbalAngles {
-    let d = target - origin;
-    let horiz = (d.x * d.x + d.y * d.y).sqrt();
-    if horiz < 1e-9 && d.z.abs() < 1e-9 {
+    let dx = target.x - origin.x;
+    let dy = target.y - origin.y;
+    let dz = target.z - origin.z;
+    let horiz = (dx * dx + dy * dy).sqrt();
+    if horiz < 1e-9 && dz.abs() < 1e-9 {
         return GimbalAngles::default();
     }
     GimbalAngles {
         roll_rad: 0.0,
-        pitch_rad: d.z.atan2(horiz),
-        yaw_rad: d.y.atan2(d.x),
+        pitch_rad: dz.atan2(horiz),
+        yaw_rad: dy.atan2(dx),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_gimbal_clamps_limits() {
+        let ctrl = GimbalController::new(GimbalConfig::default());
+        let clamped = ctrl.clamp_angles(GimbalAngles {
+            roll_rad: 3.0,
+            pitch_rad: -3.0,
+            yaw_rad: 5.0,
+        });
+        assert!((clamped.roll_rad - 0.785).abs() < 1e-9);
+        assert!((clamped.pitch_rad - (-1.57)).abs() < 1e-9);
+        assert!((clamped.yaw_rad - std::f64::consts::PI).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_gimbal_slew_rate_step() {
+        let mut ctrl = GimbalController::new(GimbalConfig::default());
+        let out = ctrl.step(GimbalAngles { roll_rad: 0.0, pitch_rad: 0.5, yaw_rad: 1.0 }, 0.1);
+        assert!((out.pitch_rad - 0.2).abs() < 1e-9);
+        assert!((out.yaw_rad - 0.2).abs() < 1e-9);
+        let unchanged = ctrl.step(GimbalAngles::default(), 0.0);
+        assert_eq!(unchanged, out);
+    }
+
+    #[test]
+    fn test_point_at_target() {
+        let a = point_at(Vec3::new(0.0, 0.0, 10.0), Vec3::new(10.0, 0.0, 0.0));
+        assert!((a.yaw_rad - 0.0).abs() < 1e-9);
+        assert!((a.pitch_rad - (-std::f64::consts::FRAC_PI_4)).abs() < 1e-9);
+        let zero = Vec3::new(0.0, 0.0, 0.0);
+        assert_eq!(point_at(zero, zero), GimbalAngles::default());
     }
 }
