@@ -109,3 +109,33 @@ fn main() {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{build_agents, parse_args, run_bench, run_swarm_step, CliCommand, DRONE_COUNT};
+
+    #[test]
+    fn parse_args_supports_demo_and_bench() {
+        let demo = parse_args(["swarm_cli".to_string(), "demo".to_string()]).unwrap();
+        assert_eq!(demo, CliCommand::Demo);
+
+        let bench = parse_args([
+            "swarm_cli".to_string(),
+            "bench".to_string(),
+            "25".to_string(),
+        ])
+        .unwrap();
+        assert_eq!(bench, CliCommand::Bench { steps: 25 });
+        assert!(parse_args(["swarm_cli".to_string(), "bad".to_string()]).is_err());
+    }
+
+    #[test]
+    fn bench_runs_20_drones_with_positive_timing() {
+        let mut agents = build_agents(DRONE_COUNT);
+        assert_eq!(agents.len(), 20);
+        let initial_x = agents[0].pos.x;
+        run_swarm_step(&mut agents, 0.1);
+        assert!(agents[0].pos.x > initial_x);
+        assert!(run_bench(5) > 0.0);
+    }
+}
