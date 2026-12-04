@@ -1,0 +1,43 @@
+//! Lightweight frame authentication tag and replay-nonce window.
+
+/// Errors returned by mesh cryptographic checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CryptoError {
+    /// Authentication tag does not match the expected value.
+    InvalidTag,
+    /// Nonce was already seen or is outside the replay window.
+    ReplayDetected,
+}
+
+/// 64-bit keyed authentication tag for mesh frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AuthTag(pub u64);
+
+/// Computes a 64-bit keyed FNV-1a authentication tag over `nonce` and `payload`.
+pub fn compute_tag(key: &[u8; 32], nonce: u64, payload: &[u8]) -> AuthTag {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in key.iter().chain(&nonce.to_le_bytes()).chain(payload.iter()) {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    AuthTag(hash)
+}
+
+/// Verifies `tag` against `key`, `nonce`, and `payload` in constant time.
+pub fn verify_tag(
+    key: &[u8; 32],
+    nonce: u64,
+    payload: &[u8],
+    tag: AuthTag,
+) -> Result<(), CryptoError> {
+    let expected = compute_tag(key, nonce, payload);
+    let mut diff = 0u64;
+    for (a, b) in expected.0.to_le_bytes().iter().zip(tag.0.to_le_bytes().iter()) {
+        diff |= u64::from(a ^ b);
+    }
+    if diff == 0 {
+        Ok(())
+    } else {
+        Err(CryptoError::InvalidTag)
+    }
+}
