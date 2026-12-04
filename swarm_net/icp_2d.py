@@ -40,3 +40,22 @@ def find_nearest_neighbors(
         mask = min_dists <= max_distance
         return np.where(mask)[0], indices[mask], min_dists[mask]
     return np.arange(len(source)), indices, min_dists
+
+
+def best_fit_transform(
+    source: np.ndarray,
+    target: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute optimal 2D rigid rotation and translation via SVD."""
+    src_mean = np.mean(source, axis=0)
+    tgt_mean = np.mean(target, axis=0)
+    src_centered = source - src_mean
+    tgt_centered = target - tgt_mean
+    cov = src_centered.T @ tgt_centered
+    u_mat, _, vt_mat = np.linalg.svd(cov)
+    rot = vt_mat.T @ u_mat.T
+    if np.linalg.det(rot) < 0:
+        vt_mat[-1, :] *= -1
+        rot = vt_mat.T @ u_mat.T
+    trans = tgt_mean - rot @ src_mean
+    return rot, trans
