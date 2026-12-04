@@ -31,3 +31,34 @@ def compute_formation_error(
     if not matched:
         return 0.0
     return sum(matched) / len(matched)
+
+
+def compute_link_uptime(samples: Sequence[bool]) -> float:
+    """Return ratio of connected samples in [0.0, 1.0]."""
+    if not samples:
+        return 0.0
+    return sum(1 for up in samples if up) / len(samples)
+
+
+def compute_energy_kpis(drones: Sequence[DroneState]) -> tuple[float, float]:
+    """Return (mean_battery_pct, min_battery_pct) across alive drones."""
+    alive = [d.battery for d in drones if d.alive]
+    if not alive:
+        return (0.0, 0.0)
+    return (sum(alive) / len(alive), min(alive))
+
+
+def compute_collision_margin(
+    drones: Sequence[DroneState],
+    safe_radius_m: float = 2.0,
+) -> tuple[float, float]:
+    """Return (min_separation_m, collision_margin_m) for alive drones."""
+    alive = [d for d in drones if d.alive]
+    if len(alive) < 2:
+        return (float("inf"), float("inf"))
+    min_dist = min(
+        alive[i].position.distance_to(alive[j].position)
+        for i in range(len(alive))
+        for j in range(i + 1, len(alive))
+    )
+    return (min_dist, min_dist - safe_radius_m)
