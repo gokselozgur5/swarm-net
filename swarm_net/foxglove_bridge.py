@@ -97,3 +97,48 @@ def serialize_telemetry(snapshot: TelemetrySnapshot) -> dict[str, Any]:
         "avg_battery": snapshot.avg_battery,
         "mesh_connectivity_ratio": snapshot.mesh_connectivity_ratio,
     }
+
+
+class FoxgloveBridge:
+    """Stateless rosbridge / Foxglove WebSocket JSON topic publisher."""
+
+    def __init__(self, config: Optional[FoxgloveTopicConfig] = None) -> None:
+        self.config = config or FoxgloveTopicConfig()
+
+    def advertise_all(self) -> list[dict[str, Any]]:
+        """Return rosbridge advertise messages for all configured topics."""
+        c = self.config
+        return [
+            rosbridge_advertise(c.poses_topic, "geometry_msgs/PoseArray"),
+            rosbridge_advertise(c.tasks_topic, "visualization_msgs/MarkerArray"),
+            rosbridge_advertise(c.jam_zones_topic, "visualization_msgs/MarkerArray"),
+            rosbridge_advertise(c.telemetry_topic, "std_msgs/String"),
+        ]
+
+    def publish_frame(
+        self,
+        drones: Iterable[DroneState],
+        tasks: Iterable[Task] = (),
+        jam_zones: Iterable[JamZone] = (),
+        telemetry: Optional[TelemetrySnapshot] = None,
+    ) -> list[dict[str, Any]]:
+        """Build rosbridge publish payloads for a single simulation frame."""
+        c = self.config
+        msgs = [
+            rosbridge_publish(c.poses_topic, serialize_drone_poses(drones, c.frame_id)),
+            rosbridge_publish(c.tasks_topic, serialize_tasks(tasks, c.frame_id)),
+            rosbridge_publish(c.jam_zones_topic, serialize_jam_zones(jam_zones, c.frame_id)),
+        ]
+        if telemetry is not None:
+            msgs.append(rosbridge_publish(c.telemetry_topic, serialize_telemetry(telemetry)))
+        return msgs
+
+    def to_json_lines(
+        self,
+        drones: Iterable[DroneState],
+        tasks: Iterable[Task] = (),
+        jam_zones: Iterable[JamZone] = (),
+        telemetry: Optional[TelemetrySnapshot] = None,
+    ) -> list[str]:
+        """Serialize a simulation frame into WebSocket-ready JSON strings."""
+        return [json.dumps(m) for m in self.publish_frame(drones, tasks, jam_zones, telemetry)]
