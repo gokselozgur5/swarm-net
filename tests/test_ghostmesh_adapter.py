@@ -1,0 +1,34 @@
+"""Unit tests for GhostMeshAdapter wire codec and frame bridging."""
+
+import unittest
+
+from swarm_net.ghostmesh_adapter import GhostMeshAdapter, decode_wire_frame
+from swarm_net.models import DroneState, Task, Vec3
+
+
+class TestGhostMeshAdapter(unittest.TestCase):
+    """Verify round-trip encoding, decoding, and error handling."""
+
+    def test_drone_state_beacon_roundtrip(self) -> None:
+        adapter = GhostMeshAdapter()
+        drone = DroneState("uav-1", Vec3(1.2345, 2.5, 10.0), battery=87.6, neighbors={"uav-3", "uav-2"})
+        raw = adapter.encode_drone_state(drone)
+        beacon = adapter.decode_beacon(raw)
+        self.assertEqual(beacon.node_id, "uav-1")
+        self.assertEqual(beacon.pos, (1.234, 2.5, 10.0))
+        self.assertEqual(beacon.seq, 1)
+        self.assertEqual(beacon.neighbors, ("uav-2", "uav-3"))
+
+    def test_task_frame_roundtrip(self) -> None:
+        adapter = GhostMeshAdapter()
+        task = Task("t-42", Vec3(50.0, 60.0, 15.0), priority=3, assigned_to="uav-2", completed=True)
+        raw = adapter.encode_task(task)
+        frame = adapter.decode_task(raw)
+        self.assertEqual(frame.task_id, "t-42")
+        self.assertEqual(frame.priority, 3)
+        self.assertEqual(frame.assigned_to, "uav-2")
+        self.assertTrue(frame.completed)
+
+    def test_invalid_magic_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            decode_wire_frame(b'{"magic":"BAD","type":"beacon","data":{}}')
