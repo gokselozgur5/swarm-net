@@ -121,3 +121,38 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_straight_and_diagonal_path() {
+        let grid = GridMap::new(5, 5);
+        let path = plan_path(&grid, GridCell::new(0, 0), GridCell::new(3, 3)).unwrap();
+        assert_eq!(path.first(), Some(&GridCell::new(0, 0)));
+        assert_eq!(path.last(), Some(&GridCell::new(3, 3)));
+        assert_eq!(path.len(), 4);
+    }
+
+    #[test]
+    fn test_avoids_obstacle_wall() {
+        let mut grid = GridMap::new(5, 5);
+        for y in 0..4 {
+            grid.set_obstacle(GridCell::new(2, y));
+        }
+        let path = plan_path(&grid, GridCell::new(0, 0), GridCell::new(4, 0)).unwrap();
+        assert!(path.iter().all(|c| c.x != 2 || c.y == 4));
+        assert_eq!(path.last(), Some(&GridCell::new(4, 0)));
+    }
+
+    #[test]
+    fn test_unreachable_returns_none() {
+        let mut grid = GridMap::new(4, 4);
+        for y in 0..4 {
+            grid.set_obstacle(GridCell::new(2, y));
+        }
+        assert!(plan_path(&grid, GridCell::new(0, 0), GridCell::new(3, 3)).is_none());
+        assert!(plan_path(&grid, GridCell::new(-1, 0), GridCell::new(1, 1)).is_none());
+    }
+}
