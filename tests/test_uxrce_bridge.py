@@ -26,3 +26,26 @@ class TestPx4TopicConfigAndCoords(unittest.TestCase):
         ned = enu_to_ned(enu)
         self.assertEqual(ned, (25.0, 10.0, -5.0))
         self.assertEqual(ned_to_enu(ned), enu)
+
+
+class TestUxrceBridgePayloads(unittest.TestCase):
+    """Verify OffboardControlMode and TrajectorySetpoint payload generation."""
+
+    def test_build_offboard_mode(self) -> None:
+        bridge = UxrceBridge()
+        payload = bridge.build_offboard_mode(timestamp_us=1_000_000)
+        self.assertEqual(payload["timestamp"], 1_000_000)
+        self.assertTrue(payload["position"])
+        self.assertFalse(payload["velocity"])
+
+    def test_build_setpoint_from_drone_state(self) -> None:
+        bridge = UxrceBridge(Px4TopicConfig(namespace="uav_2"))
+        drone = DroneState(drone_id="uav_2", position=Vec3(x=3.0, y=4.0, z=12.0))
+        payload = bridge.build_setpoint(drone, timestamp_us=2_500_000, yaw=1.57)
+        self.assertEqual(payload["timestamp"], 2_500_000)
+        self.assertEqual(payload["position"], [4.0, 3.0, -12.0])
+        self.assertAlmostEqual(payload["yaw"], 1.57)
+
+
+if __name__ == "__main__":
+    unittest.main()
