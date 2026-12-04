@@ -45,3 +45,57 @@ pub struct VioState {
     pub velocity_mps: Vec3,
     pub confidence: f64,
 }
+
+/// Tightly-coupled visual-inertial odometry estimator.
+#[derive(Debug, Clone)]
+pub struct VioEstimator {
+    config: VioConfig,
+    state: VioState,
+}
+
+impl VioEstimator {
+    /// Creates a new VIO estimator with the given configuration.
+    pub fn new(config: VioConfig) -> Self {
+        Self { config, state: VioState::default() }
+    }
+
+    /// Returns the current estimated state.
+    pub fn state(&self) -> VioState {
+        self.state
+    }
+
+    /// Predicts state forward using an IMU sample.
+    pub fn predict_imu(&mut self, sample: ImuSample) {
+        if sample.dt_s <= 0.0 || sample.dt_s > self.config.max_dt_s {
+            return;
+        }
+        let lin_accel = Vec3::new(
+            sample.accel_mps2.x,
+            sample.accel_mps2.y,
+            sample.accel_mps2.z - self.config.gravity_mps2,
+        );
+        self.state.position_m = self
+            .state
+            .position_m
+            .add(self.state.velocity_mps.scale(sample.dt_s))
+            .add(lin_accel.scale(0.5 * sample.dt_s * sample.dt_s));
+        self.state.velocity_mps = self.state.velocity_mps.add(lin_accel.scale(sample.dt_s));
+        self.state.confidence = (self.state.confidence * 0.98).max(0.05);
+    }
+
+    /// Updates state using a visual feature displacement observation.
+    pub fn update_visual(&mut self, obs: VisualFeature, dt_s: f64) {
+        if dt_s <= 0.0 || obs.tracked_count < self.config.min_features || obs.quality <= 0.0 {
+            return;
+        }
+        let gain = (self.config.visual_gain * obs.quality.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+        let visual_vel = obs.delta_pos_m.scale(1.0 / dt_s);
+        self.state.velocity_mps = self
+            .state
+            .velocity_mps
+            .scale(1.0 - gain)
+            .add(visual_vel.scale(gain));
+        self.state.position_m = self.state.position_m.add(obs.delta_pos_m.scale(gain));
+        self.state.confidence = (self.state.confidence * (1.0 - gain) + gain).clamp(0.0, 1.0);
+    }
+}
