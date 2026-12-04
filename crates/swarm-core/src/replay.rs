@@ -80,3 +80,40 @@ impl<'a> ReplayPlayer<'a> {
         self.cursor >= self.log.len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_frame(tick: u64, ts: f64, drone_id: u32) -> ReplayFrame {
+        ReplayFrame { tick, timestamp_secs: ts, drone_id, payload: vec![drone_id as u8] }
+    }
+
+    #[test]
+    fn record_rejects_backward_timestamps() {
+        let mut log = ReplayLog::new();
+        assert!(log.is_empty());
+        assert!(log.record(sample_frame(1, 1.0, 1)).is_ok());
+        assert!(log.record(sample_frame(2, 0.5, 1)).is_err());
+        assert_eq!(log.len(), 1);
+    }
+
+    #[test]
+    fn player_steps_and_seeks_deterministically() {
+        let mut log = ReplayLog::new();
+        log.record(sample_frame(1, 0.5, 1)).unwrap();
+        log.record(sample_frame(2, 1.0, 2)).unwrap();
+        log.record(sample_frame(3, 2.0, 3)).unwrap();
+
+        let mut player = ReplayPlayer::new(&log);
+        assert_eq!(player.step_until(1.0).len(), 2);
+        assert!(!player.is_finished());
+        assert_eq!(player.step_until(2.5).len(), 1);
+        assert!(player.is_finished());
+
+        player.seek(1.0);
+        assert_eq!(player.step_until(1.5).len(), 1);
+        player.reset();
+        assert_eq!(player.step_until(0.5).len(), 1);
+    }
+}
