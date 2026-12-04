@@ -1,5 +1,6 @@
 //! High-performance core primitives for swarm-net.
 
+pub mod adsb;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
@@ -36,6 +37,7 @@ pub mod vision;
 pub mod wind;
 pub mod zenoh_bus;
 
+pub use adsb::{AdsbError, AdsbFrame, AdsbPayload, AircraftState, IcaoAddress};
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
