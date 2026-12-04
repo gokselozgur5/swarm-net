@@ -14,7 +14,7 @@ pub struct MagCalConfig {
 impl Default for MagCalConfig {
     fn default() -> Self {
         Self {
-            hard_iron_offset: Vec3::zero(),
+            hard_iron_offset: Vec3::new(0.0, 0.0, 0.0),
             soft_iron_matrix: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         }
     }
@@ -34,12 +34,13 @@ impl MagCalibrator {
 
     /// Calibrates a single raw magnetometer reading.
     pub fn calibrate(&self, raw: Vec3) -> Vec3 {
-        let centered = raw - self.config.hard_iron_offset;
+        let o = self.config.hard_iron_offset;
+        let (cx, cy, cz) = (raw.x - o.x, raw.y - o.y, raw.z - o.z);
         let m = &self.config.soft_iron_matrix;
         Vec3::new(
-            m[0][0] * centered.x + m[0][1] * centered.y + m[0][2] * centered.z,
-            m[1][0] * centered.x + m[1][1] * centered.y + m[1][2] * centered.z,
-            m[2][0] * centered.x + m[2][1] * centered.y + m[2][2] * centered.z,
+            m[0][0] * cx + m[0][1] * cy + m[0][2] * cz,
+            m[1][0] * cx + m[1][1] * cy + m[1][2] * cz,
+            m[2][0] * cx + m[2][1] * cy + m[2][2] * cz,
         )
     }
 
@@ -56,4 +57,38 @@ pub fn tilt_compensated_heading(mag: Vec3, roll_rad: f64, pitch_rad: f64) -> f64
     let xh = mag.x * cp + mag.y * sr * sp + mag.z * cr * sp;
     let yh = mag.y * cr - mag.z * sr;
     (-yh).atan2(xh)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::{FRAC_PI_2, PI};
+
+    #[test]
+    fn default_config_is_identity() {
+        let cal = MagCalibrator::new(MagCalConfig::default());
+        let raw = Vec3::new(0.3, -0.4, 0.5);
+        assert_eq!(cal.calibrate(raw), raw);
+    }
+
+    #[test]
+    fn hard_and_soft_iron_calibration() {
+        let cfg = MagCalConfig {
+            hard_iron_offset: Vec3::new(1.0, -2.0, 0.5),
+            soft_iron_matrix: [[2.0, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 1.0]],
+        };
+        let cal = MagCalibrator::new(cfg);
+        let out = cal.calibrate_batch(&[Vec3::new(2.0, 0.0, 1.5)]);
+        assert_eq!(out, vec![Vec3::new(2.0, 1.0, 1.0)]);
+    }
+
+    #[test]
+    fn tilt_compensated_heading_cardinal_directions() {
+        let north = tilt_compensated_heading(Vec3::new(1.0, 0.0, 0.0), 0.0, 0.0);
+        let east = tilt_compensated_heading(Vec3::new(0.0, -1.0, 0.0), 0.0, 0.0);
+        let south = tilt_compensated_heading(Vec3::new(-1.0, 0.0, 0.0), 0.0, 0.0);
+        assert!(north.abs() < 1e-12);
+        assert!((east - FRAC_PI_2).abs() < 1e-12);
+        assert!((south.abs() - PI).abs() < 1e-12);
+    }
 }
