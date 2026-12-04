@@ -140,3 +140,59 @@ impl OtaManager {
         self.stages.get(&node_id).copied()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fnv1a(data: &[u8]) -> u32 {
+        let mut h: u32 = 0x811c_9dc5;
+        for &b in data {
+            h ^= b as u32;
+            h = h.wrapping_mul(0x0100_0193);
+        }
+        h
+    }
+
+    #[test]
+    fn session_verifies_valid_chunks() {
+        let payload = b"firmware-v1".to_vec();
+        let manifest = OtaManifest {
+            version: OtaVersion::new(1, 0, 0),
+            total_bytes: payload.len(),
+            chunk_size: 4,
+            checksum: fnv1a(&payload),
+        };
+        let mut session = OtaSession::new(manifest).unwrap();
+        for (i, chunk) in payload.chunks(4).enumerate() {
+            session.receive_chunk(i, chunk.to_vec()).unwrap();
+        }
+        assert!(session.verify_image().is_ok());
+    }
+
+    #[test]
+    fn session_rejects_bad_checksum_and_oob() {
+        let manifest = OtaManifest {
+            version: OtaVersion::new(1, 0, 1),
+            total_bytes: 4,
+            chunk_size: 4,
+            checksum: 0xdead_beef,
+        };
+        let mut session = OtaSession::new(manifest).unwrap();
+        assert_eq!(session.receive_chunk(1, vec![1]), Err(OtaError::ChunkOutOfRange));
+        session.receive_chunk(0, vec![1, 2, 3, 4]).unwrap();
+        assert!(matches!(session.verify_image(), Err(OtaError::ChecksumMismatch { .. })));
+    }
+
+    #[test]
+    fn manager_tracks_rollout_and_rollback() {
+        let mut mgr = OtaManager::new();
+        mgr.start_rollout(&[1, 2]);
+        mgr.mark_verified(1).unwrap();
+        mgr.apply_node(1).unwrap();
+        mgr.rollback_node(2).unwrap();
+        assert_eq!(mgr.node_stage(1), Some(OtaStage::Applied));
+        assert_eq!(mgr.node_stage(2), Some(OtaStage::RolledBack));
+        assert_eq!(mgr.apply_node(99), Err(OtaError::NodeNotFound));
+    }
+}
