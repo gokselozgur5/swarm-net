@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from dataclasses import asdict, dataclass, field
@@ -71,7 +72,7 @@ class MissionAuditLog:
         """Append a new event linked to the previous entry hash."""
         seq = len(self._entries)
         ts = timestamp or datetime.now(timezone.utc).isoformat()
-        data = dict(payload) if payload is not None else {}
+        data = copy.deepcopy(payload) if payload is not None else {}
         prev_hash = self._entries[-1].entry_hash if self._entries else GENESIS_HASH
         entry_hash = compute_entry_hash(seq, ts, event_type, actor, data, prev_hash)
         entry = AuditEntry(
