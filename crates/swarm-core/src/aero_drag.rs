@@ -56,3 +56,42 @@ pub fn terminal_velocity_mps(config: &AeroDragConfig, gravity_mps2: f64) -> Resu
     }
     Ok(((2.0 * config.mass_kg * gravity_mps2) / denom).sqrt())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_config() -> AeroDragConfig {
+        AeroDragConfig {
+            air_density_kg_m3: 1.225,
+            drag_coefficient: 0.47,
+            reference_area_m2: 0.1,
+            mass_kg: 2.0,
+        }
+    }
+
+    #[test]
+    fn dynamic_pressure_matches_half_rho_v_squared() {
+        let q = dynamic_pressure_pa(1.225, 10.0);
+        assert!((q - 61.25).abs() < 1e-9);
+    }
+
+    #[test]
+    fn drag_force_opposes_velocity_and_zero_at_rest() {
+        let cfg = sample_config();
+        assert_eq!(drag_force_n(&cfg, [0.0, 0.0, 0.0]).unwrap(), [0.0, 0.0, 0.0]);
+        let f = drag_force_n(&cfg, [10.0, 0.0, 0.0]).unwrap();
+        assert!((f[0] + 2.87875).abs() < 1e-6);
+        assert_eq!(f[1], 0.0);
+        assert_eq!(f[2], 0.0);
+    }
+
+    #[test]
+    fn terminal_velocity_and_validation_work() {
+        let cfg = sample_config();
+        let vt = terminal_velocity_mps(&cfg, 9.81).unwrap();
+        assert!((vt - 26.106_432).abs() < 1e-5);
+        let bad = AeroDragConfig { mass_kg: 0.0, ..cfg };
+        assert_eq!(bad.validate(), Err(AeroDragError::InvalidMass));
+    }
+}
