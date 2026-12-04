@@ -123,3 +123,37 @@ pub fn validate_mission(steps: &[MissionStep]) -> Result<(), DslError> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_and_validate_valid_mission() {
+        let script = "# patrol\nTAKEOFF 15.0\nWAYPOINT 10.0 20.0 15.0 5.0\nHOVER 3.0\nRTL\n";
+        let steps = parse_mission(script).expect("should parse");
+        assert_eq!(steps.len(), 4);
+        assert!(validate_mission(&steps).is_ok());
+    }
+
+    #[test]
+    fn parse_rejects_unknown_command() {
+        let err = parse_mission("ORBIT 10 5").unwrap_err();
+        assert!(matches!(err, DslError::ParseError { line: 1, .. }));
+    }
+
+    #[test]
+    fn validate_rejects_missing_takeoff_or_land() {
+        let steps = parse_mission("WAYPOINT 1 2 3 4\nLAND").unwrap();
+        assert!(validate_mission(&steps).is_err());
+
+        let steps = parse_mission("TAKEOFF 10\nHOVER 2").unwrap();
+        assert!(validate_mission(&steps).is_err());
+    }
+
+    #[test]
+    fn validate_rejects_non_positive_params() {
+        let steps = parse_mission("TAKEOFF 0\nLAND").unwrap();
+        assert!(validate_mission(&steps).is_err());
+    }
+}
