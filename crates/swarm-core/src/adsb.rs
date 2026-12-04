@@ -121,3 +121,60 @@ fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
     let heading_deg = vx.atan2(vy).to_degrees().rem_euclid(360.0);
     AdsbPayload::AirborneVelocity { speed_kts, heading_deg }
 }
+
+/// Tracks active aircraft states from decoded ADS-B frames.
+#[derive(Debug, Default)]
+pub struct AdsbTracker {
+    aircraft: HashMap<IcaoAddress, AircraftState>,
+}
+
+impl AdsbTracker {
+    /// Create a new empty tracker.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Update or insert aircraft state from a decoded frame.
+    pub fn update(&mut self, frame: &AdsbFrame, timestamp_ms: u64) {
+        let entry = self.aircraft.entry(frame.icao).or_insert_with(|| AircraftState {
+            icao: frame.icao,
+            callsign: None,
+            altitude_ft: None,
+            speed_kts: None,
+            heading_deg: None,
+            last_seen_ms: timestamp_ms,
+        });
+        entry.last_seen_ms = timestamp_ms;
+        match &frame.payload {
+            AdsbPayload::Identification { callsign } => entry.callsign = Some(callsign.clone()),
+            AdsbPayload::AirbornePosition { altitude_ft } => entry.altitude_ft = Some(*altitude_ft),
+            AdsbPayload::AirborneVelocity { speed_kts, heading_deg } => {
+                entry.speed_kts = Some(*speed_kts);
+                entry.heading_deg = Some(*heading_deg);
+            }
+            AdsbPayload::Other { .. } => {}
+        }
+    }
+
+    /// Return tracked state for an ICAO address.
+    pub fn get(&self, icao: IcaoAddress) -> Option<&AircraftState> {
+        self.aircraft.get(&icao)
+    }
+
+    /// Remove aircraft not seen within `max_age_ms` relative to `now_ms`.
+    pub fn prune_stale(&mut self, now_ms: u64, max_age_ms: u64) -> usize {
+        let before = self.aircraft.len();
+        self.aircraft.retain(|_, s| now_ms.saturating_sub(s.last_seen_ms) <= max_age_ms);
+        before - self.aircraft.len()
+    }
+
+    /// Number of currently tracked aircraft.
+    pub fn len(&self) -> usize {
+        self.aircraft.len()
+    }
+
+    /// Returns true if no aircraft are currently tracked.
+    pub fn is_empty(&self) -> bool {
+        self.aircraft.is_empty()
+    }
+}

@@ -36,7 +36,9 @@ pub mod vision;
 pub mod wind;
 pub mod zenoh_bus;
 
-pub use adsb::{AdsbError, AdsbFrame, AdsbPayload, AircraftState, IcaoAddress};
+pub use adsb::{
+    decode_df17_frame, AdsbError, AdsbFrame, AdsbPayload, AdsbTracker, AircraftState, IcaoAddress,
+};
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
