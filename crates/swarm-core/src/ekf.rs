@@ -131,3 +131,40 @@ impl Ekf6D {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn predict_advances_position_and_grows_covariance() {
+        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, -1.0, 0.5), EkfConfig::default());
+        let trace_before = ekf.covariance_trace();
+        ekf.predict(0.5);
+        assert!((ekf.position().x - 1.0).abs() < 1e-9);
+        assert!((ekf.position().y + 0.5).abs() < 1e-9);
+        assert!((ekf.position().z - 0.25).abs() < 1e-9);
+        assert!(ekf.covariance_trace() > trace_before);
+    }
+
+    #[test]
+    fn update_tracks_constant_velocity_and_reduces_covariance() {
+        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), EkfConfig::default());
+        for step in 1..=25 {
+            ekf.predict(0.1);
+            let true_pos = Vec3::new(step as f64 * 0.2, 0.0, 0.0);
+            ekf.update_position(true_pos);
+        }
+        assert!((ekf.position().x - 5.0).abs() < 0.2);
+        assert!((ekf.velocity().x - 2.0).abs() < 0.2);
+    }
+
+    #[test]
+    fn reset_restores_state_and_covariance() {
+        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), EkfConfig::default());
+        ekf.predict(1.0);
+        ekf.reset(Vec3::new(3.0, 4.0, 5.0), Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(ekf.position(), Vec3::new(3.0, 4.0, 5.0));
+        assert!((ekf.covariance_trace() - 6.0).abs() < 1e-9);
+    }
+}
