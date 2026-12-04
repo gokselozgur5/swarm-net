@@ -123,3 +123,50 @@ pub fn estimate_ego_velocity(
     let scale = altitude_m / (focal_length_px * dt_s);
     Ok((-mean_flow.dx * scale, -mean_flow.dy * scale))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_frames_produce_zero_flow() {
+        let frame = vec![0.5; 25];
+        let flow = estimate_flow_lucas_kanade(&frame, &frame, 5, 5, FlowConfig::default()).unwrap();
+        assert_eq!(flow.len(), 25);
+        let mean = average_flow(&flow);
+        assert!(mean.dx.abs() < 1e-6 && mean.dy.abs() < 1e-6);
+    }
+
+    #[test]
+    fn shifted_gradient_yields_expected_flow_sign() {
+        let (w, h) = (7, 7);
+        let mut prev = vec![0.0; w * h];
+        let mut curr = vec![0.0; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let fx = x as f32;
+                let fy = y as f32;
+                prev[y * w + x] = (fx * 0.5).sin() + (fy * 0.5).cos();
+                curr[y * w + x] = ((fx - 0.25) * 0.5).sin() + (fy * 0.5).cos();
+            }
+        }
+        let flow = estimate_flow_lucas_kanade(&prev, &curr, w, h, FlowConfig::default()).unwrap();
+        assert!(flow[3 * w + 3].dx > 0.1);
+        assert!(flow[3 * w + 3].dy.abs() < 0.1);
+    }
+
+    #[test]
+    fn ego_velocity_and_validation_work() {
+        let (vx, vy) = estimate_ego_velocity(FlowVector { dx: 2.0, dy: -1.0 }, 10.0, 500.0, 0.1).unwrap();
+        assert!((vx - (-0.4)).abs() < 1e-5);
+        assert!((vy - 0.2).abs() < 1e-5);
+        assert_eq!(
+            estimate_flow_lucas_kanade(&[0.0; 4], &[0.0; 4], 2, 2, FlowConfig::default()),
+            Err(OpticalFlowError::InvalidDimensions)
+        );
+        assert_eq!(
+            estimate_ego_velocity(FlowVector { dx: 0.0, dy: 0.0 }, 0.0, 500.0, 0.1),
+            Err(OpticalFlowError::NonPositiveParameter)
+        );
+    }
+}
