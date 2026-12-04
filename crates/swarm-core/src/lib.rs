@@ -30,6 +30,7 @@ pub mod rf_prop;
 pub mod ros2_bridge;
 pub mod sar_grid;
 pub mod sim;
+pub mod slam_2d;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
