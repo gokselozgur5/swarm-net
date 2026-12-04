@@ -68,3 +68,17 @@ def compute_derating_factor(
         return thresholds.min_derate_factor
     ratio = (temp_c - thresholds.derate_start_c) / span
     return 1.0 - ratio * (1.0 - thresholds.min_derate_factor)
+
+
+def classify_thermal_alert(
+    temp_c: float,
+    thresholds: ThermalThresholds = ThermalThresholds(),
+) -> ThermalAlert:
+    """Classify battery temperature into a thermal safety alert level."""
+    if temp_c >= thresholds.runaway_c:
+        return ThermalAlert.RUNAWAY
+    if temp_c >= thresholds.critical_c:
+        return ThermalAlert.CRITICAL
+    if temp_c >= thresholds.derate_start_c:
+        return ThermalAlert.DERATED
+    return ThermalAlert.NOMINAL
