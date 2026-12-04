@@ -271,7 +271,10 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_agents, parse_args, run_bench, run_swarm_step, CliCommand, DRONE_COUNT};
+    use super::{
+        build_agents, parse_args, run_bench, run_demo_mission, run_swarm_step, CliCommand,
+        DRONE_COUNT,
+    };
 
     #[test]
     fn parse_args_supports_demo_and_bench() {
@@ -296,5 +299,14 @@ mod tests {
         run_swarm_step(&mut agents, 0.1);
         assert!(agents[0].pos.x > initial_x);
         assert!(run_bench(5) > 0.0);
+    }
+
+    #[test]
+    fn demo_mission_runs_8_drones_with_failover_and_handoff() {
+        let report = run_demo_mission();
+        assert_eq!(report.active_drones, 6);
+        assert_eq!(report.jammed_drones, 2);
+        assert_eq!(report.locked_drones.len(), 2);
+        assert!(report.cot_xml.contains("<event"));
     }
 }
