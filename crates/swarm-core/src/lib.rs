@@ -4,6 +4,7 @@ pub mod auction;
 pub mod avoidance;
 pub mod cot;
 pub mod failover;
+pub mod ffi;
 pub mod formation;
 pub mod ghostmesh;
 pub mod jamming;
@@ -21,6 +22,10 @@ pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use cot::{CotEvent, CotPoint};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
+};
+pub use ffi::{
+    swarm_assign_tasks, swarm_orca_step, swarm_sim_free, swarm_sim_new, swarm_sim_step,
+    FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
 };
 pub use formation::{generate_formation, FormationKind};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
