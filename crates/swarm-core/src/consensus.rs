@@ -70,3 +70,33 @@ impl ConsensusRound {
         ConsensusState::Pending
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_proposal() -> Proposal {
+        Proposal { id: 1, topic: "swarm/route".into(), payload: vec![1, 2, 3] }
+    }
+
+    #[test]
+    fn quorum_accepts_and_rejects_duplicates() {
+        let mut round = ConsensusRound::new(sample_proposal(), 2, 3).unwrap();
+        assert_eq!(round.submit_vote(Vote { agent_id: 1, approve: true }), Ok(ConsensusState::Pending));
+        assert_eq!(round.submit_vote(Vote { agent_id: 1, approve: true }), Err(ConsensusError::DuplicateVote));
+        assert_eq!(round.submit_vote(Vote { agent_id: 2, approve: true }), Ok(ConsensusState::Accepted));
+    }
+
+    #[test]
+    fn impossible_quorum_transitions_to_rejected() {
+        let mut round = ConsensusRound::new(sample_proposal(), 2, 3).unwrap();
+        assert_eq!(round.submit_vote(Vote { agent_id: 1, approve: false }), Ok(ConsensusState::Pending));
+        assert_eq!(round.submit_vote(Vote { agent_id: 2, approve: false }), Ok(ConsensusState::Rejected));
+    }
+
+    #[test]
+    fn invalid_quorum_returns_error() {
+        assert_eq!(ConsensusRound::new(sample_proposal(), 0, 3).unwrap_err(), ConsensusError::ZeroQuorum);
+        assert_eq!(ConsensusRound::new(sample_proposal(), 4, 3).unwrap_err(), ConsensusError::ZeroQuorum);
+    }
+}
