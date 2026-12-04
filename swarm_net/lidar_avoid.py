@@ -52,3 +52,23 @@ def bin_sectors(scan: LaserScan, num_sectors: int = 36) -> list[SectorBin]:
         SectorBin(i, (i + 0.5) * sector_width, mins[i])
         for i in range(num_sectors)
     ]
+
+
+def compute_repulsive_field(
+    sectors: Sequence[SectorBin],
+    influence_radius: float = 3.0,
+    gain: float = 1.0,
+) -> Vec3:
+    """Compute net 2D repulsive force vector from binned LiDAR sectors."""
+    if influence_radius <= 0.0:
+        raise ValueError("influence_radius must be positive")
+    fx = 0.0
+    fy = 0.0
+    for s in sectors:
+        if not math.isfinite(s.min_range) or s.min_range >= influence_radius:
+            continue
+        d = max(s.min_range, 1e-6)
+        mag = gain * (1.0 / d - 1.0 / influence_radius) / (d * d)
+        fx -= mag * math.cos(s.center_angle)
+        fy -= mag * math.sin(s.center_angle)
+    return Vec3(fx, fy, 0.0)
