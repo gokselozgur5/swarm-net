@@ -20,7 +20,7 @@ impl JamZone {
 
     /// Return true when `pos` lies inside or on the zone boundary.
     pub fn contains(&self, pos: Vec3) -> bool {
-        self.center.sub(pos).norm_sq() <= self.radius * self.radius
+        self.center.sub(pos).norm() <= self.radius
     }
 }
 
