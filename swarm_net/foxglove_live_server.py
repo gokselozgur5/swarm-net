@@ -61,6 +61,17 @@ def _tf_payload() -> bytes:
     }).encode("utf-8")
 
 
+def _clamp_step(
+    cur: tuple[float, float, float], tgt: tuple[float, float, float], max_step: float
+) -> tuple[float, float, float]:
+    dx, dy, dz = tgt[0] - cur[0], tgt[1] - cur[1], tgt[2] - cur[2]
+    dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist <= max_step or dist == 0.0:
+        return tgt
+    scale = max_step / dist
+    return (cur[0] + dx * scale, cur[1] + dy * scale, cur[2] + dz * scale)
+
+
 def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> bytes:
     ts = _timestamp()
     jammed_ids = set(mission_state.get("jammed_ids", (2, 4))) if mission_state else {2, 4}
@@ -86,6 +97,10 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
     formation = str(mission_state.get("formation", "circle")) if mission_state else "circle"
     home_mode = bool(mission_state and mission_state.get("goal", "").lower().startswith("return"))
     home_progress = min(1.0, t / 8.0) if home_mode else 0.0
+    positions = mission_state.setdefault("_positions", {}) if mission_state is not None else None
+    last_t = mission_state.get("_last_t") if mission_state is not None else None
+    dt = max(0.0, t - last_t) if last_t is not None else 0.1
+    max_step = (float(mission_state.get("max_speed", 5.0)) if mission_state else 5.0) * dt
     entities = []
     for i in range(8):
         angle = t * 0.4 + i * (math.pi / 4.0)
@@ -95,6 +110,10 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
         z = (4.0 * (1.0 - home_progress) + 1.5 * home_progress) if home_mode else (2.0 if jammed else tz + 0.5 * math.sin(t + i))
         px = (tx - i * 1.4 + math.sin(t * 0.5) * 0.3) if formation == "line" else (tx + r * math.cos(angle))
         py = (ty - i * 1.0) if formation == "line" else (ty + r * math.sin(angle))
+        if positions is not None:
+            if i in positions:
+                px, py, z = _clamp_step(positions[i], (px, py, z), max_step)
+            positions[i] = (px, py, z)
         color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else ({"r": 1.0, "g": 0.85, "b": 0.1, "a": 1.0} if locked else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0})
         entities.append({
             "timestamp": ts, "frame_id": "map", "id": f"drone-{i + 1}",
@@ -103,6 +122,8 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
                                 "orientation": {"x": 0.0, "y": 0.0, "z": math.sin(angle / 2), "w": math.cos(angle / 2)}},
                        "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
         })
+    if mission_state is not None:
+        mission_state["_last_t"] = t
     return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
 
 

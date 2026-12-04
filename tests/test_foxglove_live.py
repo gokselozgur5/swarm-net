@@ -1,6 +1,7 @@
 """Unit tests for live Foxglove WebSocket server payloads and mission hook."""
 
 import json
+import math
 import unittest
 
 from swarm_net.foxglove_live_server import (
@@ -36,6 +37,20 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         state = build_mission_state("escort")
         self.assertEqual(state["goal"], "escort")
         self.assertIn(state["planner"], ("thor", "llm_planner"))
+
+    def test_scene_payload_clamps_velocity_on_target_change(self) -> None:
+        state: dict = {"target_x": 0.0, "target_y": 0.0, "target_z": 4.0, "formation": "circle"}
+        first = json.loads(_scene_payload(1.0, state).decode("utf-8"))
+        state["target_x"] = 100.0
+        state["target_y"] = 100.0
+        state["formation"] = "line"
+        dt = 0.2
+        second = json.loads(_scene_payload(1.0 + dt, state).decode("utf-8"))
+        for e0, e1 in zip(first["entities"], second["entities"]):
+            p0 = e0["cubes"][0]["pose"]["position"]
+            p1 = e1["cubes"][0]["pose"]["position"]
+            disp = math.sqrt((p1["x"] - p0["x"]) ** 2 + (p1["y"] - p0["y"]) ** 2 + (p1["z"] - p0["z"]) ** 2)
+            self.assertLessEqual(disp, 5.0 * dt + 1e-9)
 
 
 if __name__ == "__main__":
