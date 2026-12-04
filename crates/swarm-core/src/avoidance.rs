@@ -47,3 +47,32 @@ pub fn separation_vector(agent: Vec3, neighbors: &[Vec3], config: AvoidanceConfi
     }
     total
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_pairwise_repulsion_pushes_away() {
+        let cfg = AvoidanceConfig {
+            separation_radius: 10.0,
+            repulsion_gain: 1.0,
+            max_force: 20.0,
+        };
+        let agent = Vec3::new(0.0, 0.0, 0.0);
+        let neighbor = Vec3::new(4.0, 0.0, 0.0);
+        let rep = pairwise_repulsion(agent, neighbor, cfg);
+        assert!(rep.x < 0.0);
+        assert!((rep.x + 6.0).abs() < 1e-9);
+        assert!(rep.y.abs() < 1e-9 && rep.z.abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_pairwise_repulsion_zero_and_outside_radius() {
+        let cfg = AvoidanceConfig::default();
+        let a = Vec3::new(1.0, 2.0, 3.0);
+        assert_eq!(pairwise_repulsion(a, a, cfg), Vec3::zero());
+        let far = Vec3::new(100.0, 2.0, 3.0);
+        assert_eq!(pairwise_repulsion(a, far, cfg), Vec3::zero());
+    }
+}
