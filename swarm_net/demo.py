@@ -47,3 +47,23 @@ def apply_demo_events(
         sim.drones[recovered].alive = True
         events.append(f"FAILOVER: {recovered} recovered and rejoined mesh")
     return events
+
+
+def format_telemetry_summary(sim: SwarmSimulation, events: List[str]) -> str:
+    """Format a compact live telemetry summary for the current simulation step."""
+    total_drones = len(sim.drones)
+    alive_drones = sum(1 for d in sim.drones.values() if d.alive)
+    total_tasks = len(sim.tasks)
+    done_tasks = sum(1 for t in sim.tasks.values() if t.completed)
+    avg_bat = (
+        sum(d.battery for d in sim.drones.values()) / total_drones
+        if total_drones
+        else 0.0
+    )
+    lines = [
+        f"TIME: {sim.sim_time:5.1f}s | ALIVE: {alive_drones}/{total_drones} | "
+        f"TASKS: {done_tasks}/{total_tasks} | AVG_BAT: {avg_bat:5.1f}%",
+    ]
+    for event in events[-3:]:
+        lines.append(f"EVENT: {event}")
+    return "\n".join(lines)
