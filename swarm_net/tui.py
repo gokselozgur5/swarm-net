@@ -48,7 +48,7 @@ async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 87
 
 def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
-    logging.getLogger("foxglove_websocket").setLevel(logging.WARNING)
+    logging.disable(logging.INFO)
     state = build_mission_state("patrol")
     planner = LLMPlanner(endpoint=endpoint, model=model, timeout_s=60.0)
     threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
@@ -58,7 +58,9 @@ def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> Non
             cmd = input("swarm-tui> ").strip()
         except (EOFError, KeyboardInterrupt):
             break
-        if not cmd or cmd.lower() in {"quit", "exit", "q"}:
+        if not cmd:
+            continue
+        if cmd.lower() in {"quit", "exit", "q"}:
             break
         print("Plan:", apply_prompt_to_state(planner, cmd, state))
 
