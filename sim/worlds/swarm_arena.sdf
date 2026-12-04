@@ -30,5 +30,33 @@
         </visual>
       </link>
     </model>
+    <model name="pillar_ne">
+      <static>true</static><pose>6 6 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></visual>
+      </link>
+    </model>
+    <model name="pillar_nw">
+      <static>true</static><pose>-6 6 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></visual>
+      </link>
+    </model>
+    <model name="pillar_se">
+      <static>true</static><pose>6 -6 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></visual>
+      </link>
+    </model>
+    <model name="pillar_sw">
+      <static>true</static><pose>-6 -6 2.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.6</radius><length>5.0</length></cylinder></geometry></visual>
+      </link>
+    </model>
   </world>
 </sdf>
