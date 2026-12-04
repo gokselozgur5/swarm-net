@@ -83,3 +83,30 @@ pub fn classify_alert(temp_c: f64, cfg: &BatteryThermalConfig) -> ThermalAlert {
         ThermalAlert::Nominal
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_rc_step_heats_and_cools() {
+        let cfg = BatteryThermalConfig::default();
+        let heated = step_thermal(25.0, 25.0, 40.0, 1.0, &cfg);
+        assert!(heated > 25.0);
+        let cooled = step_thermal(50.0, 25.0, 0.0, 1.0, &cfg);
+        assert!(cooled < 50.0);
+        assert_eq!(step_thermal(30.0, 25.0, 10.0, 0.0, &cfg), 30.0);
+    }
+
+    #[test]
+    fn test_derating_and_alerts() {
+        let cfg = BatteryThermalConfig::default();
+        assert_eq!(derating_factor(40.0, &cfg), 1.0);
+        assert_eq!(derating_factor(65.0, &cfg), 0.0);
+        assert!((derating_factor(57.5, &cfg) - 0.5).abs() < 1e-6);
+
+        assert_eq!(classify_alert(49.9, &cfg), ThermalAlert::Nominal);
+        assert_eq!(classify_alert(50.0, &cfg), ThermalAlert::Warning);
+        assert_eq!(classify_alert(65.0, &cfg), ThermalAlert::Critical);
+    }
+}
