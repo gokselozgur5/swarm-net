@@ -79,3 +79,47 @@ pub fn estimate_tag_pose(
         reprojection_error_px,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_intrinsics() -> CameraIntrinsics {
+        CameraIntrinsics { fx: 600.0, fy: 600.0, cx: 320.0, cy: 240.0 }
+    }
+
+    #[test]
+    fn centered_tag_estimates_depth_and_zero_offset() {
+        let det = TagDetection {
+            id: 7,
+            family: TagFamily::Tag36h11,
+            hamming: 0,
+            corners: [[290.0, 210.0], [350.0, 210.0], [350.0, 270.0], [290.0, 270.0]],
+        };
+        let pose = estimate_tag_pose(&det, 0.2, sample_intrinsics(), 1).unwrap();
+        assert!((pose.translation[0]).abs() < 1e-6);
+        assert!((pose.translation[1]).abs() < 1e-6);
+        assert!((pose.translation[2] - 2.0).abs() < 1e-6);
+        assert!((pose.yaw_rad).abs() < 1e-6);
+        assert!((pose.reprojection_error_px).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rejects_high_hamming_and_degenerate_quad() {
+        let mut det = TagDetection {
+            id: 1,
+            family: TagFamily::Tag16h5,
+            hamming: 2,
+            corners: [[10.0, 10.0]; 4],
+        };
+        assert_eq!(
+            estimate_tag_pose(&det, 0.2, sample_intrinsics(), 1),
+            Err(AprilTagError::InvalidHammingDistance)
+        );
+        det.hamming = 0;
+        assert_eq!(
+            estimate_tag_pose(&det, 0.2, sample_intrinsics(), 1),
+            Err(AprilTagError::DegenerateQuad)
+        );
+    }
+}
