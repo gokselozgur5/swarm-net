@@ -52,3 +52,19 @@ def step_thermal_state(
         heat_capacity_j_per_k=state.heat_capacity_j_per_k,
         thermal_resistance_k_per_w=state.thermal_resistance_k_per_w,
     )
+
+
+def compute_derating_factor(
+    temp_c: float,
+    thresholds: ThermalThresholds = ThermalThresholds(),
+) -> float:
+    """Compute piecewise-linear power derating factor in [min_derate_factor, 1.0]."""
+    if temp_c <= thresholds.derate_start_c:
+        return 1.0
+    if temp_c >= thresholds.derate_end_c:
+        return thresholds.min_derate_factor
+    span = thresholds.derate_end_c - thresholds.derate_start_c
+    if span <= 0.0:
+        return thresholds.min_derate_factor
+    ratio = (temp_c - thresholds.derate_start_c) / span
+    return 1.0 - ratio * (1.0 - thresholds.min_derate_factor)
