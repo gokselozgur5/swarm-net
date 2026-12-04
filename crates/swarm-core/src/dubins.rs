@@ -121,3 +121,33 @@ pub fn plan_dubins_path(start: Pose2D, goal: Pose2D, radius: f64) -> Result<Dubi
         .map(|(word, lengths)| DubinsPath { start, word, lengths, radius })
         .ok_or(DubinsError::NoPathFound)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    #[test]
+    fn rejects_invalid_radius() {
+        let p = Pose2D { x: 0.0, y: 0.0, yaw: 0.0 };
+        assert_eq!(plan_dubins_path(p, p, 0.0), Err(DubinsError::InvalidRadius));
+        assert_eq!(plan_dubins_path(p, p, -5.0), Err(DubinsError::InvalidRadius));
+    }
+
+    #[test]
+    fn straight_collinear_path_has_exact_length() {
+        let start = Pose2D { x: 0.0, y: 0.0, yaw: 0.0 };
+        let goal = Pose2D { x: 10.0, y: 0.0, yaw: 0.0 };
+        let path = plan_dubins_path(start, goal, 2.0).unwrap();
+        assert!((path.total_length() - 10.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn u_turn_selects_valid_shortest_path() {
+        let start = Pose2D { x: 0.0, y: 0.0, yaw: FRAC_PI_2 };
+        let goal = Pose2D { x: 4.0, y: 0.0, yaw: -FRAC_PI_2 };
+        let path = plan_dubins_path(start, goal, 2.0).unwrap();
+        assert!(path.total_length() > 4.0);
+        assert!(path.lengths.iter().all(|&l| l >= 0.0));
+    }
+}

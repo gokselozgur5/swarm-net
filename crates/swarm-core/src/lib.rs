@@ -16,6 +16,7 @@ pub mod checkpoint;
 pub mod consensus;
 pub mod cot;
 pub mod dock;
+pub mod dubins;
 pub mod ekf;
 pub mod failover;
 pub mod fault_injector;
@@ -91,6 +92,7 @@ pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
 pub use dock::{DockError, DockSlot, DockState, DockStation};
+pub use dubins::{plan_dubins_path, DubinsError, DubinsPath, DubinsWord, Pose2D, SegmentType};
 pub use ekf::{Ekf6D, EkfConfig};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
