@@ -69,6 +69,24 @@ class TestThorLLME2E(unittest.TestCase):
         self.assertEqual(plan.waypoints[0].task_id, "alpha")
         self.assertEqual(plan.waypoints[1].priority, 4)
 
+    def test_thor_offline_fallback_on_errors(self) -> None:
+        prompt = "Deploy 8 drones in circle at 40m to (150, -90)"
+        for exc in (urlerror.URLError("thor unreachable"), TimeoutError("timed out")):
+            with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=exc):
+                plan = self.planner.plan(prompt)
+            self.assertEqual(plan.mission_name, "offline-mission")
+            self.assertEqual(plan.drone_count, 8)
+            self.assertEqual(plan.formation, "circle")
+            self.assertEqual((plan.waypoints[0].x, plan.waypoints[0].y, plan.waypoints[0].z), (150.0, -90.0, 40.0))
+
+        bad_resp = MagicMock()
+        bad_resp.read.return_value = b'{"choices": [{"message": {"content": "not-json"}}]}'
+        bad_resp.__enter__.return_value = bad_resp
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=bad_resp):
+            fallback = self.planner.plan(prompt)
+        self.assertEqual(fallback.mission_name, "offline-mission")
+        self.assertEqual(fallback.drone_count, 8)
+
 
 if __name__ == "__main__":
     unittest.main()
