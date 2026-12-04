@@ -48,3 +48,54 @@ pub fn nearest_site(point: Point2D, sites: &[Point2D]) -> Option<usize> {
         })
         .map(|(idx, _)| idx)
 }
+
+pub fn lloyd_step(sites: &[Point2D], bounds: BoundingBox, grid_res: usize) -> Vec<Point2D> {
+    if sites.is_empty() || grid_res == 0 {
+        return sites.to_vec();
+    }
+    let mut sum_x = vec![0.0_f64; sites.len()];
+    let mut sum_y = vec![0.0_f64; sites.len()];
+    let mut counts = vec![0_usize; sites.len()];
+    let dx = (bounds.max_x - bounds.min_x) / grid_res as f64;
+    let dy = (bounds.max_y - bounds.min_y) / grid_res as f64;
+
+    for ix in 0..grid_res {
+        let x = bounds.min_x + (ix as f64 + 0.5) * dx;
+        for iy in 0..grid_res {
+            let y = bounds.min_y + (iy as f64 + 0.5) * dy;
+            if let Some(idx) = nearest_site(Point2D::new(x, y), sites) {
+                sum_x[idx] += x;
+                sum_y[idx] += y;
+                counts[idx] += 1;
+            }
+        }
+    }
+
+    sites
+        .iter()
+        .enumerate()
+        .map(|(i, &orig)| {
+            if counts[i] == 0 {
+                bounds.clamp(orig)
+            } else {
+                bounds.clamp(Point2D::new(
+                    sum_x[i] / counts[i] as f64,
+                    sum_y[i] / counts[i] as f64,
+                ))
+            }
+        })
+        .collect()
+}
+
+pub fn lloyd_relax(
+    initial: &[Point2D],
+    bounds: BoundingBox,
+    grid_res: usize,
+    iterations: usize,
+) -> Vec<Point2D> {
+    let mut current = initial.to_vec();
+    for _ in 0..iterations {
+        current = lloyd_step(&current, bounds, grid_res);
+    }
+    current
+}
