@@ -72,16 +72,20 @@ def format_telemetry_summary(sim: SwarmSimulation, events: List[str]) -> str:
 
 
 def build_default_sim() -> SwarmSimulation:
-    """Create a default 3-drone, 3-task simulation for the TUI demo."""
+    """Create an 8-drone, 6-task area search simulation for the TUI demo."""
     drones = {
-        "uav-1": DroneState("uav-1", Vec3(10.0, 15.0, 10.0)),
-        "uav-2": DroneState("uav-2", Vec3(50.0, 20.0, 10.0)),
-        "uav-3": DroneState("uav-3", Vec3(80.0, 75.0, 10.0)),
+        f"uav-{i}": DroneState(
+            f"uav-{i}",
+            Vec3(12.0 * ((i - 1) % 4) + 10.0, 25.0 * ((i - 1) // 4) + 20.0, 10.0),
+        )
+        for i in range(1, 9)
     }
     tasks = {
-        "t-1": Task("t-1", Vec3(85.0, 20.0, 10.0)),
-        "t-2": Task("t-2", Vec3(20.0, 80.0, 10.0)),
-        "t-3": Task("t-3", Vec3(50.0, 50.0, 10.0)),
+        f"t-{i}": Task(
+            f"t-{i}",
+            Vec3(15.0 * i, 85.0 - 10.0 * (i % 2), 10.0),
+        )
+        for i in range(1, 7)
     }
     return SwarmSimulation(drones=drones, tasks=tasks, speed_mps=12.0)
 
