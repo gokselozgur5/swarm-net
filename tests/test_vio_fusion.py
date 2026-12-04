@@ -1,0 +1,49 @@
+import pytest
+
+from swarm_net.vio_fusion import ImuDelta, VioConfig, VioFusionFilter, VioSample
+
+
+def test_scale_converges_to_true_metric_factor() -> None:
+    filt = VioFusionFilter(VioConfig(scale_alpha=0.3, drift_alpha=0.0))
+    for _ in range(30):
+        vio = VioSample(delta_pos=(0.5, 0.0, 0.0), dt=0.1, confidence=1.0)
+        imu = ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(10.0, 0.0, 0.0), dt=0.1)
+        state = filt.update(vio, imu)
+    assert state.scale == pytest.approx(2.0, abs=0.05)
+
+
+def test_drift_bias_compensates_constant_visual_drift() -> None:
+    filt = VioFusionFilter(VioConfig(scale_alpha=0.0, drift_alpha=0.35))
+    for _ in range(35):
+        vio = VioSample(delta_pos=(1.05, 0.0, 0.0), dt=0.1, confidence=1.0)
+        imu = ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(10.0, 0.0, 0.0), dt=0.1)
+        state = filt.update(vio, imu)
+    assert state.drift_bias[0] == pytest.approx(0.5, abs=0.05)
+
+
+def test_invalid_dt_or_zero_confidence_is_ignored() -> None:
+    filt = VioFusionFilter()
+    s0 = filt.state()
+    s1 = filt.update(
+        VioSample(delta_pos=(1.0, 0.0, 0.0), dt=0.0, confidence=1.0),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=0.1),
+    )
+    s2 = filt.update(
+        VioSample(delta_pos=(1.0, 0.0, 0.0), dt=0.1, confidence=0.0),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=0.1),
+    )
+    assert s1 == s0
+    assert s2 == s0
+
+
+def test_reset_restores_initial_state() -> None:
+    filt = VioFusionFilter()
+    filt.update(
+        VioSample(delta_pos=(0.5, 0.0, 0.0), dt=0.1, confidence=1.0),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(10.0, 0.0, 0.0), dt=0.1),
+    )
+    filt.reset()
+    state = filt.state()
+    assert state.position == (0.0, 0.0, 0.0)
+    assert state.scale == 1.0
+    assert state.drift_bias == (0.0, 0.0, 0.0)
