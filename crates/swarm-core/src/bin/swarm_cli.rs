@@ -58,9 +58,32 @@ pub fn run_swarm_step(agents: &mut [AgentState], dt: f64) {
     }
 }
 
+/// Run a short 20-drone demonstration and print the final centroid.
+pub fn run_demo() {
+    let mut agents = build_agents(DRONE_COUNT);
+    for _ in 0..10 {
+        run_swarm_step(&mut agents, TIME_STEP);
+    }
+    let sum = agents
+        .iter()
+        .fold(Vec3::default(), |acc, a| acc.add(a.pos));
+    let centroid = sum.scale(1.0 / agents.len() as f64);
+    println!(
+        "demo complete: drones={} centroid=({:.2}, {:.2}, {:.2})",
+        agents.len(),
+        centroid.x,
+        centroid.y,
+        centroid.z
+    );
+}
+
 fn main() {
-    if let Err(err) = parse_args(env::args()) {
-        eprintln!("{err}");
-        std::process::exit(1);
+    match parse_args(env::args()) {
+        Ok(CliCommand::Demo) => run_demo(),
+        Ok(CliCommand::Bench { .. }) => {}
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(1);
+        }
     }
 }
