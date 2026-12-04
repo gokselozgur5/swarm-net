@@ -5,6 +5,7 @@ pub mod auction;
 pub mod audit;
 pub mod avoidance;
 pub mod battery;
+pub mod bench_sim;
 pub mod consensus;
 pub mod cot;
 pub mod ekf;
