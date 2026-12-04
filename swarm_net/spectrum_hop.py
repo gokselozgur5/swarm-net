@@ -42,3 +42,34 @@ class SpectrumHopper:
             ch: ChannelMetric() for ch in self.config.channels
         }
         self._slot: int = 0
+
+    def sense(self, channel: int, noise_dbm: float, loss_rate: float = 0.0) -> ChannelMetric:
+        """Update channel EMA metrics and evaluate jamming status."""
+        if channel not in self._metrics:
+            raise ValueError(f"unknown channel: {channel}")
+        if not 0.0 <= loss_rate <= 1.0:
+            raise ValueError("loss_rate must be in [0, 1]")
+        metric = self._metrics[channel]
+        alpha = self.config.ema_alpha
+        if metric.samples == 0:
+            metric.noise_dbm = noise_dbm
+            metric.loss_rate = loss_rate
+        else:
+            metric.noise_dbm = alpha * noise_dbm + (1.0 - alpha) * metric.noise_dbm
+            metric.loss_rate = alpha * loss_rate + (1.0 - alpha) * metric.loss_rate
+        metric.samples += 1
+        metric.jammed = (
+            metric.noise_dbm >= self.config.jam_rssi_threshold_dbm
+            or metric.loss_rate >= self.config.jam_loss_threshold
+        )
+        return metric
+
+    def is_jammed(self, channel: int) -> bool:
+        """Return whether a channel is currently marked jammed."""
+        if channel not in self._metrics:
+            raise ValueError(f"unknown channel: {channel}")
+        return self._metrics[channel].jammed
+
+    def healthy_channels(self) -> list[int]:
+        """Return ordered list of non-jammed channels."""
+        return [ch for ch in self.config.channels if not self._metrics[ch].jammed]
