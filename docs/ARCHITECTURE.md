@@ -16,3 +16,17 @@
 `sim.py` orchestrates `mesh.py` and `coordinator.py`, and all three depend on `models.py`.
 
 `models.py`, `mesh.py`, and `coordinator.py` have no dependency on `sim.py`.
+
+## Module Boundary Contracts
+
+### `swarm_net.models`
+
+- **Owns:** `Vec3` (immutable 3D coordinates and Euclidean distance), `Task` (target, priority, assignment, completion), and `DroneState` (position, battery, liveness, heartbeat, active task, neighbor IDs).
+- **Must Not:** Perform network I/O, task allocation, or simulation stepping.
+- **Boundary Contract:** `Vec3` is frozen and safe to share; `Task` and `DroneState` are mutable state containers mutated only by `mesh`, `coordinator`, and `sim`.
+
+### `swarm_net.mesh`
+
+- **Owns:** `MeshNetwork.jam`, `MeshNetwork.clear_jam`, and `MeshNetwork.discover_neighbors`.
+- **Must Not:** Mutate `Task` state, drone positions, or battery levels.
+- **Boundary Contract:** `discover_neighbors(drones)` clears and repopulates `drone.neighbors` for each alive, unjammed drone whose Euclidean distance to another alive, unjammed drone is `<= comm_range` and passes the `packet_loss` RNG check.
