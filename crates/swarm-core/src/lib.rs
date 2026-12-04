@@ -16,6 +16,7 @@ pub mod jamming;
 pub mod mesh_crypto;
 pub mod metrics;
 pub mod orca;
+pub mod orchestrator;
 pub mod path_astar;
 pub mod replay;
 pub mod sim;
@@ -50,6 +51,9 @@ pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter}
 pub use mesh_crypto::{compute_tag, verify_tag, AuthTag, CryptoError, ReplayWindow};
 pub use metrics::{LatencyStats, SwarmMetrics};
 pub use orca::{orca_step, AgentState};
+pub use orchestrator::{
+    DroneNode, MissionPhase, OrchestratorConfig, OrchestratorError, SwarmOrchestrator,
+};
 pub use path_astar::{plan_path, GridCell, GridMap};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
