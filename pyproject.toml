@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swarm-net"
+version = "0.1.0"
+description = "Autonomous drone swarm networking and simulation toolkit"
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.scripts]
+swarm-net = "swarm_net.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["swarm_net*"]
