@@ -4,7 +4,7 @@ use std::env;
 use std::time::Instant;
 
 use swarm_core::{
-    batch_handoff, generate_formation, orca_step, AgentState, CotEvent, Detection,
+    batch_handoff, generate_formation, orca_step, AgentState, CotEvent, CotPoint, Detection,
     DroneCandidate, FormationKind, JamZone, Vec3,
 };
 
@@ -137,27 +137,30 @@ pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize
 pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<String> {
     let detections = vec![
         Detection {
+            id: 1,
             label: "vehicle".to_string(),
             confidence: 0.94,
-            bbox: [120.0, 80.0, 210.0, 160.0],
+            position: target_pos,
         },
         Detection {
+            id: 2,
             label: "vehicle".to_string(),
             confidence: 0.89,
-            bbox: [125.0, 82.0, 215.0, 162.0],
+            position: target_pos,
         },
     ];
     let candidates: Vec<DroneCandidate> = drones
         .iter()
-        .filter(|d| !d.jammed && d.id != "drone-1")
-        .map(|d| DroneCandidate {
-            id: d.id.clone(),
-            pos: d.state.pos,
+        .enumerate()
+        .filter(|(_, d)| !d.jammed && d.id != "drone-1")
+        .map(|(idx, d)| DroneCandidate {
+            drone_id: (idx + 1) as u32,
+            position: d.state.pos,
             available: true,
         })
         .collect();
-    let tasks = batch_handoff(&detections, target_pos, &candidates, 0.7);
-    let locked: Vec<String> = tasks.into_iter().map(|t| t.drone_id).collect();
+    let tasks = batch_handoff(&detections, &candidates, 0.7);
+    let locked: Vec<String> = tasks.into_iter().map(|t| format!("drone-{}", t.drone_id)).collect();
     for drone in drones.iter_mut() {
         if locked.contains(&drone.id) {
             drone.task = "target-lock-vehicle".to_string();
@@ -166,22 +169,71 @@ pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<S
     locked
 }
 
-/// Run a short 20-drone demonstration and print the final centroid.
-pub fn run_demo() {
-    let mut agents = build_agents(DRONE_COUNT);
-    for _ in 0..10 {
-        run_swarm_step(&mut agents, TIME_STEP);
+/// Render a compact 24x8 ASCII radar frame showing active (A), jammed (X), and locked (L) drones.
+pub fn render_radar_frame(drones: &[DemoDrone], step: usize) -> String {
+    let mut grid = [['.'; 24]; 8];
+    for drone in drones {
+        let col = ((drone.state.pos.x + 20.0) / 4.0).clamp(0.0, 23.0) as usize;
+        let row = ((drone.state.pos.y + 10.0) / 4.0).clamp(0.0, 7.0) as usize;
+        grid[row][col] = if drone.jammed {
+            'X'
+        } else if drone.task.starts_with("target-lock") {
+            'L'
+        } else {
+            'A'
+        };
     }
-    let sum = agents
+    let body: String = grid
         .iter()
-        .fold(Vec3::default(), |acc, a| acc.add(a.pos));
-    let centroid = sum.scale(1.0 / agents.len() as f64);
+        .map(|r| r.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!("[radar step={step:02}]\n{body}")
+}
+
+/// Run the full 8-drone demo mission and return structured telemetry.
+pub fn run_demo_mission() -> DemoReport {
+    let mut drones = init_demo_drones();
+    let jam_zone = JamZone::new(Vec3::new(15.0, 5.0, 0.0), 12.0, 1.0);
+    let target_pos = Vec3::new(22.0, 4.0, 0.0);
+    let mut locked_drones = Vec::new();
+
+    for step in 0..=20 {
+        step_demo_drones(&mut drones, TIME_STEP);
+        if step == 9 || step == 10 || step == 20 {
+            if step == 10 {
+                let jammed = apply_jamming_failover(&mut drones, &jam_zone);
+                println!("step=10 event=jamming_failover jammed={jammed} realloc=active");
+            }
+            if step == 20 {
+                locked_drones = apply_vision_handoff(&mut drones, target_pos);
+                println!("step=20 event=vision_handoff target=vehicle locked={locked_drones:?}");
+            }
+            println!("{}", render_radar_frame(&drones, step));
+        }
+    }
+
+    let point = CotPoint { lat: 41.0082, lon: 28.9784, hae: 120.0 };
+    let cot_xml = CotEvent::drone(
+        "drone-1",
+        "SWARM-1",
+        point,
+        "2026-12-04T09:00:00Z",
+        "2026-12-04T09:05:00Z",
+    )
+    .to_xml();
+    let jammed_drones = drones.iter().filter(|d| d.jammed).count();
+    let active_drones = drones.len() - jammed_drones;
+    DemoReport { active_drones, jammed_drones, locked_drones, cot_xml }
+}
+
+/// Run the 8-drone demonstration and print CoT XML and final telemetry summary.
+pub fn run_demo() {
+    let report = run_demo_mission();
+    println!("cot_sample={}", report.cot_xml);
     println!(
-        "demo complete: drones={} centroid=({:.2}, {:.2}, {:.2})",
-        agents.len(),
-        centroid.x,
-        centroid.y,
-        centroid.z
+        "demo complete: active={} jammed={} locked={:?}",
+        report.active_drones, report.jammed_drones, report.locked_drones
     );
 }
 
