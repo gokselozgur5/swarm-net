@@ -44,3 +44,45 @@ impl TdmaConfig {
         self.slot_duration_ms * self.frame_slots as u64
     }
 }
+
+/// Deterministic TDMA slot scheduler mapping nodes to superframe slots.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TdmaScheduler {
+    config: TdmaConfig,
+    owners: Vec<Option<u32>>,
+}
+
+impl TdmaScheduler {
+    /// Creates a new scheduler with all slots initially unassigned.
+    pub fn new(config: TdmaConfig) -> Result<Self, TdmaError> {
+        config.validate()?;
+        Ok(Self {
+            owners: vec![None; config.frame_slots],
+            config,
+        })
+    }
+
+    /// Assigns a node ID to the given slot index.
+    pub fn assign_slot(&mut self, slot: usize, node_id: u32) -> Result<(), TdmaError> {
+        let entry = self.owners.get_mut(slot).ok_or(TdmaError::SlotOutOfBounds)?;
+        *entry = Some(node_id);
+        Ok(())
+    }
+
+    /// Returns the slot index active at `now_ms`.
+    pub fn slot_at(&self, now_ms: u64) -> usize {
+        ((now_ms / self.config.slot_duration_ms) as usize) % self.config.frame_slots
+    }
+
+    /// Returns true if `now_ms` falls within the active TX window (outside guard time).
+    pub fn in_tx_window(&self, now_ms: u64) -> bool {
+        let offset = now_ms % self.config.slot_duration_ms;
+        offset < (self.config.slot_duration_ms - self.config.guard_time_ms)
+    }
+
+    /// Returns true if `node_id` owns the current slot and is inside the TX window.
+    pub fn can_transmit(&self, now_ms: u64, node_id: u32) -> bool {
+        let slot = self.slot_at(now_ms);
+        self.owners[slot] == Some(node_id) && self.in_tx_window(now_ms)
+    }
+}
