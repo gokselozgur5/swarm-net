@@ -41,3 +41,46 @@ pub fn verify_tag(
         Err(CryptoError::InvalidTag)
     }
 }
+
+/// Sliding 64-nonce replay protection window.
+#[derive(Debug, Clone, Default)]
+pub struct ReplayWindow {
+    highest: u64,
+    bitmap: u64,
+    initialized: bool,
+}
+
+impl ReplayWindow {
+    /// Creates an empty replay window.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the highest accepted nonce, if any.
+    pub fn highest_nonce(&self) -> Option<u64> {
+        self.initialized.then_some(self.highest)
+    }
+
+    /// Validates `nonce` against the window and records it if accepted.
+    pub fn check_and_accept(&mut self, nonce: u64) -> Result<(), CryptoError> {
+        if !self.initialized {
+            self.initialized = true;
+            self.highest = nonce;
+            self.bitmap = 1;
+            return Ok(());
+        }
+        if nonce > self.highest {
+            let shift = nonce - self.highest;
+            self.bitmap = if shift >= 64 { 0 } else { self.bitmap << shift };
+            self.bitmap |= 1;
+            self.highest = nonce;
+            return Ok(());
+        }
+        let delta = self.highest - nonce;
+        if delta >= 64 || (self.bitmap & (1u64 << delta)) != 0 {
+            return Err(CryptoError::ReplayDetected);
+        }
+        self.bitmap |= 1u64 << delta;
+        Ok(())
+    }
+}
