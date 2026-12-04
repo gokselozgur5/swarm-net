@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Dict
+from typing import Dict, List, Set
 
 from swarm_net.models import DroneState
+from swarm_net.sim import SwarmSimulation
 
 
 def render_radar_grid(
@@ -25,3 +26,24 @@ def render_radar_grid(
     border = "+" + "-" * width + "+"
     rows = [border] + ["|" + "".join(row) + "|" for row in grid] + [border]
     return "\n".join(rows)
+
+
+def apply_demo_events(
+    sim: SwarmSimulation,
+    step_idx: int,
+    jammed_ids: Set[str],
+) -> List[str]:
+    """Simulate jamming and failover events at scheduled demo steps."""
+    events: List[str] = []
+    ordered = sorted(sim.drones.keys())
+    if step_idx == 3 and ordered:
+        target = ordered[0]
+        jammed_ids.add(target)
+        sim.drones[target].alive = False
+        events.append(f"JAMMING: {target} link lost; failover triggered")
+    elif step_idx == 6 and jammed_ids:
+        recovered = sorted(jammed_ids)[0]
+        jammed_ids.remove(recovered)
+        sim.drones[recovered].alive = True
+        events.append(f"FAILOVER: {recovered} recovered and rejoined mesh")
+    return events
