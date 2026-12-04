@@ -24,7 +24,7 @@ pub mod zenoh_bus;
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
-pub use consensus::{ConsensusError, ConsensusState, Proposal, Vote};
+pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
