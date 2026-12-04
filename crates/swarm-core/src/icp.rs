@@ -167,3 +167,36 @@ pub fn icp_align_2d(
 
     Ok(IcpResult { transform: total, mean_squared_error: prev_mse, iterations, converged })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icp_aligns_known_rigid_transform() {
+        let target = vec![
+            Point2D { x: 0.0, y: 0.0 },
+            Point2D { x: 1.0, y: 0.0 },
+            Point2D { x: 1.0, y: 1.0 },
+            Point2D { x: 0.0, y: 1.0 },
+        ];
+        let gt = Transform2D { theta_rad: 0.15, tx: 0.3, ty: -0.2 };
+        let inv = Transform2D {
+            theta_rad: -gt.theta_rad,
+            tx: -(gt.theta_rad.cos() * gt.tx + gt.theta_rad.sin() * gt.ty),
+            ty: -(-gt.theta_rad.sin() * gt.tx + gt.theta_rad.cos() * gt.ty),
+        };
+        let source: Vec<Point2D> = target.iter().map(|&p| transform_point(p, inv)).collect();
+        let res = icp_align_2d(&source, &target, IcpConfig::default()).unwrap();
+        assert!(res.converged);
+        assert!(res.mean_squared_error < 1e-8);
+        assert!((res.transform.theta_rad - gt.theta_rad).abs() < 1e-4);
+    }
+
+    #[test]
+    fn icp_rejects_empty_scan() {
+        let p = vec![Point2D { x: 0.0, y: 0.0 }];
+        assert_eq!(icp_align_2d(&[], &p, IcpConfig::default()), Err(IcpError::EmptyScan));
+        assert_eq!(icp_align_2d(&p, &[], IcpConfig::default()), Err(IcpError::EmptyScan));
+    }
+}
