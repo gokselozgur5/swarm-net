@@ -6,6 +6,10 @@ Decentralized autonomous drone swarm simulation and mesh coordination engine for
 
 Run the interactive swarm simulation demo using either the Rust core CLI or the Python package CLI.
 
+```bash
+cargo run --manifest-path crates/swarm-core/Cargo.toml --bin swarm_cli -- demo
+```
+
 ## Technology Stack
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
