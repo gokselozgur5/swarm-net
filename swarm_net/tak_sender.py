@@ -1,6 +1,6 @@
 """CoT transport senders for UDP, TCP, and TLS-secured TAK Server."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import socket
 import ssl
@@ -19,7 +19,7 @@ class TakSenderConfig:
     cert_file: Optional[str] = None
     key_file: Optional[str] = None
     p12_file: Optional[str] = None
-    passphrase: Optional[str] = None
+    passphrase: Optional[str] = field(default=None, repr=False)
     ca_file: Optional[str] = None
     timeout: float = 5.0
 
@@ -33,8 +33,9 @@ def _load_p12_into_context(
         subprocess.run(
             [
                 "openssl", "pkcs12", "-in", str(Path(p12_path)),
-                "-out", pem_tmp.name, "-nodes", "-passin", f"pass:{pw}",
+                "-out", pem_tmp.name, "-nodes", "-passin", "stdin",
             ],
+            input=f"{pw}\n".encode("utf-8"),
             check=True,
             capture_output=True,
         )
