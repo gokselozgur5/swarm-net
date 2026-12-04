@@ -1,0 +1,48 @@
+"""Unit tests for UGV-UAV cooperative rendezvous and carrier sync."""
+
+import pytest
+
+from swarm_net.coop_ugv import (
+    CarrierPose,
+    CarrierSyncController,
+    RendezvousState,
+    predict_rendezvous,
+)
+
+
+def test_predict_rendezvous_intercepts_moving_ugv() -> None:
+    uav = CarrierPose(0.0, 0.0, 10.0, 0.0, 0.0)
+    ugv = CarrierPose(30.0, 0.0, 0.0, 0.0, 4.0)
+    plan = predict_rendezvous(uav, ugv, uav_speed=5.0)
+    assert plan.reachable is True
+    assert plan.time_s == pytest.approx(10.0, abs=1e-6)
+    assert plan.x == pytest.approx(30.0, abs=1e-6)
+    assert plan.y == pytest.approx(40.0, abs=1e-6)
+
+
+def test_predict_rendezvous_unreachable_when_slower() -> None:
+    uav = CarrierPose(0.0, 0.0, 10.0, 0.0, 0.0)
+    ugv = CarrierPose(50.0, 0.0, 0.0, 10.0, 0.0)
+    plan = predict_rendezvous(uav, ugv, uav_speed=5.0)
+    assert plan.reachable is False
+
+
+def test_carrier_sync_lifecycle_approach_align_dock() -> None:
+    ctrl = CarrierSyncController(align_radius_m=2.0, dock_alt_m=0.3)
+    ugv = CarrierPose(20.0, 0.0, 0.5, 2.0, 0.0)
+    state, _ = ctrl.step(CarrierPose(0.0, 0.0, 5.0, 0.0, 0.0), ugv, 6.0, 80.0)
+    assert state == RendezvousState.APPROACH
+    state, cmd = ctrl.step(CarrierPose(19.0, 0.0, 2.0, 2.0, 0.0), ugv, 6.0, 80.0)
+    assert state == RendezvousState.ALIGN
+    assert cmd[2] < 0.0
+    state, cmd = ctrl.step(CarrierPose(20.0, 0.0, 0.6, 2.0, 0.0), ugv, 6.0, 80.0)
+    assert state == RendezvousState.DOCKED
+    assert cmd == (2.0, 0.0, 0.0)
+
+
+def test_carrier_sync_aborts_on_low_battery() -> None:
+    ctrl = CarrierSyncController(min_battery_pct=15.0)
+    ugv = CarrierPose(10.0, 0.0, 0.0, 1.0, 0.0)
+    state, cmd = ctrl.step(CarrierPose(0.0, 0.0, 5.0, 0.0, 0.0), ugv, 5.0, 10.0)
+    assert state == RendezvousState.ABORTED
+    assert cmd == (0.0, 0.0, 0.0)
