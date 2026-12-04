@@ -40,3 +40,23 @@ pub fn deterministic_roll(src_id: u64, dst_id: u64, seq: u64, seed: u64) -> f64 
 pub fn is_packet_dropped(zone: &JamZone, pos: Vec3, src_id: u64, dst_id: u64, seq: u64, seed: u64) -> bool {
     zone.contains(pos) && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
 }
+
+/// Multi-zone packet-loss filter with a fixed deterministic seed.
+#[derive(Debug, Clone, Default)]
+pub struct JammingFilter {
+    pub zones: Vec<JamZone>,
+    pub seed: u64,
+}
+
+impl JammingFilter {
+    pub fn new(zones: Vec<JamZone>, seed: u64) -> Self {
+        Self { zones, seed }
+    }
+
+    /// Return true if any active zone drops the packet at `pos`.
+    pub fn should_drop(&self, pos: Vec3, src_id: u64, dst_id: u64, seq: u64) -> bool {
+        self.zones
+            .iter()
+            .any(|zone| is_packet_dropped(zone, pos, src_id, dst_id, seq, self.seed))
+    }
+}
