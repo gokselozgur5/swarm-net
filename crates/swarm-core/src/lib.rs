@@ -5,6 +5,7 @@ pub mod airspace;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
+pub mod baro;
 pub mod battery;
 pub mod bench_sim;
 pub mod consensus;
@@ -54,6 +55,10 @@ pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBan
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
+pub use baro::{
+    calibrate_qnh, pressure_to_altitude, BaroAltimeter, BaroConfig, BaroError, BaroReading,
+    ISA_SEA_LEVEL_HPA,
+};
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
