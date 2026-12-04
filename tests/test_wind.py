@@ -1,0 +1,46 @@
+"""Tests for 3D gust wind field and drift compensation."""
+
+import math
+
+from swarm_net.models import Vec3
+from swarm_net.wind import DriftCompensator, WindConfig, WindField
+
+
+def test_steady_wind_without_gusts() -> None:
+    cfg = WindConfig(base_wind=Vec3(3.0, -2.0, 0.5))
+    field = WindField(cfg)
+    sampled = field.sample(Vec3(10.0, 20.0, 5.0), time_s=4.0)
+    assert sampled == Vec3(3.0, -2.0, 0.5)
+
+
+def test_gust_field_varies_with_time_and_space() -> None:
+    cfg = WindConfig(
+        base_wind=Vec3(1.0, 0.0, 0.0),
+        gust_amplitude=Vec3(2.0, 3.0, 1.0),
+        gust_frequency_hz=0.5,
+        spatial_scale_m=10.0,
+    )
+    field = WindField(cfg)
+    w0 = field.sample(Vec3(0.0, 0.0, 0.0), time_s=0.0)
+    w1 = field.sample(Vec3(0.0, 0.0, 0.0), time_s=0.5)
+    assert math.isclose(w0.x, 1.0, abs_tol=1e-6)
+    assert math.isclose(w0.y, 3.0, abs_tol=1e-6)
+    assert math.isclose(w1.x, 3.0, abs_tol=1e-6)
+    assert math.isclose(w1.y, 0.0, abs_tol=1e-6)
+
+
+def test_drift_compensator_cancels_steady_wind() -> None:
+    cfg = WindConfig(base_wind=Vec3(4.0, -1.0, 0.5), max_compensation_speed=20.0)
+    comp = DriftCompensator(WindField(cfg), gain=1.0)
+    cmd = comp.compensate_velocity(Vec3(5.0, 2.0, 0.0), Vec3(0.0, 0.0, 0.0), 1.0)
+    assert math.isclose(cmd.x, 1.0, abs_tol=1e-6)
+    assert math.isclose(cmd.y, 3.0, abs_tol=1e-6)
+    assert math.isclose(cmd.z, -0.5, abs_tol=1e-6)
+
+
+def test_drift_compensator_clamps_to_max_speed() -> None:
+    cfg = WindConfig(base_wind=Vec3(-20.0, 0.0, 0.0), max_compensation_speed=10.0)
+    comp = DriftCompensator(WindField(cfg), gain=1.0)
+    cmd = comp.compensate_velocity(Vec3(5.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
+    speed = math.sqrt(cmd.x ** 2 + cmd.y ** 2 + cmd.z ** 2)
+    assert math.isclose(speed, 10.0, abs_tol=1e-6)
