@@ -1,0 +1,147 @@
+//! Node health monitoring, heartbeat staleness detection, and liveness scoring.
+
+use std::collections::HashMap;
+
+/// Health classification for a swarm node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeStatus {
+    Healthy,
+    Degraded,
+    Critical,
+    Offline,
+}
+
+/// Configuration thresholds for health evaluation.
+#[derive(Debug, Clone, Copy)]
+pub struct HealthConfig {
+    pub stale_timeout_ms: u64,
+    pub offline_timeout_ms: u64,
+    pub min_healthy_score: f64,
+}
+
+impl Default for HealthConfig {
+    fn default() -> Self {
+        Self {
+            stale_timeout_ms: 2_000,
+            offline_timeout_ms: 5_000,
+            min_healthy_score: 0.7,
+        }
+    }
+}
+
+/// Latest health snapshot for a single node.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NodeHealth {
+    pub node_id: u32,
+    pub last_heartbeat_ms: u64,
+    pub cpu_load: f64,
+    pub battery_pct: f64,
+    pub packet_loss: f64,
+}
+
+impl NodeHealth {
+    /// Compute normalized liveness score in `[0.0, 1.0]`.
+    pub fn liveness_score(&self) -> f64 {
+        let cpu_ok = (1.0 - self.cpu_load.clamp(0.0, 1.0)) * 0.3;
+        let bat_ok = (self.battery_pct.clamp(0.0, 100.0) / 100.0) * 0.4;
+        let net_ok = (1.0 - self.packet_loss.clamp(0.0, 1.0)) * 0.3;
+        (cpu_ok + bat_ok + net_ok).clamp(0.0, 1.0)
+    }
+}
+
+/// Tracks node heartbeats and evaluates fleet health status.
+#[derive(Debug, Clone)]
+pub struct HealthMonitor {
+    config: HealthConfig,
+    nodes: HashMap<u32, NodeHealth>,
+}
+
+impl HealthMonitor {
+    /// Create a new monitor with the given configuration.
+    pub fn new(config: HealthConfig) -> Self {
+        Self {
+            config,
+            nodes: HashMap::new(),
+        }
+    }
+
+    /// Record or update a node health snapshot.
+    pub fn record(&mut self, snapshot: NodeHealth) {
+        self.nodes.insert(snapshot.node_id, snapshot);
+    }
+
+    /// Evaluate the current status of a node at `now_ms`.
+    pub fn status(&self, node_id: u32, now_ms: u64) -> NodeStatus {
+        let Some(node) = self.nodes.get(&node_id) else {
+            return NodeStatus::Offline;
+        };
+        let age = now_ms.saturating_sub(node.last_heartbeat_ms);
+        if age >= self.config.offline_timeout_ms {
+            return NodeStatus::Offline;
+        }
+        if age >= self.config.stale_timeout_ms {
+            return NodeStatus::Critical;
+        }
+        if node.liveness_score() >= self.config.min_healthy_score {
+            NodeStatus::Healthy
+        } else {
+            NodeStatus::Degraded
+        }
+    }
+
+    /// Return IDs of all nodes that are not `Healthy` at `now_ms`.
+    pub fn unhealthy_nodes(&self, now_ms: u64) -> Vec<u32> {
+        let mut ids: Vec<u32> = self
+            .nodes
+            .keys()
+            .copied()
+            .filter(|&id| self.status(id, now_ms) != NodeStatus::Healthy)
+            .collect();
+        ids.sort_unstable();
+        ids
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(node_id: u32, hb: u64, cpu: f64, bat: f64, loss: f64) -> NodeHealth {
+        NodeHealth {
+            node_id,
+            last_heartbeat_ms: hb,
+            cpu_load: cpu,
+            battery_pct: bat,
+            packet_loss: loss,
+        }
+    }
+
+    #[test]
+    fn liveness_score_bounds() {
+        let perfect = sample(1, 0, 0.0, 100.0, 0.0);
+        assert!((perfect.liveness_score() - 1.0).abs() < 1e-9);
+        let dead = sample(2, 0, 1.0, 0.0, 1.0);
+        assert!(dead.liveness_score().abs() < 1e-9);
+    }
+
+    #[test]
+    fn status_transitions_by_age_and_score() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record(sample(1, 1_000, 0.1, 90.0, 0.0));
+        mon.record(sample(2, 1_000, 0.9, 20.0, 0.5));
+        assert_eq!(mon.status(1, 1_500), NodeStatus::Healthy);
+        assert_eq!(mon.status(2, 1_500), NodeStatus::Degraded);
+        assert_eq!(mon.status(1, 3_500), NodeStatus::Critical);
+        assert_eq!(mon.status(1, 6_500), NodeStatus::Offline);
+        assert_eq!(mon.status(99, 1_500), NodeStatus::Offline);
+    }
+
+    #[test]
+    fn unhealthy_nodes_sorted() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record(sample(10, 1_000, 0.1, 90.0, 0.0));
+        mon.record(sample(5, 1_000, 0.9, 10.0, 0.8));
+        mon.record(sample(2, 0, 0.1, 90.0, 0.0));
+        assert_eq!(mon.unhealthy_nodes(2_500), vec![2, 5]);
+    }
+}
