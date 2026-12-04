@@ -60,3 +60,27 @@ def _hungarian_square(cost: list[list[float]]) -> list[int]:
         if p[j] > 0:
             ans[p[j] - 1] = j - 1
     return ans
+
+
+def solve_assignment(cost_matrix: Sequence[Sequence[float]]) -> AssignmentResult:
+    """Find minimum-cost task-to-drone assignment for any rectangular matrix."""
+    if not cost_matrix or not cost_matrix[0]:
+        return AssignmentResult(assignments=(), total_cost=0.0)
+    rows = len(cost_matrix)
+    cols = len(cost_matrix[0])
+    if any(len(row) != cols for row in cost_matrix):
+        raise ValueError("cost_matrix must be rectangular")
+    size = max(rows, cols)
+    padded = [[0.0] * size for _ in range(size)]
+    for r in range(rows):
+        for c in range(cols):
+            padded[r][c] = float(cost_matrix[r][c])
+    row_to_col = _hungarian_square(padded)
+    pairs = tuple(
+        (r, row_to_col[r])
+        for r in range(rows)
+        if row_to_col[r] < cols
+    )
+    total = sum(float(cost_matrix[r][c]) for r, c in pairs)
+    return AssignmentResult(assignments=pairs, total_cost=total)
+
