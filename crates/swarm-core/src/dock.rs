@@ -91,3 +91,29 @@ impl DockStation {
         Ok(drone_id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dock_charge_and_release_lifecycle() {
+        let mut station = DockStation::new(2, 5.0);
+        let slot = station.request_dock(42).unwrap();
+        assert_eq!(slot, 0);
+        station.start_charging(slot, 20.0).unwrap();
+        station.tick(10.0);
+        assert_eq!(station.slots[0].soc_pct, 70.0);
+        assert_eq!(station.release(slot).unwrap(), 42);
+        assert_eq!(station.slots[0].state, DockState::Idle);
+    }
+
+    #[test]
+    fn dock_returns_error_when_full_or_empty() {
+        let mut station = DockStation::new(1, 1.0);
+        assert_eq!(station.release(0), Err(DockError::SlotEmpty));
+        station.request_dock(1).unwrap();
+        assert_eq!(station.request_dock(2), Err(DockError::SlotOccupied));
+        assert_eq!(station.start_charging(9, 50.0), Err(DockError::SlotNotFound));
+    }
+}
