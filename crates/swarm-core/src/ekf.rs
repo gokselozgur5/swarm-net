@@ -48,3 +48,49 @@ impl Ekf6D {
         }
     }
 }
+
+impl Ekf6D {
+    /// Return estimated 3D position.
+    pub fn position(&self) -> Vec3 {
+        Vec3::new(self.state[0], self.state[1], self.state[2])
+    }
+
+    /// Return estimated 3D velocity.
+    pub fn velocity(&self) -> Vec3 {
+        Vec3::new(self.state[3], self.state[4], self.state[5])
+    }
+
+    /// Return trace of the state covariance matrix.
+    pub fn covariance_trace(&self) -> f64 {
+        (0..6).map(|i| self.cov[i][i]).sum()
+    }
+
+    /// Propagate state and covariance forward by `dt` seconds.
+    pub fn predict(&mut self, dt: f64) {
+        if dt <= 0.0 {
+            return;
+        }
+        for i in 0..3 {
+            self.state[i] += self.state[i + 3] * dt;
+        }
+        let mut next_cov = [[0.0; 6]; 6];
+        for i in 0..6 {
+            for j in 0..6 {
+                let mut sum = 0.0;
+                for k in 0..6 {
+                    let f_ik = if i == k { 1.0 } else if i + 3 == k { dt } else { 0.0 };
+                    for l in 0..6 {
+                        let f_jl = if j == l { 1.0 } else if j + 3 == l { dt } else { 0.0 };
+                        sum += f_ik * self.cov[k][l] * f_jl;
+                    }
+                }
+                next_cov[i][j] = sum;
+            }
+        }
+        for i in 0..3 {
+            next_cov[i][i] += self.config.process_noise_pos * dt;
+            next_cov[i + 3][i + 3] += self.config.process_noise_vel * dt;
+        }
+        self.cov = next_cov;
+    }
+}
