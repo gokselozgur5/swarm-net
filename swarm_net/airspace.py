@@ -70,3 +70,47 @@ def corridors_conflict(a: Corridor4D, b: Corridor4D) -> bool:
     if not a.overlaps_time(b):
         return False
     return _segment_distance(a.start, a.end, b.start, b.end) <= (a.radius + b.radius)
+
+
+class AirspaceManager:
+    """Manages 4D airspace corridor reservations and conflict-free slot booking."""
+
+    def __init__(self) -> None:
+        self._reservations: dict[str, AirspaceReservation] = {}
+        self._counter: int = 0
+
+    def has_conflict(self, corridor: Corridor4D) -> bool:
+        """Return True if the candidate corridor conflicts with any active reservation."""
+        return any(corridors_conflict(corridor, r.corridor) for r in self._reservations.values())
+
+    def reserve(self, vehicle_id: str, corridor: Corridor4D) -> AirspaceReservation | None:
+        """Reserve a 4D corridor if conflict-free, otherwise return None."""
+        if self.has_conflict(corridor):
+            return None
+        self._counter += 1
+        res_id = f"res-{self._counter:04d}"
+        res = AirspaceReservation(reservation_id=res_id, vehicle_id=vehicle_id, corridor=corridor)
+        self._reservations[res_id] = res
+        return res
+
+    def cancel(self, reservation_id: str) -> bool:
+        """Cancel an existing reservation by ID."""
+        return self._reservations.pop(reservation_id, None) is not None
+
+    def find_next_slot(
+        self, corridor: Corridor4D, step: float = 5.0, max_shift: float = 300.0
+    ) -> Corridor4D | None:
+        """Find the earliest conflict-free time-shifted corridor."""
+        shift = 0.0
+        while shift <= max_shift:
+            candidate = Corridor4D(
+                start=corridor.start,
+                end=corridor.end,
+                radius=corridor.radius,
+                t_start=corridor.t_start + shift,
+                t_end=corridor.t_end + shift,
+            )
+            if not self.has_conflict(candidate):
+                return candidate
+            shift += step
+        return None
