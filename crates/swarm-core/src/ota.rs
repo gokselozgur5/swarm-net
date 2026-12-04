@@ -100,3 +100,43 @@ impl OtaSession {
         Ok(())
     }
 }
+
+/// Manages staged OTA rollout and rollback across swarm nodes.
+#[derive(Debug, Default)]
+pub struct OtaManager {
+    stages: BTreeMap<u32, OtaStage>,
+}
+
+impl OtaManager {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn start_rollout(&mut self, node_ids: &[u32]) {
+        for &id in node_ids {
+            self.stages.insert(id, OtaStage::Downloading);
+        }
+    }
+
+    pub fn mark_verified(&mut self, node_id: u32) -> Result<(), OtaError> {
+        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        *stage = OtaStage::Verified;
+        Ok(())
+    }
+
+    pub fn apply_node(&mut self, node_id: u32) -> Result<(), OtaError> {
+        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        *stage = OtaStage::Applied;
+        Ok(())
+    }
+
+    pub fn rollback_node(&mut self, node_id: u32) -> Result<(), OtaError> {
+        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        *stage = OtaStage::RolledBack;
+        Ok(())
+    }
+
+    pub fn node_stage(&self, node_id: u32) -> Option<OtaStage> {
+        self.stages.get(&node_id).copied()
+    }
+}
