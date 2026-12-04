@@ -44,3 +44,53 @@ def quat_rotate(q: Quat, v: Vec3) -> Vec3:
         vy + qw * ty + (qz * tx - qx * tz),
         vz + qw * tz + (qx * ty - qy * tx),
     )
+
+
+@dataclass(frozen=True)
+class ImuSample:
+    """Single IMU measurement with accelerometer (m/s^2), gyro (rad/s), and dt (s)."""
+
+    accel: Vec3
+    gyro: Vec3
+    dt: float
+
+
+@dataclass
+class ImuPreintegrator:
+    """Pre-integrates IMU samples into delta-p, delta-v, and delta-q."""
+
+    accel_bias: Vec3 = (0.0, 0.0, 0.0)
+    gyro_bias: Vec3 = (0.0, 0.0, 0.0)
+    delta_p: Vec3 = (0.0, 0.0, 0.0)
+    delta_v: Vec3 = (0.0, 0.0, 0.0)
+    delta_q: Quat = (1.0, 0.0, 0.0, 0.0)
+    total_dt: float = 0.0
+
+    def reset(self) -> None:
+        """Reset accumulated pre-integration state."""
+        self.delta_p = (0.0, 0.0, 0.0)
+        self.delta_v = (0.0, 0.0, 0.0)
+        self.delta_q = (1.0, 0.0, 0.0, 0.0)
+        self.total_dt = 0.0
+
+    def integrate(self, sample: ImuSample) -> None:
+        """Integrate one IMU sample using midpoint/Euler step."""
+        dt = sample.dt
+        if dt <= 0.0:
+            raise ValueError("dt must be positive")
+        acc = tuple(a - b for a, b in zip(sample.accel, self.accel_bias))
+        gyr = tuple(g - b for g, b in zip(sample.gyro, self.gyro_bias))
+        dq_step = quat_from_rotvec((gyr[0] * dt, gyr[1] * dt, gyr[2] * dt))
+        acc_world = quat_rotate(self.delta_q, acc)  # type: ignore[arg-type]
+        self.delta_p = (
+            self.delta_p[0] + self.delta_v[0] * dt + 0.5 * acc_world[0] * dt * dt,
+            self.delta_p[1] + self.delta_v[1] * dt + 0.5 * acc_world[1] * dt * dt,
+            self.delta_p[2] + self.delta_v[2] * dt + 0.5 * acc_world[2] * dt * dt,
+        )
+        self.delta_v = (
+            self.delta_v[0] + acc_world[0] * dt,
+            self.delta_v[1] + acc_world[1] * dt,
+            self.delta_v[2] + acc_world[2] * dt,
+        )
+        self.delta_q = quat_mul(self.delta_q, dq_step)
+        self.total_dt += dt
