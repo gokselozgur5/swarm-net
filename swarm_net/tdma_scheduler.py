@@ -50,3 +50,57 @@ class TDMASchedule:
             return 0.0
         used = len(set(self.assignments.values()))
         return used / self.config.num_slots
+
+
+class TDMAScheduler:
+    """Two-hop collision-free TDMA slot allocator for mesh networks."""
+
+    def __init__(self, config: TDMAConfig | None = None) -> None:
+        self.config = config or TDMAConfig()
+
+    def allocate(self, adjacency: dict[str, set[str]]) -> TDMASchedule:
+        """Assign collision-free slots using two-hop greedy coloring."""
+        assignments: dict[str, int] = {}
+        nodes = sorted(adjacency.keys(), key=lambda n: (-len(adjacency[n]), n))
+        for node in nodes:
+            forbidden = self._two_hop_slots(node, adjacency, assignments)
+            slot = self._first_available_slot(forbidden)
+            assignments[node] = slot
+        return TDMASchedule(config=self.config, assignments=assignments)
+
+    def has_collision(self, schedule: TDMASchedule, adjacency: dict[str, set[str]]) -> bool:
+        """Verify whether any one-hop or two-hop neighbors share a slot."""
+        for node in adjacency:
+            slot = schedule.slot_for_node(node)
+            if slot is None:
+                continue
+            for other in self._two_hop_neighbors(node, adjacency):
+                if schedule.slot_for_node(other) == slot:
+                    return True
+        return False
+
+    def _two_hop_neighbors(self, node: str, adjacency: dict[str, set[str]]) -> set[str]:
+        one_hop = adjacency.get(node, set())
+        two_hop = set(one_hop)
+        for neighbor in one_hop:
+            two_hop.update(adjacency.get(neighbor, set()))
+        two_hop.discard(node)
+        return two_hop
+
+    def _two_hop_slots(
+        self,
+        node: str,
+        adjacency: dict[str, set[str]],
+        assignments: dict[str, int],
+    ) -> set[int]:
+        return {
+            assignments[n]
+            for n in self._two_hop_neighbors(node, adjacency)
+            if n in assignments
+        }
+
+    def _first_available_slot(self, forbidden: set[int]) -> int:
+        for slot in range(self.config.num_slots):
+            if slot not in forbidden:
+                return slot
+        raise RuntimeError("Insufficient TDMA slots for collision-free schedule")
