@@ -38,3 +38,49 @@ class FaultRule:
         if self.target_id is not None and target_id != self.target_id:
             return False
         return True
+
+
+class FaultInjector:
+    """Deterministic chaos injector for swarm network and vehicle faults."""
+
+    def __init__(self, seed: int = 42) -> None:
+        self._rng = random.Random(seed)
+        self._rules: Dict[str, FaultRule] = {}
+        self.counts: Dict[FaultType, int] = {ft: 0 for ft in FaultType}
+
+    def add_rule(self, rule: FaultRule) -> None:
+        """Register or replace a fault rule by its rule_id."""
+        self._rules[rule.rule_id] = rule
+
+    def remove_rule(self, rule_id: str) -> bool:
+        """Remove a rule by id, returning True if it existed."""
+        return self._rules.pop(rule_id, None) is not None
+
+    def _matching_rules(
+        self, fault_type: FaultType, now: float, target_id: Optional[str]
+    ) -> List[FaultRule]:
+        return [
+            r
+            for r in self._rules.values()
+            if r.fault_type == fault_type and r.is_active(now, target_id)
+        ]
+
+    def should_drop_packet(self, now: float, target_id: Optional[str] = None) -> bool:
+        """Return True if a packet should be dropped under active rules."""
+        for rule in self._matching_rules(FaultType.PACKET_DROP, now, target_id):
+            if self._rng.random() < max(0.0, min(1.0, rule.probability)):
+                self.counts[FaultType.PACKET_DROP] += 1
+                return True
+        return False
+
+    def apply_gps_spoof(
+        self, position: Vec3, now: float, target_id: Optional[str] = None
+    ) -> Vec3:
+        """Return position perturbed by any active GPS spoof rules."""
+        x, y, z = position.x, position.y, position.z
+        for rule in self._matching_rules(FaultType.GPS_SPOOF, now, target_id):
+            x += rule.spoof_offset.x
+            y += rule.spoof_offset.y
+            z += rule.spoof_offset.z
+            self.counts[FaultType.GPS_SPOOF] += 1
+        return Vec3(x, y, z)
