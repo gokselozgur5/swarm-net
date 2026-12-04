@@ -102,3 +102,33 @@ impl CheckpointStore {
     pub fn len(&self) -> usize { self.entries.len() }
     pub fn is_empty(&self) -> bool { self.entries.is_empty() }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_restore_and_rollback_work() {
+        let mut store = CheckpointStore::new(2).unwrap();
+        assert!(store.is_empty());
+        assert_eq!(store.save("cp-1", 100, b"alpha".to_vec()).unwrap(), 1);
+        assert_eq!(store.save("cp-2", 200, b"beta".to_vec()).unwrap(), 2);
+        assert_eq!(store.save("cp-3", 300, b"gamma".to_vec()).unwrap(), 3);
+        assert_eq!(store.len(), 2);
+        assert_eq!(store.restore("cp-1"), Err(CheckpointError::NotFound("cp-1".into())));
+        assert_eq!(store.restore("cp-2").unwrap(), b"beta");
+        assert_eq!(store.rollback_to("cp-2").unwrap(), 1);
+        assert_eq!(store.latest().unwrap().id, "cp-2");
+    }
+
+    #[test]
+    fn rejects_invalid_inputs_and_detects_corruption() {
+        assert_eq!(CheckpointStore::new(0).unwrap_err(), CheckpointError::InvalidCapacity);
+        let mut store = CheckpointStore::new(4).unwrap();
+        assert_eq!(store.save("", 1, vec![]), Err(CheckpointError::EmptyId));
+        store.save("cp-a", 10, b"ok".to_vec()).unwrap();
+        assert_eq!(store.save("cp-a", 20, vec![]), Err(CheckpointError::DuplicateId("cp-a".into())));
+        store.entries[0].payload[0] ^= 0xff;
+        assert!(matches!(store.restore("cp-a"), Err(CheckpointError::CorruptChecksum { .. })));
+    }
+}
