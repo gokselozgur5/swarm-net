@@ -61,6 +61,7 @@ pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
 pub mod terrain;
+pub mod terrain_nav;
 pub mod thermal;
 pub mod uwb;
 pub mod uxrce;

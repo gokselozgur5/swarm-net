@@ -96,3 +96,41 @@ pub fn compute_terrain_guidance(
     let climb_rate_mps = ((target_msl_m - current_msl_m) * cfg.gain).clamp(-cfg.max_climb_rate_mps, cfg.max_climb_rate_mps);
     Ok(TerrainGuidance { ground_elevation_m, agl_m, target_msl_m, climb_rate_mps, clearance_ok: agl_m >= cfg.min_agl_m })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_grid() -> DemGrid {
+        DemGrid::new(3, 3, 10.0, vec![0.0, 10.0, 20.0, 10.0, 20.0, 30.0, 20.0, 30.0, 40.0]).unwrap()
+    }
+
+    #[test]
+    fn bilinear_sampling_and_bounds() {
+        let grid = sample_grid();
+        assert!((grid.sample_elevation(5.0, 5.0).unwrap() - 10.0).abs() < 1e-6);
+        assert_eq!(grid.sample_elevation(-1.0, 0.0), Err(TerrainNavError::OutOfBounds));
+        assert_eq!(grid.sample_elevation(21.0, 0.0), Err(TerrainNavError::OutOfBounds));
+    }
+
+    #[test]
+    fn guidance_clamps_climb_and_flags_clearance() {
+        let grid = sample_grid();
+        let cfg = TerrainNavConfig { target_agl_m: 30.0, min_agl_m: 15.0, max_climb_rate_mps: 5.0, gain: 1.0 };
+        let low = compute_terrain_guidance(&grid, 10.0, 10.0, 25.0, &cfg).unwrap();
+        assert!(!low.clearance_ok);
+        assert!((low.climb_rate_mps - 5.0).abs() < 1e-6);
+        let ok = compute_terrain_guidance(&grid, 10.0, 10.0, 50.0, &cfg).unwrap();
+        assert!(ok.clearance_ok);
+        assert!((ok.climb_rate_mps - 0.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rejects_invalid_grid_and_config() {
+        assert_eq!(DemGrid::new(1, 2, 10.0, vec![0.0, 1.0]), Err(TerrainNavError::InvalidGridDimensions));
+        assert_eq!(DemGrid::new(2, 2, 0.0, vec![0.0; 4]), Err(TerrainNavError::NonPositiveResolution));
+        let grid = sample_grid();
+        let bad = TerrainNavConfig { target_agl_m: 10.0, min_agl_m: 20.0, max_climb_rate_mps: 5.0, gain: 1.0 };
+        assert_eq!(compute_terrain_guidance(&grid, 5.0, 5.0, 30.0, &bad), Err(TerrainNavError::InvalidConfig));
+    }
+}
