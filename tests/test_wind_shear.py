@@ -1,0 +1,42 @@
+"""Unit tests for 3D wind shear and gust alert estimation."""
+
+from swarm_net.wind_shear import (
+    ShearAlertLevel,
+    WindSample3D,
+    assess_wind_shear,
+    compute_horizontal_gust_delta,
+    compute_vertical_shear,
+)
+
+
+def test_empty_and_single_sample_return_none() -> None:
+    assert assess_wind_shear([]).alert_level is ShearAlertLevel.NONE
+    one = [WindSample3D(3.0, 4.0, 0.0, 100.0, 1.0)]
+    report = assess_wind_shear(one)
+    assert report.vertical_shear_s == 0.0
+    assert report.gust_delta_mps == 0.0
+    assert report.alert_level is ShearAlertLevel.NONE
+
+
+def test_vertical_shear_and_extreme_alert() -> None:
+    samples = [
+        WindSample3D(0.0, 0.0, 0.0, 100.0, 0.0),
+        WindSample3D(10.0, 0.0, 0.0, 150.0, 1.0),
+    ]
+    assert compute_vertical_shear(samples) == 0.2
+    assert assess_wind_shear(samples).alert_level is ShearAlertLevel.EXTREME
+
+
+def test_horizontal_gust_triggers_moderate_and_severe() -> None:
+    mod_samples = [
+        WindSample3D(2.0, 0.0, 0.0, 100.0, 0.0),
+        WindSample3D(8.5, 0.0, 0.0, 100.0, 1.0),
+    ]
+    assert compute_horizontal_gust_delta(mod_samples) == 6.5
+    assert assess_wind_shear(mod_samples).alert_level is ShearAlertLevel.MODERATE
+
+    sev_samples = [
+        WindSample3D(1.0, 0.0, 0.0, 100.0, 0.0),
+        WindSample3D(11.0, 0.0, 0.0, 100.0, 1.0),
+    ]
+    assert assess_wind_shear(sev_samples).alert_level is ShearAlertLevel.SEVERE
