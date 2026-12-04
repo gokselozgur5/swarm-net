@@ -53,3 +53,28 @@ def build_ssl_context(cfg: TakSenderConfig) -> ssl.SSLContext:
             password=cfg.passphrase,
         )
     return ctx
+
+
+def _encode_payload(cot_xml: str | bytes) -> bytes:
+    """Encode a CoT XML string or pass through raw bytes."""
+    return cot_xml.encode("utf-8") if isinstance(cot_xml, str) else cot_xml
+
+
+def send_cot_udp(
+    cot_xml: str | bytes, host: str, port: int, timeout: float = 5.0
+) -> int:
+    """Send a CoT XML payload over UDP and return bytes transmitted."""
+    data = _encode_payload(cot_xml)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(timeout)
+        return sock.sendto(data, (host, port))
+
+
+def send_cot_tcp(
+    cot_xml: str | bytes, host: str, port: int, timeout: float = 5.0
+) -> int:
+    """Send a CoT XML payload over plain TCP and return bytes transmitted."""
+    data = _encode_payload(cot_xml)
+    with socket.create_connection((host, port), timeout=timeout) as sock:
+        sock.sendall(data)
+    return len(data)
