@@ -130,3 +130,39 @@ pub fn decode_v2(buf: &[u8], crc_extra: u8) -> Result<(MavlinkHeader, &[u8]), Ma
     };
     Ok((header, &buf[10..10 + len]))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn heartbeat_roundtrip_v2() {
+        let hb = Heartbeat {
+            custom_mode: 42,
+            mav_type: 2,
+            autopilot: 12,
+            base_mode: 81,
+            system_status: 4,
+            mavlink_version: 3,
+        };
+        let raw = encode_v2(7, 1, 1, Heartbeat::MSG_ID, Heartbeat::CRC_EXTRA, &hb.to_bytes());
+        let (hdr, payload) = decode_v2(&raw, Heartbeat::CRC_EXTRA).unwrap();
+        assert_eq!(hdr.seq, 7);
+        assert_eq!(hdr.sysid, 1);
+        assert_eq!(hdr.msgid, Heartbeat::MSG_ID);
+        assert_eq!(Heartbeat::from_bytes(payload).unwrap(), hb);
+    }
+
+    #[test]
+    fn decode_rejects_bad_crc_and_short_buffer() {
+        let mut raw = encode_v2(0, 1, 1, Heartbeat::MSG_ID, Heartbeat::CRC_EXTRA, &[0u8; 9]);
+        let last = raw.len() - 1;
+        raw[last] ^= 0xFF;
+        assert!(matches!(
+            decode_v2(&raw, Heartbeat::CRC_EXTRA),
+            Err(MavlinkError::ChecksumMismatch { .. })
+        ));
+        assert_eq!(decode_v2(&[MAVLINK_V2_STX; 4], 0), Err(MavlinkError::BufferTooShort));
+        assert_eq!(decode_v2(&[0xFE; 12], 0), Err(MavlinkError::InvalidStartByte(0xFE)));
+    }
+}
