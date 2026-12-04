@@ -65,3 +65,35 @@ def serialize_tasks(
         for t in tasks
     ]
     return {"header": {"frame_id": frame_id}, "tasks": items}
+
+
+def serialize_jam_zones(
+    zones: Iterable[JamZone],
+    frame_id: str = "map",
+) -> dict[str, Any]:
+    """Serialize spherical RF jamming zones into a Foxglove JSON payload."""
+    items = [
+        {
+            "zone_id": z.zone_id,
+            "radius": z.radius,
+            "peak_loss": z.peak_loss,
+            "center": {"x": z.center.x, "y": z.center.y, "z": z.center.z},
+        }
+        for z in zones
+    ]
+    return {"header": {"frame_id": frame_id}, "jam_zones": items}
+
+
+def serialize_telemetry(snapshot: TelemetrySnapshot) -> dict[str, Any]:
+    """Serialize a TelemetrySnapshot into a flat JSON-ready dictionary."""
+    return {
+        "sim_time": snapshot.sim_time,
+        "total_drones": snapshot.total_drones,
+        "alive_drones": snapshot.alive_drones,
+        "dead_drones": snapshot.dead_drones,
+        "total_tasks": snapshot.total_tasks,
+        "completed_tasks": snapshot.completed_tasks,
+        "completion_rate": snapshot.completion_rate,
+        "avg_battery": snapshot.avg_battery,
+        "mesh_connectivity_ratio": snapshot.mesh_connectivity_ratio,
+    }
