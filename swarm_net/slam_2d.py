@@ -60,3 +60,40 @@ class OccupancyGrid2D:
             return 0.5
         lo = self.grid[gy][gx]
         return 1.0 - 1.0 / (1.0 + math.exp(lo))
+
+
+@dataclass
+class Slam2D:
+    """2D ray-cast log-odds SLAM mapper."""
+
+    grid: OccupancyGrid2D
+    max_range: float = 10.0
+
+    def update_scan(
+        self,
+        pose: tuple[float, float, float],
+        scan: list[tuple[float, float]],
+    ) -> None:
+        """Integrate a 2D LiDAR scan [(angle_rad, range_m), ...] at pose (x, y, theta)."""
+        px, py, theta = pose
+        gx0, gy0 = self.grid.world_to_grid(px, py)
+        for angle, rng in scan:
+            hit = 0.0 < rng < self.max_range
+            dist = rng if hit else self.max_range
+            wx = px + dist * math.cos(theta + angle)
+            wy = py + dist * math.sin(theta + angle)
+            gx1, gy1 = self.grid.world_to_grid(wx, wy)
+            ray = bresenham_ray(gx0, gy0, gx1, gy1)
+            for cx, cy in ray[:-1]:
+                self.grid.update_cell(cx, cy, self.grid.l_free)
+            if hit and ray:
+                hx, hy = ray[-1]
+                self.grid.update_cell(hx, hy, self.grid.l_occ)
+
+    def occupied_cells(self, threshold: float = 0.7) -> list[tuple[int, int]]:
+        return [
+            (x, y)
+            for y in range(self.grid.height)
+            for x in range(self.grid.width)
+            if self.grid.probability(x, y) >= threshold
+        ]
