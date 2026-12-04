@@ -43,3 +43,32 @@ class MissionPlan:
                 for w in self.waypoints
             ],
         }
+
+
+def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
+    """Validate raw dictionary against strict MissionPlan bounds."""
+    name = str(payload.get("mission_name", "")).strip()
+    if not name:
+        raise ValueError("mission_name must be non-empty")
+    count = int(payload.get("drone_count", 0))
+    if not 1 <= count <= MAX_DRONES:
+        raise ValueError(f"drone_count must be between 1 and {MAX_DRONES}")
+    formation = str(payload.get("formation", "")).strip().lower()
+    if formation not in VALID_FORMATIONS:
+        raise ValueError(f"formation must be one of {sorted(VALID_FORMATIONS)}")
+    raw_wps = payload.get("waypoints")
+    if not isinstance(raw_wps, list) or not raw_wps:
+        raise ValueError("waypoints must be a non-empty list")
+    waypoints: list[WaypointPlan] = []
+    for idx, wp in enumerate(raw_wps):
+        x, y, z = float(wp["x"]), float(wp["y"]), float(wp["z"])
+        if abs(x) > MAX_COORD_M or abs(y) > MAX_COORD_M:
+            raise ValueError(f"waypoint {idx} x/y exceeds {MAX_COORD_M}m")
+        if not 0.0 <= z <= MAX_ALTITUDE_M:
+            raise ValueError(f"waypoint {idx} z must be in [0, {MAX_ALTITUDE_M}]m")
+        prio = int(wp.get("priority", 1))
+        if not 1 <= prio <= 5:
+            raise ValueError(f"waypoint {idx} priority must be in [1, 5]")
+        tid = str(wp.get("task_id") or f"wp-{idx + 1}")
+        waypoints.append(WaypointPlan(task_id=tid, x=x, y=y, z=z, priority=prio))
+    return MissionPlan(mission_name=name, drone_count=count, formation=formation, waypoints=tuple(waypoints))
