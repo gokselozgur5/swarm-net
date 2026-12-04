@@ -97,3 +97,37 @@ def _offline_parse(prompt: str) -> MissionPlan:
         "formation": formation,
         "waypoints": waypoints,
     })
+
+
+class LLMPlanner:
+    """Mission planner supporting OpenAI-compatible/Ollama HTTP with offline fallback."""
+
+    def __init__(self, endpoint: Optional[str] = None, model: str = "qwen2.5:7b", api_key: Optional[str] = None, timeout_s: float = 5.0) -> None:
+        self.endpoint = endpoint.rstrip("/") if endpoint else None
+        self.model = model
+        self.api_key = api_key
+        self.timeout_s = timeout_s
+
+    def plan(self, prompt: str) -> MissionPlan:
+        """Convert natural language prompt into a validated MissionPlan."""
+        if not prompt or not prompt.strip():
+            raise ValueError("prompt must be non-empty")
+        if not self.endpoint:
+            return _offline_parse(prompt)
+        try:
+            raw = self._query_backend(prompt)
+            return validate_mission_plan(raw)
+        except (urlerror.URLError, TimeoutError, json.JSONDecodeError, KeyError, ValueError):
+            return _offline_parse(prompt)
+
+    def _query_backend(self, prompt: str) -> dict[str, Any]:
+        is_ollama = self.endpoint.endswith("/api/chat") or self.endpoint.endswith("/api/generate")
+        body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
+        headers = {"Content-Type": "application/json"}
+        if self.api_key and not is_ollama:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        req = urlrequest.Request(self.endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        with urlrequest.urlopen(req, timeout=self.timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["message"]["content"] if "message" in data else data["choices"][0]["message"]["content"]
+        return json.loads(content)
