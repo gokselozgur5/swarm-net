@@ -19,3 +19,43 @@ pub struct CotEvent {
     pub callsign: String,
     pub detail_note: Option<String>,
 }
+
+fn escape_xml(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+impl CotEvent {
+    /// Serializes this event into a CoT XML string.
+    pub fn to_xml(&self) -> String {
+        let note_xml = match &self.detail_note {
+            Some(note) => format!("<remarks>{}</remarks>", escape_xml(note)),
+            None => String::new(),
+        };
+        format!(
+            "<event version=\"2.0\" uid=\"{}\" type=\"{}\" how=\"m-g\" time=\"{}\" start=\"{}\" stale=\"{}\">\
+            <point lat=\"{:.6}\" lon=\"{:.6}\" hae=\"{:.2}\" ce=\"9999999\" le=\"9999999\"/>\
+            <detail><contact callsign=\"{}\"/>{}</detail></event>",
+            escape_xml(&self.uid),
+            escape_xml(&self.cot_type),
+            escape_xml(&self.time),
+            escape_xml(&self.time),
+            escape_xml(&self.stale),
+            self.point.lat,
+            self.point.lon,
+            self.point.hae,
+            escape_xml(&self.callsign),
+            note_xml,
+        )
+    }
+}
