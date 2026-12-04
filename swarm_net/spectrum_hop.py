@@ -73,3 +73,21 @@ class SpectrumHopper:
     def healthy_channels(self) -> list[int]:
         """Return ordered list of non-jammed channels."""
         return [ch for ch in self.config.channels if not self._metrics[ch].jammed]
+
+    def next_channel(self, slot: int | None = None) -> int:
+        """Select next hop channel using deterministic FHSS over healthy bands."""
+        hop_slot = self._slot if slot is None else slot
+        if slot is None:
+            self._slot += 1
+        candidates = self.healthy_channels()
+        if not candidates:
+            return min(self.config.channels, key=lambda ch: self._metrics[ch].noise_dbm)
+        digest = hashlib.sha256(f"{self.config.seed}:{hop_slot}".encode("utf-8")).digest()
+        idx = int.from_bytes(digest[:4], "big") % len(candidates)
+        return candidates[idx]
+
+    def reset_channel(self, channel: int) -> None:
+        """Clear jamming state and reset metrics for a channel."""
+        if channel not in self._metrics:
+            raise ValueError(f"unknown channel: {channel}")
+        self._metrics[channel] = ChannelMetric()
