@@ -39,3 +39,43 @@ def pressure_to_altitude(
         raise ValueError("Temperature must be above absolute zero")
     ratio = pressure_hpa / qnh_hpa
     return (temp_k / LAPSE_RATE_K_PER_M) * (1.0 - ratio**HYPSOMETRIC_EXPONENT)
+
+
+class Variometer:
+    """QNH and temperature-compensated barometric variometer."""
+
+    def __init__(self, config: BaroConfig | None = None) -> None:
+        self.config = config or BaroConfig()
+        self._last_alt_m: float | None = None
+        self._filtered_vs_mps: float = 0.0
+
+    def set_qnh(self, qnh_hpa: float) -> None:
+        """Update sea-level QNH reference pressure in hPa."""
+        if qnh_hpa <= 0.0:
+            raise ValueError("QNH must be positive")
+        self.config = BaroConfig(qnh_hpa=qnh_hpa, vario_alpha=self.config.vario_alpha)
+
+    def reset(self) -> None:
+        """Reset variometer filter state."""
+        self._last_alt_m = None
+        self._filtered_vs_mps = 0.0
+
+    def update(self, pressure_hpa: float, temp_c: float, dt_s: float) -> BaroReading:
+        """Compute altitude and filtered vertical speed from a new pressure sample."""
+        if dt_s <= 0.0:
+            raise ValueError("dt_s must be positive")
+        alt_m = pressure_to_altitude(pressure_hpa, self.config.qnh_hpa, temp_c)
+        if self._last_alt_m is None:
+            self._last_alt_m = alt_m
+            self._filtered_vs_mps = 0.0
+        else:
+            raw_vs = (alt_m - self._last_alt_m) / dt_s
+            alpha = self.config.vario_alpha
+            self._filtered_vs_mps = alpha * raw_vs + (1.0 - alpha) * self._filtered_vs_mps
+            self._last_alt_m = alt_m
+        return BaroReading(
+            altitude_m=alt_m,
+            vertical_speed_mps=self._filtered_vs_mps,
+            pressure_hpa=pressure_hpa,
+            temp_c=temp_c,
+        )
