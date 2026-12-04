@@ -1,0 +1,37 @@
+"""Unit tests for 3-axis camera gimbal target lock and stabilization."""
+
+import math
+from swarm_net.gimbal import GimbalConfig, GimbalController, clamp, wrap_angle
+
+
+def test_wrap_angle_and_clamp() -> None:
+    assert math.isclose(wrap_angle(3.0 * math.pi), -math.pi, abs_tol=1e-9)
+    assert math.isclose(wrap_angle(-3.0 * math.pi), -math.pi, abs_tol=1e-9)
+    assert clamp(5.0, -2.0, 2.0) == 2.0
+    assert clamp(-5.0, -2.0, 2.0) == -2.0
+
+
+def test_stabilize_horizon_compensates_body_attitude() -> None:
+    ctrl = GimbalController(GimbalConfig(kp_stabilize=10.0, kp_track=10.0))
+    for _ in range(30):
+        state = ctrl.step(dt=0.05, body_roll_rad=0.2, body_pitch_rad=-0.15)
+    assert math.isclose(state.roll_rad, -0.2, abs_tol=1e-2)
+    assert math.isclose(state.pitch_rad, 0.15, abs_tol=1e-2)
+
+
+def test_target_lock_tracks_3d_target() -> None:
+    ctrl = GimbalController()
+    yaw_cmd, pitch_cmd = ctrl.compute_target_angles((0.0, 0.0, 10.0), (10.0, 10.0, 0.0))
+    assert math.isclose(yaw_cmd, math.pi / 4.0, abs_tol=1e-6)
+    assert pitch_cmd < 0.0
+    for _ in range(60):
+        state = ctrl.step(0.05, 0.0, 0.0, desired_yaw_rad=yaw_cmd, desired_pitch_rad=pitch_cmd)
+    assert math.isclose(state.yaw_rad, yaw_cmd, abs_tol=1e-2)
+    assert math.isclose(state.pitch_rad, pitch_cmd, abs_tol=1e-2)
+
+
+def test_gimbal_respects_roll_limits() -> None:
+    ctrl = GimbalController(GimbalConfig(max_roll_rad=0.3, kp_stabilize=20.0))
+    for _ in range(30):
+        state = ctrl.step(dt=0.05, body_roll_rad=1.0, body_pitch_rad=0.0)
+    assert math.isclose(state.roll_rad, -0.3, abs_tol=1e-3)
