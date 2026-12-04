@@ -62,3 +62,25 @@ def compute_collision_margin(
         for j in range(i + 1, len(alive))
     )
     return (min_dist, min_dist - safe_radius_m)
+
+
+def compute_swarm_kpis(
+    drones: Sequence[DroneState],
+    targets: Mapping[str, Vec3],
+    link_samples: Sequence[bool],
+    safe_radius_m: float = 2.0,
+) -> SwarmKPIReport:
+    """Compute all swarm KPIs into a single immutable report."""
+    positions = {d.drone_id: d.position for d in drones if d.alive}
+    formation_err = compute_formation_error(positions, targets)
+    uptime = compute_link_uptime(link_samples)
+    mean_bat, min_bat = compute_energy_kpis(drones)
+    min_sep, margin = compute_collision_margin(drones, safe_radius_m)
+    return SwarmKPIReport(
+        formation_error_m=formation_err,
+        link_uptime_ratio=uptime,
+        mean_battery_pct=mean_bat,
+        min_battery_pct=min_bat,
+        min_separation_m=min_sep,
+        collision_margin_m=margin,
+    )
