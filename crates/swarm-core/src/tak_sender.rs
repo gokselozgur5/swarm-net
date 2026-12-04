@@ -97,3 +97,47 @@ impl TakSender {
         Ok(payload.len())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cot::CotPoint;
+    use std::io::Read;
+    use std::net::TcpListener;
+
+    #[test]
+    fn reject_empty_payload() {
+        let addr: SocketAddr = "127.0.0.1:8087".parse().unwrap();
+        let sender = TakSender::new(addr, TakTransport::Udp);
+        assert!(matches!(sender.send_xml("   "), Err(TakSenderError::EmptyPayload)));
+    }
+
+    #[test]
+    fn send_cot_over_udp_loopback() {
+        let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let sender = TakSender::new(rx.local_addr().unwrap(), TakTransport::Udp);
+        let pt = CotPoint { lat: 39.9, lon: 32.8, hae: 120.0 };
+        let ev = CotEvent::drone("uav-1", "UAV-1", pt, "2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z");
+        let n = sender.send_event(&ev).unwrap();
+        let mut buf = [0u8; 1024];
+        let (got, _) = rx.recv_from(&mut buf).unwrap();
+        assert_eq!(n, got);
+        assert!(std::str::from_utf8(&buf[..got]).unwrap().contains("uav-1"));
+    }
+
+    #[test]
+    fn send_cot_over_tcp_loopback() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handle = std::thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut out = String::new();
+            conn.read_to_string(&mut out).unwrap();
+            out
+        });
+        let sender = TakSender::new(addr, TakTransport::Tcp).with_timeout(Duration::from_secs(1));
+        let n = sender.send_xml("<event uid=\"tcp-1\"/>").unwrap();
+        assert_eq!(n, 20);
+        assert_eq!(handle.join().unwrap(), "<event uid=\"tcp-1\"/>");
+    }
+}
