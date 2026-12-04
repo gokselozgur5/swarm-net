@@ -62,3 +62,59 @@ def select_nearest_drone(
     if not candidates:
         return None
     return min(candidates, key=lambda d: d.position.distance_to(target))
+
+
+class VisionHandoffPipeline:
+    """Pipeline converting vision detections into drone tasks and CoT alerts."""
+
+    def __init__(self, config: Optional[HandoffConfig] = None) -> None:
+        self.config = config or HandoffConfig()
+
+    def process_detection(
+        self,
+        detection: VisionDetection,
+        drones: dict[str, DroneState],
+        now: Optional[datetime] = None,
+    ) -> HandoffResult:
+        """Filter a detection, task the nearest eligible drone, and emit CoT XML."""
+        if detection.confidence < self.config.min_confidence:
+            return HandoffResult(
+                detection_id=detection.detection_id,
+                accepted=False,
+                reason="below_confidence_threshold",
+            )
+        drone = select_nearest_drone(
+            detection.target, drones, min_battery=self.config.min_battery
+        )
+        if drone is None:
+            return HandoffResult(
+                detection_id=detection.detection_id,
+                accepted=False,
+                reason="no_eligible_drone",
+            )
+        task = Task(
+            task_id=f"vision-{detection.detection_id}",
+            target=detection.target,
+            priority=2,
+            assigned_to=drone.drone_id,
+        )
+        drone.active_task_id = task.task_id
+        ts = now or datetime.now(timezone.utc)
+        cot_xml = task_to_cot(task, self.config.cot_config, now=ts)
+        return HandoffResult(
+            detection_id=detection.detection_id,
+            accepted=True,
+            task=task,
+            assigned_drone_id=drone.drone_id,
+            cot_xml=cot_xml,
+            reason="assigned",
+        )
+
+    def process_batch(
+        self,
+        detections: list[VisionDetection],
+        drones: dict[str, DroneState],
+        now: Optional[datetime] = None,
+    ) -> list[HandoffResult]:
+        """Process multiple detections in order."""
+        return [self.process_detection(d, drones, now=now) for d in detections]
