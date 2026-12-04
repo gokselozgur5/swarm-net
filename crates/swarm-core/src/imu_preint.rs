@@ -49,3 +49,28 @@ impl ImuPreintegrator {
         *self = Self::new(bias);
     }
 }
+
+impl ImuPreintegrator {
+    /// Integrate a single IMU sample into the pre-integrated delta state.
+    pub fn integrate(&mut self, sample: ImuSample) -> Result<(), ImuPreintError> {
+        if !sample.dt.is_finite()
+            || sample.accel.iter().chain(sample.gyro.iter()).any(|v| !v.is_finite())
+        {
+            return Err(ImuPreintError::NonFiniteInput);
+        }
+        if sample.dt <= 0.0 {
+            return Err(ImuPreintError::NonPositiveDt);
+        }
+        let dt = sample.dt;
+        for i in 0..3 {
+            let a = sample.accel[i] - self.bias.accel[i];
+            let g = sample.gyro[i] - self.bias.gyro[i];
+            self.delta_pos[i] += self.delta_vel[i] * dt + 0.5 * a * dt * dt;
+            self.delta_vel[i] += a * dt;
+            self.delta_rot[i] += g * dt;
+        }
+        self.dt_total += dt;
+        self.sample_count += 1;
+        Ok(())
+    }
+}
