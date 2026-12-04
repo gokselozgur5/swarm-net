@@ -75,3 +75,21 @@ impl TelemetryRecorder {
         self.snapshot.total_failovers as f64 / self.snapshot.total_heartbeats as f64
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_tracks_heartbeats_and_degraded_nodes() {
+        let mut recorder = TelemetryRecorder::new(5);
+        recorder.record_heartbeat(1);
+        recorder.record_heartbeat(2);
+
+        let snap = recorder.snapshot();
+        assert_eq!(snap.active_nodes, 5);
+        assert_eq!(snap.degraded_nodes, 2);
+        assert_eq!(snap.total_heartbeats, 2);
+        assert_eq!(snap.total_failovers, 0);
+    }
+}
