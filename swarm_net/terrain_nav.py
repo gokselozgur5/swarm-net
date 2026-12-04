@@ -37,3 +37,70 @@ class TerrainMap:
             + h01 * (1.0 - fx) * fy
             + h11 * fx * fy
         )
+
+
+class TerrainNavFilter:
+    """Particle-based terrain height-matching navigation filter."""
+
+    def __init__(
+        self,
+        terrain: TerrainMap,
+        init_x: float,
+        init_y: float,
+        init_std: float = 5.0,
+        num_particles: int = 200,
+        seed: int = 42,
+    ) -> None:
+        self.terrain = terrain
+        self._rng = random.Random(seed)
+        w = 1.0 / num_particles
+        self.particles = [
+            [init_x + self._rng.gauss(0.0, init_std), init_y + self._rng.gauss(0.0, init_std), w]
+            for _ in range(num_particles)
+        ]
+
+    def predict(self, dx: float, dy: float, process_std: float = 0.5) -> None:
+        """Propagate particles with displacement and process noise."""
+        for p in self.particles:
+            p[0] += dx + self._rng.gauss(0.0, process_std)
+            p[1] += dy + self._rng.gauss(0.0, process_std)
+
+    def update(self, baro_alt: float, radar_agl: float, meas_std: float = 1.0) -> None:
+        """Update particle weights from barometric minus radar AGL height."""
+        z_obs = baro_alt - radar_agl
+        inv_2var = 1.0 / (2.0 * meas_std * meas_std)
+        total = 0.0
+        for p in self.particles:
+            err = z_obs - self.terrain.height_at(p[0], p[1])
+            p[2] *= math.exp(-err * err * inv_2var)
+            total += p[2]
+        if total <= 1e-12:
+            w = 1.0 / len(self.particles)
+            for p in self.particles:
+                p[2] = w
+            return
+        for p in self.particles:
+            p[2] /= total
+        ess = 1.0 / sum(p[2] * p[2] for p in self.particles)
+        if ess < 0.5 * len(self.particles):
+            self._resample()
+
+    def _resample(self) -> None:
+        n = len(self.particles)
+        step = 1.0 / n
+        r = self._rng.uniform(0.0, step)
+        cdf, i, out = self.particles[0][2], 0, []
+        for m in range(n):
+            u = r + m * step
+            while u > cdf and i < n - 1:
+                i += 1
+                cdf += self.particles[i][2]
+            out.append([self.particles[i][0], self.particles[i][1], step])
+        self.particles = out
+
+    def estimate(self) -> tuple[float, float, float]:
+        """Return weighted mean (x, y) and RMS position spread."""
+        mx = sum(p[0] * p[2] for p in self.particles)
+        my = sum(p[1] * p[2] for p in self.particles)
+        var = sum(((p[0] - mx) ** 2 + (p[1] - my) ** 2) * p[2] for p in self.particles)
+        return mx, my, math.sqrt(var)
