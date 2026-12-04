@@ -1,0 +1,46 @@
+"""Core domain models for drone swarm state and task allocation."""
+
+from dataclasses import dataclass, field
+import math
+from typing import Optional
+
+
+@dataclass(frozen=True)
+class Vec3:
+    """3D Cartesian coordinate in meters."""
+
+    x: float
+    y: float
+    z: float
+
+    def distance_to(self, other: "Vec3") -> float:
+        """Return Euclidean distance to another 3D point."""
+        return math.sqrt(
+            (self.x - other.x) ** 2
+            + (self.y - other.y) ** 2
+            + (self.z - other.z) ** 2
+        )
+
+
+@dataclass
+class Task:
+    """Mission waypoint or inspection task."""
+
+    task_id: str
+    target: Vec3
+    priority: int = 1
+    assigned_to: Optional[str] = None
+    completed: bool = False
+
+
+@dataclass
+class DroneState:
+    """Telemetry and mission state of a single UAV."""
+
+    drone_id: str
+    position: Vec3
+    battery: float = 100.0
+    alive: bool = True
+    last_heartbeat: float = 0.0
+    active_task_id: Optional[str] = None
+    neighbors: set[str] = field(default_factory=set)
