@@ -2,6 +2,7 @@
 
 pub mod auction;
 pub mod avoidance;
+pub mod battery;
 pub mod cot;
 pub mod failover;
 pub mod ffi;
@@ -20,6 +21,7 @@ pub mod zenoh_bus;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
+pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use cot::{CotEvent, CotPoint};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
