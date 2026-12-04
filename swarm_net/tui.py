@@ -32,6 +32,9 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
     state["target_x"] = wp.x
     state["target_y"] = wp.y
     state["target_z"] = wp.z
+    if state.get("sim") is not None:
+        from swarm_net.models import Task, Vec3
+        state["sim"].tasks["active"] = Task(task_id="active", target=Vec3(wp.x, wp.y, wp.z))
     return {"mission": plan.mission_name, "formation": formation, "target": (wp.x, wp.y, wp.z)}
 
 
