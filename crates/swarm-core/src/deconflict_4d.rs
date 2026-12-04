@@ -42,3 +42,77 @@ pub enum DeconflictError {
     UnsortedTimestamps(String),
     UnresolvableConflict(String, String),
 }
+
+impl Trajectory4D {
+    /// Validates that the trajectory is non-empty and strictly time-ordered.
+    pub fn validate(&self) -> Result<(), DeconflictError> {
+        if self.waypoints.is_empty() {
+            return Err(DeconflictError::EmptyTrajectory(self.id.clone()));
+        }
+        for w in self.waypoints.windows(2) {
+            if w[1].time_s < w[0].time_s {
+                return Err(DeconflictError::UnsortedTimestamps(self.id.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    /// Linearly interpolates position at `time_s`, returning `None` outside `[t_start, t_end]`.
+    pub fn position_at(&self, time_s: f64) -> Option<Vec3> {
+        let first = self.waypoints.first()?;
+        let last = self.waypoints.last()?;
+        if time_s < first.time_s || time_s > last.time_s {
+            return None;
+        }
+        for w in self.waypoints.windows(2) {
+            if time_s <= w[1].time_s {
+                let dt = w[1].time_s - w[0].time_s;
+                let alpha = if dt <= 0.0 { 0.0 } else { (time_s - w[0].time_s) / dt };
+                return Some(w[0].pos + (w[1].pos - w[0].pos) * alpha);
+            }
+        }
+        Some(last.pos)
+    }
+}
+
+/// Detects all pairwise 4D conflicts across trajectories.
+pub fn detect_conflicts(
+    trajectories: &[Trajectory4D],
+    cfg: DeconflictConfig,
+) -> Result<Vec<Conflict4D>, DeconflictError> {
+    if cfg.min_separation_m <= 0.0 || cfg.sample_dt_s <= 0.0 {
+        return Err(DeconflictError::InvalidConfig("separation and sample_dt must be positive"));
+    }
+    for t in trajectories {
+        t.validate()?;
+    }
+    let mut conflicts = Vec::new();
+    for i in 0..trajectories.len() {
+        for j in (i + 1)..trajectories.len() {
+            if let Some(c) = pair_conflict(&trajectories[i], &trajectories[j], cfg) {
+                conflicts.push(c);
+            }
+        }
+    }
+    Ok(conflicts)
+}
+
+fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> Option<Conflict4D> {
+    let t_start = a.waypoints.first()?.time_s.max(b.waypoints.first()?.time_s);
+    let t_end = a.waypoints.last()?.time_s.min(b.waypoints.last()?.time_s);
+    if t_start > t_end {
+        return None;
+    }
+    let mut best: Option<Conflict4D> = None;
+    let mut t = t_start;
+    while t <= t_end + 1e-9 {
+        if let (Some(pa), Some(pb)) = (a.position_at(t), b.position_at(t)) {
+            let d = (pa - pb).norm();
+            if d < cfg.min_separation_m && best.as_ref().is_none_or(|c| d < c.distance_m) {
+                best = Some(Conflict4D { traj_a: a.id.clone(), traj_b: b.id.clone(), time_s: t, distance_m: d });
+            }
+        }
+        t += cfg.sample_dt_s;
+    }
+    best
+}
