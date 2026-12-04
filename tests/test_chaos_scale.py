@@ -89,6 +89,26 @@ class TestChaosScale(unittest.TestCase):
         self.assertFalse(analyzer.evaluate("uav-1").trigger_handoff)
         self.assertTrue(analyzer.evaluate("uav-2").trigger_handoff)
 
+    def test_llm_planner_predictive_failover_e2e(self) -> None:
+        plan = LLMPlanner().plan("Deploy 6 drones in circle at 30m to (10, 20) and (40, 20)")
+        drones = {
+            f"uav-{i}": DroneState(f"uav-{i}", Vec3(float(i * 10), 0.0, 30.0))
+            for i in range(plan.drone_count)
+        }
+        tasks = {
+            f"wp-{i}": Task(f"wp-{i}", Vec3(wp.x, wp.y, wp.z), priority=2)
+            for i, wp in enumerate(plan.waypoints)
+        }
+        analyzer = PredictiveFailoverAnalyzer()
+        analyzer.record("uav-0", TelemetrySample(0.0, 50.0, -92.0, 0.50))
+        sim = SwarmSimulation(drones, tasks, speed_mps=20.0)
+        sim.step(dt=1.0)
+        if analyzer.evaluate("uav-0").trigger_handoff:
+            drones["uav-0"].alive = False
+        for _ in range(15):
+            sim.step(dt=1.0)
+        self.assertTrue(all(t.completed for t in tasks.values()))
+
 
 if __name__ == "__main__":
     unittest.main()
