@@ -45,3 +45,37 @@ pub struct SimStepMetrics {
     pub assignments: usize,
     pub dropped_packets: usize,
 }
+
+/// Stateful multi-step swarm simulator.
+#[derive(Debug, Clone)]
+pub struct SwarmSimulator {
+    pub config: SimConfig,
+    pub agents: Vec<SimAgent>,
+    pub tasks: Vec<SimTask>,
+    pub jamming: JammingFilter,
+    pub step_count: usize,
+}
+
+impl SwarmSimulator {
+    /// Create a new simulator with initial agents, tasks, jamming filter, and config.
+    pub fn new(
+        agents: Vec<SimAgent>,
+        tasks: Vec<SimTask>,
+        jamming: JammingFilter,
+        config: SimConfig,
+    ) -> Self {
+        Self { config, agents, tasks, jamming, step_count: 0 }
+    }
+
+    /// Build inverse-distance bids and solve 1-to-1 task assignments.
+    pub fn assign_current_tasks(&self) -> Vec<TaskAssignment> {
+        let mut bids = Vec::with_capacity(self.agents.len() * self.tasks.len());
+        for a in &self.agents {
+            for t in &self.tasks {
+                let dist = t.pos.sub(a.state.pos).norm();
+                bids.push(Bid { agent_id: a.id, task_id: t.id, score: 1.0 / (1.0 + dist) });
+            }
+        }
+        assign_tasks(&bids)
+    }
+}
