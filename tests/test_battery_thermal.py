@@ -1,0 +1,39 @@
+"""Unit tests for battery thermal runaway and derating model."""
+
+import pytest
+
+from swarm_net.battery_thermal import (
+    ThermalAlert,
+    ThermalState,
+    ThermalThresholds,
+    classify_thermal_alert,
+    compute_derating_factor,
+    step_thermal_state,
+)
+
+
+def test_step_thermal_state_heats_and_cools() -> None:
+    heated = step_thermal_state(ThermalState(temp_c=25.0), power_loss_w=90.0, dt_s=10.0)
+    assert heated.temp_c == pytest.approx(26.0)
+    cooled = step_thermal_state(ThermalState(temp_c=40.0), power_loss_w=0.0, dt_s=9.0)
+    assert cooled.temp_c < 40.0
+
+
+def test_step_thermal_state_rejects_non_positive_dt() -> None:
+    with pytest.raises(ValueError):
+        step_thermal_state(ThermalState(temp_c=25.0), power_loss_w=10.0, dt_s=0.0)
+
+
+def test_compute_derating_factor_piecewise_linear() -> None:
+    th = ThermalThresholds()
+    assert compute_derating_factor(30.0, th) == pytest.approx(1.0)
+    assert compute_derating_factor(52.5, th) == pytest.approx(0.6)
+    assert compute_derating_factor(70.0, th) == pytest.approx(0.2)
+
+
+def test_classify_thermal_alert_regimes() -> None:
+    th = ThermalThresholds()
+    assert classify_thermal_alert(35.0, th) == ThermalAlert.NOMINAL
+    assert classify_thermal_alert(50.0, th) == ThermalAlert.DERATED
+    assert classify_thermal_alert(68.0, th) == ThermalAlert.CRITICAL
+    assert classify_thermal_alert(85.0, th) == ThermalAlert.RUNAWAY
