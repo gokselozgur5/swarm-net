@@ -2,6 +2,7 @@
 
 pub mod acoustic;
 pub mod adsb;
+pub mod aero_drag;
 pub mod airspace;
 pub mod apriltag;
 pub mod auction;
@@ -64,6 +65,9 @@ pub mod zenoh_bus;
 
 pub use adsb::{
     decode_df17_frame, AdsbError, AdsbFrame, AdsbPayload, AdsbTracker, AircraftState, IcaoAddress,
+};
+pub use aero_drag::{
+    drag_force_n, dynamic_pressure_pa, terminal_velocity_mps, AeroDragConfig, AeroDragError,
 };
 pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
 pub use apriltag::{
