@@ -12,7 +12,7 @@ pub mod uxrce;
 pub mod vec3;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
-pub use avoidance::{pairwise_repulsion, AvoidanceConfig};
+pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use cot::{CotEvent, CotPoint};
 pub use formation::{generate_formation, FormationKind};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
