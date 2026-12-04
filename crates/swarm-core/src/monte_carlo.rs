@@ -56,3 +56,41 @@ impl XorShift64 {
         (self.next_u64() >> 11) as f64 / ((1u64 << 53) as f64)
     }
 }
+
+pub fn run_monte_carlo<F>(
+    config: &MonteCarloConfig,
+    mut trial_fn: F,
+) -> Result<MonteCarloSummary, MonteCarloError>
+where
+    F: FnMut(&mut XorShift64) -> f64,
+{
+    if config.num_trials == 0 {
+        return Err(MonteCarloError::ZeroTrials);
+    }
+    let mut rng = XorShift64::new(config.seed)?;
+    let mut values = Vec::with_capacity(config.num_trials);
+    let mut failures = 0usize;
+    for _ in 0..config.num_trials {
+        let v = trial_fn(&mut rng);
+        if v >= config.failure_threshold {
+            failures += 1;
+        }
+        values.push(v);
+    }
+    values.sort_by(|a, b| a.total_cmp(b));
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let var = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n;
+    let p50 = values[values.len() / 2];
+    let p95 = values[((values.len() - 1) * 95) / 100];
+    Ok(MonteCarloSummary {
+        trials: config.num_trials,
+        mean,
+        std_dev: var.sqrt(),
+        min: values[0],
+        max: values[values.len() - 1],
+        p50,
+        p95,
+        failure_prob: failures as f64 / n,
+    })
+}
