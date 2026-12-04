@@ -140,3 +140,37 @@ pub fn evaluate_wind_shear(samples: &[WindSample], config: &ShearConfig) -> Wind
     }
     classify_alert(max_shear, gust.gust_spread_mps, config)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(x: f64, y: f64, z: f64, wx: f64, wy: f64, wz: f64) -> WindSample {
+        WindSample {
+            position_m: Vec3::new(x, y, z),
+            wind_mps: Vec3::new(wx, wy, wz),
+            timestamp_s: 0.0,
+        }
+    }
+
+    #[test]
+    fn vertical_and_horizontal_shear_gradients() {
+        let a = sample(0.0, 0.0, 10.0, 2.0, 0.0, 0.0);
+        let b = sample(0.0, 0.0, 30.0, 6.0, 0.0, 0.0);
+        assert!((compute_vertical_shear(&a, &b, 1.0) - 0.2).abs() < 1e-6);
+        assert_eq!(compute_horizontal_shear(&a, &b, 1.0), 0.0);
+    }
+
+    #[test]
+    fn gust_detector_and_alert_classification() {
+        let cfg = ShearConfig::default();
+        let samples = [
+            sample(0.0, 0.0, 10.0, 4.0, 0.0, 0.0),
+            sample(0.0, 0.0, 20.0, 18.0, 0.0, 0.0),
+        ];
+        let gust = estimate_gust(&samples);
+        assert!((gust.mean_speed_mps - 11.0).abs() < 1e-6);
+        assert!((gust.gust_spread_mps - 7.0).abs() < 1e-6);
+        assert_eq!(evaluate_wind_shear(&samples, &cfg), WindShearAlert::Critical);
+    }
+}
