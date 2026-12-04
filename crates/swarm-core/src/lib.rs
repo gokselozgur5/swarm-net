@@ -51,6 +51,7 @@ pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
+pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use cot::{CotEvent, CotPoint};
 pub use ekf::{Ekf6D, EkfConfig};
