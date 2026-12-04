@@ -1,0 +1,50 @@
+"""Polygon boustrophedon (back-and-forth) sweep path generator."""
+
+from __future__ import annotations
+
+import math
+from typing import Sequence
+
+Point2D = tuple[float, float]
+
+
+def _rotate(point: Point2D, angle_rad: float) -> Point2D:
+    cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
+    return (point[0] * cos_a - point[1] * sin_a, point[0] * sin_a + point[1] * cos_a)
+
+
+def _intersect_scanline(poly: Sequence[Point2D], y: float) -> list[float]:
+    xs: list[float] = []
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 <= y < y2) or (y2 <= y < y1):
+            xs.append(x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+    xs.sort()
+    return xs
+
+
+def generate_boustrophedon_path(
+    polygon: Sequence[Point2D],
+    spacing: float,
+    angle_deg: float = 0.0,
+) -> list[Point2D]:
+    """Generate a boustrophedon sweep path covering a 2D polygon."""
+    if len(polygon) < 3 or spacing <= 0.0:
+        raise ValueError("polygon must have >= 3 vertices and spacing must be > 0")
+    rad = math.radians(angle_deg)
+    rotated = [_rotate(p, -rad) for p in polygon]
+    ys = [p[1] for p in rotated]
+    y_min, y_max = min(ys), max(ys)
+    path: list[Point2D] = []
+    y = y_min + spacing * 0.5
+    reverse = False
+    while y < y_max:
+        xs = _intersect_scanline(rotated, y)
+        if len(xs) >= 2:
+            seg = [(_rotate((xs[0], y), rad)), (_rotate((xs[-1], y), rad))]
+            path.extend(reversed(seg) if reverse else seg)
+            reverse = not reverse
+        y += spacing
+    return path
