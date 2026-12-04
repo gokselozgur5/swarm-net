@@ -27,6 +27,7 @@ pub mod gimbal;
 pub mod gossip;
 pub mod health;
 pub mod hungarian;
+pub mod imu_preint;
 pub mod jamming;
 pub mod lidar;
 pub mod mag_cal;
@@ -98,6 +99,7 @@ pub use ffi::{
     FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
 };
 pub use formation::{generate_formation, FormationKind};
+pub use imu_preint::{ImuBias, ImuPreintError, ImuPreintegrator};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};

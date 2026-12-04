@@ -74,3 +74,37 @@ impl ImuPreintegrator {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integrates_constant_accel_with_bias() {
+        let mut pre = ImuPreintegrator::new(ImuBias {
+            accel: [0.1, 0.0, 0.0],
+            gyro: [0.0, 0.0, 0.05],
+        });
+        let sample = ImuSample { dt: 0.5, accel: [2.1, 0.0, 0.0], gyro: [0.0, 0.0, 0.25] };
+        pre.integrate(sample).unwrap();
+        pre.integrate(sample).unwrap();
+        assert!((pre.dt_total - 1.0).abs() < 1e-12);
+        assert_eq!(pre.sample_count, 2);
+        assert!((pre.delta_vel[0] - 2.0).abs() < 1e-12);
+        assert!((pre.delta_pos[0] - 1.0).abs() < 1e-12);
+        assert!((pre.delta_rot[2] - 0.2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_invalid_dt_and_non_finite() {
+        let mut pre = ImuPreintegrator::new(ImuBias::default());
+        assert_eq!(
+            pre.integrate(ImuSample { dt: 0.0, accel: [0.0; 3], gyro: [0.0; 3] }),
+            Err(ImuPreintError::NonPositiveDt)
+        );
+        assert_eq!(
+            pre.integrate(ImuSample { dt: 0.1, accel: [f64::NAN, 0.0, 0.0], gyro: [0.0; 3] }),
+            Err(ImuPreintError::NonFiniteInput)
+        );
+    }
+}
