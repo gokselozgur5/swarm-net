@@ -39,6 +39,7 @@ pub mod mavlink;
 pub mod mesh_crypto;
 pub mod metrics;
 pub mod mission_dsl;
+pub mod monte_carlo;
 pub mod mpc;
 pub mod optical_flow;
 pub mod orca;
