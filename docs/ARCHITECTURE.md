@@ -57,3 +57,8 @@
 - A completed task (`task.completed == True`) is never reassigned or reclaimed.
 - A drone with `battery <= 10.0` or `alive == False` is never selected as a bidder.
 - Jammed or dead drones always have an empty `neighbors` set after `discover_neighbors`.
+
+## ROS 2 Jazzy Middleware Transport
+
+- **PX4 Flight Bridge (`uXRCE-DDS`):** Micro-XRCE-DDS client-agent sessions carry PX4 uORB telemetry and offboard setpoints into ROS 2 Jazzy without full DDS discovery overhead.
+- **Inter-Agent Mesh (`rmw_zenoh_cpp`):** Zenoh serves as the ROS 2 RMW layer for peer-to-peer swarm state, auction bids, and heartbeat gossip over lossy wireless links.
