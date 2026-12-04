@@ -40,3 +40,29 @@ class EKF6State:
         Q = np.eye(6, dtype=float) * (self.process_noise * dt)
         self.P = F @ self.P @ F.T + Q
         return self.x.copy()
+
+    def _update(self, z: np.ndarray, H: np.ndarray, R: np.ndarray) -> np.ndarray:
+        """Apply linear Kalman measurement update with Joseph-form covariance."""
+        y = z - H @ self.x
+        S = H @ self.P @ H.T + R
+        K = self.P @ H.T @ np.linalg.inv(S)
+        self.x = self.x + K @ y
+        I_KH = np.eye(6, dtype=float) - K @ H
+        self.P = I_KH @ self.P @ I_KH.T + K @ R @ K.T
+        return self.x.copy()
+
+    def update_position(self, z_pos: np.ndarray, R_pos: np.ndarray) -> np.ndarray:
+        """Fuse a 3D position measurement [x, y, z]."""
+        H = np.zeros((3, 6), dtype=float)
+        H[0:3, 0:3] = np.eye(3, dtype=float)
+        z = np.asarray(z_pos, dtype=float).reshape(3)
+        R = np.asarray(R_pos, dtype=float).reshape(3, 3)
+        return self._update(z, H, R)
+
+    def update_velocity(self, z_vel: np.ndarray, R_vel: np.ndarray) -> np.ndarray:
+        """Fuse a 3D velocity measurement [vx, vy, vz]."""
+        H = np.zeros((3, 6), dtype=float)
+        H[0:3, 3:6] = np.eye(3, dtype=float)
+        z = np.asarray(z_vel, dtype=float).reshape(3)
+        R = np.asarray(R_vel, dtype=float).reshape(3, 3)
+        return self._update(z, H, R)
