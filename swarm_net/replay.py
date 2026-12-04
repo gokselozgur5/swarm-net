@@ -40,3 +40,44 @@ def _deserialize_drone(raw: dict[str, Any]) -> DroneState:
         active_task_id=raw.get("active_task_id"),
         neighbors=set(raw.get("neighbors", [])),
     )
+
+
+class FlightRecorder:
+    """Append-only JSONL blackbox flight recorder."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._fp = self.path.open("a", encoding="utf-8")
+
+    def record(
+        self,
+        tick: int,
+        drones: dict[str, DroneState],
+        events: Optional[list[dict[str, Any]]] = None,
+    ) -> None:
+        """Write one deterministic tick snapshot as a JSONL line."""
+        payload = {
+            "tick": tick,
+            "drones": {
+                did: _serialize_drone(drones[did]) for did in sorted(drones)
+            },
+            "events": events or [],
+        }
+        self._fp.write(json.dumps(payload, sort_keys=True) + "\n")
+
+    def flush(self) -> None:
+        """Flush buffered frames to disk."""
+        self._fp.flush()
+
+    def close(self) -> None:
+        """Flush and close the underlying JSONL file."""
+        if not self._fp.closed:
+            self._fp.flush()
+            self._fp.close()
+
+    def __enter__(self) -> "FlightRecorder":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
