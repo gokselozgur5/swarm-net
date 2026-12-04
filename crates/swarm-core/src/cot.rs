@@ -59,3 +59,38 @@ impl CotEvent {
         )
     }
 }
+
+impl CotEvent {
+    /// Builds a CoT event for a drone position update.
+    pub fn drone(uid: &str, callsign: &str, point: CotPoint, time: &str, stale: &str) -> Self {
+        Self {
+            uid: uid.to_string(),
+            cot_type: "a-f-A-M-F-Q".to_string(),
+            time: time.to_string(),
+            stale: stale.to_string(),
+            point,
+            callsign: callsign.to_string(),
+            detail_note: None,
+        }
+    }
+
+    /// Builds a CoT event for a swarm task marker.
+    pub fn task(
+        uid: &str,
+        callsign: &str,
+        point: CotPoint,
+        time: &str,
+        stale: &str,
+        note: &str,
+    ) -> Self {
+        Self {
+            uid: uid.to_string(),
+            cot_type: "b-m-p-s-p-i".to_string(),
+            time: time.to_string(),
+            stale: stale.to_string(),
+            point,
+            callsign: callsign.to_string(),
+            detail_note: Some(note.to_string()),
+        }
+    }
+}
