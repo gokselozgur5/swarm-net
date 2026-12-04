@@ -56,3 +56,26 @@ impl fmt::Display for ZenohError {
 }
 
 impl std::error::Error for ZenohError {}
+
+/// Validates a Zenoh key expression against empty segments and malformed wildcards.
+pub fn validate_keyexpr(keyexpr: &str) -> Result<(), ZenohError> {
+    if keyexpr.is_empty() {
+        return Err(ZenohError::EmptyKeyExpr);
+    }
+    for seg in keyexpr.split('/') {
+        if seg.is_empty() {
+            return Err(ZenohError::InvalidWildcard(keyexpr.to_string()));
+        }
+        if seg.contains('*') && seg != "*" && seg != "**" {
+            return Err(ZenohError::InvalidWildcard(keyexpr.to_string()));
+        }
+    }
+    Ok(())
+}
+
+/// Builds a canonical `swarm/<domain>/<agent_id>/<topic>` key expression.
+pub fn build_topic_key(domain: &str, agent_id: &str, topic: &str) -> Result<String, ZenohError> {
+    let key = format!("swarm/{domain}/{agent_id}/{topic}");
+    validate_keyexpr(&key)?;
+    Ok(key)
+}
