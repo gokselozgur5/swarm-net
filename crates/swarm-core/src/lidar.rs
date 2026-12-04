@@ -60,7 +60,15 @@ pub fn simulate_lidar_scan(
         let (dy, dx) = angle.sin_cos();
         let mut best = config.max_range;
         for obs in obstacles {
-            if let Some(d) = ray_circle_hit(origin.x, origin.y, dx, dy, obs.x, obs.y, obstacle_radius) {
+            if let Some(d) = ray_circle_hit(
+                origin.x as f32,
+                origin.y as f32,
+                dx,
+                dy,
+                obs.x as f32,
+                obs.y as f32,
+                obstacle_radius,
+            ) {
                 if d >= config.min_range && d < best {
                     best = d;
                 }
@@ -86,4 +94,36 @@ pub fn is_path_clear(scan: &LidarScan, half_cone_rad: f32, min_clearance: f32) -
         let angle = scan.angle_min + i as f32 * scan.angle_increment;
         angle.abs() > half_cone_rad || d >= min_clearance
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_detects_front_obstacle() {
+        let cfg = LidarConfig { min_range: 0.2, max_range: 20.0, fov_rad: 1.0, num_beams: 5 };
+        let obs = [Vec3::new(5.0, 0.0, 0.0)];
+        let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 1.0, &cfg);
+        assert_eq!(scan.ranges.len(), 5);
+        assert!((scan.ranges[2] - 4.0).abs() < 1e-4);
+        assert!(!is_path_clear(&scan, 0.1, 5.0));
+    }
+
+    #[test]
+    fn nearest_obstacle_returns_closest_beam() {
+        let cfg = LidarConfig { min_range: 0.2, max_range: 20.0, fov_rad: std::f32::consts::PI, num_beams: 9 };
+        let obs = [Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 3.0, 0.0)];
+        let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 0.5, &cfg);
+        let (dist, angle) = nearest_obstacle(&scan).unwrap();
+        assert!((dist - 2.5).abs() < 1e-4);
+        assert!((angle - std::f32::consts::FRAC_PI_2).abs() < 1e-4);
+    }
+
+    #[test]
+    fn clear_path_when_no_obstacles() {
+        let cfg = LidarConfig::default();
+        let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &[], 1.0, &cfg);
+        assert!(is_path_clear(&scan, 0.5, 29.0));
+    }
 }
