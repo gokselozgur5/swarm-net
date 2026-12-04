@@ -93,6 +93,7 @@ pub use orca::{orca_step, AgentState};
 pub use orchestrator::{
     DroneNode, MissionPhase, OrchestratorConfig, OrchestratorError, SwarmOrchestrator,
 };
+pub use ota::{OtaError, OtaManager, OtaManifest, OtaSession, OtaStage, OtaVersion};
 pub use path_astar::{plan_path, GridCell, GridMap};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
