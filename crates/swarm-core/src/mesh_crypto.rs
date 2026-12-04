@@ -84,3 +84,35 @@ impl ReplayWindow {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tag_roundtrip_and_tamper_detection() {
+        let key = [0x42u8; 32];
+        let payload = b"swarm-frame-payload";
+        let tag = compute_tag(&key, 7, payload);
+        assert_eq!(verify_tag(&key, 7, payload, tag), Ok(()));
+        assert_eq!(verify_tag(&key, 8, payload, tag), Err(CryptoError::InvalidTag));
+        assert_eq!(verify_tag(&key, 7, b"tampered", tag), Err(CryptoError::InvalidTag));
+        let bad_key = [0x99u8; 32];
+        assert_eq!(verify_tag(&bad_key, 7, payload, tag), Err(CryptoError::InvalidTag));
+    }
+
+    #[test]
+    fn replay_window_accepts_out_of_order_and_rejects_replays() {
+        let mut win = ReplayWindow::new();
+        assert_eq!(win.highest_nonce(), None);
+        assert_eq!(win.check_and_accept(10), Ok(()));
+        assert_eq!(win.highest_nonce(), Some(10));
+        assert_eq!(win.check_and_accept(10), Err(CryptoError::ReplayDetected));
+        assert_eq!(win.check_and_accept(5), Ok(()));
+        assert_eq!(win.check_and_accept(5), Err(CryptoError::ReplayDetected));
+        assert_eq!(win.check_and_accept(100), Ok(()));
+        assert_eq!(win.highest_nonce(), Some(100));
+        assert_eq!(win.check_and_accept(36), Err(CryptoError::ReplayDetected));
+        assert_eq!(win.check_and_accept(37), Ok(()));
+    }
+}
