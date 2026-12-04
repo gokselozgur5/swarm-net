@@ -42,3 +42,54 @@ pub struct FaultStats {
     pub corrupted: u64,
     pub delayed: u64,
 }
+
+/// Deterministic PRNG-backed chaos fault injector.
+#[derive(Debug, Clone)]
+pub struct ChaosFaultInjector {
+    config: FaultConfig,
+    state: u64,
+    stats: FaultStats,
+}
+
+impl ChaosFaultInjector {
+    /// Creates a new injector with the given configuration.
+    pub fn new(config: FaultConfig) -> Self {
+        let state = if config.seed == 0 { 1 } else { config.seed };
+        Self { config, state, stats: FaultStats::default() }
+    }
+
+    /// Evaluates the next event and returns the fault decision.
+    pub fn next_decision(&mut self) -> FaultDecision {
+        self.stats.total += 1;
+        if !self.config.enabled {
+            self.stats.passed += 1;
+            return FaultDecision::Pass;
+        }
+        let roll = self.next_f64();
+        let drop_t = self.config.drop_rate.clamp(0.0, 1.0);
+        let corrupt_t = (drop_t + self.config.corrupt_rate.max(0.0)).min(1.0);
+        let delay_t = (corrupt_t + self.config.delay_rate.max(0.0)).min(1.0);
+        if roll < drop_t {
+            self.stats.dropped += 1;
+            FaultDecision::Drop
+        } else if roll < corrupt_t {
+            self.stats.corrupted += 1;
+            FaultDecision::Corrupt
+        } else if roll < delay_t {
+            self.stats.delayed += 1;
+            FaultDecision::Delay(self.config.delay_ms)
+        } else {
+            self.stats.passed += 1;
+            FaultDecision::Pass
+        }
+    }
+
+    pub fn stats(&self) -> FaultStats { self.stats }
+
+    fn next_f64(&mut self) -> f64 {
+        self.state ^= self.state << 13;
+        self.state ^= self.state >> 7;
+        self.state ^= self.state << 17;
+        (self.state as f64) / (u64::MAX as f64)
+    }
+}

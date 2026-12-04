@@ -7,6 +7,7 @@ pub mod consensus;
 pub mod cot;
 pub mod ekf;
 pub mod failover;
+pub mod fault_injector;
 pub mod ffi;
 pub mod formation;
 pub mod geofence;
@@ -37,6 +38,7 @@ pub use ekf::{Ekf6D, EkfConfig};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
 };
+pub use fault_injector::{ChaosFaultInjector, FaultConfig, FaultDecision, FaultStats};
 pub use ffi::{
     swarm_assign_tasks, swarm_orca_step, swarm_sim_free, swarm_sim_new, swarm_sim_step,
     FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
