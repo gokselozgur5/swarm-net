@@ -36,3 +36,39 @@ impl WindField {
         self.base.add(gust).add(turb)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::WindField;
+    use crate::Vec3;
+
+    #[test]
+    fn steady_wind_ignores_pos_and_time() {
+        let wind = WindField::new(Vec3::new(1.5, -0.5, 0.2), Vec3::default(), 0.0, 0.0);
+        let a = wind.sample(Vec3::new(0.0, 0.0, 0.0), 0.0);
+        let b = wind.sample(Vec3::new(10.0, 20.0, 5.0), 4.2);
+        assert_eq!(a, Vec3::new(1.5, -0.5, 0.2));
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn gust_oscillates_at_quarter_period() {
+        let wind = WindField::new(Vec3::default(), Vec3::new(2.0, 0.0, 0.0), 0.5, 0.0);
+        let peak = wind.sample(Vec3::default(), 0.5);
+        let trough = wind.sample(Vec3::default(), 1.5);
+        assert!((peak.x - 2.0).abs() < 1e-9);
+        assert!((trough.x + 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn turbulence_is_deterministic_and_bounded() {
+        let wind = WindField::new(Vec3::default(), Vec3::default(), 0.0, 0.75);
+        let pos = Vec3::new(3.0, -2.0, 1.0);
+        let s1 = wind.sample(pos, 1.25);
+        let s2 = wind.sample(pos, 1.25);
+        assert_eq!(s1, s2);
+        assert!(s1.x.abs() <= 0.75 + 1e-9);
+        assert!(s1.y.abs() <= 0.75 + 1e-9);
+        assert!(s1.z.abs() <= 0.75 + 1e-9);
+    }
+}
