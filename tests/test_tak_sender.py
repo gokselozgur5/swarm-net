@@ -1,6 +1,7 @@
 """Unit tests for UDP, TCP, and TLS CoT senders."""
 
 import socket
+import subprocess
 import threading
 import unittest
 from unittest.mock import MagicMock, patch
@@ -54,3 +55,25 @@ class TestTakSender(unittest.TestCase):
     def test_unsupported_protocol_raises(self) -> None:
         with self.assertRaises(ValueError):
             TakSender(TakSenderConfig(host="127.0.0.1", port=8087, protocol="ws")).send("<e/>")
+
+    def test_passphrase_redacted_in_repr_subprocess_and_exception(self) -> None:
+        secret = "s3cr3t-p12-pw"
+        cfg = TakSenderConfig(
+            host="tak.local",
+            port=8089,
+            protocol="tls",
+            p12_file="client.p12",
+            passphrase=secret,
+        )
+        self.assertNotIn(secret, repr(cfg))
+
+        with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_ctx, patch(
+            "swarm_net.tak_sender.subprocess.run"
+        ) as mock_run:
+            mock_ctx.return_value = MagicMock()
+            mock_run.side_effect = subprocess.CalledProcessError(1, ["openssl", "pkcs12"])
+            with self.assertRaises(subprocess.CalledProcessError) as err_ctx:
+                build_ssl_context(cfg)
+            self.assertNotIn(secret, str(err_ctx.exception))
+            cmd_args = mock_run.call_args.args[0]
+            self.assertTrue(all(secret not in str(arg) for arg in cmd_args))
