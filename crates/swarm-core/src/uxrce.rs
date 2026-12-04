@@ -37,3 +37,21 @@ pub struct VehicleStatus {
     pub failsafe: bool,
     pub pre_flight_checks_pass: bool,
 }
+
+/// PX4 `trajectory_setpoint` message in NED frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TrajectorySetpoint {
+    pub timestamp_us: u64,
+    pub position_ned: [f32; 3],
+    pub velocity_ned: [f32; 3],
+    pub yaw_rad: f32,
+}
+
+/// PX4 `offboard_control_mode` heartbeat flags.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OffboardControlMode {
+    pub timestamp_us: u64,
+    pub position: bool,
+    pub velocity: bool,
+    pub acceleration: bool,
+}
