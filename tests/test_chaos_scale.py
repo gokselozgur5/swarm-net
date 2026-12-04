@@ -49,6 +49,33 @@ class TestChaosScale(unittest.TestCase):
         self.assertTrue(all(t.completed for t in tasks.values()))
         self.assertEqual(sum(1 for d in drones.values() if d.alive), 15)
 
+    def test_multi_jamming_failover_reallocation(self) -> None:
+        zones = [
+            JamZone("jz-1", Vec3(0.0, 0.0, 20.0), radius=8.0, peak_loss=1.0),
+            JamZone("jz-2", Vec3(30.0, 0.0, 20.0), radius=8.0, peak_loss=1.0),
+        ]
+        jam_sim = JammingSimulator(zones=zones, seed=42)
+        coord = SwarmCoordinator(heartbeat_timeout=2.0)
+        drones = {
+            "uav-0": DroneState("uav-0", Vec3(1.0, 0.0, 20.0), battery=95.0, last_heartbeat=0.0),
+            "uav-2": DroneState("uav-2", Vec3(31.0, 0.0, 20.0), battery=95.0, last_heartbeat=0.0),
+            "uav-4": DroneState("uav-4", Vec3(60.0, 0.0, 20.0), battery=90.0, last_heartbeat=3.0),
+            "uav-5": DroneState("uav-5", Vec3(75.0, 0.0, 20.0), battery=90.0, last_heartbeat=3.0),
+        }
+        tasks = {
+            "t-0": Task("t-0", Vec3(2.0, 0.0, 20.0), priority=3),
+            "t-2": Task("t-2", Vec3(32.0, 0.0, 20.0), priority=2),
+        }
+        self.assertEqual(coord.allocate_tasks(drones, tasks), 2)
+        self.assertTrue(jam_sim.should_drop(drones["uav-0"].position, drones["uav-4"].position))
+        self.assertTrue(jam_sim.should_drop(drones["uav-2"].position, drones["uav-5"].position))
+        self.assertEqual(coord.reclaim_stale_tasks(drones, tasks, now=3.0), 2)
+        drones["uav-0"].alive = False
+        drones["uav-2"].alive = False
+        self.assertEqual(coord.allocate_tasks(drones, tasks), 2)
+        self.assertIn(tasks["t-0"].assigned_to, {"uav-4", "uav-5"})
+        self.assertIn(tasks["t-2"].assigned_to, {"uav-4", "uav-5"})
+
 
 if __name__ == "__main__":
     unittest.main()
