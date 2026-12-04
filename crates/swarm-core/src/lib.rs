@@ -6,6 +6,7 @@ pub mod cot;
 pub mod failover;
 pub mod ffi;
 pub mod formation;
+pub mod geofence;
 pub mod ghostmesh;
 pub mod jamming;
 pub mod orca;
@@ -28,6 +29,7 @@ pub use ffi::{
     FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
 };
 pub use formation::{generate_formation, FormationKind};
+pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use orca::{orca_step, AgentState};
