@@ -50,3 +50,51 @@ pub struct FailoverPrediction {
     pub rssi_slope_per_s: f64,
     pub packet_loss_slope_per_s: f64,
 }
+
+/// Sliding-window predictor for node health and failover readiness.
+#[derive(Debug, Clone)]
+pub struct PredictiveFailover {
+    config: FailoverConfig,
+    samples: VecDeque<HealthSample>,
+}
+
+impl PredictiveFailover {
+    /// Creates a new predictor with the given configuration.
+    pub fn new(config: FailoverConfig) -> Self {
+        Self {
+            config,
+            samples: VecDeque::with_capacity(config.window_size.max(2)),
+        }
+    }
+
+    /// Pushes a new telemetry sample, evicting the oldest if the window is full.
+    pub fn push_sample(&mut self, sample: HealthSample) {
+        let cap = self.config.window_size.max(2);
+        if self.samples.len() >= cap {
+            self.samples.pop_front();
+        }
+        self.samples.push_back(sample);
+    }
+
+    /// Returns the number of samples currently in the window.
+    pub fn sample_count(&self) -> usize {
+        self.samples.len()
+    }
+}
+
+fn linear_slope<'a, I>(points: I) -> f64
+where
+    I: Iterator<Item = (f64, f64)> + Clone,
+{
+    let count = points.clone().count() as f64;
+    if count < 2.0 {
+        return 0.0;
+    }
+    let (sum_x, sum_y) = points.clone().fold((0.0, 0.0), |(ax, ay), (x, y)| (ax + x, ay + y));
+    let (mean_x, mean_y) = (sum_x / count, sum_y / count);
+    let (num, den) = points.fold((0.0, 0.0), |(n, d), (x, y)| {
+        let dx = x - mean_x;
+        (n + dx * (y - mean_y), d + dx * dx)
+    });
+    if den.abs() < 1e-9 { 0.0 } else { num / den }
+}
