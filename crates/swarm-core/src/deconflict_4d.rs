@@ -68,7 +68,7 @@ impl Trajectory4D {
             if time_s <= w[1].time_s {
                 let dt = w[1].time_s - w[0].time_s;
                 let alpha = if dt <= 0.0 { 0.0 } else { (time_s - w[0].time_s) / dt };
-                return Some(w[0].pos + (w[1].pos - w[0].pos) * alpha);
+                return Some(w[0].pos.add(w[1].pos.sub(w[0].pos).scale(alpha)));
             }
         }
         Some(last.pos)
@@ -107,7 +107,7 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
     let mut t = t_start;
     while t <= t_end + 1e-9 {
         if let (Some(pa), Some(pb)) = (a.position_at(t), b.position_at(t)) {
-            let d = (pa - pb).norm();
+            let d = pa.sub(pb).norm();
             if d < cfg.min_separation_m && best.as_ref().is_none_or(|c| d < c.distance_m) {
                 best = Some(Conflict4D { traj_a: a.id.clone(), traj_b: b.id.clone(), time_s: t, distance_m: d });
             }
@@ -145,4 +145,34 @@ pub fn deconflict_trajectories(
         }
     }
     Ok(resolved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wp(x: f64, y: f64, z: f64, t: f64) -> Waypoint4D {
+        Waypoint4D { pos: Vec3::new(x, y, z), time_s: t }
+    }
+
+    #[test]
+    fn detects_and_resolves_crossing_trajectories() {
+        let cfg = DeconflictConfig { min_separation_m: 5.0, sample_dt_s: 0.5, shift_step_s: 2.0, max_shifts: 10 };
+        let t1 = Trajectory4D { id: "uav-1".into(), waypoints: vec![wp(0.0, 0.0, 10.0, 0.0), wp(10.0, 0.0, 10.0, 10.0)] };
+        let t2 = Trajectory4D { id: "uav-2".into(), waypoints: vec![wp(5.0, -5.0, 10.0, 0.0), wp(5.0, 5.0, 10.0, 10.0)] };
+        let conflicts = detect_conflicts(&[t1.clone(), t2.clone()], cfg).unwrap();
+        assert_eq!(conflicts.len(), 1);
+        assert!(conflicts[0].distance_m < 5.0);
+        let resolved = deconflict_trajectories(&[t1, t2], cfg).unwrap();
+        assert!(detect_conflicts(&resolved, cfg).unwrap().is_empty());
+    }
+
+    #[test]
+    fn rejects_empty_and_unsorted_trajectories() {
+        let cfg = DeconflictConfig { min_separation_m: 5.0, sample_dt_s: 0.5, shift_step_s: 1.0, max_shifts: 5 };
+        let empty = Trajectory4D { id: "e".into(), waypoints: vec![] };
+        assert_eq!(detect_conflicts(&[empty], cfg), Err(DeconflictError::EmptyTrajectory("e".into())));
+        let unsorted = Trajectory4D { id: "u".into(), waypoints: vec![wp(0.0, 0.0, 0.0, 5.0), wp(1.0, 0.0, 0.0, 2.0)] };
+        assert_eq!(detect_conflicts(&[unsorted], cfg), Err(DeconflictError::UnsortedTimestamps("u".into())));
+    }
 }

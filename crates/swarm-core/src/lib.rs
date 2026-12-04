@@ -17,6 +17,7 @@ pub mod checkpoint;
 pub mod consensus;
 pub mod coop_ugv;
 pub mod cot;
+pub mod deconflict_4d;
 pub mod dock;
 pub mod dubins;
 pub mod ekf;
@@ -99,6 +100,10 @@ pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use coop_ugv::{CoopConfig, CoopCoordinator, CoopError, CoopState};
 pub use cot::{CotEvent, CotPoint};
+pub use deconflict_4d::{
+    deconflict_trajectories, detect_conflicts, Conflict4D, DeconflictConfig, DeconflictError,
+    Trajectory4D, Waypoint4D,
+};
 pub use dock::{DockError, DockSlot, DockState, DockStation};
 pub use dubins::{plan_dubins_path, DubinsError, DubinsPath, DubinsWord, Pose2D, SegmentType};
 pub use ekf::{Ekf6D, EkfConfig};
