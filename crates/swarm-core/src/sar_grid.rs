@@ -66,4 +66,45 @@ impl SarGridPlanner {
     pub fn dimensions(&self) -> (usize, usize) {
         (self.rows, self.cols)
     }
+
+    /// Returns all sectors in row-major order.
+    pub fn sectors(&self) -> &[SarSector] {
+        &self.sectors
+    }
+
+    /// Generates lawnmower (boustrophedon) `[x, y, z]` waypoints partitioned across `agent_count`.
+    pub fn lawnmower_waypoints(&self, agent_count: usize) -> Result<Vec<Vec<[f64; 3]>>, SarGridError> {
+        if agent_count == 0 {
+            return Err(SarGridError::InvalidAgentCount);
+        }
+        let mut ordered = Vec::with_capacity(self.sectors.len());
+        for row in 0..self.rows {
+            let cols_iter: Box<dyn Iterator<Item = usize>> = if row % 2 == 0 {
+                Box::new(0..self.cols)
+            } else {
+                Box::new((0..self.cols).rev())
+            };
+            for col in cols_iter {
+                let s = &self.sectors[row * self.cols + col];
+                ordered.push([s.center_x, s.center_y, self.config.altitude_m]);
+            }
+        }
+        let chunk = (ordered.len() + agent_count - 1) / agent_count;
+        Ok(ordered.chunks(chunk.max(1)).map(|c| c.to_vec()).collect())
+    }
+
+    /// Marks sector `id` as visited; returns `true` if the sector exists.
+    pub fn mark_visited(&mut self, id: usize) -> bool {
+        if let Some(sector) = self.sectors.get_mut(id) {
+            sector.visited = true;
+            return true;
+        }
+        false
+    }
+
+    /// Returns the fraction of visited sectors in `[0.0, 1.0]`.
+    pub fn coverage_ratio(&self) -> f64 {
+        let visited = self.sectors.iter().filter(|s| s.visited).count();
+        visited as f64 / self.sectors.len() as f64
+    }
 }
