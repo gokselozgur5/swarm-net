@@ -134,3 +134,49 @@ impl SwarmOrchestrator {
         &self.drones
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn register_and_assign_task_transitions_to_takeoff() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        assert_eq!(
+            orch.register_drone(1, Vec3::new(1.0, 0.0, 0.0)),
+            Err(OrchestratorError::DuplicateDrone(1))
+        );
+
+        orch.assign_task(1, 42).unwrap();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Takeoff);
+        assert_eq!(orch.drones()[0].assigned_task, Some(42));
+        assert_eq!(
+            orch.assign_task(1, 99),
+            Err(OrchestratorError::InvalidPhaseTransition)
+        );
+    }
+
+    #[test]
+    fn step_triggers_rtl_on_low_battery() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(7, Vec3::new(10.0, 20.0, 30.0)).unwrap();
+        orch.assign_task(7, 100).unwrap();
+        orch.drones[0].battery_soc = 0.15;
+
+        let tick = orch.step();
+        assert_eq!(tick, 1);
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Returning);
+    }
+
+    #[test]
+    fn capacity_limit_is_enforced() {
+        let cfg = OrchestratorConfig { max_drones: 1, low_battery_rtl: 0.2 };
+        let mut orch = SwarmOrchestrator::new(cfg);
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        assert_eq!(
+            orch.register_drone(2, Vec3::new(0.0, 0.0, 0.0)),
+            Err(OrchestratorError::CapacityReached)
+        );
+    }
+}
