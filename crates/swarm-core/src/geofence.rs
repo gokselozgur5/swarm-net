@@ -78,3 +78,39 @@ impl Geofence {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cylinder_contains_and_clamps() {
+        let fence = Geofence::new(GeofenceShape::Cylinder {
+            center: Vec3::new(0.0, 0.0, 0.0),
+            radius: 10.0,
+            min_z: 0.0,
+            max_z: 50.0,
+        });
+        assert!(fence.contains(Vec3::new(3.0, 4.0, 25.0)));
+        assert!(!fence.contains(Vec3::new(11.0, 0.0, 25.0)));
+        assert!(!fence.contains(Vec3::new(0.0, 0.0, 60.0)));
+
+        let clamped = fence.clamp_position(Vec3::new(20.0, 0.0, 60.0));
+        assert!((clamped.x - 10.0).abs() < 1e-5);
+        assert!(clamped.y.abs() < 1e-5);
+        assert!((clamped.z - 50.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn aabb_contains_and_clamps() {
+        let fence = Geofence::new(GeofenceShape::Aabb {
+            min: Vec3::new(-5.0, -5.0, 0.0),
+            max: Vec3::new(5.0, 5.0, 10.0),
+        });
+        assert!(fence.contains(Vec3::new(0.0, 0.0, 5.0)));
+        assert!(!fence.contains(Vec3::new(6.0, 0.0, 5.0)));
+
+        let clamped = fence.clamp_position(Vec3::new(8.0, -10.0, 15.0));
+        assert_eq!(clamped, Vec3::new(5.0, -5.0, 10.0));
+    }
+}
