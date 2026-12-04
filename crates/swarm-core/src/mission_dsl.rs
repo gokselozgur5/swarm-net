@@ -85,3 +85,41 @@ pub fn parse_mission(script: &str) -> Result<Vec<MissionStep>, DslError> {
     }
     Ok(steps)
 }
+
+/// Validate semantic constraints on a parsed mission plan.
+pub fn validate_mission(steps: &[MissionStep]) -> Result<(), DslError> {
+    if steps.is_empty() {
+        return Err(DslError::ValidationError("mission has no steps".into()));
+    }
+    if !matches!(steps.first(), Some(MissionStep::Takeoff { .. })) {
+        return Err(DslError::ValidationError(
+            "mission must start with TAKEOFF".into(),
+        ));
+    }
+    if !matches!(steps.last(), Some(MissionStep::Land | MissionStep::Rtl)) {
+        return Err(DslError::ValidationError(
+            "mission must end with LAND or RTL".into(),
+        ));
+    }
+    for step in steps {
+        match step {
+            MissionStep::Takeoff { altitude_m } if *altitude_m <= 0.0 => {
+                return Err(DslError::ValidationError(
+                    "takeoff altitude must be positive".into(),
+                ));
+            }
+            MissionStep::Waypoint { speed_mps, .. } if *speed_mps <= 0.0 => {
+                return Err(DslError::ValidationError(
+                    "waypoint speed must be positive".into(),
+                ));
+            }
+            MissionStep::Hover { duration_s } if *duration_s <= 0.0 => {
+                return Err(DslError::ValidationError(
+                    "hover duration must be positive".into(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}

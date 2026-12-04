@@ -96,7 +96,7 @@ pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfi
 pub use mag_cal::{tilt_compensated_heading, MagCalConfig, MagCalibrator};
 pub use mesh_crypto::{compute_tag, verify_tag, AuthTag, CryptoError, ReplayWindow};
 pub use metrics::{LatencyStats, SwarmMetrics};
-pub use mission_dsl::{DslError, MissionStep};
+pub use mission_dsl::{parse_mission, validate_mission, DslError, MissionStep};
 pub use mpc::{MpcConfig, MpcController, MpcError, MpcSolution};
 pub use optical_flow::{
     average_flow, estimate_ego_velocity, estimate_flow_lucas_kanade, FlowConfig, FlowVector,
