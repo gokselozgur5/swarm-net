@@ -103,3 +103,38 @@ impl AuditLog {
     /// Returns true if no entries have been recorded.
     pub fn is_empty(&self) -> bool { self.entries.is_empty() }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn record_and_verify_chain() {
+        let mut log = AuditLog::new();
+        assert!(log.is_empty());
+        log.record(100, 1, AuditSeverity::Info, "boot");
+        log.record(200, 2, AuditSeverity::Warn, "low_battery");
+        log.record(300, 1, AuditSeverity::Critical, "geofence_breach");
+        assert_eq!(log.len(), 3);
+        assert!(log.verify_chain());
+    }
+
+    #[test]
+    fn tamper_detection_fails_verification() {
+        let mut log = AuditLog::new();
+        log.record(100, 1, AuditSeverity::Info, "boot");
+        log.record(200, 2, AuditSeverity::Warn, "drift");
+        log.entries[0].event = "tampered".to_string();
+        assert!(!log.verify_chain());
+    }
+
+    #[test]
+    fn severity_filtering() {
+        let mut log = AuditLog::new();
+        log.record(10, 1, AuditSeverity::Info, "init");
+        log.record(20, 1, AuditSeverity::Warn, "wind");
+        log.record(30, 2, AuditSeverity::Critical, "link_loss");
+        assert_eq!(log.entries_at_least(AuditSeverity::Warn).len(), 2);
+        assert_eq!(log.entries_at_least(AuditSeverity::Critical).len(), 1);
+    }
+}
