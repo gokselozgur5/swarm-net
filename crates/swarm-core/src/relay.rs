@@ -96,3 +96,35 @@ pub fn select_best_relay(
     }
     best.map(|(_, node)| node).ok_or(RelayError::UnreachableTarget)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_positions_direct_and_multi_hop() {
+        let cfg = RelayConfig { max_hop_range_m: 100.0, ..Default::default() };
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+        assert!(plan_relay_positions(origin, Vec3::new(80.0, 0.0, 0.0), &cfg).unwrap().is_empty());
+
+        let hops = plan_relay_positions(origin, Vec3::new(250.0, 0.0, 0.0), &cfg).unwrap();
+        assert_eq!(hops.len(), 2);
+        assert!((hops[0].x - 250.0 / 3.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn select_best_relay_prefers_battery_and_checks_bounds() {
+        let cfg = RelayConfig { max_hop_range_m: 100.0, ..Default::default() };
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+        let target = Vec3::new(150.0, 0.0, 0.0);
+        assert_eq!(select_best_relay(origin, target, &[], &cfg), Err(RelayError::EmptyCandidates));
+
+        let candidates = [
+            RelayNode { id: 1, position: Vec3::new(75.0, 0.0, 0.0), battery_pct: 60.0 },
+            RelayNode { id: 2, position: Vec3::new(75.0, 0.0, 0.0), battery_pct: 90.0 },
+            RelayNode { id: 3, position: Vec3::new(200.0, 0.0, 0.0), battery_pct: 100.0 },
+        ];
+        let chosen = select_best_relay(origin, target, &candidates, &cfg).unwrap();
+        assert_eq!(chosen.id, 2);
+    }
+}
