@@ -15,6 +15,7 @@ pub mod telemetry;
 pub mod uxrce;
 pub mod vec3;
 pub mod vision;
+pub mod wind;
 pub mod zenoh_bus;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
@@ -37,4 +38,5 @@ pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetryS
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
 pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
+pub use wind::WindField;
 pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
