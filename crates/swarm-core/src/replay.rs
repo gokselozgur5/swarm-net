@@ -43,3 +43,40 @@ impl ReplayLog {
         &self.frames
     }
 }
+
+/// Deterministic cursor-based player over a `ReplayLog`.
+#[derive(Debug, Clone)]
+pub struct ReplayPlayer<'a> {
+    log: &'a ReplayLog,
+    cursor: usize,
+}
+
+impl<'a> ReplayPlayer<'a> {
+    pub fn new(log: &'a ReplayLog) -> Self {
+        Self { log, cursor: 0 }
+    }
+
+    /// Emits all frames with `timestamp_secs <= target_secs` from the current cursor.
+    pub fn step_until(&mut self, target_secs: f64) -> &[ReplayFrame] {
+        let start = self.cursor;
+        let frames = self.log.frames();
+        while self.cursor < frames.len() && frames[self.cursor].timestamp_secs <= target_secs {
+            self.cursor += 1;
+        }
+        &frames[start..self.cursor]
+    }
+
+    /// Resets the cursor to the first frame at or after `target_secs`.
+    pub fn seek(&mut self, target_secs: f64) {
+        let frames = self.log.frames();
+        self.cursor = frames.partition_point(|f| f.timestamp_secs < target_secs);
+    }
+
+    pub fn reset(&mut self) {
+        self.cursor = 0;
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.cursor >= self.log.len()
+    }
+}
