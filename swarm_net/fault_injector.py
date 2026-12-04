@@ -84,3 +84,20 @@ class FaultInjector:
             z += rule.spoof_offset.z
             self.counts[FaultType.GPS_SPOOF] += 1
         return Vec3(x, y, z)
+
+    def apply_motor_brownout(
+        self, thrust: float, now: float, target_id: Optional[str] = None
+    ) -> float:
+        """Scale motor thrust by active brownout rules, clamped to [0.0, thrust]."""
+        factor = 1.0
+        triggered = False
+        for rule in self._matching_rules(FaultType.MOTOR_BROWNOUT, now, target_id):
+            factor *= max(0.0, min(1.0, rule.brownout_factor))
+            triggered = True
+        if triggered:
+            self.counts[FaultType.MOTOR_BROWNOUT] += 1
+        return max(0.0, thrust * factor)
+
+    def active_faults(self, now: float, target_id: Optional[str] = None) -> List[FaultRule]:
+        """Return all rules currently active at `now` for `target_id`."""
+        return [r for r in self._rules.values() if r.is_active(now, target_id)]
