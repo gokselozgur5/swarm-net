@@ -41,3 +41,58 @@ impl Default for ThermalConfig {
         }
     }
 }
+
+/// Stateful thermal monitor with hysteresis-backed level transitions.
+#[derive(Debug, Clone)]
+pub struct ThermalMonitor {
+    config: ThermalConfig,
+    level: ThermalLevel,
+    last_temp_c: Option<f32>,
+    max_temp_c: Option<f32>,
+}
+
+impl ThermalMonitor {
+    /// Creates a new monitor after validating threshold ordering.
+    pub fn new(config: ThermalConfig) -> Result<Self, ThermalError> {
+        if !config.warning_c.is_finite()
+            || !config.critical_c.is_finite()
+            || !config.shutdown_c.is_finite()
+            || !config.hysteresis_c.is_finite()
+            || config.hysteresis_c < 0.0
+            || !(config.warning_c < config.critical_c && config.critical_c < config.shutdown_c)
+        {
+            return Err(ThermalError::InvalidThresholds);
+        }
+        Ok(Self { config, level: ThermalLevel::Normal, last_temp_c: None, max_temp_c: None })
+    }
+
+    /// Updates the monitor with a new temperature reading in Celsius.
+    pub fn update(&mut self, temp_c: f32) -> Result<ThermalLevel, ThermalError> {
+        if !temp_c.is_finite() {
+            return Err(ThermalError::NonFiniteTemperature);
+        }
+        self.last_temp_c = Some(temp_c);
+        self.max_temp_c = Some(self.max_temp_c.map_or(temp_c, |m| m.max(temp_c)));
+        self.level = self.next_level(temp_c);
+        Ok(self.level)
+    }
+
+    fn next_level(&self, temp_c: f32) -> ThermalLevel {
+        let h = self.config.hysteresis_c;
+        if temp_c >= self.config.shutdown_c {
+            ThermalLevel::Shutdown
+        } else if temp_c >= self.config.critical_c
+            || (self.level == ThermalLevel::Shutdown && temp_c >= self.config.shutdown_c - h)
+        {
+            ThermalLevel::Critical
+        } else if temp_c >= self.config.warning_c
+            || (self.level >= ThermalLevel::Critical && temp_c >= self.config.critical_c - h)
+        {
+            ThermalLevel::Warning
+        } else if self.level >= ThermalLevel::Warning && temp_c >= self.config.warning_c - h {
+            ThermalLevel::Warning
+        } else {
+            ThermalLevel::Normal
+        }
+    }
+}
