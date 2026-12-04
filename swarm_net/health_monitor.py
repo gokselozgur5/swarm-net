@@ -44,3 +44,53 @@ class SubsystemStatus:
     last_heartbeat: float = 0.0
     state: HealthState = HealthState.NOMINAL
     fault_count: int = 0
+
+
+_ACTION_SEVERITY: dict[FailsafeAction, int] = {
+    FailsafeAction.NONE: 0,
+    FailsafeAction.WARN: 1,
+    FailsafeAction.HOVER: 2,
+    FailsafeAction.RTL: 3,
+    FailsafeAction.LAND: 4,
+}
+
+
+class HealthMonitor:
+    """Tracks subsystem heartbeats and resolves the highest-severity failsafe action."""
+
+    def __init__(self, clock: Callable[[], float] | None = None) -> None:
+        self._clock: Callable[[], float] = clock or (lambda: 0.0)
+        self._subsystems: dict[str, SubsystemStatus] = {}
+
+    def register(self, config: SubsystemConfig) -> None:
+        """Register a subsystem with its watchdog configuration."""
+        now = self._clock()
+        self._subsystems[config.name] = SubsystemStatus(config=config, last_heartbeat=now)
+
+    def heartbeat(self, name: str, degraded: bool = False) -> None:
+        """Record a subsystem heartbeat and update its health state."""
+        status = self._subsystems.get(name)
+        if status is None:
+            raise KeyError(f"Unknown subsystem: {name}")
+        status.last_heartbeat = self._clock()
+        status.state = HealthState.DEGRADED if degraded else HealthState.NOMINAL
+
+    def evaluate(self) -> tuple[dict[str, HealthState], FailsafeAction]:
+        """Evaluate all subsystems and return states plus highest-severity failsafe action."""
+        now = self._clock()
+        states: dict[str, HealthState] = {}
+        worst_action = FailsafeAction.NONE
+        for name, status in self._subsystems.items():
+            if now - status.last_heartbeat > status.config.timeout_s:
+                if status.state != HealthState.FAILED:
+                    status.fault_count += 1
+                status.state = HealthState.FAILED
+                action = status.config.failed_action
+            elif status.state == HealthState.DEGRADED:
+                action = status.config.degraded_action
+            else:
+                action = FailsafeAction.NONE
+            states[name] = status.state
+            if _ACTION_SEVERITY[action] > _ACTION_SEVERITY[worst_action]:
+                worst_action = action
+        return states, worst_action
