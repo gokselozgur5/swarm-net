@@ -38,3 +38,27 @@ class HandoffResult:
     assigned_drone_id: Optional[str] = None
     cot_xml: Optional[str] = None
     reason: str = ""
+
+
+def filter_detections(
+    detections: list[VisionDetection],
+    min_confidence: float,
+) -> list[VisionDetection]:
+    """Return detections meeting the minimum confidence threshold."""
+    return [d for d in detections if d.confidence >= min_confidence]
+
+
+def select_nearest_drone(
+    target: Vec3,
+    drones: dict[str, DroneState],
+    min_battery: float = 20.0,
+) -> Optional[DroneState]:
+    """Select the nearest alive, idle drone with sufficient battery."""
+    candidates = [
+        drone
+        for drone in drones.values()
+        if drone.alive and drone.battery >= min_battery and drone.active_task_id is None
+    ]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda d: d.position.distance_to(target))
