@@ -101,3 +101,44 @@ impl UxrceAdapter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_enu_to_ned_trajectory_setpoint() {
+        let adapter = UxrceAdapter::new(1);
+        let sp = adapter.to_trajectory_setpoint(
+            1_000,
+            Vec3::new(10.0, 20.0, 5.0),
+            Vec3::new(1.0, -2.0, 0.5),
+            0.25,
+        );
+        assert_eq!(sp.timestamp_us, 1_000);
+        assert_eq!(sp.position_ned, [20.0, 10.0, -5.0]);
+        assert_eq!(sp.velocity_ned, [-2.0, 1.0, -0.5]);
+        assert!((sp.yaw_rad - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_offboard_ready_checks_all_flags() {
+        let mut status = VehicleStatus {
+            timestamp_us: 42,
+            arming_state: ArmingState::Armed,
+            nav_state: NavState::Offboard,
+            failsafe: false,
+            pre_flight_checks_pass: true,
+        };
+        assert!(UxrceAdapter::is_offboard_ready(&status));
+        status.failsafe = true;
+        assert!(!UxrceAdapter::is_offboard_ready(&status));
+    }
+
+    #[test]
+    fn test_offboard_heartbeat_flags() {
+        let hb = UxrceAdapter::new(2).offboard_heartbeat(99);
+        assert_eq!(hb.timestamp_us, 99);
+        assert!(hb.position && hb.velocity && !hb.acceleration);
+    }
+}
