@@ -83,3 +83,31 @@ def run_jamming_failover(max_steps: int = 80) -> ScenarioResult:
         total_tasks=len(tasks),
         alive_drones=sum(1 for d in drones.values() if d.alive),
     )
+
+
+def run_dynamic_formation(
+    drone_count: int = 4,
+    radius: float = 50.0,
+    max_steps: int = 60,
+) -> ScenarioResult:
+    """Move drones into a symmetric formation around the origin."""
+    drones = _build_drones(drone_count)
+    slots = [
+        Vec3(radius, 0.0, 50.0),
+        Vec3(-radius, 0.0, 50.0),
+        Vec3(0.0, radius, 50.0),
+        Vec3(0.0, -radius, 50.0),
+    ]
+    tasks = {
+        f"slot-{i}": Task(f"slot-{i}", slots[i % len(slots)])
+        for i in range(drone_count)
+    }
+    sim = SwarmSimulation(drones, tasks, speed_mps=20.0)
+    steps = _run_until_done(sim, max_steps)
+    return ScenarioResult(
+        name="dynamic_formation",
+        steps=steps,
+        completed_tasks=sum(1 for t in tasks.values() if t.completed),
+        total_tasks=len(tasks),
+        alive_drones=sum(1 for d in drones.values() if d.alive),
+    )
