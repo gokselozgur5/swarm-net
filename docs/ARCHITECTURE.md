@@ -43,3 +43,17 @@
 - **Owns:** `SwarmSimulation.step` and kinematics/battery updates.
 - **Must Not:** Reimplement neighbor discovery or auction bidding logic.
 - **Boundary Contract:** `step(dt)` advances `sim_time`, refreshes `last_heartbeat` for alive drones, invokes `mesh.discover_neighbors`, `coordinator.reclaim_stale_tasks`, and `coordinator.allocate_tasks`, then advances assigned drones toward targets at `speed_mps * dt` while draining `0.1 * dt` battery.
+
+## Simulation Step Data Flow
+
+1. `sim_time` increments by `dt` and alive drones record `last_heartbeat = sim_time`.
+2. `MeshNetwork.discover_neighbors` refreshes `DroneState.neighbors` under range, jam, and packet-loss constraints.
+3. `SwarmCoordinator.reclaim_stale_tasks` frees tasks held by dead or timed-out drones.
+4. `SwarmCoordinator.allocate_tasks` assigns remaining tasks to eligible drones.
+5. `SwarmSimulation._move_drones` advances positions, marks reached tasks completed, and drains battery.
+
+## System Invariants
+
+- A completed task (`task.completed == True`) is never reassigned or reclaimed.
+- A drone with `battery <= 10.0` or `alive == False` is never selected as a bidder.
+- Jammed or dead drones always have an empty `neighbors` set after `discover_neighbors`.
