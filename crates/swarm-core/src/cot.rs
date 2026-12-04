@@ -94,3 +94,30 @@ impl CotEvent {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_drone_cot_xml() {
+        let pt = CotPoint { lat: 39.92077, lon: 32.85411, hae: 120.5 };
+        let ev = CotEvent::drone("drone-1", "ALPHA-1", pt, "2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z");
+        let xml = ev.to_xml();
+        assert!(xml.contains("uid=\"drone-1\""));
+        assert!(xml.contains("type=\"a-f-A-M-F-Q\""));
+        assert!(xml.contains("lat=\"39.920770\" lon=\"32.854110\" hae=\"120.50\""));
+        assert!(xml.contains("callsign=\"ALPHA-1\""));
+        assert!(!xml.contains("<remarks>"));
+    }
+
+    #[test]
+    fn test_task_cot_xml_and_escaping() {
+        let pt = CotPoint { lat: 41.0082, lon: 28.9784, hae: 50.0 };
+        let ev = CotEvent::task("task-1", "SCAN & <1>", pt, "2026-01-01T00:00:00Z", "2026-01-01T00:05:00Z", "Check \"sector\"");
+        let xml = ev.to_xml();
+        assert!(xml.contains("type=\"b-m-p-s-p-i\""));
+        assert!(xml.contains("callsign=\"SCAN &amp; &lt;1&gt;\""));
+        assert!(xml.contains("<remarks>Check &quot;sector&quot;</remarks>"));
+    }
+}
