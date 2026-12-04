@@ -1,0 +1,44 @@
+"""Unit tests for blackbox flight recorder and deterministic JSONL replay."""
+
+from pathlib import Path
+
+from swarm_net.models import DroneState, Vec3
+from swarm_net.replay import FlightRecorder, FlightReplayer
+
+
+def _sample_drones() -> dict[str, DroneState]:
+    return {
+        "d2": DroneState("d2", Vec3(2.0, 3.0, 4.0), battery=85.5, neighbors={"d1"}),
+        "d1": DroneState("d1", Vec3(0.0, 1.0, 2.0), active_task_id="t1"),
+    }
+
+
+def test_record_and_replay_roundtrip(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    drones = _sample_drones()
+    with FlightRecorder(log_path) as rec:
+        rec.record(0, drones, events=[{"type": "takeoff"}])
+        rec.record(1, drones)
+
+    frames = FlightReplayer(log_path).load()
+    assert len(frames) == 2
+    assert frames[0].tick == 0
+    assert frames[0].events == [{"type": "takeoff"}]
+    assert frames[0].drones["d2"].neighbors == {"d1"}
+    assert frames[1].drones["d1"].active_task_id == "t1"
+
+
+def test_deterministic_bytes_and_seek(tmp_path: Path) -> None:
+    p1 = tmp_path / "run1.jsonl"
+    p2 = tmp_path / "run2.jsonl"
+    drones = _sample_drones()
+    for p in (p1, p2):
+        with FlightRecorder(p) as rec:
+            rec.record(10, drones)
+            rec.record(20, drones)
+
+    assert p1.read_text(encoding="utf-8") == p2.read_text(encoding="utf-8")
+    replayer = FlightReplayer(p1)
+    assert replayer.matches(p2)
+    assert replayer.seek(20) is not None
+    assert replayer.seek(99) is None
