@@ -76,6 +76,19 @@ class TestChaosScale(unittest.TestCase):
         self.assertIn(tasks["t-0"].assigned_to, {"uav-4", "uav-5"})
         self.assertIn(tasks["t-2"].assigned_to, {"uav-4", "uav-5"})
 
+    def test_predictive_failover_fleet_handoff(self) -> None:
+        cfg = FailoverConfig(window_size=4, horizon_sec=8.0, min_battery_pct=18.0)
+        analyzer = PredictiveFailoverAnalyzer(cfg)
+        for t in range(4):
+            analyzer.record("uav-0", TelemetrySample(float(t), 34.0 - 4.0 * t, -62.0, 0.02))
+            analyzer.record("uav-1", TelemetrySample(float(t), 85.0, -58.0, 0.01))
+        analyzer.record("uav-2", TelemetrySample(0.0, 75.0, -90.0, 0.45))
+
+        self.assertTrue(analyzer.evaluate("uav-0").trigger_handoff)
+        self.assertIn("battery_trend", analyzer.evaluate("uav-0").reasons)
+        self.assertFalse(analyzer.evaluate("uav-1").trigger_handoff)
+        self.assertTrue(analyzer.evaluate("uav-2").trigger_handoff)
+
 
 if __name__ == "__main__":
     unittest.main()
