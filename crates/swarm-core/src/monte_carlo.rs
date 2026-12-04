@@ -94,3 +94,27 @@ where
         failure_prob: failures as f64 / n,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_trials_and_zero_seed() {
+        let cfg0 = MonteCarloConfig { num_trials: 0, seed: 1, failure_threshold: 0.5 };
+        assert_eq!(run_monte_carlo(&cfg0, |_| 0.0), Err(MonteCarloError::ZeroTrials));
+        let cfg_seed = MonteCarloConfig { num_trials: 10, seed: 0, failure_threshold: 0.5 };
+        assert_eq!(run_monte_carlo(&cfg_seed, |_| 0.0), Err(MonteCarloError::InvalidSeed));
+    }
+
+    #[test]
+    fn deterministic_summary_and_failure_prob() {
+        let cfg = MonteCarloConfig { num_trials: 1000, seed: 42, failure_threshold: 0.8 };
+        let s1 = run_monte_carlo(&cfg, |rng| rng.next_f64()).unwrap();
+        let s2 = run_monte_carlo(&cfg, |rng| rng.next_f64()).unwrap();
+        assert_eq!(s1, s2);
+        assert!(s1.mean > 0.45 && s1.mean < 0.55);
+        assert!(s1.p50 <= s1.p95 && s1.min <= s1.p50 && s1.p95 <= s1.max);
+        assert!(s1.failure_prob > 0.15 && s1.failure_prob < 0.25);
+    }
+}
