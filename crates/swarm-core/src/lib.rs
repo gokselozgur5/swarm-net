@@ -17,6 +17,7 @@ pub mod consensus;
 pub mod coop_ugv;
 pub mod cot;
 pub mod dock;
+pub mod dubins;
 pub mod ekf;
 pub mod failover;
 pub mod fault_injector;
@@ -93,6 +94,7 @@ pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vo
 pub use coop_ugv::{CoopConfig, CoopCoordinator, CoopError, CoopState};
 pub use cot::{CotEvent, CotPoint};
 pub use dock::{DockError, DockSlot, DockState, DockStation};
+pub use dubins::{plan_dubins_path, DubinsError, DubinsPath, DubinsWord, Pose2D, SegmentType};
 pub use ekf::{Ekf6D, EkfConfig};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
