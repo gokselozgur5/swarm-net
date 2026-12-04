@@ -1,0 +1,35 @@
+"""Unit tests for 6-state 3D pos+vel EKF sensor fusion."""
+
+import numpy as np
+import pytest
+
+from swarm_net.ekf import EKF6State
+
+
+def test_predict_constant_velocity_and_accel() -> None:
+    ekf = EKF6State(initial_state=np.array([0.0, 0.0, 0.0, 1.0, 2.0, -1.0]))
+    state = ekf.predict(dt=1.0)
+    assert np.allclose(state[:3], [1.0, 2.0, -1.0])
+    state2 = ekf.predict(dt=1.0, accel=np.array([2.0, 0.0, 0.0]))
+    assert np.allclose(state2[:3], [3.0, 4.0, -2.0])
+    assert np.allclose(state2[3:6], [3.0, 2.0, -1.0])
+
+
+def test_predict_rejects_non_positive_dt() -> None:
+    ekf = EKF6State()
+    with pytest.raises(ValueError, match="dt must be positive"):
+        ekf.predict(0.0)
+
+
+def test_position_and_velocity_updates_converge() -> None:
+    ekf = EKF6State()
+    r_pos = np.eye(3) * 0.05
+    r_vel = np.eye(3) * 0.05
+    init_trace = np.trace(ekf.P)
+    for _ in range(15):
+        ekf.predict(0.1)
+        ekf.update_position(np.array([5.0, -2.0, 1.5]), r_pos)
+        ekf.update_velocity(np.array([0.0, 0.0, 0.0]), r_vel)
+    assert np.allclose(ekf.x[:3], [5.0, -2.0, 1.5], atol=0.1)
+    assert np.allclose(ekf.x[3:6], [0.0, 0.0, 0.0], atol=0.1)
+    assert np.trace(ekf.P) < init_trace
