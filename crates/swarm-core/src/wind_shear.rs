@@ -55,3 +55,32 @@ pub enum WindShearAlert {
     Warning,
     Critical,
 }
+
+/// Compute vertical wind shear magnitude (1/s) between two 3D wind samples.
+pub fn compute_vertical_shear(a: &WindSample, b: &WindSample, min_dz_m: f64) -> f64 {
+    let dz = (b.position_m.z - a.position_m.z).abs();
+    if dz < min_dz_m {
+        return 0.0;
+    }
+    let dv = b.wind_mps.sub(a.wind_mps).norm();
+    dv / dz
+}
+
+/// Compute horizontal wind shear magnitude (1/s) between two 3D wind samples.
+pub fn compute_horizontal_shear(a: &WindSample, b: &WindSample, min_dxy_m: f64) -> f64 {
+    let dx = b.position_m.x - a.position_m.x;
+    let dy = b.position_m.y - a.position_m.y;
+    let dxy = (dx * dx + dy * dy).sqrt();
+    if dxy < min_dxy_m {
+        return 0.0;
+    }
+    let dv = b.wind_mps.sub(a.wind_mps).norm();
+    dv / dxy
+}
+
+/// Compute combined 3D wind shear magnitude (1/s) from vertical and horizontal gradients.
+pub fn compute_total_shear(a: &WindSample, b: &WindSample, config: &ShearConfig) -> f64 {
+    let vs = compute_vertical_shear(a, b, config.min_altitude_delta_m);
+    let hs = compute_horizontal_shear(a, b, config.min_horizontal_delta_m);
+    (vs * vs + hs * hs).sqrt()
+}
