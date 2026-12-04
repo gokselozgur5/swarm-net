@@ -59,3 +59,43 @@ pub fn calibrate_qnh(pressure_hpa: f64, known_altitude_m: f64) -> Result<f64, Ba
     }
     Ok(pressure_hpa / ratio.powf(5.25587611))
 }
+
+/// Stateful barometric altimeter with EMA altitude and variometer filtering.
+#[derive(Debug, Clone)]
+pub struct BaroAltimeter {
+    config: BaroConfig,
+    altitude_m: Option<f64>,
+    vertical_speed_mps: f64,
+}
+
+impl BaroAltimeter {
+    pub fn new(config: BaroConfig) -> Self {
+        Self { config, altitude_m: None, vertical_speed_mps: 0.0 }
+    }
+
+    pub fn set_qnh(&mut self, qnh_hpa: f64) -> Result<(), BaroError> {
+        if !qnh_hpa.is_finite() || qnh_hpa <= 0.0 {
+            return Err(BaroError::InvalidQnh);
+        }
+        self.config.qnh_hpa = qnh_hpa;
+        Ok(())
+    }
+
+    pub fn update(&mut self, pressure_hpa: f64, dt_s: f64) -> Result<BaroReading, BaroError> {
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(BaroError::InvalidDt);
+        }
+        let raw_alt = pressure_to_altitude(pressure_hpa, self.config.qnh_hpa)?;
+        let prev_alt = self.altitude_m.unwrap_or(raw_alt);
+        let filtered_alt = prev_alt + self.config.alt_alpha * (raw_alt - prev_alt);
+        let raw_vario = (filtered_alt - prev_alt) / dt_s;
+        self.vertical_speed_mps +=
+            self.config.vario_alpha * (raw_vario - self.vertical_speed_mps);
+        self.altitude_m = Some(filtered_alt);
+        Ok(BaroReading {
+            pressure_hpa,
+            altitude_m: filtered_alt,
+            vertical_speed_mps: self.vertical_speed_mps,
+        })
+    }
+}
