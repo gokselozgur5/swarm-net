@@ -42,3 +42,52 @@ class VioState:
     position: Vec3
     scale: float
     drift_bias: Vec3
+
+
+def _norm(v: Vec3) -> float:
+    return (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) ** 0.5
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return max(low, min(high, value))
+
+
+class VioFusionFilter:
+    """Fuses unscaled visual odometry with inertial deltas for scale and drift."""
+
+    def __init__(self, config: VioConfig | None = None) -> None:
+        self._cfg = config or VioConfig()
+        self.reset()
+
+    def reset(self) -> None:
+        self._pos: Vec3 = (0.0, 0.0, 0.0)
+        self._scale: float = 1.0
+        self._drift_bias: Vec3 = (0.0, 0.0, 0.0)
+
+    def state(self) -> VioState:
+        return VioState(position=self._pos, scale=self._scale, drift_bias=self._drift_bias)
+
+    def update(self, vio: VioSample, imu: ImuDelta) -> VioState:
+        if vio.dt <= 0.0 or imu.dt <= 0.0 or vio.confidence <= 0.0:
+            return self.state()
+
+        vio_norm = _norm(vio.delta_pos)
+        imu_norm = _norm(imu.delta_pos)
+        imu_speed = _norm(imu.velocity)
+        conf = _clamp(vio.confidence, 0.0, 1.0)
+
+        if imu_speed >= self._cfg.min_speed and vio_norm > 1e-6:
+            inst_scale = _clamp(imu_norm / vio_norm, self._cfg.min_scale, self._cfg.max_scale)
+            alpha_s = self._cfg.scale_alpha * conf
+            self._scale = (1.0 - alpha_s) * self._scale + alpha_s * inst_scale
+
+        scaled_vio = tuple(self._scale * c for c in vio.delta_pos)
+        residual = tuple((sv - idp) / vio.dt for sv, idp in zip(scaled_vio, imu.delta_pos))
+        alpha_d = self._cfg.drift_alpha * conf
+        self._drift_bias = tuple(
+            (1.0 - alpha_d) * b + alpha_d * r for b, r in zip(self._drift_bias, residual)
+        )  # type: ignore[assignment]
+
+        corrected = tuple(sv - b * vio.dt for sv, b in zip(scaled_vio, self._drift_bias))
+        self._pos = tuple(p + c for p, c in zip(self._pos, corrected))  # type: ignore[assignment]
+        return self.state()
