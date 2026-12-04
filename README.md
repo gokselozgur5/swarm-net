@@ -2,6 +2,10 @@
 
 Decentralized autonomous drone swarm simulation and mesh coordination engine for ROS 2 and PX4.
 
+## Live Demo
+
+Run the interactive swarm simulation demo using either the Rust core CLI or the Python package CLI.
+
 ## Technology Stack
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
