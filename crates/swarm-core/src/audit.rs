@@ -47,3 +47,59 @@ pub(crate) fn compute_entry_hash(
     }
     h
 }
+
+/// Append-only hash-chained audit log.
+#[derive(Debug, Clone, Default)]
+pub struct AuditLog {
+    entries: Vec<AuditEntry>,
+}
+
+impl AuditLog {
+    /// Creates an empty audit log.
+    pub fn new() -> Self {
+        Self { entries: Vec::new() }
+    }
+
+    /// Appends a new event and links it to the previous entry hash.
+    pub fn record(
+        &mut self,
+        timestamp_ms: u64,
+        agent_id: u32,
+        severity: AuditSeverity,
+        event: impl Into<String>,
+    ) -> &AuditEntry {
+        let seq = self.entries.len() as u64;
+        let prev_hash = self.entries.last().map_or(0, |e| e.hash);
+        let event = event.into();
+        let hash = compute_entry_hash(seq, timestamp_ms, agent_id, severity, &event, prev_hash);
+        self.entries.push(AuditEntry { seq, timestamp_ms, agent_id, severity, event, prev_hash, hash });
+        self.entries.last().expect("just pushed")
+    }
+
+    /// Verifies that all entries form an unbroken hash chain from genesis.
+    pub fn verify_chain(&self) -> bool {
+        let mut expected_prev = 0u64;
+        for (idx, e) in self.entries.iter().enumerate() {
+            if e.seq != idx as u64 || e.prev_hash != expected_prev {
+                return false;
+            }
+            let expected = compute_entry_hash(e.seq, e.timestamp_ms, e.agent_id, e.severity, &e.event, e.prev_hash);
+            if e.hash != expected {
+                return false;
+            }
+            expected_prev = e.hash;
+        }
+        true
+    }
+
+    /// Returns all entries matching at least the given severity.
+    pub fn entries_at_least(&self, min_severity: AuditSeverity) -> Vec<&AuditEntry> {
+        self.entries.iter().filter(|e| e.severity >= min_severity).collect()
+    }
+
+    /// Returns the number of recorded entries.
+    pub fn len(&self) -> usize { self.entries.len() }
+
+    /// Returns true if no entries have been recorded.
+    pub fn is_empty(&self) -> bool { self.entries.is_empty() }
+}

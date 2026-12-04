@@ -1,6 +1,7 @@
 //! High-performance core primitives for swarm-net.
 
 pub mod auction;
+pub mod audit;
 pub mod avoidance;
 pub mod battery;
 pub mod consensus;
@@ -30,6 +31,7 @@ pub mod wind;
 pub mod zenoh_bus;
 
 pub use auction::{assign_tasks, Bid, TaskAssignment};
+pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
