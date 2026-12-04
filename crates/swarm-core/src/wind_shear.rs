@@ -84,3 +84,33 @@ pub fn compute_total_shear(a: &WindSample, b: &WindSample, config: &ShearConfig)
     let hs = compute_horizontal_shear(a, b, config.min_horizontal_delta_m);
     (vs * vs + hs * hs).sqrt()
 }
+
+/// Estimate wind gust statistics from a slice of wind samples.
+pub fn estimate_gust(samples: &[WindSample]) -> GustEstimate {
+    if samples.is_empty() {
+        return GustEstimate {
+            mean_speed_mps: 0.0,
+            peak_speed_mps: 0.0,
+            gust_spread_mps: 0.0,
+            gust_factor: 1.0,
+        };
+    }
+    let mut sum = 0.0;
+    let mut peak = 0.0_f64;
+    for s in samples {
+        let speed = s.wind_mps.norm();
+        sum += speed;
+        if speed > peak {
+            peak = speed;
+        }
+    }
+    let mean = sum / samples.len() as f64;
+    let spread = (peak - mean).max(0.0);
+    let factor = if mean > 1e-6 { peak / mean } else { 1.0 };
+    GustEstimate {
+        mean_speed_mps: mean,
+        peak_speed_mps: peak,
+        gust_spread_mps: spread,
+        gust_factor: factor,
+    }
+}
