@@ -43,3 +43,25 @@ def path_length(waypoints: list[Vec3]) -> float:
     if len(waypoints) < 2:
         return 0.0
     return sum(a.distance_to(b) for a, b in zip(waypoints, waypoints[1:]))
+
+
+def plan_expanding_square(
+    center: Vec3, spacing: float, rings: int
+) -> list[Vec3]:
+    """Generate an expanding-square SAR pattern outward from center."""
+    if spacing <= 0:
+        raise ValueError("spacing must be positive")
+    if rings < 1:
+        raise ValueError("rings must be at least 1")
+    waypoints: list[Vec3] = [center]
+    x, y, z = center.x, center.y, center.z
+    directions = ((1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0))
+    leg_index = 0
+    for _ in range(rings * 2):
+        step_len = ((leg_index // 2) + 1) * spacing
+        dx, dy = directions[leg_index % 4]
+        x += dx * step_len
+        y += dy * step_len
+        waypoints.append(Vec3(x, y, z))
+        leg_index += 1
+    return waypoints
