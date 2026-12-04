@@ -29,6 +29,7 @@ pub mod mpc;
 pub mod optical_flow;
 pub mod orca;
 pub mod orchestrator;
+pub mod ota;
 pub mod path_astar;
 pub mod pid;
 pub mod poly_fence;
