@@ -15,6 +15,7 @@ pub mod ffi;
 pub mod formation;
 pub mod geofence;
 pub mod ghostmesh;
+pub mod gimbal;
 pub mod hungarian;
 pub mod jamming;
 pub mod lidar;
@@ -66,6 +67,7 @@ pub use ffi::{
 pub use formation::{generate_formation, FormationKind};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
+pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
