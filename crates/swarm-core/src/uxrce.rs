@@ -55,3 +55,49 @@ pub struct OffboardControlMode {
     pub velocity: bool,
     pub acceleration: bool,
 }
+
+/// Adapter converting swarm-net ENU kinematics to PX4 Micro-XRCE-DDS NED messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UxrceAdapter {
+    pub sys_id: u8,
+}
+
+impl UxrceAdapter {
+    pub const fn new(sys_id: u8) -> Self {
+        Self { sys_id }
+    }
+
+    /// Returns true when the vehicle is armed, in offboard mode, and healthy.
+    pub fn is_offboard_ready(status: &VehicleStatus) -> bool {
+        status.arming_state == ArmingState::Armed
+            && status.nav_state == NavState::Offboard
+            && !status.failsafe
+            && status.pre_flight_checks_pass
+    }
+
+    /// Converts ENU position and velocity (`Vec3`) into a PX4 NED `TrajectorySetpoint`.
+    pub fn to_trajectory_setpoint(
+        &self,
+        timestamp_us: u64,
+        pos_enu: Vec3,
+        vel_enu: Vec3,
+        yaw_rad: f32,
+    ) -> TrajectorySetpoint {
+        TrajectorySetpoint {
+            timestamp_us,
+            position_ned: [pos_enu.y as f32, pos_enu.x as f32, -pos_enu.z as f32],
+            velocity_ned: [vel_enu.y as f32, vel_enu.x as f32, -vel_enu.z as f32],
+            yaw_rad,
+        }
+    }
+
+    /// Builds an `OffboardControlMode` heartbeat for position+velocity control.
+    pub fn offboard_heartbeat(&self, timestamp_us: u64) -> OffboardControlMode {
+        OffboardControlMode {
+            timestamp_us,
+            position: true,
+            velocity: true,
+            acceleration: false,
+        }
+    }
+}
