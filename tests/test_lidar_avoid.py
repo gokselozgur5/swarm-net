@@ -1,0 +1,47 @@
+"""Unit tests for 360-degree LaserScan sector binning and repulsive field."""
+
+import math
+import pytest
+
+from swarm_net.lidar_avoid import LaserScan, bin_sectors, compute_repulsive_field
+
+
+def test_bin_sectors_filters_invalid_and_picks_minimum() -> None:
+    """Invalid/out-of-range readings are ignored; minimum per sector wins."""
+    ranges = [math.inf, 0.05, 5.0, 2.0, 35.0, 1.5, 4.0, math.nan]
+    scan = LaserScan(ranges=ranges, range_min=0.1, range_max=30.0)
+    sectors = bin_sectors(scan, num_sectors=4)
+    assert len(sectors) == 4
+    assert math.isinf(sectors[0].min_range)
+    assert sectors[1].min_range == pytest.approx(2.0)
+    assert sectors[2].min_range == pytest.approx(1.5)
+    assert sectors[3].min_range == pytest.approx(4.0)
+
+
+def test_repulsive_field_pushes_away_from_front_obstacle() -> None:
+    """An obstacle at angle 0 produces a negative-X repulsive force."""
+    scan = LaserScan(ranges=[1.0, 10.0, 10.0, 10.0])
+    sectors = bin_sectors(scan, num_sectors=4)
+    force = compute_repulsive_field(sectors, influence_radius=3.0, gain=1.0)
+    assert force.x < 0.0
+    assert force.z == 0.0
+
+
+def test_repulsive_field_zero_when_clear() -> None:
+    """Obstacles beyond influence_radius produce zero repulsive force."""
+    scan = LaserScan(ranges=[5.0] * 8)
+    sectors = bin_sectors(scan, num_sectors=8)
+    force = compute_repulsive_field(sectors, influence_radius=3.0, gain=1.0)
+    assert force.x == pytest.approx(0.0)
+    assert force.y == pytest.approx(0.0)
+    assert force.z == 0.0
+
+
+def test_invalid_parameters_raise() -> None:
+    """Invalid scan or binning parameters raise ValueError."""
+    with pytest.raises(ValueError):
+        LaserScan(ranges=[1.0], range_min=0.0)
+    with pytest.raises(ValueError):
+        bin_sectors(LaserScan(ranges=[1.0]), num_sectors=0)
+    with pytest.raises(ValueError):
+        compute_repulsive_field([], influence_radius=-1.0)
