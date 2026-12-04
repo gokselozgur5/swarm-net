@@ -3,6 +3,7 @@
 pub mod acoustic;
 pub mod adsb;
 pub mod airspace;
+pub mod apriltag;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
@@ -63,6 +64,9 @@ pub use adsb::{
     decode_df17_frame, AdsbError, AdsbFrame, AdsbPayload, AdsbTracker, AircraftState, IcaoAddress,
 };
 pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
+pub use apriltag::{
+    estimate_tag_pose, AprilTagError, CameraIntrinsics, TagDetection, TagFamily, TagPose,
+};
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
 pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
