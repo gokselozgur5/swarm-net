@@ -1,0 +1,50 @@
+"""Unit tests for the 2D Dubins shortest-path planner."""
+
+import math
+import pytest
+
+from swarm_net.dubins import DubinsWord, plan_dubins_path, sample_dubins_path
+
+
+def _angle_diff(a: float, b: float) -> float:
+    return abs((a - b + math.pi) % (2.0 * math.pi) - math.pi)
+
+
+def test_straight_line_lsl_and_rsr() -> None:
+    path = plan_dubins_path((0.0, 0.0, 0.0), (10.0, 0.0, 0.0), turn_radius=2.0)
+    assert math.isclose(path.total_length, 10.0, abs_tol=1e-6)
+    poses = sample_dubins_path((0.0, 0.0, 0.0), path, step_size=0.5)
+    assert math.isclose(poses[-1][0], 10.0, abs_tol=1e-5)
+    assert math.isclose(poses[-1][1], 0.0, abs_tol=1e-5)
+    assert _angle_diff(poses[-1][2], 0.0) < 1e-5
+
+
+@pytest.mark.parametrize(
+    "start,goal,radius",
+    [
+        ((0.0, 0.0, 0.0), (5.0, 5.0, math.pi / 2.0), 1.5),
+        ((1.0, -2.0, math.pi / 3.0), (-4.0, 3.0, -math.pi / 4.0), 2.0),
+        ((0.0, 0.0, 0.0), (0.5, 0.0, math.pi), 3.0),
+        ((0.0, 0.0, math.pi), (0.5, 0.0, 0.0), 3.0),
+    ],
+)
+def test_sampled_endpoint_matches_goal(
+    start: tuple[float, float, float],
+    goal: tuple[float, float, float],
+    radius: float,
+) -> None:
+    path = plan_dubins_path(start, goal, turn_radius=radius)
+    assert path.word in tuple(DubinsWord)
+    poses = sample_dubins_path(start, path, step_size=0.25)
+    assert math.isclose(poses[-1][0], goal[0], abs_tol=1e-4)
+    assert math.isclose(poses[-1][1], goal[1], abs_tol=1e-4)
+    assert _angle_diff(poses[-1][2], goal[2]) < 1e-4
+
+
+def test_zero_distance_and_invalid_inputs() -> None:
+    path = plan_dubins_path((1.0, 2.0, 0.5), (1.0, 2.0, 0.5), turn_radius=1.0)
+    assert math.isclose(path.total_length, 0.0, abs_tol=1e-6)
+    with pytest.raises(ValueError):
+        plan_dubins_path((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), turn_radius=0.0)
+    with pytest.raises(ValueError):
+        sample_dubins_path((0.0, 0.0, 0.0), path, step_size=-1.0)
