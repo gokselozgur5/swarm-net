@@ -86,3 +86,34 @@ impl CoopCoordinator {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_invalid_config_rejected() {
+        let cfg = CoopConfig {
+            max_horizontal_err_m: 0.0,
+            ..CoopConfig::default()
+        };
+        assert_eq!(CoopCoordinator::new(cfg), Err(CoopError::InvalidTolerance));
+    }
+
+    #[test]
+    fn test_evaluate_approaching_and_aligned() {
+        let mut coord = CoopCoordinator::new(CoopConfig::default()).unwrap();
+        assert_eq!(coord.evaluate(3.0, 4.0, 0.2, 1.0), Ok(CoopState::Approaching));
+        assert_eq!(coord.evaluate(0.5, 0.5, 0.3, 0.5), Ok(CoopState::Aligned));
+    }
+
+    #[test]
+    fn test_evaluate_speed_exceeded_aborts() {
+        let mut coord = CoopCoordinator::new(CoopConfig::default()).unwrap();
+        assert_eq!(
+            coord.evaluate(0.1, 0.1, 0.1, 3.5),
+            Err(CoopError::SpeedExceeded)
+        );
+        assert_eq!(coord.state, CoopState::Aborted);
+    }
+}
