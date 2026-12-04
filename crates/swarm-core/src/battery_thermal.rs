@@ -72,3 +72,14 @@ pub fn derating_factor(temp_c: f64, cfg: &BatteryThermalConfig) -> f64 {
     let span = cfg.critical_temp_c - cfg.warn_temp_c;
     ((cfg.critical_temp_c - temp_c) / span).clamp(0.0, 1.0)
 }
+
+/// Classifies the current battery temperature into a [`ThermalAlert`] state.
+pub fn classify_alert(temp_c: f64, cfg: &BatteryThermalConfig) -> ThermalAlert {
+    if temp_c >= cfg.critical_temp_c {
+        ThermalAlert::Critical
+    } else if temp_c >= cfg.warn_temp_c {
+        ThermalAlert::Warning
+    } else {
+        ThermalAlert::Nominal
+    }
+}
