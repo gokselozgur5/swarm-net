@@ -48,3 +48,45 @@ def vee_formation(
         rx, ry = _rotate_xy(-rank * spacing, side * rank * spacing, heading)
         points.append(Vec3(center.x + rx, center.y + ry, center.z))
     return points
+
+
+def grid_formation(
+    center: Vec3, count: int, spacing: float = 5.0, heading: float = 0.0
+) -> list[Vec3]:
+    """Generate a centered square-ish grid formation."""
+    _validate_formation_args(count, spacing)
+    if count == 0:
+        return []
+    cols = math.ceil(math.sqrt(count))
+    rows = math.ceil(count / cols)
+    points: list[Vec3] = []
+    for i in range(count):
+        r, c = divmod(i, cols)
+        dx = (c - (cols - 1) / 2.0) * spacing
+        dy = (r - (rows - 1) / 2.0) * spacing
+        rx, ry = _rotate_xy(dx, dy, heading)
+        points.append(Vec3(center.x + rx, center.y + ry, center.z))
+    return points
+
+
+def ring_formation(
+    center: Vec3, count: int, spacing: float = 5.0, heading: float = 0.0
+) -> list[Vec3]:
+    """Generate a circular ring formation with chord spacing."""
+    _validate_formation_args(count, spacing)
+    if count == 0:
+        return []
+    if count == 1:
+        return [center]
+    radius = spacing / (2.0 * math.sin(math.pi / count))
+    points: list[Vec3] = []
+    for i in range(count):
+        angle = heading + (2.0 * math.pi * i) / count
+        points.append(
+            Vec3(
+                center.x + radius * math.cos(angle),
+                center.y + radius * math.sin(angle),
+                center.z,
+            )
+        )
+    return points
