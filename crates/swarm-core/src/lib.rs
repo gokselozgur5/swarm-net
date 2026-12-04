@@ -109,7 +109,7 @@ pub use path_astar::{plan_path, GridCell, GridMap};
 pub use payload::{PayloadConfig, PayloadController, PayloadError, PayloadSpec, PayloadState};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
-pub use relay::{plan_relay_positions, RelayConfig, RelayError, RelayNode};
+pub use relay::{plan_relay_positions, select_best_relay, RelayConfig, RelayError, RelayNode};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use rtk_gps::{
     estimated_accuracy_m, validate_solution, RtkConfig, RtkError, RtkFixMode, RtkSolution,
