@@ -45,3 +45,20 @@ class WindShearReport:
     vertical_shear_s: float
     gust_delta_mps: float
     alert_level: ShearAlertLevel
+
+
+def compute_vertical_shear(samples: Sequence[WindSample3D]) -> float:
+    """Return peak 3D vertical wind shear magnitude in 1/s across altitude pairs."""
+    if len(samples) < 2:
+        return 0.0
+    ordered = sorted(samples, key=lambda s: s.altitude_m)
+    peak_shear = 0.0
+    for prev, curr in zip(ordered, ordered[1:]):
+        dz = curr.altitude_m - prev.altitude_m
+        if dz < 1e-6:
+            continue
+        dv = hypot(curr.vx - prev.vx, curr.vy - prev.vy, curr.vz - prev.vz)
+        shear = dv / dz
+        if shear > peak_shear:
+            peak_shear = shear
+    return peak_shear
