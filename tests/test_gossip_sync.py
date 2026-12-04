@@ -40,3 +40,31 @@ def test_lww_merge_is_commutative_associative_idempotent() -> None:
     assert a.elements() == {"y", "z"}
     a.merge(b)
     assert a.elements() == {"y", "z"}
+
+
+def test_gossip_node_peer_selection_excludes_self() -> None:
+    nodes = [GossipSyncNode[str](node_id=f"n{i}", fanout=2) for i in range(4)]
+    for node in nodes:
+        node.set_seed(42)
+    selected = nodes[0].select_peers(nodes)
+    assert len(selected) == 2
+    assert all(p.node_id != "n0" for p in selected)
+
+
+def test_gossip_epidemic_convergence() -> None:
+    nodes = [GossipSyncNode[str](node_id=f"n{i}", fanout=2) for i in range(6)]
+    for idx, node in enumerate(nodes):
+        node.set_seed(100 + idx)
+
+    nodes[0].local_add("peer-a", 1.0)
+    nodes[1].local_add("peer-b", 2.0)
+    nodes[2].local_remove("peer-a", 3.0)
+    nodes[3].local_add("peer-c", 4.0)
+
+    for _ in range(5):
+        for node in nodes:
+            node.gossip_round(nodes)
+
+    expected = {"peer-b", "peer-c"}
+    for node in nodes:
+        assert node.state.elements() == expected
