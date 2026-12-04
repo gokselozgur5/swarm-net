@@ -1,0 +1,26 @@
+FROM ros:jazzy-ros-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV RMW_IMPLEMENTATION=rmw_zenoh_cpp
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    git \
+    python3-pip \
+    ros-jazzy-rmw-zenoh-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 https://github.com/eProsima/Micro-XRCE-DDS-Agent.git /tmp/uxrce \
+    && cmake -S /tmp/uxrce -B /tmp/uxrce/build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /tmp/uxrce/build -j"$(nproc)" \
+    && cmake --install /tmp/uxrce/build \
+    && ldconfig \
+    && rm -rf /tmp/uxrce
+
+WORKDIR /opt/swarm-net
+COPY . /opt/swarm-net
+
+RUN pip3 install --no-cache-dir --break-system-packages -e .
+
+CMD ["bash", "-lc", "source /opt/ros/jazzy/setup.bash && python3 -m swarm_net --help"]
