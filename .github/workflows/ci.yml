@@ -16,3 +16,5 @@ jobs:
           python-version: "3.11"
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
+      - name: Run Rust core tests
+        run: cargo test --manifest-path crates/swarm-core/Cargo.toml
