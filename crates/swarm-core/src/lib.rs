@@ -93,6 +93,9 @@ pub use baro::{
     ISA_SEA_LEVEL_HPA,
 };
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
+pub use battery_thermal::{
+    classify_alert, derating_factor, step_thermal, BatteryThermalConfig, ThermalAlert,
+};
 pub use bench_sim::{run_swarm_benchmark, BenchConfig, BenchReport};
 pub use boustrophedon::{
     generate_boustrophedon_path, BoustroConfig, BoustroError, BoustroPath, Waypoint2D,
