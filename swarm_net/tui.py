@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import threading
 from typing import Any
 
@@ -11,13 +12,17 @@ from swarm_net.llm_planner import LLMPlanner
 
 DEFAULT_ENDPOINT = "http://192.168.88.55:11434/v1/chat/completions"
 DEFAULT_MODEL = "qwen3-coder:30b"
+_SCHEMA_HINT = (
+    'Return ONLY valid JSON (no markdown, no backticks) matching: '
+    '{"mission_name": str, "drone_count": int, "formation": "grid"|"v_wedge"|"circle"|"line", '
+    '"waypoints": [{"task_id": str, "x": float, "y": float, "z": float, "priority": int}]}. '
+    "Use (0, 0, 1.5) for home/return commands. Mission: "
+)
 
 
 def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any]) -> dict[str, Any]:
     """Query Thor LLMPlanner and update shared Foxglove mission state in place."""
-    plan = planner.plan(
-        "Return ONLY valid JSON (no markdown) with mission_name, drone_count, formation, waypoints: " + prompt
-    )
+    plan = planner.plan(_SCHEMA_HINT + prompt)
     wp = plan.waypoints[0]
     state["goal"] = "return" if "home" in prompt.lower() or "eve" in prompt.lower() else plan.mission_name
     state["formation"] = plan.formation
@@ -43,6 +48,7 @@ async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 87
 
 def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
+    logging.getLogger("foxglove_websocket").setLevel(logging.WARNING)
     state = build_mission_state("patrol")
     planner = LLMPlanner(endpoint=endpoint, model=model, timeout_s=60.0)
     threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
