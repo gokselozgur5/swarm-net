@@ -117,3 +117,53 @@ pub fn solve_rigid_2d(pairs: &[(Point2D, Point2D)]) -> Result<Transform2D, IcpEr
     let ty = mty - (sin_t * msx + cos_t * msy);
     Ok(Transform2D { theta_rad, tx, ty })
 }
+
+fn compose_transform(a: Transform2D, b: Transform2D) -> Transform2D {
+    let (s, c) = a.theta_rad.sin_cos();
+    Transform2D {
+        theta_rad: a.theta_rad + b.theta_rad,
+        tx: c * b.tx - s * b.ty + a.tx,
+        ty: s * b.tx + c * b.ty + a.ty,
+    }
+}
+
+/// Align `source` scan onto `target` scan using iterative closest point.
+pub fn icp_align_2d(
+    source: &[Point2D],
+    target: &[Point2D],
+    config: IcpConfig,
+) -> Result<IcpResult, IcpError> {
+    if source.is_empty() || target.is_empty() {
+        return Err(IcpError::EmptyScan);
+    }
+    let mut total = Transform2D { theta_rad: 0.0, tx: 0.0, ty: 0.0 };
+    let mut prev_mse = f64::INFINITY;
+    let mut converged = false;
+    let mut iterations = 0;
+
+    for iter in 0..config.max_iterations {
+        iterations = iter + 1;
+        let transformed: Vec<Point2D> =
+            source.iter().map(|&p| transform_point(p, total)).collect();
+        let pairs = find_correspondences(&transformed, target, config.max_correspondence_dist);
+        let step = solve_rigid_2d(&pairs)?;
+        total = compose_transform(step, total);
+
+        let mse = pairs
+            .iter()
+            .map(|&(s, t)| {
+                let p = transform_point(s, step);
+                (p.x - t.x).powi(2) + (p.y - t.y).powi(2)
+            })
+            .sum::<f64>()
+            / pairs.len() as f64;
+        if (prev_mse - mse).abs() < config.convergence_tol {
+            prev_mse = mse;
+            converged = true;
+            break;
+        }
+        prev_mse = mse;
+    }
+
+    Ok(IcpResult { transform: total, mean_squared_error: prev_mse, iterations, converged })
+}
