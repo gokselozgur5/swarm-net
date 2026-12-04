@@ -43,3 +43,26 @@ class MissionCheckpoint:
             tmp_path = Path(tmp.name)
         os.replace(tmp_path, self.path)
         return self.path
+
+    def _read_valid(self, target: Path) -> CheckpointData | None:
+        if not target.exists():
+            return None
+        try:
+            data = json.loads(target.read_text(encoding="utf-8"))
+            step = int(data["step"])
+            state = dict(data["state"])
+            checksum = str(data["checksum"])
+        except (OSError, ValueError, TypeError, KeyError):
+            return None
+        if checksum != self._compute_checksum(step, state):
+            return None
+        return CheckpointData(step=step, state=state, checksum=checksum)
+
+    def load(self) -> CheckpointData | None:
+        """Load the latest valid checkpoint, falling back to backup on corruption."""
+        return self._read_valid(self.path) or self._read_valid(self.backup_path)
+
+    def clear(self) -> None:
+        """Remove primary and backup checkpoint files."""
+        self.path.unlink(missing_ok=True)
+        self.backup_path.unlink(missing_ok=True)
