@@ -1,0 +1,61 @@
+"""Interactive Thor LLM Mission TUI driving live Foxglove Studio 3D."""
+
+from __future__ import annotations
+
+import asyncio
+import threading
+from typing import Any
+
+from swarm_net.foxglove_live_server import _scene_payload, _tf_payload, build_mission_state
+from swarm_net.llm_planner import LLMPlanner
+
+DEFAULT_ENDPOINT = "http://192.168.88.55:11434/v1/chat/completions"
+DEFAULT_MODEL = "qwen3-coder:30b"
+
+
+def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any]) -> dict[str, Any]:
+    """Query Thor LLMPlanner and update shared Foxglove mission state in place."""
+    plan = planner.plan(
+        "Return ONLY valid JSON (no markdown) with mission_name, drone_count, formation, waypoints: " + prompt
+    )
+    wp = plan.waypoints[0]
+    state["goal"] = "return" if "home" in prompt.lower() or "eve" in prompt.lower() else plan.mission_name
+    state["formation"] = plan.formation
+    state["target_x"] = wp.x
+    state["target_y"] = wp.y
+    state["target_z"] = wp.z
+    return {"mission": plan.mission_name, "formation": plan.formation, "target": (wp.x, wp.y, wp.z)}
+
+
+async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 8765) -> None:
+    from foxglove_websocket.server import FoxgloveServer
+
+    async with FoxgloveServer(host, port, "swarm-net-tui") as server:
+        tf_id = await server.add_channel({"topic": "/tf", "encoding": "json", "schemaName": "foxglove.FrameTransforms", "schema": '{"type":"object"}'})
+        sc_id = await server.add_channel({"topic": "/swarm/scene", "encoding": "json", "schemaName": "foxglove.SceneUpdate", "schema": '{"type":"object"}'})
+        t = 0.0
+        while True:
+            await server.send_message(tf_id, int(t * 1e9), _tf_payload())
+            await server.send_message(sc_id, int(t * 1e9), _scene_payload(t, state))
+            await asyncio.sleep(0.1)
+            t += 0.1
+
+
+def run_tui(endpoint: str = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
+    """Start Foxglove WS server in background and read mission commands from stdin."""
+    state = build_mission_state("patrol")
+    planner = LLMPlanner(endpoint=endpoint, model=model, timeout_s=60.0)
+    threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
+    print("SWARM-NET TUI | Foxglove WS: ws://0.0.0.0:8765 | Type 'quit' to exit")
+    while True:
+        try:
+            cmd = input("swarm-tui> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not cmd or cmd.lower() in {"quit", "exit", "q"}:
+            break
+        print("Plan:", apply_prompt_to_state(planner, cmd, state))
+
+
+if __name__ == "__main__":
+    run_tui()
