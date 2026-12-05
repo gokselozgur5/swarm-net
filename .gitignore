@@ -1,0 +1,7 @@
+.cursor/
+__pycache__/
+*.egg-info/
+.venv/
+uv.lock
+crates/swarm-core/target/
+crates/swarm-core/Cargo.lock
