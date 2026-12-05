@@ -35,6 +35,7 @@ pub mod geo_corridor;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod gimbal;
+pub mod glideslope;
 pub mod gossip;
 pub mod health;
 pub mod hungarian;
@@ -164,6 +165,12 @@ pub use geo_corridor::{
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};
+pub use glideslope::{
+    compute_descent_rate_cmd, compute_glideslope_error, flare_vertical_profile,
+    should_trigger_go_around, ApproachGeometry, ApproachPhase, GlideslopeCommand,
+    GlideslopeConfig, GlideslopeController, GlideslopeError, GlideslopeErrorMetrics,
+    GoAroundReason,
+};
 pub use gossip::{GossipEntry, GossipNode};
 pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
