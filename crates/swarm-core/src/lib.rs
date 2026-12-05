@@ -110,6 +110,11 @@ pub use boustrophedon::{
 };
 pub use cbf_3d::{barrier_value, filter_velocity, CbfConfig, CbfError};
 pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
+pub use comms_blackout::{
+    classify_blackout_phase, compute_drift_radius, propagate_dead_reckoning,
+    select_nearest_safe_rally, BlackoutConfig, BlackoutError, BlackoutPhase, BlackoutSnapshot,
+    BlackoutTracker, RallyPoint, RallySelection,
+};
 pub use consensus::{ConsensusError, ConsensusRound, ConsensusState, Proposal, Vote};
 pub use coop_ugv::{CoopConfig, CoopCoordinator, CoopError, CoopState};
 pub use cot::{CotEvent, CotPoint};

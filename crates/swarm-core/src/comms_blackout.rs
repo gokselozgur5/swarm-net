@@ -198,4 +198,28 @@ impl BlackoutTracker {
         self.last_velocity_mps = velocity_mps;
         Ok(())
     }
+
+    /// Advances blackout timer by `dt_s`, propagates dead-reckoning, and returns a snapshot.
+    pub fn step_blackout(&mut self, dt_s: f64) -> Result<BlackoutSnapshot, BlackoutError> {
+        let next_pos = propagate_dead_reckoning(self.estimated_position, self.last_velocity_mps, dt_s)?;
+        self.estimated_position = next_pos;
+        self.elapsed_blackout_s += dt_s;
+        self.snapshot()
+    }
+
+    /// Returns the current blackout phase, elapsed duration, and drift uncertainty.
+    pub fn snapshot(&self) -> Result<BlackoutSnapshot, BlackoutError> {
+        Ok(BlackoutSnapshot {
+            phase: classify_blackout_phase(self.elapsed_blackout_s, &self.config)?,
+            elapsed_blackout_s: self.elapsed_blackout_s,
+            estimated_position: self.estimated_position,
+            drift_radius_m: compute_drift_radius(self.elapsed_blackout_s, &self.config)?,
+        })
+    }
+
+    /// Selects the nearest safe rally point from the tracker's current estimate and drift.
+    pub fn select_fallback_rally(&self, rallies: &[RallyPoint], jam_zones: &[JamZone]) -> Result<RallySelection, BlackoutError> {
+        let drift = compute_drift_radius(self.elapsed_blackout_s, &self.config)?;
+        select_nearest_safe_rally(self.estimated_position, drift, rallies, jam_zones, &self.config)
+    }
 }
