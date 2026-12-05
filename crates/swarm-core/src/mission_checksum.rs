@@ -273,3 +273,42 @@ impl MissionMerkleTree {
         Ok(InclusionProof { leaf_index, leaf_hash: self.levels[0][leaf_index], steps, root: self.root() })
     }
 }
+
+/// Verifies that `proof` folds cleanly up to `proof.root`.
+pub fn verify_proof(proof: &InclusionProof) -> Result<(), MissionChecksumError> {
+    let mut current = proof.leaf_hash;
+    for step in &proof.steps {
+        current = match step.side {
+            HashSide::Left => hash_internal_nodes(step.sibling, current),
+            HashSide::Right => hash_internal_nodes(current, step.sibling),
+        };
+    }
+    if current != proof.root {
+        return Err(MissionChecksumError::ProofRootMismatch { expected: proof.root, actual: current });
+    }
+    Ok(())
+}
+
+/// Verifies a [`MissionStep`] against an [`InclusionProof`] and trusted `expected_root`.
+pub fn verify_step(
+    step: &MissionStep,
+    proof: &InclusionProof,
+    expected_root: Digest256,
+) -> Result<(), MissionChecksumError> {
+    if proof.root != expected_root {
+        return Err(MissionChecksumError::ProofRootMismatch { expected: expected_root, actual: proof.root });
+    }
+    if hash_mission_step(step)? != proof.leaf_hash {
+        return Err(MissionChecksumError::ProofLeafMismatch);
+    }
+    verify_proof(proof)
+}
+
+/// Recomputes the Merkle root of `steps` and checks it against `expected_root`.
+pub fn verify_mission(steps: &[MissionStep], expected_root: Digest256) -> Result<(), MissionChecksumError> {
+    let actual = MissionMerkleTree::from_steps(steps)?.root();
+    if actual != expected_root {
+        return Err(MissionChecksumError::ProofRootMismatch { expected: expected_root, actual });
+    }
+    Ok(())
+}
