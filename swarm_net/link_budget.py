@@ -94,3 +94,41 @@ def validate_link_params(params: LinkParams) -> None:
     _require_non_negative(params.extra_loss_db, "extra_loss_db")
     if params.rx_sensitivity_dbm is not None:
         _require_finite(params.rx_sensitivity_dbm, "rx_sensitivity_dbm")
+
+
+def wavelength_m(freq_hz: float) -> float:
+    """Compute carrier wavelength in meters."""
+    return SPEED_OF_LIGHT_MPS / _require_positive(freq_hz, "freq_hz")
+
+
+def fspl_db(distance_m: float, freq_hz: float) -> float:
+    """Compute Free-Space Path Loss (FSPL) in dB."""
+    d = _require_positive(distance_m, "distance_m")
+    lam = wavelength_m(freq_hz)
+    return 20.0 * math.log10(4.0 * math.pi * d / lam)
+
+
+def eirp_dbm(params: LinkParams) -> float:
+    """Compute Effective Isotropic Radiated Power (EIRP) in dBm."""
+    validate_link_params(params)
+    return params.tx_power_dbm + params.tx_gain_dbi - params.tx_cable_loss_db
+
+
+def thermal_noise_floor_dbm(
+    bandwidth_hz: float,
+    noise_figure_db: float = 0.0,
+    temperature_k: float = STANDARD_TEMP_K,
+) -> float:
+    """Compute receiver thermal noise floor (kTB + NF) in dBm."""
+    bw = _require_positive(bandwidth_hz, "bandwidth_hz")
+    nf = _require_non_negative(noise_figure_db, "noise_figure_db")
+    temp = _require_positive(temperature_k, "temperature_k")
+    thermal_dbm = 10.0 * math.log10(BOLTZMANN_J_PER_K * temp * bw * 1000.0)
+    return thermal_dbm + nf
+
+
+def received_power_dbm(params: LinkParams) -> float:
+    """Compute expected received signal power in dBm."""
+    radiated = eirp_dbm(params)
+    path_loss = fspl_db(params.distance_m, params.freq_hz)
+    return radiated + params.rx_gain_dbi - params.rx_cable_loss_db - path_loss - params.extra_loss_db
