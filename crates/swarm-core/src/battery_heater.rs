@@ -321,4 +321,41 @@ mod tests {
             Err(BatteryHeaterError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn test_preflight_readiness_gate_conditions() {
+        let cfg = BatteryHeaterConfig::default();
+        let ready = evaluate_preflight_gate(&[16.0, 17.5], 3.85, &cfg).unwrap();
+        assert_eq!(ready.status, PreflightStatus::Ready);
+        assert!(ready.arming_allowed);
+
+        let cold = evaluate_preflight_gate(&[5.0, 6.0], 3.85, &cfg).unwrap();
+        assert_eq!(cold.status, PreflightStatus::HeatingRequired);
+        assert!(!cold.arming_allowed);
+
+        let spread = evaluate_preflight_gate(&[16.0, 24.0], 3.85, &cfg).unwrap();
+        assert_eq!(spread.status, PreflightStatus::BlockedCellSpread);
+        assert_eq!(evaluate_preflight_gate(&[18.0], 3.30, &cfg).unwrap().status, PreflightStatus::BlockedLowVoltage);
+        assert_eq!(evaluate_preflight_gate(&[46.0], 3.90, &cfg).unwrap().status, PreflightStatus::BlockedOverTemp);
+    }
+
+    #[test]
+    fn test_controller_preheat_floor_and_cutoff() {
+        let cfg = BatteryHeaterConfig::default();
+        let mut ctrl = BatteryHeaterController::new(cfg).unwrap();
+
+        let pre = ctrl.step(&BatteryPackSample { cell_temps_c: &[2.0, 3.0], min_cell_v: 3.8, in_flight: false, dt_s: 1.0 }).unwrap();
+        assert_eq!(pre.mode, HeaterMode::Preheat);
+        assert!(pre.duty_cycle > 0.0 && pre.heater_power_w > 0.0);
+
+        let flr = ctrl.step(&BatteryPackSample { cell_temps_c: &[8.0, 8.5], min_cell_v: 3.7, in_flight: true, dt_s: 1.0 }).unwrap();
+        assert_eq!(flr.mode, HeaterMode::MaintainFloor);
+        assert!(flr.derating_factor < 1.0);
+
+        let cut = ctrl.step(&BatteryPackSample { cell_temps_c: &[45.5, 46.0], min_cell_v: 3.7, in_flight: true, dt_s: 1.0 }).unwrap();
+        assert_eq!(cut.mode, HeaterMode::FaultCutoff);
+        assert_eq!(cut.duty_cycle, 0.0);
+        ctrl.reset();
+        assert_eq!(ctrl.mode(), HeaterMode::Off);
+    }
 }
