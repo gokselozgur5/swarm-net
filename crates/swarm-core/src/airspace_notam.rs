@@ -333,4 +333,36 @@ mod tests {
         reg.remove_notice("N1").expect("remove N1");
         assert!(reg.is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0).unwrap());
     }
+
+    #[test]
+    fn box_violation_segment_intersection_and_reroute_advisory() {
+        let mut reg = NotamRegistry::new();
+        reg.add_notice(cylinder_notice("CYL", 0.0, 500.0)).unwrap();
+        reg.add_notice(NotamNotice {
+            id: "BOX".to_string(),
+            severity: NotamSeverity::Prohibited,
+            window: TimeWindow::new(0.0, 500.0).unwrap(),
+            volume: TfrVolume::Box3d {
+                min: Vec3::new(200.0, -20.0, 20.0),
+                max: Vec3::new(240.0, 20.0, 80.0),
+            },
+            reason: "Launch box".to_string(),
+        }).unwrap();
+        let hits = reg.check_segment_conflicts(
+            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 100.0, 0.0,
+        ).unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].0.id, "CYL");
+        assert_eq!(hits[1].0.id, "BOX");
+        assert!((hits[0].1 - 70.0 / 300.0).abs() < 1e-6);
+        let adv = reg.advise_reroute(
+            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 100.0, 5.0, 10.0,
+        ).unwrap().expect("reroute advisory");
+        assert_eq!(adv.notice_id, "CYL");
+        assert!(reg.is_airspace_clear(adv.waypoint, 100.0, 5.0).unwrap());
+        assert!(adv.climb_alt_m.unwrap() > 95.0);
+        assert!(reg.advise_reroute(
+            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 600.0, 5.0, 10.0,
+        ).unwrap().is_none());
+    }
 }
