@@ -116,3 +116,37 @@ def test_deadman_trip_recovery_hysteresis_and_reset() -> None:
     reset = wd.reset_subsystem("uav-2", "nav", timestamp_s=6.5)
     assert reset.health == SubsystemHealth.HEALTHY
     assert reset.current_action == RecoveryAction.NONE
+
+
+def test_fleet_health_summary_alerts_and_unregister() -> None:
+    crit = SubsystemPolicy(
+        "flight",
+        timeout_s=2.0,
+        deadman_timeout_s=4.0,
+        escalation_ladder=(RecoveryAction.WARN, RecoveryAction.KILL_SWITCH),
+        critical=True,
+    )
+    aux = SubsystemPolicy("cam", timeout_s=2.0, critical=False)
+    wd = SwarmWatchdog(default_policies=(crit, aux))
+    wd.register_node("uav-a", timestamp_s=0.0)
+    wd.register_node("uav-b", timestamp_s=0.0)
+
+    wd.heartbeat("uav-a", "flight", timestamp_s=3.5)
+    wd.heartbeat("uav-a", "cam", timestamp_s=3.5)
+    wd.heartbeat("uav-b", "cam", timestamp_s=1.0)
+
+    summary = wd.fleet_summary(timestamp_s=4.5)
+    assert summary.total_nodes == 2
+    assert summary.total_subsystems == 4
+    assert summary.healthy_count == 2
+    assert summary.timed_out_count == 1
+    assert summary.dead_count == 1
+    assert summary.highest_action == RecoveryAction.KILL_SWITCH
+    assert summary.unhealthy_nodes == ("uav-b",)
+    assert summary.dead_nodes == ("uav-b",)
+    assert summary.critical_alerts == ("uav-b:flight:dead:kill_switch",)
+    assert set(wd.node_health("uav-a", 4.5)) == {"cam", "flight"}
+    assert len(wd.events("uav-b")) >= 1
+    assert wd.unregister_node("uav-b")
+    assert not wd.unregister_node("uav-b")
+    assert wd.fleet_summary().total_nodes == 1
