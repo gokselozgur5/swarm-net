@@ -284,3 +284,42 @@ pub fn localize_optical_beacon(
     let confidence = ((-rms_angular_error_rad / cfg.max_rms_angle_rad).exp() * (rays.len() as f64 / 4.0).clamp(0.5, 1.0)).clamp(0.0, 1.0);
     Ok(TriangulatedBeacon { position, rms_angular_error_rad, gdop: trace_inv.sqrt(), confidence, used_observers: rays.len() })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strobe_roundtrip_and_jitter_tolerance() {
+        let cfg = StrobeConfig::default();
+        let mut pulses = encode_strobe_pulses(0x1337, 0x09, &cfg).unwrap();
+        pulses[0].duration_ms *= 1.15;
+        if let Some(p) = pulses.iter_mut().find(|p| p.is_lit) {
+            p.intensity = 0.85;
+        }
+        let decoded = decode_strobe_pulses(&pulses, OpticalBand::Infrared850nm, &cfg).unwrap();
+        assert_eq!(decoded.beacon_id, 0x1337);
+        assert_eq!(decoded.flags, 0x09);
+        assert_eq!(decoded.band, OpticalBand::Infrared850nm);
+        assert!(decoded.signal_strength > 0.8);
+    }
+
+    #[test]
+    fn strobe_rejects_preamble_checksum_and_contrast_faults() {
+        let cfg = StrobeConfig::default();
+        let bad_pre = StrobeConfig { preamble: 0x5, ..cfg };
+        let pulses_pre = encode_strobe_pulses(42, 3, &bad_pre).unwrap();
+        assert_eq!(decode_strobe_pulses(&pulses_pre, OpticalBand::VisibleGreen, &cfg), Err(OpticalBeaconError::PreambleMismatch));
+
+        let mut pulses = encode_strobe_pulses(42, 3, &cfg).unwrap();
+        let last = pulses.len() - 1;
+        pulses[last].is_lit = !pulses[last].is_lit;
+        pulses[last].intensity = if pulses[last].is_lit { 1.0 } else { 0.0 };
+        assert_eq!(decode_strobe_pulses(&pulses, OpticalBand::VisibleRed, &cfg), Err(OpticalBeaconError::ChecksumMismatch));
+
+        let mut dim = encode_strobe_pulses(7, 1, &cfg).unwrap();
+        dim.iter_mut().filter(|p| p.is_lit).for_each(|p| p.intensity = 0.1);
+        assert_eq!(decode_strobe_pulses(&dim, OpticalBand::Infrared940nm, &cfg), Err(OpticalBeaconError::InvalidStrobeSequence));
+        assert_eq!(StrobeConfig { slot_duration_ms: 0.0, ..cfg }.validate(), Err(OpticalBeaconError::InvalidConfig));
+    }
+}
