@@ -114,3 +114,48 @@ pub struct SeparationAdvisory {
     pub recommended_lateral_shift_m: f64,
     pub recommended_climb_m: f64,
 }
+
+const GRAVITY_MPS2: f64 = 9.80665;
+const MIN_WAKE_AIRSPEED_MPS: f64 = 2.0;
+
+fn is_vec_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+impl WakeLeader {
+    /// Validates leader kinematics, span, and non-negative circulation.
+    pub fn validate(&self) -> Result<(), WakeError> {
+        if !is_vec_finite(self.position_m)
+            || !is_vec_finite(self.velocity_mps)
+            || !self.rotor_span_m.is_finite()
+            || !self.circulation_m2s.is_finite()
+        {
+            return Err(WakeError::NonFiniteInput);
+        }
+        if self.rotor_span_m <= 0.0 || self.circulation_m2s < 0.0 {
+            return Err(WakeError::InvalidGeometry("span must be positive"));
+        }
+        Ok(())
+    }
+}
+
+/// Estimates initial vortex circulation (m^2/s) from weight, speed, and span.
+pub fn estimate_circulation_m2s(
+    mass_kg: f64,
+    airspeed_mps: f64,
+    span_m: f64,
+    air_density_kgm3: f64,
+) -> Result<f64, WakeError> {
+    if !mass_kg.is_finite()
+        || !airspeed_mps.is_finite()
+        || !span_m.is_finite()
+        || !air_density_kgm3.is_finite()
+    {
+        return Err(WakeError::NonFiniteInput);
+    }
+    if mass_kg <= 0.0 || airspeed_mps < 0.0 || span_m <= 0.0 || air_density_kgm3 <= 0.0 {
+        return Err(WakeError::InvalidGeometry("physical wake inputs must be positive"));
+    }
+    let effective_speed = airspeed_mps.max(MIN_WAKE_AIRSPEED_MPS);
+    Ok((mass_kg * GRAVITY_MPS2) / (air_density_kgm3 * effective_speed * span_m))
+}
