@@ -228,3 +228,26 @@ def _decode_frame_at(
         contrast_ratio=contrast,
         parity_valid=parity_valid,
     )
+
+
+def decode_strobe_stream(
+    samples: Sequence[StrobePulse],
+    config: StrobeConfig = StrobeConfig(),
+    require_valid_parity: bool = False,
+) -> list[StrobeFrame]:
+    """Decode optical strobe frames from a StrobePulse stream."""
+    validate_strobe_config(config)
+    band = _validate_samples(samples)
+    t0, contrast, bits = _binarize_samples(samples, config)
+    frame_len = len(config.preamble_bits) + config.id_bits + (1 if config.parity_bit else 0)
+    frames: list[StrobeFrame] = []
+    idx = 0
+    while idx + frame_len <= len(bits):
+        frame = _decode_frame_at(bits, idx, config, band, t0, contrast)
+        if frame is not None:
+            if not require_valid_parity or frame.parity_valid:
+                frames.append(frame)
+            idx += frame_len
+        else:
+            idx += 1
+    return frames
