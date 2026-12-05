@@ -93,3 +93,40 @@ def assign_formation_roles(
         for row, col in result.assignments
     }
     return assignments, result.total_cost, dropped
+
+
+def _ease_alpha(t: float, smoothing: str) -> float:
+    """Map normalized progress t in [0, 1] using linear or smoothstep easing."""
+    if smoothing == "linear":
+        return t
+    if smoothing == "smoothstep":
+        return t * t * (3.0 - 2.0 * t)
+    raise ValueError(f"Unknown smoothing mode: {smoothing!r}")
+
+
+def _resolve_step_collisions(
+    positions: dict[str, Vec3], min_sep: float
+) -> tuple[dict[str, Vec3], float]:
+    """Separate pairs closer than min_sep and return adjusted positions and min distance."""
+    ids = sorted(positions)
+    pos = dict(positions)
+    if len(ids) < 2:
+        return pos, math.inf
+    for _ in range(3 if min_sep > 0.0 else 0):
+        for i in range(len(ids)):
+            for j in range(i + 1, len(ids)):
+                a, b = ids[i], ids[j]
+                pa, pb = pos[a], pos[b]
+                dx, dy, dz = pb.x - pa.x, pb.y - pa.y, pb.z - pa.z
+                dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+                if dist < min_sep:
+                    ux, uy, uz = (dx / dist, dy / dist, dz / dist) if dist > 1e-9 else (0.0, 1.0, 0.0)
+                    push = 0.5 * (min_sep - dist) + 1e-6
+                    pos[a] = Vec3(pa.x - ux * push, pa.y - uy * push, pa.z - uz * push)
+                    pos[b] = Vec3(pb.x + ux * push, pb.y + uy * push, pb.z + uz * push)
+    min_dist = min(
+        pos[ids[i]].distance_to(pos[ids[j]])
+        for i in range(len(ids))
+        for j in range(i + 1, len(ids))
+    )
+    return pos, min_dist
