@@ -38,3 +38,39 @@ def test_segment_distance_and_containment() -> None:
     assert corridor_contains_point(c, Vec3(50, 2, 22), t=15.0) is True
     assert corridor_contains_point(c, Vec3(50, 2, 24), t=15.0) is False
     assert corridor_contains_point(c, Vec3(50, 2, 22), t=30.0) is False
+
+
+def test_conflict_detection_and_reservation_lifecycle() -> None:
+    mgr = GeoCorridorManager()
+    c1 = CorridorSpec(Vec3(0, 0, 50), Vec3(100, 0, 50), radius_m=5.0, t_start=0.0, t_end=20.0)
+    c_cross = CorridorSpec(Vec3(50, -20, 54), Vec3(50, 20, 54), radius_m=5.0, t_start=10.0, t_end=30.0)
+    c_disjoint_t = CorridorSpec(Vec3(50, -20, 54), Vec3(50, 20, 54), radius_m=5.0, t_start=20.0, t_end=40.0)
+
+    assert corridors_conflict(c1, c_cross) is True
+    assert corridors_conflict(c1, c_disjoint_t) is False
+    r1 = mgr.reserve("uav-1", c1)
+    assert r1 is not None and mgr.reserve("uav-2", c_cross) is None
+    conflicts = mgr.find_conflicts(c_cross, exclude_vehicle="uav-1")
+    assert conflicts == []
+    assert mgr.release(r1.reservation_id) is True
+    assert mgr.release(r1.reservation_id) is False
+    assert mgr.reserve("uav-2", c_cross) is not None
+
+
+def test_altitude_and_time_shift_suggestions() -> None:
+    mgr = GeoCorridorManager()
+    c1 = CorridorSpec(Vec3(0, 0, 50), Vec3(100, 0, 50), radius_m=5.0, t_start=0.0, t_end=20.0)
+    mgr.reserve("uav-1", c1)
+    cand = CorridorSpec(
+        Vec3(50, -10, 50), Vec3(50, 10, 50), 5.0, 5.0, 25.0, min_alt_m=45.0, max_alt_m=55.0
+    )
+    assert suggest_altitude_shift(mgr, cand, step_m=5.0, max_shift_m=5.0) is None
+    alt_ok = suggest_altitude_shift(mgr, CorridorSpec(Vec3(50, -10, 50), Vec3(50, 10, 50), 5.0, 5.0, 25.0), step_m=15.0)
+    assert alt_ok is not None and alt_ok.kind == "altitude" and alt_ok.altitude_shift_m == 15.0
+
+    time_ok = suggest_time_shift(mgr, cand, step_s=5.0, max_shift_s=30.0)
+    assert time_ok is not None and time_ok.kind == "time" and time_ok.time_shift_s == 15.0
+    fallback = suggest_deconfliction(mgr, cand, prefer="altitude", alt_step_m=5.0, max_alt_shift_m=5.0)
+    assert fallback is not None and fallback.kind == "time" and fallback.time_shift_s == 15.0
+    with pytest.raises(ValueError):
+        suggest_deconfliction(mgr, cand, prefer="lateral")
