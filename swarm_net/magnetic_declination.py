@@ -163,3 +163,24 @@ def estimate_magnetic_field(
         down_nt=down_nt, horizontal_nt=horiz_nt, total_nt=total_nt, year=year,
         valid=valid, reason="ok" if valid else "near_magnetic_pole",
     )
+
+
+def magnetic_to_true_heading(magnetic_heading_deg: float, declination_deg: float) -> float:
+    """Convert magnetic heading in degrees to True North heading in [0, 360)."""
+    return wrap_deg_360(magnetic_heading_deg + wrap_deg_180(declination_deg))
+
+
+def true_to_magnetic_heading(true_heading_deg: float, declination_deg: float) -> float:
+    """Convert True North heading in degrees to magnetic heading in [0, 360)."""
+    return wrap_deg_360(true_heading_deg - wrap_deg_180(declination_deg))
+
+
+def estimate_declination_inclination(
+    lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
+    model: GeomagneticModel = DEFAULT_DIPOLE_MODEL,
+) -> tuple[float, float]:
+    """Return (declination_deg, inclination_deg) or raise ValueError near magnetic pole."""
+    est = estimate_magnetic_field(lat_deg, lon_deg, alt_km, year, model)
+    if not est.valid:
+        raise ValueError(f"Geomagnetic declination unreliable: {est.reason}")
+    return est.declination_deg, est.inclination_deg
