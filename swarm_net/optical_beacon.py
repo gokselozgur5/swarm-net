@@ -150,3 +150,48 @@ def encode_strobe_samples(
         for slot, bit in enumerate(bits)
         for k in range(spb)
     ]
+
+
+def _validate_samples(samples: Sequence[StrobePulse]) -> str:
+    """Validate optical pulse stream finiteness, monotonicity, and band."""
+    if not samples:
+        raise ValueError("samples must not be empty")
+    band = samples[0].band
+    if band not in VALID_BANDS:
+        raise ValueError(f"band must be one of {VALID_BANDS}")
+    prev_t = -math.inf
+    for sample in samples:
+        if sample.band != band:
+            raise ValueError("all samples in a stream must share the same band")
+        if not math.isfinite(sample.timestamp_s) or not math.isfinite(sample.intensity):
+            raise ValueError("sample timestamp_s and intensity must be finite")
+        if sample.intensity < 0.0:
+            raise ValueError("sample intensity must be non-negative")
+        if sample.timestamp_s < prev_t:
+            raise ValueError("sample timestamps must be non-decreasing")
+        prev_t = sample.timestamp_s
+    return band
+
+
+def _binarize_samples(
+    samples: Sequence[StrobePulse],
+    config: StrobeConfig,
+) -> tuple[float, float, list[Optional[int]]]:
+    """Bin pulse intensities by bit_period_s and threshold into bit slots."""
+    intensities = [s.intensity for s in samples]
+    low, high = min(intensities), max(intensities)
+    contrast = high / max(low, 1e-9)
+    if contrast < config.min_contrast:
+        return samples[0].timestamp_s, contrast, []
+    thresh = config.threshold if config.threshold is not None else 0.5 * (low + high)
+    t0 = samples[0].timestamp_s
+    buckets: dict[int, list[float]] = {}
+    for s in samples:
+        slot = int(math.floor((s.timestamp_s - t0) / config.bit_period_s + 1e-9))
+        buckets.setdefault(slot, []).append(s.intensity)
+    max_slot = max(buckets)
+    bits: list[Optional[int]] = []
+    for idx in range(max_slot + 1):
+        vals = buckets.get(idx)
+        bits.append(None if not vals else (1 if (sum(vals) / len(vals)) >= thresh else 0))
+    return t0, contrast, bits
