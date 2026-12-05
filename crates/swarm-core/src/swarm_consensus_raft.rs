@@ -256,3 +256,43 @@ impl RaftNode {
         })
     }
 }
+
+impl RaftNode {
+    /// Evaluates an incoming `VoteRequest` with split-brain lease guard and log freshness check.
+    pub fn handle_vote_request(&mut self, req: VoteRequest, now_s: f64) -> Result<VoteReply, RaftError> {
+        validate_time(now_s)?;
+        if self.lease_status(now_s)?.is_valid && self.leader_id != Some(req.candidate_id) {
+            return Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted: false });
+        }
+        if req.term < self.current_term {
+            return Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted: false });
+        }
+        if req.term > self.current_term {
+            self.step_down(req.term, now_s);
+        }
+        let can_vote = self.voted_for.is_none() || self.voted_for == Some(req.candidate_id);
+        let log_ok = is_log_up_to_date(req.last_log_term, req.last_log_index, self.last_log_term, self.last_log_index);
+        let vote_granted = can_vote && log_ok;
+        if vote_granted {
+            self.voted_for = Some(req.candidate_id);
+            self.election_deadline_s = now_s + self.config.election_timeout_s;
+        }
+        Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted })
+    }
+
+    /// Processes a `VoteReply` and promotes the Candidate to Leader once quorum is met.
+    pub fn receive_vote_reply(&mut self, reply: VoteReply, now_s: f64) -> Result<RaftRole, RaftError> {
+        validate_time(now_s)?;
+        if reply.term > self.current_term {
+            self.step_down(reply.term, now_s);
+            return Ok(self.role);
+        }
+        if self.role == RaftRole::Candidate && reply.term == self.current_term && reply.vote_granted {
+            self.votes_granted.insert(reply.voter_id);
+            if self.votes_granted.len() >= self.config.quorum_size() {
+                self.promote_to_leader(now_s);
+            }
+        }
+        Ok(self.role)
+    }
+}
