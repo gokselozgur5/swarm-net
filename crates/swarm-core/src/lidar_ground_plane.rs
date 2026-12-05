@@ -153,3 +153,26 @@ pub fn fit_plane_from_three_points(
     let tilt_rad = normal.z.clamp(-1.0, 1.0).acos();
     Some(PlaneModel { normal, d: -normal.dot(p0), tilt_rad, tilt_deg: tilt_rad.to_degrees() })
 }
+
+/// Evaluates `(inlier_count, roughness_rms_m, max_inlier_error_m, centroid)` for a plane.
+pub fn evaluate_plane_inliers(
+    points: &[Vec3],
+    plane: &PlaneModel,
+    threshold_m: f64,
+) -> (usize, f64, f64, Vec3) {
+    let (mut count, mut sum_sq, mut max_err, mut sum_p) = (0usize, 0.0f64, 0.0f64, Vec3::default());
+    for &p in points {
+        let err = plane.abs_distance(p);
+        if err <= threshold_m {
+            count += 1;
+            sum_sq += err * err;
+            max_err = max_err.max(err);
+            sum_p = sum_p.add(p);
+        }
+    }
+    if count == 0 {
+        return (0, 0.0, 0.0, Vec3::default());
+    }
+    let inv = 1.0 / count as f64;
+    (count, (sum_sq * inv).sqrt(), max_err, sum_p.scale(inv))
+}
