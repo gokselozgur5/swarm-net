@@ -231,6 +231,30 @@ impl SwarmWatchdog {
     pub fn reset_subsystem(&mut self, id: &str, now_ms: u64) -> Result<(), WatchdogError> {
         self.record_heartbeat(id, now_ms)
     }
+
+    /// Evaluates all subsystem deadlines at `now_ms` and emits new escalation transitions.
+    pub fn tick(&mut self, now_ms: u64) -> Result<Vec<EscalationEvent>, WatchdogError> {
+        self.advance_clock(now_ms)?;
+        let deadman_ms = self.config.deadman_timeout_ms;
+        let mut events = Vec::new();
+        for (id, entry) in &mut self.subsystems {
+            let (misses, health, action) = evaluate_entry(entry, now_ms, deadman_ms);
+            entry.missed_ticks = misses;
+            if action > entry.last_action {
+                self.total_escalations += 1;
+                events.push(EscalationEvent {
+                    subsystem_id: id.clone(),
+                    health,
+                    action,
+                    missed_ticks: misses,
+                    timestamp_ms: now_ms,
+                });
+            }
+            entry.health = health;
+            entry.last_action = action;
+        }
+        Ok(events)
+    }
 }
 
 fn evaluate_entry(
