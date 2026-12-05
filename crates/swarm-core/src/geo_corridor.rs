@@ -290,4 +290,25 @@ mod tests {
         reg.release("a").unwrap();
         assert!(reg.detect_conflicts(&res("b", 12.0, 50.0, 40.0, 60.0, 10.0, 30.0)).unwrap().is_empty());
     }
+
+    #[test]
+    fn test_altitude_time_shift_and_skew_segment_distance() {
+        let skew = segment_to_segment_distance_3d(
+            Vec3::new(0.0, 0.0, 10.0), Vec3::new(10.0, 0.0, 10.0),
+            Vec3::new(5.0, -5.0, 17.0), Vec3::new(5.0, 5.0, 17.0),
+        );
+        assert!((skew - 7.0).abs() < 1e-9);
+        let mut reg = GeoCorridorRegistry::new();
+        reg.reserve(res("a", 0.0, 50.0, 40.0, 60.0, 0.0, 20.0)).unwrap();
+        let cand = res("b", 5.0, 50.0, 40.0, 60.0, 5.0, 25.0);
+        let alt_shift = reg.suggest_shift(&cand, &ShiftConfig::default()).unwrap();
+        assert!(alt_shift.altitude_delta_m.abs() > 0.0 && alt_shift.time_delta_s == 0.0);
+        assert!(reg.detect_conflicts(&alt_shift.adjusted).unwrap().is_empty());
+        let time_cfg = ShiftConfig { max_altitude_steps: 0, time_step_s: 15.0, max_time_steps: 2, ..ShiftConfig::default() };
+        let time_shift = reg.suggest_shift(&cand, &time_cfg).unwrap();
+        assert_eq!((time_shift.altitude_delta_m, time_shift.time_delta_s), (0.0, 15.0));
+        assert!(reg.detect_conflicts(&time_shift.adjusted).unwrap().is_empty());
+        let tight = ShiftConfig { max_altitude_steps: 0, max_time_steps: 0, ..ShiftConfig::default() };
+        assert_eq!(reg.suggest_shift(&cand, &tight), Err(GeoCorridorError::NoFeasibleShift));
+    }
 }
