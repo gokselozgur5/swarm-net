@@ -42,3 +42,47 @@ pub struct FresnelAssessment {
     pub clearance_ratio: f64,
     pub passes_60_percent: bool,
 }
+
+/// Full RF transceiver and propagation configuration for link budget evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinkBudgetConfig {
+    pub tx_power_dbm: f64,
+    pub tx_antenna_gain_dbi: f64,
+    pub tx_cable_loss_db: f64,
+    pub rx_antenna_gain_dbi: f64,
+    pub rx_cable_loss_db: f64,
+    pub extra_loss_db: f64,
+    pub freq_hz: f64,
+    pub bandwidth_hz: f64,
+    pub temp_k: f64,
+    pub rx_noise_figure_db: f64,
+    pub required_snr_db: f64,
+    pub rx_sensitivity_dbm: Option<f64>,
+    pub min_fresnel_ratio: f64,
+    pub marginal_fade_db: f64,
+}
+
+/// Obstacle position and vertical line-of-sight clearance along a link path.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ObstacleGeometry {
+    pub d1_m: f64,
+    pub clearance_m: f64,
+}
+
+/// Complete RF link budget, thermal noise, SNR, and Fresnel evaluation report.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LinkBudgetReport {
+    pub distance_m: f64,
+    pub eirp_dbm: f64,
+    pub fspl_db: f64,
+    pub total_path_loss_db: f64,
+    pub rx_power_dbm: f64,
+    pub noise_floor_dbm: f64,
+    pub snr_db: f64,
+    pub snr_margin_db: f64,
+    pub sensitivity_margin_db: Option<f64>,
+    pub fade_margin_db: f64,
+    pub fresnel: Option<FresnelAssessment>,
+    pub viable: bool,
+    pub status: LinkStatus,
+}
