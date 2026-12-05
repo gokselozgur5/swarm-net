@@ -135,3 +135,40 @@ impl SarSweepConfig {
         Ok(())
     }
 }
+
+/// Computes IAMSAR coverage factor `W / S` for sweep width and track spacing.
+pub fn compute_coverage_factor(sweep_width_m: f64, track_spacing_m: f64) -> f64 {
+    if !sweep_width_m.is_finite() || !track_spacing_m.is_finite() || sweep_width_m <= 0.0 || track_spacing_m <= 0.0 {
+        return 0.0;
+    }
+    sweep_width_m / track_spacing_m
+}
+
+/// Computes single-pass Probability of Detection using the exponential sweep model.
+pub fn compute_single_pass_pod(sweep_width_m: f64, track_spacing_m: f64) -> f64 {
+    let coverage = compute_coverage_factor(sweep_width_m, track_spacing_m);
+    if coverage <= 0.0 {
+        return 0.0;
+    }
+    (1.0 - (-coverage).exp()).clamp(0.0, 1.0)
+}
+
+/// Accumulates independent pass PODs as `1 - prod(1 - pod_i)`.
+pub fn compute_cumulative_pod(pass_pods: &[f64]) -> f64 {
+    let miss_prob = pass_pods.iter().fold(1.0_f64, |acc, &p| {
+        let clamped = if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 };
+        acc * (1.0 - clamped)
+    });
+    (1.0 - miss_prob).clamp(0.0, 1.0)
+}
+
+/// Computes effective track spacing, tightening toward `target_pod` when adaptive mode is enabled.
+pub fn adaptive_track_spacing_m(cfg: &SarSweepConfig) -> f64 {
+    if !cfg.adaptive_refinement {
+        return cfg.track_spacing_m;
+    }
+    let req_coverage = -(1.0 - cfg.target_pod.clamp(1e-6, 0.999_999)).ln();
+    let req_spacing = cfg.sweep_width_m / req_coverage.max(1e-6);
+    let min_spacing = 0.25 * cfg.sweep_width_m;
+    cfg.track_spacing_m.min(req_spacing).max(min_spacing)
+}
