@@ -166,3 +166,48 @@ class GeoCorridorManager:
     def release(self, reservation_id: str) -> bool:
         """Release an active reservation by ID."""
         return self._reservations.pop(reservation_id, None) is not None
+
+
+@dataclass(frozen=True)
+class ShiftSuggestion:
+    """Suggested altitude or time-slot adjustment to resolve corridor conflicts."""
+
+    kind: str
+    corridor: CorridorSpec
+    time_shift_s: float = 0.0
+    altitude_shift_m: float = 0.0
+
+
+def _altitude_allowed(corridor: CorridorSpec, z_a: float, z_b: float) -> bool:
+    floor_m = corridor.min_alt_m if corridor.min_alt_m is not None else 0.0
+    if min(z_a, z_b) < floor_m:
+        return False
+    if corridor.max_alt_m is not None and max(z_a, z_b) > corridor.max_alt_m:
+        return False
+    return True
+
+
+def shift_corridor_altitude(corridor: CorridorSpec, dz_m: float) -> CorridorSpec:
+    """Return a copy of corridor shifted vertically by dz_m meters."""
+    return CorridorSpec(
+        start=Vec3(corridor.start.x, corridor.start.y, corridor.start.z + dz_m),
+        end=Vec3(corridor.end.x, corridor.end.y, corridor.end.z + dz_m),
+        radius_m=corridor.radius_m,
+        t_start=corridor.t_start,
+        t_end=corridor.t_end,
+        min_alt_m=corridor.min_alt_m,
+        max_alt_m=corridor.max_alt_m,
+    )
+
+
+def shift_corridor_time(corridor: CorridorSpec, dt_s: float) -> CorridorSpec:
+    """Return a copy of corridor shifted forward in time by dt_s seconds."""
+    return CorridorSpec(
+        start=corridor.start,
+        end=corridor.end,
+        radius_m=corridor.radius_m,
+        t_start=corridor.t_start + dt_s,
+        t_end=corridor.t_end + dt_s,
+        min_alt_m=corridor.min_alt_m,
+        max_alt_m=corridor.max_alt_m,
+    )
