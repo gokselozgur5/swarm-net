@@ -256,3 +256,27 @@ def suggest_time_shift(
             return ShiftSuggestion(kind="time", corridor=cand, time_shift_s=dt)
         dt += step_s
     return None
+
+
+def suggest_deconfliction(
+    manager: GeoCorridorManager,
+    corridor: CorridorSpec,
+    prefer: str = "altitude",
+    alt_step_m: float = 10.0,
+    max_alt_shift_m: float = 100.0,
+    time_step_s: float = 5.0,
+    max_time_shift_s: float = 300.0,
+    clearance_m: float = 0.0,
+) -> ShiftSuggestion | None:
+    """Suggest a conflict-free shift trying altitude then time or vice versa."""
+    if prefer not in {"altitude", "time"}:
+        raise ValueError("prefer must be 'altitude' or 'time'")
+    if prefer == "altitude":
+        first = suggest_altitude_shift(manager, corridor, alt_step_m, max_alt_shift_m, clearance_m)
+        if first is not None:
+            return first
+        return suggest_time_shift(manager, corridor, time_step_s, max_time_shift_s, clearance_m)
+    first = suggest_time_shift(manager, corridor, time_step_s, max_time_shift_s, clearance_m)
+    if first is not None:
+        return first
+    return suggest_altitude_shift(manager, corridor, alt_step_m, max_alt_shift_m, clearance_m)
