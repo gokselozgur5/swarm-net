@@ -44,3 +44,36 @@ def test_narrowband_vs_wideband_span_detection() -> None:
     assert spans[1].kind == "wideband"
     assert math.isclose(spans[1].bandwidth_hz, 5_000_000.0)
     assert classify_jammer_span(1_000_000.0, 20_000_000.0, cfg) == "narrowband"
+
+
+def test_waterfall_ingestion_ranks_cleanest_channels() -> None:
+    channels = (
+        ChannelBand(1, 2_401_500_000.0, 2_000_000.0),
+        ChannelBand(2, 2_405_000_000.0, 2_000_000.0),
+        ChannelBand(3, 2_408_500_000.0, 2_000_000.0),
+    )
+    cfg = RadarConfig(window_frames=4, interference_margin_db=10.0, wideband_min_hz=3_000_000.0)
+    radar = SpectrumRadar(channels, cfg)
+    f1 = SpectrumFrame(1.0, 2_400_000_000.0, 1_000_000.0, (-50.0, -52.0, -95.0, -95.0, -95.0, -95.0, -95.0, -95.0, -95.0, -95.0))
+    f2 = SpectrumFrame(2.0, 2_400_000_000.0, 1_000_000.0, (-50.0, -95.0, -95.0, -95.0, -58.0, -95.0, -95.0, -95.0, -95.0, -95.0))
+    radar.ingest(f1)
+    snap = radar.ingest(f2)
+    assert snap.dominant_threat == "narrowband"
+    ranked = radar.cleanest_channels()
+    assert [c.channel_id for c in ranked] == [3, 2, 1]
+    assert ranked[0].clean_score == 1.0 and ranked[0].jammed is False
+    assert ranked[-1].jammed is True
+    assert len(radar.waterfall_profile()) == 10
+
+
+def test_validation_and_grid_mismatch_errors() -> None:
+    with pytest.raises(ValueError):
+        RadarConfig(window_frames=0)
+    with pytest.raises(ValueError):
+        SpectrumRadar(())
+    radar = SpectrumRadar((ChannelBand(1, 2_401_000_000.0, 1_000_000.0),))
+    radar.ingest(SpectrumFrame(1.0, 2_400_000_000.0, 1_000_000.0, (-95.0, -95.0, -95.0)))
+    with pytest.raises(ValueError):
+        radar.ingest(SpectrumFrame(2.0, 2_400_000_000.0, 2_000_000.0, (-95.0, -95.0, -95.0)))
+    with pytest.raises(ValueError):
+        radar.ingest(SpectrumFrame(2.0, 2_400_000_000.0, 1_000_000.0, (-95.0, -95.0)))
