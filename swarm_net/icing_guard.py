@@ -246,3 +246,53 @@ def classify_icing_risk(
     if reasons:
         return IcingSeverity.ADVISORY, IcingGuardAction.ENABLE_PITOT_HEAT, reasons
     return IcingSeverity.NOMINAL, IcingGuardAction.CONTINUE, reasons
+
+
+class IcingGuard:
+    """Stateful EMA-smoothed airframe icing and pitot blockage guard."""
+
+    def __init__(self, config: IcingGuardConfig = IcingGuardConfig()) -> None:
+        validate_icing_guard_config(config)
+        self.config = config
+        self._prev_ts: float | None = None
+        self._ema_thrust_drop: float | None = None
+        self._ema_pitot_residual: float | None = None
+        self._confirm_count = 0
+        self.rth_latched = False
+
+    def reset(self) -> None:
+        """Clear filter history and unlatch return-to-home state."""
+        self._prev_ts = None
+        self._ema_thrust_drop = None
+        self._ema_pitot_residual = None
+        self._confirm_count = 0
+        self.rth_latched = False
+
+    def _apply_latch(
+        self, severity: IcingSeverity, action: IcingGuardAction, reasons: tuple[str, ...]
+    ) -> tuple[IcingSeverity, IcingGuardAction, tuple[str, ...]]:
+        if severity == IcingSeverity.CRITICAL:
+            self._confirm_count += 1
+            if self._confirm_count >= self.config.latch_confirm_steps:
+                self.rth_latched = True
+            else:
+                severity, action = IcingSeverity.WARNING, IcingGuardAction.DESCEND_WARM_LAYER
+        else:
+            self._confirm_count = 0
+        if self.rth_latched:
+            return IcingSeverity.CRITICAL, IcingGuardAction.RETURN_TO_HOME, reasons or ("rth_latched",)
+        return severity, action, reasons
+
+    def evaluate(self, sample: IcingSample) -> IcingAssessment:
+        """Process one telemetry sample and return the composite guard action."""
+        if not math.isfinite(sample.timestamp_s):
+            raise ValueError("sample timestamp_s must be finite")
+        if self._prev_ts is not None and sample.timestamp_s <= self._prev_ts:
+            raise ValueError("sample timestamp_s must be strictly increasing")
+        atmo = assess_atmospheric_icing(sample.oat_c, sample.dew_point_c, self.config)
+        thrust = analyze_thrust_efficiency(sample.nominal_thrust_n, sample.actual_thrust_n, self._ema_thrust_drop, self.config)
+        pitot = analyze_pitot_residual(sample.pitot_airspeed_mps, sample.groundspeed_mps, sample.wind_head_mps, self._ema_pitot_residual, self.config)
+        self._prev_ts = sample.timestamp_s
+        self._ema_thrust_drop, self._ema_pitot_residual = thrust.ema_drop_ratio, pitot.ema_residual_mps
+        sev, act, reasons = self._apply_latch(*classify_icing_risk(atmo, thrust, pitot))
+        return IcingAssessment(sev, act, reasons, atmo.risk_score, thrust.ema_drop_ratio, pitot.ema_residual_mps, pitot.blockage_suspected, self.rth_latched)
