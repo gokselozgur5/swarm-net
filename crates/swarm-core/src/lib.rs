@@ -78,6 +78,7 @@ pub mod spectrum;
 pub mod spectrum_radar;
 pub mod star_tracker;
 pub mod sun_heading;
+pub mod swarm_quarantine;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
@@ -264,6 +265,11 @@ pub use sun_heading::{
     compute_sun_position, estimate_heading_from_body_vec, estimate_sun_heading,
     tilt_level_sun_vector, wrap_2pi, wrap_pi, GeoLocation, HeadingEstimate, SunCompassEstimator,
     SunHeadingConfig, SunHeadingError, SunObservation, SunPosition, UtcTimestamp,
+};
+pub use swarm_quarantine::{
+    apply_idle_trust_decay, evaluate_quarantine_transition, score_observation_anomaly,
+    update_trust_score, validate_observation, AnomalyReport, NodeObservation, NodeTrustSnapshot,
+    NodeTrustState, QuarantineConfig, QuarantineError, SwarmQuarantineRegistry,
 };
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
