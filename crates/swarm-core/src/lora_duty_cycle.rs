@@ -208,3 +208,29 @@ impl DutyCycleConfig {
         Ok(())
     }
 }
+
+/// Recorded LoRa transmission interval within the sliding duty-cycle window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TxRecord {
+    pub start_us: u64,
+    pub airtime_us: u64,
+}
+
+impl TxRecord {
+    /// Returns the exclusive end timestamp in microseconds.
+    pub const fn end_us(self) -> u64 {
+        self.start_us.saturating_add(self.airtime_us)
+    }
+}
+
+/// Transmit permission assessment and next-slot timing returned by the regulator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TxPermit {
+    pub allowed: bool,
+    pub airtime_us: u64,
+    pub used_us: u64,
+    pub budget_us: u64,
+    pub remaining_us: u64,
+    pub next_available_ms: u64,
+    pub wait_ms: u64,
+}
