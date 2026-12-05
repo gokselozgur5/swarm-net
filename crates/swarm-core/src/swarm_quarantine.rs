@@ -216,9 +216,26 @@ struct NodeRecord {
     quarantine_count: u32,
     last_position: Option<Vec3>,
     last_seen_s: f64,
+    last_eval_s: f64,
 }
 
 impl NodeRecord {
+    fn advance_idle_to(&mut self, now_s: f64, cfg: &QuarantineConfig) -> Result<(), QuarantineError> {
+        let grace_end = self.last_seen_s + cfg.idle_grace_s;
+        let start = self.last_eval_s.max(grace_end);
+        if now_s > start {
+            self.trust = (self.trust * (-cfg.idle_decay_rate_per_s * (now_s - start)).exp()).clamp(0.0, 1.0);
+        }
+        self.last_eval_s = self.last_eval_s.max(now_s);
+        let (state, newly_q) = evaluate_quarantine_transition(self.state, self.trust, self.clean_streak, cfg)?;
+        self.state = state;
+        if newly_q {
+            self.quarantine_count += 1;
+            self.clean_streak = 0;
+        }
+        Ok(())
+    }
+
     fn to_snapshot(&self, node_id: u32) -> NodeTrustSnapshot {
         NodeTrustSnapshot {
             node_id,
@@ -295,14 +312,13 @@ impl SwarmQuarantineRegistry {
     /// Ingests an observation, updates trust and quarantine state, and guards against spoof poisoning.
     pub fn ingest(&mut self, obs: NodeObservation) -> Result<NodeTrustSnapshot, QuarantineError> {
         validate_observation(&obs)?;
-        let (prev_pos, prev_ts, base_trust, prev_state, prev_streak, q_count) =
-            match self.nodes.get(&obs.node_id) {
-                Some(r) => {
-                    let dt = (obs.timestamp_s - r.last_seen_s).max(0.0);
-                    let decayed = apply_idle_trust_decay(r.trust, dt, &self.config)?;
-                    (r.last_position, Some(r.last_seen_s), decayed, r.state, r.clean_streak, r.quarantine_count)
+        let (prev_pos, prev_ts, base_trust, prev_state, prev_streak, q_count, prev_eval) =
+            match self.nodes.get(&obs.node_id).copied() {
+                Some(mut r) => {
+                    r.advance_idle_to(obs.timestamp_s, &self.config)?;
+                    (r.last_position, Some(r.last_seen_s), r.trust, r.state, r.clean_streak, r.quarantine_count, r.last_eval_s)
                 }
-                None => (None, None, 1.0, NodeTrustState::Trusted, 0, 0),
+                None => (None, None, 1.0, NodeTrustState::Trusted, 0, 0, obs.timestamp_s),
             };
         let report = score_observation_anomaly(prev_pos, prev_ts, &obs, &self.config)?;
         let clean = report.anomaly_score == 0.0;
@@ -322,6 +338,7 @@ impl SwarmQuarantineRegistry {
             quarantine_count: q_count + u32::from(newly_q),
             last_position: next_pos,
             last_seen_s: next_ts,
+            last_eval_s: prev_eval.max(obs.timestamp_s),
         };
         self.nodes.insert(obs.node_id, rec);
         Ok(rec.to_snapshot(obs.node_id))
