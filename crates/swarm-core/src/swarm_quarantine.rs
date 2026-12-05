@@ -120,3 +120,41 @@ pub fn validate_observation(obs: &NodeObservation) -> Result<(), QuarantineError
     }
     Ok(())
 }
+
+/// Scores kinematic position jumps, timestamp regressions, and signature failures.
+pub fn score_observation_anomaly(
+    prev_pos: Option<Vec3>,
+    prev_ts_s: Option<f64>,
+    obs: &NodeObservation,
+    cfg: &QuarantineConfig,
+) -> Result<AnomalyReport, QuarantineError> {
+    cfg.validate()?;
+    validate_observation(obs)?;
+    let timestamp_regression = matches!(prev_ts_s, Some(t) if obs.timestamp_s < t);
+    let (jump_distance_m, max_allowed_m, jump_ratio) = match (prev_pos, prev_ts_s) {
+        (Some(prev), Some(prev_t)) => {
+            let dt = (obs.timestamp_s - prev_t).max(0.0);
+            let allowed = cfg.jump_margin_m + cfg.max_speed_mps * dt;
+            let dist = obs.position.sub(prev).norm();
+            let excess = (dist - allowed).max(0.0);
+            let ratio = if allowed > 1e-9 { excess / allowed } else { excess };
+            (dist, allowed, ratio)
+        }
+        _ => (0.0, cfg.jump_margin_m, 0.0),
+    };
+    let mut score = cfg.jump_penalty_scale * jump_ratio;
+    if !obs.signature_valid {
+        score += cfg.signature_penalty;
+    }
+    if timestamp_regression {
+        score += cfg.signature_penalty;
+    }
+    Ok(AnomalyReport {
+        jump_distance_m,
+        max_allowed_m,
+        jump_ratio,
+        signature_valid: obs.signature_valid,
+        timestamp_regression,
+        anomaly_score: score.clamp(0.0, cfg.max_step_penalty),
+    })
+}
