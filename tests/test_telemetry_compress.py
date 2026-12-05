@@ -1,13 +1,19 @@
 """Unit tests for lossless delta-varint and ZigZag telemetry compression."""
 
+import struct
+import zlib
+
 import pytest
 
 from swarm_net.telemetry_compress import (
+    FRAME_MAGIC,
     QuantizationConfig,
     QuantizedSample,
     TelemetrySample,
+    compress_frame,
     decode_svarint,
     decode_uvarint,
+    decompress_frame,
     dequantize_sample,
     encode_svarint,
     encode_uvarint,
@@ -72,3 +78,39 @@ def test_quantize_and_dequantize_error_bounds() -> None:
     assert abs(restored.battery_pct - raw.battery_pct) <= cfg.battery_step_pct / 2.0 + 1e-12
     clamped = dequantize_sample(QuantizedSample(0, (0, 0, 0), (0, 0, 0), 500), cfg)
     assert clamped.battery_pct == 100.0
+
+
+def test_frame_lossless_roundtrip_empty_single_and_dynamic() -> None:
+    assert decompress_frame(compress_frame([])) == ()
+    single = (QuantizedSample(500, (-120, 45, 9000), (12, -3, 0), 9950),)
+    assert decompress_frame(compress_frame(single)) == single
+    trajectory = tuple(
+        QuantizedSample(
+            timestamp_ms=1000 + i * 50,
+            pos_q=(100000 + i * 45, -25000 - i * 18, 30000 + ((-1) ** i) * 7),
+            vel_q=(900 + (i % 5), -360 - (i % 3), ((-1) ** i) * 14),
+            battery_q=10000 - i,
+        )
+        for i in range(40)
+    )
+    frame = compress_frame(trajectory)
+    assert frame.startswith(FRAME_MAGIC)
+    assert decompress_frame(frame) == trajectory
+
+
+def test_frame_rejects_corruption_and_malformed_headers() -> None:
+    frame = bytearray(compress_frame([QuantizedSample(100, (1, 2, 3), (4, 5, 6), 8000)]))
+    bad_magic = b"NOPE" + bytes(frame[4:])
+    with pytest.raises(ValueError, match="magic"):
+        decompress_frame(bad_magic)
+    flipped = bytearray(frame)
+    flipped[7] ^= 0x01
+    with pytest.raises(ValueError, match="CRC mismatch"):
+        decompress_frame(flipped)
+    bad_ver = bytearray(frame)
+    bad_ver[4] = 9
+    bad_ver[-4:] = struct.pack(">I", zlib.crc32(bad_ver[:-4]) & 0xFFFFFFFF)
+    with pytest.raises(ValueError, match="version"):
+        decompress_frame(bad_ver)
+    with pytest.raises(ValueError, match="too short"):
+        decompress_frame(frame[:8])
