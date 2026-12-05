@@ -193,6 +193,8 @@ def test_fleet_health_summary_alerts_and_unregister() -> None:
     assert summary.dead_nodes == ("uav-b",)
     assert summary.critical_alerts == ("uav-b:flight:dead:kill_switch",)
     assert set(wd.node_health("uav-a", 4.5)) == {"cam", "flight"}
+    assert len(wd.events("uav-b")) == 0
+    assert len(wd.evaluate(4.5)) >= 1
     assert len(wd.events("uav-b")) >= 1
     assert wd.unregister_node("uav-b")
     assert not wd.unregister_node("uav-b")
