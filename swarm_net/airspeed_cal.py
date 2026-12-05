@@ -79,3 +79,37 @@ class PitotCalEstimate:
     rmse_dp_pa: float
     rmse_tas_mps: float
     r_squared: float
+
+
+def air_density_from_pressure_temp(
+    static_pressure_pa: float,
+    temp_c: float = 15.0,
+) -> float:
+    """Compute dry air density (kg/m^3) from static pressure and temperature."""
+    pressure = _require_positive(static_pressure_pa, "static_pressure_pa")
+    temp_k = _require_positive(_require_finite(temp_c, "temp_c") + 273.15, "temp_k")
+    return pressure / (AIR_GAS_CONSTANT * temp_k)
+
+
+def speed_of_sound(temp_c: float = 15.0) -> float:
+    """Compute local speed of sound (m/s) in dry air at temp_c."""
+    temp_k = _require_positive(_require_finite(temp_c, "temp_c") + 273.15, "temp_k")
+    return math.sqrt(GAMMA_AIR * AIR_GAS_CONSTANT * temp_k)
+
+
+def isa_pressure_temp(altitude_m: float, temp_offset_c: float = 0.0) -> tuple[float, float]:
+    """Return ISA static pressure (Pa) and ambient temperature (C) at altitude_m."""
+    alt = _require_finite(altitude_m, "altitude_m")
+    offset = _require_finite(temp_offset_c, "temp_offset_c")
+    if alt < -500.0 or alt > MAX_ISA_ALTITUDE_M:
+        raise ValueError(f"altitude_m must be in [-500, {MAX_ISA_ALTITUDE_M}]")
+    exp = GRAVITY / (AIR_GAS_CONSTANT * ISA_LAPSE_RATE_K_PER_M)
+    if alt <= TROPOPAUSE_ALTITUDE_M:
+        temp_isa = ISA_SEA_LEVEL_TEMP_K - ISA_LAPSE_RATE_K_PER_M * alt
+        pressure = ISA_SEA_LEVEL_PRESSURE_PA * (temp_isa / ISA_SEA_LEVEL_TEMP_K) ** exp
+    else:
+        t_trop = ISA_SEA_LEVEL_TEMP_K - ISA_LAPSE_RATE_K_PER_M * TROPOPAUSE_ALTITUDE_M
+        p_trop = ISA_SEA_LEVEL_PRESSURE_PA * (t_trop / ISA_SEA_LEVEL_TEMP_K) ** exp
+        pressure = p_trop * math.exp(-GRAVITY * (alt - TROPOPAUSE_ALTITUDE_M) / (AIR_GAS_CONSTANT * t_trop))
+        temp_isa = t_trop
+    return pressure, (temp_isa + offset) - 273.15
