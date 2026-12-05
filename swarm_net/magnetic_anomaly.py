@@ -118,3 +118,51 @@ class MagneticResidual:
     exit_clear: bool
     severe_triggered: bool
     reason: str
+
+
+def evaluate_field_residual(
+    measured_norm_nt: float,
+    measured_inclination_deg: float,
+    reference: MagneticReference,
+    config: MagneticAnomalyConfig | None = None,
+) -> MagneticResidual:
+    """Evaluate field-norm and inclination residuals against reference bounds."""
+    cfg = config or MagneticAnomalyConfig()
+    meas_norm = _require_finite(measured_norm_nt, "measured_norm_nt")
+    meas_incl = _require_finite(measured_inclination_deg, "measured_inclination_deg")
+    if meas_norm < 0.0 or not (-90.0 <= meas_incl <= 90.0):
+        raise ValueError("measured_norm_nt must be >= 0 and inclination in [-90, 90]")
+    ref_norm, ref_incl = reference.total_nt, reference.inclination_deg
+    norm_diff = meas_norm - ref_norm
+    incl_diff = abs(meas_incl - ref_incl)
+    if ref_norm < cfg.min_reference_norm_nt:
+        return MagneticResidual(
+            meas_norm, ref_norm, norm_diff, 1.0, meas_incl, ref_incl, incl_diff,
+            True, False, True, "low_reference_norm",
+        )
+    norm_ratio = abs(norm_diff) / ref_norm
+    norm_enter = norm_ratio >= cfg.norm_enter_ratio
+    incl_enter = incl_diff >= cfg.inclination_enter_deg
+    exit_clear = norm_ratio <= cfg.norm_exit_ratio and incl_diff <= cfg.inclination_exit_deg
+    severe = norm_ratio >= cfg.severe_norm_ratio
+    reason = "combined_residual" if (norm_enter and incl_enter) else (
+        "norm_residual" if norm_enter else ("inclination_residual" if incl_enter else "ok")
+    )
+    return MagneticResidual(
+        meas_norm, ref_norm, norm_diff, norm_ratio, meas_incl, ref_incl, incl_diff,
+        norm_enter or incl_enter, exit_clear, severe, reason,
+    )
+
+
+@dataclass(frozen=True)
+class MagneticAnomalyStatus:
+    """Hysteresis magnetometer rejection and heading fallback state."""
+
+    mag_rejected: bool
+    heading_fallback_active: bool
+    fallback_triggered_edge: bool
+    heading_source: str
+    anomaly_count: int
+    recovery_count: int
+    dwell_s: float
+    residual: MagneticResidual
