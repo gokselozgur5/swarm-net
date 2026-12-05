@@ -29,12 +29,36 @@ class SwarmSimulation:
         """Advance simulation by dt seconds."""
         self.sim_time += dt
         self.mesh.discover_neighbors(self.drones)
+        self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
         self.coordinator.allocate_tasks(self.drones, self.tasks)
         for drone in self.drones.values():
             if drone.alive:
                 drone.last_heartbeat = self.sim_time
         self._move_drones(dt)
+
+    def _deliver_pending_mission(self) -> None:
+        """Hand the one pending mission to drones with a live link this step."""
+        pending = self.mesh.pending_mission
+        if not pending:
+            return
+        for drone_id, task in pending.items():
+            drone = self.drones.get(drone_id)
+            if drone is None or not drone.alive:
+                continue
+            task.assigned_to = drone_id
+            if drone_id in self.mesh.jammed_nodes or not self._has_live_link(drone):
+                if drone.active_task_id == task.task_id:
+                    drone.active_task_id = None
+                continue
+            drone.active_task_id = task.task_id
+
+    def _has_live_link(self, drone: DroneState) -> bool:
+        return any(
+            other.alive and other.drone_id != drone.drone_id
+            and drone.position.distance_to(other.position) <= self.mesh.comm_range
+            for other in self.drones.values()
+        )
 
     def _move_drones(self, dt: float) -> None:
         step_dist = self.speed_mps * dt

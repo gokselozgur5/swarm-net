@@ -3,7 +3,7 @@
 import random
 from typing import Dict, List
 
-from swarm_net.models import DroneState
+from swarm_net.models import DroneState, Task
 
 
 class MeshNetwork:
@@ -19,6 +19,7 @@ class MeshNetwork:
         self.packet_loss = packet_loss
         self._rng = random.Random(seed)
         self.jammed_nodes: set[str] = set()
+        self.pending_mission: Dict[str, Task] | None = None
 
     def jam(self, drone_id: str) -> None:
         """Simulate RF jamming on a specific drone."""
