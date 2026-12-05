@@ -28,6 +28,7 @@ pub mod fault_injector;
 pub mod ffi;
 pub mod formation;
 pub mod formation_morph;
+pub mod geo_corridor;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod gimbal;
@@ -134,6 +135,11 @@ pub use formation_morph::{
     FormationMorphError, MorphAgent, MorphConfig, MorphPlan, RoleAssignment,
 };
 pub use imu_preint::{ImuBias, ImuPreintError, ImuPreintegrator};
+pub use geo_corridor::{
+    point_to_segment_distance_3d, segment_to_segment_distance_3d, CorridorConflict,
+    CorridorReservation, GeoCorridor, GeoCorridorError, GeoCorridorRegistry, ShiftConfig,
+    ShiftSuggestion, TimeSlot,
+};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};

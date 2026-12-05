@@ -224,3 +224,32 @@ impl ShiftConfig {
         if valid { Ok(()) } else { Err(GeoCorridorError::InvalidShiftConfig) }
     }
 }
+
+impl GeoCorridorRegistry {
+    pub fn suggest_shift(&self, candidate: &CorridorReservation, cfg: &ShiftConfig) -> Result<ShiftSuggestion, GeoCorridorError> {
+        cfg.validate()?;
+        if self.detect_conflicts(candidate)?.is_empty() {
+            return Ok(ShiftSuggestion { altitude_delta_m: 0.0, time_delta_s: 0.0, adjusted: candidate.clone() });
+        }
+        for step in 1..=cfg.max_altitude_steps {
+            for sign in [1.0, -1.0] {
+                let dz = sign * (step as f64) * cfg.altitude_step_m;
+                let shifted = candidate.corridor.shifted_altitude(dz);
+                if shifted.min_alt_m >= cfg.min_altitude_m && shifted.max_alt_m <= cfg.max_altitude_m {
+                    let cand = CorridorReservation { id: candidate.id.clone(), corridor: shifted, slot: candidate.slot };
+                    if self.detect_conflicts(&cand)?.is_empty() {
+                        return Ok(ShiftSuggestion { altitude_delta_m: dz, time_delta_s: 0.0, adjusted: cand });
+                    }
+                }
+            }
+        }
+        for step in 1..=cfg.max_time_steps {
+            let dt = (step as f64) * cfg.time_step_s;
+            let cand = CorridorReservation { id: candidate.id.clone(), corridor: candidate.corridor, slot: candidate.slot.shifted(dt) };
+            if self.detect_conflicts(&cand)?.is_empty() {
+                return Ok(ShiftSuggestion { altitude_delta_m: 0.0, time_delta_s: dt, adjusted: cand });
+            }
+        }
+        Err(GeoCorridorError::NoFeasibleShift)
+    }
+}
