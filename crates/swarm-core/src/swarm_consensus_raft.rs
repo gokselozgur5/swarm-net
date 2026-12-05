@@ -73,3 +73,46 @@ pub fn quorum_threshold(cluster_size: usize) -> Result<usize, RaftError> {
 pub fn is_log_up_to_date(cand_term: u64, cand_idx: u64, local_term: u64, local_idx: u64) -> bool {
     cand_term > local_term || (cand_term == local_term && cand_idx >= local_idx)
 }
+
+/// Candidate vote request for a Raft election term.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VoteRequest {
+    pub term: u64,
+    pub candidate_id: u32,
+    pub last_log_index: u64,
+    pub last_log_term: u64,
+}
+
+/// Voter response to a candidate's vote request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VoteReply {
+    pub term: u64,
+    pub voter_id: u32,
+    pub vote_granted: bool,
+}
+
+/// Leader heartbeat and lease-renewal frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Heartbeat {
+    pub term: u64,
+    pub leader_id: u32,
+    pub timestamp_s: f64,
+    pub commit_index: u64,
+}
+
+/// Follower acknowledgment of a leader heartbeat frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeartbeatAck {
+    pub term: u64,
+    pub follower_id: u32,
+    pub ack_time_s: f64,
+}
+
+/// Evaluated leader-lease validity at a query timestamp.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LeaseStatus {
+    pub is_valid: bool,
+    pub remaining_s: f64,
+    pub leader_id: Option<u32>,
+    pub term: u64,
+}
