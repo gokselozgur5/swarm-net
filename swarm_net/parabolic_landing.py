@@ -45,3 +45,43 @@ class ParachuteConfig:
             _require_bound(getattr(self, a), a, positive=False)
         if not math.isfinite(self.deployment_drag_factor) or not (0.0 <= self.deployment_drag_factor <= 1.0):
             raise ValueError("deployment_drag_factor must be in [0, 1]")
+
+
+
+def _validate_vec3(vec: Vec3, name: str) -> None:
+    _require_finite(vec.x, f"{name}.x")
+    _require_finite(vec.y, f"{name}.y")
+    _require_finite(vec.z, f"{name}.z")
+
+
+@dataclass(frozen=True)
+class WindLayer:
+    """Horizontal wind velocity across an AGL altitude band in ENU meters."""
+
+    min_alt_agl_m: float
+    max_alt_agl_m: float
+    wind_x_mps: float
+    wind_y_mps: float
+
+    def __post_init__(self) -> None:
+        _require_bound(self.min_alt_agl_m, "min_alt_agl_m", positive=False)
+        if math.isnan(self.max_alt_agl_m) or self.max_alt_agl_m <= self.min_alt_agl_m:
+            raise ValueError("max_alt_agl_m must exceed min_alt_agl_m")
+        _require_finite(self.wind_x_mps, "wind_x_mps")
+        _require_finite(self.wind_y_mps, "wind_y_mps")
+
+
+@dataclass(frozen=True)
+class ReleaseState:
+    """UAV position and velocity in ENU frame when parachute deploys."""
+
+    position: Vec3
+    velocity: Vec3
+    ground_elevation_m: float = 0.0
+
+    def __post_init__(self) -> None:
+        _validate_vec3(self.position, "position")
+        _validate_vec3(self.velocity, "velocity")
+        _require_finite(self.ground_elevation_m, "ground_elevation_m")
+        if self.position.z <= self.ground_elevation_m:
+            raise ValueError("release altitude must exceed ground_elevation_m")
