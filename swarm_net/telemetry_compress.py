@@ -79,3 +79,31 @@ class TelemetrySample:
         if not 0.0 <= float(self.battery_pct) <= 100.0:
             raise ValueError("battery_pct must be in [0.0, 100.0]")
 
+
+@dataclass(frozen=True)
+class QuantizedSample:
+    """Integer quantized telemetry sample used for lossless delta-varint coding."""
+
+    timestamp_ms: int
+    pos_q: tuple[int, int, int]
+    vel_q: tuple[int, int, int]
+    battery_q: int
+
+    def __post_init__(self) -> None:
+        if _require_int(self.timestamp_ms, "timestamp_ms") < 0:
+            raise ValueError("timestamp_ms must be >= 0")
+        _require_vec3(self.pos_q, "pos_q", as_int=True)
+        _require_vec3(self.vel_q, "vel_q", as_int=True)
+        _require_int(self.battery_q, "battery_q")
+
+
+@dataclass(frozen=True)
+class CompressionStats:
+    """Summary metrics for a compressed telemetry frame."""
+
+    sample_count: int
+    raw_bytes: int
+    compressed_bytes: int
+    compression_ratio: float
+    bytes_per_sample: float
+
