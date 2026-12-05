@@ -211,3 +211,48 @@ def shift_corridor_time(corridor: CorridorSpec, dt_s: float) -> CorridorSpec:
         min_alt_m=corridor.min_alt_m,
         max_alt_m=corridor.max_alt_m,
     )
+
+
+def suggest_altitude_shift(
+    manager: GeoCorridorManager,
+    corridor: CorridorSpec,
+    step_m: float = 10.0,
+    max_shift_m: float = 100.0,
+    clearance_m: float = 0.0,
+) -> ShiftSuggestion | None:
+    """Find the smallest conflict-free vertical altitude shift within bounds."""
+    if step_m <= 0.0 or max_shift_m < 0.0:
+        raise ValueError("step_m must be positive and max_shift_m non-negative")
+    if not manager.find_conflicts(corridor, clearance_m=clearance_m):
+        return ShiftSuggestion(kind="none", corridor=corridor)
+    offset = step_m
+    while offset <= max_shift_m + 1e-9:
+        for dz in (offset, -offset):
+            cand = shift_corridor_altitude(corridor, dz)
+            if not _altitude_allowed(corridor, cand.start.z, cand.end.z):
+                continue
+            if not manager.find_conflicts(cand, clearance_m=clearance_m):
+                return ShiftSuggestion(kind="altitude", corridor=cand, altitude_shift_m=dz)
+        offset += step_m
+    return None
+
+
+def suggest_time_shift(
+    manager: GeoCorridorManager,
+    corridor: CorridorSpec,
+    step_s: float = 5.0,
+    max_shift_s: float = 300.0,
+    clearance_m: float = 0.0,
+) -> ShiftSuggestion | None:
+    """Find the earliest conflict-free forward time-slot shift."""
+    if step_s <= 0.0 or max_shift_s < 0.0:
+        raise ValueError("step_s must be positive and max_shift_s non-negative")
+    if not manager.find_conflicts(corridor, clearance_m=clearance_m):
+        return ShiftSuggestion(kind="none", corridor=corridor)
+    dt = step_s
+    while dt <= max_shift_s + 1e-9:
+        cand = shift_corridor_time(corridor, dt)
+        if not manager.find_conflicts(cand, clearance_m=clearance_m):
+            return ShiftSuggestion(kind="time", corridor=cand, time_shift_s=dt)
+        dt += step_s
+    return None
