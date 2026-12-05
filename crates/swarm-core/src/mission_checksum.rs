@@ -312,3 +312,33 @@ pub fn verify_mission(steps: &[MissionStep], expected_root: Digest256) -> Result
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha256_matches_nist_vectors() {
+        assert_eq!(
+            sha256_digest(b"").to_hex(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_digest(b"abc").to_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn canonical_encoding_normalizes_zero_and_rejects_non_finite() {
+        let neg = MissionStep::Waypoint { x: -0.0, y: 10.0, z: 5.0, speed_mps: 3.0 };
+        let pos = MissionStep::Waypoint { x: 0.0, y: 10.0, z: 5.0, speed_mps: 3.0 };
+        assert_eq!(canonical_step_bytes(&neg).unwrap(), canonical_step_bytes(&pos).unwrap());
+        assert_eq!(hash_mission_step(&neg).unwrap(), hash_mission_step(&pos).unwrap());
+        let bad = MissionStep::Takeoff { altitude_m: f64::NAN };
+        assert!(matches!(canonical_step_bytes(&bad), Err(MissionChecksumError::InvalidStepData(_))));
+        let leaf = hash_leaf_bytes(&[0u8; 64]);
+        let node = hash_internal_nodes(Digest256([0u8; 32]), Digest256([0u8; 32]));
+        assert_ne!(leaf, node);
+    }
+}
