@@ -48,3 +48,53 @@ class SpectrumFrame:
             raise ValueError("start_freq_hz and bin_width_hz must be positive")
         if not self.powers_dbm or not all(math.isfinite(p) for p in self.powers_dbm):
             raise ValueError("powers_dbm must be non-empty and finite")
+
+
+@dataclass(frozen=True)
+class InterferenceSpan:
+    """Detected contiguous RF interference band and jammer class."""
+
+    kind: str
+    start_freq_hz: float
+    end_freq_hz: float
+    bandwidth_hz: float
+    peak_dbm: float
+    mean_dbm: float
+    bin_count: int
+
+
+@dataclass(frozen=True)
+class ChannelBand:
+    """Candidate communication channel frequency bounds."""
+
+    channel_id: int
+    center_freq_hz: float
+    bandwidth_hz: float
+
+    def __post_init__(self) -> None:
+        if self.center_freq_hz <= 0.0 or self.bandwidth_hz <= 0.0:
+            raise ValueError("center_freq_hz and bandwidth_hz must be positive")
+
+
+@dataclass(frozen=True)
+class ChannelScore:
+    """Cleanliness evaluation for a candidate communication channel."""
+
+    channel_id: int
+    center_freq_hz: float
+    bandwidth_hz: float
+    clean_score: float
+    peak_dbm: float
+    occupancy_ratio: float
+    jammed: bool
+
+
+@dataclass(frozen=True)
+class RadarSnapshot:
+    """Aggregated waterfall classification and channel ranking snapshot."""
+
+    timestamp_s: float
+    noise_floor_dbm: float
+    spans: tuple[InterferenceSpan, ...]
+    channel_scores: tuple[ChannelScore, ...]
+    dominant_threat: str
