@@ -498,3 +498,43 @@ fn refine_with_wahba(
     let (matches, rms_residual_rad, max_residual_rad) = match_observations(catalog, obs, &rotation, residual_tol_rad)?;
     Ok(AttitudeEstimate { rotation, matches, rms_residual_rad, max_residual_rad })
 }
+
+/// Solves lost-in-space attitude from body-frame star observations against a catalog.
+pub fn solve_lost_in_space(
+    catalog: &StarCatalog,
+    observations: &[StarObservation],
+    cfg: &StarTrackerConfig,
+) -> Result<AttitudeEstimate, StarTrackerError> {
+    cfg.validate()?;
+    if observations.len() < cfg.min_matched_stars {
+        return Err(StarTrackerError::InsufficientStars);
+    }
+    let obs: Vec<StarObservation> = observations.iter().map(|o| StarObservation::new(o.dir_body, o.weight)).collect::<Result<_, _>>()?;
+    let mut best: Option<AttitudeEstimate> = None;
+    for i in 0..obs.len() {
+        for j in (i + 1)..obs.len() {
+            for k in (j + 1)..obs.len() {
+                let (a, b, c) = (obs[i].dir_body, obs[j].dir_body, obs[k].dir_body);
+                if cross_vec(a, b).dot(c).abs() < 1e-6 {
+                    continue;
+                }
+                let sides = sorted_sides_rad(a, b, c)?;
+                if sides[0] < cfg.min_separation_rad || sides[2] > cfg.max_fov_rad {
+                    continue;
+                }
+                for tri in catalog.query_triangle(sides, cfg.angle_tol_rad) {
+                    if let Some(cand) = score_triangle_candidate(catalog, &obs, [i, j, k], tri, cfg)? {
+                        let better = best.as_ref().map_or(true, |cur| {
+                            cand.matches.len() > cur.matches.len()
+                                || (cand.matches.len() == cur.matches.len() && cand.rms_residual_rad < cur.rms_residual_rad)
+                        });
+                        if better {
+                            best = Some(cand);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    refine_with_wahba(catalog, &obs, best.ok_or(StarTrackerError::NoMatchFound)?, cfg.residual_tol_rad)
+}
