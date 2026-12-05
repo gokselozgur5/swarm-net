@@ -80,3 +80,39 @@ pub struct RallySelection {
     pub distance_m: f64,
     pub clearance_margin_m: f64,
 }
+
+fn is_finite_vec3(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+/// Propagates dead-reckoned position forward over `dt_s` seconds.
+pub fn propagate_dead_reckoning(origin: Vec3, velocity_mps: Vec3, dt_s: f64) -> Result<Vec3, BlackoutError> {
+    if !is_finite_vec3(origin) || !is_finite_vec3(velocity_mps) || !dt_s.is_finite() || dt_s < 0.0 {
+        return Err(BlackoutError::InvalidInput);
+    }
+    Ok(origin.add(velocity_mps.scale(dt_s)))
+}
+
+/// Computes bounded position drift radius (m) after `elapsed_s` without RF link.
+pub fn compute_drift_radius(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<f64, BlackoutError> {
+    cfg.validate()?;
+    if !elapsed_s.is_finite() || elapsed_s < 0.0 {
+        return Err(BlackoutError::InvalidInput);
+    }
+    Ok((cfg.base_uncertainty_m + cfg.drift_rate_mps * elapsed_s).min(cfg.max_drift_radius_m))
+}
+
+/// Classifies the current RF link phase from elapsed silence duration.
+pub fn classify_blackout_phase(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<BlackoutPhase, BlackoutError> {
+    cfg.validate()?;
+    if !elapsed_s.is_finite() || elapsed_s < 0.0 {
+        return Err(BlackoutError::InvalidInput);
+    }
+    if elapsed_s >= cfg.blackout_timeout_s {
+        Ok(BlackoutPhase::Blackout)
+    } else if elapsed_s >= cfg.degraded_timeout_s {
+        Ok(BlackoutPhase::Degraded)
+    } else {
+        Ok(BlackoutPhase::Nominal)
+    }
+}
