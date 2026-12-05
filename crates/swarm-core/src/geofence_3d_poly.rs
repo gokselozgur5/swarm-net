@@ -132,3 +132,36 @@ fn polygon_area_2d(v: &[Point2D]) -> f64 {
     let s: f64 = (0..v.len()).map(|i| v[i].x * v[(i + 1) % v.len()].y - v[(i + 1) % v.len()].x * v[i].y).sum();
     0.5 * s.abs()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pt(x: f64, y: f64) -> Point2D { Point2D { x, y } }
+
+    fn u_prism() -> Geofence3DPrism {
+        let verts = vec![pt(0.0, 0.0), pt(12.0, 0.0), pt(12.0, 10.0), pt(8.0, 10.0), pt(8.0, 4.0), pt(4.0, 4.0), pt(4.0, 10.0), pt(0.0, 10.0)];
+        Geofence3DPrism::new(verts, 10.0, 50.0).unwrap()
+    }
+
+    #[test]
+    fn validation_rejects_invalid_prisms() {
+        assert_eq!(Geofence3DPrism::new(vec![pt(0.0, 0.0), pt(1.0, 0.0)], 0.0, 10.0), Err(Geofence3DPolyError::InsufficientVertices));
+        assert_eq!(Geofence3DPrism::new(vec![pt(0.0, 0.0), pt(2.0, 0.0), pt(4.0, 0.0)], 0.0, 10.0), Err(Geofence3DPolyError::DegeneratePolygon));
+        assert_eq!(Geofence3DPrism::new(vec![pt(0.0, 0.0), pt(4.0, 0.0), pt(0.0, 4.0)], 20.0, 10.0), Err(Geofence3DPolyError::InvalidAltitudeBounds));
+        assert_eq!(Geofence3DPrism::new(vec![pt(f64::NAN, 0.0), pt(4.0, 0.0), pt(0.0, 4.0)], 0.0, 10.0), Err(Geofence3DPolyError::NonFiniteInput));
+    }
+
+    #[test]
+    fn concave_u_prism_containment_and_bounds() {
+        let p = u_prism();
+        assert!(p.contains(Vec3::new(2.0, 7.0, 30.0)).unwrap());
+        assert!(p.contains(Vec3::new(10.0, 7.0, 30.0)).unwrap());
+        assert!(p.contains(Vec3::new(6.0, 2.0, 10.0)).unwrap());
+        assert!(!p.contains(Vec3::new(6.0, 7.0, 30.0)).unwrap());
+        assert!(!p.contains(Vec3::new(2.0, 7.0, 5.0)).unwrap());
+        assert!(!p.contains(Vec3::new(2.0, 7.0, 55.0)).unwrap());
+        assert!(p.contains_2d(4.0, 4.0).unwrap());
+        assert_eq!(p.contains(Vec3::new(f64::INFINITY, 0.0, 20.0)), Err(Geofence3DPolyError::NonFiniteInput));
+    }
+}
