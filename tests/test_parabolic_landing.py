@@ -78,3 +78,28 @@ def test_layered_wind_profile_integrates_altitude_bands_and_rejects_overlaps() -
     bad_layers = (WindLayer(0.0, 50.0, 1.0, 0.0), WindLayer(45.0, 90.0, 2.0, 0.0))
     with pytest.raises(ValueError):
         predict_parabolic_landing(release, wind_layers=bad_layers, cfg=cfg)
+
+
+def test_dispersion_ellipse_scales_to_2_sigma_and_aligns_with_wind_axis() -> None:
+    iso_cfg = ParachuteConfig(wind_sigma_mps=1.0, position_sigma_m=2.0, delay_sigma_s=0.0, sink_sigma_fraction=0.0)
+    iso_pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 80.0), Vec3(0.0, 0.0, 0.0)), cfg=iso_cfg)
+    iso_ell = iso_pred.dispersion
+    expected_sigma = math.hypot(2.0, iso_pred.descent.total_descent_time_s * 1.0)
+    assert iso_ell.semi_major_m == pytest.approx(2.0 * expected_sigma)
+    assert iso_ell.semi_minor_m == pytest.approx(2.0 * expected_sigma)
+    assert iso_ell.area_m2 == pytest.approx(math.pi * iso_ell.semi_major_m * iso_ell.semi_minor_m)
+
+    aniso_cfg = ParachuteConfig(wind_sigma_mps=0.5, position_sigma_m=1.0, delay_sigma_s=0.0, sink_sigma_fraction=0.2)
+    diag_pred = predict_parabolic_landing(
+        ReleaseState(Vec3(0.0, 0.0, 120.0), Vec3(0.0, 0.0, 0.0)),
+        default_wind=(8.0, 8.0),
+        cfg=aniso_cfg,
+    )
+    ell = diag_pred.dispersion
+    assert ell.semi_major_m > ell.semi_minor_m
+    assert ell.orientation_rad == pytest.approx(math.pi / 4.0)
+    assert ell.contains_point(ell.center_x_m, ell.center_y_m)
+    boundary = ell.sample_boundary(16)
+    assert len(boundary) == 16
+    assert all(ell.contains_point(px, py) for px, py in boundary)
+    assert not ell.contains_point(ell.center_x_m + ell.semi_major_m * 1.05, ell.center_y_m + ell.semi_major_m * 1.05)
