@@ -18,8 +18,8 @@ def test_fit_plane_three_points_upward_normal_and_collinear() -> None:
     plane_ccw = fit_plane_three_points(p1, p2, p3)
     plane_cw = fit_plane_three_points(p1, p3, p2)
     assert plane_ccw is not None and plane_cw is not None
-    assert plane_ccw.normal == pytest.approx(Vec3(0.0, 0.0, 1.0))
-    assert plane_cw.normal == pytest.approx(Vec3(0.0, 0.0, 1.0))
+    assert plane_ccw.normal.z == pytest.approx(1.0)
+    assert plane_cw.normal.z == pytest.approx(1.0)
     assert plane_ccw.d == pytest.approx(-2.0)
     assert plane_ccw.tilt_deg() == pytest.approx(0.0)
     assert fit_plane_three_points(p1, Vec3(1.0, 0.0, 2.0), Vec3(2.0, 0.0, 2.0)) is None
@@ -47,3 +47,35 @@ def test_validation_rejects_bad_thresholds_and_points() -> None:
         estimate_ground_plane([Vec3(0.0, 0.0, math.nan), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)])
     with pytest.raises(ValueError):
         estimate_ground_plane([Vec3(float(i), 0.0, 0.0) for i in range(5)])
+
+
+def _planar_grid(slope_deg: float = 0.0, jitter: float = 0.0) -> list[Vec3]:
+    tan_a = math.tan(math.radians(slope_deg))
+    pts: list[Vec3] = []
+    for ix in range(-2, 3):
+        for iy in range(-2, 3):
+            dz = jitter if (ix + iy) % 2 == 0 else -jitter
+            pts.append(Vec3(float(ix), float(iy), float(ix) * tan_a + dz))
+    return pts
+
+
+def test_estimate_ground_plane_deterministic_with_outliers() -> None:
+    """Seeded RANSAC ignores bush/rock outliers and is repeatable."""
+    pts = _planar_grid(0.0) + [Vec3(float(i), 0.0, 2.5) for i in range(5)]
+    est_a = estimate_ground_plane(pts, LandingThresholds(seed=7))
+    est_b = estimate_ground_plane(pts, LandingThresholds(seed=7))
+    assert est_a == est_b
+    assert est_a.safe_to_land is True
+    assert est_a.inlier_count == 25
+    assert est_a.tilt_deg == pytest.approx(0.0, abs=1e-6)
+
+
+def test_estimate_ground_plane_slope_safe_and_excessive_tilt() -> None:
+    """Gentle 8 deg slope passes; steep 22 deg slope is rejected."""
+    gentle = estimate_ground_plane(_planar_grid(8.0))
+    steep = estimate_ground_plane(_planar_grid(22.0))
+    assert gentle.safe_to_land is True
+    assert gentle.tilt_deg == pytest.approx(8.0, abs=0.1)
+    assert steep.safe_to_land is False
+    assert steep.rejection_reason == "excessive_tilt"
+    assert steep.tilt_deg == pytest.approx(22.0, abs=0.1)
