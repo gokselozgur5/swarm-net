@@ -123,3 +123,42 @@ fn sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
         *dst = dst.wrapping_add(src);
     }
 }
+
+/// Computes the SHA-256 digest of `data`.
+pub fn sha256_digest(data: &[u8]) -> Digest256 {
+    let mut state = SHA256_INIT;
+    let mut buf = Vec::with_capacity(((data.len() + 9 + 63) / 64) * 64);
+    buf.extend_from_slice(data);
+    buf.push(0x80);
+    while buf.len() % 64 != 56 {
+        buf.push(0);
+    }
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    buf.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in buf.chunks_exact(64) {
+        let block: &[u8; 64] = chunk.try_into().expect("chunk size is 64");
+        sha256_compress(&mut state, block);
+    }
+    let mut out = [0u8; 32];
+    for (dst, word) in out.chunks_exact_mut(4).zip(state) {
+        dst.copy_from_slice(&word.to_be_bytes());
+    }
+    Digest256(out)
+}
+
+/// Computes a domain-separated Merkle leaf digest (`0x00 || payload`).
+pub fn hash_leaf_bytes(payload: &[u8]) -> Digest256 {
+    let mut buf = Vec::with_capacity(1 + payload.len());
+    buf.push(0x00);
+    buf.extend_from_slice(payload);
+    sha256_digest(&buf)
+}
+
+/// Computes a domain-separated internal Merkle node digest (`0x01 || left || right`).
+pub fn hash_internal_nodes(left: Digest256, right: Digest256) -> Digest256 {
+    let mut buf = [0u8; 65];
+    buf[0] = 0x01;
+    buf[1..33].copy_from_slice(&left.0);
+    buf[33..65].copy_from_slice(&right.0);
+    sha256_digest(&buf)
+}
