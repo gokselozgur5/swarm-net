@@ -411,4 +411,26 @@ mod tests {
         let nan_w = WrenchCommand { thrust_n: f64::NAN, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
         assert_eq!(evaluate_rotor_fault(&cfg, mask, nan_w), Err(RotorFaultError::NonFiniteInput));
     }
+
+    #[test]
+    fn hex_recovers_degraded_hover_under_single_and_opposed_faults() {
+        let cfg = RotorConfig::default();
+        let hover = WrenchCommand { thrust_n: cfg.hover_thrust_n, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+
+        let full = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1111).unwrap();
+        let nom = evaluate_rotor_fault(&cfg, full, hover).unwrap();
+        assert_eq!(nom.mode, FaultRecoveryMode::Nominal);
+        assert!(!nom.yaw_authority_lost);
+
+        let single_fault = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1110).unwrap();
+        let deg1 = evaluate_rotor_fault(&cfg, single_fault, hover).unwrap();
+        assert_eq!(deg1.mode, FaultRecoveryMode::DegradedHover);
+        assert_eq!(deg1.rotor_thrusts_n[0], 0.0);
+        assert!(deg1.attitude_residual_nm < 1e-4);
+
+        let opposed_fault = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_0110).unwrap();
+        let deg2 = evaluate_rotor_fault(&cfg, opposed_fault, hover).unwrap();
+        assert_eq!(deg2.mode, FaultRecoveryMode::DegradedHover);
+        assert!((deg2.achieved_wrench.thrust_n - cfg.hover_thrust_n).abs() < 1e-4);
+    }
 }
