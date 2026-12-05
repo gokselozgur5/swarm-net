@@ -1,0 +1,49 @@
+"""AGL terrain-following radar and ridge clearance controller."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import math
+from typing import Callable, Union
+
+from swarm_net.models import Vec3
+from swarm_net.terrain import ElevationGrid
+
+ElevationSource = Union[ElevationGrid, Callable[[float, float], float]]
+
+
+class ClearanceStatus(str, Enum):
+    """Terrain clearance alert state along the forward flight path."""
+
+    NOMINAL = "nominal"
+    CLIMB_ADVISORY = "climb_advisory"
+    RIDGE_PULL_UP = "ridge_pull_up"
+    MIN_AGL_BREACH = "min_agl_breach"
+
+
+@dataclass(frozen=True)
+class TerrainFollowingConfig:
+    """Configuration for AGL terrain-following radar and ridge clearance."""
+
+    target_agl_m: float = 25.0
+    min_agl_m: float = 12.0
+    clearance_margin_m: float = 4.0
+    lookahead_time_s: float = 6.0
+    min_lookahead_m: float = 20.0
+    max_lookahead_m: float = 120.0
+    sample_step_m: float = 5.0
+    max_radar_range_m: float = 150.0
+    kp_agl: float = 0.8
+    max_climb_rate_mps: float = 5.0
+    max_descent_rate_mps: float = 3.0
+
+
+def validate_terrain_following_config(cfg: TerrainFollowingConfig) -> None:
+    """Validate AGL targets, lookahead bounds, radar range, and rate limits."""
+    if cfg.min_agl_m <= 0.0 or cfg.target_agl_m < cfg.min_agl_m or cfg.clearance_margin_m < 0.0:
+        raise ValueError("invalid AGL clearance configuration")
+    if cfg.lookahead_time_s <= 0.0 or cfg.sample_step_m <= 0.0 or cfg.min_lookahead_m <= 0.0 or cfg.max_lookahead_m < cfg.min_lookahead_m:
+        raise ValueError("invalid lookahead distance or sample_step_m")
+    if cfg.max_radar_range_m <= 0.0 or cfg.kp_agl <= 0.0 or cfg.max_climb_rate_mps <= 0.0 or cfg.max_descent_rate_mps <= 0.0:
+        raise ValueError("radar range, kp_agl, and vertical rate limits must be positive")
