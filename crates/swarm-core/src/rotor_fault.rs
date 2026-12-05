@@ -193,3 +193,40 @@ pub fn compute_achieved_wrench(mixer: &[[f64; 6]; 4], thrusts: &[f64; 6], count:
     }
     WrenchCommand { thrust_n: w[0], roll_nm: w[1], pitch_nm: w[2], yaw_nm: w[3] }
 }
+
+fn solve_linear_system(mut a: [[f64; 4]; 4], mut b: [f64; 4], dim: usize) -> Option<[f64; 4]> {
+    for col in 0..dim {
+        let mut pivot = col;
+        let mut max_val = a[col][col].abs();
+        for row in (col + 1)..dim {
+            if a[row][col].abs() > max_val {
+                max_val = a[row][col].abs();
+                pivot = row;
+            }
+        }
+        if max_val < 1e-9 {
+            return None;
+        }
+        if pivot != col {
+            a.swap(col, pivot);
+            b.swap(col, pivot);
+        }
+        let inv = 1.0 / a[col][col];
+        for row in (col + 1)..dim {
+            let factor = a[row][col] * inv;
+            for k in col..dim {
+                a[row][k] -= factor * a[col][k];
+            }
+            b[row] -= factor * b[col];
+        }
+    }
+    let mut x = [0.0; 4];
+    for i in (0..dim).rev() {
+        let mut sum = b[i];
+        for j in (i + 1)..dim {
+            sum -= a[i][j] * x[j];
+        }
+        x[i] = sum / a[i][i];
+    }
+    Some(x)
+}
