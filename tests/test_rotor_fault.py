@@ -33,3 +33,31 @@ def test_config_geometry_and_health_mask_validation() -> None:
         normalize_health_mask(quad, [1.0, 1.0])
     with pytest.raises(ValueError):
         normalize_health_mask(quad, [1.2, 1.0, 1.0, 1.0])
+
+
+def test_hex_nominal_and_single_rotor_loss_degraded_hover() -> None:
+    hex_r = build_airframe_rotors(AirframeKind.HEX_X, arm_length_m=0.35, max_thrust_n=12.0)
+    hover = WrenchCommand(thrust_n=24.0)
+    nom = allocate_rotor_control(hex_r, None, hover)
+    assert nom.mode == FlightControlMode.NOMINAL_HOVER
+    assert nom.yaw_authority_lost is False
+    assert all(t == pytest.approx(4.0, abs=1e-6) for t in nom.allocation.rotor_thrusts_n)
+    deg = allocate_rotor_control(hex_r, [0.0, 1.0, 1.0, 1.0, 1.0, 1.0], hover)
+    assert deg.mode == FlightControlMode.DEGRADED_HOVER
+    assert deg.healthy_rotor_count == 5
+    assert deg.allocation.rotor_thrusts_n[0] == pytest.approx(0.0)
+    assert abs(deg.allocation.thrust_error_n) < 1e-6
+    assert abs(deg.allocation.roll_error_nm) < 1e-6
+    assert abs(deg.allocation.pitch_error_nm) < 1e-6
+    assert abs(deg.allocation.yaw_error_nm) < 1e-6
+
+
+def test_hex_partial_brownout_respects_derated_ceiling() -> None:
+    hex_r = build_airframe_rotors(AirframeKind.HEX_PLUS, arm_length_m=0.30, max_thrust_n=10.0)
+    cmd = WrenchCommand(thrust_n=36.0)
+    dec = allocate_rotor_control(hex_r, [0.3, 1.0, 1.0, 1.0, 1.0, 1.0], cmd)
+    assert dec.mode == FlightControlMode.DEGRADED_HOVER
+    assert dec.allocation.rotor_thrusts_n[0] <= 3.0 + 1e-6
+    assert 0 in dec.allocation.saturated_rotors
+    assert abs(dec.allocation.thrust_error_n) < 1e-6
+    assert abs(dec.allocation.yaw_error_nm) < 1e-6
