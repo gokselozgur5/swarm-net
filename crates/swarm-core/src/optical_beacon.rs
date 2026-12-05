@@ -181,3 +181,43 @@ pub struct TriangulatedBeacon {
     pub confidence: f64,
     pub used_observers: usize,
 }
+
+/// Converts azimuth and elevation angles (rad) to an ENU unit ray vector.
+pub fn bearing_to_unit_dir(azimuth_rad: f64, elevation_rad: f64) -> Result<Vec3, OpticalBeaconError> {
+    let half_pi = std::f64::consts::FRAC_PI_2;
+    if !azimuth_rad.is_finite() || !elevation_rad.is_finite() || elevation_rad.abs() > half_pi + 1e-9 {
+        return Err(OpticalBeaconError::InvalidBearing);
+    }
+    let ce = elevation_rad.clamp(-half_pi, half_pi).cos();
+    Ok(Vec3::new(ce * azimuth_rad.cos(), ce * azimuth_rad.sin(), elevation_rad.clamp(-half_pi, half_pi).sin()))
+}
+
+/// Converts a non-zero ENU direction vector into `(azimuth_rad, elevation_rad)`.
+pub fn dir_to_bearing(dir: Vec3) -> Result<(f64, f64), OpticalBeaconError> {
+    if !dir.x.is_finite() || !dir.y.is_finite() || !dir.z.is_finite() {
+        return Err(OpticalBeaconError::InvalidBearing);
+    }
+    let n = dir.norm();
+    if n <= 1e-12 { return Err(OpticalBeaconError::InvalidBearing); }
+    let az = dir.y.atan2(dir.x);
+    let el = (dir.z / n).clamp(-1.0, 1.0).asin();
+    Ok((az, el))
+}
+
+fn solve_3x3_with_trace_inv(a: [[f64; 3]; 3], b: [f64; 3]) -> Result<([f64; 3], f64), OpticalBeaconError> {
+    let c00 = a[1][1] * a[2][2] - a[1][2] * a[2][1];
+    let c01 = a[1][2] * a[2][0] - a[1][0] * a[2][2];
+    let c02 = a[1][0] * a[2][1] - a[1][1] * a[2][0];
+    let det = a[0][0] * c00 + a[0][1] * c01 + a[0][2] * c02;
+    if !det.is_finite() || det.abs() < 1e-9 { return Err(OpticalBeaconError::SingularGeometry); }
+    let c10 = a[0][2] * a[2][1] - a[0][1] * a[2][2];
+    let c11 = a[0][0] * a[2][2] - a[0][2] * a[2][0];
+    let c12 = a[0][1] * a[2][0] - a[0][0] * a[2][1];
+    let c20 = a[0][1] * a[1][2] - a[0][2] * a[1][1];
+    let c21 = a[0][2] * a[1][0] - a[0][0] * a[1][2];
+    let c22 = a[0][0] * a[1][1] - a[0][1] * a[1][0];
+    let inv = 1.0 / det;
+    let x = [(b[0] * c00 + b[1] * c10 + b[2] * c20) * inv, (b[0] * c01 + b[1] * c11 + b[2] * c21) * inv, (b[0] * c02 + b[1] * c12 + b[2] * c22) * inv];
+    let trace_inv = ((c00 + c11 + c22) * inv).max(0.0);
+    Ok((x, trace_inv))
+}
