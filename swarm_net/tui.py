@@ -11,6 +11,7 @@ import threading
 from typing import Any
 
 from swarm_net.foxglove_live_server import _scene_payload, _tf_payload, build_mission_state
+from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs
 from swarm_net.llm_planner import LLMPlanner
 
 DEFAULT_ENDPOINT: str | None = None
@@ -40,10 +41,16 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
     return {"mission": plan.mission_name, "formation": formation, "target": (wp.x, wp.y, wp.z)}
 
 
-async def _serve_ws(state: dict[str, Any], host: str = "0.0.0.0", port: int = 8765) -> None:
+async def _serve_ws(
+    state: dict[str, Any],
+    host: str = DEFAULT_LOOPBACK_HOST,
+    port: int = DEFAULT_FOXGLOVE_PORT,
+    token: str | None = None,
+) -> None:
     from foxglove_websocket.server import FoxgloveServer
 
-    async with FoxgloveServer(host, port, "swarm-net-tui") as server:
+    ws_kwargs = foxglove_server_kwargs(token)
+    async with FoxgloveServer(host, port, "swarm-net-tui", **ws_kwargs) as server:
         tf_id = await server.add_channel({"topic": "/tf", "encoding": "json", "schemaName": "foxglove.FrameTransforms", "schema": '{"type":"object"}'})
         sc_id = await server.add_channel({"topic": "/swarm/scene", "encoding": "json", "schemaName": "foxglove.SceneUpdate", "schema": '{"type":"object"}'})
         t = 0.0
@@ -67,7 +74,8 @@ def run_tui(endpoint: str | None = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL)
     state = build_mission_state("patrol")
     planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
     threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
-    print("SWARM-NET TUI | Foxglove WS: ws://0.0.0.0:8765 | Type 'quit' to exit")
+    ws_addr = f"ws://{DEFAULT_LOOPBACK_HOST}:{DEFAULT_FOXGLOVE_PORT}"
+    print(f"SWARM-NET TUI | Foxglove WS: {ws_addr} | Type 'quit' to exit")
     while True:
         try:
             cmd = input("swarm-tui> ").strip()
