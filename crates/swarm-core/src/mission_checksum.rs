@@ -341,4 +341,47 @@ mod tests {
         let node = hash_internal_nodes(Digest256([0u8; 32]), Digest256([0u8; 32]));
         assert_ne!(leaf, node);
     }
+
+    fn sample_mission() -> Vec<MissionStep> {
+        vec![
+            MissionStep::Takeoff { altitude_m: 15.0 },
+            MissionStep::Waypoint { x: 10.0, y: 20.0, z: 15.0, speed_mps: 5.0 },
+            MissionStep::Hover { duration_s: 3.0 },
+            MissionStep::Waypoint { x: 0.0, y: 0.0, z: 15.0, speed_mps: 4.0 },
+            MissionStep::Rtl,
+        ]
+    }
+
+    #[test]
+    fn merkle_proof_roundtrip_single_and_odd_leaf_counts() {
+        assert_eq!(MissionMerkleTree::from_steps(&[]).unwrap_err(), MissionChecksumError::EmptyMission);
+        let single = MissionMerkleTree::from_steps(&[MissionStep::Land]).unwrap();
+        assert_eq!(single.leaf_count(), 1);
+        let single_proof = single.generate_proof(0).unwrap();
+        assert!(single_proof.steps.is_empty());
+        assert_eq!(verify_step(&MissionStep::Land, &single_proof, single.root()), Ok(()));
+
+        let steps = sample_mission();
+        let tree = MissionMerkleTree::from_steps(&steps).unwrap();
+        assert_eq!(verify_mission(&steps, tree.root()), Ok(()));
+        for (idx, step) in steps.iter().enumerate() {
+            let proof = tree.generate_proof(idx).unwrap();
+            assert_eq!(verify_step(step, &proof, tree.root()), Ok(()));
+        }
+        assert!(matches!(tree.generate_proof(steps.len()), Err(MissionChecksumError::IndexOutOfBounds { .. })));
+    }
+
+    #[test]
+    fn tampered_step_order_sibling_and_root_fail_verification() {
+        let mut steps = sample_mission();
+        let tree = MissionMerkleTree::from_steps(&steps).unwrap();
+        let mut proof = tree.generate_proof(1).unwrap();
+        let forged = MissionStep::Waypoint { x: 10.0, y: 20.0, z: 15.0, speed_mps: 6.0 };
+        assert_eq!(verify_step(&forged, &proof, tree.root()), Err(MissionChecksumError::ProofLeafMismatch));
+        assert!(matches!(verify_step(&steps[1], &proof, Digest256([0xff; 32])), Err(MissionChecksumError::ProofRootMismatch { .. })));
+        proof.steps[0].sibling.0[0] ^= 0x01;
+        assert!(matches!(verify_proof(&proof), Err(MissionChecksumError::ProofRootMismatch { .. })));
+        steps.swap(1, 2);
+        assert!(matches!(verify_mission(&steps, tree.root()), Err(MissionChecksumError::ProofRootMismatch { .. })));
+    }
 }
