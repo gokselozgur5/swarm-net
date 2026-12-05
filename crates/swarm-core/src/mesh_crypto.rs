@@ -1,4 +1,8 @@
 //! Lightweight frame authentication tag and replay-nonce window.
+//!
+//! Rust `AuthTag` is HMAC-SHA256 truncated to 64 bits over little-endian `nonce`
+//! plus `payload`. Python `MeshCrypto` uses a separate HMAC frame encoding; the
+//! two stay distinct protocols until they share one wire format.
 
 /// Errors returned by mesh cryptographic checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,14 +17,16 @@ pub enum CryptoError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthTag(pub u64);
 
-/// Computes a 64-bit keyed FNV-1a authentication tag over `nonce` and `payload`.
+/// Computes a 64-bit HMAC-SHA256 authentication tag over `nonce` and `payload`.
 pub fn compute_tag(key: &[u8; 32], nonce: u64, payload: &[u8]) -> AuthTag {
-    let mut hash: u64 = 0xcbf29ce484222325;
-    for &b in key.iter().chain(&nonce.to_le_bytes()).chain(payload.iter()) {
-        hash ^= u64::from(b);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    AuthTag(hash)
+    use hmac::{Hmac, Mac};
+    use sha2::Sha256;
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
+    mac.update(&nonce.to_le_bytes());
+    mac.update(payload);
+    let digest = mac.finalize().into_bytes();
+    AuthTag(u64::from_le_bytes(digest[..8].try_into().expect("8 bytes")))
 }
 
 /// Verifies `tag` against `key`, `nonce`, and `payload` in constant time.
