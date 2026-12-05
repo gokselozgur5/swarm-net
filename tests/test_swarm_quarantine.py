@@ -66,3 +66,42 @@ def test_position_jump_and_replay_penalize_and_latch() -> None:
     crit = guard.ingest(TelemetryObservation("uav-3", 3.0, (500.0, 0.0, 5.0)))
     assert crit.assessment.critical and crit.status == NodeStatus.QUARANTINED
 
+
+def test_quarantine_cooldown_and_rehabilitation() -> None:
+    cfg = QuarantineConfig(
+        max_speed_mps=50.0, cooldown_s=10.0, rehab_clean_streak=3,
+        recovery_step=0.20, rehab_threshold=0.75, critical_sig_failures=2,
+    )
+    guard = SwarmQuarantineGuard(cfg)
+    guard.ingest(TelemetryObservation("uav-4", 1.0, (0.0, 0.0, 0.0)))
+    guard.ingest(TelemetryObservation("uav-4", 2.0, (1.0, 0.0, 0.0), signature_valid=False))
+    guard.ingest(TelemetryObservation("uav-4", 3.0, (2.0, 0.0, 0.0), signature_valid=False))
+    assert guard.is_quarantined("uav-4")
+
+    during_cooldown = guard.ingest(TelemetryObservation("uav-4", 8.0, (10.0, 0.0, 0.0)))
+    assert not during_cooldown.accepted and during_cooldown.status == NodeStatus.QUARANTINED
+
+    for idx, t_s in enumerate((13.0, 14.0, 15.0)):
+        step = guard.ingest(TelemetryObservation("uav-4", t_s, (20.0 + idx * 5.0, 0.0, 0.0)))
+        assert not step.accepted and not step.rehabilitated
+
+    done = guard.ingest(TelemetryObservation("uav-4", 16.0, (35.0, 0.0, 0.0)))
+    assert done.rehabilitated and done.accepted and done.status == NodeStatus.TRUSTED
+
+
+def test_idle_trust_decay_and_manual_overrides() -> None:
+    cfg = QuarantineConfig(stale_grace_s=5.0, trust_decay_rate_per_s=0.1, quarantine_threshold=0.35, probation_threshold=0.70)
+    guard = SwarmQuarantineGuard(cfg)
+    guard.ingest(TelemetryObservation("uav-5", 0.0, (0.0, 0.0, 0.0)))
+    assert guard.apply_trust_decay(10.0)["uav-5"] == NodeStatus.PROBATION
+    first_trust = guard.snapshot("uav-5").trust
+    guard.apply_trust_decay(10.0)
+    assert guard.snapshot("uav-5").trust == pytest.approx(first_trust)
+    assert guard.apply_trust_decay(20.0)["uav-5"] == NodeStatus.QUARANTINED
+
+    guard.quarantine_node("uav-6", 21.0)
+    assert guard.is_quarantined("uav-6")
+    snap = guard.rehabilitate_node("uav-6", 22.0, trust=0.80)
+    assert not guard.is_quarantined("uav-6") and snap.status == NodeStatus.TRUSTED
+
+
