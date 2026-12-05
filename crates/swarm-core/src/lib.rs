@@ -17,6 +17,7 @@ pub mod bench_sim;
 pub mod boustrophedon;
 pub mod cbf_3d;
 pub mod checkpoint;
+pub mod clock_sync;
 pub mod comms_blackout;
 pub mod consensus;
 pub mod coop_ugv;
@@ -136,6 +137,11 @@ pub use boustrophedon::{
 };
 pub use cbf_3d::{barrier_value, filter_velocity, CbfConfig, CbfError};
 pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
+pub use clock_sync::{
+    compute_exchange_sample, estimate_linear_drift, local_to_swarm_time, reject_outliers,
+    swarm_to_local_time, ClockModel, ClockSample, ClockSyncConfig, ClockSyncError,
+    ClockSyncFilter, TimestampExchange,
+};
 pub use comms_blackout::{
     classify_blackout_phase, compute_drift_radius, propagate_dead_reckoning,
     select_nearest_safe_rally, BlackoutConfig, BlackoutError, BlackoutPhase, BlackoutSnapshot,
