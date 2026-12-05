@@ -269,3 +269,31 @@ def estimate_zero_offset(
     trim = min(int(len(vals) * frac), (len(vals) - 1) // 2)
     core = vals[trim : len(vals) - trim] if trim > 0 else vals
     return sum(core) / len(core)
+
+
+def _fit_dp_linear(
+    raw: list[float],
+    q_ref: list[float],
+    fixed_zero_offset_pa: float | None,
+) -> tuple[float, float]:
+    if fixed_zero_offset_pa is not None:
+        z0 = _require_finite(fixed_zero_offset_pa, "fixed_zero_offset_pa")
+        dx = [r - z0 for r in raw]
+        denom = sum(x * x for x in dx)
+        if denom <= 1e-12:
+            raise ValueError("degenerate raw_dp_pa samples for scale fit")
+        scale = sum(x * y for x, y in zip(dx, q_ref)) / denom
+        if scale <= 0.0:
+            raise ValueError("estimated scale_factor must be positive")
+        return scale, z0
+    if len(raw) < 2:
+        raise ValueError("at least 2 samples required to estimate scale and offset")
+    mx = sum(raw) / len(raw)
+    my = sum(q_ref) / len(q_ref)
+    sxx = sum((x - mx) ** 2 for x in raw)
+    if sxx <= 1e-12:
+        raise ValueError("degenerate raw_dp_pa samples for OLS fit")
+    scale = sum((x - mx) * (y - my) for x, y in zip(raw, q_ref)) / sxx
+    if scale <= 0.0:
+        raise ValueError("estimated scale_factor must be positive")
+    return scale, -(my - scale * mx) / scale
