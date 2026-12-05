@@ -125,3 +125,39 @@ def measure_agl_radar(
         return RadarReturn(raw_agl, in_range, 0.0, profile.local_elevation_m, raw_agl)
     crit = min(fwd, key=lambda s: pos.z - s.elevation_m)
     return RadarReturn(raw_agl, in_range, crit.distance_m, crit.elevation_m, pos.z - crit.elevation_m)
+
+
+@dataclass(frozen=True)
+class ClearanceAlert:
+    """Minimum AGL and predictive ridge clearance evaluation."""
+
+    status: ClearanceStatus
+    current_agl_m: float
+    required_climb_mps: float
+    target_envelope_z_m: float
+    reason: str
+
+
+def evaluate_clearance_guard(
+    pos: Vec3,
+    profile: LookaheadProfile,
+    radar: RadarReturn,
+    cfg: TerrainFollowingConfig = TerrainFollowingConfig(),
+) -> ClearanceAlert:
+    """Evaluate immediate min-AGL breach and forward ridge climb demand."""
+    validate_terrain_following_config(cfg)
+    req_climb = 0.0
+    speed = profile.ground_speed_mps
+    for sample in profile.samples:
+        if sample.distance_m <= 0.0 or speed <= 1e-6:
+            continue
+        safe_z = sample.elevation_m + cfg.min_agl_m + cfg.clearance_margin_m
+        req_climb = max(req_climb, (safe_z - pos.z) / (sample.distance_m / speed))
+    envelope_z = max(s.elevation_m + cfg.target_agl_m for s in profile.samples)
+    if radar.agl_m < cfg.min_agl_m:
+        return ClearanceAlert(ClearanceStatus.MIN_AGL_BREACH, radar.agl_m, req_climb, envelope_z, "below_min_agl")
+    if radar.min_forward_clearance_m < cfg.min_agl_m or req_climb >= 0.7 * cfg.max_climb_rate_mps:
+        return ClearanceAlert(ClearanceStatus.RIDGE_PULL_UP, radar.agl_m, req_climb, envelope_z, "ridge_clearance_pull_up")
+    if req_climb > 0.0 or radar.agl_m < cfg.target_agl_m - cfg.clearance_margin_m:
+        return ClearanceAlert(ClearanceStatus.CLIMB_ADVISORY, radar.agl_m, req_climb, envelope_z, "rising_terrain")
+    return ClearanceAlert(ClearanceStatus.NOMINAL, radar.agl_m, req_climb, envelope_z, "clear")
