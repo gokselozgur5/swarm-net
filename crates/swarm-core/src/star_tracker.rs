@@ -268,3 +268,35 @@ impl StarCatalog {
             .collect()
     }
 }
+
+fn triad_basis(v1: Vec3, v2: Vec3) -> Result<[Vec3; 3], StarTrackerError> {
+    let e1 = normalize_vec(v1)?;
+    let u2 = normalize_vec(v2)?;
+    let c = cross_vec(e1, u2);
+    if c.norm() < 1e-8 {
+        return Err(StarTrackerError::DegenerateTriangle);
+    }
+    let e2 = normalize_vec(c)?;
+    let e3 = cross_vec(e1, e2);
+    Ok([e1, e2, e3])
+}
+
+/// Estimates an inertial-to-body attitude matrix from two non-collinear star pairs via TRIAD.
+pub fn estimate_triad_attitude(
+    body_pair: (Vec3, Vec3),
+    inertial_pair: (Vec3, Vec3),
+) -> Result<AttitudeMatrix, StarTrackerError> {
+    let mb = triad_basis(body_pair.0, body_pair.1)?;
+    let mr = triad_basis(inertial_pair.0, inertial_pair.1)?;
+    let mut rows = [[0.0; 3]; 3];
+    for c in 0..3 {
+        let b = [mb[c].x, mb[c].y, mb[c].z];
+        let r = [mr[c].x, mr[c].y, mr[c].z];
+        for row in 0..3 {
+            for col in 0..3 {
+                rows[row][col] += b[row] * r[col];
+            }
+        }
+    }
+    Ok(AttitudeMatrix { rows })
+}
