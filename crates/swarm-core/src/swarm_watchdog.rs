@@ -191,10 +191,10 @@ impl SwarmWatchdog {
             return Err(WatchdogError::InvalidInput);
         }
         config.validate()?;
-        self.advance_clock(now_ms)?;
         if self.subsystems.contains_key(&key) {
             return Err(WatchdogError::DuplicateSubsystem);
         }
+        self.advance_clock(now_ms)?;
         self.subsystems.insert(
             key,
             SubsystemEntry {
