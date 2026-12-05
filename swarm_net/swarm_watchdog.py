@@ -170,3 +170,51 @@ class _SubsystemRecord:
             clean_streak=self.clean_streak,
             deadman_tripped=self.deadman_tripped,
         )
+
+
+class SwarmWatchdog:
+    """Multi-node, multi-subsystem heartbeat and deadman watchdog."""
+
+    def __init__(self, default_policies: tuple[SubsystemPolicy, ...] = ()) -> None:
+        self._default_policies: tuple[SubsystemPolicy, ...] = default_policies
+        self._nodes: dict[str, dict[str, _SubsystemRecord]] = {}
+        self._events: list[WatchdogEvent] = []
+        self._last_eval_s: float = 0.0
+
+    def register_node(
+        self,
+        node_id: str,
+        timestamp_s: float = 0.0,
+        policies: tuple[SubsystemPolicy, ...] | None = None,
+    ) -> None:
+        """Register a node and attach default or custom subsystem policies."""
+        _require_id(node_id, "node_id")
+        ts = _require_ts(timestamp_s)
+        subs = self._nodes.setdefault(node_id, {})
+        for policy in self._default_policies if policies is None else policies:
+            subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts)
+
+    def register_subsystem(
+        self,
+        node_id: str,
+        policy: SubsystemPolicy,
+        timestamp_s: float = 0.0,
+    ) -> None:
+        """Register or replace a single subsystem policy on a node."""
+        _require_id(node_id, "node_id")
+        ts = _require_ts(timestamp_s)
+        subs = self._nodes.setdefault(node_id, {})
+        subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts)
+
+    def unregister_node(self, node_id: str) -> bool:
+        """Remove a node and all of its subsystem records."""
+        return self._nodes.pop(node_id, None) is not None
+
+    def _get_record(self, node_id: str, subsystem: str) -> _SubsystemRecord:
+        subs = self._nodes.get(node_id)
+        if subs is None:
+            raise KeyError(f"Unknown node: {node_id}")
+        rec = subs.get(subsystem)
+        if rec is None:
+            raise KeyError(f"Unknown subsystem {subsystem!r} for node {node_id!r}")
+        return rec
