@@ -73,3 +73,35 @@ def test_priority_queue_preempts_lowest_priority_without_corrupting_peers() -> N
     q_strict = PriorityPacketQueue(max_packets=1, max_bytes=200, allow_preemption=False)
     assert q_strict.push(MeshPacket("vid-a", TrafficClass.VIDEO, 100, 0.0))[0]
     assert not q_strict.push(MeshPacket("hb-a", TrafficClass.HEARTBEAT, 50, 0.0))[0]
+
+
+def test_controller_shaping_budget_drop_and_deterministic_stats() -> None:
+    cfg = CongestionConfig(
+        rate_bytes_per_s=500.0,
+        burst_bytes=600.0,
+        max_queue_packets=4,
+        max_queue_bytes=2000,
+    )
+    ctrl = MeshCongestionController(cfg)
+    rep1 = ctrl.step(
+        now_s=0.0,
+        packets=[
+            MeshPacket("vid-huge", TrafficClass.VIDEO, 700, 0.0),
+            MeshPacket("vid-1", TrafficClass.VIDEO, 400, 0.0),
+            MeshPacket("tel-1", TrafficClass.TELEMETRY, 300, 0.0),
+            MeshPacket("hb-1", TrafficClass.HEARTBEAT, 100, 0.0),
+        ],
+    )
+    assert [p.packet_id for p in rep1.forwarded] == ["hb-1", "tel-1"]
+    assert rep1.dropped_packet_ids == ("vid-huge",)
+    assert rep1.stats.queued_packets == 1
+    assert rep1.stats.per_class[TrafficClass.VIDEO].dropped_budget == 1
+    rep2 = ctrl.step(now_s=0.4, packets=[MeshPacket("ctl-1", TrafficClass.CONTROL, 250, 0.4)])
+    assert [p.packet_id for p in rep2.forwarded] == ["ctl-1"]
+    assert rep2.stats.queued_packets == 1
+    rep3 = ctrl.step(now_s=1.0)
+    assert [p.packet_id for p in rep3.forwarded] == ["vid-1"]
+    assert rep3.stats.total_forwarded == 4
+    assert rep3.stats.total_dropped == 1
+    assert rep3.stats.bytes_forwarded == 1050
+    assert rep3.stats.bytes_dropped == 700
