@@ -337,3 +337,37 @@ def _solve_ray_intersection(
     total_w = sum(o.confidence for o in observations)
     mean_z = sum(o.confidence * o.observer_pos.z for o in observations) / total_w
     return Vec3(sol[0], sol[1], mean_z)
+
+
+def _detect_bearing_is_3d(observations: Sequence[BearingObservation], force_2d: Optional[bool]) -> bool:
+    if force_2d is not None:
+        return not force_2d
+    has_elev = any(abs(o.elevation_rad) > 1e-6 for o in observations)
+    zs = [o.observer_pos.z for o in observations]
+    return has_elev or (max(zs) - min(zs)) > 1e-6
+
+
+def _evaluate_bearing_fit(
+    est: Vec3,
+    observations: Sequence[BearingObservation],
+    rays: Sequence[Vec3],
+    is_3d: bool,
+    max_range_m: float,
+) -> float:
+    weighted_sq = 0.0
+    total_w = 0.0
+    for obs, ray in zip(observations, rays):
+        dx = est.x - obs.observer_pos.x
+        dy = est.y - obs.observer_pos.y
+        dz = (est.z - obs.observer_pos.z) if is_3d else 0.0
+        dir_vec = (ray.x, ray.y, ray.z) if is_3d else (math.cos(obs.azimuth_rad), math.sin(obs.azimuth_rad), 0.0)
+        dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+        forward = dx * dir_vec[0] + dy * dir_vec[1] + dz * dir_vec[2]
+        if dist <= 1e-9 or forward <= 0.0:
+            raise ValueError("rays diverge behind an observer (cheirality check failed)")
+        if dist > max_range_m:
+            raise ValueError("triangulated range exceeds max_range_m")
+        ang = math.acos(max(-1.0, min(1.0, forward / dist)))
+        weighted_sq += obs.confidence * ang * ang
+        total_w += obs.confidence
+    return math.sqrt(weighted_sq / total_w)
