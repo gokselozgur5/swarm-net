@@ -163,3 +163,47 @@ class KpiSample:
             efficiency = min(1.0, useful_energy_wh / consumed_energy_wh)
         completion = (tasks_completed / tasks_total) if tasks_total > 0 else 1.0
         return cls(timestamp_s, node_id, loss, efficiency, formation_error_m, completion, weight)
+
+
+@dataclass(frozen=True)
+class KpiScoreBreakdown:
+    """Normalized 0-100 component scores for each KPI dimension."""
+
+    packet_loss: float
+    energy_efficiency: float
+    formation_error: float
+    completion_rate: float
+
+
+@dataclass(frozen=True)
+class NodeKpiSummary:
+    """Per-node aggregated KPI metrics and SLA score inside a window."""
+
+    node_id: str
+    sample_count: int
+    mean_packet_loss_rate: float
+    mean_energy_efficiency: float
+    mean_formation_error_m: float
+    mean_completion_rate: float
+    sla_score: float
+    tier: SlaTier
+
+
+@dataclass(frozen=True)
+class MissionSlaSnapshot:
+    """Aggregated fleet SLA report across the active evaluation window."""
+
+    timestamp_s: float
+    window_start_s: float
+    window_end_s: float
+    sample_count: int
+    active_nodes: int
+    mean_packet_loss_rate: float
+    mean_energy_efficiency: float
+    mean_formation_error_m: float
+    mean_completion_rate: float
+    scores: KpiScoreBreakdown
+    sla_score: float
+    tier: SlaTier
+    breaches: tuple[str, ...]
+    sla_met: bool
