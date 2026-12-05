@@ -137,3 +137,49 @@ pub fn estimate_catenary_sag_m(
     let excess_sag = if deployed_m > span_m { (0.375 * span_m * (deployed_m - span_m)).sqrt() } else { 0.0 };
     Ok(load_sag + excess_sag)
 }
+
+/// Evaluates tether tension, catenary sag, and spatial safety envelope.
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_tether_envelope(
+    config: &TetherWinchConfig,
+    anchor_z_m: f64,
+    vehicle_dx_m: f64,
+    vehicle_dy_m: f64,
+    vehicle_z_m: f64,
+    deployed_m: f64,
+    base_pull_n: f64,
+    wind_speed_mps: f64,
+) -> Result<TetherEvaluation, TetherWinchError> {
+    if [anchor_z_m, vehicle_dx_m, vehicle_dy_m, vehicle_z_m].iter().any(|v| !v.is_finite()) {
+        return Err(TetherWinchError::NonFiniteInput);
+    }
+    let horiz_m = vehicle_dx_m.hypot(vehicle_dy_m);
+    let dz_m = vehicle_z_m - anchor_z_m;
+    let span_m = horiz_m.hypot(dz_m);
+    let tension_n = estimate_tension_n(config, deployed_m, base_pull_n, wind_speed_mps)?;
+    let catenary_sag_m = estimate_catenary_sag_m(config, span_m, deployed_m, tension_n, wind_speed_mps)?;
+    let lowest_cable_z_m = 0.5 * (anchor_z_m + vehicle_z_m) - catenary_sag_m;
+    let status = if dz_m < config.min_altitude_m {
+        EnvelopeStatus::BelowMinAltitude
+    } else if dz_m > config.max_altitude_m {
+        EnvelopeStatus::AboveMaxAltitude
+    } else if horiz_m > config.max_horizontal_radius_m {
+        EnvelopeStatus::HorizontalRadiusExceeded
+    } else if deployed_m < span_m {
+        EnvelopeStatus::InsufficientCable
+    } else if tension_n > config.max_tension_n {
+        EnvelopeStatus::TensionExceeded
+    } else if lowest_cable_z_m < config.min_ground_clearance_m {
+        EnvelopeStatus::GroundClearanceViolation
+    } else {
+        EnvelopeStatus::Safe
+    };
+    Ok(TetherEvaluation {
+        span_m,
+        tension_n,
+        catenary_sag_m,
+        lowest_cable_z_m,
+        status,
+        is_safe: status == EnvelopeStatus::Safe,
+    })
+}
