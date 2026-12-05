@@ -329,3 +329,36 @@ pub fn max_fspl_range_m(
     let factor = 10.0_f64.powf(max_fspl_db / 20.0);
     Ok(factor * SPEED_OF_LIGHT_MPS / (4.0 * PI * cfg.freq_hz))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fspl_matches_reference_and_decade_scaling() {
+        let fspl_1km = compute_fspl_db(1_000.0, 2.4e9).unwrap();
+        let fspl_10km = compute_fspl_db(10_000.0, 2.4e9).unwrap();
+        assert!((fspl_1km - 100.043).abs() < 0.02);
+        assert!((fspl_10km - fspl_1km - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn thermal_noise_floor_matches_125khz_receiver() {
+        let nf = compute_thermal_noise_dbm(125_000.0, DEFAULT_TEMP_K, 6.0).unwrap();
+        assert!((nf - (-117.01)).abs() < 0.05);
+        let eirp = compute_eirp_dbm(20.0, 3.0, 0.5).unwrap();
+        assert!((eirp - 22.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn validation_rejects_invalid_inputs() {
+        assert_eq!(compute_fspl_db(0.0, 915e6), Err(LinkBudgetError::InvalidDistance));
+        assert_eq!(compute_fspl_db(f64::NAN, 915e6), Err(LinkBudgetError::NonFiniteInput));
+        assert_eq!(compute_thermal_noise_dbm(0.0, 290.0, 5.0), Err(LinkBudgetError::InvalidBandwidth));
+        assert_eq!(compute_thermal_noise_dbm(1e5, -1.0, 5.0), Err(LinkBudgetError::InvalidTemperature));
+        assert_eq!(compute_fresnel_radius_m(0, 500.0, 500.0, 915e6), Err(LinkBudgetError::InvalidFresnelZone));
+        let mut cfg = LinkBudgetConfig::default();
+        cfg.min_fresnel_ratio = 1.2;
+        assert!(matches!(cfg.validate(), Err(LinkBudgetError::InvalidConfig(_))));
+    }
+}
