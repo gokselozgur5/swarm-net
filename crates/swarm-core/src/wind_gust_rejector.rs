@@ -122,3 +122,34 @@ pub struct GustRejectionOutput {
     pub pitch_comp_rad: f64,
     pub gust_detected: bool,
 }
+
+fn lpf_alpha(cutoff_hz: f64, dt_s: f64) -> f64 {
+    1.0 - (-std::f64::consts::TAU * cutoff_hz * dt_s).exp()
+}
+
+fn blend_vec3(current: Vec3, target: Vec3, alpha: f64) -> Vec3 {
+    current.add(target.sub(current).scale(alpha))
+}
+
+fn slew_limit(prev: f64, target: f64, max_rate: f64, dt_s: f64) -> f64 {
+    let max_step = max_rate * dt_s;
+    let delta = (target - prev).clamp(-max_step, max_step);
+    prev + delta
+}
+
+/// Converts horizontal ENU feedforward acceleration into body `(roll_rad, pitch_rad)` tilt offsets.
+/// Uses FLU convention (`+pitch` noses `+X` up, `+roll` drops right wing `-Y`).
+pub fn accel_enu_to_tilt_rad(
+    accel_enu: Vec3,
+    yaw_rad: f64,
+    gravity_mps2: f64,
+    max_tilt_rad: f64,
+) -> (f64, f64) {
+    let (sy, cy) = yaw_rad.sin_cos();
+    let a_fwd = accel_enu.x * cy + accel_enu.y * sy;
+    let a_left = -accel_enu.x * sy + accel_enu.y * cy;
+    let g = gravity_mps2.max(1e-6);
+    let roll = (-a_left.atan2(g)).clamp(-max_tilt_rad, max_tilt_rad);
+    let pitch = (-a_fwd.atan2(g)).clamp(-max_tilt_rad, max_tilt_rad);
+    (roll, pitch)
+}
