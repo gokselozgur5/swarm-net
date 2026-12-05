@@ -283,3 +283,53 @@ def _finalize_estimate(
     matched_ids = tuple(catalog.stars[ci].star_id for _, ci, _ in inliers)
     conf = max(0.0, min(1.0, (1.0 - rms / cfg.max_rms_error_rad) * (len(inliers) / len(obs_list))))
     return AttitudeEstimate(True, "ok", rot, quat, matched_ids, len(inliers), rms, conf)
+
+
+def estimate_attitude_lost_in_space(
+    observations: Sequence[StarObservation], catalog: StarCatalog, config: StarTrackerConfig | None = None,
+) -> AttitudeEstimate:
+    """Solve lost-in-space star identification and 3D attitude estimation."""
+    cfg = config or StarTrackerConfig()
+    validate_star_tracker_config(cfg)
+    if any(not math.isfinite(o.weight) or o.weight <= 0.0 for o in observations):
+        raise ValueError("StarObservation weight must be finite and positive")
+    obs_list = [StarObservation(normalize_vector(o.unit_vector), o.weight) for o in observations]
+    if len(obs_list) < cfg.min_matched_stars:
+        return _invalid_estimate("insufficient_observations")
+    obs_vecs = [o.unit_vector for o in obs_list]
+    cat_vecs = [s.unit_vector for s in catalog.stars]
+    best_inliers: list[tuple[int, int, float]] = []
+    best_score = (-1, -float("inf"))
+    has_valid_tri = False
+    for i, j, k in itertools.combinations(range(min(len(obs_vecs), 10)), 3):
+        edges, obs_tri = _sorted_triangle(obs_vecs, i, j, k)
+        if edges[0] < cfg.min_triangle_angle_rad or edges[2] > cfg.max_triangle_angle_rad:
+            continue
+        has_valid_tri = True
+        for cat_tri in catalog.query_triangles(edges, cfg.angle_tolerance_rad):
+            for perm in _matching_permutations(obs_vecs, obs_tri, cat_vecs, cat_tri, cfg.angle_tolerance_rad):
+                rot_cand, _ = solve_wahba_davenport([obs_vecs[u] for u in obs_tri], [cat_vecs[v] for v in perm], [obs_list[u].weight for u in obs_tri])
+                inliers = _collect_inliers(obs_vecs, rot_cand, cat_vecs, cfg.angle_tolerance_rad)
+                score = (len(inliers), -sum(e * e for _, _, e in inliers))
+                if score > best_score:
+                    best_score, best_inliers = score, inliers
+    if not has_valid_tri:
+        return _invalid_estimate("degenerate_observations")
+    return _finalize_estimate(obs_list, catalog, best_inliers, cfg)
+
+
+class LostInSpaceStarTracker:
+    """Stateful wrapper retaining the most recent valid attitude solution."""
+
+    def __init__(self, catalog: StarCatalog, config: StarTrackerConfig | None = None) -> None:
+        self.catalog = catalog
+        self.config = config or StarTrackerConfig()
+        validate_star_tracker_config(self.config)
+        self.last_estimate: AttitudeEstimate | None = None
+
+    def update(self, observations: Sequence[StarObservation]) -> AttitudeEstimate:
+        """Estimate attitude from current frame and hold last valid estimate on failure."""
+        est = estimate_attitude_lost_in_space(observations, self.catalog, self.config)
+        if est.valid:
+            self.last_estimate = est
+        return est
