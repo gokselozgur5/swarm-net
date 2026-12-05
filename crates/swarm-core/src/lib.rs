@@ -129,6 +129,10 @@ pub use ffi::{
     FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
 };
 pub use formation::{generate_formation, FormationKind};
+pub use formation_morph::{
+    adapt_formation_slots, plan_formation_morph, step_morph_transition, CorridorConstraint,
+    FormationMorphError, MorphAgent, MorphConfig, MorphPlan, RoleAssignment,
+};
 pub use imu_preint::{ImuBias, ImuPreintError, ImuPreintegrator};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
