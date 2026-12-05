@@ -48,6 +48,7 @@ pub mod jamming;
 pub mod lidar;
 pub mod los_guidance;
 pub mod mag_cal;
+pub mod magnetic_declination;
 pub mod mavlink;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
@@ -199,6 +200,12 @@ pub use los_guidance::{
     cross_track_error, l1_guidance_accel, pn_intercept_accel, LosConfig, LosError,
 };
 pub use mag_cal::{tilt_compensated_heading, MagCalConfig, MagCalibrator};
+pub use magnetic_declination::{
+    compute_ned_field, estimate_declination, estimate_declination_with_config,
+    magnetic_to_true_deg, magnetic_to_true_rad, true_to_magnetic_deg, true_to_magnetic_rad,
+    wrap_heading_deg, wrap_heading_rad, wrap_signed_rad, DeclinationConfig, DeclinationError,
+    DeclinationEstimate, GeoMagneticQuery, MagneticDeclinationEstimator, MagneticFieldVector,
+};
 pub use mesh_congestion::{
     ClassStats, CongestionConfig, CongestionError, DropReason, DropStats, EnqueueOutcome,
     MeshCongestionQueue, MeshPacket, TrafficClass,
