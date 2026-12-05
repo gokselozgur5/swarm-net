@@ -314,4 +314,48 @@ mod tests {
         let (_, p_clamp) = accel_enu_to_tilt_rad(Vec3::new(50.0, 0.0, 0.0), 0.0, 9.80665, 0.3);
         assert!((p_clamp + 0.3).abs() < 1e-12);
     }
+
+    #[test]
+    fn dob_and_airspeed_converge_to_gust_and_tilt_into_wind() {
+        let cfg = WindRejectorConfig::default();
+        let mut rej = WindGustRejector::new(cfg).unwrap();
+        let calm = WindMeasurement::default();
+        for _ in 0..20 {
+            rej.step(&calm, 0.02).unwrap();
+        }
+        let gust_drag = 6.0 * (cfg.drag_coeff_n_per_mps / cfg.mass_kg);
+        let gust_meas = WindMeasurement {
+            airspeed_enu_mps: Some(Vec3::new(-6.0, 0.0, 0.0)),
+            imu_accel_enu_mps2: Vec3::new(gust_drag, 0.0, 0.0),
+            ..Default::default()
+        };
+        let mut peak_gust = false;
+        let mut out = GustRejectionOutput::default();
+        for i in 0..60 {
+            out = rej.step(&gust_meas, 0.02).unwrap();
+            if i == 15 {
+                peak_gust = out.gust_detected;
+            }
+        }
+        assert!(peak_gust);
+        assert!((out.estimated_wind_enu_mps.x - 6.0).abs() < 0.35);
+        assert!(out.feedforward_accel_enu_mps2.x < -1.0);
+        assert!(out.pitch_comp_rad > 0.08 && out.roll_comp_rad.abs() < 1e-9);
+    }
+
+    #[test]
+    fn slew_rate_limits_tilt_step_and_reset_clears_state() {
+        let cfg = WindRejectorConfig { max_tilt_rate_rad_s: 1.0, observer_cutoff_hz: 20.0, ..Default::default() };
+        let mut rej = WindGustRejector::new(cfg).unwrap();
+        let big_gust = WindMeasurement {
+            imu_accel_enu_mps2: Vec3::new(8.0, 0.0, 0.0),
+            ..Default::default()
+        };
+        let out = rej.step(&big_gust, 0.02).unwrap();
+        assert!(out.pitch_comp_rad <= 0.02 + 1e-9 && out.pitch_comp_rad > 0.0);
+        rej.reset();
+        assert_eq!(rej.estimated_wind_enu(), Vec3::default());
+        assert_eq!(rej.disturbance_accel_enu(), Vec3::default());
+        assert_eq!(rej.tilt_offsets_rad(), (0.0, 0.0));
+    }
 }
