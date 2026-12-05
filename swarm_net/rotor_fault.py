@@ -87,3 +87,32 @@ def validate_wrench_command(cmd: WrenchCommand) -> None:
     vals = (cmd.thrust_n, cmd.roll_nm, cmd.pitch_nm, cmd.yaw_nm)
     if not all(math.isfinite(v) for v in vals) or cmd.thrust_n < 0.0:
         raise ValueError("wrench values must be finite with thrust_n >= 0")
+
+
+_AIRFRAME_LAYOUT: dict[AirframeKind, tuple[int, float]] = {
+    AirframeKind.QUAD_X: (4, 45.0),
+    AirframeKind.QUAD_PLUS: (4, 0.0),
+    AirframeKind.HEX_X: (6, 30.0),
+    AirframeKind.HEX_PLUS: (6, 0.0),
+}
+
+
+def build_airframe_rotors(
+    kind: AirframeKind,
+    arm_length_m: float = 0.25,
+    max_thrust_n: float = 12.0,
+    min_thrust_n: float = 0.0,
+) -> tuple[RotorSpec, ...]:
+    """Construct symmetric quad or hex rotor specs around the body center."""
+    if not (math.isfinite(arm_length_m) and arm_length_m > 0.0):
+        raise ValueError("arm_length_m must be finite and > 0")
+    if not (math.isfinite(max_thrust_n) and math.isfinite(min_thrust_n)) or min_thrust_n < 0.0 or max_thrust_n <= min_thrust_n:
+        raise ValueError("require 0 <= min_thrust_n < max_thrust_n")
+    count, offset_deg = _AIRFRAME_LAYOUT[kind]
+    step_deg = 360.0 / count
+    rotors: list[RotorSpec] = []
+    for idx in range(count):
+        angle = math.radians(offset_deg + idx * step_deg)
+        spin = 1 if idx % 2 == 0 else -1
+        rotors.append(RotorSpec(idx, arm_length_m * math.cos(angle), arm_length_m * math.sin(angle), spin, max_thrust_n, min_thrust_n))
+    return tuple(rotors)
