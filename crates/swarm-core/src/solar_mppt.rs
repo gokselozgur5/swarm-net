@@ -231,3 +231,51 @@ impl PerturbObserveTracker {
         Ok(MpptCommand { target_voltage_v: self.v_ref_v, measured_power_w: power_w, delta_power_w: dp, delta_voltage_v: dv, action, converged: false })
     }
 }
+
+/// Battery and powertrain configuration for net Wh/h energy balance forecasting.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyBalanceConfig {
+    pub battery_capacity_wh: f64,
+    pub min_reserve_wh: f64,
+    pub charge_efficiency: f64,
+    pub discharge_efficiency: f64,
+    pub break_even_band_w: f64,
+}
+
+impl Default for EnergyBalanceConfig {
+    fn default() -> Self {
+        Self { battery_capacity_wh: 220.0, min_reserve_wh: 30.0, charge_efficiency: 0.94, discharge_efficiency: 0.95, break_even_band_w: 1.0 }
+    }
+}
+
+impl EnergyBalanceConfig {
+    /// Validates capacity, reserve floor, efficiency bounds, and break-even band.
+    pub fn validate(&self) -> Result<(), SolarMpptError> {
+        let vals = [self.battery_capacity_wh, self.min_reserve_wh, self.charge_efficiency, self.discharge_efficiency, self.break_even_band_w];
+        if vals.iter().any(|v| !v.is_finite()) { return Err(SolarMpptError::NonFiniteInput); }
+        let eff_ok = |x: f64| x > 0.0 && x <= 1.0;
+        if self.battery_capacity_wh <= 0.0 || self.min_reserve_wh < 0.0 || self.min_reserve_wh >= self.battery_capacity_wh
+            || !eff_ok(self.charge_efficiency) || !eff_ok(self.discharge_efficiency) || self.break_even_band_w < 0.0
+        {
+            return Err(SolarMpptError::InvalidConfig("invalid energy balance parameter"));
+        }
+        Ok(())
+    }
+}
+
+/// Net energy regime of a solar fixed-wing UAV.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnergyBalanceStatus { SurplusCharging, BreakEven, DeficitDischarging, ReserveCritical }
+
+/// Instantaneous net Wh/h energy balance and battery endurance forecast.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyBalanceReport {
+    pub solar_input_w: f64,
+    pub load_power_w: f64,
+    pub net_wh_per_h: f64,
+    pub usable_energy_wh: f64,
+    pub endurance_hours: Option<f64>,
+    pub time_to_full_hours: Option<f64>,
+    pub projected_wh_after_horizon: f64,
+    pub status: EnergyBalanceStatus,
+}
