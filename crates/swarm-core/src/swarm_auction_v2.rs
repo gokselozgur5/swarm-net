@@ -40,3 +40,47 @@ pub struct AuctionAgent {
     pub energy_per_meter_pct: f64,
     pub max_bundle_size: usize,
 }
+
+/// Task item eligible for combinatorial bundle allocation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AuctionTask {
+    pub id: u32,
+    pub position: [f64; 3],
+    pub reward: f64,
+    pub energy_cost_pct: f64,
+    pub conflict_group: Option<u32>,
+}
+
+/// Cost and net utility breakdown for an evaluated agent task bundle.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BundleEvaluation {
+    pub total_distance_m: f64,
+    pub travel_cost: f64,
+    pub energy_used_pct: f64,
+    pub remaining_battery_pct: f64,
+    pub battery_penalty: f64,
+    pub gross_reward: f64,
+    pub net_value: f64,
+}
+
+/// Candidate combinatorial bid offered by an agent for an ordered task bundle.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BundleBid {
+    pub agent_id: u32,
+    pub task_ids: Vec<u32>,
+    pub travel_cost: f64,
+    pub battery_penalty: f64,
+    pub gross_reward: f64,
+    pub net_value: f64,
+    pub remaining_battery_pct: f64,
+}
+
+/// Final conflict-free assignment outcome of a combinatorial auction round.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuctionOutcome {
+    pub winners: Vec<BundleBid>,
+    pub unassigned_tasks: Vec<u32>,
+    pub total_net_value: f64,
+    pub total_travel_cost: f64,
+    pub total_battery_penalty: f64,
+}
