@@ -336,3 +336,32 @@ class MissionEnergyForecast:
     total_load_wh: float
     survives_above_reserve: bool
     depletion_hour: float | None
+
+
+def forecast_mission_energy(
+    segments: Sequence[MissionSolarSegment],
+    battery: BatteryPackState,
+    panel_cfg: SolarPanelConfig = SolarPanelConfig(),
+) -> MissionEnergyForecast:
+    """Project battery SoC trajectory and reserve survival over mission segments."""
+    validate_solar_panel_config(panel_cfg)
+    estimate_net_energy_balance(0.0, LoadProfile(0.0, 0.0, 0.0), battery)
+    stored_wh, min_wh = battery.stored_wh, battery.stored_wh
+    solar_wh, load_wh, elapsed_h = 0.0, 0.0, 0.0
+    depletion_hour: float | None = None
+    for seg in segments:
+        if not math.isfinite(seg.duration_hours) or seg.duration_hours <= 0.0:
+            raise ValueError("segment duration_hours must be positive and finite")
+        solar_w = estimate_solar_power_w(seg.irradiance, seg.attitude, panel_cfg)
+        cur_batt = BatteryPackState(stored_wh, battery.capacity_wh, battery.reserve_wh, battery.charge_efficiency)
+        bal = estimate_net_energy_balance(solar_w, seg.load, cur_batt)
+        solar_wh += solar_w * seg.duration_hours
+        load_wh += bal.total_load_w * seg.duration_hours
+        rate_wh_h = bal.net_power_w * battery.charge_efficiency if bal.net_power_w > 0.0 else bal.net_power_w
+        next_wh = min(battery.capacity_wh, max(0.0, stored_wh + rate_wh_h * seg.duration_hours))
+        if depletion_hour is None and next_wh < battery.reserve_wh and rate_wh_h < 0.0:
+            depletion_hour = elapsed_h + max(0.0, stored_wh - battery.reserve_wh) / (-rate_wh_h)
+        stored_wh = next_wh
+        min_wh = min(min_wh, stored_wh)
+        elapsed_h += seg.duration_hours
+    return MissionEnergyForecast(stored_wh, min_wh, solar_wh, load_wh, min_wh >= battery.reserve_wh, depletion_hour)
