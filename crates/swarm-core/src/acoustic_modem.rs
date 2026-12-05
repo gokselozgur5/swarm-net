@@ -311,4 +311,40 @@ mod tests {
         let oversized = AcousticPacket { src_id: 1, dst_id: 2, seq: 0, payload: vec![1; 256] };
         assert!(matches!(modem.encode_packet(&oversized), Err(AcousticModemError::PayloadTooLarge { .. })));
     }
+
+    #[test]
+    fn doppler_shift_and_link_metrics_track_relative_velocity() {
+        let cfg = AcousticModemConfig::default();
+        let closing = guard_symbol_and_tones(&cfg, 6.0).unwrap();
+        assert!((closing.shifted_f0_hz - 12_048.0).abs() < 1e-9);
+        assert!((closing.shifted_f1_hz - 14_056.0).abs() < 1e-9);
+        assert!((closing.doppler_shift_hz - 56.0).abs() < 1e-9);
+        assert!((closing.symbol_rate_baud - 100.0).abs() < 1e-9);
+        let receding = guard_symbol_and_tones(&cfg, -6.0).unwrap();
+        assert!((receding.doppler_shift_hz + 56.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn guards_reject_excess_doppler_short_symbols_and_narrow_spacing() {
+        let cfg = AcousticModemConfig::default();
+        assert!(matches!(guard_symbol_and_tones(&cfg, 20.0), Err(AcousticModemError::DopplerLimitExceeded { .. })));
+        let short_sym = AcousticModemConfig { symbol_duration_s: 0.001, ..cfg };
+        assert!(matches!(guard_symbol_and_tones(&short_sym, 0.0), Err(AcousticModemError::SymbolDurationTooShort { .. })));
+        let narrow = AcousticModemConfig { f1_hz: 12_150.0, ..cfg };
+        assert!(matches!(guard_symbol_and_tones(&narrow, 0.0), Err(AcousticModemError::InsufficientToneSeparation { .. })));
+    }
+
+    #[test]
+    fn fsk_tone_round_trip_recovers_packet_under_doppler() {
+        let modem = AcousticModem::new(AcousticModemConfig::default()).unwrap();
+        let pkt = AcousticPacket { src_id: 7, dst_id: 12, seq: 99, payload: b"SWARM-SYNC".to_vec() };
+        let frame = modem.encode_packet(&pkt).unwrap();
+        let mut tones = modem.modulate_fsk_tones(&frame, 5.0).unwrap();
+        for (i, tone) in tones.iter_mut().enumerate() {
+            *tone += if i % 2 == 0 { 25.0 } else { -25.0 };
+        }
+        let rx_bytes = modem.demodulate_fsk_tones(&tones, 5.0).unwrap();
+        assert_eq!(modem.decode_packet(&rx_bytes).unwrap(), pkt);
+        assert!(matches!(modem.demodulate_fsk_tones(&tones[..5], 5.0), Err(AcousticModemError::InvalidSampleCount(5))));
+    }
 }
