@@ -48,3 +48,39 @@ def test_priority_and_margin_queue_ordering() -> None:
     sched.enqueue(TurnaroundRequest("uav-crit", battery_pct=12.0, reserve_margin_pct=15.0, priority=0))
     assert [r.uav_id for r in sched.pending_queue()] == ["uav-crit", "uav-hi", "uav-tight", "uav-loose"]
 
+
+def test_pad_reservation_health_and_release() -> None:
+    cfg = DockSchedulerConfig(target_soc_pct=90.0, charge_rate_pct_per_min=10.0, landing_overhead_s=10.0, swap_takeoff_overhead_s=10.0)
+    sched = DockScheduler(["pad-a", "pad-b"], cfg)
+    sched.set_pad_health("pad-a", False)
+    sched.enqueue(TurnaroundRequest("uav-1", battery_pct=40.0, priority=1))
+    sched.enqueue(TurnaroundRequest("uav-1", battery_pct=50.0, priority=2))
+    sched.enqueue(TurnaroundRequest("uav-2", battery_pct=60.0, priority=1))
+    first = sched.reserve_next(now_s=100.0)
+    assert first is not None and first.pad_id == "pad-b" and first.uav_id == "uav-1"
+    assert first.start_s == pytest.approx(100.0)
+    assert first.ready_at_s == pytest.approx(360.0)
+    assert sched.reserve_next(now_s=110.0) is None
+    assert sched.cancel("uav-2") is True
+    assert sched.cancel("uav-2") is False
+    sched.release_pad("pad-b", completed_at_s=370.0)
+    sched.enqueue(TurnaroundRequest("uav-3", battery_pct=70.0))
+    second = sched.reserve_next(now_s=350.0)
+    assert second is not None and second.start_s == pytest.approx(370.0)
+
+
+def test_plan_turnaround_wave_across_healthy_pads() -> None:
+    cfg = DockSchedulerConfig(target_soc_pct=80.0, charge_rate_pct_per_min=10.0, landing_overhead_s=0.0, swap_takeoff_overhead_s=0.0)
+    sched = DockScheduler(["pad-1", "pad-2"], cfg)
+    sched.enqueue(TurnaroundRequest("uav-a", battery_pct=50.0, priority=2))
+    sched.enqueue(TurnaroundRequest("uav-b", battery_pct=60.0, priority=1))
+    sched.enqueue(TurnaroundRequest("uav-c", battery_pct=70.0, priority=0))
+    wave = sched.plan_turnaround_wave(now_s=10.0)
+    assert [(r.pad_id, r.uav_id, r.start_s, r.ready_at_s) for r in wave] == [
+        ("pad-1", "uav-a", 10.0, 190.0),
+        ("pad-2", "uav-b", 10.0, 130.0),
+        ("pad-2", "uav-c", 130.0, 190.0),
+    ]
+    assert len(sched.pending_queue()) == 3
+
+
