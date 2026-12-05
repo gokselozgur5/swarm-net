@@ -387,4 +387,45 @@ mod tests {
         assert!(eff < cfg.track_spacing_m);
         assert!(compute_single_pass_pod(cfg.sweep_width_m, eff) >= 0.90 - 1e-6);
     }
+
+    #[test]
+    fn expanding_square_grows_two_legs_per_step_and_respects_cap() {
+        let cfg = SarSweepConfig {
+            pattern: SweepPattern::ExpandingSquare,
+            track_spacing_m: 20.0,
+            sweep_width_m: 20.0,
+            search_radius_m: 60.0,
+            adaptive_refinement: false,
+            max_waypoints: 8,
+            ..SarSweepConfig::default()
+        };
+        let plan = plan_sar_sweep(&cfg).expect("valid plan");
+        assert!(plan.waypoints.len() <= 8);
+        assert_eq!(plan.waypoints[0].position_enu_m, cfg.datum_enu_m);
+        let d01 = plan.waypoints[1].position_enu_m.sub(plan.waypoints[0].position_enu_m).norm();
+        let d12 = plan.waypoints[2].position_enu_m.sub(plan.waypoints[1].position_enu_m).norm();
+        let d23 = plan.waypoints[3].position_enu_m.sub(plan.waypoints[2].position_enu_m).norm();
+        assert!((d01 - 20.0).abs() < 1e-6);
+        assert!((d12 - 20.0).abs() < 1e-6);
+        assert!((d23 - 40.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn parallel_track_rotates_with_heading_and_covers_extent() {
+        let cfg = SarSweepConfig {
+            pattern: SweepPattern::ParallelTrack,
+            search_radius_m: 50.0,
+            cross_track_extent_m: 40.0,
+            track_spacing_m: 20.0,
+            sweep_width_m: 20.0,
+            heading_rad: std::f64::consts::FRAC_PI_2,
+            adaptive_refinement: false,
+            ..SarSweepConfig::default()
+        };
+        let plan = plan_sar_sweep(&cfg).expect("valid parallel plan");
+        assert_eq!(plan.waypoints.len(), 4);
+        let leg = plan.waypoints[1].position_enu_m.sub(plan.waypoints[0].position_enu_m);
+        assert!(leg.x.abs() < 1e-6);
+        assert!((leg.y - 100.0).abs() < 1e-6);
+    }
 }
