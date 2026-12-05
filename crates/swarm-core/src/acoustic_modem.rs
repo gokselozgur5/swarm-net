@@ -205,4 +205,36 @@ impl AcousticModem {
         frame.extend_from_slice(&crc.to_be_bytes());
         Ok(frame)
     }
+
+    fn find_sync_offset(&self, rx_bytes: &[u8]) -> Option<usize> {
+        let sync = self.config.sync_word.to_be_bytes();
+        rx_bytes.windows(4).position(|w| {
+            w[0] == PREAMBLE_BYTE && w[1] == PREAMBLE_BYTE && w[2] == sync[0] && w[3] == sync[1]
+        }).map(|idx| idx + 4)
+    }
+
+    /// Locates preamble + sync word, verifies length and CRC-16, and decodes the packet.
+    pub fn decode_packet(&self, rx_bytes: &[u8]) -> Result<AcousticPacket, AcousticModemError> {
+        let body_start = self.find_sync_offset(rx_bytes).ok_or(AcousticModemError::SyncWordNotFound)?;
+        let rest = &rx_bytes[body_start..];
+        if rest.len() < 7 {
+            return Err(AcousticModemError::TruncatedFrame);
+        }
+        let len = usize::from(rest[3]);
+        if len == 0 {
+            return Err(AcousticModemError::EmptyPayload);
+        }
+        if len > self.config.max_payload_len {
+            return Err(AcousticModemError::PayloadTooLarge { len, max: self.config.max_payload_len });
+        }
+        if rest.len() < 4 + len + 2 {
+            return Err(AcousticModemError::LengthMismatch { declared: len, available: rest.len().saturating_sub(6) });
+        }
+        let expected = u16::from_be_bytes([rest[4 + len], rest[5 + len]]);
+        let actual = crc16_ccitt(&rest[..4 + len]);
+        if actual != expected {
+            return Err(AcousticModemError::CrcMismatch { expected, actual });
+        }
+        Ok(AcousticPacket { src_id: rest[0], dst_id: rest[1], seq: rest[2], payload: rest[4..4 + len].to_vec() })
+    }
 }
