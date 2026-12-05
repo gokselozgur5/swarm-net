@@ -322,4 +322,48 @@ mod tests {
         assert_eq!(decode_strobe_pulses(&dim, OpticalBand::Infrared940nm, &cfg), Err(OpticalBeaconError::InvalidStrobeSequence));
         assert_eq!(StrobeConfig { slot_duration_ms: 0.0, ..cfg }.validate(), Err(OpticalBeaconError::InvalidConfig));
     }
+
+    fn make_obs(id: u32, pos: Vec3, target: Vec3, snr_db: f64) -> BearingObservation {
+        let (az, el) = dir_to_bearing(target.sub(pos)).unwrap();
+        BearingObservation { observer_id: id, observer_pos: pos, azimuth_rad: az, elevation_rad: el, snr_db, band: OpticalBand::Infrared850nm }
+    }
+
+    #[test]
+    fn triangulates_3d_beacon_and_roundtrips_bearings() {
+        let u = bearing_to_unit_dir(0.75, -0.35).unwrap();
+        let (az, el) = dir_to_bearing(u).unwrap();
+        assert!((az - 0.75).abs() < 1e-9 && (el + 0.35).abs() < 1e-9);
+
+        let truth = Vec3::new(35.0, -20.0, 12.0);
+        let obs = [
+            make_obs(1, Vec3::new(0.0, 0.0, 0.0), truth, 18.0),
+            make_obs(2, Vec3::new(60.0, 10.0, 4.0), truth, 16.0),
+            make_obs(3, Vec3::new(10.0, 40.0, 25.0), truth, 20.0),
+        ];
+        let est = localize_optical_beacon(&obs, &TriangulationConfig::default()).unwrap();
+        assert!(est.position.sub(truth).norm() < 1e-3);
+        assert!(est.rms_angular_error_rad < 1e-6 && est.confidence > 0.7 && est.used_observers == 3);
+    }
+
+    #[test]
+    fn triangulation_rejects_singular_low_snr_and_backward_rays() {
+        let cfg = TriangulationConfig::default();
+        let parallel = [
+            BearingObservation { observer_id: 1, observer_pos: Vec3::new(0.0, 0.0, 0.0), azimuth_rad: 0.2, elevation_rad: 0.0, snr_db: 12.0, band: OpticalBand::VisibleRed },
+            BearingObservation { observer_id: 2, observer_pos: Vec3::new(0.0, 10.0, 0.0), azimuth_rad: 0.2, elevation_rad: 0.0, snr_db: 12.0, band: OpticalBand::VisibleRed },
+        ];
+        assert_eq!(localize_optical_beacon(&parallel, &cfg), Err(OpticalBeaconError::SingularGeometry));
+
+        let low_snr = [
+            BearingObservation { snr_db: 1.0, ..parallel[0] },
+            BearingObservation { azimuth_rad: 1.2, ..parallel[1] },
+        ];
+        assert_eq!(localize_optical_beacon(&low_snr, &cfg), Err(OpticalBeaconError::InsufficientBearings));
+
+        let backward = [
+            BearingObservation { observer_id: 1, observer_pos: Vec3::new(10.0, 10.0, 0.0), azimuth_rad: 0.4, elevation_rad: 0.0, snr_db: 12.0, band: OpticalBand::VisibleGreen },
+            BearingObservation { observer_id: 2, observer_pos: Vec3::new(10.0, -10.0, 0.0), azimuth_rad: -0.4, elevation_rad: 0.0, snr_db: 12.0, band: OpticalBand::VisibleGreen },
+        ];
+        assert_eq!(localize_optical_beacon(&backward, &cfg), Err(OpticalBeaconError::SingularGeometry));
+    }
 }
