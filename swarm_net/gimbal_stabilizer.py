@@ -123,3 +123,44 @@ class StabilizerStep:
     rate_limited: bool
     pointing_error_rad: float
     locked: bool
+
+
+def _euler_to_matrix(roll_rad: float, pitch_rad: float, yaw_rad: float) -> Mat3:
+    """Build ZYX rotation matrix with positive pitch as nose-up elevation."""
+    cr, sr = math.cos(roll_rad), math.sin(roll_rad)
+    cp, sp = math.cos(pitch_rad), math.sin(pitch_rad)
+    cy, sy = math.cos(yaw_rad), math.sin(yaw_rad)
+    return (
+        (cy * cp, -cy * sp * sr - sy * cr, -cy * sp * cr + sy * sr),
+        (sy * cp, -sy * sp * sr + cy * cr, -sy * sp * cr - cy * sr),
+        (sp, cp * sr, cp * cr),
+    )
+
+
+def _matrix_to_euler(rot: Mat3) -> tuple[float, float, float]:
+    """Extract (roll_rad, pitch_rad, yaw_rad) from ZYX-elevation rotation matrix."""
+    sp = max(-1.0, min(1.0, rot[2][0]))
+    pitch = math.asin(sp)
+    if abs(math.cos(pitch)) > 1e-7:
+        roll = math.atan2(rot[2][1], rot[2][2])
+        yaw = math.atan2(rot[1][0], rot[0][0])
+    else:
+        roll = 0.0
+        yaw = math.atan2(-rot[0][1], rot[1][1])
+    return wrap_angle_rad(roll), pitch, wrap_angle_rad(yaw)
+
+
+def _mat_mul(a: Mat3, b: Mat3) -> Mat3:
+    """Return 3x3 matrix product A @ B."""
+    return tuple(
+        tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3))
+        for i in range(3)
+    )  # type: ignore[return-value]
+
+
+def _mat_t_mul(a: Mat3, b: Mat3) -> Mat3:
+    """Return 3x3 matrix product A^T @ B."""
+    return tuple(
+        tuple(sum(a[k][i] * b[k][j] for k in range(3)) for j in range(3))
+        for i in range(3)
+    )  # type: ignore[return-value]
