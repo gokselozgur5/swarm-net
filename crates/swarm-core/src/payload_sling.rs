@@ -255,3 +255,43 @@ pub fn step_pendulum(
         rate_y_rps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_validation_rejects_invalid_bounds() {
+        let mut cfg = PayloadSlingConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.cable_length_m = 0.0;
+        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
+        cfg = PayloadSlingConfig { min_tension_n: 150.0, ..PayloadSlingConfig::default() };
+        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
+        cfg = PayloadSlingConfig { warning_swing_ratio: 1.2, ..PayloadSlingConfig::default() };
+        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn damping_command_tracks_angle_rate_and_saturates() {
+        let cfg = PayloadSlingConfig::default();
+        let small = SlingState { angle_x_rad: 0.2, angle_y_rad: 0.0, rate_x_rps: 0.1, rate_y_rps: 0.0 };
+        let cmd = compute_anti_sway_accel(&cfg, &small).unwrap();
+        assert!(!cmd.saturated);
+        assert!((cmd.accel_x_mps2 - 0.45).abs() < 1e-9);
+
+        let large = SlingState { angle_x_rad: 3.0, angle_y_rad: 4.0, rate_x_rps: 0.0, rate_y_rps: 0.0 };
+        let sat = compute_anti_sway_accel(&cfg, &large).unwrap();
+        assert!(sat.saturated);
+        assert!((sat.accel_x_mps2.hypot(sat.accel_y_mps2) - cfg.max_accel_cmd_mps2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn non_finite_inputs_are_rejected() {
+        let cfg = PayloadSlingConfig::default();
+        let bad = SlingState { angle_x_rad: f64::NAN, ..SlingState::default() };
+        assert_eq!(compute_anti_sway_accel(&cfg, &bad), Err(PayloadSlingError::NonFiniteInput));
+        let ok_cmd = SlingDampingCommand { accel_x_mps2: 0.0, accel_y_mps2: 0.0, saturated: false };
+        assert_eq!(step_pendulum(&cfg, &SlingState::default(), &ok_cmd, 0.0, 0.0), Err(PayloadSlingError::NonPositiveTimestep));
+    }
+}
