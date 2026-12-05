@@ -72,3 +72,26 @@ impl StarTrackerConfig {
         Ok(())
     }
 }
+
+/// Normalizes a finite 3D vector to unit length.
+pub fn normalize_vec(v: Vec3) -> Result<Vec3, StarTrackerError> {
+    if !v.x.is_finite() || !v.y.is_finite() || !v.z.is_finite() {
+        return Err(StarTrackerError::NonFiniteInput);
+    }
+    let n = v.norm();
+    if n < 1e-12 {
+        return Err(StarTrackerError::DegenerateVector);
+    }
+    Ok(v.scale(1.0 / n))
+}
+
+fn cross_vec(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+
+/// Computes numerically accurate angular separation in `[0, PI]` radians.
+pub fn angular_separation_rad(a: Vec3, b: Vec3) -> Result<f64, StarTrackerError> {
+    let ua = normalize_vec(a)?;
+    let ub = normalize_vec(b)?;
+    Ok(cross_vec(ua, ub).norm().atan2(ua.dot(ub)))
+}
