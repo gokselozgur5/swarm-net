@@ -73,3 +73,41 @@ def test_rejects_degenerate_geometry_and_bad_observations() -> None:
         localize_acoustic_beacon(line)
     with pytest.raises(ValueError, match="non-finite"):
         localize_acoustic_beacon([AcousticObservation("bad", Vec3(0.0, 0.0, 0.0), math.nan)])
+
+
+def test_localize_3d_volumetric_and_coplanar_rejection() -> None:
+    nodes_3d = [
+        ("n1", Vec3(0.0, 0.0, 10.0), 24.0),
+        ("n2", Vec3(100.0, 0.0, 15.0), 22.0),
+        ("n3", Vec3(20.0, 110.0, 20.0), 21.0),
+        ("n4", Vec3(40.0, 30.0, 85.0), 23.0),
+        ("n5", Vec3(90.0, 90.0, 55.0), 20.0),
+    ]
+    target = Vec3(58.0, 44.0, 28.0)
+    est = localize_acoustic_beacon(_sim_obs(target, nodes_3d))
+    assert est.is_3d and est.converged
+    assert est.position.distance_to(target) < 1e-3
+    assert est.used_observations == 5
+    coplanar = _sim_obs(target, [("a", Vec3(0, 0, 5), 20), ("b", Vec3(50, 0, 5), 20), ("c", Vec3(0, 50, 5), 20), ("d", Vec3(50, 50, 5), 20)])
+    with pytest.raises(ValueError, match="coplanar"):
+        localize_acoustic_beacon(coplanar, force_2d=False)
+
+
+def test_noise_increases_residual_and_reduces_confidence() -> None:
+    nodes = [
+        ("n1", Vec3(0.0, 0.0, 0.0), 24.0),
+        ("n2", Vec3(100.0, 0.0, 0.0), 24.0),
+        ("n3", Vec3(100.0, 100.0, 0.0), 24.0),
+        ("n4", Vec3(0.0, 100.0, 0.0), 24.0),
+    ]
+    clean = _sim_obs(Vec3(35.0, 60.0, 0.0), nodes)
+    noisy = [
+        AcousticObservation(o.node_id, o.position, o.arrival_time_s + (0.008 if i % 2 == 0 else -0.008), o.snr_db)
+        for i, o in enumerate(clean)
+    ] + [AcousticObservation("outlier", Vec3(500.0, 500.0, 0.0), 99.0, snr_db=0.5)]
+    est_clean = localize_acoustic_beacon(clean)
+    est_noisy = localize_acoustic_beacon(noisy)
+    assert est_noisy.used_observations == 4
+    assert est_noisy.residual_rms_m > est_clean.residual_rms_m
+    assert est_noisy.confidence < est_clean.confidence
+    assert compute_localization_confidence(math.nan, 20.0, BeaconConfig()) == 0.0
