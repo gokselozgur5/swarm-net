@@ -152,3 +152,48 @@ def compute_pod(
     if det is DetectionModel.RANDOM:
         return 1.0 - math.exp(-coverage_factor)
     return math.erf(0.5 * math.sqrt(math.pi) * coverage_factor)
+
+
+def cumulative_pod(pass_pods: list[float] | tuple[float, ...]) -> float:
+    """Combine independent sweep POD values via 1 - prod(1 - pod_i)."""
+    miss_prob = 1.0
+    for pod in pass_pods:
+        _require_finite(pod, "pod")
+        if not (0.0 <= pod <= 1.0):
+            raise ValueError("each pod must be in [0.0, 1.0]")
+        miss_prob *= 1.0 - pod
+    return 1.0 - miss_prob
+
+
+def required_track_spacing(
+    sweep_width_m: float,
+    target_pod: float,
+    model: DetectionModel | str = DetectionModel.IAMSAR,
+) -> float:
+    """Solve track spacing S to achieve target POD for given sweep width W."""
+    _require_positive(sweep_width_m, "sweep_width_m")
+    _require_finite(target_pod, "target_pod")
+    if not (0.0 < target_pod < 1.0):
+        raise ValueError("target_pod must be in (0.0, 1.0)")
+    det = DetectionModel(model)
+    if det is DetectionModel.DEFINITE:
+        cov = target_pod
+    elif det is DetectionModel.RANDOM:
+        cov = -math.log(1.0 - target_pod)
+    else:
+        lo, hi = 0.0, 10.0
+        for _ in range(64):
+            mid = 0.5 * (lo + hi)
+            if compute_pod(mid, det) < target_pod:
+                lo = mid
+            else:
+                hi = mid
+        cov = 0.5 * (lo + hi)
+    return sweep_width_m / cov
+
+
+def resolve_track_spacing(spec: SweepSpec) -> float:
+    """Return adaptive track spacing from target_pod or sweep-width overlap."""
+    if spec.target_pod is not None:
+        return required_track_spacing(spec.sweep_width_m, spec.target_pod, spec.detection_model)
+    return spec.sweep_width_m * (1.0 - spec.overlap_ratio)
