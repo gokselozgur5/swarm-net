@@ -82,3 +82,40 @@ class PadReservation:
     priority: int
     battery_margin_pct: float
 
+
+def estimate_turnaround(
+    request: TurnaroundRequest,
+    cfg: DockSchedulerConfig = DockSchedulerConfig(),
+) -> TurnaroundEstimate:
+    """Estimate charging duration and full pad turnaround time in seconds."""
+    target = (
+        request.target_soc_pct
+        if request.target_soc_pct is not None
+        else cfg.target_soc_pct
+    )
+    delta_pct = max(0.0, target - request.battery_pct)
+    charge_s = (delta_pct / cfg.charge_rate_pct_per_min) * 60.0
+    total_s = cfg.landing_overhead_s + charge_s + cfg.swap_takeoff_overhead_s
+    return TurnaroundEstimate(
+        uav_id=request.uav_id,
+        charge_time_s=charge_s,
+        total_turnaround_s=total_s,
+        target_soc_pct=target,
+    )
+
+
+def queue_sort_key(
+    request: TurnaroundRequest,
+) -> tuple[int, int, float, float, float, str]:
+    """Order critical-margin UAVs first, then priority, margin, SoC, and FIFO."""
+    critical_tier = 0 if request.battery_margin_pct <= 0.0 else 1
+    return (
+        critical_tier,
+        -request.priority,
+        request.battery_margin_pct,
+        request.battery_pct,
+        request.requested_at_s,
+        request.uav_id,
+    )
+
+
