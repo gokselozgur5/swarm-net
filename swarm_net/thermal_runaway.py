@@ -246,3 +246,23 @@ class ThermalRunawayGuard:
             return RunawaySeverity.EMERGENCY_LAND, LandGuardAction.EMERGENCY_LAND, reasons or ("emergency_land_latched",)
         return severity, action, reasons
 
+    def evaluate(self, sample: ThermalSample) -> RunawayAssessment:
+        """Process one telemetry sample and return the composite guard decision."""
+        if not (math.isfinite(sample.timestamp_s) and math.isfinite(sample.pack_temp_c)):
+            raise ValueError("sample timestamp_s and pack_temp_c must be finite")
+        imbalance = analyze_cell_imbalance(sample.cell_voltages_v, self.config)
+        if self._prev_sample is None:
+            slope = ThermalSlopeEstimate(0.0, 0.0, 0.0, 0.0, False, False)
+        else:
+            dt_s = sample.timestamp_s - self._prev_sample.timestamp_s
+            slope = compute_thermal_slope(self._prev_sample.pack_temp_c, sample.pack_temp_c, dt_s, self._ema_slope, self.config)
+            self._ema_slope = slope.ema_slope_c_per_s
+        severity, action, reasons = classify_runaway_risk(sample.pack_temp_c, slope, imbalance, self.config)
+        severity, action, reasons = self._apply_latch(sample.pack_temp_c, severity, action, reasons)
+        self._prev_sample = sample
+        eta = estimate_time_to_runaway_s(sample.pack_temp_c, slope.ema_slope_c_per_s, self.config.runaway_temp_c)
+        return RunawayAssessment(
+            severity, action, reasons, sample.pack_temp_c, slope.ema_slope_c_per_s,
+            imbalance.delta_v, imbalance.min_cell_v, eta, self.emergency_land_latched,
+        )
+
