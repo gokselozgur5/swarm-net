@@ -330,4 +330,27 @@ mod tests {
         assert_eq!(q.stats().total_dispatched_bytes(), 250);
         assert_eq!(q.queued_bytes(), 0);
     }
+
+    #[test]
+    fn preempts_lower_priority_and_tracks_drop_stats() {
+        let cfg = CongestionConfig {
+            bandwidth_bytes_per_sec: 1000,
+            burst_bytes: 200,
+            max_total_bytes: 200,
+            class_packet_caps: [4, 4, 4, 1],
+        };
+        let mut q = MeshCongestionQueue::new(cfg).unwrap();
+        assert_eq!(q.enqueue(pkt(1, TrafficClass::Video, 100)), Ok(EnqueueOutcome::Admitted { preempted: 0 }));
+        assert_eq!(q.enqueue(pkt(2, TrafficClass::Video, 100)), Ok(EnqueueOutcome::Dropped { reason: DropReason::ClassCapReached }));
+        assert_eq!(q.enqueue(pkt(3, TrafficClass::Telemetry, 100)), Ok(EnqueueOutcome::Admitted { preempted: 0 }));
+        assert_eq!(q.enqueue(pkt(4, TrafficClass::Heartbeat, 120)), Ok(EnqueueOutcome::Admitted { preempted: 2 }));
+        assert_eq!(q.enqueue(pkt(5, TrafficClass::Control, 100)), Ok(EnqueueOutcome::Dropped { reason: DropReason::QueueFull }));
+        assert_eq!(q.queued_bytes(), 120);
+        assert_eq!(q.queued_packets(TrafficClass::Heartbeat), 1);
+        assert_eq!(q.stats().for_class(TrafficClass::Video).dropped_packets, 2);
+        assert_eq!(q.stats().for_class(TrafficClass::Video).preempted_packets, 1);
+        assert_eq!(q.stats().for_class(TrafficClass::Telemetry).preempted_packets, 1);
+        assert_eq!(q.stats().total_dropped_packets(), 4);
+        assert_eq!(q.stats().total_dropped_bytes(), 400);
+    }
 }
