@@ -290,3 +290,40 @@ impl SwarmQuarantineRegistry {
         Ok(rec.to_snapshot(node_id))
     }
 }
+
+impl SwarmQuarantineRegistry {
+    /// Ingests an observation, updates trust and quarantine state, and guards against spoof poisoning.
+    pub fn ingest(&mut self, obs: NodeObservation) -> Result<NodeTrustSnapshot, QuarantineError> {
+        validate_observation(&obs)?;
+        let (prev_pos, prev_ts, base_trust, prev_state, prev_streak, q_count) =
+            match self.nodes.get(&obs.node_id) {
+                Some(r) => {
+                    let dt = (obs.timestamp_s - r.last_seen_s).max(0.0);
+                    let decayed = apply_idle_trust_decay(r.trust, dt, &self.config)?;
+                    (r.last_position, Some(r.last_seen_s), decayed, r.state, r.clean_streak, r.quarantine_count)
+                }
+                None => (None, None, 1.0, NodeTrustState::Trusted, 0, 0),
+            };
+        let report = score_observation_anomaly(prev_pos, prev_ts, &obs, &self.config)?;
+        let clean = report.anomaly_score == 0.0;
+        let trust = update_trust_score(base_trust, report.anomaly_score, &self.config)?;
+        let clean_streak = if clean { prev_streak.saturating_add(1) } else { 0 };
+        let (state, newly_q) = evaluate_quarantine_transition(prev_state, trust, clean_streak, &self.config)?;
+        let next_pos = if clean { Some(obs.position) } else { prev_pos };
+        let next_ts = if !report.timestamp_regression && obs.signature_valid {
+            obs.timestamp_s
+        } else {
+            prev_ts.unwrap_or(obs.timestamp_s)
+        };
+        let rec = NodeRecord {
+            trust,
+            state,
+            clean_streak,
+            quarantine_count: q_count + u32::from(newly_q),
+            last_position: next_pos,
+            last_seen_s: next_ts,
+        };
+        self.nodes.insert(obs.node_id, rec);
+        Ok(rec.to_snapshot(obs.node_id))
+    }
+}
