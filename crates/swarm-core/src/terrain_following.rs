@@ -203,3 +203,32 @@ pub fn guard_min_agl(
         Ok(ClearanceStatus::Nominal)
     }
 }
+
+/// Computes bounded vertical climb-rate command combining AGL tracking and ridge feedforward.
+pub fn compute_climb_rate_cmd(
+    current_msl_m: f64,
+    current_agl_m: f64,
+    analysis: &ProfileAnalysis,
+    horizontal_speed_mps: f64,
+    config: &TerrainFollowingConfig,
+) -> Result<f64, TerrainFollowingError> {
+    config.validate()?;
+    if !current_msl_m.is_finite() || !current_agl_m.is_finite() || !horizontal_speed_mps.is_finite() {
+        return Err(TerrainFollowingError::NonFiniteInput);
+    }
+    if horizontal_speed_mps < 0.0 {
+        return Err(TerrainFollowingError::OutOfEnvelope);
+    }
+    if guard_min_agl(current_agl_m, analysis.min_predicted_agl_m, config)? == ClearanceStatus::CriticalFloor {
+        return Ok(config.max_climb_rate_mps);
+    }
+    let track_cmd = (analysis.required_msl_m - current_msl_m) * config.agl_gain;
+    let ridge_ff = if analysis.ridge_distance_m > 1e-3 && horizontal_speed_mps > 1e-3 {
+        let time_to_ridge = analysis.ridge_distance_m / horizontal_speed_mps;
+        let floor_msl = analysis.max_terrain_elevation_m + config.min_agl_m + config.ridge_safety_margin_m;
+        ((floor_msl - current_msl_m) / time_to_ridge).max(0.0)
+    } else {
+        0.0
+    };
+    Ok(track_cmd.max(ridge_ff).clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
+}
