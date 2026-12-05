@@ -152,3 +152,47 @@ def estimate_sun_heading(
         solar_elevation_deg=solar.elevation_deg,
         elevation_error_deg=el_err,
     )
+
+
+@dataclass(frozen=True)
+class FusedHeading:
+    """Circularly fused True North heading and directional agreement score."""
+
+    heading_deg: float
+    confidence: float
+    resultant_length: float
+    used_count: int
+
+
+def fuse_sun_headings(
+    estimates: Sequence[SunHeadingEstimate], weights: Sequence[float] | None = None,
+) -> FusedHeading:
+    """Fuse multiple SunHeadingEstimate values via weighted circular mean."""
+    if weights is not None and len(weights) != len(estimates):
+        raise ValueError("weights length must match estimates length")
+    sx = sy = w_sum = c_sum = 0.0
+    used = 0
+    for idx, est in enumerate(estimates):
+        w = 1.0 if weights is None else weights[idx]
+        if not math.isfinite(w) or w < 0.0:
+            raise ValueError("weights must be finite and non-negative")
+        eff_w = w * est.confidence
+        if not est.valid or eff_w <= 0.0:
+            continue
+        rad = math.radians(est.heading_deg)
+        sx += eff_w * math.cos(rad)
+        sy += eff_w * math.sin(rad)
+        w_sum += eff_w
+        c_sum += eff_w * est.confidence
+        used += 1
+    if used == 0 or w_sum <= 0.0:
+        raise ValueError("no valid sun heading estimates to fuse")
+    r_len = min(1.0, math.hypot(sx, sy) / w_sum)
+    if r_len <= 1e-12:
+        raise ValueError("ambiguous opposing heading estimates")
+    return FusedHeading(
+        heading_deg=wrap_deg_360(math.degrees(math.atan2(sy, sx))),
+        confidence=max(0.0, min(1.0, (c_sum / w_sum) * r_len)),
+        resultant_length=r_len,
+        used_count=used,
+    )
