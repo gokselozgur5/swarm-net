@@ -99,3 +99,40 @@ impl EcefPoint {
         Vec3::new(self.x_m, self.y_m, self.z_m)
     }
 }
+
+/// Local East-North-Up tangent plane coordinates in meters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnuPoint {
+    pub east_m: f64,
+    pub north_m: f64,
+    pub up_m: f64,
+}
+
+impl EnuPoint {
+    /// Creates and validates finite local ENU coordinates.
+    pub fn new(east_m: f64, north_m: f64, up_m: f64) -> Result<Self, GeodeticError> {
+        let pt = Self { east_m, north_m, up_m };
+        pt.validate()?;
+        Ok(pt)
+    }
+
+    /// Validates that all ENU components are finite.
+    pub fn validate(&self) -> Result<(), GeodeticError> {
+        ensure_finite3(self.east_m, self.north_m, self.up_m)
+    }
+
+    /// Returns horizontal ground range `hypot(east_m, north_m)` in meters.
+    pub fn horizontal_distance_m(self) -> f64 {
+        self.east_m.hypot(self.north_m)
+    }
+
+    /// Returns 3D slant range in meters.
+    pub fn slant_range_m(self) -> f64 {
+        self.to_vec3().norm()
+    }
+
+    /// Converts local ENU coordinates into a `Vec3`.
+    pub fn to_vec3(self) -> Vec3 {
+        Vec3::new(self.east_m, self.north_m, self.up_m)
+    }
+}
