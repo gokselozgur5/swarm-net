@@ -447,7 +447,7 @@ mod tests {
     #[test]
     fn clock_regression_oversized_and_frame_transmit() {
         let cfg = DutyCycleConfig { duty_cycle_fraction: 0.01, window_ms: 1_000, safety_margin_us: 0 };
-        let mut reg = DutyCycleRegulator::new(cfg).unwrap();
+        let reg = DutyCycleRegulator::new(cfg).unwrap();
         assert_eq!(reg.evaluate_airtime(0, 20_000), Err(DutyCycleError::AirtimeExceedsBudget));
 
         let frame = LoRaFrameParams { payload_bytes: 0, ..Default::default() };
