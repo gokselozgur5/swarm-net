@@ -1,6 +1,7 @@
 //! Concave 3D polygonal prism geofence with exact signed distance and push-out vectors.
 
 use crate::poly_fence::Point2D;
+use crate::vec3::Vec3;
 
 /// Errors returned by 3D polygonal prism geofence construction and queries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +37,40 @@ impl Geofence3DPrism {
     pub fn vertices(&self) -> &[Point2D] { &self.vertices }
     pub fn min_alt_m(&self) -> f64 { self.min_alt_m }
     pub fn max_alt_m(&self) -> f64 { self.max_alt_m }
+
+    /// Returns true if `(x, y)` is inside or on the boundary of the 2D polygon via ray-casting.
+    pub fn contains_2d(&self, x: f64, y: f64) -> Result<bool, Geofence3DPolyError> {
+        if !x.is_finite() || !y.is_finite() { return Err(Geofence3DPolyError::NonFiniteInput); }
+        Ok(self.contains_2d_raw(x, y))
+    }
+
+    /// Returns true if `point` lies inside or on the boundary of the 3D prism.
+    pub fn contains(&self, point: Vec3) -> Result<bool, Geofence3DPolyError> {
+        if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
+            return Err(Geofence3DPolyError::NonFiniteInput);
+        }
+        Ok(point.z >= self.min_alt_m && point.z <= self.max_alt_m && self.contains_2d_raw(point.x, point.y))
+    }
+
+    fn contains_2d_raw(&self, x: f64, y: f64) -> bool {
+        let mut inside = false;
+        let n = self.vertices.len();
+        for i in 0..n {
+            let (vi, vj) = (self.vertices[i], self.vertices[(i + n - 1) % n]);
+            if closest_on_segment_2d(x, y, vi, vj).1 <= 1e-12 { return true; }
+            let cross = ((vi.y > y) != (vj.y > y)) && (x < (vj.x - vi.x) * (y - vi.y) / (vj.y - vi.y) + vi.x);
+            if cross { inside = !inside; }
+        }
+        inside
+    }
+}
+
+fn closest_on_segment_2d(px: f64, py: f64, a: Point2D, b: Point2D) -> (Point2D, f64) {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len_sq = dx * dx + dy * dy;
+    let t = if len_sq > 1e-24 { ((px - a.x) * dx + (py - a.y) * dy) / len_sq } else { 0.0 }.clamp(0.0, 1.0);
+    let q = Point2D { x: a.x + t * dx, y: a.y + t * dy };
+    (q, ((px - q.x).powi(2) + (py - q.y).powi(2)).sqrt())
 }
 
 fn polygon_area_2d(v: &[Point2D]) -> f64 {
