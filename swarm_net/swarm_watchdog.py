@@ -115,3 +115,26 @@ class FleetHealthSummary:
     unhealthy_nodes: tuple[str, ...]
     dead_nodes: tuple[str, ...]
     critical_alerts: tuple[str, ...]
+
+
+_ACTION_SEVERITY: dict[RecoveryAction, int] = {
+    RecoveryAction.NONE: 0,
+    RecoveryAction.WARN: 1,
+    RecoveryAction.RESTART_SUBSYSTEM: 2,
+    RecoveryAction.FAILSAFE_HOLD: 3,
+    RecoveryAction.RTL: 4,
+    RecoveryAction.EMERGENCY_LAND: 5,
+    RecoveryAction.KILL_SWITCH: 6,
+}
+
+
+def _require_id(value: str, label: str) -> str:
+    if not value or not value.strip():
+        raise ValueError(f"{label} must be non-empty")
+    return value
+
+
+def _require_ts(timestamp_s: float) -> float:
+    if not math.isfinite(timestamp_s):
+        raise ValueError("timestamp_s must be finite")
+    return timestamp_s
