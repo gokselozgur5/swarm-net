@@ -45,3 +45,42 @@ def test_single_node_and_quorum_election_with_log_freshness() -> None:
     assert not n1.handle_vote_response(VoteResponse(1, "n1", True), now_s=2.1)
     assert n1.handle_vote_response(resp3, now_s=2.2)
     assert n1.role == RaftRole.LEADER and n1.leader_id == "n1"
+
+
+def test_split_brain_lease_guard_blocks_premature_votes() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    follower = SwarmConsensusRaft("n2", cfg)
+    hb = HeartbeatRequest(term=2, leader_id="n1", commit_index=4, now_s=10.0)
+    ack = follower.handle_heartbeat(hb)
+    assert ack.accepted and follower.commit_index == 4
+    assert follower.has_valid_lease(11.0)
+
+    disrupt = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.0))
+    assert not disrupt.granted and disrupt.reason == "active_leader_lease"
+
+    after_lease = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.6))
+    assert after_lease.granted and follower.voted_for == "n3"
+
+
+def test_heartbeat_renewal_read_guard_and_tick_step_down() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    leader = SwarmConsensusRaft("n1", cfg)
+    leader.start_election(now_s=1.0)
+    assert leader.handle_vote_response(VoteResponse(1, "n2", True), now_s=1.1)
+    leader.commit_index = 7
+
+    hb = leader.issue_heartbeat(now_s=1.5)
+    assert hb.term == 1 and hb.commit_index == 7
+    assert not leader.renew_lease(ack_ids=[], now_s=1.6)
+    assert leader.renew_lease(ack_ids=["n2"], now_s=1.6)
+    status = leader.lease_status(now_s=2.6)
+    assert status.has_active_lease and status.lease_remaining_s == pytest.approx(0.5)
+    assert leader.can_serve_read(now_s=2.6)
+
+    assert leader.tick(now_s=3.2)
+    assert leader.role == RaftRole.FOLLOWER and not leader.can_serve_read(3.2)
+    with pytest.raises(RuntimeError):
+        leader.issue_heartbeat(now_s=3.2)
+
+    follower = SwarmConsensusRaft("n3", cfg, last_heartbeat_s=0.0)
+    assert follower.tick(now_s=2.0) and follower.role == RaftRole.CANDIDATE
