@@ -216,3 +216,39 @@ pub fn clamp_gimbal_angles(
         yaw_saturated: (yaw_in - yaw_rad).abs() > 1e-12,
     })
 }
+
+/// Output command and lock telemetry produced by a gimbal stabilization step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GimbalCommand {
+    pub angles: EulerAngles,
+    pub desired_gimbal: EulerAngles,
+    pub desired_world: EulerAngles,
+    pub pointing_error_rad: f64,
+    pub roll_saturated: bool,
+    pub pitch_saturated: bool,
+    pub yaw_saturated: bool,
+    pub slew_limited: bool,
+    pub is_locked: bool,
+}
+
+fn slew_axis(cur: f64, target: f64, max_step: f64) -> (f64, bool) {
+    let delta = target - cur;
+    if delta.abs() <= max_step {
+        (target, false)
+    } else {
+        (cur + delta.signum() * max_step, true)
+    }
+}
+
+fn slew_yaw(cur: f64, target: f64, max_step: f64, max_yaw_rad: f64) -> (f64, bool) {
+    if max_yaw_rad >= PI - 1e-9 {
+        let delta = wrap_angle_rad(target - cur);
+        if delta.abs() <= max_step {
+            (wrap_angle_rad(target), false)
+        } else {
+            (wrap_angle_rad(cur + delta.signum() * max_step), true)
+        }
+    } else {
+        slew_axis(cur, target, max_step)
+    }
+}
