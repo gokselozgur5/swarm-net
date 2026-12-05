@@ -321,3 +321,42 @@ pub fn localize_acoustic_beacon(
     );
     Ok(BeaconEstimate { position: pos, rms_residual_m, confidence, iterations, converged })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn synth_obs(coords: &[(u32, Vec3)], src: Vec3, t0: f64, speed: f64) -> Vec<ReceiverObservation> {
+        coords
+            .iter()
+            .map(|&(id, pos)| ReceiverObservation {
+                receiver_id: id,
+                position: pos,
+                arrival_time_s: t0 + src.sub(pos).norm() / speed,
+                snr_db: 20.0,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn validates_config_and_temp_speed() {
+        let bad = BeaconSolverConfig { speed_of_sound_mps: 0.0, ..Default::default() };
+        assert_eq!(bad.validate(), Err(AcousticBeaconError::InvalidConfig));
+        let c20 = speed_of_sound_from_temp_c(20.0).unwrap();
+        assert!((c20 - 343.42).abs() < 1e-6);
+        assert_eq!(speed_of_sound_from_temp_c(120.0), Err(AcousticBeaconError::InvalidConfig));
+    }
+
+    #[test]
+    fn range_difference_and_confidence_behave_monotonically() {
+        let rd = tdoa_range_difference_m(1.01, 1.00, 343.0).unwrap();
+        assert!((rd - 3.43).abs() < 1e-6);
+        assert_eq!(
+            tdoa_range_difference_m(f64::NAN, 1.0, 343.0),
+            Err(AcousticBeaconError::InvalidMeasurement)
+        );
+        let c_clean = compute_residual_confidence(0.05, 5, 4, true, 1.5);
+        let c_noisy = compute_residual_confidence(2.5, 5, 4, true, 1.5);
+        assert!(c_clean > 0.9 && c_noisy < c_clean);
+    }
+}
