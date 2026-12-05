@@ -123,3 +123,44 @@ def compute_descent_profile(release: ReleaseState, cfg: ParachuteConfig = Parach
     canopy_time = h_open / terminal_sink
     ke = 0.5 * cfg.mass_kg * terminal_sink * terminal_sink
     return DescentPrediction(t_open, h_open, canopy_time, t_open + canopy_time, terminal_sink, terminal_sink, ke, False)
+
+
+def compute_ballistic_drift(
+    release: ReleaseState, descent: DescentPrediction, cfg: ParachuteConfig
+) -> tuple[float, float]:
+    """Return horizontal inertial drift (dx, dy) during parachute deployment."""
+    factor = descent.opening_duration_s * cfg.deployment_drag_factor
+    return (release.velocity.x * factor, release.velocity.y * factor)
+
+
+def compute_wind_drift(
+    opening_altitude_agl_m: float,
+    terminal_sink_mps: float,
+    default_wind: tuple[float, float] = (0.0, 0.0),
+    wind_layers: Sequence[WindLayer] = (),
+) -> tuple[float, float]:
+    """Integrate canopy wind drift (dx, dy) from opening AGL altitude to ground."""
+    _require_bound(opening_altitude_agl_m, "opening_altitude_agl_m", positive=False)
+    _require_bound(terminal_sink_mps, "terminal_sink_mps", positive=True)
+    _require_finite(default_wind[0], "default_wind[0]")
+    _require_finite(default_wind[1], "default_wind[1]")
+    if opening_altitude_agl_m == 0.0:
+        return (0.0, 0.0)
+    ordered = sorted(wind_layers, key=lambda layer: layer.min_alt_agl_m)
+    for prev, curr in zip(ordered, ordered[1:]):
+        if curr.min_alt_agl_m < prev.max_alt_agl_m:
+            raise ValueError("wind_layers must not overlap")
+    drift_x, drift_y, covered_h = 0.0, 0.0, 0.0
+    for layer in ordered:
+        overlap = min(layer.max_alt_agl_m, opening_altitude_agl_m) - max(layer.min_alt_agl_m, 0.0)
+        if overlap > 0.0:
+            dt = overlap / terminal_sink_mps
+            drift_x += layer.wind_x_mps * dt
+            drift_y += layer.wind_y_mps * dt
+            covered_h += overlap
+    uncovered_h = max(0.0, opening_altitude_agl_m - covered_h)
+    if uncovered_h > 0.0:
+        dt = uncovered_h / terminal_sink_mps
+        drift_x += default_wind[0] * dt
+        drift_y += default_wind[1] * dt
+    return (drift_x, drift_y)
