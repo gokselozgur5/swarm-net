@@ -84,3 +84,43 @@ impl DockRequest {
         Ok(())
     }
 }
+
+/// Active pad slot reservation assigned to a UAV.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PadReservation {
+    pub pad_id: usize,
+    pub drone_id: u32,
+    pub reserved_until_sec: f64,
+    pub estimated_turnaround_sec: f64,
+}
+
+/// Current state of a single charging pad in the dock array.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PadSlotState {
+    pub pad_id: usize,
+    pub occupant: Option<PadReservation>,
+}
+
+/// Estimates total dock turnaround duration (landing + charging + takeoff) in seconds.
+pub fn estimate_turnaround_sec(
+    soc_pct: f64,
+    cfg: &DockSchedulerConfig,
+) -> Result<f64, DockSchedulerError> {
+    cfg.validate()?;
+    if !(0.0..=100.0).contains(&soc_pct) {
+        return Err(DockSchedulerError::InvalidRequest);
+    }
+    let delta_soc = (cfg.target_soc_pct - soc_pct).max(0.0);
+    let charge_sec = delta_soc / cfg.charge_rate_pct_per_sec;
+    Ok(cfg.landing_overhead_sec + charge_sec + cfg.takeoff_overhead_sec)
+}
+
+/// Orders dock requests by priority descending, then battery margin, SoC, arrival, and drone ID ascending.
+pub fn compare_dock_requests(a: &DockRequest, b: &DockRequest) -> Ordering {
+    b.priority
+        .cmp(&a.priority)
+        .then_with(|| a.battery_margin_pct.total_cmp(&b.battery_margin_pct))
+        .then_with(|| a.soc_pct.total_cmp(&b.soc_pct))
+        .then_with(|| a.arrival_sec.total_cmp(&b.arrival_sec))
+        .then_with(|| a.drone_id.cmp(&b.drone_id))
+}
