@@ -401,4 +401,34 @@ mod tests {
         assert_eq!(snap.leader_id, Some(1));
         assert!(snap.lease_valid);
     }
+
+    #[test]
+    fn three_node_quorum_election_deduplicates_votes() {
+        let cfg = RaftConfig::default();
+        let mut n1 = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut n2 = RaftNode::new(2, cfg, 0.0).unwrap();
+        let req = n1.start_election(1.6).unwrap();
+        let reply = n2.handle_vote_request(req, 1.65).unwrap();
+        assert!(reply.vote_granted);
+        assert_eq!(n1.receive_vote_reply(reply, 1.7).unwrap(), RaftRole::Leader);
+        let dup = VoteReply { term: 1, voter_id: 2, vote_granted: true };
+        assert_eq!(n1.receive_vote_reply(dup, 1.75).unwrap(), RaftRole::Leader);
+        assert_eq!(n1.snapshot(1.8).unwrap().votes_received, 2);
+    }
+
+    #[test]
+    fn stale_log_is_rejected_and_higher_term_steps_down() {
+        let cfg = RaftConfig::default();
+        let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
+        voter.set_log_head(3, 10);
+        let stale_req = VoteRequest { term: 4, candidate_id: 1, last_log_index: 20, last_log_term: 2 };
+        let rep = voter.handle_vote_request(stale_req, 1.0).unwrap();
+        assert!(!rep.vote_granted);
+        assert_eq!(rep.term, 4);
+        let mut cand = RaftNode::new(1, cfg, 0.0).unwrap();
+        cand.start_election(1.0).unwrap();
+        let higher = VoteReply { term: 5, voter_id: 3, vote_granted: false };
+        assert_eq!(cand.receive_vote_reply(higher, 1.1).unwrap(), RaftRole::Follower);
+        assert_eq!(cand.snapshot(1.1).unwrap().current_term, 5);
+    }
 }
