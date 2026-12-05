@@ -163,3 +163,50 @@ def estimate_time_to_runaway_s(
         return None
     return (runaway_temp_c - temp_c) / slope_c_per_s
 
+
+@dataclass(frozen=True)
+class RunawayAssessment:
+    """Composite thermal runaway risk assessment and landing guard output."""
+
+    severity: RunawaySeverity
+    action: LandGuardAction
+    reasons: tuple[str, ...]
+    pack_temp_c: float
+    slope_c_per_s: float
+    cell_delta_v: float
+    min_cell_v: float
+    time_to_runaway_s: float | None
+    emergency_land_latched: bool
+
+
+def _collect_reasons(temp_c: float, slope: ThermalSlopeEstimate, imb: CellImbalanceReport, cfg: ThermalRunawayConfig) -> tuple[str, ...]:
+    checks = (
+        (temp_c >= cfg.runaway_temp_c, "runaway_temp"),
+        (cfg.critical_temp_c <= temp_c < cfg.runaway_temp_c, "critical_temp"),
+        (cfg.warn_temp_c <= temp_c < cfg.critical_temp_c, "warn_temp"),
+        (slope.slope_critical, "critical_slope"),
+        (slope.slope_warn and not slope.slope_critical, "warn_slope"),
+        (imb.imbalance_critical, "cell_imbalance_critical"),
+        (imb.imbalance_warn and not imb.imbalance_critical, "cell_imbalance_warn"),
+        (imb.under_voltage, "cell_under_voltage"),
+    )
+    return tuple(label for active, label in checks if active)
+
+
+def classify_runaway_risk(
+    pack_temp_c: float,
+    slope: ThermalSlopeEstimate,
+    imbalance: CellImbalanceReport,
+    cfg: ThermalRunawayConfig = ThermalRunawayConfig(),
+) -> tuple[RunawaySeverity, LandGuardAction, tuple[str, ...]]:
+    """Classify composite thermal runaway risk from temperature, dT/dt, and cells."""
+    reasons = _collect_reasons(pack_temp_c, slope, imbalance, cfg)
+    cell_crit = imbalance.imbalance_critical or imbalance.under_voltage
+    if pack_temp_c >= cfg.runaway_temp_c or (slope.slope_critical and (pack_temp_c >= cfg.critical_temp_c or cell_crit)):
+        return RunawaySeverity.EMERGENCY_LAND, LandGuardAction.EMERGENCY_LAND, reasons
+    if pack_temp_c >= cfg.critical_temp_c or slope.slope_critical or cell_crit or (slope.slope_warn and (imbalance.imbalance_warn or pack_temp_c >= cfg.warn_temp_c)):
+        return RunawaySeverity.WARNING, LandGuardAction.RETURN_TO_HOME, reasons
+    if reasons:
+        return RunawaySeverity.ADVISORY, LandGuardAction.REDUCE_LOAD, reasons
+    return RunawaySeverity.NOMINAL, LandGuardAction.CONTINUE, reasons
+
