@@ -187,3 +187,38 @@ def _solve_linear_system(a: list[list[float]], b: list[float]) -> list[float]:
         rhs = aug[r][n] - sum(aug[r][c] * x[c] for c in range(r + 1, n))
         x[r] = rhs / aug[r][r]
     return x
+
+
+@dataclass(frozen=True)
+class AllocationResult:
+    """Per-rotor thrust allocation and realized wrench residual."""
+
+    rotor_thrusts_n: tuple[float, ...]
+    achieved_wrench: WrenchCommand
+    thrust_error_n: float
+    roll_error_nm: float
+    pitch_error_nm: float
+    yaw_error_nm: float
+    saturated_rotors: tuple[int, ...]
+    active_rotors: tuple[int, ...]
+
+
+def _compute_rotor_bounds(
+    rotors: tuple[RotorSpec, ...],
+    health: tuple[float, ...],
+    cfg: RotorFaultConfig,
+) -> tuple[list[float], list[float], list[float]]:
+    lo: list[float] = []
+    hi: list[float] = []
+    weights: list[float] = []
+    for rotor, h in zip(rotors, health):
+        if h >= cfg.active_health_threshold:
+            cap = rotor.max_thrust_n * h
+            lo.append(min(rotor.min_thrust_n, cap))
+            hi.append(cap)
+            weights.append(h)
+        else:
+            lo.append(0.0)
+            hi.append(0.0)
+            weights.append(0.0)
+    return lo, hi, weights
