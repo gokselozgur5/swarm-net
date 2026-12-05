@@ -230,3 +230,49 @@ def score_channel(
         occupancy_ratio=occupancy,
         jammed=occupied > 0,
     )
+
+
+def _dominant_threat(spans: Sequence[InterferenceSpan]) -> str:
+    kinds = {span.kind for span in spans}
+    if not kinds:
+        return "none"
+    if len(kinds) > 1:
+        return "mixed"
+    return next(iter(kinds))
+
+
+class SpectrumRadar:
+    """Rolling RF spectrum waterfall and channel quality monitor."""
+
+    def __init__(
+        self,
+        channels: Sequence[ChannelBand],
+        config: RadarConfig | None = None,
+    ) -> None:
+        if not channels:
+            raise ValueError("channels must not be empty")
+        self.channels = tuple(channels)
+        self.config = config or RadarConfig()
+        self._frames: deque[SpectrumFrame] = deque(maxlen=self.config.window_frames)
+        self._history: dict[int, deque[bool]] = {
+            ch.channel_id: deque(maxlen=self.config.window_frames) for ch in self.channels
+        }
+        self._last_snapshot: RadarSnapshot | None = None
+
+    def waterfall_profile(self) -> tuple[float, ...]:
+        """Return time-averaged dBm power per frequency bin across the window."""
+        if not self._frames:
+            return ()
+        n_bins = len(self._frames[0].powers_dbm)
+        n_frames = len(self._frames)
+        return tuple(
+            sum(frame.powers_dbm[i] for frame in self._frames) / n_frames
+            for i in range(n_bins)
+        )
+
+    def cleanest_channels(self, limit: int | None = None) -> list[ChannelScore]:
+        """Return latest ranked channel scores from cleanest to most degraded."""
+        if self._last_snapshot is None:
+            return []
+        scores = list(self._last_snapshot.channel_scores)
+        return scores if limit is None else scores[: max(0, limit)]
