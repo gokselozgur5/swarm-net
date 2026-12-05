@@ -34,6 +34,7 @@ class SwarmCoordinator:
         self,
         drones: Dict[str, DroneState],
         tasks: Dict[str, Task],
+        jammed: set[str] | None = None,
     ) -> int:
         """Assign unassigned tasks to the lowest-cost available drone."""
         assigned = 0
@@ -41,7 +42,7 @@ class SwarmCoordinator:
         for task in ordered:
             if task.completed or task.assigned_to is not None:
                 continue
-            winner: Optional[DroneState] = self._best_bidder(drones, task)
+            winner: Optional[DroneState] = self._best_bidder(drones, task, jammed)
             if winner is not None:
                 task.assigned_to = winner.drone_id
                 winner.active_task_id = task.task_id
@@ -52,10 +53,12 @@ class SwarmCoordinator:
         self,
         drones: Dict[str, DroneState],
         task: Task,
+        jammed: set[str] | None = None,
     ) -> Optional[DroneState]:
+        blocked = jammed or set()
         candidates = [
             d for d in drones.values()
-            if d.alive and d.active_task_id is None and d.battery > 10.0
+            if d.alive and d.drone_id not in blocked and d.active_task_id is None and d.battery > 10.0
         ]
         if not candidates:
             return None
