@@ -40,3 +40,28 @@ def test_merkle_root_domain_separation_and_empty_error() -> None:
     assert single_root == hash_leaf(canonicalize_leaf({"wp": 0}))
     items = [{"wp": i, "alt": 50.0 + i} for i in range(5)]
     assert compute_merkle_root(items) == build_merkle_tree(items).root
+
+
+def test_inclusion_proof_roundtrip_even_odd_and_single() -> None:
+    for count in (1, 4, 5):
+        items = [{"seq": idx, "cmd": "WAYPOINT"} for idx in range(count)]
+        tree = build_merkle_tree(items)
+        for idx, item in enumerate(items):
+            proof = generate_inclusion_proof(tree, idx)
+            assert verify_inclusion_proof(item, proof, expected_root=tree.root)
+    with pytest.raises(IndexError, match="out of range"):
+        generate_inclusion_proof(build_merkle_tree(["a", "b"]), 2)
+
+
+def test_inclusion_proof_rejects_tampering() -> None:
+    from dataclasses import replace
+
+    items = [{"seq": idx, "z": 30.0} for idx in range(4)]
+    tree = build_merkle_tree(items)
+    proof = generate_inclusion_proof(tree, 1)
+    assert not verify_inclusion_proof({"seq": 1, "z": 31.0}, proof, tree.root)
+    assert not verify_inclusion_proof(items[1], proof, expected_root="0" * 64)
+    bad_step = replace(proof.steps[0], is_left=not proof.steps[0].is_left)
+    assert not verify_inclusion_proof(items[1], replace(proof, steps=(bad_step, *proof.steps[1:])))
+    hex_bad = replace(proof.steps[0], sibling_hash="not-hex")
+    assert not verify_inclusion_proof(items[1], replace(proof, steps=(hex_bad, *proof.steps[1:])))
