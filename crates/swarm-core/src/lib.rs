@@ -237,6 +237,11 @@ pub use icing_guard::{
 };
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
+pub use lidar_ground_plane::{
+    assess_landing_site, estimate_ground_plane, evaluate_landing_safety, evaluate_plane_inliers,
+    fit_plane_from_three_points, GroundPlaneError, GroundPlaneEstimate, LandingAssessment,
+    LandingRejection, LandingSafetyConfig, PlaneModel, RansacConfig,
+};
 pub use link_budget::{
     assess_link_budget, compute_eirp_dbm, compute_fresnel_radius_m, compute_fspl_db,
     compute_thermal_noise_dbm, evaluate_fresnel_clearance, los_clearance_m, max_fspl_range_m,

@@ -225,3 +225,34 @@ pub fn estimate_ground_plane(
     }
     best.ok_or(GroundPlaneError::DegenerateCloud)
 }
+
+/// Evaluates whether a fitted ground plane satisfies landing safety thresholds.
+pub fn evaluate_landing_safety(
+    estimate: GroundPlaneEstimate,
+    safety: &LandingSafetyConfig,
+) -> Result<LandingAssessment, GroundPlaneError> {
+    safety.validate()?;
+    let rejection = if estimate.inlier_count < safety.min_inliers {
+        Some(LandingRejection::InsufficientInliers)
+    } else if estimate.inlier_ratio < safety.min_inlier_ratio {
+        Some(LandingRejection::LowInlierRatio)
+    } else if estimate.plane.tilt_deg > safety.max_tilt_deg {
+        Some(LandingRejection::ExcessiveTilt)
+    } else if estimate.roughness_rms_m > safety.max_roughness_rms_m {
+        Some(LandingRejection::ExcessiveRoughness)
+    } else {
+        None
+    };
+    Ok(LandingAssessment { safe: rejection.is_none(), estimate, rejection })
+}
+
+/// Runs deterministic RANSAC ground fitting and evaluates landing site safety.
+pub fn assess_landing_site(
+    points: &[Vec3],
+    ransac: &RansacConfig,
+    safety: &LandingSafetyConfig,
+) -> Result<LandingAssessment, GroundPlaneError> {
+    safety.validate()?;
+    let estimate = estimate_ground_plane(points, ransac)?;
+    evaluate_landing_safety(estimate, safety)
+}
