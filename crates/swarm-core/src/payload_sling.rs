@@ -190,3 +190,37 @@ pub fn evaluate_sling_envelope(
     let is_safe = matches!(status, SlingEnvelopeStatus::Safe | SlingEnvelopeStatus::SwingWarning);
     Ok(SlingEnvelopeEvaluation { total_angle_rad, tension_n, status, is_safe })
 }
+
+/// Stateful anti-sway damping and envelope monitoring controller.
+#[derive(Debug, Clone)]
+pub struct PayloadSlingController {
+    config: PayloadSlingConfig,
+    last_eval: Option<SlingEnvelopeEvaluation>,
+}
+
+impl PayloadSlingController {
+    pub fn new(config: PayloadSlingConfig) -> Result<Self, PayloadSlingError> {
+        config.validate()?;
+        Ok(Self { config, last_eval: None })
+    }
+
+    pub fn config(&self) -> &PayloadSlingConfig {
+        &self.config
+    }
+
+    pub fn last_evaluation(&self) -> Option<SlingEnvelopeEvaluation> {
+        self.last_eval
+    }
+
+    /// Computes damping acceleration and updates the latest envelope evaluation.
+    pub fn step(
+        &mut self,
+        state: &SlingState,
+        vertical_accel_mps2: f64,
+    ) -> Result<(SlingDampingCommand, SlingEnvelopeEvaluation), PayloadSlingError> {
+        let cmd = compute_anti_sway_accel(&self.config, state)?;
+        let eval = evaluate_sling_envelope(&self.config, state, vertical_accel_mps2)?;
+        self.last_eval = Some(eval);
+        Ok((cmd, eval))
+    }
+}
