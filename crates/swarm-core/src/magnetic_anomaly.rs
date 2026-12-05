@@ -120,3 +120,39 @@ pub fn compute_inclination_rad(mag_body: Vec3, roll_rad: f64, pitch_rad: f64) ->
     let zh = -mag_body.x * sp + mag_body.y * sr * cp + mag_body.z * cr * cp;
     Ok(zh.atan2(xh.hypot(yh)))
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnomalyAssessment {
+    pub status: DetectorStatus,
+    pub mag_rejected: bool,
+    pub heading_fallback_active: bool,
+    pub heading_source: HeadingSource,
+    pub residuals: AnomalyResiduals,
+    pub anomaly_streak: u32,
+    pub clean_streak: u32,
+    pub rejection_events: u64,
+}
+
+pub fn evaluate_residuals(
+    sample: &MagSample,
+    reference: &MagneticReference,
+    config: &AnomalyConfig,
+) -> Result<AnomalyResiduals, MagneticAnomalyError> {
+    reference.validate()?;
+    config.validate()?;
+    if !sample.timestamp_sec.is_finite() {
+        return Err(MagneticAnomalyError::NonFiniteSample);
+    }
+    let measured_inclination_rad = compute_inclination_rad(sample.mag_body, sample.roll_rad, sample.pitch_rad)?;
+    let measured_norm = sample.mag_body.norm();
+    let norm_residual_rel = (measured_norm - reference.expected_norm).abs() / reference.expected_norm;
+    let inclination_residual_rad = (measured_inclination_rad - reference.expected_inclination_rad).abs();
+    let is_anomalous = norm_residual_rel > config.norm_rel_tol || inclination_residual_rad > config.inclination_tol_rad;
+    Ok(AnomalyResiduals {
+        measured_norm,
+        norm_residual_rel,
+        measured_inclination_rad,
+        inclination_residual_rad,
+        is_anomalous,
+    })
+}
