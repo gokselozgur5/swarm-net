@@ -322,3 +322,45 @@ pub fn forecast_net_balance(
     let projected_wh_after_horizon = (current_wh + net_wh_per_h * horizon_hours).clamp(0.0, cfg.battery_capacity_wh);
     Ok(EnergyBalanceReport { solar_input_w, load_power_w, net_wh_per_h, usable_energy_wh, endurance_hours, time_to_full_hours, projected_wh_after_horizon, status })
 }
+
+/// One discrete forecast time slice with average solar generation and load power.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergySlot { pub dt_hours: f64, pub solar_input_w: f64, pub load_power_w: f64 }
+
+/// Aggregate multi-slot battery trajectory and reserve safety forecast.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HorizonForecast {
+    pub final_wh: f64,
+    pub min_wh: f64,
+    pub max_wh: f64,
+    pub mean_net_wh_per_h: f64,
+    pub total_solar_wh: f64,
+    pub total_load_wh: f64,
+    pub reserve_breach_slot: Option<usize>,
+}
+
+/// Simulates battery state-of-energy across sequential solar/load horizon slots.
+pub fn simulate_energy_horizon(cfg: &EnergyBalanceConfig, initial_wh: f64, slots: &[EnergySlot]) -> Result<HorizonForecast, SolarMpptError> {
+    cfg.validate()?;
+    if slots.is_empty() { return Err(SolarMpptError::EmptyHorizon); }
+    if !initial_wh.is_finite() { return Err(SolarMpptError::NonFiniteInput); }
+    if initial_wh < 0.0 { return Err(SolarMpptError::NegativeValue); }
+    if initial_wh > cfg.battery_capacity_wh { return Err(SolarMpptError::OutOfRange("initial_wh exceeds battery capacity")); }
+    let (mut wh, mut min_wh, mut max_wh) = (initial_wh, initial_wh, initial_wh);
+    let (mut total_hours, mut total_solar_wh, mut total_load_wh) = (0.0, 0.0, 0.0);
+    let mut reserve_breach_slot = if wh < cfg.min_reserve_wh { Some(0) } else { None };
+    for (idx, s) in slots.iter().enumerate() {
+        if !s.dt_hours.is_finite() || !s.solar_input_w.is_finite() || !s.load_power_w.is_finite() { return Err(SolarMpptError::NonFiniteInput); }
+        if s.dt_hours <= 0.0 { return Err(SolarMpptError::OutOfRange("slot dt_hours must be positive")); }
+        if s.solar_input_w < 0.0 || s.load_power_w < 0.0 { return Err(SolarMpptError::NegativeValue); }
+        let rate = net_battery_rate_wh_per_h(cfg, s.solar_input_w, s.load_power_w);
+        wh = (wh + rate * s.dt_hours).clamp(0.0, cfg.battery_capacity_wh);
+        min_wh = min_wh.min(wh);
+        max_wh = max_wh.max(wh);
+        total_hours += s.dt_hours;
+        total_solar_wh += s.solar_input_w * s.dt_hours;
+        total_load_wh += s.load_power_w * s.dt_hours;
+        if reserve_breach_slot.is_none() && wh < cfg.min_reserve_wh { reserve_breach_slot = Some(idx); }
+    }
+    Ok(HorizonForecast { final_wh: wh, min_wh, max_wh, mean_net_wh_per_h: (wh - initial_wh) / total_hours, total_solar_wh, total_load_wh, reserve_breach_slot })
+}
