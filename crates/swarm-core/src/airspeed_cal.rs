@@ -1,6 +1,8 @@
 //! Pitot-static airspeed calibration and IAS/CAS/TAS conversion primitives.
 
-use crate::propeller_efficiency::{SEA_LEVEL_DENSITY_KG_M3, SEA_LEVEL_PRESSURE_PA};
+use crate::propeller_efficiency::{
+    isa_air_density_kg_m3, SEA_LEVEL_DENSITY_KG_M3, SEA_LEVEL_PRESSURE_PA,
+};
 
 pub const SEA_LEVEL_SPEED_OF_SOUND_MPS: f64 = 340.294;
 
@@ -131,4 +133,46 @@ pub fn estimate_scale_and_offset(samples: &[(f64, f64)]) -> Result<CalibrationFi
     let zero_offset_pa = mean_x - mean_y / scale_factor;
     let mse = samples.iter().map(|(x, y)| (scale_factor * (x - zero_offset_pa) - y).powi(2)).sum::<f64>() / n;
     Ok(CalibrationFit { scale_factor, zero_offset_pa, rmse_pa: mse.sqrt(), sample_count: samples.len() })
+}
+
+#[derive(Debug, Clone)]
+pub struct AirspeedCalibrator {
+    calibration: PitotCalibration,
+}
+
+impl AirspeedCalibrator {
+    pub fn new(calibration: PitotCalibration) -> Result<Self, AirspeedCalError> {
+        calibration.validate()?;
+        Ok(Self { calibration })
+    }
+
+    pub fn calibration(&self) -> PitotCalibration {
+        self.calibration
+    }
+
+    pub fn calibrate_zero(&mut self, static_dp_samples: &[f64]) -> Result<f64, AirspeedCalError> {
+        let offset = estimate_zero_offset_pa(static_dp_samples)?;
+        self.calibration.zero_offset_pa = offset;
+        Ok(offset)
+    }
+
+    pub fn apply_fit(&mut self, samples: &[(f64, f64)]) -> Result<CalibrationFit, AirspeedCalError> {
+        let fit = estimate_scale_and_offset(samples)?;
+        self.calibration.scale_factor = fit.scale_factor;
+        self.calibration.zero_offset_pa = fit.zero_offset_pa;
+        Ok(fit)
+    }
+
+    pub fn estimate_with_density(&self, raw_dp_pa: f64, air_density_kg_m3: f64) -> Result<AirspeedEstimate, AirspeedCalError> {
+        let corrected_dp_pa = correct_differential_pressure_pa(raw_dp_pa, &self.calibration)?;
+        let ias_mps = dp_to_ias_mps(raw_dp_pa.max(0.0))?;
+        let cas_mps = dp_to_cas_mps(corrected_dp_pa)?;
+        let tas_mps = cas_to_tas_mps(cas_mps, air_density_kg_m3)?;
+        Ok(AirspeedEstimate { corrected_dp_pa, ias_mps, cas_mps, tas_mps, air_density_kg_m3 })
+    }
+
+    pub fn estimate_at_altitude(&self, raw_dp_pa: f64, altitude_m: f64, isa_temp_offset_c: f64) -> Result<AirspeedEstimate, AirspeedCalError> {
+        let rho = isa_air_density_kg_m3(altitude_m, isa_temp_offset_c).map_err(|_| AirspeedCalError::InvalidDensity)?;
+        self.estimate_with_density(raw_dp_pa, rho)
+    }
 }
