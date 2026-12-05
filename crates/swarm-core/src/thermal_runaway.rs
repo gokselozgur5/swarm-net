@@ -204,3 +204,45 @@ pub fn action_for_stage(stage: RunawayStage) -> GuardAction {
         RunawayStage::EmergencyLand => GuardAction::EmergencyLandNow,
     }
 }
+
+/// Stateful LiPo thermal runaway monitor with EMA slope filtering and emergency latching.
+#[derive(Debug, Clone)]
+pub struct ThermalRunawayGuard {
+    config: ThermalRunawayConfig,
+    prev_sample: Option<(f64, f64)>,
+    filtered_slope_c_per_s: f64,
+    warning_streak: u32,
+    latched_emergency: bool,
+}
+
+impl ThermalRunawayGuard {
+    /// Creates a new thermal runaway guard after validating configuration bounds.
+    pub fn new(config: ThermalRunawayConfig) -> Result<Self, ThermalRunawayError> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            prev_sample: None,
+            filtered_slope_c_per_s: 0.0,
+            warning_streak: 0,
+            latched_emergency: false,
+        })
+    }
+
+    /// Clears sample history, warning streak, and latched emergency state.
+    pub fn reset(&mut self) {
+        self.prev_sample = None;
+        self.filtered_slope_c_per_s = 0.0;
+        self.warning_streak = 0;
+        self.latched_emergency = false;
+    }
+
+    /// Returns whether the guard has latched an emergency landing condition.
+    pub fn is_emergency_latched(&self) -> bool {
+        self.latched_emergency
+    }
+
+    /// Returns the latest EMA-filtered thermal slope in Celsius per second.
+    pub fn filtered_slope_c_per_s(&self) -> f64 {
+        self.filtered_slope_c_per_s
+    }
+}
