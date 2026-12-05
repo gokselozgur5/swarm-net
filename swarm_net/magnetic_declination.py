@@ -126,3 +126,40 @@ def schmidt_legendre(max_n: int, colat_rad: float) -> tuple[list[list[float]], l
             p[n][m] = ((2 * n - 1) * c * p[n - 1][m] - prev_k * p[n - 2][m]) / denom
             dp[n][m] = ((2 * n - 1) * (c * dp[n - 1][m] - s * p[n - 1][m]) - prev_k * dp[n - 2][m]) / denom
     return p, dp
+
+
+def estimate_magnetic_field(
+    lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
+    model: GeomagneticModel = DEFAULT_DIPOLE_MODEL, min_horizontal_nt: float = 100.0,
+) -> MagneticFieldEstimate:
+    """Estimate geomagnetic field vector, declination, and inclination at (lat, lon, alt, year)."""
+    validate_geomagnetic_inputs(lat_deg, lon_deg, alt_km, year, model)
+    if not (math.isfinite(min_horizontal_nt) and min_horizontal_nt > 0.0):
+        raise ValueError("min_horizontal_nt must be finite and positive")
+    r_km, colat_rad, psi_rad = geodetic_to_geocentric(lat_deg, alt_km)
+    p, dp = schmidt_legendre(max(c.n for c in model.coefficients), colat_rad)
+    sin_t, cos_t, lon_rad = math.sin(colat_rad), math.cos(colat_rad), math.radians(lon_deg)
+    dt, a_over_r = year - model.epoch_year, model.reference_radius_km / r_km
+    bx_gc = by_gc = bz_gc = 0.0
+    for c in model.coefficients:
+        scale = a_over_r ** (c.n + 2)
+        g, h = c.g_nt + c.g_dot_nt_yr * dt, c.h_nt + c.h_dot_nt_yr * dt
+        cos_ml, sin_ml = math.cos(c.m * lon_rad), math.sin(c.m * lon_rad)
+        gh_cos, gh_sin = g * cos_ml + h * sin_ml, g * sin_ml - h * cos_ml
+        bx_gc += scale * gh_cos * dp[c.n][c.m]
+        bz_gc -= (c.n + 1) * scale * gh_cos * p[c.n][c.m]
+        if c.m > 0:
+            p_sin = (p[c.n][c.m] / sin_t) if abs(sin_t) > 1e-10 else (dp[c.n][c.m] / cos_t)
+            by_gc += scale * c.m * gh_sin * p_sin
+    north_nt = bx_gc * math.cos(psi_rad) + bz_gc * math.sin(psi_rad)
+    down_nt = -bx_gc * math.sin(psi_rad) + bz_gc * math.cos(psi_rad)
+    horiz_nt = math.hypot(north_nt, by_gc)
+    total_nt = math.hypot(horiz_nt, down_nt)
+    decl = 0.0 if horiz_nt <= 1e-9 else wrap_deg_180(math.degrees(math.atan2(by_gc, north_nt)))
+    incl = 0.0 if total_nt <= 1e-9 else math.degrees(math.atan2(down_nt, horiz_nt))
+    valid = horiz_nt >= min_horizontal_nt
+    return MagneticFieldEstimate(
+        declination_deg=decl, inclination_deg=incl, north_nt=north_nt, east_nt=by_gc,
+        down_nt=down_nt, horizontal_nt=horiz_nt, total_nt=total_nt, year=year,
+        valid=valid, reason="ok" if valid else "near_magnetic_pole",
+    )
