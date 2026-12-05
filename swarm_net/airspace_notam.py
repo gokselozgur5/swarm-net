@@ -162,3 +162,45 @@ class TfrViolation:
     severity: TfrSeverity
     reason: str
     expires_in_s: float
+
+
+@dataclass(frozen=True)
+class RerouteAdvisory:
+    """Reroute or hold advisory produced when evaluating a flight segment."""
+    action: RerouteAction
+    blocked_by: tuple[str, ...]
+    waypoints: tuple[Point3D, ...]
+    earliest_clear_s: float | None = None
+
+
+class NotamAirspaceGuard:
+    """Manages time-windowed NOTAM geofences, checks, and reroute advisories."""
+
+    def __init__(self, safety_margin_m: float = 5.0) -> None:
+        if not math.isfinite(safety_margin_m) or safety_margin_m < 0.0:
+            raise ValueError("safety_margin_m must be finite and >= 0")
+        self.safety_margin_m = safety_margin_m
+        self._zones: dict[str, NotamZone] = {}
+
+    def add_notam(self, zone: NotamZone) -> None:
+        """Register or replace a time-windowed NOTAM zone."""
+        self._zones[zone.notam_id] = zone
+
+    def remove_notam(self, notam_id: str) -> bool:
+        """Remove a NOTAM zone by ID; return True if it existed."""
+        return self._zones.pop(notam_id, None) is not None
+
+    def active_notams(self, t_s: float) -> list[NotamZone]:
+        """Return active NOTAM zones at timestamp t_s, sorted by ID."""
+        if not math.isfinite(t_s):
+            raise ValueError("t_s must be finite")
+        return [z for z in sorted(self._zones.values(), key=lambda n: n.notam_id) if z.window.is_active(t_s)]
+
+    def prune_expired(self, t_s: float) -> int:
+        """Remove NOTAMs with end_s <= t_s; return count removed."""
+        if not math.isfinite(t_s):
+            raise ValueError("t_s must be finite")
+        expired = [nid for nid, z in self._zones.items() if z.window.end_s <= t_s]
+        for nid in expired:
+            del self._zones[nid]
+        return len(expired)
