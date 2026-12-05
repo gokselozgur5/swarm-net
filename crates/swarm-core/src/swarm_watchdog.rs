@@ -76,3 +76,52 @@ pub struct WatchdogConfig {
     pub deadman_timeout_ms: u64,
     pub max_faulted_subsystems: usize,
 }
+
+impl Default for WatchdogConfig {
+    fn default() -> Self {
+        Self { deadman_timeout_ms: 5_000, max_faulted_subsystems: 2 }
+    }
+}
+
+impl WatchdogConfig {
+    /// Validates fleet deadman timeout and faulted subsystem ceiling.
+    pub fn validate(&self) -> Result<(), WatchdogError> {
+        if self.deadman_timeout_ms == 0 || self.max_faulted_subsystems == 0 {
+            return Err(WatchdogError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Snapshot of a single monitored subsystem at an evaluation timestamp.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubsystemStatus {
+    pub id: String,
+    pub health: SubsystemHealth,
+    pub action: RecoveryAction,
+    pub missed_ticks: u32,
+    pub last_heartbeat_ms: u64,
+    pub critical: bool,
+}
+
+/// Escalation transition emitted when a subsystem enters a stricter recovery tier.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EscalationEvent {
+    pub subsystem_id: String,
+    pub health: SubsystemHealth,
+    pub action: RecoveryAction,
+    pub missed_ticks: u32,
+    pub timestamp_ms: u64,
+}
+
+/// Fleet-wide health aggregate and deadman trigger summary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FleetHealthSummary {
+    pub total_subsystems: usize,
+    pub healthy_count: usize,
+    pub degraded_count: usize,
+    pub failsafe_count: usize,
+    pub deadman_tripped: bool,
+    pub worst_action: RecoveryAction,
+    pub faulted_subsystems: Vec<String>,
+}
