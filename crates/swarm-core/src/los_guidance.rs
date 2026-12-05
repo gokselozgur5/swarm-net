@@ -96,3 +96,38 @@ pub fn l1_guidance_accel(
     let denom = los_len.max(cfg.lookahead_dist * 0.25);
     Ok(perp.scale(2.0 * speed * speed / denom).clamp_norm(cfg.max_accel))
 }
+
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+}
+
+/// Computes the 3D True Proportional Navigation intercept acceleration command.
+pub fn pn_intercept_accel(
+    pos: Vec3,
+    vel: Vec3,
+    target_pos: Vec3,
+    target_vel: Vec3,
+    cfg: &LosConfig,
+) -> Result<Vec3, LosError> {
+    if !cfg.nav_gain.is_finite() || cfg.nav_gain <= 0.0
+        || !cfg.max_accel.is_finite() || cfg.max_accel <= 0.0
+    {
+        return Err(LosError::InvalidConfig("nav_gain and max_accel must be positive"));
+    }
+    let rel_pos = target_pos.sub(pos);
+    let range_sq = rel_pos.dot(rel_pos);
+    if range_sq < 1e-12 {
+        return Ok(Vec3::default());
+    }
+    let range = range_sq.sqrt();
+    let rel_vel = target_vel.sub(vel);
+    let closing_speed = (-rel_pos.dot(rel_vel) / range).max(0.0);
+    let los_rate = cross(rel_pos, rel_vel).scale(1.0 / range_sq);
+    let r_unit = rel_pos.scale(1.0 / range);
+    let accel = cross(los_rate, r_unit).scale(cfg.nav_gain * closing_speed);
+    Ok(accel.clamp_norm(cfg.max_accel))
+}

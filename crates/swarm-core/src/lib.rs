@@ -131,6 +131,9 @@ pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
+pub use los_guidance::{
+    cross_track_error, l1_guidance_accel, pn_intercept_accel, LosConfig, LosError,
+};
 pub use mag_cal::{tilt_compensated_heading, MagCalConfig, MagCalibrator};
 pub use mesh_crypto::{compute_tag, verify_tag, AuthTag, CryptoError, ReplayWindow};
 pub use metrics::{LatencyStats, SwarmMetrics};
