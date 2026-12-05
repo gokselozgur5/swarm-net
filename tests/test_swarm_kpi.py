@@ -80,6 +80,17 @@ def test_component_scoring_tiers_and_breaches() -> None:
     )
 
 
+def test_classify_sla_tier_rejects_nonfinite_and_keeps_cutoffs() -> None:
+    policy = SlaPolicy()
+    assert classify_sla_tier(95.0, policy) == SlaTier.PLATINUM
+    assert classify_sla_tier(85.0, policy) == SlaTier.GOLD
+    assert classify_sla_tier(70.0, policy) == SlaTier.SILVER
+    assert classify_sla_tier(50.0, policy) == SlaTier.BRONZE
+    for bad in (math.inf, -math.inf, math.nan):
+        with pytest.raises(ValueError, match="score must be finite"):
+            classify_sla_tier(bad, policy)
+
+
 def test_public_scoring_helpers_reject_non_finite() -> None:
     policy = SlaPolicy(
         max_packet_loss_rate=0.20,
