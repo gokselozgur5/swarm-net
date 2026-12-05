@@ -179,3 +179,34 @@ pub fn compute_low_temp_derating(
         / (cfg.derate_start_temp_c - cfg.derate_floor_temp_c);
     Ok(cfg.min_derating_factor + ratio * (1.0 - cfg.min_derating_factor))
 }
+
+/// Evaluates the pre-flight readiness gate against thermal and voltage thresholds.
+pub fn evaluate_preflight_gate(
+    cell_temps_c: &[f64],
+    min_cell_v: f64,
+    cfg: &BatteryHeaterConfig,
+) -> Result<PreflightGate, BatteryHeaterError> {
+    cfg.validate()?;
+    if !min_cell_v.is_finite() {
+        return Err(BatteryHeaterError::NonFiniteInput);
+    }
+    let (min_temp_c, max_temp_c, temp_spread_c) = summarize_cell_temps(cell_temps_c)?;
+    let status = if max_temp_c >= cfg.max_temp_cutoff_c {
+        PreflightStatus::BlockedOverTemp
+    } else if min_cell_v < cfg.min_preflight_cell_v {
+        PreflightStatus::BlockedLowVoltage
+    } else if temp_spread_c > cfg.max_cell_temp_spread_c {
+        PreflightStatus::BlockedCellSpread
+    } else if min_temp_c < cfg.min_flight_temp_c {
+        PreflightStatus::HeatingRequired
+    } else {
+        PreflightStatus::Ready
+    };
+    Ok(PreflightGate {
+        status,
+        arming_allowed: status == PreflightStatus::Ready,
+        min_temp_c,
+        temp_spread_c,
+        min_cell_v,
+    })
+}
