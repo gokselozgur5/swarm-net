@@ -224,3 +224,34 @@ impl PayloadSlingController {
         Ok((cmd, eval))
     }
 }
+
+/// Propagates 2-axis slung pendulum kinematics over `dt_s` under carrier acceleration.
+pub fn step_pendulum(
+    config: &PayloadSlingConfig,
+    state: &SlingState,
+    cmd: &SlingDampingCommand,
+    vertical_accel_mps2: f64,
+    dt_s: f64,
+) -> Result<SlingState, PayloadSlingError> {
+    config.validate()?;
+    state.validate()?;
+    if ![cmd.accel_x_mps2, cmd.accel_y_mps2, vertical_accel_mps2].iter().all(|v| v.is_finite()) {
+        return Err(PayloadSlingError::NonFiniteInput);
+    }
+    if !dt_s.is_finite() || dt_s <= 0.0 {
+        return Err(PayloadSlingError::NonPositiveTimestep);
+    }
+    let eff_g = (config.gravity_mps2 + vertical_accel_mps2).max(0.0);
+    let ax_ang = -(eff_g * state.angle_x_rad.sin() + cmd.accel_x_mps2 * state.angle_x_rad.cos())
+        / config.cable_length_m;
+    let ay_ang = -(eff_g * state.angle_y_rad.sin() + cmd.accel_y_mps2 * state.angle_y_rad.cos())
+        / config.cable_length_m;
+    let rate_x_rps = state.rate_x_rps + ax_ang * dt_s;
+    let rate_y_rps = state.rate_y_rps + ay_ang * dt_s;
+    Ok(SlingState {
+        angle_x_rad: state.angle_x_rad + rate_x_rps * dt_s,
+        angle_y_rad: state.angle_y_rad + rate_y_rps * dt_s,
+        rate_x_rps,
+        rate_y_rps,
+    })
+}
