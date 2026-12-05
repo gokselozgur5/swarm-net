@@ -45,3 +45,48 @@ def test_l1_los_guidance_arrival_zeros_commands() -> None:
     assert cmd.arrived is True
     assert cmd.velocity_cmd == Vec3(0.0, 0.0, 0.0)
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
+
+def test_pn_intercept_collinear_collision_course() -> None:
+    cmd = pn_intercept_guidance(
+        Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+        Vec3(100.0, 0.0, 0.0), Vec3(-5.0, 0.0, 0.0),
+    )
+    assert cmd.range_m == pytest.approx(100.0)
+    assert cmd.closing_speed_mps == pytest.approx(15.0)
+    assert cmd.los_rate_rad_s == pytest.approx(0.0)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
+
+def test_pn_intercept_3d_crossing_target_and_clamping() -> None:
+    cfg = LOSConfig(nav_gain=3.0, max_accel_mps2=10.0, cruise_speed_mps=12.0)
+    cmd = pn_intercept_guidance(
+        Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+        Vec3(100.0, 0.0, 0.0), Vec3(0.0, 4.0, 3.0), cfg,
+    )
+    assert cmd.los_rate_rad_s == pytest.approx(0.05)
+    assert cmd.accel_cmd.x == pytest.approx(0.0)
+    assert cmd.accel_cmd.y == pytest.approx(1.2)
+    assert cmd.accel_cmd.z == pytest.approx(0.9)
+    tight = LOSConfig(nav_gain=10.0, max_accel_mps2=1.0)
+    clamped = pn_intercept_guidance(
+        Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+        Vec3(100.0, 0.0, 0.0), Vec3(0.0, 4.0, 3.0), tight,
+    )
+    assert math.hypot(clamped.accel_cmd.x, clamped.accel_cmd.y, clamped.accel_cmd.z) == pytest.approx(1.0)
+
+
+def test_pn_intercept_zero_range_and_opening_fallback() -> None:
+    at_target = pn_intercept_guidance(
+        Vec3(5.0, 5.0, 5.0), Vec3(1.0, 0.0, 0.0),
+        Vec3(5.0, 5.0, 5.0), Vec3(0.0, 0.0, 0.0),
+    )
+    assert at_target.range_m == pytest.approx(0.0)
+    assert at_target.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    opening = pn_intercept_guidance(
+        Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0),
+        Vec3(10.0, 0.0, 0.0), Vec3(5.0, 0.0, 0.0),
+    )
+    assert opening.velocity_cmd.x == pytest.approx(12.0)
+    assert opening.accel_cmd.x > 0.0
+
