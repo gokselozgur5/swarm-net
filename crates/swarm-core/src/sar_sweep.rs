@@ -207,3 +207,51 @@ pub fn solve_wind_crab(
     let crab_angle = wrap_angle_pi(air_heading - track_heading);
     Ok((groundspeed, air_heading, crab_angle))
 }
+
+fn generate_expanding_square_local(spacing_m: f64, max_radius_m: f64, max_waypoints: usize) -> Vec<[f64; 2]> {
+    const DIRS: [[f64; 2]; 4] = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
+    let mut pts = vec![[0.0, 0.0]];
+    let (mut x, mut y) = (0.0, 0.0);
+    let mut leg_idx = 0usize;
+    while pts.len() < max_waypoints {
+        let len = ((leg_idx / 2) + 1) as f64 * spacing_m;
+        let dir = DIRS[leg_idx % 4];
+        let nx = x + dir[0] * len;
+        let ny = y + dir[1] * len;
+        if pts.len() > 1 && nx.abs().max(ny.abs()) > max_radius_m + 1e-6 {
+            break;
+        }
+        x = nx;
+        y = ny;
+        pts.push([x, y]);
+        leg_idx += 1;
+    }
+    pts
+}
+
+fn generate_parallel_track_local(
+    half_length_m: f64,
+    width_m: f64,
+    spacing_m: f64,
+    max_waypoints: usize,
+) -> Vec<[f64; 2]> {
+    let lanes = ((width_m / spacing_m).ceil() as usize).max(1);
+    let step_y = width_m / lanes as f64;
+    let mut pts = Vec::with_capacity((lanes * 2).min(max_waypoints));
+    for i in 0..lanes {
+        if pts.len() >= max_waypoints {
+            break;
+        }
+        let y = -0.5 * width_m + (i as f64 + 0.5) * step_y;
+        let (x0, x1) = if i % 2 == 0 {
+            (-half_length_m, half_length_m)
+        } else {
+            (half_length_m, -half_length_m)
+        };
+        pts.push([x0, y]);
+        if pts.len() < max_waypoints {
+            pts.push([x1, y]);
+        }
+    }
+    pts
+}
