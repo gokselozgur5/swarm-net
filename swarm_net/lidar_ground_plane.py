@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import Sequence
+import random
+from typing import Optional, Sequence
 
 from swarm_net.models import Vec3
 
@@ -85,3 +86,42 @@ def _validate_points(points: Sequence[Vec3]) -> list[Vec3]:
         _require_finite(p.y, f"points[{idx}].y")
         _require_finite(p.z, f"points[{idx}].z")
     return pts
+
+
+def fit_plane_three_points(p1: Vec3, p2: Vec3, p3: Vec3) -> Optional[PlaneModel]:
+    """Fit an upward-oriented unit plane from three non-collinear points."""
+    ux, uy, uz = p2.x - p1.x, p2.y - p1.y, p2.z - p1.z
+    vx, vy, vz = p3.x - p1.x, p3.y - p1.y, p3.z - p1.z
+    nx = uy * vz - uz * vy
+    ny = uz * vx - ux * vz
+    nz = ux * vy - uy * vx
+    norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if norm < 1e-9:
+        return None
+    inv = 1.0 / norm
+    nx, ny, nz = nx * inv, ny * inv, nz * inv
+    if nz < 0.0:
+        nx, ny, nz = -nx, -ny, -nz
+    d = -(nx * p1.x + ny * p1.y + nz * p1.z)
+    return PlaneModel(Vec3(nx, ny, nz), d)
+
+
+def compute_inlier_metrics(
+    plane: PlaneModel,
+    points: Sequence[Vec3],
+    threshold_m: float,
+) -> tuple[list[int], float]:
+    """Return inlier point indices and orthogonal RMS roughness in meters."""
+    _require_finite(threshold_m, "threshold_m")
+    if threshold_m <= 0.0:
+        raise ValueError("threshold_m must be positive")
+    indices: list[int] = []
+    sq_sum = 0.0
+    for idx, pt in enumerate(points):
+        dist = plane.signed_distance(pt)
+        if abs(dist) <= threshold_m:
+            indices.append(idx)
+            sq_sum += dist * dist
+    if not indices:
+        return [], math.inf
+    return indices, math.sqrt(sq_sum / len(indices))
