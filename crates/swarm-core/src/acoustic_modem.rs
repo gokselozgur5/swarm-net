@@ -119,3 +119,51 @@ pub fn doppler_shift_hz(
     }
     Ok(carrier_hz * (relative_speed_mps / speed_of_sound_mps))
 }
+
+/// Validated acoustic FSK link metrics under a relative velocity.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ModemLinkMetrics {
+    pub shifted_f0_hz: f64,
+    pub shifted_f1_hz: f64,
+    pub doppler_shift_hz: f64,
+    pub symbol_rate_baud: f64,
+    pub tone_spacing_hz: f64,
+}
+
+fn validate_config(cfg: &AcousticModemConfig) -> Result<(), AcousticModemError> {
+    let freqs_ok = cfg.f0_hz.is_finite() && cfg.f1_hz.is_finite() && cfg.f0_hz > 0.0 && cfg.f1_hz > 0.0;
+    let timing_ok = cfg.symbol_duration_s.is_finite() && cfg.symbol_duration_s > 0.0
+        && cfg.min_symbol_duration_s.is_finite() && cfg.min_symbol_duration_s > 0.0;
+    let doppler_ok = cfg.max_doppler_hz.is_finite() && cfg.max_doppler_hz >= 0.0
+        && cfg.min_tone_spacing_hz.is_finite() && cfg.min_tone_spacing_hz > 0.0;
+    if !freqs_ok || !timing_ok || !doppler_ok || !cfg.speed_of_sound_mps.is_finite() || cfg.speed_of_sound_mps <= 0.0 {
+        return Err(AcousticModemError::InvalidConfig("non-finite or non-positive parameter"));
+    }
+    if cfg.preamble_len < 2 || cfg.max_payload_len == 0 || cfg.max_payload_len > MAX_PAYLOAD_LEN {
+        return Err(AcousticModemError::InvalidConfig("invalid preamble_len or max_payload_len"));
+    }
+    Ok(())
+}
+
+/// Guards symbol duration, Doppler shift bounds, and FSK tone orthogonality.
+pub fn guard_symbol_and_tones(cfg: &AcousticModemConfig, relative_speed_mps: f64) -> Result<ModemLinkMetrics, AcousticModemError> {
+    validate_config(cfg)?;
+    if cfg.symbol_duration_s < cfg.min_symbol_duration_s {
+        return Err(AcousticModemError::SymbolDurationTooShort { duration_s: cfg.symbol_duration_s, min_s: cfg.min_symbol_duration_s });
+    }
+    let df0 = doppler_shift_hz(cfg.f0_hz, relative_speed_mps, cfg.speed_of_sound_mps)?;
+    let df1 = doppler_shift_hz(cfg.f1_hz, relative_speed_mps, cfg.speed_of_sound_mps)?;
+    let peak_shift = df0.abs().max(df1.abs());
+    if peak_shift > cfg.max_doppler_hz {
+        return Err(AcousticModemError::DopplerLimitExceeded { shift_hz: peak_shift, max_hz: cfg.max_doppler_hz });
+    }
+    let shifted_f0_hz = cfg.f0_hz + df0;
+    let shifted_f1_hz = cfg.f1_hz + df1;
+    let tone_spacing_hz = (shifted_f1_hz - shifted_f0_hz).abs();
+    let required_hz = cfg.min_tone_spacing_hz.max((1.0 / cfg.symbol_duration_s) + 2.0 * peak_shift);
+    if tone_spacing_hz < required_hz {
+        return Err(AcousticModemError::InsufficientToneSeparation { spacing_hz: tone_spacing_hz, required_hz });
+    }
+    let signed_peak = if df0.abs() >= df1.abs() { df0 } else { df1 };
+    Ok(ModemLinkMetrics { shifted_f0_hz, shifted_f1_hz, doppler_shift_hz: signed_peak, symbol_rate_baud: 1.0 / cfg.symbol_duration_s, tone_spacing_hz })
+}
