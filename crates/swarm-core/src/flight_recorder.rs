@@ -78,3 +78,45 @@ pub enum RecorderState {
     PostTrigger { fault_seq: u64, remaining: usize },
     Frozen { fault_seq: u64 },
 }
+
+/// Chronological snapshot exported from the blackbox ring buffer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlackboxWindow {
+    pub frames: Vec<RecordedFrame>,
+    pub fault_seq: Option<u64>,
+    pub fault_index: Option<usize>,
+    pub dropped_frames: u64,
+}
+
+impl BlackboxWindow {
+    /// Returns chronological frames captured strictly before the triggering fault.
+    pub fn pre_fault(&self) -> &[RecordedFrame] {
+        match self.fault_index {
+            Some(idx) => &self.frames[..idx],
+            None => &self.frames,
+        }
+    }
+
+    /// Returns the triggering fault frame when present in the window.
+    pub fn fault_frame(&self) -> Option<&RecordedFrame> {
+        self.fault_index.and_then(|idx| self.frames.get(idx))
+    }
+
+    /// Returns chronological frames captured strictly after the triggering fault.
+    pub fn post_fault(&self) -> &[RecordedFrame] {
+        match self.fault_index {
+            Some(idx) if idx + 1 < self.frames.len() => &self.frames[idx + 1..],
+            _ => &[],
+        }
+    }
+
+    /// Returns the total number of frames in the exported window.
+    pub fn len(&self) -> usize {
+        self.frames.len()
+    }
+
+    /// Returns true when the exported window contains no frames.
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+}
