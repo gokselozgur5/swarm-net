@@ -293,3 +293,39 @@ pub fn evaluate_swarm_wake_guard(
         .map(|&pos| advise_wake_separation(leader, pos, config))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_leader() -> WakeLeader {
+        WakeLeader {
+            position_m: Vec3::new(0.0, 0.0, 50.0),
+            velocity_mps: Vec3::new(15.0, 0.0, 0.0),
+            rotor_span_m: 1.6,
+            circulation_m2s: 12.0,
+        }
+    }
+
+    #[test]
+    fn config_validation_rejects_bad_thresholds() {
+        let mut cfg = WakeConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.hazard_velocity_mps = cfg.caution_velocity_mps;
+        assert!(matches!(cfg.validate(), Err(WakeError::InvalidConfig(_))));
+        cfg.hazard_velocity_mps = f64::NAN;
+        assert!(matches!(cfg.validate(), Err(WakeError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn circulation_scales_with_weight_and_clamps_hover_speed() {
+        let g_fast = estimate_circulation_m2s(8.0, 16.0, 1.6, 1.225).unwrap();
+        let g_slow = estimate_circulation_m2s(8.0, 0.0, 1.6, 1.225).unwrap();
+        assert!(g_slow > g_fast && g_fast > 0.0);
+        assert!(matches!(
+            estimate_circulation_m2s(-1.0, 10.0, 1.6, 1.225),
+            Err(WakeError::InvalidGeometry(_))
+        ));
+        assert_eq!(estimate_circulation_m2s(8.0, f64::INFINITY, 1.6, 1.225), Err(WakeError::NonFiniteInput));
+    }
+}
