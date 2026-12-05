@@ -126,3 +126,43 @@ def ecef_to_lla(
     alt = p * math.cos(lat) + ecef.z_m * math.sin(lat) - (WGS84_A_M**2) / n
     lon_deg = wrap_lon_deg(math.degrees(math.atan2(ecef.y_m, ecef.x_m)))
     return LlaPoint(lat_deg=math.degrees(lat), lon_deg=lon_deg, alt_m=alt)
+
+
+def _origin_trig(origin: LlaPoint) -> tuple[float, float, float, float]:
+    lat0 = math.radians(origin.lat_deg)
+    lon0 = math.radians(origin.lon_deg)
+    return math.sin(lat0), math.cos(lat0), math.sin(lon0), math.cos(lon0)
+
+
+def ecef_to_enu(point: EcefPoint, origin: LlaPoint) -> EnuVector:
+    """Convert an ECEF point into local ENU meters relative to origin."""
+    ref = lla_to_ecef(origin)
+    dx, dy, dz = point.x_m - ref.x_m, point.y_m - ref.y_m, point.z_m - ref.z_m
+    s_lat, c_lat, s_lon, c_lon = _origin_trig(origin)
+    return EnuVector(
+        east_m=(-s_lon * dx) + (c_lon * dy),
+        north_m=(-s_lat * c_lon * dx) - (s_lat * s_lon * dy) + (c_lat * dz),
+        up_m=(c_lat * c_lon * dx) + (c_lat * s_lon * dy) + (s_lat * dz),
+    )
+
+
+def enu_to_ecef(enu: EnuVector, origin: LlaPoint) -> EcefPoint:
+    """Convert a local ENU vector relative to origin into ECEF meters."""
+    ref = lla_to_ecef(origin)
+    s_lat, c_lat, s_lon, c_lon = _origin_trig(origin)
+    e, n, u = enu.east_m, enu.north_m, enu.up_m
+    return EcefPoint(
+        x_m=ref.x_m + (-s_lon * e) - (s_lat * c_lon * n) + (c_lat * c_lon * u),
+        y_m=ref.y_m + (c_lon * e) - (s_lat * s_lon * n) + (c_lat * s_lon * u),
+        z_m=ref.z_m + (c_lat * n) + (s_lat * u),
+    )
+
+
+def lla_to_enu(point: LlaPoint, origin: LlaPoint) -> EnuVector:
+    """Convert geodetic LLA directly into local ENU meters relative to origin."""
+    return ecef_to_enu(lla_to_ecef(point), origin)
+
+
+def enu_to_lla(enu: EnuVector, origin: LlaPoint) -> LlaPoint:
+    """Convert local ENU meters relative to origin back into WGS84 LLA."""
+    return ecef_to_lla(enu_to_ecef(enu, origin))
