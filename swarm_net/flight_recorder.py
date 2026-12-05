@@ -148,3 +148,38 @@ class FlightDump:
         if verify and not dump.verify_checksum():
             raise ValueError("flight dump checksum mismatch")
         return dump
+
+
+class FlightRecorder:
+    """Fixed-capacity ring-buffer blackbox with freeze-on-fault export."""
+
+    def __init__(self, config: FlightRecorderConfig) -> None:
+        self.config = config
+        self.reset()
+
+    def reset(self) -> None:
+        """Clear all recorded frames and re-arm the blackbox recorder."""
+        self._slots: list[FlightFrame | None] = [None] * self.config.capacity
+        self._write_idx = 0
+        self._count = 0
+        self._next_seq = 0
+        self._dropped_frames = 0
+        self._last_timestamp_s: float | None = None
+        self._state = RecorderState.ARMED
+        self._fault: FaultMarker | None = None
+
+    @property
+    def state(self) -> RecorderState:
+        return self._state
+
+    @property
+    def count(self) -> int:
+        return self._count
+
+    @property
+    def dropped_frames(self) -> int:
+        return self._dropped_frames
+
+    @property
+    def fault_marker(self) -> FaultMarker | None:
+        return self._fault
