@@ -1,6 +1,5 @@
 """Unit tests for dynamic NOTAM and time-windowed TFR geofence."""
 
-import math
 import pytest
 
 from swarm_net.airspace_notam import (
@@ -69,3 +68,35 @@ def test_segment_intersection_across_time_and_altitude() -> None:
     assert guard.check_segment((0.0, 0.0, 35.0), (100.0, 0.0, 35.0), 15.0) == []
     assert guard.check_segment((50.0, 0.0, 15.0), (50.0, 0.0, 15.0), 15.0)[0].notam_id == "N-CYL"
     assert guard.check_segment((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), 80.0) == []
+
+
+def test_reroute_advisory_clear_lateral_and_climb() -> None:
+    guard = NotamAirspaceGuard(safety_margin_m=2.0)
+    clear_adv = guard.advise_reroute((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), t_start=10.0)
+    assert clear_adv.action == RerouteAction.CLEAR and clear_adv.waypoints == ((100.0, 0.0, 15.0),)
+
+    guard.add_notam(NotamZone("WALL", TfrBox((40.0, -25.0, 0.0), (60.0, 25.0, 100.0)), NotamWindow(0.0, 50.0)))
+    lat_adv = guard.advise_reroute((0.0, 0.0, 20.0), (100.0, 0.0, 20.0), t_start=10.0, detour_step_m=30.0)
+    assert lat_adv.action == RerouteAction.DETOUR_LATERAL and lat_adv.blocked_by == ("WALL",)
+    assert guard.check_segment((0.0, 0.0, 20.0), lat_adv.waypoints[0], 10.0) == []
+    assert guard.check_segment(lat_adv.waypoints[0], lat_adv.waypoints[1], 10.0) == []
+
+    wide_guard = NotamAirspaceGuard(safety_margin_m=2.0)
+    wide_guard.add_notam(NotamZone("LOW-CAP", TfrBox((20.0, -500.0, 0.0), (80.0, 500.0, 25.0)), NotamWindow(0.0, 50.0)))
+    climb_adv = wide_guard.advise_reroute((0.0, 0.0, 10.0), (100.0, 0.0, 10.0), t_start=5.0, detour_step_m=20.0)
+    assert climb_adv.action == RerouteAction.CLIMB_ABOVE
+    prev = (0.0, 0.0, 10.0)
+    for wp in climb_adv.waypoints:
+        assert wide_guard.check_segment(prev, wp, 5.0) == []
+        prev = wp
+
+
+def test_reroute_advisory_hold_for_expiry_and_abort() -> None:
+    guard = NotamAirspaceGuard(safety_margin_m=2.0)
+    guard.add_notam(NotamZone("DEST-LOCK", TfrCylinder(100.0, 0.0, 15.0), NotamWindow(0.0, 45.0)))
+    hold_adv = guard.advise_reroute((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), t_start=20.0, max_hold_s=30.0)
+    assert hold_adv.action == RerouteAction.HOLD_FOR_EXPIRY
+    assert hold_adv.earliest_clear_s == pytest.approx(45.0) and hold_adv.waypoints == ()
+
+    abort_adv = guard.advise_reroute((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), t_start=5.0, max_hold_s=20.0)
+    assert abort_adv.action == RerouteAction.ABORT_BLOCKED and abort_adv.blocked_by == ("DEST-LOCK",)
