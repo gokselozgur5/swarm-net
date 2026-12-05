@@ -73,6 +73,7 @@ pub mod sim;
 pub mod slam_2d;
 pub mod spectrum;
 pub mod spectrum_radar;
+pub mod star_tracker;
 pub mod sun_heading;
 pub mod tak_sender;
 pub mod tdma;
@@ -235,6 +236,11 @@ pub use spectrum_radar::{
     classify_interference, estimate_noise_floor_dbm, score_channel, score_channels,
     select_cleanest_channel, ChannelScore, InterferenceClass, InterferenceEvent, RadarConfig,
     SpectrumRadarError, SpectrumSweep, SpectrumWaterfall,
+};
+pub use star_tracker::{
+    angular_separation_rad, estimate_triad_attitude, normalize_vec, solve_lost_in_space,
+    solve_wahba_attitude, AttitudeEstimate, AttitudeMatrix, CatalogStar, CatalogTriangle,
+    StarCatalog, StarMatch, StarObservation, StarTrackerConfig, StarTrackerError,
 };
 pub use sun_heading::{
     compute_sun_position, estimate_heading_from_body_vec, estimate_sun_heading,
