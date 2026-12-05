@@ -86,3 +86,43 @@ def validate_geomagnetic_inputs(
     for coeff in model.coefficients:
         if coeff.n < 1 or not (0 <= coeff.m <= coeff.n):
             raise ValueError("GaussCoefficient must satisfy n >= 1 and 0 <= m <= n")
+
+
+WGS84_A_KM = 6378.137
+WGS84_F = 1.0 / 298.257223563
+WGS84_E2 = WGS84_F * (2.0 - WGS84_F)
+
+
+def geodetic_to_geocentric(lat_deg: float, alt_km: float) -> tuple[float, float, float]:
+    """Convert WGS-84 geodetic latitude and altitude to (r_km, colat_rad, psi_rad)."""
+    phi = math.radians(lat_deg)
+    sin_p, cos_p = math.sin(phi), math.cos(phi)
+    rn = WGS84_A_KM / math.sqrt(1.0 - WGS84_E2 * sin_p * sin_p)
+    p = (rn + alt_km) * cos_p
+    z = (rn * (1.0 - WGS84_E2) + alt_km) * sin_p
+    r_km = math.hypot(p, z)
+    phi_gc = math.atan2(z, p)
+    return r_km, (0.5 * math.pi) - phi_gc, phi - phi_gc
+
+
+def schmidt_legendre(max_n: int, colat_rad: float) -> tuple[list[list[float]], list[list[float]]]:
+    """Compute Schmidt quasi-normalized P_n^m(cos theta) and dP_n^m/dtheta up to max_n."""
+    c, s = math.cos(colat_rad), math.sin(colat_rad)
+    p = [[0.0] * (n + 1) for n in range(max_n + 1)]
+    dp = [[0.0] * (n + 1) for n in range(max_n + 1)]
+    p[0][0] = 1.0
+    p[1][0], dp[1][0] = c, -s
+    p[1][1], dp[1][1] = s, c
+    for n in range(2, max_n + 1):
+        k_diag = math.sqrt((2.0 * n - 1.0) / (2.0 * n))
+        p[n][n] = k_diag * s * p[n - 1][n - 1]
+        dp[n][n] = k_diag * (c * p[n - 1][n - 1] + s * dp[n - 1][n - 1])
+        k_sub = math.sqrt(2.0 * n - 1.0)
+        p[n][n - 1] = k_sub * c * p[n - 1][n - 1]
+        dp[n][n - 1] = k_sub * (-s * p[n - 1][n - 1] + c * dp[n - 1][n - 1])
+        for m in range(n - 1):
+            denom = math.sqrt(n * n - m * m)
+            prev_k = math.sqrt((n - 1) * (n - 1) - m * m)
+            p[n][m] = ((2 * n - 1) * c * p[n - 1][m] - prev_k * p[n - 2][m]) / denom
+            dp[n][m] = ((2 * n - 1) * (c * dp[n - 1][m] - s * p[n - 1][m]) - prev_k * dp[n - 2][m]) / denom
+    return p, dp
