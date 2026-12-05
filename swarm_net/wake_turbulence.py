@@ -118,3 +118,34 @@ def _validate_states(source: WakeSourceState, follower: FollowerState) -> None:
         raise ValueError("source.mass_kg must be finite and > 0")
     if not (math.isfinite(source.wingspan_or_rotor_m) and source.wingspan_or_rotor_m > 0.0):
         raise ValueError("source.wingspan_or_rotor_m must be finite and > 0")
+
+
+def compute_wake_cone_geometry(
+    source: WakeSourceState,
+    follower: FollowerState,
+    cfg: WakeTurbulenceConfig = WakeTurbulenceConfig(),
+) -> WakeConeGeometry:
+    """Compute follower position relative to leader wake or rotor wash cone."""
+    validate_wake_turbulence_config(cfg)
+    _validate_states(source, follower)
+    dx, dy, dz = (follower.position_m[i] - source.position_m[i] for i in range(3))
+    vx, vy, vz = source.velocity_mps
+    speed = math.sqrt(vx * vx + vy * vy + vz * vz)
+    is_hover = speed < cfg.hover_speed_threshold_mps
+    if is_hover:
+        downstream_m, lateral_m, vert_m = -dz, math.hypot(dx, dy), dz
+        radial_m = lateral_m
+        age_s = max(0.0, downstream_m) / max(cfg.downwash_sink_mps, 0.5)
+    else:
+        ux, uy, uz = vx / speed, vy / speed, vz / speed
+        downstream_m = -(dx * ux + dy * uy + dz * uz)
+        horiz = math.hypot(ux, uy)
+        lx, ly = (-uy / horiz, ux / horiz) if horiz > 1e-6 else (1.0, 0.0)
+        lateral_m = abs(dx * lx + dy * ly)
+        age_s = max(0.0, downstream_m) / speed
+        wake_z = source.position_m[2] - downstream_m * uz - cfg.downwash_sink_mps * age_s
+        vert_m = follower.position_m[2] - wake_z
+        radial_m = math.hypot(lateral_m, vert_m)
+    cone_r = 0.5 * source.wingspan_or_rotor_m + max(0.0, downstream_m) * math.tan(math.radians(cfg.cone_half_angle_deg))
+    inside = 0.0 <= downstream_m <= cfg.max_wake_distance_m and radial_m <= cone_r
+    return WakeConeGeometry(is_hover, downstream_m, lateral_m, vert_m, radial_m, cone_r, age_s, inside)
