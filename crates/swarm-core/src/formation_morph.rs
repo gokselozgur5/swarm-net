@@ -195,4 +195,46 @@ mod tests {
         assert_eq!(p_drop.slots.len(), 2);
         assert_eq!(p_drop.assignments.len(), 2);
     }
+
+    #[test]
+    fn corridor_narrowing_scales_and_morphs_to_column() {
+        let cfg = MorphConfig { base_spacing: 5.0, ..MorphConfig::default() };
+        let agents = vec![
+            MorphAgent { id: 1, position: Vec3::default() },
+            MorphAgent { id: 2, position: Vec3::new(-5.0, 5.0, 0.0) },
+            MorphAgent { id: 3, position: Vec3::new(-5.0, -5.0, 0.0) },
+        ];
+        let tight = CorridorConstraint { max_width: 6.0, min_spacing: 2.5, allow_column_morph: false };
+        let scaled = plan_formation_morph(&agents, FormationKind::Vee, Vec3::default(), Some(tight), &cfg).unwrap();
+        assert_eq!(scaled.target_kind, FormationKind::Vee);
+        assert!((scaled.effective_spacing - 3.0).abs() < 1e-9);
+
+        let narrower = CorridorConstraint { max_width: 3.0, min_spacing: 2.5, allow_column_morph: true };
+        let col = plan_formation_morph(&agents, FormationKind::Vee, Vec3::default(), Some(narrower), &cfg).unwrap();
+        assert_eq!(col.target_kind, FormationKind::Line);
+        assert!((col.effective_spacing - 2.5).abs() < 1e-9);
+
+        let blocked = CorridorConstraint { allow_column_morph: false, ..narrower };
+        assert_eq!(plan_formation_morph(&agents, FormationKind::Vee, Vec3::default(), Some(blocked), &cfg), Err(FormationMorphError::CorridorTooNarrow));
+    }
+
+    #[test]
+    fn transition_steps_converge_and_reject_invalid_inputs() {
+        let cfg = MorphConfig { base_spacing: 4.0, transition_speed_mps: 2.0, arrival_tolerance_m: 0.1 };
+        let mut agents = vec![
+            MorphAgent { id: 1, position: Vec3::new(0.0, 4.0, 0.0) },
+            MorphAgent { id: 2, position: Vec3::new(0.0, -4.0, 0.0) },
+        ];
+        let plan = plan_formation_morph(&agents, FormationKind::Line, Vec3::default(), None, &cfg).unwrap();
+        let mut done = false;
+        for _ in 0..3 {
+            let (next, c) = step_morph_transition(&agents, &plan, 1.0, &cfg).unwrap();
+            agents = next;
+            done = c;
+        }
+        assert!(done);
+        assert_eq!(step_morph_transition(&agents, &plan, 0.0, &cfg), Err(FormationMorphError::InvalidConfig));
+        let dup = vec![agents[0], agents[0]];
+        assert_eq!(plan_formation_morph(&dup, FormationKind::Line, Vec3::default(), None, &cfg), Err(FormationMorphError::InvalidState));
+    }
 }
