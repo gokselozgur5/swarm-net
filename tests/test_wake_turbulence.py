@@ -39,3 +39,35 @@ def test_wake_cone_geometry_forward_and_hover_wash() -> None:
     under = FollowerState("under", (0.4, 0.0, 22.0))
     hgeom = compute_wake_cone_geometry(hover_lead, under, cfg)
     assert hgeom.is_hover_wash is True and hgeom.downstream_m == pytest.approx(8.0) and hgeom.inside_cone is True
+
+
+def test_induced_tangential_velocity_decays_with_distance() -> None:
+    cfg = WakeTurbulenceConfig(eddy_decay_rate_per_s=0.15)
+    leader = WakeSourceState("lead", (0.0, 0.0, 40.0), (12.0, 0.0, 0.0), mass_kg=40.0, wingspan_or_rotor_m=2.4)
+    near_g = compute_wake_cone_geometry(leader, FollowerState("f", (-12.0, 0.4, 39.0)), cfg)
+    far_g = compute_wake_cone_geometry(leader, FollowerState("f", (-72.0, 0.4, 34.0)), cfg)
+    near_v = compute_induced_tangential_velocity(leader, near_g, cfg)
+    far_v = compute_induced_tangential_velocity(leader, far_g, cfg)
+    assert near_v.tangential_velocity_mps > far_v.tangential_velocity_mps > 0.0
+    assert near_v.decayed_circulation_m2_s > far_v.decayed_circulation_m2_s
+    adv = recommend_wake_separation(far_g, far_v, cfg)
+    assert adv.required_lateral_m > far_g.cone_radius_m
+
+
+def test_separation_advisory_and_guard_latch_reset() -> None:
+    cfg = WakeTurbulenceConfig(hold_confirm_steps=2, safe_tangential_mps=1.5, warn_tangential_mps=3.0, critical_tangential_mps=5.0)
+    heavy = WakeSourceState("heavy", (0.0, 0.0, 60.0), (10.0, 0.0, 0.0), mass_kg=65.0, wingspan_or_rotor_m=2.0)
+    light = WakeSourceState("light", (0.0, 25.0, 60.0), (10.0, 0.0, 0.0), mass_kg=5.0, wingspan_or_rotor_m=1.2)
+    guard = WakeTurbulenceGuard(cfg)
+    r1 = guard.evaluate(FollowerState("f1", (-6.0, 0.4, 59.3)), [light, heavy], 1.0)
+    assert r1.dominant_source_id == "heavy" and r1.hold_latched is False
+    assert r1.advisory.severity == WakeSeverity.WARNING
+    r2 = guard.evaluate(FollowerState("f1", (-6.0, 0.4, 59.3)), [light, heavy], 2.0)
+    assert r2.hold_latched is True and r2.advisory.action == WakeAdvisoryAction.HOLD_SEPARATION
+    clear_r = guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 3.0)
+    assert clear_r.hold_latched is True and clear_r.advisory.action == WakeAdvisoryAction.HOLD_SEPARATION
+    guard.reset()
+    post_reset = guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 4.0)
+    assert post_reset.hold_latched is False and post_reset.advisory.action == WakeAdvisoryAction.CLEAR
+    with pytest.raises(ValueError):
+        guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 4.0)
