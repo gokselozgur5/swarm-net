@@ -206,9 +206,11 @@ pub fn compute_descent_rate_cmd(
         return Err(GlideslopeError::NonPositiveValue);
     }
     if metrics.agl_m <= cfg.flare_altitude_m {
-        let excess = (metrics.agl_m - cfg.touchdown_altitude_m).max(0.0);
-        let vz = -(cfg.flare_sink_rate_mps + excess / cfg.flare_tau_s);
-        return Ok(vz.clamp(-cfg.max_descent_rate_mps, 0.0));
+        let span = cfg.flare_altitude_m - cfg.touchdown_altitude_m;
+        let alpha = ((metrics.agl_m - cfg.touchdown_altitude_m) / span).clamp(0.0, 1.0);
+        let gs_sink = forward_speed_mps * cfg.glideslope_angle_rad.tan();
+        let target_sink = cfg.flare_sink_rate_mps + alpha * (gs_sink - cfg.flare_sink_rate_mps).max(0.0);
+        return Ok((-target_sink).clamp(-cfg.max_descent_rate_mps, 0.0));
     }
     let nominal_vz = -forward_speed_mps * cfg.glideslope_angle_rad.tan();
     let corr = -cfg.altitude_gain * metrics.vertical_err_m;
@@ -241,7 +243,7 @@ pub fn should_trigger_go_around(
     }
     if metrics.agl_m <= cfg.decision_height_m && metrics.agl_m > cfg.touchdown_altitude_m
         && (metrics.cross_track_err_m.abs() > cfg.max_lateral_dev_m * 0.75
-            || metrics.vertical_err_m < -cfg.max_vertical_dev_m * 0.5)
+            || (metrics.agl_m > cfg.flare_altitude_m && metrics.vertical_err_m < -cfg.max_vertical_dev_m * 0.5))
     {
         return Ok(Some(GoAroundReason::UnstableAtDecisionHeight));
     }
@@ -393,8 +395,9 @@ mod tests {
         let mut ctrl = GlideslopeController::new(cfg, geom).unwrap();
         let mut pos = Vec3::new(-120.0, 2.0, 120.0 * cfg.glideslope_angle_rad.tan() + 1.5);
         let mut saw_flare = false;
-        for _ in 0..500 {
-            let cmd = ctrl.step(pos, 6.0).unwrap();
+        for _ in 0..800 {
+            let spd = if ctrl.phase() == ApproachPhase::Flare { 4.5 } else { 12.0 };
+            let cmd = ctrl.step(pos, spd).unwrap();
             saw_flare |= cmd.phase == ApproachPhase::Flare;
             if cmd.phase == ApproachPhase::Touchdown { break; }
             pos = pos.add(cmd.velocity_cmd.scale(0.05));
