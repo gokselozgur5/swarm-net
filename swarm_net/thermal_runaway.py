@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 import math
@@ -85,4 +86,43 @@ class CellImbalanceReport:
     imbalance_warn: bool
     imbalance_critical: bool
     under_voltage: bool
+
+
+def analyze_cell_imbalance(
+    cell_voltages_v: Sequence[float],
+    cfg: ThermalRunawayConfig = ThermalRunawayConfig(),
+) -> CellImbalanceReport:
+    """Analyze LiPo cell voltage spread, weakest cell, and under-voltage state."""
+    validate_thermal_runaway_config(cfg)
+    if not cell_voltages_v:
+        raise ValueError("cell_voltages_v must contain at least one cell")
+    if any(not math.isfinite(v) or v <= 0.0 for v in cell_voltages_v):
+        raise ValueError("cell voltages must be finite and positive")
+    min_idx = min(range(len(cell_voltages_v)), key=cell_voltages_v.__getitem__)
+    min_v = cell_voltages_v[min_idx]
+    max_v = max(cell_voltages_v)
+    mean_v = sum(cell_voltages_v) / len(cell_voltages_v)
+    delta_v = max_v - min_v
+    return CellImbalanceReport(
+        min_cell_v=min_v,
+        max_cell_v=max_v,
+        mean_cell_v=mean_v,
+        delta_v=delta_v,
+        weakest_cell_index=min_idx,
+        imbalance_warn=delta_v >= cfg.imbalance_warn_v,
+        imbalance_critical=delta_v >= cfg.imbalance_critical_v,
+        under_voltage=min_v <= cfg.min_cell_critical_v,
+    )
+
+
+@dataclass(frozen=True)
+class ThermalSlopeEstimate:
+    """Instantaneous and smoothed dT/dt thermal slope estimate."""
+
+    dt_s: float
+    d_temp_c: float
+    slope_c_per_s: float
+    ema_slope_c_per_s: float
+    slope_warn: bool
+    slope_critical: bool
 
