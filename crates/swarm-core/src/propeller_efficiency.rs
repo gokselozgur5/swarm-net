@@ -212,4 +212,26 @@ mod tests {
         assert!(high.endurance_min < sl.endurance_min);
         assert!(cruise.range_km > 0.0 && cruise.available_thrust_n > 0.0);
     }
+
+    #[test]
+    fn service_ceiling_drops_on_hot_day_or_heavy_payload() {
+        let std_cfg = quad_config();
+        let heavy_cfg = PropellerConfig { mass_kg: 3.4, ..std_cfg };
+        let std_ceil = solve_service_ceiling(&std_cfg, 0.0, 1.3, 0.0).unwrap();
+        let hot_ceil = solve_service_ceiling(&std_cfg, 20.0, 1.3, 0.0).unwrap();
+        let heavy_ceil = solve_service_ceiling(&heavy_cfg, 0.0, 1.3, 0.0).unwrap();
+        assert!(std_ceil.service_ceiling_m > 1_000.0);
+        assert!(hot_ceil.service_ceiling_m < std_ceil.service_ceiling_m);
+        assert!(heavy_ceil.service_ceiling_m < std_ceil.service_ceiling_m);
+        assert!(std_ceil.thrust_to_weight_at_ceiling >= 1.3 - 1e-6);
+    }
+
+    #[test]
+    fn validation_and_insufficient_thrust_guards_reject_bad_inputs() {
+        let bad_cfg = PropellerConfig { rotor_count: 0, ..quad_config() };
+        assert_eq!(bad_cfg.validate(), Err(PropellerError::InvalidRotorCount));
+        let weak_cfg = PropellerConfig { sea_level_max_thrust_n: 20.0, ..quad_config() };
+        assert_eq!(solve_service_ceiling(&weak_cfg, 0.0, 1.2, 0.0), Err(PropellerError::InsufficientThrust));
+        assert_eq!(cruise_shaft_power_w(&quad_config(), 1.225, -1.0), Err(PropellerError::InvalidSpeed));
+    }
 }
