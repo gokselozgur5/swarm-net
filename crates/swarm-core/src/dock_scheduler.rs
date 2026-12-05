@@ -171,3 +171,37 @@ impl DockScheduler {
         &self.pads
     }
 }
+
+impl DockScheduler {
+    /// Reserves the first idle pad for the highest-urgency queued UAV at `now_sec`.
+    pub fn reserve_next(&mut self, now_sec: f64) -> Result<Option<PadReservation>, DockSchedulerError> {
+        if !now_sec.is_finite() || now_sec < 0.0 {
+            return Err(DockSchedulerError::InvalidTime);
+        }
+        if self.queue.is_empty() {
+            return Ok(None);
+        }
+        let Some(pad_idx) = self.pads.iter().position(|p| p.occupant.is_none()) else {
+            return Ok(None);
+        };
+        let req = self.queue.remove(0);
+        let turnaround = estimate_turnaround_sec(req.soc_pct, &self.config)?;
+        let res = PadReservation {
+            pad_id: pad_idx,
+            drone_id: req.drone_id,
+            reserved_until_sec: now_sec + turnaround,
+            estimated_turnaround_sec: turnaround,
+        };
+        self.pads[pad_idx].occupant = Some(res);
+        Ok(Some(res))
+    }
+
+    /// Assigns all currently idle pads to queued UAVs in urgency order.
+    pub fn dispatch_available(&mut self, now_sec: f64) -> Result<Vec<PadReservation>, DockSchedulerError> {
+        let mut assigned = Vec::new();
+        while let Some(res) = self.reserve_next(now_sec)? {
+            assigned.push(res);
+        }
+        Ok(assigned)
+    }
+}
