@@ -131,4 +131,47 @@ mod tests {
         store.entries[0].payload[0] ^= 0xff;
         assert!(matches!(store.restore("cp-a"), Err(CheckpointError::CorruptChecksum { .. })));
     }
+
+    fn fixed_width_ids(count: usize) -> Vec<String> {
+        (0..count).map(|i| format!("{:012}", i)).collect()
+    }
+
+    fn fill_unique_empty_payload(store: &mut CheckpointStore, ids: &[String]) {
+        let empty: Vec<u8> = Vec::new();
+        for (index, id) in ids.iter().enumerate() {
+            store.save(id, index as u64, empty.clone()).unwrap();
+        }
+    }
+
+    mod regression {
+        use super::*;
+
+        #[test]
+        fn duplicate_in_full_store_preserves_order_and_contents() {
+            let ids = fixed_width_ids(8);
+            let mut store = CheckpointStore::new(ids.len()).unwrap();
+            fill_unique_empty_payload(&mut store, &ids);
+            let order: Vec<String> = store.entries.iter().map(|c| c.id.clone()).collect();
+            assert_eq!(
+                store.save(ids[3].clone(), 99, vec![0xee]),
+                Err(CheckpointError::DuplicateId(ids[3].clone()))
+            );
+            assert_eq!(store.len(), ids.len());
+            assert_eq!(store.entries.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), order);
+            assert_eq!(store.restore(&ids[0]).unwrap(), &[] as &[u8]);
+            assert_eq!(store.restore(ids.last().unwrap()).unwrap(), &[] as &[u8]);
+        }
+
+        #[test]
+        fn evicted_id_reused_gets_strictly_increasing_sequence() {
+            let mut store = CheckpointStore::new(2).unwrap();
+            assert_eq!(store.save("aaaaaaaaaaaa", 1, vec![1]).unwrap(), 1);
+            assert_eq!(store.save("bbbbbbbbbbbb", 2, vec![2]).unwrap(), 2);
+            assert_eq!(store.save("cccccccccccc", 3, vec![3]).unwrap(), 3);
+            assert_eq!(store.restore("aaaaaaaaaaaa"), Err(CheckpointError::NotFound("aaaaaaaaaaaa".into())));
+            let seq = store.save("aaaaaaaaaaaa", 4, vec![4]).unwrap();
+            assert_eq!(seq, 4);
+            assert!(seq > 3);
+        }
+    }
 }
