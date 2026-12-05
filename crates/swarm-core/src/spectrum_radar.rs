@@ -41,3 +41,43 @@ impl Default for RadarConfig {
         }
     }
 }
+
+/// Single timestamped RF spectrum sweep frame across uniform frequency bins.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpectrumSweep {
+    pub timestamp_s: f64,
+    pub start_freq_mhz: f64,
+    pub bin_width_mhz: f64,
+    pub powers_dbm: Vec<f64>,
+}
+
+impl SpectrumSweep {
+    /// Creates a validated spectrum sweep frame.
+    pub fn new(
+        timestamp_s: f64,
+        start_freq_mhz: f64,
+        bin_width_mhz: f64,
+        powers_dbm: Vec<f64>,
+    ) -> Result<Self, SpectrumRadarError> {
+        if powers_dbm.is_empty() {
+            return Err(SpectrumRadarError::EmptySweep);
+        }
+        if !timestamp_s.is_finite()
+            || !start_freq_mhz.is_finite()
+            || !bin_width_mhz.is_finite()
+            || start_freq_mhz <= 0.0
+            || bin_width_mhz <= 0.0
+        {
+            return Err(SpectrumRadarError::InvalidFrequencyRange);
+        }
+        if powers_dbm.iter().any(|p| !p.is_finite()) {
+            return Err(SpectrumRadarError::NonFinitePower);
+        }
+        Ok(Self { timestamp_s, start_freq_mhz, bin_width_mhz, powers_dbm })
+    }
+
+    /// Returns the center frequency in MHz for the given bin index.
+    pub fn bin_center_freq_mhz(&self, bin_idx: usize) -> f64 {
+        self.start_freq_mhz + (bin_idx as f64 + 0.5) * self.bin_width_mhz
+    }
+}
