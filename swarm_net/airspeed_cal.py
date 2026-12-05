@@ -149,3 +149,49 @@ def cas_to_dp(cas_mps: float) -> float:
     mach_sl = cas / ISA_SPEED_OF_SOUND_MPS
     exp = GAMMA_AIR / (GAMMA_AIR - 1.0)
     return ISA_SEA_LEVEL_PRESSURE_PA * ((1.0 + 0.5 * (GAMMA_AIR - 1.0) * mach_sl * mach_sl) ** exp - 1.0)
+
+
+def ias_to_cas(
+    ias_mps: float,
+    position_scale: float = 1.0,
+    position_offset_mps: float = 0.0,
+) -> float:
+    """Apply position-error calibration to convert IAS (m/s) to CAS (m/s)."""
+    ias = _require_finite(ias_mps, "ias_mps")
+    if ias < 0.0:
+        raise ValueError("ias_mps must be non-negative")
+    scale = _require_positive(position_scale, "position_scale")
+    offset = _require_finite(position_offset_mps, "position_offset_mps")
+    return 0.0 if ias == 0.0 else max(0.0, ias * scale + offset)
+
+
+def cas_to_ias(
+    cas_mps: float,
+    position_scale: float = 1.0,
+    position_offset_mps: float = 0.0,
+) -> float:
+    """Invert position-error calibration to convert CAS (m/s) to IAS (m/s)."""
+    cas = _require_finite(cas_mps, "cas_mps")
+    if cas < 0.0:
+        raise ValueError("cas_mps must be non-negative")
+    scale = _require_positive(position_scale, "position_scale")
+    offset = _require_finite(position_offset_mps, "position_offset_mps")
+    return 0.0 if cas == 0.0 else max(0.0, (cas - offset) / scale)
+
+
+def eas_to_tas(eas_mps: float, air_density_kg_m3: float) -> float:
+    """Convert equivalent airspeed (m/s) to true airspeed (m/s) via density ratio."""
+    eas = _require_finite(eas_mps, "eas_mps")
+    if eas < 0.0:
+        raise ValueError("eas_mps must be non-negative")
+    rho = _require_positive(air_density_kg_m3, "air_density_kg_m3")
+    return eas * math.sqrt(ISA_SEA_LEVEL_DENSITY_KG_M3 / rho)
+
+
+def tas_to_eas(tas_mps: float, air_density_kg_m3: float) -> float:
+    """Convert true airspeed (m/s) to equivalent airspeed (m/s) via density ratio."""
+    tas = _require_finite(tas_mps, "tas_mps")
+    if tas < 0.0:
+        raise ValueError("tas_mps must be non-negative")
+    rho = _require_positive(air_density_kg_m3, "air_density_kg_m3")
+    return tas * math.sqrt(rho / ISA_SEA_LEVEL_DENSITY_KG_M3)
