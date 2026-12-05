@@ -181,3 +181,25 @@ pub fn analyze_ridge_profile(
         slope_rad,
     })
 }
+
+/// Classifies current and predicted AGL margins against safety thresholds.
+pub fn guard_min_agl(
+    current_agl_m: f64,
+    min_predicted_agl_m: f64,
+    config: &TerrainFollowingConfig,
+) -> Result<ClearanceStatus, TerrainFollowingError> {
+    config.validate()?;
+    if !current_agl_m.is_finite() || !min_predicted_agl_m.is_finite() {
+        return Err(TerrainFollowingError::NonFiniteInput);
+    }
+    let worst = current_agl_m.min(min_predicted_agl_m);
+    if worst < config.critical_agl_m {
+        Ok(ClearanceStatus::CriticalFloor)
+    } else if worst < config.min_agl_m {
+        Ok(ClearanceStatus::RidgeWarning)
+    } else if worst < (config.target_agl_m - config.ridge_safety_margin_m).max(config.min_agl_m) {
+        Ok(ClearanceStatus::ClimbAdvisory)
+    } else {
+        Ok(ClearanceStatus::Nominal)
+    }
+}
