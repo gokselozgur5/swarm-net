@@ -81,6 +81,14 @@ class FaultMarker:
     post_remaining: int
 
 
+def _validate_strict_json_payload(payload: dict[str, Any]) -> None:
+    """Reject payloads that cannot be encoded with strict JSON (no NaN/Inf)."""
+    try:
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("payload contains values outside the strict JSON domain") from exc
+
+
 def compute_dump_checksum(payload: dict[str, Any]) -> str:
     """Compute canonical SHA-256 checksum for a flight dump body."""
     canonical = json.dumps(
@@ -226,7 +234,10 @@ class FlightRecorder:
         fault_flag: bool = False,
         fault_reason: str | None = None,
     ) -> FlightFrame | None:
-        """Record one frame unless frozen; return None when already frozen."""
+        """Record one frame unless frozen; return None when already frozen.
+
+        Payload values must be strict-JSON-serializable; use ``None`` for a missing reading.
+        """
         if not math.isfinite(timestamp_s):
             raise ValueError("timestamp_s must be finite")
         if self._last_timestamp_s is not None and timestamp_s < self._last_timestamp_s:
@@ -236,6 +247,7 @@ class FlightRecorder:
         if self._state == RecorderState.FROZEN:
             return None
         data = copy.deepcopy(payload) if payload is not None else {}
+        _validate_strict_json_payload(data)
         frame = FlightFrame(self._next_seq, timestamp_s, channel, data, fault_flag)
         self._next_seq += 1
         self._last_timestamp_s = timestamp_s
