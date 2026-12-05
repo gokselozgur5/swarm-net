@@ -103,3 +103,36 @@ def test_dispersion_ellipse_scales_to_2_sigma_and_aligns_with_wind_axis() -> Non
     assert len(boundary) == 16
     assert all(ell.contains_point(px, py) for px, py in boundary)
     assert not ell.contains_point(ell.center_x_m + ell.semi_major_m * 1.05, ell.center_y_m + ell.semi_major_m * 1.05)
+
+
+def test_safe_zone_evaluation_checks_full_2_sigma_footprint_and_hazards() -> None:
+    cfg = ParachuteConfig(wind_sigma_mps=0.5, position_sigma_m=1.0, delay_sigma_s=0.0, sink_sigma_fraction=0.0)
+    pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 50.0), Vec3(0.0, 0.0, 0.0)), cfg=cfg)
+    cx, cy = pred.landing_center.x, pred.landing_center.y
+    r_ell = pred.dispersion.semi_major_m
+
+    wide_circle = SafeCircleZone("pad_a", cx, cy, r_ell + 10.0)
+    ok = evaluate_landing_safety(pred, [wide_circle])
+    assert ok.is_safe
+    assert ok.matched_safe_zone_id == "pad_a"
+    assert ok.min_boundary_clearance_m == pytest.approx(10.0)
+
+    tight_poly = SafePolygonZone(
+        "narrow_poly",
+        ((cx - r_ell * 0.5, cy - 50.0), (cx + r_ell * 0.5, cy - 50.0), (cx + r_ell * 0.5, cy + 50.0), (cx - r_ell * 0.5, cy + 50.0)),
+    )
+    spill = evaluate_landing_safety(pred, [tight_poly])
+    assert not spill.is_safe
+    assert spill.center_inside_safe_zone
+    assert not spill.ellipse_fully_contained
+    assert spill.reason == "footprint_exceeds_safe_zone"
+
+    hazard = HazardCircleZone("powerline", cx + r_ell * 0.3, cy, 1.0)
+    haz = evaluate_landing_safety(pred, [wide_circle], [hazard])
+    assert not haz.is_safe
+    assert haz.hazard_overlap
+    assert haz.reason == "hazard_overlap"
+
+    empty = evaluate_landing_safety(pred, [])
+    assert not empty.is_safe
+    assert empty.reason == "no_safe_zones"
