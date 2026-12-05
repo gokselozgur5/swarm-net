@@ -3,6 +3,7 @@
 import unittest
 
 from swarm_net.coordinator import SwarmCoordinator
+from swarm_net.geofence import GeofenceManager, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
@@ -146,6 +147,24 @@ class TestSwarmNet(unittest.TestCase):
                 self.assertEqual(got, pos)
         holders = [d.drone_id for d in drones.values() if d.active_task_id == "t1"]
         self.assertEqual(holders, [assignee])
+
+    def test_step_samples_stay_outside_nofly_cylinder(self) -> None:
+        """Flown samples must miss a cylinder that sits on the straight segment."""
+        cyl = NoFlyCylinder(
+            center_x=25.0, center_y=0.0, radius=8.0, min_z=0.0, max_z=40.0
+        )
+        fence = GeofenceManager(zones=[cyl], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        tasks = {"t1": Task("t1", Vec3(100.0, 0.0, 10.0))}
+        sim = SwarmSimulation(drones, tasks, speed_mps=10.0)
+        sim.geofence = fence
+        flown = []
+        for _ in range(3):
+            sim.step(dt=1.0)
+            flown.append(drones["d1"].position)
+        self.assertGreater(flown[-1].x, 25.0)
+        for pos in flown:
+            self.assertTrue(fence.is_safe(pos))
 
 
 if __name__ == "__main__":
