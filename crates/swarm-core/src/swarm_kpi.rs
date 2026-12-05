@@ -350,4 +350,40 @@ mod tests {
         bad.energy_efficiency = f64::NAN;
         assert_eq!(bad.validate(), Err(KpiError::InvalidSample));
     }
+
+    #[test]
+    fn test_component_scoring_and_tier_classification() {
+        assert!((score_packet_loss(0.0) - 100.0).abs() < 1e-9);
+        assert!((score_packet_loss(0.25) - 75.0).abs() < 1e-9);
+        assert!((score_energy_efficiency(0.82) - 82.0).abs() < 1e-9);
+        assert!((score_formation_error(2.5, 10.0) - 75.0).abs() < 1e-9);
+        assert!((score_formation_error(15.0, 10.0) - 0.0).abs() < 1e-9);
+        assert!((score_completion_rate(0.95) - 95.0).abs() < 1e-9);
+
+        assert_eq!(classify_sla_tier(95.0), SlaTier::Optimal);
+        assert_eq!(classify_sla_tier(90.0), SlaTier::Optimal);
+        assert_eq!(classify_sla_tier(80.0), SlaTier::Compliant);
+        assert_eq!(classify_sla_tier(60.0), SlaTier::Degraded);
+        assert_eq!(classify_sla_tier(49.9), SlaTier::Breached);
+    }
+
+    #[test]
+    fn test_evaluate_sample_and_breach_detection() {
+        let cfg = KpiConfig::default();
+        let ok_report = evaluate_kpi_sample(&nominal_sample(), &cfg).unwrap();
+        assert_eq!(ok_report.tier, SlaTier::Optimal);
+        assert!(ok_report.breaches.is_empty());
+        assert!(ok_report.sla_score > 90.0);
+
+        let degraded = KpiSample {
+            timestamp_ms: 2_000,
+            packet_loss: 0.20,
+            energy_efficiency: 0.50,
+            formation_error_m: 6.0,
+            completion_rate: 0.40,
+        };
+        let bad_report = evaluate_kpi_sample(&degraded, &cfg).unwrap();
+        assert_eq!(bad_report.tier, SlaTier::Breached);
+        assert_eq!(bad_report.breaches.len(), 5);
+    }
 }
