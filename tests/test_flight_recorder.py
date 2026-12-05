@@ -1,5 +1,7 @@
 """Unit tests for fixed-capacity blackbox flight recorder."""
 
+import math
+
 import pytest
 
 from swarm_net.flight_recorder import (
@@ -113,3 +115,48 @@ def test_fault_trigger_before_any_frame_captures_post_window() -> None:
     rec.record(2.0, "imu", {"ok": False})
     assert rec.state == RecorderState.FROZEN
     assert [f.seq for f in rec.export_window()] == [0, 1]
+
+
+def test_rejects_nested_non_finite_payload_without_mutating_recorder() -> None:
+    rec = FlightRecorder(FlightRecorderConfig(capacity=5, pre_fault_frames=2, post_fault_frames=0))
+    rec.record(1.0, "imu", {"alt": 10.0})
+    prior_count = rec.count
+    prior_state = rec.state
+    prior_dump = rec.dump()
+    assert prior_dump.verify_checksum()
+
+    with pytest.raises(ValueError, match="strict JSON"):
+        rec.record(
+            2.0,
+            "esc",
+            {"reading": {"mag": float("nan")}},
+            fault_flag=True,
+            fault_reason="sensor_fault",
+        )
+
+    assert rec.count == prior_count and rec.state == prior_state and rec.fault_marker is None
+    assert rec.dump() == prior_dump
+    rec.dump_json()
+
+
+def test_none_missing_reading_archives_with_verified_checksum() -> None:
+    rec = FlightRecorder(
+        FlightRecorderConfig(capacity=4, pre_fault_frames=2, post_fault_frames=0, vehicle_id="uav-1"),
+    )
+    rec.record(1.0, "imu", {"alt": 10.0})
+    rec.record(2.0, "baro", {"pressure_pa": None}, fault_flag=True, fault_reason="baro_dropout")
+    raw = rec.dump_json()
+    restored = FlightDump.from_json(raw, verify=True)
+    assert restored.frames[-1].payload["pressure_pa"] is None
+
+
+def test_valid_fault_after_strict_json_rejection_freezes_and_exports() -> None:
+    rec = FlightRecorder(FlightRecorderConfig(capacity=5, pre_fault_frames=2, post_fault_frames=1))
+    rec.record(1.0, "imu", {"v": 1})
+    with pytest.raises(ValueError, match="strict JSON"):
+        rec.record(2.0, "esc", {"x": math.inf}, fault_flag=True, fault_reason="ignored")
+    fault_frame = rec.record(3.0, "esc", {"code": "trip"}, fault_flag=True, fault_reason="esc_trip")
+    assert fault_frame is not None and fault_frame.seq == 1
+    rec.record(4.0, "imu", {"v": 4})
+    assert rec.state == RecorderState.FROZEN
+    FlightDump.from_json(rec.dump_json(), verify=True)
