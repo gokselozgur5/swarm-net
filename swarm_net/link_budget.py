@@ -172,3 +172,39 @@ def check_fresnel_clearance(
         clearance_ratio=ratio_actual,
         clearance_ok=clr >= min_req_m,
     )
+
+
+def evaluate_link_budget(
+    params: LinkParams,
+    obstacle_clearance_m: Optional[float] = None,
+    d1_m: Optional[float] = None,
+    min_fresnel_ratio: float = DEFAULT_FRESNEL_CLEARANCE_RATIO,
+    min_fade_margin_db: float = 0.0,
+) -> LinkBudgetReport:
+    """Evaluate complete RF link budget, SNR, fade margin, and Fresnel clearance."""
+    validate_link_params(params)
+    min_margin = _require_finite(min_fade_margin_db, "min_fade_margin_db")
+    fresnel: Optional[FresnelResult] = None
+    if obstacle_clearance_m is not None:
+        split_d1 = params.distance_m * 0.5 if d1_m is None else _require_positive(d1_m, "d1_m")
+        if split_d1 >= params.distance_m:
+            raise ValueError("d1_m must be strictly less than params.distance_m")
+        fresnel = check_fresnel_clearance(
+            obstacle_clearance_m, split_d1, params.distance_m - split_d1, params.freq_hz, min_ratio=min_fresnel_ratio
+        )
+    radiated = eirp_dbm(params)
+    path_loss = fspl_db(params.distance_m, params.freq_hz)
+    rx_power = received_power_dbm(params)
+    thermal_dbm = thermal_noise_floor_dbm(params.bandwidth_hz, 0.0, params.temperature_k)
+    noise_floor = thermal_dbm + params.noise_figure_db
+    snr = rx_power - noise_floor
+    snr_margin = snr - params.required_snr_db
+    sens_margin = None if params.rx_sensitivity_dbm is None else rx_power - params.rx_sensitivity_dbm
+    fade_margin = snr_margin if sens_margin is None else min(snr_margin, sens_margin)
+    viable = (fade_margin >= min_margin) and (fresnel is None or fresnel.clearance_ok)
+    return LinkBudgetReport(
+        eirp_dbm=radiated, fspl_db=path_loss, rx_power_dbm=rx_power,
+        thermal_noise_dbm=thermal_dbm, noise_floor_dbm=noise_floor, snr_db=snr,
+        snr_margin_db=snr_margin, sensitivity_margin_db=sens_margin,
+        fade_margin_db=fade_margin, viable=viable, fresnel=fresnel,
+    )
