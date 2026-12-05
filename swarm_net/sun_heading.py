@@ -196,3 +196,47 @@ def fuse_sun_headings(
         resultant_length=r_len,
         used_count=used,
     )
+
+
+class SunHeadingTracker:
+    """Stateful circular filter tracking True North heading across sun sightings."""
+
+    def __init__(self, alpha: float = 0.35, cfg: SunCompassConfig = SunCompassConfig()) -> None:
+        if not (math.isfinite(alpha) and 0.0 < alpha <= 1.0):
+            raise ValueError("alpha must be in (0, 1]")
+        validate_sun_compass_config(cfg)
+        self._alpha = alpha
+        self._cfg = cfg
+        self._heading_deg: float | None = None
+
+    @property
+    def heading_deg(self) -> float | None:
+        """Return current smoothed True North heading in degrees, if initialized."""
+        return self._heading_deg
+
+    def reset(self) -> None:
+        """Clear tracked heading state."""
+        self._heading_deg = None
+
+    def update(
+        self, lat_deg: float, lon_deg: float, utc_dt: datetime, obs: SunObservation,
+    ) -> SunHeadingEstimate:
+        """Incorporate a new sun observation and return the smoothed estimate."""
+        est = estimate_sun_heading(lat_deg, lon_deg, utc_dt, obs, self._cfg)
+        if not est.valid:
+            return est
+        if self._heading_deg is None:
+            self._heading_deg = est.heading_deg
+        else:
+            err = wrap_deg_180(est.heading_deg - self._heading_deg)
+            gain = self._alpha * est.confidence
+            self._heading_deg = wrap_deg_360(self._heading_deg + gain * err)
+        return SunHeadingEstimate(
+            heading_deg=self._heading_deg,
+            confidence=est.confidence,
+            valid=True,
+            reason=est.reason,
+            solar_azimuth_deg=est.solar_azimuth_deg,
+            solar_elevation_deg=est.solar_elevation_deg,
+            elevation_error_deg=est.elevation_error_deg,
+        )
