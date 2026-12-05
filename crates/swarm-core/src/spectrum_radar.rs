@@ -164,4 +164,37 @@ impl SpectrumWaterfall {
     pub fn is_empty(&self) -> bool {
         self.sweeps.is_empty()
     }
+
+    /// Computes the per-bin temporal mean sweep across all stored frames.
+    pub fn mean_sweep(&self) -> Result<SpectrumSweep, SpectrumRadarError> {
+        let last = self.sweeps.back().ok_or(SpectrumRadarError::EmptySweep)?;
+        let n_bins = last.powers_dbm.len();
+        let count = self.sweeps.len() as f64;
+        let mut mean_powers = vec![0.0; n_bins];
+        for frame in &self.sweeps {
+            for (acc, &pwr) in mean_powers.iter_mut().zip(&frame.powers_dbm) {
+                *acc += pwr;
+            }
+        }
+        for acc in &mut mean_powers {
+            *acc /= count;
+        }
+        SpectrumSweep::new(last.timestamp_s, last.start_freq_mhz, last.bin_width_mhz, mean_powers)
+    }
+
+    /// Estimates the aggregate waterfall noise floor in dBm.
+    pub fn noise_floor_dbm(&self, percentile: f64) -> Result<f64, SpectrumRadarError> {
+        let mean = self.mean_sweep()?;
+        estimate_noise_floor_dbm(&mean.powers_dbm, percentile)
+    }
+}
+
+/// Detected contiguous interference region in a spectrum sweep.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct InterferenceEvent {
+    pub class: InterferenceClass,
+    pub center_freq_mhz: f64,
+    pub bandwidth_mhz: f64,
+    pub peak_power_dbm: f64,
+    pub excess_db: f64,
 }
