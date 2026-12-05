@@ -38,3 +38,41 @@ class CongestionConfig:
     max_queue_packets: int = 64
     max_queue_bytes: int = 65_536
     allow_preemption: bool = True
+
+
+@dataclass(frozen=True)
+class ClassStats:
+    """Deterministic per-class forwarding and drop counters."""
+
+    enqueued: int = 0
+    forwarded: int = 0
+    dropped_queue: int = 0
+    dropped_preempted: int = 0
+    dropped_budget: int = 0
+    bytes_forwarded: int = 0
+    bytes_dropped: int = 0
+    queued_packets: int = 0
+    queued_bytes: int = 0
+
+
+@dataclass(frozen=True)
+class CongestionStats:
+    """Aggregate token-bucket and priority-queue QoS snapshot."""
+
+    available_tokens_bytes: float
+    queued_packets: int
+    queued_bytes: int
+    total_forwarded: int
+    total_dropped: int
+    bytes_forwarded: int
+    bytes_dropped: int
+    per_class: Dict[TrafficClass, ClassStats]
+
+
+@dataclass(frozen=True)
+class DispatchReport:
+    """Deterministic output of a single step/drain cycle."""
+
+    forwarded: Tuple[MeshPacket, ...]
+    dropped_packet_ids: Tuple[str, ...]
+    stats: CongestionStats
