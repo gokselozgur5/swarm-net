@@ -118,3 +118,46 @@ def compute_glideslope_error(
         glide_angle_error_deg=angle_err,
         range_3d_m=pos.distance_to(corridor.touchdown),
     )
+
+
+@dataclass(frozen=True)
+class FlareProfile:
+    """Exponential final flare vertical sink-rate and altitude profile."""
+
+    target_altitude_m: float
+    target_sink_mps: float
+    flare_progress: float
+
+
+def compute_flare_profile(
+    height_above_td_m: float, cfg: GlideslopeConfig = GlideslopeConfig()
+) -> FlareProfile:
+    """Compute exponential final flare target sink rate from height above touchdown."""
+    validate_glideslope_config(cfg)
+    h = max(0.0, min(cfg.flare_altitude_m, height_above_td_m))
+    nominal_sink = cfg.approach_speed_mps * math.tan(math.radians(cfg.glideslope_deg))
+    entry_sink = max(cfg.touchdown_sink_mps, min(cfg.max_descent_rate_mps, nominal_sink))
+    h_scale = cfg.flare_tau_s * max(cfg.touchdown_sink_mps, 0.5)
+    denom = 1.0 - math.exp(-cfg.flare_altitude_m / h_scale)
+    blend = (1.0 - math.exp(-h / h_scale)) / denom if denom > 1e-9 else h / cfg.flare_altitude_m
+    target_sink = cfg.touchdown_sink_mps + (entry_sink - cfg.touchdown_sink_mps) * blend
+    return FlareProfile(
+        target_altitude_m=cfg.flare_altitude_m * blend,
+        target_sink_mps=target_sink,
+        flare_progress=1.0 - (h / cfg.flare_altitude_m),
+    )
+
+
+def compute_descent_rate_cmd(
+    error: GlideslopeError,
+    cfg: GlideslopeConfig = GlideslopeConfig(),
+    flare: FlareProfile | None = None,
+) -> float:
+    """Compute clamped vertical velocity command (negative is descent) in m/s."""
+    validate_glideslope_config(cfg)
+    if flare is not None:
+        raw_vz = -flare.target_sink_mps
+    else:
+        nominal_sink = cfg.approach_speed_mps * math.tan(math.radians(cfg.glideslope_deg))
+        raw_vz = -nominal_sink - cfg.kp_vertical * error.vertical_error_m
+    return max(-cfg.max_descent_rate_mps, min(cfg.max_climb_rate_mps, raw_vz))
