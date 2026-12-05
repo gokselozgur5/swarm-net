@@ -153,3 +153,53 @@ pub fn accel_enu_to_tilt_rad(
     let pitch = (-a_fwd.atan2(g)).clamp(-max_tilt_rad, max_tilt_rad);
     (roll, pitch)
 }
+
+/// Disturbance-observer wind gust rejector and attitude tilt compensator.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WindGustRejector {
+    config: WindRejectorConfig,
+    estimated_wind_enu: Vec3,
+    wind_baseline_enu: Vec3,
+    disturbance_accel_enu: Vec3,
+    roll_comp_rad: f64,
+    pitch_comp_rad: f64,
+    initialized: bool,
+}
+
+impl WindGustRejector {
+    /// Creates a new wind gust rejector after validating configuration.
+    pub fn new(config: WindRejectorConfig) -> Result<Self, WindGustError> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            estimated_wind_enu: Vec3::default(),
+            wind_baseline_enu: Vec3::default(),
+            disturbance_accel_enu: Vec3::default(),
+            roll_comp_rad: 0.0,
+            pitch_comp_rad: 0.0,
+            initialized: false,
+        })
+    }
+
+    /// Resets observer filters and attitude tilt compensation state to zero.
+    pub fn reset(&mut self) {
+        self.estimated_wind_enu = Vec3::default();
+        self.wind_baseline_enu = Vec3::default();
+        self.disturbance_accel_enu = Vec3::default();
+        self.roll_comp_rad = 0.0;
+        self.pitch_comp_rad = 0.0;
+        self.initialized = false;
+    }
+
+    /// Returns the active rejector configuration.
+    pub fn config(&self) -> &WindRejectorConfig { &self.config }
+
+    /// Returns the current estimated ENU wind velocity (m/s).
+    pub fn estimated_wind_enu(&self) -> Vec3 { self.estimated_wind_enu }
+
+    /// Returns the current filtered ENU disturbance acceleration (m/s^2).
+    pub fn disturbance_accel_enu(&self) -> Vec3 { self.disturbance_accel_enu }
+
+    /// Returns the current slew-limited `(roll_comp_rad, pitch_comp_rad)` offsets.
+    pub fn tilt_offsets_rad(&self) -> (f64, f64) { (self.roll_comp_rad, self.pitch_comp_rad) }
+}
