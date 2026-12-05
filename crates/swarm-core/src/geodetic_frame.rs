@@ -335,3 +335,45 @@ pub fn enu_to_lla_with_config(
 ) -> Result<LlaPoint, GeodeticError> {
     LocalTangentFrame::new(origin)?.enu_to_lla_with_config(enu, cfg)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validation_rejects_bad_inputs() {
+        assert_eq!(LlaPoint::new(f64::NAN, 0.0, 0.0), Err(GeodeticError::NonFiniteInput));
+        assert_eq!(LlaPoint::new(91.0, 0.0, 0.0), Err(GeodeticError::InvalidLatitude));
+        assert_eq!(LlaPoint::new(0.0, -181.0, 0.0), Err(GeodeticError::InvalidLongitude));
+        assert_eq!(LlaPoint::new(0.0, 0.0, -200_000.0), Err(GeodeticError::InvalidAltitude));
+        assert_eq!(EcefPoint::new(0.0, f64::INFINITY, 0.0), Err(GeodeticError::NonFiniteInput));
+        assert_eq!(ecef_to_lla(EcefPoint { x_m: 0.0, y_m: 0.0, z_m: 0.0 }), Err(GeodeticError::ZeroEcefOrigin));
+    }
+
+    #[test]
+    fn lla_ecef_equator_and_poles() {
+        let eq0 = lla_to_ecef(LlaPoint::new(0.0, 0.0, 0.0).unwrap()).unwrap();
+        assert!((eq0.x_m - WGS84_A).abs() < 1e-9 && eq0.y_m.abs() < 1e-9 && eq0.z_m.abs() < 1e-9);
+        let eq90 = lla_to_ecef(LlaPoint::new(0.0, 90.0, 0.0).unwrap()).unwrap();
+        assert!(eq90.x_m.abs() < 1e-8 && (eq90.y_m - WGS84_A).abs() < 1e-9);
+        let np = ecef_to_lla(EcefPoint { x_m: 0.0, y_m: 0.0, z_m: WGS84_B + 500.0 }).unwrap();
+        assert!((np.lat_deg - 90.0).abs() < 1e-12 && (np.alt_m - 500.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lla_ecef_round_trip_diverse_points() {
+        let samples = [
+            (39.92077, 32.85411, 850.0),
+            (-33.8688, 151.2093, 42.5),
+            (78.2232, -15.6267, -120.0),
+            (12.345, -179.999, 410_000.0),
+        ];
+        for (lat, lon, alt) in samples {
+            let lla = LlaPoint::new(lat, lon, alt).unwrap();
+            let back = ecef_to_lla(lla_to_ecef(lla).unwrap()).unwrap();
+            assert!((back.lat_deg - lat).abs() < 1e-10);
+            assert!((back.lon_deg - lon).abs() < 1e-10);
+            assert!((back.alt_m - alt).abs() < 1e-5);
+        }
+    }
+}
