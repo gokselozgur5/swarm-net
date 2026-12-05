@@ -133,3 +133,41 @@ class Geofence3DPoly:
         """Return SDF to allowed boundary (negative inside allowed, positive outside)."""
         sdf = prism_signed_distance(point, self.vertices, self.min_alt, self.max_alt)
         return sdf if self.mode is FenceMode.KEEP_IN else -sdf
+
+    def push_out_vector(self, point: Vec3) -> Vec3:
+        """Return minimal 3D displacement vector moving point onto/into allowed region."""
+        if self.contains(point):
+            return Vec3(0.0, 0.0, 0.0)
+        cx, cy, dist_2d = closest_point_on_polygon_2d(point.x, point.y, self.vertices)
+        if self.mode is FenceMode.KEEP_IN:
+            in_poly = point_in_polygon_2d(point.x, point.y, self.vertices)
+            dx, dy = (0.0, 0.0) if in_poly else (cx - point.x, cy - point.y)
+            dz = (
+                self.min_alt - point.z
+                if point.z < self.min_alt
+                else (self.max_alt - point.z if point.z > self.max_alt else 0.0)
+            )
+            return Vec3(dx, dy, dz)
+        dz_low, dz_high = self.min_alt - point.z, self.max_alt - point.z
+        dz = dz_low if abs(dz_low) <= abs(dz_high) else dz_high
+        return Vec3(cx - point.x, cy - point.y, 0.0) if dist_2d <= abs(dz) else Vec3(0.0, 0.0, dz)
+
+    def clamp(self, point: Vec3) -> Vec3:
+        """Project an out-of-bounds point to the nearest allowed boundary point."""
+        v = self.push_out_vector(point)
+        return Vec3(point.x + v.x, point.y + v.y, point.z + v.z)
+
+    def evaluate(self, point: Vec3) -> GeofenceEvaluation:
+        """Evaluate containment, signed distance, and push-out recovery for point."""
+        push = self.push_out_vector(point)
+        clamped = Vec3(point.x + push.x, point.y + push.y, point.z + push.z)
+        return GeofenceEvaluation(
+            inside=self.contains(point),
+            signed_distance=self.signed_distance(point),
+            push_out=push,
+            clamped_point=clamped,
+        )
+
+    def evaluate_swarm(self, positions: dict[str, Vec3]) -> dict[str, GeofenceEvaluation]:
+        """Evaluate all drone positions in a swarm against this geofence."""
+        return {drone_id: self.evaluate(pos) for drone_id, pos in positions.items()}
