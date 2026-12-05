@@ -1,5 +1,6 @@
 //! RF communications blackout dead-reckoning and rally point fallback.
 
+use crate::jamming::JamZone;
 use crate::vec3::Vec3;
 
 /// Errors returned by blackout tracking and rally fallback selection.
@@ -115,4 +116,46 @@ pub fn classify_blackout_phase(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<B
     } else {
         Ok(BlackoutPhase::Nominal)
     }
+}
+
+fn rally_clearance_margin(rally: &RallyPoint, drift_radius_m: f64, jam_zones: &[JamZone], min_clearance: f64) -> Option<f64> {
+    if !is_finite_vec3(rally.position) || !rally.safe_radius_m.is_finite() || rally.safe_radius_m < min_clearance {
+        return None;
+    }
+    let mut min_margin = rally.safe_radius_m;
+    for zone in jam_zones.iter().filter(|z| z.loss_prob > 0.0 && is_finite_vec3(z.center) && z.radius.is_finite()) {
+        let edge_dist = rally.position.sub(zone.center).norm() - zone.radius.max(0.0);
+        min_margin = min_margin.min(edge_dist - drift_radius_m);
+    }
+    (min_margin >= min_clearance).then_some(min_margin)
+}
+
+/// Selects the nearest safe rally point outside active jamming and drift margins.
+pub fn select_nearest_safe_rally(
+    estimated_pos: Vec3,
+    drift_radius_m: f64,
+    rallies: &[RallyPoint],
+    jam_zones: &[JamZone],
+    cfg: &BlackoutConfig,
+) -> Result<RallySelection, BlackoutError> {
+    cfg.validate()?;
+    if !is_finite_vec3(estimated_pos) || !drift_radius_m.is_finite() || drift_radius_m < 0.0 {
+        return Err(BlackoutError::InvalidInput);
+    }
+    let mut best: Option<RallySelection> = None;
+    for rally in rallies {
+        let Some(margin) = rally_clearance_margin(rally, drift_radius_m, jam_zones, cfg.min_rally_clearance_m) else {
+            continue;
+        };
+        let dist = estimated_pos.sub(rally.position).norm();
+        let cand = RallySelection { rally_id: rally.id, position: rally.position, distance_m: dist, clearance_margin_m: margin };
+        let better = best.map_or(true, |b| {
+            dist < b.distance_m - 1e-9
+                || ((dist - b.distance_m).abs() <= 1e-9 && (margin > b.clearance_margin_m + 1e-9 || ((margin - b.clearance_margin_m).abs() <= 1e-9 && rally.id < b.rally_id)))
+        });
+        if better {
+            best = Some(cand);
+        }
+    }
+    best.ok_or(BlackoutError::NoSafeRallyPoint)
 }
