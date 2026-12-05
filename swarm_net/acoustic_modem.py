@@ -66,3 +66,28 @@ class EncodedPacket:
     bits: tuple[int, ...]
     frequencies_hz: tuple[float, ...]
     duration_s: float
+
+
+def validate_modem_config(cfg: ModemConfig) -> None:
+    """Validate FSK frequencies, framing headers, and baseline timing guards."""
+    floats = (
+        cfg.mark_freq_hz, cfg.space_freq_hz, cfg.symbol_duration_s,
+        cfg.speed_of_sound_mps, cfg.max_doppler_hz, cfg.min_symbol_duration_s,
+        cfg.max_relative_speed_mps,
+    )
+    if not all(math.isfinite(v) for v in floats):
+        raise AcousticModemError("modem config floating-point values must be finite")
+    if cfg.mark_freq_hz <= 0.0 or cfg.space_freq_hz <= 0.0 or cfg.speed_of_sound_mps <= 0.0:
+        raise AcousticModemError("frequencies and speed_of_sound_mps must be positive")
+    if cfg.mark_freq_hz == cfg.space_freq_hz:
+        raise AcousticModemError("mark_freq_hz and space_freq_hz must differ")
+    if cfg.symbol_duration_s <= 0.0 or cfg.min_symbol_duration_s <= 0.0:
+        raise SymbolDurationGuardError("symbol durations must be positive")
+    if cfg.max_doppler_hz < 0.0 or cfg.max_relative_speed_mps < 0.0:
+        raise DopplerGuardError("Doppler and relative speed limits must be non-negative")
+    if not cfg.preamble_bytes or not (0 <= cfg.sync_word <= 0xFFFF):
+        raise AcousticModemError("preamble_bytes must be non-empty and sync_word must fit uint16")
+    if cfg.symbol_duration_s < cfg.min_symbol_duration_s:
+        raise SymbolDurationGuardError("symbol_duration_s is below min_symbol_duration_s")
+    if abs(cfg.mark_freq_hz - cfg.space_freq_hz) * cfg.symbol_duration_s < 1.0 - 1e-9:
+        raise SymbolDurationGuardError("tone spacing * symbol_duration_s must be >= 1.0")
