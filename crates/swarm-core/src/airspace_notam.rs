@@ -152,3 +152,46 @@ fn segment_intersects_cylinder(
     let (enter, exit) = (t0.max((-qb - sq) * inv2a), t1.min((-qb + sq) * inv2a));
     (enter <= exit).then_some(enter)
 }
+
+impl TfrVolume {
+    /// Return earliest segment parameter `t in [0, 1]` intersecting the inflated volume.
+    pub fn intersects_segment(&self, a: Vec3, b: Vec3, margin_m: f64) -> Option<f64> {
+        let m = margin_m.max(0.0);
+        match *self {
+            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
+                segment_intersects_cylinder(a, b, center, radius_m, min_alt_m, max_alt_m, m)
+            }
+            Self::Box3d { min, max } => {
+                let (mut t0, mut t1, d) = (0.0_f64, 1.0_f64, b.sub(a));
+                let ok = clip_slab(a.x, d.x, min.x - m, max.x + m, &mut t0, &mut t1)
+                    && clip_slab(a.y, d.y, min.y - m, max.y + m, &mut t0, &mut t1)
+                    && clip_slab(a.z, d.z, min.z - m, max.z + m, &mut t0, &mut t1);
+                ok.then_some(t0)
+            }
+        }
+    }
+}
+
+/// Time-aware registry managing active NOTAM and TFR volumes.
+#[derive(Debug, Default, Clone)]
+pub struct NotamRegistry {
+    notices: Vec<NotamNotice>,
+}
+
+impl NotamRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add_notice(&mut self, notice: NotamNotice) -> Result<(), NotamError> {
+        if notice.id.trim().is_empty() {
+            return Err(NotamError::EmptyId);
+        }
+        notice.volume.validate()?;
+        if self.notices.iter().any(|n| n.id == notice.id) {
+            return Err(NotamError::DuplicateNotice(notice.id));
+        }
+        self.notices.push(notice);
+        Ok(())
+    }
+}
