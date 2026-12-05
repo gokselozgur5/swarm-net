@@ -189,3 +189,28 @@ pub fn flare_vertical_profile(
     };
     Ok((raw_alt.max(cfg.touchdown_altitude_m), vz))
 }
+
+/// Computes bounded vertical velocity command (m/s) for glideslope or flare.
+pub fn compute_descent_rate_cmd(
+    metrics: &GlideslopeErrorMetrics,
+    forward_speed_mps: f64,
+    cfg: &GlideslopeConfig,
+) -> Result<f64, GlideslopeError> {
+    cfg.validate()?;
+    if ![forward_speed_mps, metrics.agl_m, metrics.vertical_err_m]
+        .iter().all(|v| v.is_finite())
+    {
+        return Err(GlideslopeError::NonFiniteInput);
+    }
+    if forward_speed_mps < 0.0 {
+        return Err(GlideslopeError::NonPositiveValue);
+    }
+    if metrics.agl_m <= cfg.flare_altitude_m {
+        let excess = (metrics.agl_m - cfg.touchdown_altitude_m).max(0.0);
+        let vz = -(cfg.flare_sink_rate_mps + excess / cfg.flare_tau_s);
+        return Ok(vz.clamp(-cfg.max_descent_rate_mps, 0.0));
+    }
+    let nominal_vz = -forward_speed_mps * cfg.glideslope_angle_rad.tan();
+    let corr = -cfg.altitude_gain * metrics.vertical_err_m;
+    Ok((nominal_vz + corr).clamp(-cfg.max_descent_rate_mps, cfg.max_climb_rate_mps))
+}
