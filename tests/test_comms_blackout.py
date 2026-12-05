@@ -44,3 +44,34 @@ def test_elapsed_blackout_and_drift_radius_growth() -> None:
     assert math.isclose(calm, 10.0)
     assert math.isclose(windy, 30.0)
     assert math.isclose(capped, 50.0)
+
+
+def test_dead_reckoning_and_rally_hazard_safety() -> None:
+    pos = propagate_dead_reckoning(Vec3(10.0, 20.0, 50.0), Vec3(3.0, -2.0, 0.5), 4.0)
+    assert pos == Vec3(22.0, 12.0, 52.0)
+    hazard = HazardZone("jam-1", Vec3(100.0, 0.0, 50.0), radius_m=20.0)
+    blocked = RallyPoint("r-blocked", Vec3(130.0, 0.0, 50.0))
+    inactive = RallyPoint("r-off", Vec3(30.0, 0.0, 50.0), active=False)
+    safe = RallyPoint("r-safe", Vec3(160.0, 0.0, 50.0))
+    assert not is_rally_point_safe(blocked, drift_radius_m=10.0, hazards=[hazard], min_clearance_m=5.0)
+    assert not is_rally_point_safe(inactive, drift_radius_m=10.0, hazards=[], min_clearance_m=5.0)
+    assert is_rally_point_safe(safe, drift_radius_m=10.0, hazards=[hazard], min_clearance_m=5.0)
+
+
+def test_select_nearest_safe_rally_prefers_closest_then_priority() -> None:
+    hazards = [HazardZone("jam", Vec3(0.0, 0.0, 50.0), radius_m=25.0)]
+    r_near_unsafe = RallyPoint("r1", Vec3(30.0, 0.0, 50.0), priority=5)
+    r_tie_low = RallyPoint("r2", Vec3(100.0, 0.0, 50.0), priority=1)
+    r_tie_high = RallyPoint("r3", Vec3(100.0, 0.0, 50.0), priority=4)
+    r_far = RallyPoint("r4", Vec3(200.0, 0.0, 50.0), priority=10)
+    match = select_nearest_safe_rally(
+        Vec3(40.0, 0.0, 50.0),
+        drift_radius_m=10.0,
+        rally_points=[r_near_unsafe, r_tie_low, r_tie_high, r_far],
+        hazards=hazards,
+        cfg=BlackoutConfig(min_rally_clearance_m=5.0),
+    )
+    assert match is not None
+    assert match[0].rally_id == "r3"
+    assert math.isclose(match[1], 60.0)
+    assert select_nearest_safe_rally(Vec3(0.0, 0.0, 50.0), 10.0, [r_near_unsafe], hazards) is None
