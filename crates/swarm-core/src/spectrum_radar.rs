@@ -2,6 +2,8 @@
 
 use std::collections::VecDeque;
 
+use crate::spectrum::SpectrumChannel;
+
 /// Errors returned by passive spectrum radar operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpectrumRadarError {
@@ -243,4 +245,52 @@ pub fn classify_interference(
         events.push(build_interference_event(sweep, floor_dbm, start, end, peak, config));
     }
     Ok(events)
+}
+
+/// Cleanliness score and power statistics for a candidate RF channel.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChannelScore {
+    pub channel_id: u16,
+    pub center_freq_mhz: f64,
+    pub noise_floor_dbm: f64,
+    pub peak_power_dbm: f64,
+    pub mean_power_dbm: f64,
+    pub score: f64,
+    pub is_clean: bool,
+}
+
+/// Scores a single candidate RF channel against a sweep and noise floor.
+pub fn score_channel(
+    sweep: &SpectrumSweep,
+    channel: &SpectrumChannel,
+    floor_dbm: f64,
+    config: &RadarConfig,
+) -> Result<ChannelScore, SpectrumRadarError> {
+    let half_bw = channel.bandwidth_mhz * 0.5;
+    let mut sum = 0.0;
+    let mut peak = f64::NEG_INFINITY;
+    let mut count = 0usize;
+    for (idx, &pwr) in sweep.powers_dbm.iter().enumerate() {
+        if (sweep.bin_center_freq_mhz(idx) - channel.center_freq_mhz).abs() <= half_bw {
+            sum += pwr;
+            peak = peak.max(pwr);
+            count += 1;
+        }
+    }
+    if count == 0 {
+        return Err(SpectrumRadarError::InvalidFrequencyRange);
+    }
+    let mean_power_dbm = sum / count as f64;
+    let peak_excess = (peak - floor_dbm).max(0.0);
+    let mean_excess = (mean_power_dbm - floor_dbm).max(0.0);
+    let score = (-0.1 * (0.6 * peak_excess + 0.4 * mean_excess)).exp();
+    Ok(ChannelScore {
+        channel_id: channel.id,
+        center_freq_mhz: channel.center_freq_mhz,
+        noise_floor_dbm: floor_dbm,
+        peak_power_dbm: peak,
+        mean_power_dbm,
+        score,
+        is_clean: peak_excess < config.interference_margin_db,
+    })
 }
