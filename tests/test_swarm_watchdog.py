@@ -79,3 +79,40 @@ def test_per_subsystem_timeout_and_escalation_ladder() -> None:
     assert max_events[0].escalation_level == 3
     assert max_events[0].action == RecoveryAction.RTL
     assert wd.evaluate(5.5) == []
+
+
+def test_deadman_trip_recovery_hysteresis_and_reset() -> None:
+    policy = SubsystemPolicy(
+        "nav",
+        timeout_s=2.0,
+        deadman_timeout_s=4.0,
+        recover_streak=2,
+        escalation_ladder=(
+            RecoveryAction.WARN,
+            RecoveryAction.FAILSAFE_HOLD,
+            RecoveryAction.EMERGENCY_LAND,
+        ),
+    )
+    wd = SwarmWatchdog()
+    wd.register_subsystem("uav-2", policy, timestamp_s=0.0)
+
+    dead_events = wd.evaluate(4.5)
+    assert len(dead_events) == 1
+    assert dead_events[0].new_health == SubsystemHealth.DEAD
+    assert dead_events[0].action == RecoveryAction.FAILSAFE_HOLD
+    snap = wd.snapshot("uav-2", "nav", 4.5)
+    assert snap.deadman_tripped and snap.timeout_count == 1
+
+    s1 = wd.heartbeat("uav-2", "nav", timestamp_s=5.0)
+    assert s1.health == SubsystemHealth.DEAD and s1.clean_streak == 1
+    s2 = wd.heartbeat("uav-2", "nav", timestamp_s=5.5)
+    assert s2.health == SubsystemHealth.HEALTHY
+    assert s2.current_action == RecoveryAction.NONE
+    assert s2.recovery_count == 1 and not s2.deadman_tripped
+
+    deg = wd.heartbeat("uav-2", "nav", timestamp_s=6.0, degraded=True)
+    assert deg.health == SubsystemHealth.DEGRADED
+    assert deg.current_action == RecoveryAction.WARN
+    reset = wd.reset_subsystem("uav-2", "nav", timestamp_s=6.5)
+    assert reset.health == SubsystemHealth.HEALTHY
+    assert reset.current_action == RecoveryAction.NONE
