@@ -158,3 +158,52 @@ pub fn score_observation_anomaly(
         anomaly_score: score.clamp(0.0, cfg.max_step_penalty),
     })
 }
+
+/// Applies exponential trust decay when a node remains silent beyond the grace window.
+pub fn apply_idle_trust_decay(trust: f64, dt_s: f64, cfg: &QuarantineConfig) -> Result<f64, QuarantineError> {
+    cfg.validate()?;
+    if !trust.is_finite() || !(0.0..=1.0).contains(&trust) || !dt_s.is_finite() || dt_s < 0.0 {
+        return Err(QuarantineError::InvalidInput);
+    }
+    if dt_s <= cfg.idle_grace_s {
+        return Ok(trust);
+    }
+    let decayed = trust * (-cfg.idle_decay_rate_per_s * (dt_s - cfg.idle_grace_s)).exp();
+    Ok(decayed.clamp(0.0, 1.0))
+}
+
+/// Updates trust score by penalizing anomalies or recovering toward 1.0 on clean frames.
+pub fn update_trust_score(trust: f64, anomaly_score: f64, cfg: &QuarantineConfig) -> Result<f64, QuarantineError> {
+    cfg.validate()?;
+    if !trust.is_finite() || !(0.0..=1.0).contains(&trust) || !anomaly_score.is_finite() || anomaly_score < 0.0 {
+        return Err(QuarantineError::InvalidInput);
+    }
+    let next = if anomaly_score > 0.0 {
+        trust - anomaly_score
+    } else {
+        trust + cfg.recovery_rate * (1.0 - trust)
+    };
+    Ok(next.clamp(0.0, 1.0))
+}
+
+/// Evaluates quarantine latch and rehabilitation hysteresis transition.
+pub fn evaluate_quarantine_transition(
+    prev_state: NodeTrustState,
+    trust: f64,
+    clean_streak: u32,
+    cfg: &QuarantineConfig,
+) -> Result<(NodeTrustState, bool), QuarantineError> {
+    cfg.validate()?;
+    if !trust.is_finite() || !(0.0..=1.0).contains(&trust) {
+        return Err(QuarantineError::InvalidInput);
+    }
+    if trust <= cfg.quarantine_threshold {
+        return Ok((NodeTrustState::Quarantined, prev_state != NodeTrustState::Quarantined));
+    }
+    if prev_state == NodeTrustState::Quarantined {
+        let rehab_ready = trust >= cfg.rehab_threshold && clean_streak >= cfg.rehab_clean_streak;
+        return Ok((if rehab_ready { NodeTrustState::Trusted } else { NodeTrustState::Quarantined }, false));
+    }
+    let next = if trust < cfg.suspect_threshold { NodeTrustState::Suspect } else { NodeTrustState::Trusted };
+    Ok((next, false))
+}
