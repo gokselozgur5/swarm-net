@@ -37,6 +37,7 @@ pub mod imu_preint;
 pub mod jammer_loc;
 pub mod jamming;
 pub mod lidar;
+pub mod los_guidance;
 pub mod mag_cal;
 pub mod mavlink;
 pub mod mesh_crypto;
