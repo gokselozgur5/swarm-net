@@ -8,6 +8,7 @@ from swarm_net.lidar_ground_plane import (
     compute_inlier_metrics,
     estimate_ground_plane,
     fit_plane_three_points,
+    refine_plane_inliers,
 )
 from swarm_net.models import Vec3
 
@@ -79,3 +80,29 @@ def test_estimate_ground_plane_slope_safe_and_excessive_tilt() -> None:
     assert steep.safe_to_land is False
     assert steep.rejection_reason == "excessive_tilt"
     assert steep.tilt_deg == pytest.approx(22.0, abs=0.1)
+
+
+def test_estimate_ground_plane_rejects_roughness_and_low_inliers() -> None:
+    """Excessive surface roughness or sparse inliers mark site unsafe."""
+    rough_pts = _planar_grid(0.0, jitter=0.05)
+    rough_cfg = LandingThresholds(inlier_distance_m=0.15, max_roughness_m=0.03)
+    rough_est = estimate_ground_plane(rough_pts, rough_cfg)
+    assert rough_est.safe_to_land is False
+    assert rough_est.rejection_reason == "excessive_roughness"
+    assert rough_est.roughness_rms_m == pytest.approx(0.05, abs=1e-3)
+
+    cluttered = _planar_grid(0.0)[:15] + [
+        Vec3(float(i), float((i * 3) % 5), 1.5 + ((i * 7) % 5) * 0.8) for i in range(15)
+    ]
+    sparse_est = estimate_ground_plane(cluttered, LandingThresholds(min_inlier_ratio=0.7))
+    assert sparse_est.safe_to_land is False
+    assert sparse_est.rejection_reason == "insufficient_inliers"
+
+
+def test_refine_plane_inliers_handles_short_and_tilted_clouds() -> None:
+    """TLS refinement rejects <3 points and recovers tilted plane normal."""
+    assert refine_plane_inliers([Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)]) is None
+    refined = refine_plane_inliers(_planar_grid(10.0, jitter=0.005))
+    assert refined is not None
+    assert refined.normal.z >= 0.0
+    assert refined.tilt_deg() == pytest.approx(10.0, abs=0.5)
