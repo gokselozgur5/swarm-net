@@ -86,3 +86,47 @@ def compute_wind_drag_n(
         v_perp_sq = max(0.0, wind_sq - v_along * v_along)
     area_m2 = cfg.cable_diameter_m * paid_out_length_m
     return 0.5 * cfg.air_density_kg_m3 * v_perp_sq * cfg.drag_coeff * area_m2
+
+
+def _min_parabolic_cable_z(z_anchor: float, z_drone: float, vertical_sag_m: float) -> float:
+    """Return lowest cable elevation along a parabolic catenary profile."""
+    if vertical_sag_m <= 1e-9:
+        return min(z_anchor, z_drone)
+    dz = z_drone - z_anchor
+    s_star = 0.5 - dz / (8.0 * vertical_sag_m)
+    if 0.0 < s_star < 1.0:
+        return z_anchor + dz * s_star - 4.0 * vertical_sag_m * s_star * (1.0 - s_star)
+    return min(z_anchor, z_drone)
+
+
+def estimate_catenary_and_tension(
+    state: TetherState,
+    cfg: WinchConfig = WinchConfig(),
+) -> CatenaryEstimate:
+    """Estimate tether catenary sag, lowest cable clearance, and winch tension."""
+    validate_winch_config(cfg)
+    if state.paid_out_length_m < 0.0:
+        raise ValueError("paid_out_length_m must be non-negative")
+    chord = state.anchor.distance_to(state.drone_pos)
+    horiz = math.hypot(state.drone_pos.x - state.anchor.x, state.drone_pos.y - state.anchor.y)
+    dz = state.drone_pos.z - state.anchor.z
+    elev_deg = math.degrees(math.atan2(dz, horiz))
+    slack = max(0.0, state.paid_out_length_m - chord)
+    weight = cfg.linear_mass_kg_per_m * cfg.gravity_mps2 * state.paid_out_length_m
+    wind_force = compute_wind_drag_n(
+        state.paid_out_length_m, state.anchor, state.drone_pos, state.wind_mps, cfg
+    )
+    eff_load = math.hypot(weight, wind_force)
+    raw_sag = 0.5 * state.paid_out_length_m if chord <= 1e-6 else math.sqrt(0.375 * chord * slack)
+    sag = min(0.5 * state.paid_out_length_m, raw_sag)
+    v_sag = sag * (weight / eff_load) if eff_load > 1e-9 else sag
+    min_z = _min_parabolic_cable_z(state.anchor.z, state.drone_pos.z, v_sag)
+    if state.paid_out_length_m <= 1e-9:
+        tension = 0.0
+    elif state.paid_out_length_m < chord:
+        tension = eff_load + cfg.min_tension_n + 2500.0 * (chord - state.paid_out_length_m)
+    else:
+        tension = (eff_load * state.paid_out_length_m) / (8.0 * max(sag, 0.02))
+    return CatenaryEstimate(
+        chord, horiz, dz, elev_deg, slack, wind_force, weight, sag, min_z, tension
+    )
