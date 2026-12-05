@@ -109,3 +109,44 @@ def build_merkle_tree(items: Sequence[Any]) -> MissionMerkleTree:
 def compute_merkle_root(items: Sequence[Any]) -> str:
     """Compute the deterministic SHA-256 Merkle root hex digest for mission items."""
     return build_merkle_tree(items).root
+
+
+def generate_inclusion_proof(tree: MissionMerkleTree, index: int) -> MerkleProof:
+    """Generate a Merkle inclusion proof for the leaf at index."""
+    if index < 0 or index >= len(tree.leaf_hashes):
+        raise IndexError(f"leaf index {index} out of range [0, {len(tree.leaf_hashes)})")
+    steps: list[ProofStep] = []
+    idx = index
+    for level in tree.levels[:-1]:
+        is_right = idx % 2 == 1
+        sibling_idx = idx - 1 if is_right else (idx + 1 if idx + 1 < len(level) else idx)
+        steps.append(ProofStep(sibling_hash=level[sibling_idx], is_left=is_right))
+        idx //= 2
+    return MerkleProof(
+        leaf_index=index,
+        leaf_hash=tree.leaf_hashes[index],
+        root=tree.root,
+        steps=tuple(steps),
+    )
+
+
+def verify_inclusion_proof(
+    item: Any,
+    proof: MerkleProof,
+    expected_root: str | None = None,
+) -> bool:
+    """Verify a Merkle inclusion proof for item against proof and optional root."""
+    if expected_root is not None and not hmac.compare_digest(proof.root, expected_root):
+        return False
+    current = hash_leaf(canonicalize_leaf(item))
+    if not hmac.compare_digest(current, proof.leaf_hash):
+        return False
+    try:
+        for step in proof.steps:
+            if step.is_left:
+                current = hash_node(step.sibling_hash, current)
+            else:
+                current = hash_node(current, step.sibling_hash)
+    except ValueError:
+        return False
+    return hmac.compare_digest(current, proof.root)
