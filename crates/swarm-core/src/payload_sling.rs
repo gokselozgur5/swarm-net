@@ -80,3 +80,50 @@ impl PayloadSlingConfig {
         Ok(())
     }
 }
+
+/// Two-axis pendulum swing angles (rad) and angular rates (rad/s).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SlingState {
+    pub angle_x_rad: f64,
+    pub angle_y_rad: f64,
+    pub rate_x_rps: f64,
+    pub rate_y_rps: f64,
+}
+
+impl SlingState {
+    /// Validates that all state components are finite.
+    pub fn validate(&self) -> Result<(), PayloadSlingError> {
+        let vals = [self.angle_x_rad, self.angle_y_rad, self.rate_x_rps, self.rate_y_rps];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(PayloadSlingError::NonFiniteInput);
+        }
+        Ok(())
+    }
+
+    /// Returns total swing deflection magnitude in radians.
+    pub fn total_angle_rad(&self) -> f64 {
+        self.angle_x_rad.hypot(self.angle_y_rad)
+    }
+
+    /// Returns total angular rate magnitude in rad/s.
+    pub fn total_rate_rps(&self) -> f64 {
+        self.rate_x_rps.hypot(self.rate_y_rps)
+    }
+}
+
+/// Carrier horizontal acceleration command (m/s^2) to damp payload swing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlingDampingCommand {
+    pub accel_x_mps2: f64,
+    pub accel_y_mps2: f64,
+    pub saturated: bool,
+}
+
+/// Result of evaluating slung cable tension and swing envelope safety.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SlingEnvelopeEvaluation {
+    pub total_angle_rad: f64,
+    pub tension_n: f64,
+    pub status: SlingEnvelopeStatus,
+    pub is_safe: bool,
+}
