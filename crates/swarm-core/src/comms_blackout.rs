@@ -265,4 +265,35 @@ mod tests {
         assert_eq!(compute_drift_radius(f64::INFINITY, &cfg), Err(BlackoutError::InvalidInput));
         assert_eq!(BlackoutTracker::new(cfg, Vec3::new(f64::NAN, 0.0, 0.0)), Err(BlackoutError::InvalidInput));
     }
+
+    #[test]
+    fn select_nearest_safe_rally_avoids_jam_zones_and_margins() {
+        let cfg = BlackoutConfig { min_rally_clearance_m: 10.0, ..Default::default() };
+        let mut tracker = BlackoutTracker::new(cfg, Vec3::default()).unwrap();
+        tracker.record_link_fix(Vec3::new(0.0, 0.0, 20.0), Vec3::new(2.0, 0.0, 0.0)).unwrap();
+        let snap = tracker.step_blackout(5.0).unwrap();
+        let jam = JamZone::new(Vec3::new(15.0, 0.0, 20.0), 12.0, 0.8);
+        let rallies = [
+            RallyPoint { id: 1, position: Vec3::new(20.0, 0.0, 20.0), safe_radius_m: 30.0 },
+            RallyPoint { id: 2, position: Vec3::new(45.0, 0.0, 20.0), safe_radius_m: 25.0 },
+            RallyPoint { id: 3, position: Vec3::new(90.0, 0.0, 20.0), safe_radius_m: 40.0 },
+        ];
+        let picked = tracker.select_fallback_rally(&rallies, &[jam]).unwrap();
+        assert_eq!(picked.rally_id, 2);
+        assert!((picked.distance_m - 35.0).abs() < 1e-9);
+        assert!((picked.clearance_margin_m - (18.0 - snap.drift_radius_m)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn select_rally_breaks_ties_and_handles_no_safe_candidate() {
+        let cfg = BlackoutConfig { min_rally_clearance_m: 5.0, ..Default::default() };
+        let rallies = [
+            RallyPoint { id: 7, position: Vec3::new(0.0, 50.0, 0.0), safe_radius_m: 12.0 },
+            RallyPoint { id: 4, position: Vec3::new(0.0, -50.0, 0.0), safe_radius_m: 20.0 },
+        ];
+        let picked = select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[], &cfg).unwrap();
+        assert_eq!(picked.rally_id, 4);
+        let jam_all = JamZone::new(Vec3::default(), 200.0, 1.0);
+        assert_eq!(select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[jam_all], &cfg), Err(BlackoutError::NoSafeRallyPoint));
+    }
 }
