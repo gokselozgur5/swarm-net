@@ -61,3 +61,38 @@ def test_hex_partial_brownout_respects_derated_ceiling() -> None:
     assert 0 in dec.allocation.saturated_rotors
     assert abs(dec.allocation.thrust_error_n) < 1e-6
     assert abs(dec.allocation.yaw_error_nm) < 1e-6
+
+
+def test_quad_single_rotor_loss_triggers_controlled_spin_descent() -> None:
+    quad = build_airframe_rotors(AirframeKind.QUAD_X, arm_length_m=0.25, max_thrust_n=14.0)
+    hover = WrenchCommand(thrust_n=20.0)
+    dec = allocate_rotor_control(quad, [0.0, 1.0, 1.0, 1.0], hover)
+    assert dec.mode == FlightControlMode.CONTROLLED_SPIN_DESCENT
+    assert dec.yaw_authority_lost is True
+    assert dec.allocation.rotor_thrusts_n[0] == pytest.approx(0.0)
+    assert dec.allocation.rotor_thrusts_n[2] == pytest.approx(0.0, abs=1e-6)
+    assert abs(dec.allocation.roll_error_nm) < 1e-6
+    assert abs(dec.allocation.pitch_error_nm) < 1e-6
+    assert abs(dec.allocation.achieved_wrench.yaw_nm) > 0.2
+    cutoff = allocate_rotor_control(quad, [0.0, 0.0, 1.0, 1.0], hover)
+    assert cutoff.mode == FlightControlMode.EMERGENCY_CUTOFF
+    assert all(t == pytest.approx(0.0) for t in cutoff.allocation.rotor_thrusts_n)
+
+
+def test_rotor_fault_controller_latch_reset_and_monotonic_time() -> None:
+    quad = build_airframe_rotors(AirframeKind.QUAD_X, arm_length_m=0.25, max_thrust_n=14.0)
+    cfg = RotorFaultConfig(latch_confirm_steps=2)
+    ctrl = RotorFaultController(quad, cfg)
+    hover = WrenchCommand(thrust_n=20.0)
+    r1 = ctrl.step([0.0, 1.0, 1.0, 1.0], hover, 1.0)
+    assert r1.descent_streak == 1 and r1.spin_descent_latched is False
+    r2 = ctrl.step([0.0, 1.0, 1.0, 1.0], hover, 2.0)
+    assert r2.descent_streak == 2 and r2.spin_descent_latched is True
+    r3 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 3.0)
+    assert r3.spin_descent_latched is True
+    assert r3.decision.mode == FlightControlMode.CONTROLLED_SPIN_DESCENT
+    ctrl.reset()
+    r4 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 4.0)
+    assert r4.spin_descent_latched is False and r4.decision.mode == FlightControlMode.NOMINAL_HOVER
+    with pytest.raises(ValueError):
+        ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 4.0)
