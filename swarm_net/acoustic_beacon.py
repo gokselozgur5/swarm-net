@@ -131,3 +131,46 @@ def _validate_geometry(positions: Sequence[Vec3], is_3d: bool) -> None:
     )
     if vol <= 1e-9:
         raise ValueError("receiver geometry is coplanar or degenerate in 3D")
+
+
+def _solve_linear_system(mat: list[list[float]], rhs: list[float]) -> Optional[list[float]]:
+    """Solve a small dense linear system Ax = b via Gaussian elimination."""
+    n = len(rhs)
+    aug = [row[:] + [rhs[i]] for i, row in enumerate(mat)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-12:
+            return None
+        aug[col], aug[piv] = aug[piv], aug[col]
+        inv = 1.0 / aug[col][col]
+        for r in range(col + 1, n):
+            factor = aug[r][col] * inv
+            for c in range(col, n + 1):
+                aug[r][c] -= factor * aug[col][c]
+    sol = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        acc = aug[r][n] - sum(aug[r][c] * sol[c] for c in range(r + 1, n))
+        sol[r] = acc / aug[r][r]
+    return sol
+
+
+def _initial_guess(observations: Sequence[AcousticObservation]) -> Vec3:
+    w_sum = sum(o.weight for o in observations)
+    cx = sum(o.position.x * o.weight for o in observations) / w_sum
+    cy = sum(o.position.y * o.weight for o in observations) / w_sum
+    cz = sum(o.position.z * o.weight for o in observations) / w_sum
+    earliest = min(observations, key=lambda o: o.arrival_time_s).position
+    return Vec3(cx + 0.1 * (earliest.x - cx), cy + 0.1 * (earliest.y - cy), cz + 0.1 * (earliest.z - cz))
+
+
+def compute_localization_confidence(
+    residual_rms_m: float,
+    mean_snr_db: float,
+    cfg: BeaconConfig,
+) -> float:
+    """Compute bounded [0, 1] confidence from residual fit and mean SNR."""
+    if not (math.isfinite(residual_rms_m) and math.isfinite(mean_snr_db)):
+        return 0.0
+    fit_score = math.exp(-max(0.0, residual_rms_m) / cfg.residual_scale_m)
+    snr_score = min(1.0, max(0.0, (mean_snr_db - cfg.min_snr_db) / 20.0 + 0.25))
+    return max(0.0, min(1.0, fit_score * snr_score))
