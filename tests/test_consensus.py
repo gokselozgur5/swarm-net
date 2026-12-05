@@ -57,3 +57,12 @@ def test_partition_heal_state_sync_convergence() -> None:
     assert minority.state == {"k": "new", "epoch": 2}
     assert minority.state_version == 1
     assert minority.role == NodeRole.FOLLOWER
+
+
+def test_leader_ignores_equal_term_rogue_heartbeat() -> None:
+    node = ConsensusNode(node_id="n0", cluster_size=1)
+    node.start_election()
+    assert node.role == NodeRole.LEADER and node.leader_id == "n0"
+
+    assert node.receive_heartbeat(1, "rogue") is False
+    assert node.role == NodeRole.LEADER and node.leader_id == "n0"

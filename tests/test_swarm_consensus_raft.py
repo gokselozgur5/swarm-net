@@ -84,3 +84,18 @@ def test_heartbeat_renewal_read_guard_and_tick_step_down() -> None:
 
     follower = SwarmConsensusRaft("n3", cfg, last_heartbeat_s=0.0)
     assert follower.tick(now_s=2.0) and follower.role == RaftRole.CANDIDATE
+
+
+def test_leader_ignores_equal_term_rogue_heartbeat() -> None:
+    cfg = RaftConfig(cluster_size=3)
+    leader = SwarmConsensusRaft("n1", cfg)
+    leader.start_election(now_s=1.0)
+    assert leader.handle_vote_response(VoteResponse(1, "n2", True), now_s=1.1)
+    assert leader.role == RaftRole.LEADER and leader.commit_index == 0
+
+    rogue = HeartbeatRequest(term=1, leader_id="rogue", commit_index=99, now_s=0.2)
+    ack = leader.handle_heartbeat(rogue)
+    assert not ack.accepted
+    assert leader.role == RaftRole.LEADER
+    assert leader.leader_id == "n1"
+    assert leader.commit_index == 0
