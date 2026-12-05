@@ -65,3 +65,41 @@ class KpiWeights:
             self.formation_error / total,
             self.completion_rate / total,
         )
+
+
+@dataclass(frozen=True)
+class SlaPolicy:
+    """Thresholds, sliding window, and weights governing SLA evaluation."""
+
+    max_packet_loss_rate: float = 0.20
+    min_energy_efficiency: float = 0.40
+    target_energy_efficiency: float = 0.95
+    max_formation_error_m: float = 5.0
+    min_completion_rate: float = 0.50
+    target_completion_rate: float = 1.0
+    window_s: float | None = 60.0
+    tier_cutoffs: tuple[float, float, float, float] = (95.0, 85.0, 70.0, 50.0)
+    weights: KpiWeights = field(default_factory=KpiWeights)
+
+    def __post_init__(self) -> None:
+        _require_unit("max_packet_loss_rate", self.max_packet_loss_rate)
+        if self.max_packet_loss_rate <= 0.0:
+            raise ValueError("max_packet_loss_rate must be > 0")
+        _require_unit("min_energy_efficiency", self.min_energy_efficiency)
+        _require_unit("target_energy_efficiency", self.target_energy_efficiency)
+        if self.target_energy_efficiency <= self.min_energy_efficiency:
+            raise ValueError("target_energy_efficiency must exceed minimum")
+        _require_finite("max_formation_error_m", self.max_formation_error_m)
+        if self.max_formation_error_m <= 0.0:
+            raise ValueError("max_formation_error_m must be > 0")
+        _require_unit("min_completion_rate", self.min_completion_rate)
+        _require_unit("target_completion_rate", self.target_completion_rate)
+        if self.target_completion_rate <= self.min_completion_rate:
+            raise ValueError("target_completion_rate must exceed minimum")
+        if self.window_s is not None:
+            _require_finite("window_s", self.window_s)
+            if self.window_s <= 0.0:
+                raise ValueError("window_s must be > 0")
+        p, g, s, b = self.tier_cutoffs
+        if not (100.0 >= p > g > s > b >= 0.0):
+            raise ValueError("tier_cutoffs must strictly descend in [0, 100]")
