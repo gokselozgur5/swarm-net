@@ -46,3 +46,48 @@ def isa_air_density(altitude_m: float, temp_offset_c: float = 0.0) -> float:
 def density_ratio(altitude_m: float, temp_offset_c: float = 0.0) -> float:
     """Return dimensionless air density ratio sigma = rho / rho_0."""
     return isa_air_density(altitude_m, temp_offset_c) / ISA_SEA_LEVEL_DENSITY
+
+
+@dataclass(frozen=True)
+class PropulsionConfig:
+    """Airframe, rotor, and battery configuration for propulsion analysis."""
+
+    mass_kg: float
+    rotor_count: int = 4
+    rotor_diameter_m: float = 0.38
+    sea_level_max_thrust_n: float = 36.0
+    figure_of_merit: float = 0.72
+    prop_efficiency: float = 0.75
+    drivetrain_efficiency: float = 0.85
+    parasitic_drag_area_m2: float = 0.06
+    battery_energy_wh: float = 220.0
+    usable_battery_fraction: float = 0.85
+    avionics_power_w: float = 18.0
+    min_thrust_to_weight: float = 1.3
+
+    def __post_init__(self) -> None:
+        if self.rotor_count < 1:
+            raise ValueError("rotor_count must be >= 1")
+        for name in ("mass_kg", "rotor_diameter_m", "sea_level_max_thrust_n", "battery_energy_wh"):
+            val = getattr(self, name)
+            _require_finite(val, name)
+            if val <= 0.0:
+                raise ValueError(f"{name} must be positive")
+        for name in ("figure_of_merit", "prop_efficiency", "drivetrain_efficiency", "usable_battery_fraction"):
+            val = getattr(self, name)
+            _require_finite(val, name)
+            if not (0.0 < val <= 1.0):
+                raise ValueError(f"{name} must be in (0, 1]")
+        for name in ("parasitic_drag_area_m2", "avionics_power_w"):
+            val = getattr(self, name)
+            _require_finite(val, name)
+            if val < 0.0:
+                raise ValueError(f"{name} must be non-negative")
+        _require_finite(self.min_thrust_to_weight, "min_thrust_to_weight")
+        if self.min_thrust_to_weight < 1.0:
+            raise ValueError("min_thrust_to_weight must be >= 1.0")
+
+    @property
+    def total_disk_area_m2(self) -> float:
+        """Return combined swept disk area (m^2) across all rotors."""
+        return self.rotor_count * math.pi * (0.5 * self.rotor_diameter_m) ** 2
