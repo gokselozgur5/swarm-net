@@ -130,3 +130,38 @@ def _resolve_step_collisions(
         for j in range(i + 1, len(ids))
     )
     return pos, min_dist
+
+
+def plan_transition_waypoints(
+    starts: dict[str, Vec3],
+    targets: dict[str, Vec3],
+    steps: int = 5,
+    min_separation: float = 2.0,
+    smoothing: str = "linear",
+) -> tuple[dict[str, tuple[Vec3, ...]], float]:
+    """Generate collision-free linear or smoothstep transition waypoints."""
+    if steps < 1:
+        raise ValueError("steps must be >= 1")
+    if min_separation < 0.0:
+        raise ValueError("min_separation must be non-negative")
+    ids = sorted(targets)
+    if not ids:
+        return {}, math.inf
+    trajectories: dict[str, list[Vec3]] = {aid: [] for aid in ids}
+    min_dist = math.inf
+    for step in range(1, steps + 1):
+        alpha = _ease_alpha(step / steps, smoothing)
+        raw = {
+            aid: Vec3(
+                starts[aid].x + alpha * (targets[aid].x - starts[aid].x),
+                starts[aid].y + alpha * (targets[aid].y - starts[aid].y),
+                starts[aid].z + alpha * (targets[aid].z - starts[aid].z),
+            )
+            for aid in ids
+        }
+        sep = min_separation if step < steps else 0.0
+        resolved, step_min = _resolve_step_collisions(raw, sep)
+        min_dist = min(min_dist, step_min)
+        for aid in ids:
+            trajectories[aid].append(resolved[aid])
+    return {aid: tuple(pts) for aid, pts in trajectories.items()}, min_dist
