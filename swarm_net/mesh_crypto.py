@@ -20,24 +20,52 @@ class SignedFrame:
 
 
 class NonceWindow:
-    """Bounded FIFO window rejecting duplicate nonces to prevent replay."""
+    """Replay window: numeric high-water bitmap plus opaque nonce retention."""
 
     def __init__(self, capacity: int = 1024) -> None:
         if capacity <= 0:
             raise ValueError("capacity must be positive")
         self._capacity = capacity
-        self._order: deque[str] = deque()
-        self._seen: set[str] = set()
+        self._highest: int | None = None
+        self._bitmap: int = 0
+        self._opaque_seen: set[str] = set()
+        self._opaque_order: deque[str] = deque()
 
     def accept(self, nonce: str) -> bool:
-        """Record nonce and return False if already seen in the window."""
-        if not nonce or nonce in self._seen:
+        """Record nonce and return False on replay or out-of-window reuse."""
+        if not nonce:
             return False
-        if len(self._order) >= self._capacity:
-            evicted = self._order.popleft()
-            self._seen.discard(evicted)
-        self._order.append(nonce)
-        self._seen.add(nonce)
+        try:
+            value = int(nonce)
+        except ValueError:
+            return self._accept_opaque(nonce)
+        return self._accept_numeric(value)
+
+    def _accept_numeric(self, value: int) -> bool:
+        cap = self._capacity
+        if self._highest is None:
+            self._highest = value
+            self._bitmap = 1
+            return True
+        if value > self._highest:
+            shift = value - self._highest
+            self._bitmap = 0 if shift >= cap else self._bitmap << shift
+            self._bitmap |= 1
+            self._highest = value
+            return True
+        delta = self._highest - value
+        if delta >= cap or (self._bitmap & (1 << delta)) != 0:
+            return False
+        self._bitmap |= 1 << delta
+        return True
+
+    def _accept_opaque(self, nonce: str) -> bool:
+        if nonce in self._opaque_seen:
+            return False
+        if len(self._opaque_order) >= self._capacity:
+            self._opaque_order.popleft()
+        self._opaque_order.append(nonce)
+        self._opaque_seen.add(nonce)
         return True
 
 
