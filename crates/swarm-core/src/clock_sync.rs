@@ -146,3 +146,41 @@ pub fn reject_outliers(samples: &[ClockSample], config: ClockSyncConfig) -> Resu
     let limit = config.mad_sigma * scale;
     Ok(valid_rtt.into_iter().filter(|s| (s.offset_s - med).abs() <= limit).collect())
 }
+
+/// Linear clock offset and skew model referenced to `t_ref_s`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClockModel {
+    pub t_ref_s: f64,
+    pub offset_at_ref_s: f64,
+    pub skew_s_per_s: f64,
+    pub rms_residual_s: f64,
+    pub sample_count: usize,
+}
+
+impl ClockModel {
+    /// Predicts clock offset `remote - local` at `local_time_s`.
+    pub fn predict_offset(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
+        ensure_finite(&[local_time_s, self.t_ref_s, self.offset_at_ref_s, self.skew_s_per_s])?;
+        Ok(self.offset_at_ref_s + self.skew_s_per_s * (local_time_s - self.t_ref_s))
+    }
+
+    /// Converts a local node timestamp into aligned swarm epoch time.
+    pub fn local_to_swarm(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
+        Ok(local_time_s + self.predict_offset(local_time_s)?)
+    }
+
+    /// Converts an aligned swarm epoch timestamp back into local node time.
+    pub fn swarm_to_local(&self, swarm_time_s: f64) -> Result<f64, ClockSyncError> {
+        ensure_finite(&[swarm_time_s, self.t_ref_s, self.offset_at_ref_s, self.skew_s_per_s])?;
+        let rate = 1.0 + self.skew_s_per_s;
+        if rate <= 0.0 {
+            return Err(ClockSyncError::InvalidConfig("clock rate must be positive"));
+        }
+        Ok(self.t_ref_s + (swarm_time_s - self.t_ref_s - self.offset_at_ref_s) / rate)
+    }
+
+    /// Returns estimated clock skew in parts per million.
+    pub fn skew_ppm(&self) -> f64 {
+        self.skew_s_per_s * 1_000_000.0
+    }
+}
