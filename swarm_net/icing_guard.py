@@ -154,3 +154,43 @@ def analyze_thrust_efficiency(
         drop_warn=ema >= cfg.thrust_drop_warn_ratio,
         drop_critical=ema >= cfg.thrust_drop_critical_ratio,
     )
+
+
+@dataclass(frozen=True)
+class PitotResidualReport:
+    """Pitot airspeed versus wind-compensated groundspeed residual summary."""
+
+    expected_airspeed_mps: float
+    signed_error_mps: float
+    residual_mps: float
+    ema_residual_mps: float
+    residual_warn: bool
+    residual_critical: bool
+    blockage_suspected: bool
+
+
+def analyze_pitot_residual(
+    pitot_airspeed_mps: float,
+    groundspeed_mps: float,
+    wind_head_mps: float = 0.0,
+    prev_ema_residual: float | None = None,
+    cfg: IcingGuardConfig = IcingGuardConfig(),
+) -> PitotResidualReport:
+    """Detect pitot blockage from pitot airspeed vs groundspeed residual."""
+    validate_icing_guard_config(cfg)
+    if not all(math.isfinite(v) for v in (pitot_airspeed_mps, groundspeed_mps, wind_head_mps)):
+        raise ValueError("airspeed, groundspeed, and wind_head_mps must be finite")
+    if pitot_airspeed_mps < 0.0 or groundspeed_mps < 0.0:
+        raise ValueError("pitot_airspeed_mps and groundspeed_mps must be non-negative")
+    expected = max(0.0, groundspeed_mps + wind_head_mps)
+    signed_err = pitot_airspeed_mps - expected
+    residual = abs(signed_err)
+    ema = residual if prev_ema_residual is None else cfg.ema_alpha * residual + (1.0 - cfg.ema_alpha) * prev_ema_residual
+    active = expected >= cfg.min_expected_airspeed_mps
+    warn = active and ema >= cfg.pitot_residual_warn_mps
+    crit = active and ema >= cfg.pitot_residual_critical_mps
+    return PitotResidualReport(
+        expected_airspeed_mps=expected, signed_error_mps=signed_err,
+        residual_mps=residual, ema_residual_mps=ema,
+        residual_warn=warn, residual_critical=crit, blockage_suspected=warn,
+    )
