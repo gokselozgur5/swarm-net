@@ -156,3 +156,43 @@ pub fn step_morph_transition(
     }
     Ok((next, converged))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn minimum_cost_avoids_crossings() {
+        let cfg = MorphConfig { base_spacing: 4.0, ..MorphConfig::default() };
+        let agents = vec![
+            MorphAgent { id: 10, position: Vec3::new(4.0, 0.0, 0.0) },
+            MorphAgent { id: 20, position: Vec3::new(-4.0, 0.0, 0.0) },
+            MorphAgent { id: 30, position: Vec3::new(0.0, 0.0, 0.0) },
+        ];
+        let plan = plan_formation_morph(&agents, FormationKind::Line, Vec3::default(), None, &cfg).unwrap();
+        assert_eq!(plan.slots.len(), 3);
+        assert!(plan.total_cost < 1e-9);
+        let a20 = plan.assignments.iter().find(|a| a.agent_id == 20).unwrap();
+        assert_eq!(a20.target, Vec3::new(-4.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn recomputes_slots_on_agent_join_and_drop() {
+        let cfg = MorphConfig::default();
+        let base = vec![
+            MorphAgent { id: 1, position: Vec3::new(0.0, 0.0, 0.0) },
+            MorphAgent { id: 2, position: Vec3::new(-5.0, 5.0, 0.0) },
+            MorphAgent { id: 3, position: Vec3::new(-5.0, -5.0, 0.0) },
+        ];
+        let mut joined = base.clone();
+        joined.push(MorphAgent { id: 4, position: Vec3::new(-10.0, 10.0, 0.0) });
+        let p_join = plan_formation_morph(&joined, FormationKind::Vee, Vec3::default(), None, &cfg).unwrap();
+        assert_eq!(p_join.slots.len(), 4);
+        assert_eq!(p_join.assignments.len(), 4);
+
+        let dropped = &base[..2];
+        let p_drop = plan_formation_morph(dropped, FormationKind::Ring, Vec3::new(10.0, 0.0, 0.0), None, &cfg).unwrap();
+        assert_eq!(p_drop.slots.len(), 2);
+        assert_eq!(p_drop.assignments.len(), 2);
+    }
+}
