@@ -107,3 +107,32 @@ pub struct TerrainFollowingCommand {
     pub ridge_distance_m: f64,
     pub clearance_ok: bool,
 }
+
+/// Samples forward terrain elevation along `heading_rad` across the lookahead window.
+pub fn sample_lookahead_profile(
+    grid: &TerrainGrid,
+    position: Vec3,
+    heading_rad: f64,
+    config: &TerrainFollowingConfig,
+) -> Result<Vec<RadarSample>, TerrainFollowingError> {
+    config.validate()?;
+    if !position.x.is_finite()
+        || !position.y.is_finite()
+        || !position.z.is_finite()
+        || !heading_rad.is_finite()
+    {
+        return Err(TerrainFollowingError::NonFiniteInput);
+    }
+    let dir_x = heading_rad.cos();
+    let dir_y = heading_rad.sin();
+    let steps = (config.lookahead_distance_m / config.lookahead_step_m).floor() as usize;
+    let mut samples = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let dist = i as f64 * config.lookahead_step_m;
+        let ground_elevation_m = grid.elevation_at(position.x + dir_x * dist, position.y + dir_y * dist);
+        let measured_agl_m = position.z - ground_elevation_m;
+        let valid = ground_elevation_m.is_finite() && measured_agl_m.abs() <= config.radar_max_range_m;
+        samples.push(RadarSample { distance_ahead_m: dist, ground_elevation_m, measured_agl_m, valid });
+    }
+    Ok(samples)
+}
