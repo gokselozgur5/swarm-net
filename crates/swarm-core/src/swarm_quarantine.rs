@@ -359,3 +359,37 @@ impl SwarmQuarantineRegistry {
         Ok(snapshots)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn obs(node_id: u32, timestamp_s: f64, x: f64, signature_valid: bool) -> NodeObservation {
+        NodeObservation { node_id, timestamp_s, position: Vec3::new(x, 0.0, 0.0), signature_valid }
+    }
+
+    #[test]
+    fn config_and_input_validation_reject_bad_bounds() {
+        let mut cfg = QuarantineConfig::default();
+        assert_eq!(cfg.validate(), Ok(()));
+        cfg.max_speed_mps = 0.0;
+        assert_eq!(cfg.validate(), Err(QuarantineError::InvalidConfig));
+        cfg = QuarantineConfig { quarantine_threshold: 0.8, suspect_threshold: 0.7, ..Default::default() };
+        assert_eq!(cfg.validate(), Err(QuarantineError::InvalidConfig));
+        assert_eq!(validate_observation(&obs(1, -0.1, 0.0, true)), Err(QuarantineError::InvalidInput));
+        assert_eq!(validate_observation(&obs(1, 1.0, f64::NAN, true)), Err(QuarantineError::InvalidInput));
+    }
+
+    #[test]
+    fn anomaly_scoring_flags_spoof_jumps_signatures_and_replays() {
+        let cfg = QuarantineConfig::default();
+        let clean = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(0.0), &obs(1, 1.0, 20.0, true), &cfg).unwrap();
+        assert_eq!(clean.anomaly_score, 0.0);
+        let jump = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(1.0), &obs(1, 2.0, 120.0, true), &cfg).unwrap();
+        assert!(jump.jump_ratio > 1.0 && jump.anomaly_score > 0.0);
+        let bad_sig = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(1.0), &obs(1, 2.0, 5.0, false), &cfg).unwrap();
+        assert!((bad_sig.anomaly_score - cfg.signature_penalty).abs() < 1e-9);
+        let replay = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(5.0), &obs(1, 4.0, 5.0, true), &cfg).unwrap();
+        assert!(replay.timestamp_regression && replay.anomaly_score >= cfg.signature_penalty);
+    }
+}
