@@ -103,3 +103,30 @@ class SlaPolicy:
         p, g, s, b = self.tier_cutoffs
         if not (100.0 >= p > g > s > b >= 0.0):
             raise ValueError("tier_cutoffs must strictly descend in [0, 100]")
+
+
+@dataclass(frozen=True)
+class KpiSample:
+    """Single node telemetry observation for mission KPI aggregation."""
+
+    timestamp_s: float
+    node_id: str
+    packet_loss_rate: float
+    energy_efficiency: float
+    formation_error_m: float
+    completion_rate: float
+    weight: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not self.node_id or not self.node_id.strip():
+            raise ValueError("node_id must be non-empty")
+        _require_finite("timestamp_s", self.timestamp_s)
+        _require_unit("packet_loss_rate", self.packet_loss_rate)
+        _require_unit("energy_efficiency", self.energy_efficiency)
+        _require_finite("formation_error_m", self.formation_error_m)
+        if self.formation_error_m < 0.0:
+            raise ValueError("formation_error_m must be >= 0")
+        _require_unit("completion_rate", self.completion_rate)
+        _require_finite("weight", self.weight)
+        if self.weight <= 0.0:
+            raise ValueError("weight must be > 0")
