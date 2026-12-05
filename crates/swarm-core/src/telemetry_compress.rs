@@ -184,3 +184,49 @@ fn decode_anchor(bytes: &[u8], cursor: &mut usize) -> Result<QuantizedSample, Te
         battery_temp_deci_c,
     })
 }
+
+fn add_delta<T: TryFrom<i64>>(
+    base: i64,
+    bytes: &[u8],
+    cursor: &mut usize,
+) -> Result<T, TelemetryCompressError> {
+    let delta = decode_signed_varint(bytes, cursor)?;
+    base.checked_add(delta)
+        .and_then(|v| T::try_from(v).ok())
+        .ok_or(TelemetryCompressError::NumericOverflow)
+}
+
+/// Decompresses a telemetry frame back into exact quantized samples.
+pub fn decompress_samples(bytes: &[u8]) -> Result<Vec<QuantizedSample>, TelemetryCompressError> {
+    let (count, mut cursor) = decode_header(bytes)?;
+    let mut out = Vec::with_capacity(count.min(4096));
+    let mut prev = decode_anchor(bytes, &mut cursor)?;
+    out.push(prev);
+
+    for _ in 1..count {
+        let dt = decode_signed_varint(bytes, &mut cursor)?;
+        let ts = i128::from(prev.timestamp_ms) + i128::from(dt);
+        let timestamp_ms = u64::try_from(ts).map_err(|_| TelemetryCompressError::NumericOverflow)?;
+        let mut pos_mm = [0i32; 3];
+        for (i, slot) in pos_mm.iter_mut().enumerate() {
+            *slot = add_delta(i64::from(prev.pos_mm[i]), bytes, &mut cursor)?;
+        }
+        let mut vel_mms = [0i32; 3];
+        for (i, slot) in vel_mms.iter_mut().enumerate() {
+            *slot = add_delta(i64::from(prev.vel_mms[i]), bytes, &mut cursor)?;
+        }
+        prev = QuantizedSample {
+            timestamp_ms,
+            pos_mm,
+            vel_mms,
+            battery_mv: add_delta(i64::from(prev.battery_mv), bytes, &mut cursor)?,
+            battery_soc_bps: add_delta(i64::from(prev.battery_soc_bps), bytes, &mut cursor)?,
+            battery_temp_deci_c: add_delta(i64::from(prev.battery_temp_deci_c), bytes, &mut cursor)?,
+        };
+        out.push(prev);
+    }
+    if cursor != bytes.len() {
+        return Err(TelemetryCompressError::TrailingBytes);
+    }
+    Ok(out)
+}
