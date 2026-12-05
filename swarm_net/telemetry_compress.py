@@ -107,3 +107,36 @@ class CompressionStats:
     compression_ratio: float
     bytes_per_sample: float
 
+
+def zigzag_encode(value: int) -> int:
+    """Map a signed integer onto unsigned integers with small-magnitude preservation."""
+    val = _require_int(value, "value")
+    return val << 1 if val >= 0 else ((-val) << 1) - 1
+
+
+def zigzag_decode(encoded: int) -> int:
+    """Recover a signed integer from its ZigZag-encoded unsigned value."""
+    val = _require_int(encoded, "encoded")
+    if val < 0:
+        raise ValueError("encoded value must be >= 0")
+    return (val >> 1) ^ -(val & 1)
+
+
+def encode_uvarint(value: int) -> bytes:
+    """Encode a non-negative integer as unsigned LEB128 bytes."""
+    val = _require_int(value, "value")
+    if val < 0:
+        raise ValueError("uvarint value must be >= 0")
+    out = bytearray()
+    while True:
+        byte = val & 0x7F
+        val >>= 7
+        if val:
+            out.append(byte | 0x80)
+        else:
+            out.append(byte)
+            break
+        if len(out) >= MAX_VARINT_BYTES:
+            raise ValueError("uvarint exceeds maximum byte length")
+    return bytes(out)
+
