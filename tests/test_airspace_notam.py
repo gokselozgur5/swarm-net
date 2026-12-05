@@ -43,3 +43,29 @@ def test_active_window_filtering_and_prune() -> None:
     assert [z.notam_id for z in guard.active_notams(30.0)] == ["N-02"]
     assert guard.remove_notam("N-02") is True
     assert guard.remove_notam("N-02") is False
+
+
+def test_cylinder_and_box_point_violations() -> None:
+    guard = NotamAirspaceGuard(safety_margin_m=3.0)
+    cyl = NotamZone("CYL", TfrCylinder(10.0, 0.0, 10.0, 5.0, 30.0), NotamWindow(0.0, 50.0), reason="Tower")
+    box = NotamZone("BOX", TfrBox((40.0, -10.0, 0.0), (60.0, 10.0, 25.0)), NotamWindow(20.0, 40.0))
+    guard.add_notam(cyl)
+    guard.add_notam(box)
+
+    hits = guard.check_point((22.0, 0.0, 15.0), t_s=10.0)
+    assert len(hits) == 1 and hits[0].notam_id == "CYL" and hits[0].expires_in_s == pytest.approx(40.0)
+    assert guard.check_point((24.0, 0.0, 15.0), t_s=10.0) == []
+    assert guard.check_point((50.0, 0.0, 10.0), t_s=10.0) == []
+    assert [v.notam_id for v in guard.check_point((50.0, 0.0, 10.0), t_s=25.0)] == ["BOX"]
+
+
+def test_segment_intersection_across_time_and_altitude() -> None:
+    guard = NotamAirspaceGuard(safety_margin_m=2.0)
+    guard.add_notam(NotamZone("N-CYL", TfrCylinder(50.0, 0.0, 10.0, 0.0, 30.0), NotamWindow(10.0, 50.0)))
+    guard.add_notam(NotamZone("N-BOX", TfrBox((80.0, -5.0, 0.0), (95.0, 5.0, 20.0)), NotamWindow(40.0, 70.0)))
+
+    assert [v.notam_id for v in guard.check_segment((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), 15.0)] == ["N-CYL"]
+    assert [v.notam_id for v in guard.check_segment((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), 35.0, 45.0)] == ["N-BOX", "N-CYL"]
+    assert guard.check_segment((0.0, 0.0, 35.0), (100.0, 0.0, 35.0), 15.0) == []
+    assert guard.check_segment((50.0, 0.0, 15.0), (50.0, 0.0, 15.0), 15.0)[0].notam_id == "N-CYL"
+    assert guard.check_segment((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), 80.0) == []
