@@ -314,3 +314,25 @@ def estimate_net_energy_balance(
     else:
         mode = EnduranceMode.NET_DEFICIT
     return NetEnergyBalance(solar_power_w, total_load, net_w, rate, endurance, to_full, mode)
+
+
+@dataclass(frozen=True)
+class MissionSolarSegment:
+    """Time-slice of solar, attitude, and electrical load conditions."""
+
+    duration_hours: float
+    irradiance: SolarIrradiance
+    attitude: WingAttitude
+    load: LoadProfile
+
+
+@dataclass(frozen=True)
+class MissionEnergyForecast:
+    """Multi-segment solar endurance and reserve margin forecast."""
+
+    final_stored_wh: float
+    min_stored_wh: float
+    total_solar_wh: float
+    total_load_wh: float
+    survives_above_reserve: bool
+    depletion_hour: float | None
