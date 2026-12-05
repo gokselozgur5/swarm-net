@@ -58,3 +58,39 @@ class LinkBudgetReport:
     fade_margin_db: float
     viable: bool
     fresnel: Optional[FresnelResult] = None
+
+
+def _require_positive(value: float, name: str) -> float:
+    if not (math.isfinite(value) and value > 0.0):
+        raise ValueError(f"{name} must be finite and positive")
+    return float(value)
+
+
+def _require_non_negative(value: float, name: str) -> float:
+    if not (math.isfinite(value) and value >= 0.0):
+        raise ValueError(f"{name} must be finite and non-negative")
+    return float(value)
+
+
+def _require_finite(value: float, name: str) -> float:
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+    return float(value)
+
+
+def validate_link_params(params: LinkParams) -> None:
+    """Validate physical bounds for RF link budget parameters."""
+    _require_finite(params.tx_power_dbm, "tx_power_dbm")
+    _require_positive(params.distance_m, "distance_m")
+    _require_positive(params.freq_hz, "freq_hz")
+    _require_positive(params.bandwidth_hz, "bandwidth_hz")
+    _require_finite(params.tx_gain_dbi, "tx_gain_dbi")
+    _require_finite(params.rx_gain_dbi, "rx_gain_dbi")
+    _require_non_negative(params.tx_cable_loss_db, "tx_cable_loss_db")
+    _require_non_negative(params.rx_cable_loss_db, "rx_cable_loss_db")
+    _require_non_negative(params.noise_figure_db, "noise_figure_db")
+    _require_finite(params.required_snr_db, "required_snr_db")
+    _require_positive(params.temperature_k, "temperature_k")
+    _require_non_negative(params.extra_loss_db, "extra_loss_db")
+    if params.rx_sensitivity_dbm is not None:
+        _require_finite(params.rx_sensitivity_dbm, "rx_sensitivity_dbm")
