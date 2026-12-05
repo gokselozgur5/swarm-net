@@ -213,3 +213,44 @@ impl FlightRecorder {
         Ok(self.state)
     }
 }
+
+impl FlightRecorder {
+    /// Latches a fault trigger on the most recent buffered frame if armed.
+    pub fn trigger_fault(&mut self) -> Result<RecorderState, FlightRecorderError> {
+        match self.state {
+            RecorderState::Frozen { .. } => Err(FlightRecorderError::RecorderFrozen),
+            RecorderState::PostTrigger { .. } => Ok(self.state),
+            RecorderState::Armed => {
+                let latest_seq = self.latest().ok_or(FlightRecorderError::NoFramesToFreeze)?.seq;
+                self.state = self.next_fault_state(latest_seq);
+                Ok(self.state)
+            }
+        }
+    }
+
+    /// Clears buffered frames and re-arms the recorder while preserving sequence numbering.
+    pub fn reset(&mut self) {
+        self.slots.fill(None);
+        self.head = 0;
+        self.len = 0;
+        self.dropped_frames = 0;
+        self.last_timestamp_s = None;
+        self.state = RecorderState::Armed;
+    }
+
+    fn fault_seq(&self) -> Option<u64> {
+        match self.state {
+            RecorderState::Armed => None,
+            RecorderState::PostTrigger { fault_seq, .. } | RecorderState::Frozen { fault_seq } => Some(fault_seq),
+        }
+    }
+
+    /// Exports all buffered frames chronologically with fault boundary metadata.
+    pub fn export_window(&self) -> BlackboxWindow {
+        let cap = self.config.capacity;
+        let frames: Vec<RecordedFrame> = (0..self.len).filter_map(|i| self.slots[(self.head + i) % cap]).collect();
+        let fault_seq = self.fault_seq();
+        let fault_index = fault_seq.and_then(|fs| frames.iter().position(|f| f.seq == fs));
+        BlackboxWindow { frames, fault_seq, fault_index, dropped_frames: self.dropped_frames }
+    }
+}
