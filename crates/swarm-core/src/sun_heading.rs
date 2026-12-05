@@ -421,4 +421,25 @@ mod tests {
         assert!((az_deg - 180.0).abs() < 1.5, "az_deg={az_deg}");
         assert!((el_deg - 61.96).abs() < 0.3, "el_deg={el_deg}");
     }
+
+    #[test]
+    fn heading_estimation_and_error_gates() {
+        let loc = GeoLocation { lat_deg: 51.4779, lon_deg: 0.0 };
+        let day = UtcTimestamp { year: 2025, month: 6, day: 21, hour: 12, minute: 2, second: 0.0 };
+        let sun = compute_sun_position(loc, day).unwrap();
+        let cfg = SunHeadingConfig::default();
+        let obs = SunObservation {
+            body_azimuth_rad: wrap_2pi(sun.azimuth_rad - 350.0_f64.to_radians()),
+            body_elevation_rad: sun.elevation_rad,
+        };
+        let est = estimate_sun_heading(loc, day, obs, &cfg).unwrap();
+        assert!(wrap_pi(est.heading_rad - 350.0_f64.to_radians()).abs() < 1e-9);
+        assert!(est.confidence > 0.4);
+        let bad_el = SunObservation { body_elevation_rad: sun.elevation_rad - 0.3, ..obs };
+        assert_eq!(estimate_sun_heading(loc, day, bad_el, &cfg), Err(SunHeadingError::ElevationMismatch));
+        let night = UtcTimestamp { hour: 0, ..day };
+        assert_eq!(estimate_sun_heading(loc, night, obs, &cfg), Err(SunHeadingError::SunTooLow));
+        let eq = UtcTimestamp { year: 2025, month: 3, day: 20, hour: 12, minute: 7, second: 30.0 };
+        assert_eq!(estimate_sun_heading(GeoLocation { lat_deg: 0.0, lon_deg: 0.0 }, eq, obs, &cfg), Err(SunHeadingError::SunNearZenith));
+    }
 }
