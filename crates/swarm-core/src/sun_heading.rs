@@ -442,4 +442,34 @@ mod tests {
         let eq = UtcTimestamp { year: 2025, month: 3, day: 20, hour: 12, minute: 7, second: 30.0 };
         assert_eq!(estimate_sun_heading(GeoLocation { lat_deg: 0.0, lon_deg: 0.0 }, eq, obs, &cfg), Err(SunHeadingError::SunNearZenith));
     }
+
+    #[test]
+    fn tilt_leveling_and_circular_fusion() {
+        let loc = GeoLocation { lat_deg: 39.93, lon_deg: 32.86 };
+        let utc = UtcTimestamp { year: 2025, month: 5, day: 15, hour: 10, minute: 0, second: 0.0 };
+        let sun = compute_sun_position(loc, utc).unwrap();
+        let true_hdg = 42.0_f64.to_radians();
+        let body_az = sun.azimuth_rad - true_hdg;
+        let v_lvl = Vec3::new(
+            sun.elevation_rad.cos() * body_az.cos(),
+            sun.elevation_rad.cos() * body_az.sin(),
+            -sun.elevation_rad.sin(),
+        );
+        let (roll, pitch) = (12.0_f64.to_radians(), -8.0_f64.to_radians());
+        let (sr, cr, sp, cp) = (roll.sin(), roll.cos(), pitch.sin(), pitch.cos());
+        let v_p = Vec3::new(v_lvl.x * cp - v_lvl.z * sp, v_lvl.y, v_lvl.x * sp + v_lvl.z * cp);
+        let v_body = Vec3::new(v_p.x, v_p.y * cr + v_p.z * sr, -v_p.y * sr + v_p.z * cr);
+        let cfg = SunHeadingConfig::default();
+        let est = estimate_heading_from_body_vec(loc, utc, v_body, roll, pitch, &cfg).unwrap();
+        assert!(wrap_pi(est.heading_rad - true_hdg).abs() < 1e-9);
+        let mut comp = SunCompassEstimator::new(cfg).unwrap();
+        assert_eq!(comp.fused_heading(), Err(SunHeadingError::NoObservations));
+        for hdg_deg in [359.0_f64, 1.0_f64] {
+            let obs = SunObservation { body_azimuth_rad: wrap_2pi(sun.azimuth_rad - hdg_deg.to_radians()), body_elevation_rad: sun.elevation_rad };
+            comp.push_observation(loc, utc, obs).unwrap();
+        }
+        let (fused, count) = comp.fused_heading().unwrap();
+        assert_eq!(count, 2);
+        assert!(wrap_pi(fused).abs() < 1e-9);
+    }
 }
