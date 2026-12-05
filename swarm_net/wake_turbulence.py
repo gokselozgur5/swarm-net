@@ -149,3 +149,46 @@ def compute_wake_cone_geometry(
     cone_r = 0.5 * source.wingspan_or_rotor_m + max(0.0, downstream_m) * math.tan(math.radians(cfg.cone_half_angle_deg))
     inside = 0.0 <= downstream_m <= cfg.max_wake_distance_m and radial_m <= cone_r
     return WakeConeGeometry(is_hover, downstream_m, lateral_m, vert_m, radial_m, cone_r, age_s, inside)
+
+
+@dataclass(frozen=True)
+class InducedVelocityReport:
+    """Burnham-Hallock wake tangential velocity and decay report."""
+
+    initial_circulation_m2_s: float
+    decayed_circulation_m2_s: float
+    core_radius_m: float
+    tangential_velocity_mps: float
+    axial_wash_mps: float
+    effective_velocity_mps: float
+
+
+def compute_induced_tangential_velocity(
+    source: WakeSourceState,
+    geometry: WakeConeGeometry,
+    cfg: WakeTurbulenceConfig = WakeTurbulenceConfig(),
+) -> InducedVelocityReport:
+    """Compute decayed Burnham-Hallock tangential velocity and rotor wash."""
+    validate_wake_turbulence_config(cfg)
+    _validate_vec3(source.velocity_mps, "source.velocity_mps")
+    gravity = 9.80665
+    speed = math.sqrt(sum(c * c for c in source.velocity_mps))
+    diam = source.wingspan_or_rotor_m
+    if geometry.is_hover_wash:
+        disk_area = math.pi * (0.5 * diam) ** 2
+        v_hover = math.sqrt((source.mass_kg * gravity) / (2.0 * cfg.air_density_kg_m3 * disk_area))
+        gamma_0 = 2.0 * v_hover * diam
+    else:
+        span_eff = (math.pi / 4.0) * diam
+        gamma_0 = (source.mass_kg * gravity) / (cfg.air_density_kg_m3 * span_eff * speed)
+        v_hover = 0.0
+    decay = math.exp(-cfg.eddy_decay_rate_per_s * geometry.wake_age_s)
+    gamma_t = gamma_0 * decay
+    core_r = cfg.vortex_core_radius_m + cfg.core_growth_rate * max(0.0, geometry.downstream_m)
+    if geometry.downstream_m < 0.0 or geometry.downstream_m > cfg.max_wake_distance_m:
+        return InducedVelocityReport(gamma_0, gamma_t, core_r, 0.0, 0.0, 0.0)
+    r = geometry.radial_offset_m
+    denom = r * r + core_r * core_r
+    v_theta = (gamma_t / (2.0 * math.pi)) * (r / denom)
+    v_axial = v_hover * decay * (core_r * core_r / denom) if geometry.is_hover_wash else 0.0
+    return InducedVelocityReport(gamma_0, gamma_t, core_r, v_theta, v_axial, math.hypot(v_theta, v_axial))
