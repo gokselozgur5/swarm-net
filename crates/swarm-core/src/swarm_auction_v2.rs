@@ -420,4 +420,33 @@ mod tests {
         let drained = make_agent(3, 0.0, 20.0);
         assert_eq!(evaluate_bundle(&drained, &bundle, &cfg), Err(AuctionError::InfeasibleBundle));
     }
+
+    #[test]
+    fn marginal_value_reflects_route_extension_and_conflicts() {
+        let cfg = AuctionConfig::default();
+        let agent = make_agent(1, 0.0, 95.0);
+        let t1 = make_task(1, 20.0, 60.0, Some(7));
+        let t2 = make_task(2, 40.0, 60.0, None);
+        let t3_conflict = make_task(3, 25.0, 80.0, Some(7));
+        let m1 = marginal_task_value(&agent, &[], &t1, &cfg).expect("singleton");
+        let m2 = marginal_task_value(&agent, &[t1], &t2, &cfg).expect("extension");
+        assert!(m1 > 0.0 && m2 > 0.0);
+        assert_eq!(marginal_task_value(&agent, &[t1], &t3_conflict, &cfg), Err(AuctionError::InfeasibleBundle));
+    }
+
+    #[test]
+    fn build_agent_bids_respects_bundle_cap_and_conflict_groups() {
+        let cfg = AuctionConfig { max_bundle_size: 2, ..Default::default() };
+        let agent = make_agent(1, 0.0, 95.0);
+        let tasks = [
+            make_task(1, 10.0, 50.0, Some(1)),
+            make_task(2, 15.0, 45.0, Some(1)),
+            make_task(3, 30.0, 55.0, None),
+            make_task(4, 50.0, 52.0, None),
+        ];
+        let bids = build_agent_bids(&agent, &tasks, &cfg).expect("bids");
+        assert!(bids.iter().all(|b| b.task_ids.len() <= 2 && b.net_value > 0.0));
+        assert!(bids.iter().any(|b| b.task_ids.len() == 2));
+        assert!(!bids.iter().any(|b| b.task_ids.contains(&1) && b.task_ids.contains(&2)));
+    }
 }
