@@ -5,6 +5,7 @@ pub mod acoustic_beacon;
 pub mod adsb;
 pub mod aero_drag;
 pub mod airspace;
+pub mod airspace_notam;
 pub mod apriltag;
 pub mod auction;
 pub mod audit;
@@ -105,6 +106,9 @@ pub use aero_drag::{
     drag_force_n, dynamic_pressure_pa, terminal_velocity_mps, AeroDragConfig, AeroDragError,
 };
 pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
+pub use airspace_notam::{
+    NotamError, NotamNotice, NotamRegistry, NotamSeverity, RerouteAdvisory, TfrVolume, TimeWindow,
+};
 pub use apriltag::{
     estimate_tag_pose, AprilTagError, CameraIntrinsics, TagDetection, TagFamily, TagPose,
 };
