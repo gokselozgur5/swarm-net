@@ -210,3 +210,37 @@ pub fn evaluate_preflight_gate(
         min_cell_v,
     })
 }
+
+/// Stateful cold-weather LiPo heater and thermal floor controller.
+#[derive(Debug, Clone)]
+pub struct BatteryHeaterController {
+    config: BatteryHeaterConfig,
+    integral_error: f64,
+    active: bool,
+    mode: HeaterMode,
+}
+
+impl BatteryHeaterController {
+    /// Creates a new heater controller after validating configuration.
+    pub fn new(config: BatteryHeaterConfig) -> Result<Self, BatteryHeaterError> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            integral_error: 0.0,
+            active: false,
+            mode: HeaterMode::Off,
+        })
+    }
+
+    /// Resets integrator state and disables active heating.
+    pub fn reset(&mut self) {
+        self.integral_error = 0.0;
+        self.active = false;
+        self.mode = HeaterMode::Off;
+    }
+
+    /// Returns the most recent heater operating mode.
+    pub fn mode(&self) -> HeaterMode {
+        self.mode
+    }
+}
