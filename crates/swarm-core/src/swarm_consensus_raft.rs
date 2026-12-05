@@ -116,3 +116,52 @@ pub struct LeaseStatus {
     pub leader_id: Option<u32>,
     pub term: u64,
 }
+
+fn validate_time(now_s: f64) -> Result<(), RaftError> {
+    if !now_s.is_finite() || now_s < 0.0 {
+        return Err(RaftError::InvalidInput);
+    }
+    Ok(())
+}
+
+/// Evaluates whether a leader lease deadline remains valid at `now_s`.
+pub fn evaluate_lease_guard(
+    lease_deadline_s: Option<f64>,
+    now_s: f64,
+    term: u64,
+    leader_id: Option<u32>,
+) -> Result<LeaseStatus, RaftError> {
+    validate_time(now_s)?;
+    let remaining_s = lease_deadline_s.map_or(0.0, |dl| (dl - now_s).max(0.0));
+    let is_valid = leader_id.is_some() && remaining_s > 0.0;
+    Ok(LeaseStatus { is_valid, remaining_s, leader_id, term })
+}
+
+/// Point-in-time consensus snapshot of a Raft node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NodeSnapshot {
+    pub node_id: u32,
+    pub role: RaftRole,
+    pub current_term: u64,
+    pub voted_for: Option<u32>,
+    pub leader_id: Option<u32>,
+    pub lease_valid: bool,
+    pub votes_received: usize,
+}
+
+/// Stateful Raft leader election and lease-guarded node state machine.
+#[derive(Debug, Clone)]
+pub struct RaftNode {
+    pub node_id: u32,
+    pub config: RaftConfig,
+    role: RaftRole,
+    current_term: u64,
+    voted_for: Option<u32>,
+    leader_id: Option<u32>,
+    last_log_term: u64,
+    last_log_index: u64,
+    election_deadline_s: f64,
+    lease_deadline_s: Option<f64>,
+    votes_granted: BTreeSet<u32>,
+    lease_acks: BTreeMap<u32, f64>,
+}
