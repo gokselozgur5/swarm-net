@@ -161,3 +161,50 @@ def accel_enu_to_body_tilt(
     cos_tilt = max(math.cos(roll_rad) * math.cos(pitch_rad), 1e-3)
     thrust_scale = (effective_up / gravity_mps2) / cos_tilt
     return roll_rad, pitch_rad, thrust_scale, clamped
+
+
+class WindGustRejector:
+    """Stateful disturbance observer and feedforward wind gust rejector."""
+
+    def __init__(self, config: WindRejectorConfig | None = None) -> None:
+        self.config = config or WindRejectorConfig()
+        self._disturbance = Vec3(0.0, 0.0, 0.0)
+        self._wind = Vec3(0.0, 0.0, 0.0)
+
+    def reset(self) -> None:
+        """Reset observer disturbance and ambient wind state."""
+        self._disturbance = Vec3(0.0, 0.0, 0.0)
+        self._wind = Vec3(0.0, 0.0, 0.0)
+
+    def update(
+        self,
+        measurement: SensorMeasurement,
+        commanded_accel_enu: Vec3 | None = None,
+        dt: float = 0.02,
+    ) -> RejectionCommand:
+        """Advance observer by dt and return feedforward rejection command."""
+        _require_finite(dt, "dt")
+        if dt <= 0.0:
+            raise ValueError("dt must be positive")
+        cfg = self.config
+        cmd = commanded_accel_enu or Vec3(0.0, 0.0, 0.0)
+        residual = compute_specific_force_residual(measurement.imu_specific_force_enu, cmd, cfg.gravity_mps2)
+        alpha_obs = 1.0 - math.exp(-cfg.observer_gain * dt)
+        self._disturbance = _vec3_lerp(self._disturbance, residual, alpha_obs)
+        alpha_air = dt / (cfg.air_lpf_tau_s + dt)
+        if measurement.airspeed_vec_enu is not None:
+            wind_meas = estimate_wind_from_velocity(measurement.ground_vel_enu, measurement.airspeed_vec_enu)
+            self._wind = _vec3_lerp(self._wind, wind_meas, alpha_air)
+        elif cfg.drag_coeff > 0.0:
+            k_drag = cfg.drag_coeff / cfg.mass_kg
+            wind_obs = Vec3(
+                measurement.ground_vel_enu.x + self._disturbance.x / k_drag,
+                measurement.ground_vel_enu.y + self._disturbance.y / k_drag,
+                measurement.ground_vel_enu.z + self._disturbance.z / k_drag,
+            )
+            self._wind = _vec3_lerp(self._wind, wind_obs, alpha_air)
+        gust_mag = _vec3_norm(self._disturbance)
+        est = GustEstimate(self._wind, self._disturbance, gust_mag, gust_mag >= cfg.gust_onset_thresh_mps2)
+        ff = Vec3(-cfg.feedforward_gain * self._disturbance.x, -cfg.feedforward_gain * self._disturbance.y, -cfg.feedforward_gain * self._disturbance.z)
+        roll, pitch, thrust, clamped = accel_enu_to_body_tilt(ff, measurement.yaw_rad, cfg.gravity_mps2, cfg.max_tilt_rad)
+        return RejectionCommand(ff, roll, pitch, thrust, clamped, est)
