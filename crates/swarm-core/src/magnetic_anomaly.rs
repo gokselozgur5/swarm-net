@@ -198,4 +198,47 @@ impl MagneticAnomalyDetector {
         self.rejected_since_sec = None;
         self.last_timestamp_sec = None;
     }
+
+    pub fn update(&mut self, sample: &MagSample) -> Result<AnomalyAssessment, MagneticAnomalyError> {
+        let residuals = evaluate_residuals(sample, &self.reference, &self.config)?;
+        if self.last_timestamp_sec.is_some_and(|prev| sample.timestamp_sec < prev) {
+            return Err(MagneticAnomalyError::NonIncreasingTimestamp);
+        }
+        self.last_timestamp_sec = Some(sample.timestamp_sec);
+        if residuals.is_anomalous {
+            self.clean_streak = 0;
+            self.anomaly_streak = self.anomaly_streak.saturating_add(1);
+            if !self.rejected && self.anomaly_streak >= self.config.reject_streak {
+                self.rejected = true;
+                self.rejected_since_sec = Some(sample.timestamp_sec);
+                self.rejection_events = self.rejection_events.saturating_add(1);
+            }
+        } else {
+            self.anomaly_streak = 0;
+            self.clean_streak = self.clean_streak.saturating_add(1);
+            let held = self.rejected_since_sec
+                .is_some_and(|t0| sample.timestamp_sec - t0 >= self.config.min_reject_hold_sec);
+            if self.rejected && held && self.clean_streak >= self.config.recover_streak {
+                self.rejected = false;
+                self.rejected_since_sec = None;
+            }
+        }
+        let status = if self.rejected {
+            DetectorStatus::Rejected
+        } else if self.anomaly_streak > 0 {
+            DetectorStatus::Suspect
+        } else {
+            DetectorStatus::Nominal
+        };
+        Ok(AnomalyAssessment {
+            status,
+            mag_rejected: self.rejected,
+            heading_fallback_active: self.rejected,
+            heading_source: self.heading_source(),
+            residuals,
+            anomaly_streak: self.anomaly_streak,
+            clean_streak: self.clean_streak,
+            rejection_events: self.rejection_events,
+        })
+    }
 }
