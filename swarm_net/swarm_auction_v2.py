@@ -282,3 +282,19 @@ def solve_marginal_auction(
         current_bids[win_aid] = win_bid
     winners = [b for b in current_bids.values() if b is not None]
     return _build_auction_result(winners, [t.task_id for t in tasks])
+
+
+def run_combinatorial_auction(
+    agents: Sequence[AuctionAgent],
+    tasks: Sequence[AuctionTask],
+    config: AuctionConfig | None = None,
+    strategy: str = "marginal",
+    candidate_limit: int | None = None,
+) -> AuctionResult:
+    """Run combinatorial bundle auction using marginal or greedy_bundles WDP."""
+    if strategy == "marginal":
+        return solve_marginal_auction(agents, tasks, config)
+    if strategy == "greedy_bundles":
+        bids = generate_all_bids(agents, tasks, config, candidate_limit)
+        return resolve_bundle_bids(bids, [t.task_id for t in tasks])
+    raise ValueError(f"unsupported auction strategy: {strategy!r}")
