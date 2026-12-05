@@ -390,3 +390,33 @@ class SwarmKpiAggregator:
         )
         self._history.append(snap)
         return snap
+
+    def node_breakdown(self, timestamp_s: float | None = None) -> dict[str, NodeKpiSummary]:
+        """Return per-node KPI summaries and SLA tiers inside the active window."""
+        _, _, active = self._active_window(timestamp_s)
+        grouped: dict[str, list[KpiSample]] = {}
+        for sample in active:
+            grouped.setdefault(sample.node_id, []).append(sample)
+        result: dict[str, NodeKpiSummary] = {}
+        for node_id in sorted(grouped):
+            samples = grouped[node_id]
+            loss, energy, form, comp = _weighted_means(samples)
+            breakdown = compute_score_breakdown(loss, energy, form, comp, self._policy)
+            sla = compute_weighted_sla_score(breakdown, self._policy.weights)
+            result[node_id] = NodeKpiSummary(
+                node_id=node_id,
+                sample_count=len(samples),
+                mean_packet_loss_rate=loss,
+                mean_energy_efficiency=energy,
+                mean_formation_error_m=form,
+                mean_completion_rate=comp,
+                sla_score=sla,
+                tier=classify_sla_tier(sla, self._policy),
+            )
+        return result
+
+    def trend_delta(self) -> float | None:
+        """Return SLA score change between the last two evaluations, or None."""
+        if len(self._history) < 2:
+            return None
+        return self._history[-1].sla_score - self._history[-2].sla_score
