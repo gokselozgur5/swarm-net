@@ -105,8 +105,9 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(owner, "d1")
         sim.mesh.jam(owner)
         sim.step(dt=1.0)
+        sim.step(dt=1.0)
         self.assertTrue(drones[owner].alive)
-        self.assertIn(tasks["t1"].assigned_to, (None, "d2"))
+        self.assertEqual(tasks["t1"].assigned_to, "d2")
         self.assertGreater(
             sim.sim_time - drones[owner].last_heartbeat,
             sim.coordinator.heartbeat_timeout,
