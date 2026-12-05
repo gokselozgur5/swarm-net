@@ -261,4 +261,48 @@ impl LocalTangentFrame {
     pub fn origin_ecef(&self) -> EcefPoint {
         self.origin_ecef
     }
+
+    /// Projects an ECEF point into local East-North-Up meters.
+    pub fn ecef_to_enu(&self, target: EcefPoint) -> Result<EnuPoint, GeodeticError> {
+        target.validate()?;
+        let dx = target.x_m - self.origin_ecef.x_m;
+        let dy = target.y_m - self.origin_ecef.y_m;
+        let dz = target.z_m - self.origin_ecef.z_m;
+        let t = self.cos_lon * dx + self.sin_lon * dy;
+        Ok(EnuPoint {
+            east_m: -self.sin_lon * dx + self.cos_lon * dy,
+            north_m: -self.sin_lat * t + self.cos_lat * dz,
+            up_m: self.cos_lat * t + self.sin_lat * dz,
+        })
+    }
+
+    /// Converts local East-North-Up meters into ECEF coordinates.
+    pub fn enu_to_ecef(&self, enu: EnuPoint) -> Result<EcefPoint, GeodeticError> {
+        enu.validate()?;
+        let t = -self.sin_lat * enu.north_m + self.cos_lat * enu.up_m;
+        Ok(EcefPoint {
+            x_m: self.origin_ecef.x_m - self.sin_lon * enu.east_m + self.cos_lon * t,
+            y_m: self.origin_ecef.y_m + self.cos_lon * enu.east_m + self.sin_lon * t,
+            z_m: self.origin_ecef.z_m + self.cos_lat * enu.north_m + self.sin_lat * enu.up_m,
+        })
+    }
+
+    /// Projects a geodetic LLA target into this local ENU frame.
+    pub fn lla_to_enu(&self, target: LlaPoint) -> Result<EnuPoint, GeodeticError> {
+        self.ecef_to_enu(lla_to_ecef(target)?)
+    }
+
+    /// Converts a local ENU point into WGS84 geodetic LLA coordinates.
+    pub fn enu_to_lla(&self, enu: EnuPoint) -> Result<LlaPoint, GeodeticError> {
+        ecef_to_lla(self.enu_to_ecef(enu)?)
+    }
+
+    /// Converts a local ENU point into WGS84 LLA with custom solver config.
+    pub fn enu_to_lla_with_config(
+        &self,
+        enu: EnuPoint,
+        cfg: &EcefToLlaConfig,
+    ) -> Result<LlaPoint, GeodeticError> {
+        ecef_to_lla_with_config(self.enu_to_ecef(enu)?, cfg)
+    }
 }
