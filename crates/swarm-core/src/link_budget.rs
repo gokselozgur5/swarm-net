@@ -235,3 +235,30 @@ pub fn los_clearance_m(
     let los_alt_m = tx_alt_m + (rx_alt_m - tx_alt_m) * (d1_m / (d1_m + d2_m));
     Ok(los_alt_m - obstacle_top_m)
 }
+
+/// Evaluates first-Fresnel clearance against a minimum clearance ratio (typically 0.60).
+pub fn evaluate_fresnel_clearance(
+    d1_m: f64,
+    d2_m: f64,
+    freq_hz: f64,
+    actual_clearance_m: f64,
+    min_ratio: f64,
+) -> Result<FresnelAssessment, LinkBudgetError> {
+    if !actual_clearance_m.is_finite() || !min_ratio.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if !(0.0 < min_ratio && min_ratio <= 1.0) {
+        return Err(LinkBudgetError::InvalidConfig("min_ratio must be in (0, 1]"));
+    }
+    let radius_m = compute_fresnel_radius_m(1, d1_m, d2_m, freq_hz)?;
+    let required_clearance_m = radius_m * min_ratio;
+    let clearance_ratio = actual_clearance_m / radius_m;
+    Ok(FresnelAssessment {
+        zone_n: 1,
+        radius_m,
+        required_clearance_m,
+        actual_clearance_m,
+        clearance_ratio,
+        passes_60_percent: actual_clearance_m >= required_clearance_m,
+    })
+}
