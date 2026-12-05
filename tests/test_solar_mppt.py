@@ -91,3 +91,40 @@ def test_mppt_perturb_observe_convergence_and_standby() -> None:
     assert not idle.active and not idle.tracking_locked and idle.delta_v == 0.0
     with pytest.raises(ValueError):
         tracker.step(-1.0, 1.0)
+
+
+def test_net_energy_balance_modes_and_endurance() -> None:
+    batt = BatteryPackState(stored_wh=120.0, capacity_wh=200.0, reserve_wh=20.0, charge_efficiency=0.9)
+    load = LoadProfile(propulsion_w=80.0, avionics_w=15.0, payload_w=5.0)
+    surplus = estimate_net_energy_balance(150.0, load, batt)
+    assert surplus.mode is EnduranceMode.NET_SURPLUS
+    assert surplus.net_power_w == pytest.approx(50.0)
+    assert surplus.battery_rate_wh_per_h == pytest.approx(45.0)
+    assert math.isinf(surplus.endurance_hours)
+    assert surplus.time_to_full_hours == pytest.approx(80.0 / 45.0)
+    sustaining = estimate_net_energy_balance(100.5, load, batt)
+    assert sustaining.mode is EnduranceMode.SUSTAINING
+    deficit = estimate_net_energy_balance(60.0, load, batt)
+    assert deficit.mode is EnduranceMode.NET_DEFICIT
+    assert deficit.endurance_hours == pytest.approx(100.0 / 40.0)
+    night = estimate_net_energy_balance(0.0, load, batt)
+    assert night.mode is EnduranceMode.NIGHT_DRAIN
+    assert night.endurance_hours == pytest.approx(1.0)
+
+
+def test_mission_energy_forecast_surplus_and_depletion() -> None:
+    batt = BatteryPackState(stored_wh=100.0, capacity_wh=250.0, reserve_wh=30.0, charge_efficiency=0.9)
+    load = LoadProfile(propulsion_w=70.0, avionics_w=10.0, payload_w=5.0)
+    day = SolarIrradiance(900.0, 100.0, 180.0, 75.0)
+    night = SolarIrradiance(0.0, 0.0, 270.0, -10.0)
+    ok_forecast = forecast_mission_energy(
+        [MissionSolarSegment(2.0, day, WingAttitude(), load), MissionSolarSegment(1.0, night, WingAttitude(), load)],
+        batt,
+    )
+    assert ok_forecast.survives_above_reserve
+    assert ok_forecast.depletion_hour is None
+    assert ok_forecast.total_solar_wh > 0.0
+    low_batt = BatteryPackState(stored_wh=60.0, capacity_wh=250.0, reserve_wh=30.0, charge_efficiency=0.9)
+    fail_forecast = forecast_mission_energy([MissionSolarSegment(1.0, night, WingAttitude(), load)], low_batt)
+    assert not fail_forecast.survives_above_reserve
+    assert fail_forecast.depletion_hour == pytest.approx(30.0 / 85.0)
