@@ -340,3 +340,29 @@ def plan_parallel_track(
     return _compile_sweep_plan(
         SweepMode.PARALLEL_TRACK, spec, active_drift, points, actual_spacing, prior_pod, compensate_live_drift
     )
+
+
+def select_sweep_mode(spec: SweepSpec, datum_uncertainty_m: float = 0.0) -> SweepMode:
+    """Choose expanding-square for localized datums and parallel-track otherwise."""
+    _require_finite(datum_uncertainty_m, "datum_uncertainty_m")
+    if datum_uncertainty_m < 0.0:
+        raise ValueError("datum_uncertainty_m must be non-negative")
+    aspect = max(spec.area_width_m, spec.area_height_m) / min(spec.area_width_m, spec.area_height_m)
+    if datum_uncertainty_m <= 2.0 * spec.sweep_width_m and aspect <= 1.5:
+        return SweepMode.EXPANDING_SQUARE
+    return SweepMode.PARALLEL_TRACK
+
+
+def plan_sar_sweep(
+    spec: SweepSpec,
+    mode: SweepMode | str | None = None,
+    drift: WindDrift | None = None,
+    datum_uncertainty_m: float = 0.0,
+    prior_pod: float = 0.0,
+    compensate_live_drift: bool = False,
+) -> SweepPlan:
+    """Plan an adaptive SAR sweep using explicit or automatically selected mode."""
+    chosen = SweepMode(mode) if mode is not None else select_sweep_mode(spec, datum_uncertainty_m)
+    if chosen is SweepMode.EXPANDING_SQUARE:
+        return plan_adaptive_expanding_square(spec, drift, prior_pod, compensate_live_drift)
+    return plan_parallel_track(spec, drift, prior_pod, compensate_live_drift)
