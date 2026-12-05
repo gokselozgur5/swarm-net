@@ -197,3 +197,42 @@ def resolve_track_spacing(spec: SweepSpec) -> float:
     if spec.target_pod is not None:
         return required_track_spacing(spec.sweep_width_m, spec.target_pod, spec.detection_model)
     return spec.sweep_width_m * (1.0 - spec.overlap_ratio)
+
+
+def advance_datum(datum: Vec3, drift: WindDrift, elapsed_s: float | None = None) -> Vec3:
+    """Shift search datum forward by target surface drift over elapsed time."""
+    dt = drift.datum_elapsed_s if elapsed_s is None else elapsed_s
+    _require_finite(dt, "elapsed_s")
+    if dt < 0.0:
+        raise ValueError("elapsed_s must be non-negative")
+    return Vec3(
+        datum.x + drift.target_drift_x_mps * dt,
+        datum.y + drift.target_drift_y_mps * dt,
+        datum.z,
+    )
+
+
+def solve_wind_triangle(
+    track_heading_rad: float,
+    airspeed_mps: float,
+    wind_x_mps: float,
+    wind_y_mps: float,
+) -> tuple[float, float, float]:
+    """Compute (ground_speed_mps, body_heading_rad, crab_angle_rad) for a track."""
+    _require_finite(track_heading_rad, "track_heading_rad")
+    _require_positive(airspeed_mps, "airspeed_mps")
+    _require_finite(wind_x_mps, "wind_x_mps")
+    _require_finite(wind_y_mps, "wind_y_mps")
+    ux, uy = math.cos(track_heading_rad), math.sin(track_heading_rad)
+    w_along = wind_x_mps * ux + wind_y_mps * uy
+    w_cross = -wind_x_mps * uy + wind_y_mps * ux
+    if abs(w_cross) >= airspeed_mps:
+        raise ValueError("crosswind exceeds airspeed; track unachievable")
+    v_along = math.sqrt(airspeed_mps * airspeed_mps - w_cross * w_cross)
+    ground_speed = v_along + w_along
+    if ground_speed <= 0.0:
+        raise ValueError("headwind prevents positive ground speed")
+    heading_rad = math.atan2(ground_speed * uy - wind_y_mps, ground_speed * ux - wind_x_mps)
+    diff = heading_rad - track_heading_rad
+    crab_rad = math.atan2(math.sin(diff), math.cos(diff))
+    return ground_speed, heading_rad, crab_rad
