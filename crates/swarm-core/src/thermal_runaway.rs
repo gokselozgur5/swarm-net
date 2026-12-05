@@ -246,3 +246,23 @@ impl ThermalRunawayGuard {
         self.filtered_slope_c_per_s
     }
 }
+
+impl ThermalRunawayGuard {
+    fn update_slope(&mut self, timestamp_s: f64, temp_c: f64) -> Result<(), ThermalRunawayError> {
+        let Some((prev_ts, prev_temp)) = self.prev_sample else {
+            self.prev_sample = Some((timestamp_s, temp_c));
+            return Ok(());
+        };
+        if timestamp_s <= prev_ts {
+            return Err(ThermalRunawayError::NonMonotonicTime);
+        }
+        let dt_s = timestamp_s - prev_ts;
+        if dt_s >= self.config.min_dt_s {
+            let inst = compute_thermal_slope(prev_temp, temp_c, dt_s)?;
+            let a = self.config.slope_ema_alpha;
+            self.filtered_slope_c_per_s = a * inst + (1.0 - a) * self.filtered_slope_c_per_s;
+            self.prev_sample = Some((timestamp_s, temp_c));
+        }
+        Ok(())
+    }
+}
