@@ -109,3 +109,34 @@ def test_hysteresis_rejection_deadband_and_dwell_recovery() -> None:
         assert st.mag_rejected and st.recovery_count == idx + 1
     st = det.update_ned(30000.0, 0.0, 40000.0, dt_s=0.1)
     assert not st.mag_rejected and not st.heading_fallback_active and st.heading_source == "magnetometer"
+
+
+def test_severe_spike_body_flight_and_reference_update() -> None:
+    ref = MagneticReference(25000.0, 2000.0, 40000.0)
+    cfg = MagneticAnomalyConfig(enter_confirm_samples=4, exit_confirm_samples=2, min_reject_dwell_s=0.1)
+    det = MagneticAnomalyDetector(ref, cfg)
+
+    # Severe spike (>35% norm residual) bypasses confirm count and triggers immediate fallback.
+    spike = det.update_ned(50000.0, 4000.0, 80000.0, dt_s=0.05)
+    assert spike.mag_rejected and spike.fallback_triggered_edge and spike.heading_fallback_active
+
+    # Recover cleanly after dwell and exit confirm count.
+    for _ in range(3):
+        det.update_ned(25000.0, 2000.0, 40000.0, dt_s=0.05)
+    assert not det.mag_rejected
+
+    # Banked turn in clean field should not false-trip body-frame detector.
+    for yaw in (0.0, 0.8, 1.6, 2.4):
+        bx, by, bz = _ned_to_body(25000.0, 2000.0, 40000.0, 0.45, -0.2, yaw)
+        assert not det.update_body(bx, by, bz, 0.45, -0.2, dt_s=0.1).mag_rejected
+
+    # Local magnetic interference in body frame (iron structure) trips fallback.
+    bx, by, bz = _ned_to_body(25000.0, 2000.0, 40000.0, 0.45, -0.2, 0.5)
+    assert det.update_body(bx + 25000.0, by - 10000.0, bz + 20000.0, 0.45, -0.2, dt_s=0.1).mag_rejected
+
+    det.reset()
+    new_ref = MagneticReference(18000.0, -3000.0, -32000.0)
+    det.set_reference(new_ref)
+    assert not det.update_ned(18000.0, -3000.0, -32000.0, dt_s=0.1).mag_rejected
+    with pytest.raises(ValueError):
+        det.update_ned(18000.0, -3000.0, -32000.0, dt_s=-0.01)
