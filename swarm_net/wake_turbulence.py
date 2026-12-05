@@ -265,3 +265,30 @@ class WakeTurbulenceGuard:
         vel = compute_induced_tangential_velocity(source, geom, self.config)
         adv = recommend_wake_separation(geom, vel, self.config)
         return geom, vel, adv
+
+    def evaluate(self, follower: FollowerState, sources: list[WakeSourceState], timestamp_s: float) -> WakeTurbulenceReport:
+        """Evaluate all wake sources and return the highest-risk separation advisory."""
+        if not math.isfinite(timestamp_s):
+            raise ValueError("timestamp_s must be finite")
+        if self._prev_ts is not None and timestamp_s <= self._prev_ts:
+            raise ValueError("timestamp_s must be strictly increasing")
+        self._prev_ts = timestamp_s
+        rank = {WakeSeverity.NOMINAL: 0, WakeSeverity.ADVISORY: 1, WakeSeverity.WARNING: 2, WakeSeverity.CRITICAL: 3}
+        best = max(
+            ((s.source_id, *self.assess_pair(s, follower)) for s in sources if s.source_id != follower.follower_id),
+            key=lambda item: (rank[item[3].severity], item[2].effective_velocity_mps),
+            default=None,
+        )
+        if best is None:
+            self._confirm_count = 0
+            nom = SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, self.config.min_lateral_margin_m, self.config.min_vertical_margin_m, 0.0, 0.0, "no_sources")
+            return WakeTurbulenceReport(timestamp_s, None, None, None, nom, self.hold_latched)
+        src_id, geom, vel, adv = best
+        self._confirm_count = self._confirm_count + 1 if adv.severity == WakeSeverity.CRITICAL else 0
+        if self._confirm_count >= self.config.hold_confirm_steps:
+            self.hold_latched = True
+        elif adv.severity == WakeSeverity.CRITICAL:
+            adv = SeparationAdvisory(WakeSeverity.WARNING, WakeAdvisoryAction.OFFSET_LATERAL, adv.required_lateral_m, adv.required_vertical_m, adv.lateral_delta_m, adv.vertical_delta_m, adv.reason)
+        if self.hold_latched:
+            adv = SeparationAdvisory(WakeSeverity.CRITICAL, WakeAdvisoryAction.HOLD_SEPARATION, adv.required_lateral_m, adv.required_vertical_m, adv.lateral_delta_m, adv.vertical_delta_m, "hold_latched")
+        return WakeTurbulenceReport(timestamp_s, src_id, geom, vel, adv, self.hold_latched)
