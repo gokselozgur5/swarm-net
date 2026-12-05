@@ -328,4 +328,28 @@ mod tests {
         ));
         assert_eq!(estimate_circulation_m2s(8.0, f64::INFINITY, 1.6, 1.225), Err(WakeError::NonFiniteInput));
     }
+
+    #[test]
+    fn wake_cone_geometry_tracks_trailing_and_hover_wash() {
+        let cfg = WakeConfig::default();
+        let leader = sample_leader();
+        let trail = compute_wake_geometry(&leader, Vec3::new(-20.0, 0.0, 48.8), &cfg).unwrap();
+        assert!(trail.in_wake_cone && (trail.axial_dist_m - 20.0).abs() < 1e-9);
+        let ahead = compute_wake_geometry(&leader, Vec3::new(10.0, 0.0, 50.0), &cfg).unwrap();
+        assert!(!ahead.in_wake_cone && ahead.axial_dist_m < 0.0);
+        let hover = WakeLeader { velocity_mps: Vec3::default(), ..leader };
+        let below = compute_wake_geometry(&hover, Vec3::new(0.0, 0.2, 42.0), &cfg).unwrap();
+        assert!(below.in_wake_cone && (below.axial_dist_m - 8.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn burnham_hallock_velocity_peaks_at_core_and_decays_axially() {
+        let cfg = WakeConfig::default();
+        let v_center = induced_tangential_velocity_mps(12.0, 1.6, 15.0, 0.0, &cfg).unwrap();
+        let r_c = vortex_core_radius_m(1.6, 15.0, &cfg);
+        let v_core = induced_tangential_velocity_mps(12.0, 1.6, 15.0, r_c, &cfg).unwrap();
+        let v_far = induced_tangential_velocity_mps(12.0, 1.6, 15.0, 12.0, &cfg).unwrap();
+        let v_aft = induced_tangential_velocity_mps(12.0, 1.6, 60.0, r_c, &cfg).unwrap();
+        assert!(v_center == 0.0 && v_core > v_far && v_core > v_aft);
+    }
 }
