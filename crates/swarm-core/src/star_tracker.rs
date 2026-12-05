@@ -128,3 +128,48 @@ impl StarObservation {
         Ok(Self { dir_body: normalize_vec(dir_body)?, weight })
     }
 }
+
+/// 3x3 proper orthogonal attitude matrix mapping inertial to body frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AttitudeMatrix {
+    pub rows: [[f64; 3]; 3],
+}
+
+impl AttitudeMatrix {
+    /// Returns the 3x3 identity attitude matrix.
+    pub const fn identity() -> Self {
+        Self { rows: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] }
+    }
+
+    /// Rotates a 3D vector from inertial frame to body frame.
+    pub fn rotate(&self, v: Vec3) -> Vec3 {
+        let r = &self.rows;
+        Vec3::new(
+            r[0][0] * v.x + r[0][1] * v.y + r[0][2] * v.z,
+            r[1][0] * v.x + r[1][1] * v.y + r[1][2] * v.z,
+            r[2][0] * v.x + r[2][1] * v.y + r[2][2] * v.z,
+        )
+    }
+
+    /// Returns the transpose (inverse) attitude matrix.
+    pub fn transpose(&self) -> Self {
+        let r = &self.rows;
+        Self { rows: [[r[0][0], r[1][0], r[2][0]], [r[0][1], r[1][1], r[2][1]], [r[0][2], r[1][2], r[2][2]]] }
+    }
+
+    /// Computes the determinant of the 3x3 matrix.
+    pub fn determinant(&self) -> f64 {
+        let r = &self.rows;
+        r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1])
+            - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
+            + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0])
+    }
+
+    /// Computes the geodesic rotation angle in `[0, PI]` between two attitudes.
+    pub fn angular_distance_rad(&self, other: &Self) -> f64 {
+        let a = &self.rows;
+        let b = &other.rows;
+        let trace = (0..3).map(|i| a[i][0] * b[i][0] + a[i][1] * b[i][1] + a[i][2] * b[i][2]).sum::<f64>();
+        ((trace - 1.0) * 0.5).clamp(-1.0, 1.0).acos()
+    }
+}
