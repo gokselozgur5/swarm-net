@@ -366,4 +366,22 @@ mod tests {
         let crit = ProfileAnalysis { min_predicted_agl_m: 4.0, ..analysis };
         assert!((compute_climb_rate_cmd(44.0, 4.0, &crit, 0.0, &cfg).unwrap() - cfg.max_climb_rate_mps).abs() < 1e-9);
     }
+
+    #[test]
+    fn controller_steps_over_ridge_and_rejects_bad_inputs() {
+        let grid = ridge_grid();
+        let cfg = TerrainFollowingConfig::default();
+        let mut ctrl = TerrainFollowingController::new(cfg).unwrap();
+        assert_eq!(ctrl.last_valid_agl_m(), None);
+        let cmd = ctrl.step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, 10.0).unwrap();
+        assert_eq!(cmd.status, ClearanceStatus::RidgeWarning);
+        assert!(!cmd.clearance_ok);
+        assert!(cmd.climb_rate_mps > 0.0);
+        assert_eq!(ctrl.last_valid_agl_m(), Some(40.0));
+        assert_eq!(analyze_ridge_profile(&[], 50.0, &cfg), Err(TerrainFollowingError::EmptyProfile));
+        let invalid = [RadarSample { distance_ahead_m: 0.0, ground_elevation_m: 10.0, measured_agl_m: 20.0, valid: false }];
+        assert_eq!(analyze_ridge_profile(&invalid, 30.0, &cfg), Err(TerrainFollowingError::InvalidProfile));
+        assert_eq!(ctrl.step(&grid, Vec3::new(f64::NAN, 0.0, 50.0), 0.0, 5.0), Err(TerrainFollowingError::NonFiniteInput));
+        assert_eq!(ctrl.step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, -1.0), Err(TerrainFollowingError::OutOfEnvelope));
+    }
 }
