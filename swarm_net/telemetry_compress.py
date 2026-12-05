@@ -171,3 +171,43 @@ def decode_svarint(data: bytes | bytearray | memoryview, offset: int = 0) -> tup
     raw, next_offset = decode_uvarint(data, offset)
     return zigzag_decode(raw), next_offset
 
+
+def quantize_value(value: float, step: float) -> int:
+    """Quantize a finite floating-point scalar to the nearest integer step."""
+    step_val = _require_positive_finite(step, "step")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise ValueError("value must be finite")
+    return round(float(value) / step_val)
+
+
+def quantize_sample(
+    sample: TelemetrySample,
+    config: QuantizationConfig = QuantizationConfig(),
+) -> QuantizedSample:
+    """Quantize a floating-point telemetry sample into integer grid coordinates."""
+    px, py, pz = sample.position
+    vx, vy, vz = sample.velocity
+    return QuantizedSample(
+        timestamp_ms=sample.timestamp_ms,
+        pos_q=(quantize_value(px, config.pos_step_m), quantize_value(py, config.pos_step_m), quantize_value(pz, config.pos_step_m)),
+        vel_q=(quantize_value(vx, config.vel_step_mps), quantize_value(vy, config.vel_step_mps), quantize_value(vz, config.vel_step_mps)),
+        battery_q=quantize_value(sample.battery_pct, config.battery_step_pct),
+    )
+
+
+def dequantize_sample(
+    qsample: QuantizedSample,
+    config: QuantizationConfig = QuantizationConfig(),
+) -> TelemetrySample:
+    """Reconstruct a floating-point telemetry sample from quantized integer fields."""
+    qx, qy, qz = qsample.pos_q
+    ux, uy, uz = qsample.vel_q
+    ps, vs = config.pos_step_m, config.vel_step_mps
+    bat = max(0.0, min(100.0, qsample.battery_q * config.battery_step_pct))
+    return TelemetrySample(
+        timestamp_ms=qsample.timestamp_ms,
+        position=(0.0 if qx == 0 else qx * ps, 0.0 if qy == 0 else qy * ps, 0.0 if qz == 0 else qz * ps),
+        velocity=(0.0 if ux == 0 else ux * vs, 0.0 if uy == 0 else uy * vs, 0.0 if uz == 0 else uz * vs),
+        battery_pct=0.0 if bat == 0.0 else bat,
+    )
+
