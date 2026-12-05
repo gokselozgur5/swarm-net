@@ -292,3 +292,48 @@ def _geometry_spread(observations: Sequence[BearingObservation], rays: Sequence[
             cz = di.x * dj.y - di.y * dj.x
             max_cross = max(max_cross, math.sqrt(cx * cx + cy * cy + cz * cz))
     return max_baseline, max_cross
+
+
+def _solve_linear_system(matrix: list[list[float]], rhs: list[float]) -> list[float]:
+    n = len(rhs)
+    aug = [row[:] + [rhs[idx]] for idx, row in enumerate(matrix)]
+    for col in range(n):
+        pivot = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[pivot][col]) <= 1e-12:
+            raise ValueError("singular triangulation geometry")
+        aug[col], aug[pivot] = aug[pivot], aug[col]
+        inv_diag = 1.0 / aug[col][col]
+        for j in range(col, n + 1):
+            aug[col][j] *= inv_diag
+        for row in range(n):
+            if row != col and aug[row][col] != 0.0:
+                factor = aug[row][col]
+                for j in range(col, n + 1):
+                    aug[row][j] -= factor * aug[col][j]
+    return [aug[i][n] for i in range(n)]
+
+
+def _solve_ray_intersection(
+    observations: Sequence[BearingObservation],
+    rays: Sequence[Vec3],
+    is_3d: bool,
+    regularization: float,
+) -> Vec3:
+    dim = 3 if is_3d else 2
+    a_mat = [[regularization if i == j else 0.0 for j in range(dim)] for i in range(dim)]
+    b_vec = [0.0] * dim
+    for obs, ray in zip(observations, rays):
+        d = (ray.x, ray.y, ray.z) if is_3d else (math.cos(obs.azimuth_rad), math.sin(obs.azimuth_rad))
+        p = (obs.observer_pos.x, obs.observer_pos.y, obs.observer_pos.z)
+        w = obs.confidence
+        for r in range(dim):
+            for c in range(dim):
+                proj = (1.0 if r == c else 0.0) - d[r] * d[c]
+                a_mat[r][c] += w * proj
+                b_vec[r] += w * proj * p[c]
+    sol = _solve_linear_system(a_mat, b_vec)
+    if is_3d:
+        return Vec3(sol[0], sol[1], sol[2])
+    total_w = sum(o.confidence for o in observations)
+    mean_z = sum(o.confidence * o.observer_pos.z for o in observations) / total_w
+    return Vec3(sol[0], sol[1], mean_z)
