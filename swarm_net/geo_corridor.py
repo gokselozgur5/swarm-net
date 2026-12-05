@@ -117,3 +117,52 @@ def corridors_conflict(
         return False
     dist = segment_to_segment_distance(a.start, a.end, b.start, b.end)
     return dist <= (a.radius_m + b.radius_m + clearance_m)
+
+
+class GeoCorridorManager:
+    """Manages 3D airspace corridor reservations and conflict checks."""
+
+    def __init__(self) -> None:
+        self._reservations: dict[str, CorridorReservation] = {}
+        self._counter: int = 0
+
+    def find_conflicts(
+        self,
+        corridor: CorridorSpec,
+        clearance_m: float = 0.0,
+        exclude_vehicle: str | None = None,
+    ) -> list[ConflictDetail]:
+        """Return active reservations conflicting with the candidate corridor."""
+        if clearance_m < 0.0:
+            raise ValueError("clearance_m cannot be negative")
+        conflicts: list[ConflictDetail] = []
+        for res in self._reservations.values():
+            if exclude_vehicle is not None and res.vehicle_id == exclude_vehicle:
+                continue
+            overlap = time_overlap_seconds(corridor, res.corridor)
+            if overlap <= 0.0:
+                continue
+            dist = segment_to_segment_distance(
+                corridor.start, corridor.end, res.corridor.start, res.corridor.end
+            )
+            if dist <= (corridor.radius_m + res.corridor.radius_m + clearance_m):
+                conflicts.append(
+                    ConflictDetail(res.reservation_id, res.vehicle_id, dist, overlap)
+                )
+        return conflicts
+
+    def reserve(
+        self, vehicle_id: str, corridor: CorridorSpec, clearance_m: float = 0.0
+    ) -> CorridorReservation | None:
+        """Reserve a 3D corridor if conflict-free, otherwise return None."""
+        if self.find_conflicts(corridor, clearance_m=clearance_m):
+            return None
+        self._counter += 1
+        res_id = f"geo-{self._counter:04d}"
+        res = CorridorReservation(res_id, vehicle_id, corridor)
+        self._reservations[res_id] = res
+        return res
+
+    def release(self, reservation_id: str) -> bool:
+        """Release an active reservation by ID."""
+        return self._reservations.pop(reservation_id, None) is not None
