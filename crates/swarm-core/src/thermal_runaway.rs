@@ -165,3 +165,42 @@ pub fn compute_thermal_slope(
     }
     Ok((curr_temp_c - prev_temp_c) / dt_s)
 }
+
+/// Classifies instantaneous thermal runaway stage from temperature, slope, and cell spread.
+pub fn classify_runaway_stage(
+    temp_c: f64,
+    slope_c_per_s: f64,
+    imbalance: &CellImbalanceReport,
+    cfg: &ThermalRunawayConfig,
+) -> Result<RunawayStage, ThermalRunawayError> {
+    cfg.validate()?;
+    if !temp_c.is_finite() || !slope_c_per_s.is_finite() {
+        return Err(ThermalRunawayError::NonFiniteInput);
+    }
+    let cell_collapse =
+        imbalance.min_v <= cfg.min_cell_voltage_v && slope_c_per_s >= cfg.warn_slope_c_per_s;
+    if temp_c >= cfg.critical_temp_c
+        || slope_c_per_s >= cfg.critical_slope_c_per_s
+        || imbalance.spread_v >= cfg.critical_cell_imbalance_v
+        || cell_collapse
+    {
+        return Ok(RunawayStage::EmergencyLand);
+    }
+    if temp_c >= cfg.warn_temp_c || slope_c_per_s >= cfg.warn_slope_c_per_s {
+        return Ok(RunawayStage::EarlyWarning);
+    }
+    if imbalance.spread_v >= cfg.warn_cell_imbalance_v || imbalance.min_v <= cfg.min_cell_voltage_v {
+        return Ok(RunawayStage::Watch);
+    }
+    Ok(RunawayStage::Nominal)
+}
+
+/// Maps a [`RunawayStage`] to the required protective [`GuardAction`].
+pub fn action_for_stage(stage: RunawayStage) -> GuardAction {
+    match stage {
+        RunawayStage::Nominal => GuardAction::Continue,
+        RunawayStage::Watch => GuardAction::DeratePower,
+        RunawayStage::EarlyWarning => GuardAction::ReturnToHome,
+        RunawayStage::EmergencyLand => GuardAction::EmergencyLandNow,
+    }
+}
