@@ -187,3 +187,46 @@ def detect_interference_spans(
     if run_start is not None:
         spans.append(_build_span(frame, run_start, len(frame.powers_dbm) - 1, total_span_hz, cfg))
     return spans
+
+
+def channel_bins(band: ChannelBand, frame: SpectrumFrame) -> tuple[float, ...]:
+    """Slice power bins overlapping the candidate channel frequency band."""
+    ch_start = band.center_freq_hz - 0.5 * band.bandwidth_hz
+    ch_end = band.center_freq_hz + 0.5 * band.bandwidth_hz
+    bins: list[float] = []
+    for idx, power in enumerate(frame.powers_dbm):
+        bin_start = frame.start_freq_hz + idx * frame.bin_width_hz
+        bin_end = bin_start + frame.bin_width_hz
+        if bin_end > ch_start and bin_start < ch_end:
+            bins.append(power)
+    if not bins:
+        raise ValueError(f"channel {band.channel_id} outside spectrum frame")
+    return tuple(bins)
+
+
+def score_channel(
+    band: ChannelBand,
+    frame: SpectrumFrame,
+    noise_floor_dbm: float,
+    persistence: float = 0.0,
+    cfg: RadarConfig = RadarConfig(),
+) -> ChannelScore:
+    """Compute cleanliness score [0, 1] and jam state for a single channel."""
+    bins = channel_bins(band, frame)
+    threshold = noise_floor_dbm + cfg.interference_margin_db
+    occupied = sum(1 for p in bins if p >= threshold)
+    occupancy = occupied / len(bins)
+    peak_dbm = max(bins)
+    excess_db = max(0.0, peak_dbm - noise_floor_dbm)
+    excess_penalty = min(1.0, excess_db / (3.0 * cfg.interference_margin_db))
+    persist = max(0.0, min(1.0, persistence))
+    penalty = min(1.0, 0.45 * occupancy + 0.35 * excess_penalty + cfg.persistence_penalty * persist)
+    return ChannelScore(
+        channel_id=band.channel_id,
+        center_freq_hz=band.center_freq_hz,
+        bandwidth_hz=band.bandwidth_hz,
+        clean_score=max(0.0, min(1.0, 1.0 - penalty)),
+        peak_dbm=peak_dbm,
+        occupancy_ratio=occupancy,
+        jammed=occupied > 0,
+    )
