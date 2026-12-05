@@ -311,3 +311,32 @@ def allocate_rotor_control(
     zero_cmd = WrenchCommand(0.0, 0.0, 0.0, 0.0)
     cutoff = solve_bounded_allocation(rotors, [0.0] * len(rotors), zero_cmd, cfg, include_yaw=True)
     return ControlDecision(FlightControlMode.EMERGENCY_CUTOFF, cutoff, avail, margin, True, healthy_cnt)
+
+
+@dataclass(frozen=True)
+class ControllerStepReport:
+    """Stateful rotor fault controller output with latched descent guard."""
+
+    timestamp_s: float
+    decision: ControlDecision
+    descent_streak: int
+    spin_descent_latched: bool
+
+
+class RotorFaultController:
+    """Stateful rotor loss allocator with chattering-resistant descent latch."""
+
+    def __init__(self, rotors: tuple[RotorSpec, ...], cfg: RotorFaultConfig = RotorFaultConfig()) -> None:
+        validate_rotor_fault_config(cfg)
+        validate_rotor_specs(rotors)
+        self._rotors = rotors
+        self._cfg = cfg
+        self._last_ts: float | None = None
+        self._descent_streak = 0
+        self._latched = False
+
+    def reset(self) -> None:
+        """Clear monotonic timestamp history and descent latch state."""
+        self._last_ts = None
+        self._descent_streak = 0
+        self._latched = False
