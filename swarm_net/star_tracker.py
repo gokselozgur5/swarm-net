@@ -79,3 +79,34 @@ def angular_distance_rad(u: Vec3, v: Vec3) -> float:
     """Return great-circle angle in [0, pi] between two unit vectors."""
     dot = max(-1.0, min(1.0, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]))
     return math.acos(dot)
+
+
+def radec_to_unit_vector(ra_deg: float, dec_deg: float) -> Vec3:
+    """Convert right ascension and declination in degrees to ECI unit vector."""
+    if not (math.isfinite(ra_deg) and math.isfinite(dec_deg) and -90.0 <= dec_deg <= 90.0):
+        raise ValueError("Require finite ra_deg and dec_deg in [-90, 90]")
+    ra, dec = math.radians(ra_deg), math.radians(dec_deg)
+    cos_dec = math.cos(dec)
+    return (cos_dec * math.cos(ra), cos_dec * math.sin(ra), math.sin(dec))
+
+
+def quaternion_to_matrix(quat: Quat) -> Mat3:
+    """Convert unit quaternion (w, x, y, z) to a 3x3 proper rotation matrix."""
+    w, x, y, z = quat
+    xx, yy, zz = x * x, y * y, z * z
+    xy, xz, yz = x * y, x * z, y * z
+    wx, wy, wz = w * x, w * y, w * z
+    return (
+        (1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)),
+        (2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)),
+        (2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)),
+    )
+
+
+def rotate_vector(rot: Mat3, vec: Vec3) -> Vec3:
+    """Apply a 3x3 rotation matrix to a 3D vector."""
+    return (
+        rot[0][0] * vec[0] + rot[0][1] * vec[1] + rot[0][2] * vec[2],
+        rot[1][0] * vec[0] + rot[1][1] * vec[1] + rot[1][2] * vec[2],
+        rot[2][0] * vec[0] + rot[2][1] * vec[1] + rot[2][2] * vec[2],
+    )
