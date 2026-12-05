@@ -38,6 +38,7 @@ pub mod geodetic_frame;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod gimbal;
+pub mod gimbal_stabilizer;
 pub mod glideslope;
 pub mod gossip;
 pub mod health;
@@ -194,6 +195,11 @@ pub use geodetic_frame::{
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};
+pub use gimbal_stabilizer::{
+    boresight_world_vector, clamp_gimbal_angles, compensate_attitude, look_at_enu,
+    pointing_error_rad, wrap_angle_rad, ClampedAngles, EulerAngles, GimbalCommand,
+    GimbalStabilizer, GimbalStabilizerConfig, GimbalStabilizerError,
+};
 pub use glideslope::{
     compute_descent_rate_cmd, compute_glideslope_error, flare_vertical_profile,
     should_trigger_go_around, ApproachGeometry, ApproachPhase, GlideslopeCommand,
