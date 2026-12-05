@@ -138,31 +138,40 @@ class GeofenceManager:
         """Clamp pos to operational bounds if configured."""
         return self.bounds.clamp(pos) if self.bounds else pos
 
+    def _segment_is_safe(self, start: Vec3, end: Vec3) -> bool:
+        """Return True if the segment does not intersect any no-fly zone."""
+        margin = self.safety_margin
+        return not any(z.intersects_segment(start, end, margin) for z in self.zones)
+
     def reroute_waypoint(self, start: Vec3, goal: Vec3) -> List[Vec3]:
         """Return safe waypoint list from start to goal, adding detour if blocked."""
         clamped_goal = self.clamp_position(goal)
+        if self.is_safe(clamped_goal) and self._segment_is_safe(start, clamped_goal):
+            return [clamped_goal]
         midpoint = Vec3(
             (start.x + clamped_goal.x) * 0.5,
             (start.y + clamped_goal.y) * 0.5,
             (start.z + clamped_goal.z) * 0.5,
         )
-        if self.is_safe(midpoint) and self.is_safe(clamped_goal):
-            return [clamped_goal]
-        detour = self._find_detour(midpoint, clamped_goal)
-        return [detour, clamped_goal] if detour != clamped_goal else [clamped_goal]
+        for anchor in (midpoint, start):
+            detour = self._find_detour(start, anchor, clamped_goal)
+            if detour != clamped_goal:
+                return [detour, clamped_goal]
+        return [clamped_goal]
 
-    def _find_detour(self, blocked: Vec3, fallback: Vec3) -> Vec3:
-        """Probe lateral and vertical offsets to find a safe detour point."""
+    def _find_detour(self, start: Vec3, anchor: Vec3, fallback: Vec3) -> Vec3:
+        """Probe offsets from anchor for a point with safe legs to start and goal."""
         step = max(self.safety_margin * 2.0, 5.0)
-        candidates = (
-            Vec3(blocked.x + step, blocked.y, blocked.z),
-            Vec3(blocked.x - step, blocked.y, blocked.z),
-            Vec3(blocked.x, blocked.y + step, blocked.z),
-            Vec3(blocked.x, blocked.y - step, blocked.z),
-            Vec3(blocked.x, blocked.y, blocked.z + step),
-        )
-        for cand in candidates:
-            clamped = self.clamp_position(cand)
-            if self.is_safe(clamped):
-                return clamped
+        offsets = ((step, 0.0, 0.0), (-step, 0.0, 0.0), (0.0, step, 0.0), (0.0, -step, 0.0), (0.0, 0.0, step))
+        for mult in range(1, 40):
+            scale = float(mult)
+            for ox, oy, oz in offsets:
+                cand = Vec3(anchor.x + ox * scale, anchor.y + oy * scale, anchor.z + oz * scale)
+                clamped = self.clamp_position(cand)
+                if (
+                    self.is_safe(clamped)
+                    and self._segment_is_safe(start, clamped)
+                    and self._segment_is_safe(clamped, fallback)
+                ):
+                    return clamped
         return fallback
