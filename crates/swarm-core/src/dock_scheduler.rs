@@ -241,3 +241,47 @@ impl DockScheduler {
         Ok(self.pads.iter().filter_map(|p| p.occupant.map(|r| r.reserved_until_sec)).fold(f64::INFINITY, f64::min))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn req(drone_id: u32, priority: DockPriority, margin: f64, soc: f64, arrival: f64) -> DockRequest {
+        DockRequest { drone_id, soc_pct: soc, battery_margin_pct: margin, priority, arrival_sec: arrival }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_requests() {
+        let mut bad_cfg = DockSchedulerConfig::default();
+        bad_cfg.pad_count = 0;
+        assert_eq!(DockScheduler::new(bad_cfg).unwrap_err(), DockSchedulerError::InvalidConfig);
+        let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
+        assert_eq!(sched.enqueue(req(1, DockPriority::Normal, 10.0, 105.0, 0.0)), Err(DockSchedulerError::InvalidRequest));
+        assert_eq!(sched.enqueue(req(2, DockPriority::Normal, f64::NAN, 30.0, 0.0)), Err(DockSchedulerError::InvalidRequest));
+        assert_eq!(sched.enqueue(req(3, DockPriority::Normal, 10.0, 30.0, -1.0)), Err(DockSchedulerError::InvalidRequest));
+    }
+
+    #[test]
+    fn estimates_turnaround_with_overheads_and_full_battery() {
+        let cfg = DockSchedulerConfig {
+            pad_count: 2,
+            charge_rate_pct_per_sec: 2.0,
+            target_soc_pct: 90.0,
+            landing_overhead_sec: 10.0,
+            takeoff_overhead_sec: 5.0,
+        };
+        assert!((estimate_turnaround_sec(50.0, &cfg).unwrap() - 35.0).abs() < 1e-9);
+        assert!((estimate_turnaround_sec(95.0, &cfg).unwrap() - 15.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn orders_queue_by_priority_then_battery_margin() {
+        let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
+        sched.enqueue(req(10, DockPriority::Normal, 18.0, 40.0, 1.0)).unwrap();
+        sched.enqueue(req(11, DockPriority::Normal, 6.0, 35.0, 2.0)).unwrap();
+        sched.enqueue(req(12, DockPriority::High, 20.0, 50.0, 3.0)).unwrap();
+        sched.enqueue(req(13, DockPriority::Emergency, 25.0, 60.0, 4.0)).unwrap();
+        let ids: Vec<u32> = sched.queue().iter().map(|r| r.drone_id).collect();
+        assert_eq!(ids, vec![13, 12, 11, 10]);
+    }
+}
