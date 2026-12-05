@@ -189,3 +189,51 @@ class PriorityPacketQueue:
                 self._total_bytes -= pkt.size_bytes
                 return pkt
         return None
+
+    @property
+    def total_packets(self) -> int:
+        """Return total number of queued packets across all classes."""
+        return self._total_packets
+
+    @property
+    def total_bytes(self) -> int:
+        """Return total number of queued bytes across all classes."""
+        return self._total_bytes
+
+    def _can_preempt_for(self, packet: MeshPacket) -> bool:
+        if not self.allow_preemption:
+            return False
+        evict_pkts = sum(len(self._queues[tc]) for tc in _PRIORITY_ORDER if tc > packet.traffic_class)
+        evict_bytes = sum(self._class_bytes[tc] for tc in _PRIORITY_ORDER if tc > packet.traffic_class)
+        return (self._total_packets - evict_pkts + 1 <= self.max_packets) and (
+            self._total_bytes - evict_bytes + packet.size_bytes <= self.max_bytes
+        )
+
+    def _needs_space(self, size_bytes: int) -> bool:
+        return self._total_packets + 1 > self.max_packets or self._total_bytes + size_bytes > self.max_bytes
+
+    def _evict_lowest_tail(self, min_class: TrafficClass) -> MeshPacket:
+        for tc in reversed(_PRIORITY_ORDER):
+            if tc > min_class and self._queues[tc]:
+                victim = self._queues[tc].pop()
+                self._class_bytes[tc] -= victim.size_bytes
+                self._total_packets -= 1
+                self._total_bytes -= victim.size_bytes
+                return victim
+        raise RuntimeError("No lower-priority packet available to evict")
+
+    def push(self, packet: MeshPacket) -> Tuple[bool, List[MeshPacket]]:
+        """Enqueue packet or preempt strictly lower-priority tail packets."""
+        if packet.size_bytes > self.max_bytes:
+            return False, []
+        preempted: List[MeshPacket] = []
+        if self._needs_space(packet.size_bytes):
+            if not self._can_preempt_for(packet):
+                return False, []
+            while self._needs_space(packet.size_bytes):
+                preempted.append(self._evict_lowest_tail(packet.traffic_class))
+        self._queues[packet.traffic_class].append(packet)
+        self._class_bytes[packet.traffic_class] += packet.size_bytes
+        self._total_packets += 1
+        self._total_bytes += packet.size_bytes
+        return True, preempted
