@@ -264,3 +264,36 @@ class LoRaDutyCycleRegulator:
             active_tx_until_s=active_until,
             record_count=len(self._records),
         )
+
+    def check_transmit(self, now_s: float, params: LoRaModemParams) -> TxDecision:
+        """Evaluate transmit permission and next available slot without recording."""
+        self._advance_clock(now_s)
+        airtime_s = compute_time_on_air_s(params)
+        budget_s = self.config.duty_cycle_limit * self.config.window_s
+        used_s = window_used_airtime_s(self._records, now_s, self.config.window_s)
+        remaining_s = max(0.0, budget_s - used_s)
+
+        def deny(reason: DutyDenialReason, next_slot: float) -> TxDecision:
+            wait = math.inf if math.isinf(next_slot) else max(0.0, next_slot - now_s)
+            return TxDecision(False, airtime_s, wait, next_slot, remaining_s, reason)
+
+        if params.payload_bytes > self.config.max_payload_bytes:
+            return deny(DutyDenialReason.PAYLOAD_TOO_LARGE, math.inf)
+        if self.config.max_tx_airtime_s is not None and airtime_s > self.config.max_tx_airtime_s + 1e-12:
+            return deny(DutyDenialReason.AIRTIME_TOO_LONG, math.inf)
+        next_slot = estimate_next_available_s(self._records, now_s, airtime_s, self.config)
+        last_end = latest_tx_end_s(self._records)
+        if last_end is not None and now_s < last_end - 1e-12:
+            return deny(DutyDenialReason.RADIO_BUSY, next_slot)
+        if last_end is not None and now_s < last_end + self.config.min_gap_s - 1e-12:
+            return deny(DutyDenialReason.MIN_GAP, next_slot)
+        if used_s + airtime_s > budget_s + 1e-12:
+            return deny(DutyDenialReason.BUDGET_EXHAUSTED, next_slot)
+        return TxDecision(True, airtime_s, 0.0, now_s, remaining_s, DutyDenialReason.NONE)
+
+    def try_transmit(self, now_s: float, params: LoRaModemParams) -> TxDecision:
+        """Check transmit permission and record the airtime span when allowed."""
+        decision = self.check_transmit(now_s, params)
+        if decision.allowed:
+            self._records.append(TxRecord(now_s, decision.airtime_s, params.payload_bytes, params.sf))
+        return decision
