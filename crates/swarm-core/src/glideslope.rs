@@ -257,3 +257,43 @@ pub struct GlideslopeCommand {
     pub cross_track_err_m: f64,
     pub go_around_reason: Option<GoAroundReason>,
 }
+
+/// Stateful precision approach, flare, and go-around glideslope controller.
+#[derive(Debug, Clone)]
+pub struct GlideslopeController {
+    config: GlideslopeConfig,
+    geom: ApproachGeometry,
+    phase: ApproachPhase,
+    go_around_reason: Option<GoAroundReason>,
+}
+
+impl GlideslopeController {
+    pub fn new(config: GlideslopeConfig, geom: ApproachGeometry) -> Result<Self, GlideslopeError> {
+        config.validate()?;
+        geom.course_unit_xy()?;
+        Ok(Self { config, geom, phase: ApproachPhase::Glideslope, go_around_reason: None })
+    }
+
+    pub fn phase(&self) -> ApproachPhase { self.phase }
+    pub fn go_around_reason(&self) -> Option<GoAroundReason> { self.go_around_reason }
+
+    pub fn reset(&mut self) {
+        self.phase = ApproachPhase::Glideslope;
+        self.go_around_reason = None;
+    }
+
+    fn update_phase(&mut self, metrics: &GlideslopeErrorMetrics) -> Result<(), GlideslopeError> {
+        if self.phase == ApproachPhase::GoAround { return Ok(()); }
+        if let Some(reason) = should_trigger_go_around(metrics, &self.config)? {
+            self.phase = ApproachPhase::GoAround;
+            self.go_around_reason = Some(reason);
+        } else if metrics.agl_m <= self.config.touchdown_altitude_m {
+            self.phase = ApproachPhase::Touchdown;
+        } else if metrics.agl_m <= self.config.flare_altitude_m {
+            self.phase = ApproachPhase::Flare;
+        } else {
+            self.phase = ApproachPhase::Glideslope;
+        }
+        Ok(())
+    }
+}
