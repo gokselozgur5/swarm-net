@@ -92,3 +92,47 @@ impl Default for KpiConfig {
         }
     }
 }
+
+impl KpiConfig {
+    /// Validates weights, threshold bounds, and rolling window capacity.
+    pub fn validate(&self) -> Result<(), KpiError> {
+        self.weights.validate()?;
+        let unit_ok = [self.max_packet_loss, self.min_energy_efficiency, self.min_completion_rate]
+            .iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
+        let scales_ok = self.formation_error_scale_m.is_finite()
+            && self.formation_error_scale_m > 0.0
+            && self.max_formation_error_m.is_finite()
+            && self.max_formation_error_m >= 0.0
+            && self.min_sla_score.is_finite()
+            && (0.0..=100.0).contains(&self.min_sla_score);
+        if !unit_ok || !scales_ok || self.window_size == 0 {
+            return Err(KpiError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Instantaneous mission telemetry sample for SLA evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KpiSample {
+    pub timestamp_ms: u64,
+    pub packet_loss: f64,
+    pub energy_efficiency: f64,
+    pub formation_error_m: f64,
+    pub completion_rate: f64,
+}
+
+impl KpiSample {
+    /// Validates that all metrics are finite and within physical bounds.
+    pub fn validate(&self) -> Result<(), KpiError> {
+        let unit_ok = [self.packet_loss, self.energy_efficiency, self.completion_rate]
+            .iter()
+            .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
+        if !unit_ok || !self.formation_error_m.is_finite() || self.formation_error_m < 0.0 {
+            return Err(KpiError::InvalidSample);
+        }
+        Ok(())
+    }
+}
+
