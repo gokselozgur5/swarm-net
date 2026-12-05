@@ -107,3 +107,44 @@ def should_trigger_rth(
         return True
     home_wh = estimate_leg_energy_wh(node.position, node.home, wind, cfg)
     return node.remaining_wh <= home_wh + cfg.rth_reserve_wh
+
+
+def select_handoff_candidate(
+    current: EnergyNode,
+    target: Vec3,
+    candidates: Sequence[EnergyNode],
+    wind: Vec3 = Vec3(0.0, 0.0, 0.0),
+    cfg: EnergyRouterConfig = EnergyRouterConfig(),
+) -> str | None:
+    """Pick the alive candidate with highest feasible Wh margin for target."""
+    viable: list[tuple[float, str]] = []
+    for cand in candidates:
+        if not cand.alive or cand.node_id == current.node_id:
+            continue
+        margin = remaining_wh_margin(cand, target, wind, cfg)
+        if margin >= cfg.min_handoff_margin_wh:
+            viable.append((margin, cand.node_id))
+    if not viable:
+        return None
+    _, best_id = min(viable, key=lambda item: (-item[0], item[1]))
+    return best_id
+
+
+def evaluate_energy_route(
+    current: EnergyNode,
+    target: Vec3,
+    candidates: Sequence[EnergyNode],
+    wind: Vec3 = Vec3(0.0, 0.0, 0.0),
+    cfg: EnergyRouterConfig = EnergyRouterConfig(),
+) -> RouteDecision:
+    """Evaluate current node route feasibility and select relay handoff if needed."""
+    return_cost = estimate_leg_energy_wh(current.position, current.home, wind, cfg)
+    target_cost = estimate_leg_energy_wh(current.position, target, wind, cfg)
+    margin = remaining_wh_margin(current, target, wind, cfg)
+    if should_trigger_rth(current, wind, cfg):
+        handoff = select_handoff_candidate(current, target, candidates, wind, cfg)
+        return RouteDecision(True, return_cost, target_cost, margin, handoff, "rth_threshold_reached")
+    if margin < 0.0:
+        handoff = select_handoff_candidate(current, target, candidates, wind, cfg)
+        return RouteDecision(True, return_cost, target_cost, margin, handoff, "insufficient_mission_margin")
+    return RouteDecision(False, return_cost, target_cost, margin, None, "nominal")
