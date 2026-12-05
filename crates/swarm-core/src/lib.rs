@@ -70,6 +70,7 @@ pub mod tdma;
 pub mod telemetry;
 pub mod terrain;
 pub mod terrain_nav;
+pub mod tether_winch;
 pub mod thermal;
 pub mod uwb;
 pub mod uxrce;
@@ -189,6 +190,10 @@ pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
 pub use terrain::{TerrainGrid, TerrainSample};
+pub use tether_winch::{
+    estimate_catenary_sag_m, estimate_tension_n, evaluate_tether_envelope, EnvelopeStatus,
+    TetherEvaluation, TetherWinchConfig, TetherWinchController, TetherWinchError,
+};
 pub use thermal::{ThermalConfig, ThermalError, ThermalLevel, ThermalMonitor};
 pub use uwb::{trilaterate_2d, UwbAnchor, UwbError, UwbMeasurement};
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
