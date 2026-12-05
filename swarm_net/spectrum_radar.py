@@ -98,3 +98,34 @@ class RadarSnapshot:
     spans: tuple[InterferenceSpan, ...]
     channel_scores: tuple[ChannelScore, ...]
     dominant_threat: str
+
+
+def _sorted_median(ordered: Sequence[float]) -> float:
+    mid = len(ordered) // 2
+    if len(ordered) % 2 == 1:
+        return ordered[mid]
+    return 0.5 * (ordered[mid - 1] + ordered[mid])
+
+
+def estimate_noise_floor(powers_dbm: Sequence[float], quantile: float = 0.25) -> float:
+    """Estimate RF noise floor in dBm using a robust lower quantile."""
+    if not powers_dbm:
+        raise ValueError("powers_dbm must not be empty")
+    if not 0.0 < quantile <= 0.9:
+        raise ValueError("quantile must be in (0, 0.9]")
+    ordered = sorted(powers_dbm)
+    pos = quantile * (len(ordered) - 1)
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    frac = pos - lo
+    return ordered[lo] * (1.0 - frac) + ordered[hi] * frac
+
+
+def estimate_noise_mad_db(powers_dbm: Sequence[float]) -> float:
+    """Estimate robust noise spread in dB using scaled median absolute deviation."""
+    if not powers_dbm:
+        raise ValueError("powers_dbm must not be empty")
+    ordered = sorted(powers_dbm)
+    med = _sorted_median(ordered)
+    devs = sorted(abs(val - med) for val in ordered)
+    return 1.4826 * _sorted_median(devs)
