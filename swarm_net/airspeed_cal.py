@@ -297,3 +297,31 @@ def _fit_dp_linear(
     if scale <= 0.0:
         raise ValueError("estimated scale_factor must be positive")
     return scale, -(my - scale * mx) / scale
+
+
+def estimate_scale_and_offset(
+    raw_dp_pa: Sequence[float],
+    reference_tas_mps: Sequence[float],
+    static_pressure_pa: float | Sequence[float] = ISA_SEA_LEVEL_PRESSURE_PA,
+    temp_c: float | Sequence[float] = 15.0,
+    fixed_zero_offset_pa: float | None = None,
+) -> PitotCalEstimate:
+    """Estimate pitot scale factor and zero offset from reference TAS samples."""
+    raw = [_require_finite(float(v), "raw_dp_pa") for v in raw_dp_pa]
+    tas_ref = [_require_finite(float(v), "reference_tas_mps") for v in reference_tas_mps]
+    if not raw or len(raw) != len(tas_ref):
+        raise ValueError("raw_dp_pa and reference_tas_mps must be non-empty and equal length")
+    ps = _broadcast_series(static_pressure_pa, len(raw), "static_pressure_pa")
+    ts = _broadcast_series(temp_c, len(raw), "temp_c")
+    q_ref = [tas_to_dp(v, p, t) for v, p, t in zip(tas_ref, ps, ts)]
+    scale, zero_offset = _fit_dp_linear(raw, q_ref, fixed_zero_offset_pa)
+    params = PitotCalParams(scale_factor=scale, zero_offset_pa=zero_offset)
+    pred_dp = [params.apply_dp(r) for r in raw]
+    pred_tas = [dp_to_tas(d, p, t) for d, p, t in zip(pred_dp, ps, ts)]
+    ss_res = sum((a - b) ** 2 for a, b in zip(pred_dp, q_ref))
+    mq = sum(q_ref) / len(q_ref)
+    ss_tot = sum((y - mq) ** 2 for y in q_ref)
+    r2 = (1.0 if ss_res <= 1e-12 else 0.0) if ss_tot <= 1e-12 else 1.0 - ss_res / ss_tot
+    rmse_dp = math.sqrt(ss_res / len(raw))
+    rmse_tas = math.sqrt(sum((a - b) ** 2 for a, b in zip(pred_tas, tas_ref)) / len(raw))
+    return PitotCalEstimate(params=params, sample_count=len(raw), rmse_dp_pa=rmse_dp, rmse_tas_mps=rmse_tas, r_squared=r2)
