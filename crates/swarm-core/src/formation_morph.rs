@@ -1,6 +1,7 @@
 //! Dynamic formation morphing and minimum-cost role reassignment.
 
 use crate::formation::{generate_formation, FormationKind};
+use crate::hungarian::solve_hungarian;
 use crate::vec3::Vec3;
 
 /// Errors returned by formation morph planning and transition steps.
@@ -93,4 +94,40 @@ pub fn adapt_formation_slots(
         }
     }
     Ok((eff_kind, eff_spacing, slots.into_iter().map(|s| s.add(center)).collect()))
+}
+
+/// Complete morphed formation plan with slot positions and role pairings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MorphPlan {
+    pub target_kind: FormationKind,
+    pub effective_spacing: f64,
+    pub slots: Vec<Vec3>,
+    pub assignments: Vec<RoleAssignment>,
+    pub total_cost: f64,
+}
+
+fn validate_agents(agents: &[MorphAgent]) -> Result<(), FormationMorphError> {
+    for (i, a) in agents.iter().enumerate() {
+        if !is_finite_vec(a.position) || agents[..i].iter().any(|p| p.id == a.id) {
+            return Err(FormationMorphError::InvalidState);
+        }
+    }
+    Ok(())
+}
+
+/// Plans a morphed formation and computes minimum-cost agent-to-slot assignments.
+pub fn plan_formation_morph(
+    agents: &[MorphAgent], kind: FormationKind, center: Vec3, corridor: Option<CorridorConstraint>, cfg: &MorphConfig,
+) -> Result<MorphPlan, FormationMorphError> {
+    validate_agents(agents)?;
+    let (target_kind, effective_spacing, slots) = adapt_formation_slots(kind, agents.len(), center, corridor, cfg)?;
+    if agents.is_empty() {
+        return Ok(MorphPlan { target_kind, effective_spacing, slots, assignments: Vec::new(), total_cost: 0.0 });
+    }
+    let costs: Vec<Vec<f64>> = agents.iter().map(|a| slots.iter().map(|s| a.position.sub(*s).norm()).collect()).collect();
+    let solved = solve_hungarian(&costs).map_err(|_| FormationMorphError::InvalidState)?;
+    let assignments = solved.assignments.into_iter().map(|(ai, si)| RoleAssignment {
+        agent_id: agents[ai].id, slot_index: si, target: slots[si], distance: costs[ai][si],
+    }).collect();
+    Ok(MorphPlan { target_kind, effective_spacing, slots, assignments, total_cost: solved.total_cost })
 }
