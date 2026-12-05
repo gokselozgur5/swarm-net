@@ -449,4 +449,41 @@ mod tests {
         assert!(bids.iter().any(|b| b.task_ids.len() == 2));
         assert!(!bids.iter().any(|b| b.task_ids.contains(&1) && b.task_ids.contains(&2)));
     }
+
+    #[test]
+    fn winner_determination_enforces_agent_task_and_group_disjointness() {
+        let tasks = [
+            make_task(1, 10.0, 50.0, Some(9)),
+            make_task(2, 20.0, 50.0, Some(9)),
+            make_task(3, 30.0, 50.0, None),
+        ];
+        let bids = vec![
+            BundleBid { agent_id: 1, task_ids: vec![1, 3], travel_cost: 2.0, battery_penalty: 1.0, gross_reward: 100.0, net_value: 97.0, remaining_battery_pct: 80.0 },
+            BundleBid { agent_id: 2, task_ids: vec![2], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 48.0, remaining_battery_pct: 85.0 },
+            BundleBid { agent_id: 1, task_ids: vec![2], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 45.0, remaining_battery_pct: 85.0 },
+            BundleBid { agent_id: 3, task_ids: vec![3], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 40.0, remaining_battery_pct: 85.0 },
+        ];
+        let outcome = solve_winner_determination(&bids, &tasks).expect("outcome");
+        assert_eq!(outcome.winners.len(), 1);
+        assert_eq!(outcome.winners[0].agent_id, 1);
+        assert_eq!(outcome.winners[0].task_ids, vec![1, 3]);
+        assert_eq!(outcome.unassigned_tasks, vec![2]);
+    }
+
+    #[test]
+    fn run_combinatorial_auction_assigns_disjoint_bundles_end_to_end() {
+        let cfg = AuctionConfig { max_bundle_size: 2, ..Default::default() };
+        let agents = [make_agent(1, 0.0, 95.0), make_agent(2, 100.0, 95.0)];
+        let tasks = [
+            make_task(10, 5.0, 60.0, None),
+            make_task(11, 10.0, 60.0, None),
+            make_task(20, 95.0, 60.0, None),
+            make_task(21, 105.0, 60.0, None),
+        ];
+        let outcome = run_combinatorial_auction(&agents, &tasks, &cfg).expect("auction");
+        assert_eq!(outcome.winners.len(), 2);
+        assert!(outcome.unassigned_tasks.is_empty());
+        assert!(outcome.total_net_value > 0.0);
+        assert_eq!(run_combinatorial_auction(&[agents[0], agents[0]], &tasks, &cfg), Err(AuctionError::DuplicateId));
+    }
 }
