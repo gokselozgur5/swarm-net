@@ -132,3 +132,43 @@ def received_power_dbm(params: LinkParams) -> float:
     radiated = eirp_dbm(params)
     path_loss = fspl_db(params.distance_m, params.freq_hz)
     return radiated + params.rx_gain_dbi - params.rx_cable_loss_db - path_loss - params.extra_loss_db
+
+
+def fresnel_radius_m(d1_m: float, d2_m: float, freq_hz: float, zone: int = 1) -> float:
+    """Compute the n-th Fresnel zone radius in meters at obstacle split (d1_m, d2_m)."""
+    d1 = _require_positive(d1_m, "d1_m")
+    d2 = _require_positive(d2_m, "d2_m")
+    if isinstance(zone, bool) or not isinstance(zone, int) or zone < 1:
+        raise ValueError("zone must be an integer >= 1")
+    lam = wavelength_m(freq_hz)
+    return math.sqrt(zone * lam * d1 * d2 / (d1 + d2))
+
+
+def max_fresnel_radius_m(distance_m: float, freq_hz: float, zone: int = 1) -> float:
+    """Compute maximum n-th Fresnel zone radius at path midpoint."""
+    half = _require_positive(distance_m, "distance_m") * 0.5
+    return fresnel_radius_m(half, half, freq_hz, zone=zone)
+
+
+def check_fresnel_clearance(
+    clearance_m: float,
+    d1_m: float,
+    d2_m: float,
+    freq_hz: float,
+    min_ratio: float = DEFAULT_FRESNEL_CLEARANCE_RATIO,
+    zone: int = 1,
+) -> FresnelResult:
+    """Evaluate Fresnel zone clearance against minimum ratio (default 60%)."""
+    clr = _require_finite(clearance_m, "clearance_m")
+    ratio_req = _require_positive(min_ratio, "min_ratio")
+    radius = fresnel_radius_m(d1_m, d2_m, freq_hz, zone=zone)
+    min_req_m = ratio_req * radius
+    ratio_actual = clr / radius
+    return FresnelResult(
+        zone=zone,
+        radius_m=radius,
+        min_clearance_m=min_req_m,
+        clearance_m=clr,
+        clearance_ratio=ratio_actual,
+        clearance_ok=clr >= min_req_m,
+    )
