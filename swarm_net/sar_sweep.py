@@ -111,3 +111,44 @@ class SweepSpec:
                 raise ValueError("target_pod must be in (0.0, 1.0)")
         if self.initial_turn_sign not in (-1, 1):
             raise ValueError("initial_turn_sign must be -1 or 1")
+
+
+@dataclass(frozen=True)
+class CoverageMetrics:
+    """Computed sweep spacing, coverage factor, POD, and mission totals."""
+
+    track_spacing_m: float
+    coverage_factor: float
+    pod: float
+    cumulative_pod: float
+    swept_area_m2: float
+    search_area_m2: float
+    total_distance_m: float
+    total_time_s: float
+
+
+@dataclass(frozen=True)
+class SweepPlan:
+    """Complete SAR sweep plan with wind-compensated legs and POD metrics."""
+
+    mode: SweepMode
+    shifted_datum: Vec3
+    waypoints: tuple[SweepWaypoint, ...]
+    legs: tuple[SweepLeg, ...]
+    metrics: CoverageMetrics
+
+
+def compute_pod(
+    coverage_factor: float,
+    model: DetectionModel | str = DetectionModel.IAMSAR,
+) -> float:
+    """Compute Probability of Detection (POD) from coverage factor C = W / S."""
+    _require_finite(coverage_factor, "coverage_factor")
+    if coverage_factor < 0.0:
+        raise ValueError("coverage_factor must be non-negative")
+    det = DetectionModel(model)
+    if det is DetectionModel.DEFINITE:
+        return min(1.0, coverage_factor)
+    if det is DetectionModel.RANDOM:
+        return 1.0 - math.exp(-coverage_factor)
+    return math.erf(0.5 * math.sqrt(math.pi) * coverage_factor)
