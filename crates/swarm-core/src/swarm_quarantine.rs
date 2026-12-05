@@ -207,3 +207,52 @@ pub fn evaluate_quarantine_transition(
     let next = if trust < cfg.suspect_threshold { NodeTrustState::Suspect } else { NodeTrustState::Trusted };
     Ok((next, false))
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct NodeRecord {
+    trust: f64,
+    state: NodeTrustState,
+    clean_streak: u32,
+    quarantine_count: u32,
+    last_position: Option<Vec3>,
+    last_seen_s: f64,
+}
+
+impl NodeRecord {
+    fn to_snapshot(&self, node_id: u32) -> NodeTrustSnapshot {
+        NodeTrustSnapshot {
+            node_id,
+            trust: self.trust,
+            state: self.state,
+            clean_streak: self.clean_streak,
+            quarantine_count: self.quarantine_count,
+            last_seen_s: self.last_seen_s,
+        }
+    }
+}
+
+/// Stateful per-node Byzantine anomaly monitor, trust decay tracker, and quarantine registry.
+#[derive(Debug, Clone)]
+pub struct SwarmQuarantineRegistry {
+    config: QuarantineConfig,
+    nodes: BTreeMap<u32, NodeRecord>,
+}
+
+impl SwarmQuarantineRegistry {
+    /// Creates a registry with default quarantine thresholds.
+    pub fn new() -> Self {
+        Self { config: QuarantineConfig::default(), nodes: BTreeMap::new() }
+    }
+
+    /// Creates a registry after validating the supplied configuration.
+    pub fn with_config(config: QuarantineConfig) -> Result<Self, QuarantineError> {
+        config.validate()?;
+        Ok(Self { config, nodes: BTreeMap::new() })
+    }
+}
+
+impl Default for SwarmQuarantineRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
