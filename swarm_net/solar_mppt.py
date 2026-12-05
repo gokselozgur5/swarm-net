@@ -80,3 +80,36 @@ def validate_solar_panel_config(cfg: SolarPanelConfig) -> None:
         raise ValueError("fill factor and efficiencies must be in (0, 1]")
     if cfg.temp_coeff_per_c > 0.0 or not (0.0 <= cfg.albedo_factor <= 1.0):
         raise ValueError("temp_coeff_per_c must be <= 0 and albedo_factor in [0, 1]")
+
+
+def validate_mppt_config(cfg: MPPTConfig) -> None:
+    """Validate MPPT voltage envelope, step size, and power hysteresis."""
+    nums = (
+        cfg.v_oc_nominal, cfg.v_mp_init, cfg.v_min, cfg.v_max,
+        cfg.step_v, cfg.hysteresis_w, cfg.min_power_w,
+    )
+    if not all(math.isfinite(v) for v in nums):
+        raise ValueError("all MPPTConfig fields must be finite")
+    if not (0.0 < cfg.v_min <= cfg.v_mp_init <= cfg.v_max):
+        raise ValueError("Require 0 < v_min <= v_mp_init <= v_max")
+    if cfg.v_oc_nominal <= cfg.v_min or cfg.step_v <= 0.0:
+        raise ValueError("v_oc_nominal must exceed v_min and step_v must be positive")
+    if cfg.hysteresis_w < 0.0 or cfg.min_power_w < 0.0:
+        raise ValueError("hysteresis_w and min_power_w must be non-negative")
+
+
+def validate_solar_irradiance(irr: SolarIrradiance) -> None:
+    """Validate solar irradiance inputs and sun elevation bounds."""
+    nums = (
+        irr.direct_normal_wm2, irr.diffuse_horizontal_wm2,
+        irr.sun_azimuth_deg, irr.sun_elevation_deg,
+        irr.ambient_temp_c, irr.cloud_factor,
+    )
+    if not all(math.isfinite(v) for v in nums):
+        raise ValueError("all SolarIrradiance fields must be finite")
+    if irr.direct_normal_wm2 < 0.0 or irr.diffuse_horizontal_wm2 < 0.0:
+        raise ValueError("irradiance components must be non-negative")
+    if not (-90.0 <= irr.sun_elevation_deg <= 90.0):
+        raise ValueError("sun_elevation_deg must be in [-90, 90]")
+    if not (0.0 <= irr.cloud_factor <= 1.0):
+        raise ValueError("cloud_factor must be in [0, 1]")
