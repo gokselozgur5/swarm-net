@@ -332,4 +332,31 @@ mod tests {
         assert!((report.max_v - 4.12).abs() < 1e-9);
         assert!((report.spread_v - 0.14).abs() < 1e-9);
     }
+
+    #[test]
+    fn test_thermal_slope_computation_and_errors() {
+        assert_eq!(compute_thermal_slope(30.0, 32.0, 0.0), Err(ThermalRunawayError::NonPositiveDt));
+        assert_eq!(compute_thermal_slope(f64::INFINITY, 32.0, 1.0), Err(ThermalRunawayError::NonFiniteInput));
+        let slope = compute_thermal_slope(35.0, 38.0, 2.0).unwrap();
+        assert!((slope - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_stage_classification_and_action_mapping() {
+        let cfg = ThermalRunawayConfig::default();
+        let nom = compute_cell_imbalance(&[4.05, 4.04]).unwrap();
+        let mild = compute_cell_imbalance(&[4.05, 3.95]).unwrap();
+        let crit = compute_cell_imbalance(&[4.05, 3.80]).unwrap();
+        let low = compute_cell_imbalance(&[3.15, 3.16]).unwrap();
+        assert_eq!(classify_runaway_stage(35.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::Nominal);
+        assert_eq!(classify_runaway_stage(35.0, 0.01, &mild, &cfg).unwrap(), RunawayStage::Watch);
+        assert_eq!(classify_runaway_stage(56.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::EarlyWarning);
+        assert_eq!(classify_runaway_stage(35.0, 0.20, &nom, &cfg).unwrap(), RunawayStage::EarlyWarning);
+        assert_eq!(classify_runaway_stage(70.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::EmergencyLand);
+        assert_eq!(classify_runaway_stage(35.0, 0.50, &nom, &cfg).unwrap(), RunawayStage::EmergencyLand);
+        assert_eq!(classify_runaway_stage(35.0, 0.01, &crit, &cfg).unwrap(), RunawayStage::EmergencyLand);
+        assert_eq!(classify_runaway_stage(40.0, 0.16, &low, &cfg).unwrap(), RunawayStage::EmergencyLand);
+        assert_eq!(action_for_stage(RunawayStage::EarlyWarning), GuardAction::ReturnToHome);
+        assert_eq!(action_for_stage(RunawayStage::EmergencyLand), GuardAction::EmergencyLandNow);
+    }
 }
