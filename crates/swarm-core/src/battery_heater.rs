@@ -142,3 +142,40 @@ pub struct HeaterCommand {
     pub derating_factor: f64,
     pub preflight: PreflightGate,
 }
+
+/// Computes minimum, maximum, and spread across cell temperatures in Celsius.
+pub fn summarize_cell_temps(cell_temps_c: &[f64]) -> Result<(f64, f64, f64), BatteryHeaterError> {
+    if cell_temps_c.is_empty() {
+        return Err(BatteryHeaterError::EmptyCells);
+    }
+    let mut min_t = f64::INFINITY;
+    let mut max_t = f64::NEG_INFINITY;
+    for &t in cell_temps_c {
+        if !t.is_finite() {
+            return Err(BatteryHeaterError::NonFiniteInput);
+        }
+        min_t = min_t.min(t);
+        max_t = max_t.max(t);
+    }
+    Ok((min_t, max_t, max_t - min_t))
+}
+
+/// Computes the low-temperature power derating factor in `[min_derating_factor, 1.0]`.
+pub fn compute_low_temp_derating(
+    min_temp_c: f64,
+    cfg: &BatteryHeaterConfig,
+) -> Result<f64, BatteryHeaterError> {
+    cfg.validate()?;
+    if !min_temp_c.is_finite() {
+        return Err(BatteryHeaterError::NonFiniteInput);
+    }
+    if min_temp_c >= cfg.derate_start_temp_c {
+        return Ok(1.0);
+    }
+    if min_temp_c <= cfg.derate_floor_temp_c {
+        return Ok(cfg.min_derating_factor);
+    }
+    let ratio = (min_temp_c - cfg.derate_floor_temp_c)
+        / (cfg.derate_start_temp_c - cfg.derate_floor_temp_c);
+    Ok(cfg.min_derating_factor + ratio * (1.0 - cfg.min_derating_factor))
+}
