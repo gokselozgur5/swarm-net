@@ -39,3 +39,37 @@ def test_config_and_sound_speed_validation() -> None:
     ):
         with pytest.raises(ValueError):
             validate_beacon_config(bad)
+
+
+def test_filter_and_range_differences() -> None:
+    nodes = [("n1", Vec3(0.0, 0.0, 0.0), 25.0), ("n2", Vec3(10.0, 0.0, 0.0), 1.0), ("n3", Vec3(0.0, 10.0, 0.0), 18.0)]
+    valid = filter_valid_observations(_sim_obs(Vec3(3.0, 4.0, 0.0), nodes), min_snr_db=3.0)
+    assert [o.node_id for o in valid] == ["n1", "n3"]
+    ref, pairs = compute_range_differences(valid, DEFAULT_SPEED_OF_SOUND_MPS)
+    assert ref.node_id == "n1"
+    expected_dr = Vec3(0.0, 10.0, 0.0).distance_to(Vec3(3.0, 4.0, 0.0)) - 5.0
+    assert math.isclose(pairs[0][1], expected_dr, abs_tol=1e-9)
+
+
+def test_localize_2d_planar_interior_and_exterior() -> None:
+    nodes = [
+        ("n1", Vec3(0.0, 0.0, 12.0), 22.0),
+        ("n2", Vec3(120.0, 0.0, 12.0), 20.0),
+        ("n3", Vec3(120.0, 100.0, 12.0), 19.0),
+        ("n4", Vec3(0.0, 100.0, 12.0), 21.0),
+    ]
+    for target in (Vec3(42.5, 63.0, 12.0), Vec3(165.0, -35.0, 12.0)):
+        est = localize_acoustic_beacon(_sim_obs(target, nodes))
+        assert not est.is_3d
+        assert est.converged
+        assert est.position.distance_to(target) < 1e-3
+        assert est.residual_rms_m < 1e-4
+        assert est.confidence > 0.9
+
+
+def test_rejects_degenerate_geometry_and_bad_observations() -> None:
+    line = _sim_obs(Vec3(10.0, 20.0, 0.0), [("a", Vec3(0.0, 0.0, 0.0), 20.0), ("b", Vec3(10.0, 0.0, 0.0), 20.0), ("c", Vec3(20.0, 0.0, 0.0), 20.0)])
+    with pytest.raises(ValueError, match="collinear"):
+        localize_acoustic_beacon(line)
+    with pytest.raises(ValueError, match="non-finite"):
+        localize_acoustic_beacon([AcousticObservation("bad", Vec3(0.0, 0.0, 0.0), math.nan)])
