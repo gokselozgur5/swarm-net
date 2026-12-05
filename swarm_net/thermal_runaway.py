@@ -126,3 +126,40 @@ class ThermalSlopeEstimate:
     slope_warn: bool
     slope_critical: bool
 
+
+def compute_thermal_slope(
+    prev_temp_c: float,
+    curr_temp_c: float,
+    dt_s: float,
+    prev_ema_slope: float | None = None,
+    cfg: ThermalRunawayConfig = ThermalRunawayConfig(),
+) -> ThermalSlopeEstimate:
+    """Compute instantaneous and EMA-smoothed dT/dt thermal slope in C/s."""
+    validate_thermal_runaway_config(cfg)
+    if not (math.isfinite(prev_temp_c) and math.isfinite(curr_temp_c) and math.isfinite(dt_s)):
+        raise ValueError("temperatures and dt_s must be finite")
+    if dt_s <= 0.0:
+        raise ValueError("dt_s must be positive")
+    d_temp = curr_temp_c - prev_temp_c
+    slope = d_temp / dt_s
+    ema = slope if prev_ema_slope is None else cfg.ema_alpha * slope + (1.0 - cfg.ema_alpha) * prev_ema_slope
+    return ThermalSlopeEstimate(
+        dt_s=dt_s,
+        d_temp_c=d_temp,
+        slope_c_per_s=slope,
+        ema_slope_c_per_s=ema,
+        slope_warn=ema >= cfg.warn_slope_c_per_s,
+        slope_critical=ema >= cfg.critical_slope_c_per_s,
+    )
+
+
+def estimate_time_to_runaway_s(
+    temp_c: float, slope_c_per_s: float, runaway_temp_c: float
+) -> float | None:
+    """Estimate seconds remaining until runaway_temp_c at the current positive slope."""
+    if temp_c >= runaway_temp_c:
+        return 0.0
+    if slope_c_per_s <= 1e-6:
+        return None
+    return (runaway_temp_c - temp_c) / slope_c_per_s
+
