@@ -43,3 +43,47 @@ impl MagneticReference {
         Ok(())
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnomalyConfig {
+    pub norm_rel_tol: f64,
+    pub inclination_tol_rad: f64,
+    pub reject_streak: u32,
+    pub recover_streak: u32,
+    pub min_reject_hold_sec: f64,
+    pub fallback_source: HeadingSource,
+}
+
+impl Default for AnomalyConfig {
+    fn default() -> Self {
+        Self {
+            norm_rel_tol: 0.15,
+            inclination_tol_rad: 12.0_f64.to_radians(),
+            reject_streak: 3,
+            recover_streak: 8,
+            min_reject_hold_sec: 2.0,
+            fallback_source: HeadingSource::GyroDeadReckoning,
+        }
+    }
+}
+
+impl AnomalyConfig {
+    pub fn validate(&self) -> Result<(), MagneticAnomalyError> {
+        if !self.norm_rel_tol.is_finite() || self.norm_rel_tol <= 0.0 {
+            return Err(MagneticAnomalyError::InvalidConfig("norm_rel_tol must be > 0"));
+        }
+        if !self.inclination_tol_rad.is_finite() || self.inclination_tol_rad <= 0.0 || self.inclination_tol_rad > FRAC_PI_2 {
+            return Err(MagneticAnomalyError::InvalidConfig("inclination_tol_rad out of range"));
+        }
+        if self.reject_streak == 0 || self.recover_streak == 0 {
+            return Err(MagneticAnomalyError::InvalidConfig("streaks must be >= 1"));
+        }
+        if !self.min_reject_hold_sec.is_finite() || self.min_reject_hold_sec < 0.0 {
+            return Err(MagneticAnomalyError::InvalidConfig("min_reject_hold_sec must be >= 0"));
+        }
+        if self.fallback_source == HeadingSource::Magnetometer {
+            return Err(MagneticAnomalyError::InvalidConfig("fallback_source cannot be Magnetometer"));
+        }
+        Ok(())
+    }
+}
