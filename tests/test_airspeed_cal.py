@@ -98,3 +98,22 @@ def test_scale_and_offset_estimation_exact_and_fixed() -> None:
     assert math.isclose(fixed.params.scale_factor, true_scale, rel_tol=1e-9)
     with pytest.raises(ValueError):
         estimate_scale_and_offset([5.0, 5.0], [10.0, 20.0])
+
+
+def test_airspeed_calibrator_altitude_and_smoothing() -> None:
+    params = PitotCalParams(scale_factor=1.05, zero_offset_pa=5.0, position_scale=1.02)
+    cal = AirspeedCalibrator(params=params, ema_alpha=0.5)
+    s1 = cal.convert_at_altitude(raw_dp_pa=405.0, altitude_m=2000.0)
+    assert math.isclose(s1.calibrated_dp_pa, 420.0, rel_tol=1e-9)
+    assert s1.tas_mps > s1.cas_mps > s1.ias_mps > 0.0 and 0.0 < s1.mach < 0.3
+    s2 = cal.convert_at_altitude(raw_dp_pa=605.0, altitude_m=2000.0)
+    assert math.isclose(s2.calibrated_dp_pa, 525.0, rel_tol=1e-9)
+    cal.reset()
+    cal.update_params(PitotCalParams())
+    s3 = cal.convert(raw_dp_pa=500.0)
+    assert math.isclose(s3.calibrated_dp_pa, 500.0, rel_tol=1e-9)
+    assert cal.convert(raw_dp_pa=-10.0).tas_mps > 0.0
+    cal.reset()
+    assert cal.convert(raw_dp_pa=-10.0).tas_mps == 0.0
+    with pytest.raises(ValueError):
+        AirspeedCalibrator(ema_alpha=0.0)
