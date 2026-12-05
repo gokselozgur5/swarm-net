@@ -124,3 +124,36 @@ pub fn compute_residual_confidence(
     let conv_factor = if converged { 1.0 } else { 0.5 };
     (res_score * geom_factor * conv_factor).clamp(0.0, 1.0)
 }
+
+fn solve_linear_2x2(a: [[f64; 2]; 2], b: [f64; 2]) -> Result<[f64; 2], AcousticBeaconError> {
+    let det = a[0][0] * a[1][1] - a[0][1] * a[1][0];
+    if !det.is_finite() || det.abs() < 1e-12 {
+        return Err(AcousticBeaconError::SingularGeometry);
+    }
+    Ok([
+        (b[0] * a[1][1] - a[0][1] * b[1]) / det,
+        (a[0][0] * b[1] - b[0] * a[1][0]) / det,
+    ])
+}
+
+fn solve_linear_3x3(a: [[f64; 3]; 3], b: [f64; 3]) -> Result<[f64; 3], AcousticBeaconError> {
+    let c00 = a[1][1] * a[2][2] - a[1][2] * a[2][1];
+    let c01 = a[1][2] * a[2][0] - a[1][0] * a[2][2];
+    let c02 = a[1][0] * a[2][1] - a[1][1] * a[2][0];
+    let det = a[0][0] * c00 + a[0][1] * c01 + a[0][2] * c02;
+    if !det.is_finite() || det.abs() < 1e-12 {
+        return Err(AcousticBeaconError::SingularGeometry);
+    }
+    let c10 = a[0][2] * a[2][1] - a[0][1] * a[2][2];
+    let c11 = a[0][0] * a[2][2] - a[0][2] * a[2][0];
+    let c12 = a[0][1] * a[2][0] - a[0][0] * a[2][1];
+    let c20 = a[0][1] * a[1][2] - a[0][2] * a[1][1];
+    let c21 = a[0][2] * a[1][0] - a[0][0] * a[1][2];
+    let c22 = a[0][0] * a[1][1] - a[0][1] * a[1][0];
+    let inv = 1.0 / det;
+    Ok([
+        (b[0] * c00 + b[1] * c10 + b[2] * c20) * inv,
+        (b[0] * c01 + b[1] * c11 + b[2] * c21) * inv,
+        (b[0] * c02 + b[1] * c12 + b[2] * c22) * inv,
+    ])
+}
