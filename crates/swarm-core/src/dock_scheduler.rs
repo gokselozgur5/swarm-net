@@ -42,3 +42,45 @@ impl Default for DockSchedulerConfig {
         }
     }
 }
+
+impl DockSchedulerConfig {
+    /// Validates pad count, charging rate, target SoC, and overhead durations.
+    pub fn validate(&self) -> Result<(), DockSchedulerError> {
+        let non_neg = [self.landing_overhead_sec, self.takeoff_overhead_sec]
+            .iter()
+            .all(|v| v.is_finite() && *v >= 0.0);
+        if self.pad_count == 0
+            || !self.charge_rate_pct_per_sec.is_finite()
+            || self.charge_rate_pct_per_sec <= 0.0
+            || !(0.0..=100.0).contains(&self.target_soc_pct)
+            || !non_neg
+        {
+            return Err(DockSchedulerError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Incoming UAV request for charging dock access.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DockRequest {
+    pub drone_id: u32,
+    pub soc_pct: f64,
+    pub battery_margin_pct: f64,
+    pub priority: DockPriority,
+    pub arrival_sec: f64,
+}
+
+impl DockRequest {
+    /// Validates finite battery metrics and non-negative arrival timestamp.
+    pub fn validate(&self) -> Result<(), DockSchedulerError> {
+        if !(0.0..=100.0).contains(&self.soc_pct)
+            || !self.battery_margin_pct.is_finite()
+            || !self.arrival_sec.is_finite()
+            || self.arrival_sec < 0.0
+        {
+            return Err(DockSchedulerError::InvalidRequest);
+        }
+        Ok(())
+    }
+}
