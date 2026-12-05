@@ -237,4 +237,41 @@ impl AcousticModem {
         }
         Ok(AcousticPacket { src_id: rest[0], dst_id: rest[1], seq: rest[2], payload: rest[4..4 + len].to_vec() })
     }
+
+    /// Maps frame bytes (MSB-first) to Doppler-shifted FSK tones after link validation.
+    pub fn modulate_fsk_tones(&self, frame: &[u8], relative_speed_mps: f64) -> Result<Vec<f64>, AcousticModemError> {
+        if frame.is_empty() {
+            return Err(AcousticModemError::EmptyPayload);
+        }
+        let link = guard_symbol_and_tones(&self.config, relative_speed_mps)?;
+        let mut tones = Vec::with_capacity(frame.len() * 8);
+        for &byte in frame {
+            for shift in (0..8).rev() {
+                let bit = (byte >> shift) & 1;
+                tones.push(if bit == 1 { link.shifted_f1_hz } else { link.shifted_f0_hz });
+            }
+        }
+        Ok(tones)
+    }
+
+    /// Demodulates FSK symbol tones back into frame bytes using Doppler-compensated tones.
+    pub fn demodulate_fsk_tones(&self, tones_hz: &[f64], relative_speed_mps: f64) -> Result<Vec<u8>, AcousticModemError> {
+        if tones_hz.is_empty() || tones_hz.len() % 8 != 0 {
+            return Err(AcousticModemError::InvalidSampleCount(tones_hz.len()));
+        }
+        let link = guard_symbol_and_tones(&self.config, relative_speed_mps)?;
+        let mut out = Vec::with_capacity(tones_hz.len() / 8);
+        for chunk in tones_hz.chunks_exact(8) {
+            let mut byte = 0u8;
+            for &tone in chunk {
+                if !tone.is_finite() {
+                    return Err(AcousticModemError::InvalidConfig("non-finite tone sample"));
+                }
+                let bit = u8::from((tone - link.shifted_f1_hz).abs() < (tone - link.shifted_f0_hz).abs());
+                byte = (byte << 1) | bit;
+            }
+            out.push(byte);
+        }
+        Ok(out)
+    }
 }

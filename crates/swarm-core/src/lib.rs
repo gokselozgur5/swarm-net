@@ -115,6 +115,11 @@ pub use acoustic_beacon::{
     speed_of_sound_from_temp_c, tdoa_range_difference_m, AcousticBeaconError, BeaconEstimate,
     BeaconSolverConfig, ReceiverObservation, SolverMode, DEFAULT_SPEED_OF_SOUND_MPS,
 };
+pub use acoustic_modem::{
+    crc16_ccitt, doppler_shift_hz, guard_symbol_and_tones, AcousticModem, AcousticModemConfig,
+    AcousticModemError, AcousticPacket, ModemLinkMetrics, DEFAULT_SYNC_WORD, MAX_PAYLOAD_LEN,
+    PREAMBLE_BYTE,
+};
 pub use adsb::{
     decode_df17_frame, AdsbError, AdsbFrame, AdsbPayload, AdsbTracker, AircraftState, IcaoAddress,
 };
