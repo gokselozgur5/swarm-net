@@ -199,3 +199,39 @@ impl MeshCongestionQueue {
         false
     }
 }
+
+impl MeshCongestionQueue {
+    /// Admits a packet under QoS class caps and byte budget, preempting lower tiers if needed.
+    pub fn enqueue(&mut self, packet: MeshPacket) -> Result<EnqueueOutcome, CongestionError> {
+        if packet.bytes == 0 {
+            return Err(CongestionError::InvalidPacket);
+        }
+        if packet.bytes > self.config.burst_bytes || packet.bytes > self.config.max_total_bytes {
+            self.record_drop(packet.class, packet.bytes, false);
+            return Ok(EnqueueOutcome::Dropped { reason: DropReason::PacketExceedsBudget });
+        }
+        let idx = packet.class.index();
+        if self.queues[idx].len() >= self.config.class_packet_caps[idx] {
+            self.record_drop(packet.class, packet.bytes, false);
+            return Ok(EnqueueOutcome::Dropped { reason: DropReason::ClassCapReached });
+        }
+        let sheddable: usize = self.queues[idx + 1..].iter().flatten().map(|p| p.bytes).sum();
+        if self.queued_bytes.saturating_sub(sheddable) + packet.bytes > self.config.max_total_bytes {
+            self.record_drop(packet.class, packet.bytes, false);
+            return Ok(EnqueueOutcome::Dropped { reason: DropReason::QueueFull });
+        }
+        let mut preempted = 0;
+        while self.queued_bytes + packet.bytes > self.config.max_total_bytes {
+            if !self.shed_one_lower(packet.class) {
+                break;
+            }
+            preempted += 1;
+        }
+        self.queued_bytes += packet.bytes;
+        let entry = &mut self.stats.per_class[idx];
+        entry.admitted_packets += 1;
+        entry.admitted_bytes += packet.bytes as u64;
+        self.queues[idx].push_back(packet);
+        Ok(EnqueueOutcome::Admitted { preempted })
+    }
+}
