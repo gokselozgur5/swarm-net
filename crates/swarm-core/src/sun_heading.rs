@@ -387,3 +387,38 @@ impl SunCompassEstimator {
         Ok((wrap_2pi(self.sum_sin.atan2(self.sum_cos)), self.count))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn julian_day_j2000_and_leap_year() {
+        let j2000 = UtcTimestamp { year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0.0 };
+        assert!((j2000.julian_day().unwrap() - 2451545.0).abs() < 1e-9);
+        let leap = UtcTimestamp { year: 2024, month: 2, day: 29, hour: 0, minute: 0, second: 0.0 };
+        assert!(leap.validate().is_ok());
+        let non_leap = UtcTimestamp { year: 2023, month: 2, day: 29, hour: 0, minute: 0, second: 0.0 };
+        assert!(matches!(non_leap.validate(), Err(SunHeadingError::InvalidTimestamp(_))));
+    }
+
+    #[test]
+    fn validation_rejects_bad_coords_and_config() {
+        assert_eq!(GeoLocation { lat_deg: 91.0, lon_deg: 0.0 }.validate(), Err(SunHeadingError::InvalidLatitude));
+        assert_eq!(GeoLocation { lat_deg: 0.0, lon_deg: -181.0 }.validate(), Err(SunHeadingError::InvalidLongitude));
+        assert_eq!(GeoLocation { lat_deg: f64::NAN, lon_deg: 0.0 }.validate(), Err(SunHeadingError::NonFiniteInput));
+        let bad_cfg = SunHeadingConfig { min_elevation_rad: 1.0, max_elevation_rad: 0.5, ..Default::default() };
+        assert!(matches!(bad_cfg.validate(), Err(SunHeadingError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn solar_noon_summer_solstice_greenwich() {
+        let loc = GeoLocation { lat_deg: 51.4779, lon_deg: 0.0 };
+        let utc = UtcTimestamp { year: 2025, month: 6, day: 21, hour: 12, minute: 2, second: 0.0 };
+        let pos = compute_sun_position(loc, utc).unwrap();
+        let az_deg = pos.azimuth_rad.to_degrees();
+        let el_deg = pos.elevation_rad.to_degrees();
+        assert!((az_deg - 180.0).abs() < 1.5, "az_deg={az_deg}");
+        assert!((el_deg - 61.96).abs() < 0.3, "el_deg={el_deg}");
+    }
+}
