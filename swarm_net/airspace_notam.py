@@ -260,3 +260,43 @@ class NotamAirspaceGuard:
             cz = max(t for t in tops if t is not None) + max(step_m * 0.2, 2.0)
             options.append((RerouteAction.CLIMB_ABOVE, ((p0[0], p0[1], cz), (p1[0], p1[1], cz), p1)))
         return options
+
+    def _route_is_clear(
+        self, p0: Point3D, waypoints: tuple[Point3D, ...], t_start: float, t_end: float | None
+    ) -> bool:
+        prev = p0
+        for wp in waypoints:
+            if self.check_segment(prev, wp, t_start, t_end):
+                return False
+            prev = wp
+        return True
+
+    def advise_reroute(
+        self,
+        p0: Point3D,
+        p1: Point3D,
+        t_start: float,
+        t_end: float | None = None,
+        detour_step_m: float = 25.0,
+        max_hold_s: float = 60.0,
+    ) -> RerouteAdvisory:
+        """Recommend clear, lateral/vertical detour, hold-for-expiry, or abort."""
+        if not math.isfinite(detour_step_m) or detour_step_m <= 0.0:
+            raise ValueError("detour_step_m must be finite and > 0")
+        if not math.isfinite(max_hold_s) or max_hold_s < 0.0:
+            raise ValueError("max_hold_s must be finite and >= 0")
+        hits = self.check_segment(p0, p1, t_start, t_end)
+        if not hits:
+            return RerouteAdvisory(RerouteAction.CLEAR, (), (p1,), None)
+        blocked_ids = tuple(v.notam_id for v in hits)
+        earliest_clear = t_start + max(v.expires_in_s for v in hits)
+        valid = [
+            (act, wps)
+            for act, wps in self._detour_options(p0, p1, blocked_ids, detour_step_m)
+            if self._route_is_clear(p0, wps, t_start, t_end)
+        ]
+        if valid:
+            best_act, best_wps = min(valid, key=lambda item: self._path_length(p0, item[1]))
+            return RerouteAdvisory(best_act, blocked_ids, best_wps, earliest_clear)
+        action = RerouteAction.HOLD_FOR_EXPIRY if (earliest_clear - t_start) <= max_hold_s else RerouteAction.ABORT_BLOCKED
+        return RerouteAdvisory(action, blocked_ids, (), earliest_clear)
