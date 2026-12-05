@@ -120,3 +120,50 @@ impl BlackboxWindow {
         self.frames.is_empty()
     }
 }
+
+/// Pre-allocated fixed-capacity ring-buffer blackbox flight recorder.
+#[derive(Debug, Clone)]
+pub struct FlightRecorder {
+    config: RecorderConfig,
+    slots: Vec<Option<RecordedFrame>>,
+    head: usize,
+    len: usize,
+    next_seq: u64,
+    dropped_frames: u64,
+    last_timestamp_s: Option<f64>,
+    state: RecorderState,
+}
+
+impl FlightRecorder {
+    /// Creates a new armed flight recorder after validating configuration bounds.
+    pub fn new(config: RecorderConfig) -> Result<Self, FlightRecorderError> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            slots: vec![None; config.capacity],
+            head: 0,
+            len: 0,
+            next_seq: 0,
+            dropped_frames: 0,
+            last_timestamp_s: None,
+            state: RecorderState::Armed,
+        })
+    }
+
+    pub fn capacity(&self) -> usize { self.config.capacity }
+    pub fn len(&self) -> usize { self.len }
+    pub fn is_empty(&self) -> bool { self.len == 0 }
+    pub fn state(&self) -> RecorderState { self.state }
+    pub fn is_frozen(&self) -> bool { matches!(self.state, RecorderState::Frozen { .. }) }
+    pub fn dropped_frames(&self) -> u64 { self.dropped_frames }
+
+    /// Returns the most recently recorded frame, if any.
+    pub fn latest(&self) -> Option<&RecordedFrame> {
+        if self.len == 0 {
+            None
+        } else {
+            let idx = (self.head + self.len - 1) % self.config.capacity;
+            self.slots[idx].as_ref()
+        }
+    }
+}
