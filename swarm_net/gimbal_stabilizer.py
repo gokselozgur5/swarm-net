@@ -164,3 +164,46 @@ def _mat_t_mul(a: Mat3, b: Mat3) -> Mat3:
         tuple(sum(a[k][i] * b[k][j] for k in range(3)) for j in range(3))
         for i in range(3)
     )  # type: ignore[return-value]
+
+
+def compute_enu_look_at(gimbal_pos: Vec3, target_pos: Vec3) -> EnuLookAt:
+    """Compute world ENU azimuth yaw, elevation pitch, and range from gimbal to target."""
+    for val, name in (
+        (gimbal_pos.x, "gimbal_pos.x"), (gimbal_pos.y, "gimbal_pos.y"), (gimbal_pos.z, "gimbal_pos.z"),
+        (target_pos.x, "target_pos.x"), (target_pos.y, "target_pos.y"), (target_pos.z, "target_pos.z"),
+    ):
+        _require_finite(val, name)
+    dx, dy, dz = target_pos.x - gimbal_pos.x, target_pos.y - gimbal_pos.y, target_pos.z - gimbal_pos.z
+    horiz = math.hypot(dx, dy)
+    range_m = math.hypot(horiz, dz)
+    if range_m <= _EPS:
+        raise ValueError("gimbal_pos and target_pos must be distinct")
+    yaw = wrap_angle_rad(math.atan2(dy, dx)) if horiz > _EPS else 0.0
+    return EnuLookAt(yaw_rad=yaw, pitch_rad=math.atan2(dz, horiz), range_m=range_m)
+
+
+def compensate_body_attitude(body: BodyAttitude, desired_world: GimbalAngles) -> GimbalAngles:
+    """Transform desired world pointing angles into body-relative gimbal angles."""
+    r_body = _euler_to_matrix(body.roll_rad, body.pitch_rad, body.yaw_rad)
+    r_world = _euler_to_matrix(desired_world.roll_rad, desired_world.pitch_rad, desired_world.yaw_rad)
+    roll_b, pitch_b, yaw_b = _matrix_to_euler(_mat_t_mul(r_body, r_world))
+    return GimbalAngles(roll_rad=roll_b, pitch_rad=pitch_b, yaw_rad=yaw_b)
+
+
+def body_to_world_pointing(body: BodyAttitude, gimbal_body: GimbalAngles) -> GimbalAngles:
+    """Recover world ENU pointing angles from body attitude and body-relative gimbal angles."""
+    r_body = _euler_to_matrix(body.roll_rad, body.pitch_rad, body.yaw_rad)
+    r_gimbal = _euler_to_matrix(gimbal_body.roll_rad, gimbal_body.pitch_rad, gimbal_body.yaw_rad)
+    roll_w, pitch_w, yaw_w = _matrix_to_euler(_mat_mul(r_body, r_gimbal))
+    return GimbalAngles(roll_rad=roll_w, pitch_rad=pitch_w, yaw_rad=yaw_w)
+
+
+def boresight_error_rad(actual_world: GimbalAngles, desired_world: GimbalAngles) -> float:
+    """Return 3D angular separation in radians between actual and desired boresight vectors."""
+    ca, cb = math.cos(actual_world.pitch_rad), math.cos(desired_world.pitch_rad)
+    dot = (
+        ca * math.cos(actual_world.yaw_rad) * cb * math.cos(desired_world.yaw_rad)
+        + ca * math.sin(actual_world.yaw_rad) * cb * math.sin(desired_world.yaw_rad)
+        + math.sin(actual_world.pitch_rad) * math.sin(desired_world.pitch_rad)
+    )
+    return math.acos(max(-1.0, min(1.0, dot)))
