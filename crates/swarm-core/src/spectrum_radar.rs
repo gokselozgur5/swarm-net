@@ -347,4 +347,38 @@ mod tests {
         assert!((floor - (-95.25)).abs() < 1e-6);
         assert_eq!(estimate_noise_floor_dbm(&[], 0.25), Err(SpectrumRadarError::EmptySweep));
     }
+
+    #[test]
+    fn waterfall_bounds_and_averages_sweeps() {
+        let mut wf = SpectrumWaterfall::new(2).unwrap();
+        let s1 = SpectrumSweep::new(1.0, 2400.0, 1.0, vec![-90.0, -80.0]).unwrap();
+        let s2 = SpectrumSweep::new(2.0, 2400.0, 1.0, vec![-94.0, -60.0]).unwrap();
+        let s3 = SpectrumSweep::new(3.0, 2400.0, 1.0, vec![-90.0, -50.0]).unwrap();
+        wf.push_sweep(s1).unwrap();
+        wf.push_sweep(s2).unwrap();
+        wf.push_sweep(s3).unwrap();
+        assert_eq!(wf.len(), 2);
+        let mean = wf.mean_sweep().unwrap();
+        assert!((mean.powers_dbm[0] - (-92.0)).abs() < 1e-6);
+        assert!((mean.powers_dbm[1] - (-55.0)).abs() < 1e-6);
+        let bad = SpectrumSweep::new(4.0, 2400.0, 2.0, vec![-90.0, -90.0]).unwrap();
+        assert_eq!(wf.push_sweep(bad), Err(SpectrumRadarError::IncompatibleSweep));
+    }
+
+    #[test]
+    fn classifies_narrowband_and_wideband_jammers() {
+        let mut bins = vec![-95.0; 20];
+        bins[2] = -60.0;
+        bins[3] = -58.0;
+        for b in &mut bins[10..16] {
+            *b = -50.0;
+        }
+        let sweep = SpectrumSweep::new(1.0, 2400.0, 1.0, bins).unwrap();
+        let events = classify_interference(&sweep, &RadarConfig::default()).unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].class, InterferenceClass::NarrowbandJammer);
+        assert!((events[0].bandwidth_mhz - 2.0).abs() < 1e-6);
+        assert_eq!(events[1].class, InterferenceClass::WidebandJammer);
+        assert!((events[1].bandwidth_mhz - 6.0).abs() < 1e-6);
+    }
 }
