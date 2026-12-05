@@ -139,3 +139,53 @@ pub struct GlideslopeErrorMetrics {
     pub vertical_err_m: f64,
     pub total_err_3d_m: f64,
 }
+
+/// Computes 3D glideslope cross-track, vertical, and along-track errors.
+pub fn compute_glideslope_error(
+    pos: Vec3,
+    geom: &ApproachGeometry,
+    cfg: &GlideslopeConfig,
+) -> Result<GlideslopeErrorMetrics, GlideslopeError> {
+    cfg.validate()?;
+    if ![pos.x, pos.y, pos.z].iter().all(|v| v.is_finite()) {
+        return Err(GlideslopeError::NonFiniteInput);
+    }
+    let course = geom.course_unit_xy()?;
+    let to_td_x = geom.touchdown.x - pos.x;
+    let to_td_y = geom.touchdown.y - pos.y;
+    let along_track_rem_m = to_td_x * course.x + to_td_y * course.y;
+    let cross_track_err_m = -to_td_x * course.y + to_td_y * course.x;
+    let agl_m = pos.z - geom.touchdown.z;
+    let reference_alt_m = along_track_rem_m.max(0.0) * cfg.glideslope_angle_rad.tan();
+    let vertical_err_m = agl_m - reference_alt_m;
+    let total_err_3d_m = cross_track_err_m.hypot(vertical_err_m);
+    Ok(GlideslopeErrorMetrics {
+        along_track_rem_m, cross_track_err_m, agl_m,
+        reference_alt_m, vertical_err_m, total_err_3d_m,
+    })
+}
+
+/// Evaluates the exponential flare altitude (AGL m) and vertical rate (m/s) at time `t_s`.
+pub fn flare_vertical_profile(
+    t_since_flare_s: f64,
+    entry_agl_m: f64,
+    cfg: &GlideslopeConfig,
+) -> Result<(f64, f64), GlideslopeError> {
+    cfg.validate()?;
+    if !t_since_flare_s.is_finite() || !entry_agl_m.is_finite() {
+        return Err(GlideslopeError::NonFiniteInput);
+    }
+    if t_since_flare_s < 0.0 || entry_agl_m < 0.0 {
+        return Err(GlideslopeError::NonPositiveValue);
+    }
+    let h_bias = cfg.touchdown_altitude_m - cfg.flare_tau_s * cfg.flare_sink_rate_mps;
+    let decay = (-t_since_flare_s / cfg.flare_tau_s).exp();
+    let span = entry_agl_m - h_bias;
+    let raw_alt = h_bias + span * decay;
+    let vz = if raw_alt <= cfg.touchdown_altitude_m {
+        -cfg.flare_sink_rate_mps
+    } else {
+        -(span / cfg.flare_tau_s) * decay
+    };
+    Ok((raw_alt.max(cfg.touchdown_altitude_m), vz))
+}
