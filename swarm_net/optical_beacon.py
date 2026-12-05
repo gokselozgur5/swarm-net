@@ -105,3 +105,48 @@ def validate_triangulation_config(cfg: TriangulationConfig) -> None:
         raise ValueError("min_cross_sin must be finite in (0, 1)")
     if not math.isfinite(cfg.regularization) or cfg.regularization < 0.0:
         raise ValueError("regularization must be finite and non-negative")
+
+
+def encode_strobe_bits(beacon_id: int, config: StrobeConfig = StrobeConfig()) -> list[int]:
+    """Encode preamble, beacon ID bits, and optional even parity bit."""
+    validate_strobe_config(config)
+    max_id = (1 << config.id_bits) - 1
+    if isinstance(beacon_id, bool) or not isinstance(beacon_id, int) or not (0 <= beacon_id <= max_id):
+        raise ValueError(f"beacon_id must be an integer in [0, {max_id}]")
+    payload = [(beacon_id >> shift) & 1 for shift in range(config.id_bits - 1, -1, -1)]
+    bits = list(config.preamble_bits) + payload
+    if config.parity_bit:
+        bits.append(sum(payload) & 1)
+    return bits
+
+
+def encode_strobe_samples(
+    beacon_id: int,
+    sample_rate_hz: float,
+    config: StrobeConfig = StrobeConfig(),
+    band: str = "ir",
+    high_intensity: float = 1.0,
+    low_intensity: float = 0.05,
+    start_s: float = 0.0,
+) -> list[StrobePulse]:
+    """Synthesize optical StrobePulse samples for a beacon ID frame."""
+    if band not in VALID_BANDS:
+        raise ValueError(f"band must be one of {VALID_BANDS}")
+    if not math.isfinite(sample_rate_hz) or sample_rate_hz <= 0.0:
+        raise ValueError("sample_rate_hz must be finite and positive")
+    if not (math.isfinite(low_intensity) and math.isfinite(high_intensity) and math.isfinite(start_s)):
+        raise ValueError("intensities and start_s must be finite")
+    if low_intensity < 0.0 or high_intensity <= low_intensity:
+        raise ValueError("high_intensity must exceed non-negative low_intensity")
+    bits = encode_strobe_bits(beacon_id, config)
+    spb = max(1, round(sample_rate_hz * config.bit_period_s))
+    dt = config.bit_period_s / spb
+    return [
+        StrobePulse(
+            timestamp_s=start_s + (slot * spb + k + 0.5) * dt,
+            intensity=high_intensity if bit else low_intensity,
+            band=band,
+        )
+        for slot, bit in enumerate(bits)
+        for k in range(spb)
+    ]
