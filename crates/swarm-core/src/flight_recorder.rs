@@ -167,3 +167,49 @@ impl FlightRecorder {
         }
     }
 }
+
+impl FlightRecorder {
+    fn push_slot(&mut self, frame: RecordedFrame) {
+        let cap = self.config.capacity;
+        if self.len < cap {
+            self.slots[(self.head + self.len) % cap] = Some(frame);
+            self.len += 1;
+        } else {
+            self.slots[self.head] = Some(frame);
+            self.head = (self.head + 1) % cap;
+            self.dropped_frames += 1;
+        }
+    }
+
+    fn next_fault_state(&self, fault_seq: u64) -> RecorderState {
+        if self.config.post_trigger_frames == 0 {
+            RecorderState::Frozen { fault_seq }
+        } else {
+            RecorderState::PostTrigger { fault_seq, remaining: self.config.post_trigger_frames }
+        }
+    }
+
+    /// Appends a sample to the ring buffer and advances the freeze-on-fault state machine.
+    pub fn record(&mut self, sample: FlightSample) -> Result<RecorderState, FlightRecorderError> {
+        if self.is_frozen() {
+            return Err(FlightRecorderError::RecorderFrozen);
+        }
+        if !sample.timestamp_s.is_finite() || sample.timestamp_s < 0.0 {
+            return Err(FlightRecorderError::InvalidTimestamp);
+        }
+        if self.config.enforce_monotonic_ts && self.last_timestamp_s.is_some_and(|p| sample.timestamp_s < p) {
+            return Err(FlightRecorderError::NonMonotonicTimestamp);
+        }
+        let seq = self.next_seq;
+        self.next_seq += 1;
+        self.last_timestamp_s = Some(sample.timestamp_s);
+        self.push_slot(RecordedFrame { seq, sample });
+        self.state = match self.state {
+            RecorderState::Armed if sample.is_fault() => self.next_fault_state(seq),
+            RecorderState::PostTrigger { fault_seq, remaining } if remaining <= 1 => RecorderState::Frozen { fault_seq },
+            RecorderState::PostTrigger { fault_seq, remaining } => RecorderState::PostTrigger { fault_seq, remaining: remaining - 1 },
+            other => other,
+        };
+        Ok(self.state)
+    }
+}
