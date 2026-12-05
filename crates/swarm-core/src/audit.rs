@@ -137,4 +137,44 @@ mod tests {
         assert_eq!(log.entries_at_least(AuditSeverity::Warn).len(), 2);
         assert_eq!(log.entries_at_least(AuditSeverity::Critical).len(), 1);
     }
+
+    fn log_with_alternating_severities(n: usize) -> AuditLog {
+        let mut log = AuditLog::new();
+        for i in 0..n {
+            let severity = match i % 3 {
+                0 => AuditSeverity::Info,
+                1 => AuditSeverity::Warn,
+                _ => AuditSeverity::Critical,
+            };
+            log.record(i as u64, 1, severity, "evt");
+        }
+        log
+    }
+
+    fn log_all_info(n: usize) -> AuditLog {
+        let mut log = AuditLog::new();
+        for i in 0..n {
+            log.record(i as u64, 1, AuditSeverity::Info, "evt");
+        }
+        log
+    }
+
+    #[test]
+    fn severity_first_match_avoids_result_vector_allocation() {
+        use crate::test_alloc;
+        let log = log_all_info(8192);
+        test_alloc::reset();
+        let first = log.entries_at_least(AuditSeverity::Info).first().copied();
+        assert_eq!(first, Some(&log.entries[0]));
+        assert_eq!(test_alloc::requests(), 0);
+    }
+
+    #[test]
+    fn severity_count_avoids_result_vector_allocation() {
+        use crate::test_alloc;
+        let log = log_all_info(8192);
+        test_alloc::reset();
+        assert_eq!(log.entries_at_least(AuditSeverity::Info).len(), 8192);
+        assert_eq!(test_alloc::requests(), 0);
+    }
 }

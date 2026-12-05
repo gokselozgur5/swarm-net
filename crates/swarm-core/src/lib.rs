@@ -448,3 +448,6 @@ pub use wind_gust_rejector::{
 pub mod wind_shear;
 pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
 pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
+
+#[cfg(test)]
+pub(crate) mod test_alloc;
