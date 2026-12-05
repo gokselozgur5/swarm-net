@@ -365,6 +365,37 @@ mod tests {
     }
 
     #[test]
+    fn stale_fault_index_on_empty_partial_window() {
+        let window = BlackboxWindow { frames: vec![], fault_seq: Some(99), fault_index: Some(3), dropped_frames: 0 };
+        assert!(window.pre_fault().is_empty());
+        assert!(window.fault_frame().is_none());
+        assert!(window.post_fault().is_empty());
+    }
+
+    #[test]
+    fn fault_marker_at_first_and_last_retained_frame() {
+        let mk = |seq: u64| RecordedFrame { seq, sample: sample(seq as f64, FrameSeverity::Telemetry, 0) };
+        let frames = vec![mk(1), mk(2), mk(3)];
+        let first = BlackboxWindow { frames: frames.clone(), fault_seq: Some(1), fault_index: Some(0), dropped_frames: 0 };
+        assert!(first.pre_fault().is_empty());
+        assert_eq!(first.fault_frame().unwrap().seq, 1);
+        assert_eq!(first.post_fault().iter().map(|f| f.seq).collect::<Vec<_>>(), vec![2, 3]);
+        let last = BlackboxWindow { frames, fault_seq: Some(3), fault_index: Some(2), dropped_frames: 0 };
+        assert_eq!(last.pre_fault().iter().map(|f| f.seq).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(last.fault_frame().unwrap().seq, 3);
+        assert!(last.post_fault().is_empty());
+    }
+
+    #[test]
+    fn filtered_window_without_marker_is_deterministic() {
+        let frames = vec![RecordedFrame { seq: 4, sample: sample(4.0, FrameSeverity::Telemetry, 0) }];
+        let window = BlackboxWindow { frames, fault_seq: None, fault_index: None, dropped_frames: 0 };
+        assert_eq!(window.pre_fault(), window.frames.as_slice());
+        assert!(window.fault_frame().is_none());
+        assert!(window.post_fault().is_empty());
+    }
+
+    #[test]
     fn reset_clears_buffer_and_preserves_monotonic_seq() {
         let mut rec = FlightRecorder::new(RecorderConfig { capacity: 3, post_trigger_frames: 0, enforce_monotonic_ts: true }).unwrap();
         rec.record(sample(1.0, FrameSeverity::Fault, 10)).unwrap();
