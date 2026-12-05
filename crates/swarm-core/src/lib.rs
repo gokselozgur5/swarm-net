@@ -179,6 +179,12 @@ pub use geo_corridor::{
     CorridorReservation, GeoCorridor, GeoCorridorError, GeoCorridorRegistry, ShiftConfig,
     ShiftSuggestion, TimeSlot,
 };
+pub use geodetic_frame::{
+    ecef_to_enu, ecef_to_lla, ecef_to_lla_with_config, enu_to_ecef, enu_to_lla,
+    enu_to_lla_with_config, lla_to_ecef, lla_to_enu, wrap_lon_deg, EcefPoint, EcefToLlaConfig,
+    EnuPoint, GeodeticError, LlaPoint, LocalTangentFrame, WGS84_A, WGS84_B, WGS84_E2, WGS84_EP2,
+    WGS84_F,
+};
 pub use geofence::{Geofence, GeofenceShape};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
 pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};
