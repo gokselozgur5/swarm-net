@@ -237,3 +237,49 @@ class PriorityPacketQueue:
         self._total_packets += 1
         self._total_bytes += packet.size_bytes
         return True, preempted
+
+
+class MeshCongestionController:
+    """Priority QoS congestion controller with token-bucket bandwidth shaping."""
+
+    def __init__(self, config: Optional[CongestionConfig] = None) -> None:
+        self.config = config or CongestionConfig()
+        validate_congestion_config(self.config)
+        self.bucket = TokenBucket(self.config.rate_bytes_per_s, self.config.burst_bytes)
+        self.queue = PriorityPacketQueue(
+            self.config.max_queue_packets,
+            self.config.max_queue_bytes,
+            self.config.allow_preemption,
+        )
+        self._counters: Dict[TrafficClass, Dict[str, int]] = {
+            tc: {"enqueued": 0, "forwarded": 0, "dropped_queue": 0, "dropped_preempted": 0, "dropped_budget": 0, "bytes_forwarded": 0, "bytes_dropped": 0}
+            for tc in _PRIORITY_ORDER
+        }
+
+    def _record_drop(self, packet: MeshPacket, reason_key: str) -> None:
+        c = self._counters[packet.traffic_class]
+        c[reason_key] += 1
+        c["bytes_dropped"] += packet.size_bytes
+
+    def _enqueue_tracked(self, packet: MeshPacket) -> Tuple[bool, List[str]]:
+        validate_packet(packet)
+        self.bucket.refill(packet.timestamp_s)
+        if float(packet.size_bytes) > self.config.burst_bytes:
+            self._record_drop(packet, "dropped_budget")
+            return False, [packet.packet_id]
+        accepted, preempted = self.queue.push(packet)
+        dropped_ids: List[str] = []
+        for victim in preempted:
+            self._record_drop(victim, "dropped_preempted")
+            dropped_ids.append(victim.packet_id)
+        if not accepted:
+            self._record_drop(packet, "dropped_queue")
+            dropped_ids.append(packet.packet_id)
+            return False, dropped_ids
+        self._counters[packet.traffic_class]["enqueued"] += 1
+        return True, dropped_ids
+
+    def enqueue(self, packet: MeshPacket) -> bool:
+        """Validate, shape, and enqueue packet with deterministic QoS dropping."""
+        accepted, _ = self._enqueue_tracked(packet)
+        return accepted
