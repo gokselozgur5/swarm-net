@@ -138,3 +138,35 @@ def _require_ts(timestamp_s: float) -> float:
     if not math.isfinite(timestamp_s):
         raise ValueError("timestamp_s must be finite")
     return timestamp_s
+
+
+@dataclass
+class _SubsystemRecord:
+    """Mutable per-node subsystem watchdog tracking record."""
+
+    policy: SubsystemPolicy
+    last_heartbeat_s: float
+    health: SubsystemHealth = SubsystemHealth.HEALTHY
+    escalation_level: int = 0
+    current_action: RecoveryAction = RecoveryAction.NONE
+    last_escalation_s: float | None = None
+    timeout_count: int = 0
+    recovery_count: int = 0
+    clean_streak: int = 0
+    deadman_tripped: bool = False
+
+    def to_snapshot(self, node_id: str, now_s: float) -> SubsystemSnapshot:
+        """Build an immutable snapshot at now_s."""
+        return SubsystemSnapshot(
+            node_id=node_id,
+            subsystem=self.policy.name,
+            health=self.health,
+            last_heartbeat_s=self.last_heartbeat_s,
+            age_s=max(0.0, now_s - self.last_heartbeat_s),
+            escalation_level=self.escalation_level,
+            current_action=self.current_action,
+            timeout_count=self.timeout_count,
+            recovery_count=self.recovery_count,
+            clean_streak=self.clean_streak,
+            deadman_tripped=self.deadman_tripped,
+        )
