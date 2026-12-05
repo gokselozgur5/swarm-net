@@ -92,7 +92,8 @@ impl BlackboxWindow {
     /// Returns chronological frames captured strictly before the triggering fault.
     pub fn pre_fault(&self) -> &[RecordedFrame] {
         match self.fault_index {
-            Some(idx) => &self.frames[..idx],
+            Some(idx) if idx < self.frames.len() => &self.frames[..idx],
+            Some(_) => &[],
             None => &self.frames,
         }
     }
@@ -105,7 +106,7 @@ impl BlackboxWindow {
     /// Returns chronological frames captured strictly after the triggering fault.
     pub fn post_fault(&self) -> &[RecordedFrame] {
         match self.fault_index {
-            Some(idx) if idx + 1 < self.frames.len() => &self.frames[idx + 1..],
+            Some(idx) if idx < self.frames.len() => &self.frames[idx.saturating_add(1)..],
             _ => &[],
         }
     }
