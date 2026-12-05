@@ -241,3 +241,25 @@ def _solve_from_seed(
             if lam > 1e12:
                 break
     return pos, rms_m, iterations, converged
+
+
+def localize_acoustic_beacon(
+    observations: Sequence[AcousticObservation],
+    cfg: BeaconConfig = BeaconConfig(),
+    initial_guess: Optional[Vec3] = None,
+    force_2d: Optional[bool] = None,
+) -> BeaconEstimate:
+    """Localize an acoustic beacon in 2D or 3D via damped Gauss-Newton TDOA."""
+    validate_beacon_config(cfg)
+    valid = filter_valid_observations(observations, cfg.min_snr_db)
+    is_3d = _detect_is_3d([o.position for o in valid], force_2d=force_2d)
+    _validate_geometry([o.position for o in valid], is_3d)
+    ref, pairs = compute_range_differences(valid, cfg.speed_of_sound_mps)
+    seeds = [initial_guess] if initial_guess is not None else _candidate_seeds(valid)
+    pos, rms_m, iterations, converged = min(
+        (_solve_from_seed(s, ref, pairs, is_3d, cfg) for s in seeds),
+        key=lambda res: (res[1], not res[3]),
+    )
+    mean_snr = sum(o.snr_db for o in valid) / len(valid)
+    conf = compute_localization_confidence(rms_m, mean_snr, cfg)
+    return BeaconEstimate(pos, is_3d, rms_m, conf, iterations, converged, len(valid))
