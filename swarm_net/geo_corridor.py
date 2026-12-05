@@ -46,3 +46,44 @@ class ConflictDetail:
     vehicle_id: str
     distance_m: float
     overlap_s: float
+
+
+def _dot(a: Vec3, b: Vec3) -> float:
+    return a.x * b.x + a.y * b.y + a.z * b.z
+
+
+def _sub(a: Vec3, b: Vec3) -> Vec3:
+    return Vec3(a.x - b.x, a.y - b.y, a.z - b.z)
+
+
+def point_to_segment_distance(point: Vec3, start: Vec3, end: Vec3) -> float:
+    """Return shortest 3D Euclidean distance from point to segment [start, end]."""
+    seg = _sub(end, start)
+    len_sq = _dot(seg, seg)
+    if len_sq <= 1e-12:
+        return point.distance_to(start)
+    t = max(0.0, min(1.0, _dot(_sub(point, start), seg) / len_sq))
+    proj = Vec3(start.x + t * seg.x, start.y + t * seg.y, start.z + t * seg.z)
+    return point.distance_to(proj)
+
+
+def segment_to_segment_distance(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3) -> float:
+    """Return minimum 3D distance between segments [a0, a1] and [b0, b1]."""
+    u, v, w = _sub(a1, a0), _sub(b1, b0), _sub(a0, b0)
+    a, b, c = _dot(u, u), _dot(u, v), _dot(v, v)
+    d, e = _dot(u, w), _dot(v, w)
+    if a <= 1e-12 and c <= 1e-12:
+        return a0.distance_to(b0)
+    if a <= 1e-12:
+        return point_to_segment_distance(a0, b0, b1)
+    if c <= 1e-12:
+        return point_to_segment_distance(b0, a0, a1)
+    denom = a * c - b * b
+    s = 0.0 if denom <= 1e-12 else max(0.0, min(1.0, (b * e - c * d) / denom))
+    t = (b * s + e) / c
+    if t < 0.0:
+        t, s = 0.0, max(0.0, min(1.0, -d / a))
+    elif t > 1.0:
+        t, s = 1.0, max(0.0, min(1.0, (b - d) / a))
+    diff = Vec3(w.x + s * u.x - t * v.x, w.y + s * u.y - t * v.y, w.z + s * u.z - t * v.z)
+    return _dot(diff, diff) ** 0.5
