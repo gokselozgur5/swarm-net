@@ -146,3 +146,46 @@ def solar_incidence_cos(att: WingAttitude, sun_azimuth_deg: float, sun_elevation
     wn, we, wd = wing_up_vector_ned(att)
     sn, se, sd = sun_unit_vector_ned(sun_azimuth_deg, sun_elevation_deg)
     return max(0.0, wn * sn + we * se + wd * sd)
+
+
+def estimate_poa_irradiance_wm2(
+    irr: SolarIrradiance, att: WingAttitude = WingAttitude(), albedo_factor: float = 0.15
+) -> float:
+    """Estimate plane-of-array irradiance (W/m^2) on the tilted upper wing surface."""
+    validate_solar_irradiance(irr)
+    if irr.sun_elevation_deg <= 0.0:
+        return 0.0
+    cos_inc = solar_incidence_cos(att, irr.sun_azimuth_deg, irr.sun_elevation_deg)
+    up_z = -wing_up_vector_ned(att)[2]
+    sky_view = 0.5 * (1.0 + up_z)
+    ground_view = 0.5 * (1.0 - up_z)
+    ghi = irr.direct_normal_wm2 * math.sin(math.radians(irr.sun_elevation_deg)) + irr.diffuse_horizontal_wm2
+    poa = irr.cloud_factor * (
+        irr.direct_normal_wm2 * cos_inc + irr.diffuse_horizontal_wm2 * sky_view + ghi * albedo_factor * ground_view
+    )
+    return max(0.0, poa)
+
+
+def cell_temperature_c(ambient_temp_c: float, poa_wm2: float, noct_temp_c: float = 45.0) -> float:
+    """Estimate photovoltaic cell temperature in Celsius using NOCT thermal model."""
+    return ambient_temp_c + (noct_temp_c - 20.0) * (max(0.0, poa_wm2) / 800.0)
+
+
+def estimate_solar_power_w(
+    irr: SolarIrradiance, att: WingAttitude = WingAttitude(), cfg: SolarPanelConfig = SolarPanelConfig()
+) -> float:
+    """Estimate electrical MPPT output power (W) after thermal derating."""
+    validate_solar_panel_config(cfg)
+    poa = estimate_poa_irradiance_wm2(irr, att, cfg.albedo_factor)
+    t_cell = cell_temperature_c(irr.ambient_temp_c, poa, cfg.noct_temp_c)
+    thermal_derate = max(0.1, 1.0 + cfg.temp_coeff_per_c * (t_cell - cfg.stc_temp_c))
+    return poa * cfg.wing_area_m2 * cfg.panel_fill_factor * cfg.cell_efficiency * cfg.mppt_efficiency * thermal_derate
+
+
+def pv_power_at_voltage(v_pv: float, p_mpp: float, v_mp: float, v_oc: float) -> float:
+    """Evaluate unimodal PV power-voltage curve peaking at (v_mp, p_mpp)."""
+    if not (0.0 < v_mp < v_oc) or p_mpp <= 0.0 or v_pv <= 0.0 or v_pv >= v_oc:
+        return 0.0
+    if v_pv <= v_mp:
+        return p_mpp * (v_pv / v_mp)
+    return max(0.0, p_mpp * (1.0 - ((v_pv - v_mp) / (v_oc - v_mp)) ** 2))
