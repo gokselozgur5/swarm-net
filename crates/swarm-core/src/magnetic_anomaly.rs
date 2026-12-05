@@ -242,3 +242,46 @@ impl MagneticAnomalyDetector {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rotate_ned_to_body(n: f64, e: f64, d: f64, roll: f64, pitch: f64) -> Vec3 {
+        let (sr, cr) = roll.sin_cos();
+        let (sp, cp) = pitch.sin_cos();
+        Vec3::new(
+            n * cp - d * sp,
+            n * sr * sp + e * cr + d * sr * cp,
+            n * cr * sp - e * sr + d * cr * cp,
+        )
+    }
+
+    #[test]
+    fn reference_and_config_guards_reject_invalid_inputs() {
+        assert_eq!(MagneticReference::from_ned(0.0, 0.0, 0.0), Err(MagneticAnomalyError::ZeroFieldVector));
+        assert_eq!(MagneticReference { expected_norm: -1.0, expected_inclination_rad: 0.5 }.validate(), Err(MagneticAnomalyError::InvalidReference));
+        assert!(matches!(AnomalyConfig { norm_rel_tol: 0.0, ..Default::default() }.validate(), Err(MagneticAnomalyError::InvalidConfig(_))));
+        assert!(matches!(AnomalyConfig { fallback_source: HeadingSource::Magnetometer, ..Default::default() }.validate(), Err(MagneticAnomalyError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn tilt_compensated_inclination_is_attitude_invariant() {
+        let reference = MagneticReference::from_ned(25.0, 5.0, 43.0).unwrap();
+        let body = rotate_ned_to_body(25.0, 5.0, 43.0, 0.35, -0.25);
+        let inc = compute_inclination_rad(body, 0.35, -0.25).unwrap();
+        assert!((inc - reference.expected_inclination_rad).abs() < 1e-12);
+    }
+
+    #[test]
+    fn residual_check_flags_norm_and_inclination_anomalies() {
+        let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
+        let cfg = AnomalyConfig::default();
+        let clean = MagSample { mag_body: Vec3::new(25.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 1.0 };
+        assert!(!evaluate_residuals(&clean, &reference, &cfg).unwrap().is_anomalous);
+        let strong = MagSample { mag_body: Vec3::new(40.0, 0.0, 69.28), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 2.0 };
+        assert!(evaluate_residuals(&strong, &reference, &cfg).unwrap().is_anomalous);
+        let dipped = MagSample { mag_body: Vec3::new(43.3, 0.0, 25.0), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 3.0 };
+        assert!(evaluate_residuals(&dipped, &reference, &cfg).unwrap().is_anomalous);
+    }
+}
