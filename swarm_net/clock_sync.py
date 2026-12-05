@@ -209,3 +209,50 @@ def swarm_to_local(estimate: SkewEstimate, t_swarm: float) -> float:
     if denom <= 0.0:
         raise ValueError("drift_rate <= -1.0 is non-invertible")
     return (t_sw - estimate.offset_s + estimate.drift_rate * estimate.anchor_local_s) / denom
+
+
+class SwarmClock:
+    """Bounded-history clock synchronization filter and swarm epoch converter."""
+
+    def __init__(self, config: Optional[ClockFilterConfig] = None) -> None:
+        self.config = config or ClockFilterConfig()
+        validate_filter_config(self.config)
+        self._samples: List[ClockSample] = []
+        self._estimate: Optional[SkewEstimate] = None
+
+    @property
+    def estimate(self) -> Optional[SkewEstimate]:
+        """Return the latest valid SkewEstimate, or None before synchronization."""
+        return self._estimate
+
+    @property
+    def samples(self) -> Tuple[ClockSample, ...]:
+        """Return buffered ClockSample history."""
+        return tuple(self._samples)
+
+    def add_sample(self, sample: ClockSample) -> Optional[SkewEstimate]:
+        """Record a ClockSample and refresh the skew/drift estimate when inliers exist."""
+        validate_sample(sample)
+        self._samples.append(sample)
+        if len(self._samples) > self.config.max_history:
+            self._samples = self._samples[-self.config.max_history :]
+        inliers, _ = reject_outliers(self._samples, self.config.max_rtt_s, self.config.mad_sigma)
+        if inliers:
+            self._estimate = estimate_skew_drift(self._samples, self.config)
+        return self._estimate
+
+    def ingest_exchange(self, exchange: SyncExchange) -> Optional[SkewEstimate]:
+        """Convert a four-timestamp exchange and update the clock filter."""
+        return self.add_sample(exchange_to_sample(exchange))
+
+    def to_swarm(self, t_local: float) -> float:
+        """Convert local time to synchronized swarm epoch using current estimate."""
+        if self._estimate is None:
+            raise ValueError("clock has no synchronized estimate yet")
+        return local_to_swarm(self._estimate, t_local)
+
+    def to_local(self, t_swarm: float) -> float:
+        """Convert synchronized swarm epoch back to local time."""
+        if self._estimate is None:
+            raise ValueError("clock has no synchronized estimate yet")
+        return swarm_to_local(self._estimate, t_swarm)
