@@ -75,3 +75,31 @@ def test_geographic_poles_higher_degree_and_near_magnetic_pole_guard() -> None:
     near_pole = estimate_magnetic_field(89.95, 0.0, 0.0, 2025.0, axial, min_horizontal_nt=100.0)
     assert not near_pole.valid and near_pole.reason == "near_magnetic_pole"
     assert near_pole.horizontal_nt < 100.0 and near_pole.inclination_deg > 89.0
+
+
+def test_heading_conversions_and_round_trip() -> None:
+    assert magnetic_to_true_heading(350.0, 15.0) == pytest.approx(5.0)
+    assert true_to_magnetic_heading(5.0, 15.0) == pytest.approx(350.0)
+    assert magnetic_to_true_heading(10.0, -15.0) == pytest.approx(355.0)
+    assert true_to_magnetic_heading(355.0, -15.0) == pytest.approx(10.0)
+    decl, incl = estimate_declination_inclination(39.9, 32.8, 1.2, 2025.0)
+    assert -180.0 <= decl < 180.0 and 30.0 < incl < 80.0
+    axial = GeomagneticModel(2025.0, 2000.0, 2030.0, 6371.2, (GaussCoefficient(1, 0, -30000.0),))
+    with pytest.raises(ValueError):
+        estimate_declination_inclination(89.95, 0.0, 0.0, 2025.0, axial)
+
+
+def test_declination_corrector_caching_and_invalidation() -> None:
+    corr = DeclinationCorrector(cache_pos_tol_deg=0.05, cache_alt_tol_km=0.5, cache_year_tol=0.1)
+    first = corr.field_at(10.0, 179.99, 0.2, 2025.0)
+    antimeridian_hit = corr.field_at(10.01, -179.99, 0.3, 2025.02)
+    assert antimeridian_hit is first
+    far_miss = corr.field_at(11.0, 179.99, 0.2, 2025.0)
+    assert far_miss is not first
+    corr.invalidate()
+    recomputed = corr.field_at(11.0, 179.99, 0.2, 2025.0)
+    assert recomputed is not far_miss
+    true_h = corr.to_true_heading(123.4, 39.9, 32.8, 0.5, 2025.0)
+    assert corr.to_magnetic_heading(true_h, 39.9, 32.8, 0.5, 2025.0) == pytest.approx(123.4, abs=1e-9)
+    with pytest.raises(ValueError):
+        corr.field_at(90.02, 32.8, 0.5, 2025.0)
