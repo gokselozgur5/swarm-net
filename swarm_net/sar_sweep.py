@@ -285,3 +285,30 @@ def _compile_sweep_plan(
         total_dist * spec.sweep_width_m, spec.area_width_m * spec.area_height_m, total_dist, t_now,
     )
     return SweepPlan(mode, shifted_datum, tuple(waypoints), tuple(legs), metrics)
+
+
+def plan_adaptive_expanding_square(
+    spec: SweepSpec,
+    drift: WindDrift | None = None,
+    prior_pod: float = 0.0,
+    compensate_live_drift: bool = False,
+) -> SweepPlan:
+    """Plan an adaptive expanding-square SAR sweep rotated to spec.heading_rad."""
+    active_drift = drift or WindDrift()
+    spacing = resolve_track_spacing(spec)
+    datum = advance_datum(Vec3(spec.datum.x, spec.datum.y, spec.altitude_m), active_drift)
+    half_loops = max(1, math.ceil(max(spec.area_width_m, spec.area_height_m) / spacing))
+    s_turn = float(spec.initial_turn_sign)
+    dirs = ((1.0, 0.0), (0.0, s_turn), (-1.0, 0.0), (0.0, -s_turn))
+    lx, ly = 0.0, 0.0
+    points: list[Vec3] = [datum]
+    for leg_idx in range(half_loops * 2):
+        step = ((leg_idx // 2) + 1) * spacing
+        dx, dy = dirs[leg_idx % 4]
+        lx += dx * step
+        ly += dy * step
+        rx, ry = _rotate_local(lx, ly, spec.heading_rad)
+        points.append(Vec3(datum.x + rx, datum.y + ry, spec.altitude_m))
+    return _compile_sweep_plan(
+        SweepMode.EXPANDING_SQUARE, spec, active_drift, points, spacing, prior_pod, compensate_live_drift
+    )
