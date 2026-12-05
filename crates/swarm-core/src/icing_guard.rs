@@ -323,4 +323,53 @@ mod tests {
         assert_eq!(compute_thrust_efficiency_drop(0.0, 10.0), Err(IcingGuardError::InvalidThrustInput));
         assert_eq!(compute_thrust_efficiency_drop(f64::NAN, 10.0), Err(IcingGuardError::NonFiniteInput));
     }
+
+    #[test]
+    fn test_pitot_residual_and_stuck_zero_blockage() {
+        let cfg = IcingGuardConfig::default();
+        assert_eq!(classify_pitot_status(17.5, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Nominal);
+        assert_eq!(classify_pitot_status(12.5, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Degraded);
+        assert_eq!(classify_pitot_status(8.0, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Blocked);
+        assert_eq!(classify_pitot_status(0.4, 10.0, 0.0, &cfg).unwrap(), PitotStatus::Blocked);
+        assert_eq!(compute_pitot_residual_mps(-1.0, 10.0, 0.0), Err(IcingGuardError::InvalidAirspeedInput));
+    }
+
+    #[test]
+    fn test_guard_sustained_icing_triggers_descend_and_rth() {
+        let mut guard = IcingGuard::new(IcingGuardConfig::default()).unwrap();
+        let ok = guard.evaluate(&nominal_sample(1.0)).unwrap();
+        assert_eq!(ok.action, IcingAction::Continue);
+        assert!(!ok.should_descend && !ok.should_rth);
+        let mut icing = nominal_sample(2.0);
+        icing.oat_c = -3.0;
+        icing.dew_point_c = -3.5;
+        icing.measured_thrust_n = 13.0;
+        let first = guard.evaluate(&icing).unwrap();
+        assert_eq!(first.action, IcingAction::DescendToWarmerAir);
+        assert!(first.should_descend && !first.should_rth);
+        icing.timestamp_s = 3.0;
+        let _ = guard.evaluate(&icing).unwrap();
+        icing.timestamp_s = 4.0;
+        let sustained = guard.evaluate(&icing).unwrap();
+        assert_eq!(sustained.action, IcingAction::EmergencyDescendAndRth);
+        assert!(sustained.should_descend && sustained.should_rth);
+    }
+
+    #[test]
+    fn test_guard_pitot_rth_non_monotonic_and_reset() {
+        let mut guard = IcingGuard::new(IcingGuardConfig::default()).unwrap();
+        let mut s = nominal_sample(1.0);
+        s.pitot_airspeed_mps = 0.2;
+        for step in 1..=3 {
+            s.timestamp_s = step as f64;
+            let res = guard.evaluate(&s).unwrap();
+            if step == 3 {
+                assert_eq!(res.action, IcingAction::ReturnToHome);
+                assert!(!res.should_descend && res.should_rth);
+            }
+        }
+        assert_eq!(guard.evaluate(&s), Err(IcingGuardError::NonMonotonicTime));
+        guard.reset();
+        assert!(guard.evaluate(&nominal_sample(1.0)).is_ok());
+    }
 }
