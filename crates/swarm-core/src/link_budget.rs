@@ -107,3 +107,39 @@ impl Default for LinkBudgetConfig {
         }
     }
 }
+
+impl LinkBudgetConfig {
+    /// Validates transceiver, thermal noise, and Fresnel clearance thresholds.
+    pub fn validate(&self) -> Result<(), LinkBudgetError> {
+        let vals = [
+            self.tx_power_dbm, self.tx_antenna_gain_dbi, self.tx_cable_loss_db,
+            self.rx_antenna_gain_dbi, self.rx_cable_loss_db, self.extra_loss_db,
+            self.freq_hz, self.bandwidth_hz, self.temp_k, self.rx_noise_figure_db,
+            self.required_snr_db, self.min_fresnel_ratio, self.marginal_fade_db,
+        ];
+        if vals.iter().any(|v| !v.is_finite())
+            || self.rx_sensitivity_dbm.is_some_and(|s| !s.is_finite())
+        {
+            return Err(LinkBudgetError::NonFiniteInput);
+        }
+        if self.freq_hz <= 0.0 {
+            return Err(LinkBudgetError::InvalidFrequency);
+        }
+        if self.bandwidth_hz <= 0.0 {
+            return Err(LinkBudgetError::InvalidBandwidth);
+        }
+        if self.temp_k <= 0.0 {
+            return Err(LinkBudgetError::InvalidTemperature);
+        }
+        if self.tx_cable_loss_db < 0.0 || self.rx_cable_loss_db < 0.0 || self.extra_loss_db < 0.0 {
+            return Err(LinkBudgetError::InvalidConfig("losses must be >= 0"));
+        }
+        if self.rx_noise_figure_db < 0.0 || self.marginal_fade_db < 0.0 {
+            return Err(LinkBudgetError::InvalidConfig("noise figure and marginal fade must be >= 0"));
+        }
+        if !(0.0 < self.min_fresnel_ratio && self.min_fresnel_ratio <= 1.0) {
+            return Err(LinkBudgetError::InvalidConfig("min_fresnel_ratio must be in (0, 1]"));
+        }
+        Ok(())
+    }
+}
