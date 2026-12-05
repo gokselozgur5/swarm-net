@@ -81,3 +81,29 @@ def estimate_leg_energy_wh(
     if ground_speed <= 0.0:
         return math.inf
     return ((dist / ground_speed) / 3600.0) * cfg.cruise_power_w
+
+
+def remaining_wh_margin(
+    node: EnergyNode,
+    target: Vec3,
+    wind: Vec3 = Vec3(0.0, 0.0, 0.0),
+    cfg: EnergyRouterConfig = EnergyRouterConfig(),
+) -> float:
+    """Return remaining battery Wh margin after reaching target and returning home."""
+    go_wh = estimate_leg_energy_wh(node.position, target, wind, cfg)
+    return_wh = estimate_leg_energy_wh(target, node.home, wind, cfg)
+    if math.isinf(go_wh) or math.isinf(return_wh):
+        return -math.inf
+    return node.remaining_wh - (go_wh + return_wh + cfg.rth_reserve_wh)
+
+
+def should_trigger_rth(
+    node: EnergyNode,
+    wind: Vec3 = Vec3(0.0, 0.0, 0.0),
+    cfg: EnergyRouterConfig = EnergyRouterConfig(),
+) -> bool:
+    """Return True when node must return home immediately or is offline."""
+    if not node.alive:
+        return True
+    home_wh = estimate_leg_energy_wh(node.position, node.home, wind, cfg)
+    return node.remaining_wh <= home_wh + cfg.rth_reserve_wh
