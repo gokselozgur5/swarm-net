@@ -220,3 +220,52 @@ pub fn detect_sla_breaches(sample: &KpiSample, sla_score: f64, cfg: &KpiConfig) 
     }
     breaches
 }
+
+/// Evaluates a single telemetry sample into a full KPI and SLA report.
+pub fn evaluate_kpi_sample(sample: &KpiSample, cfg: &KpiConfig) -> Result<KpiReport, KpiError> {
+    cfg.validate()?;
+    sample.validate()?;
+    let packet_loss_score = score_packet_loss(sample.packet_loss);
+    let energy_efficiency_score = score_energy_efficiency(sample.energy_efficiency);
+    let formation_error_score = score_formation_error(sample.formation_error_m, cfg.formation_error_scale_m);
+    let completion_rate_score = score_completion_rate(sample.completion_rate);
+    let components = [
+        packet_loss_score,
+        energy_efficiency_score,
+        formation_error_score,
+        completion_rate_score,
+    ];
+    let sla_score = compute_sla_score(components, &cfg.weights)?;
+    let tier = classify_sla_tier(sla_score);
+    let breaches = detect_sla_breaches(sample, sla_score, cfg);
+    Ok(KpiReport {
+        sla_score,
+        tier,
+        packet_loss_score,
+        energy_efficiency_score,
+        formation_error_score,
+        completion_rate_score,
+        breaches,
+        sample_count: 1,
+    })
+}
+
+/// Rolling-window mission KPI aggregator and SLA monitor.
+#[derive(Debug, Clone)]
+pub struct SwarmKpiAggregator {
+    config: KpiConfig,
+    window: VecDeque<KpiSample>,
+}
+
+impl SwarmKpiAggregator {
+    /// Creates a new rolling KPI aggregator after validating `config`.
+    pub fn new(config: KpiConfig) -> Result<Self, KpiError> {
+        config.validate()?;
+        Ok(Self { config, window: VecDeque::with_capacity(config.window_size) })
+    }
+
+    /// Returns the number of samples currently buffered in the window.
+    pub fn sample_count(&self) -> usize {
+        self.window.len()
+    }
+}
