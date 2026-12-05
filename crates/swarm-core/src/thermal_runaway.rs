@@ -265,4 +265,41 @@ impl ThermalRunawayGuard {
         }
         Ok(())
     }
+
+    /// Evaluates a new telemetry sample and updates the latched emergency guard.
+    pub fn update(
+        &mut self,
+        timestamp_s: f64,
+        temp_c: f64,
+        cell_voltages_v: &[f64],
+    ) -> Result<RunawayAssessment, ThermalRunawayError> {
+        if !timestamp_s.is_finite() || !temp_c.is_finite() {
+            return Err(ThermalRunawayError::NonFiniteInput);
+        }
+        let imbalance = compute_cell_imbalance(cell_voltages_v)?;
+        self.update_slope(timestamp_s, temp_c)?;
+        let mut stage =
+            classify_runaway_stage(temp_c, self.filtered_slope_c_per_s, &imbalance, &self.config)?;
+        if stage == RunawayStage::EarlyWarning {
+            self.warning_streak = self.warning_streak.saturating_add(1);
+            if self.warning_streak >= self.config.sustained_warning_samples {
+                stage = RunawayStage::EmergencyLand;
+            }
+        } else if stage < RunawayStage::EarlyWarning {
+            self.warning_streak = 0;
+        }
+        if self.latched_emergency || stage == RunawayStage::EmergencyLand {
+            self.latched_emergency = true;
+            stage = RunawayStage::EmergencyLand;
+        }
+        let emergency_land = stage == RunawayStage::EmergencyLand;
+        Ok(RunawayAssessment {
+            stage,
+            action: action_for_stage(stage),
+            temp_c,
+            slope_c_per_s: self.filtered_slope_c_per_s,
+            imbalance,
+            emergency_land,
+        })
+    }
 }
