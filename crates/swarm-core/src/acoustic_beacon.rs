@@ -283,3 +283,41 @@ fn solve_normal_step(
         }
     }
 }
+
+/// Localizes an acoustic emergency beacon using iterative damped Gauss-Newton TDOA.
+pub fn localize_acoustic_beacon(
+    observations: &[ReceiverObservation],
+    initial_guess: Option<Vec3>,
+    config: &BeaconSolverConfig,
+) -> Result<BeaconEstimate, AcousticBeaconError> {
+    config.validate()?;
+    let min_req = match config.mode {
+        SolverMode::Plan2D => 3,
+        SolverMode::Spatial3D => 4,
+    };
+    let ref_idx = validate_observations(observations, min_req)?;
+    let mut pos = initial_position(observations, initial_guess)?;
+    let mut iterations = 0usize;
+    let mut converged = false;
+    for iter in 1..=config.max_iterations {
+        iterations = iter;
+        let (mat, rhs) =
+            accumulate_normal_system(pos, observations, ref_idx, config.speed_of_sound_mps);
+        let delta = solve_normal_step(mat, rhs, config.mode, config.damping)?.clamp_norm(50.0);
+        pos = pos.add(delta);
+        if delta.norm() <= config.convergence_tol_m {
+            converged = true;
+            break;
+        }
+    }
+    let rms_residual_m =
+        compute_rms_residual(pos, observations, ref_idx, config.speed_of_sound_mps);
+    let confidence = compute_residual_confidence(
+        rms_residual_m,
+        observations.len(),
+        min_req,
+        converged,
+        config.residual_scale_m,
+    );
+    Ok(BeaconEstimate { position: pos, rms_residual_m, confidence, iterations, converged })
+}
