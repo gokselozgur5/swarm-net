@@ -41,6 +41,33 @@ class TestSwarmNet(unittest.TestCase):
             sim.step(dt=1.0)
         self.assertTrue(all(t.completed for t in tasks.values()))
 
+    def test_reclaimed_task_clears_stale_active_task_on_failed_owner(self) -> None:
+        drones = {
+            "uav-1": DroneState("uav-1", Vec3(0.0, 0.0, 10.0)),
+            "uav-2": DroneState("uav-2", Vec3(40.0, 0.0, 10.0)),
+        }
+        tasks = {"t-1": Task("t-1", Vec3(10.0, 0.0, 10.0))}
+        sim = SwarmSimulation(drones, tasks, speed_mps=2.0)
+        sim.step(dt=1.0)
+        self.assertEqual(tasks["t-1"].assigned_to, "uav-1")
+        self.assertEqual(drones["uav-1"].active_task_id, "t-1")
+
+        drones["uav-1"].alive = False
+        sim.step(dt=1.0)
+        self.assertEqual(tasks["t-1"].assigned_to, "uav-2")
+        holders = [d.drone_id for d in drones.values() if d.active_task_id == "t-1"]
+        self.assertEqual(holders, ["uav-2"])
+
+        uav1_x_before = drones["uav-1"].position.x
+        uav2_x_before = drones["uav-2"].position.x
+        drones["uav-1"].alive = True
+        sim.step(dt=1.0)
+        self.assertEqual(drones["uav-1"].position.x, uav1_x_before)
+        self.assertLess(drones["uav-2"].position.x, uav2_x_before)
+        holders = [d.drone_id for d in drones.values() if d.active_task_id == "t-1"]
+        self.assertEqual(holders, ["uav-2"])
+        self.assertEqual(tasks["t-1"].assigned_to, "uav-2")
+
 
 if __name__ == "__main__":
     unittest.main()
