@@ -1,4 +1,5 @@
 //! Ballistic parachute and emergency descent footprint predictor.
+use crate::poly_fence::{FenceMode, Point2D, PolygonFence};
 use crate::vec3::Vec3;
 
 /// Errors returned by parabolic landing validation and prediction.
@@ -178,4 +179,40 @@ pub fn ellipse_boundary_point(ellipse: &DispersionEllipse, theta_rad: f64) -> [f
         ellipse.center_xy[0] + lx * cos_o - ly * sin_o,
         ellipse.center_xy[1] + lx * sin_o + ly * cos_o,
     ]
+}
+
+fn zone_contains(zone: &SafeZone, xy: [f64; 2]) -> Result<bool, LandingError> {
+    match zone {
+        SafeZone::Circle { center_xy, radius_m } => {
+            if !center_xy[0].is_finite() || !center_xy[1].is_finite() || !radius_m.is_finite() || *radius_m <= 0.0 {
+                return Err(LandingError::InvalidSafeZone);
+            }
+            Ok((xy[0] - center_xy[0]).hypot(xy[1] - center_xy[1]) <= *radius_m)
+        }
+        SafeZone::Polygon(verts) => {
+            if verts.len() < 3 || verts.iter().any(|v| !v[0].is_finite() || !v[1].is_finite()) {
+                return Err(LandingError::InvalidSafeZone);
+            }
+            let fence = PolygonFence {
+                vertices: verts.iter().map(|v| Point2D { x: v[0], y: v[1] }).collect(),
+                mode: FenceMode::KeepIn, min_alt: 0.0, max_alt: 0.0,
+            };
+            Ok(fence.contains_2d(xy[0], xy[1]))
+        }
+    }
+}
+
+/// Checks whether the full 2-sigma landing footprint stays inside `zone`.
+pub fn is_footprint_safe(footprint: &LandingFootprint, zone: &SafeZone) -> Result<bool, LandingError> {
+    if !zone_contains(zone, footprint.ellipse.center_xy)? {
+        return Ok(false);
+    }
+    const SAMPLES: usize = 64;
+    for k in 0..SAMPLES {
+        let theta = 2.0 * std::f64::consts::PI * (k as f64) / (SAMPLES as f64);
+        if !zone_contains(zone, ellipse_boundary_point(&footprint.ellipse, theta))? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
