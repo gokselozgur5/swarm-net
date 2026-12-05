@@ -339,6 +339,11 @@ pub use swarm_quarantine::{
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
+pub use telemetry_compress::{
+    compress_samples, compression_stats, decode_varint, decompress_samples, encode_varint,
+    zigzag_decode, zigzag_encode, CompressionStats, QuantizedSample, TelemetryCompressError,
+    FRAME_MAGIC, FRAME_VERSION, RAW_SAMPLE_BYTES,
+};
 pub use terrain::{TerrainGrid, TerrainSample};
 pub use terrain_following::{
     analyze_ridge_profile, compute_climb_rate_cmd, guard_min_agl, sample_lookahead_profile,
