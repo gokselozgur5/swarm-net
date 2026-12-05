@@ -392,4 +392,37 @@ mod tests {
         let replay = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(5.0), &obs(1, 4.0, 5.0, true), &cfg).unwrap();
         assert!(replay.timestamp_regression && replay.anomaly_score >= cfg.signature_penalty);
     }
+
+    #[test]
+    fn quarantine_latch_blocks_spoof_poisoning_and_requires_hysteresis() {
+        let mut reg = SwarmQuarantineRegistry::new();
+        assert_eq!(reg.ingest(obs(7, 0.0, 0.0, true)).unwrap().state, NodeTrustState::Trusted);
+        assert_eq!(reg.ingest(obs(7, 1.0, 5.0, false)).unwrap().state, NodeTrustState::Suspect);
+        let q = reg.ingest(obs(7, 2.0, 200.0, true)).unwrap();
+        assert_eq!((q.state, q.quarantine_count), (NodeTrustState::Quarantined, 1));
+        for step in 3..=7 {
+            let s = reg.ingest(obs(7, step as f64, (step * 2) as f64, true)).unwrap();
+            assert_eq!(s.state, NodeTrustState::Quarantined);
+        }
+        let rehab = reg.ingest(obs(7, 8.0, 16.0, true)).unwrap();
+        assert_eq!(rehab.state, NodeTrustState::Trusted);
+        assert!(rehab.trust >= 0.75 && reg.active_nodes() == vec![7]);
+    }
+
+    #[test]
+    fn idle_decay_is_idempotent_and_force_quarantine_latches() {
+        let mut reg_a = SwarmQuarantineRegistry::new();
+        let mut reg_b = SwarmQuarantineRegistry::new();
+        reg_a.ingest(obs(1, 0.0, 0.0, true)).unwrap();
+        reg_b.ingest(obs(1, 0.0, 0.0, true)).unwrap();
+        let snap_a = reg_a.decay_idle(15.0).unwrap()[0];
+        reg_b.decay_idle(10.0).unwrap();
+        let snap_b = reg_b.decay_idle(15.0).unwrap()[0];
+        assert!((snap_a.trust - snap_b.trust).abs() < 1e-12);
+        reg_a.decay_idle(60.0).unwrap();
+        assert!(reg_a.is_quarantined(1) && reg_a.quarantined_nodes() == vec![1]);
+        assert_eq!(reg_a.force_quarantine(99), Err(QuarantineError::UnknownNode));
+        reg_a.ingest(obs(2, 0.0, 0.0, true)).unwrap();
+        assert_eq!(reg_a.force_quarantine(2).unwrap().state, NodeTrustState::Quarantined);
+    }
 }
