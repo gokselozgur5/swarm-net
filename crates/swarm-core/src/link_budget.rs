@@ -143,3 +143,53 @@ impl LinkBudgetConfig {
         Ok(())
     }
 }
+
+/// Computes exact Free-Space Path Loss (FSPL) in dB from distance (m) and frequency (Hz).
+pub fn compute_fspl_db(distance_m: f64, freq_hz: f64) -> Result<f64, LinkBudgetError> {
+    if !distance_m.is_finite() || !freq_hz.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if distance_m <= 0.0 {
+        return Err(LinkBudgetError::InvalidDistance);
+    }
+    if freq_hz <= 0.0 {
+        return Err(LinkBudgetError::InvalidFrequency);
+    }
+    Ok(20.0 * (4.0 * PI * distance_m * freq_hz / SPEED_OF_LIGHT_MPS).log10())
+}
+
+/// Computes Effective Isotropic Radiated Power (EIRP) in dBm.
+pub fn compute_eirp_dbm(
+    tx_power_dbm: f64,
+    tx_gain_dbi: f64,
+    tx_loss_db: f64,
+) -> Result<f64, LinkBudgetError> {
+    if !tx_power_dbm.is_finite() || !tx_gain_dbi.is_finite() || !tx_loss_db.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if tx_loss_db < 0.0 {
+        return Err(LinkBudgetError::InvalidConfig("tx_loss_db must be >= 0"));
+    }
+    Ok(tx_power_dbm + tx_gain_dbi - tx_loss_db)
+}
+
+/// Computes receiver thermal noise floor in dBm: `10*log10(k_B * T * B * 1000) + NF`.
+pub fn compute_thermal_noise_dbm(
+    bandwidth_hz: f64,
+    temp_k: f64,
+    noise_figure_db: f64,
+) -> Result<f64, LinkBudgetError> {
+    if !bandwidth_hz.is_finite() || !temp_k.is_finite() || !noise_figure_db.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if bandwidth_hz <= 0.0 {
+        return Err(LinkBudgetError::InvalidBandwidth);
+    }
+    if temp_k <= 0.0 {
+        return Err(LinkBudgetError::InvalidTemperature);
+    }
+    if noise_figure_db < 0.0 {
+        return Err(LinkBudgetError::InvalidConfig("noise_figure_db must be >= 0"));
+    }
+    Ok(10.0 * (BOLTZMANN_J_PER_K * temp_k * bandwidth_hz * 1_000.0).log10() + noise_figure_db)
+}
