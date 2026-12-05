@@ -65,6 +65,7 @@ pub mod sar_grid;
 pub mod sim;
 pub mod slam_2d;
 pub mod spectrum;
+pub mod spectrum_radar;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
