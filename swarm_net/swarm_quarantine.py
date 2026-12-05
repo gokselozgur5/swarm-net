@@ -129,3 +129,46 @@ def assess_observation(
                 penalty += config.jump_penalty * (1.0 + min(excess, 2.0))
                 critical = dist > config.critical_jump_factor * allowed
     return AnomalyAssessment(min(1.0, score), min(1.0, penalty), tuple(reasons), implied_speed, critical)
+
+
+@dataclass(frozen=True)
+class NodeTrustSnapshot:
+    """Immutable trust and quarantine state snapshot for a node."""
+
+    node_id: str
+    trust: float
+    status: NodeStatus
+    last_seen_s: float
+    last_valid_obs: TelemetryObservation | None
+    quarantined_at_s: float | None = None
+    clean_streak: int = 0
+    invalid_sig_streak: int = 0
+    total_anomalies: int = 0
+
+
+@dataclass(frozen=True)
+class QuarantineDecision:
+    """Result returned after evaluating an observation for a node."""
+
+    node_id: str
+    accepted: bool
+    status: NodeStatus
+    trust: float
+    assessment: AnomalyAssessment
+    rehabilitated: bool = False
+
+
+def _apply_idle_decay(rec: NodeTrustSnapshot, now_s: float, cfg: QuarantineConfig) -> NodeTrustSnapshot:
+    """Decay trust exponentially when silence exceeds stale_grace_s."""
+    idle_dt = now_s - rec.last_seen_s
+    if idle_dt <= cfg.stale_grace_s or cfg.trust_decay_rate_per_s == 0.0:
+        return rec
+    decayed = rec.trust * math.exp(-cfg.trust_decay_rate_per_s * (idle_dt - cfg.stale_grace_s))
+    status = rec.status
+    q_at = rec.quarantined_at_s
+    if status != NodeStatus.QUARANTINED:
+        if decayed < cfg.quarantine_threshold:
+            status, q_at = NodeStatus.QUARANTINED, now_s
+        elif decayed < cfg.probation_threshold:
+            status = NodeStatus.PROBATION
+    return replace(rec, trust=decayed, status=status, quarantined_at_s=q_at)
