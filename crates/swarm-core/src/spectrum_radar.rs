@@ -320,3 +320,31 @@ pub fn select_cleanest_channel(
     let scores = score_channels(sweep, channels, config)?;
     Ok(scores.into_iter().find(|s| s.is_clean))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_sweeps_and_configs() {
+        assert_eq!(SpectrumSweep::new(0.0, 2400.0, 1.0, vec![]), Err(SpectrumRadarError::EmptySweep));
+        assert_eq!(
+            SpectrumSweep::new(0.0, 0.0, 1.0, vec![-95.0]),
+            Err(SpectrumRadarError::InvalidFrequencyRange)
+        );
+        assert_eq!(
+            SpectrumSweep::new(0.0, 2400.0, 1.0, vec![f64::NAN]),
+            Err(SpectrumRadarError::NonFinitePower)
+        );
+        let bad_cfg = RadarConfig { noise_percentile: 1.5, ..RadarConfig::default() };
+        assert_eq!(bad_cfg.validate(), Err(SpectrumRadarError::InvalidConfig));
+    }
+
+    #[test]
+    fn estimates_noise_floor_robustly_with_jammers() {
+        let bins = vec![-96.0, -95.0, -94.0, -95.0, -94.0, -96.0, -40.0, -35.0];
+        let floor = estimate_noise_floor_dbm(&bins, 0.25).unwrap();
+        assert!((floor - (-95.25)).abs() < 1e-6);
+        assert_eq!(estimate_noise_floor_dbm(&[], 0.25), Err(SpectrumRadarError::EmptySweep));
+    }
+}
