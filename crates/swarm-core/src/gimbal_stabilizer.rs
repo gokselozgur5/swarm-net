@@ -172,3 +172,47 @@ pub fn pointing_error_rad(body_attitude: EulerAngles, gimbal: EulerAngles, world
     let bore = boresight_world_vector(body_attitude, gimbal)?;
     Ok((bore.dot(world_dir.scale(1.0 / n))).clamp(-1.0, 1.0).acos())
 }
+
+/// Clamped gimbal angles paired with per-axis mechanical saturation flags.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClampedAngles {
+    pub angles: EulerAngles,
+    pub roll_saturated: bool,
+    pub pitch_saturated: bool,
+    pub yaw_saturated: bool,
+}
+
+/// Compensates `body_attitude` to achieve `desired_world` orientation in the ENU frame.
+pub fn compensate_attitude(
+    body_attitude: EulerAngles,
+    desired_world: EulerAngles,
+) -> Result<EulerAngles, GimbalStabilizerError> {
+    body_attitude.validate()?;
+    desired_world.validate()?;
+    let r_bg = Mat3::from_euler(body_attitude).transpose().mul(Mat3::from_euler(desired_world));
+    let mut g = r_bg.to_euler();
+    g.roll_rad = wrap_angle_rad(g.roll_rad);
+    g.yaw_rad = wrap_angle_rad(g.yaw_rad);
+    Ok(g)
+}
+
+/// Clamps gimbal angles to configured mechanical limits and reports axis saturation.
+pub fn clamp_gimbal_angles(
+    angles: EulerAngles,
+    cfg: &GimbalStabilizerConfig,
+) -> Result<ClampedAngles, GimbalStabilizerError> {
+    angles.validate()?;
+    cfg.validate()?;
+    let roll_in = wrap_angle_rad(angles.roll_rad);
+    let pitch_in = wrap_angle_rad(angles.pitch_rad);
+    let yaw_in = wrap_angle_rad(angles.yaw_rad);
+    let roll_rad = roll_in.clamp(-cfg.max_roll_rad, cfg.max_roll_rad);
+    let pitch_rad = pitch_in.clamp(cfg.min_pitch_rad, cfg.max_pitch_rad);
+    let yaw_rad = yaw_in.clamp(-cfg.max_yaw_rad, cfg.max_yaw_rad);
+    Ok(ClampedAngles {
+        angles: EulerAngles { roll_rad, pitch_rad, yaw_rad },
+        roll_saturated: (roll_in - roll_rad).abs() > 1e-12,
+        pitch_saturated: (pitch_in - pitch_rad).abs() > 1e-12,
+        yaw_saturated: (yaw_in - yaw_rad).abs() > 1e-12,
+    })
+}
