@@ -122,3 +122,43 @@ const GAUSS_TERMS: [GaussCoeff; 5] = [
     GaussCoeff { n: 2, m: 1, g: 2_951.1, h: -3_133.6, dg: -5.2, dh: -27.7 },
     GaussCoeff { n: 2, m: 2, g: 1_649.3, h: -815.1, dg: -8.0, dh: -25.3 },
 ];
+
+fn schmidt_basis(n: u8, m: u8, mu: f64, nu: f64) -> (f64, f64, f64) {
+    let s3 = 3.0_f64.sqrt();
+    match (n, m) {
+        (1, 0) => (mu, -nu, 0.0),
+        (1, 1) => (nu, mu, 1.0),
+        (2, 0) => (0.5 * (3.0 * mu * mu - 1.0), -3.0 * mu * nu, 0.0),
+        (2, 1) => (s3 * mu * nu, s3 * (mu * mu - nu * nu), s3 * mu),
+        (2, 2) => (0.5 * s3 * nu * nu, s3 * mu * nu, 0.5 * s3 * nu),
+        _ => (0.0, 0.0, 0.0),
+    }
+}
+
+/// Computes local NED geomagnetic flux density components in nanotesla.
+pub fn compute_ned_field(query: GeoMagneticQuery) -> MagneticFieldVector {
+    let (mu, nu) = query.lat_deg.to_radians().sin_cos();
+    let lon_rad = query.lon_deg.to_radians();
+    let ratio = EARTH_MAG_RADIUS_M / (EARTH_MAG_RADIUS_M + query.alt_m);
+    let dt = query.decimal_year - WMM_EPOCH_YEAR;
+    let (mut x, mut y, mut z) = (0.0, 0.0, 0.0);
+    for c in GAUSS_TERMS {
+        let scale = ratio.powi(c.n as i32 + 2);
+        let g = c.g + c.dg * dt;
+        let h = c.h + c.dh * dt;
+        let (sin_m, cos_m) = ((c.m as f64) * lon_rad).sin_cos();
+        let gh = g * cos_m + h * sin_m;
+        let (p, dp, p_sin) = schmidt_basis(c.n, c.m, mu, nu);
+        x += scale * gh * dp;
+        y += scale * (c.m as f64) * (g * sin_m - h * cos_m) * p_sin;
+        z -= scale * (c.n as f64 + 1.0) * gh * p;
+    }
+    let horizontal_nt = x.hypot(y);
+    MagneticFieldVector {
+        north_nt: x,
+        east_nt: y,
+        down_nt: z,
+        horizontal_nt,
+        total_nt: horizontal_nt.hypot(z),
+    }
+}
