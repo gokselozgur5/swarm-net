@@ -232,3 +232,32 @@ impl SwarmWatchdog {
         self.record_heartbeat(id, now_ms)
     }
 }
+
+fn evaluate_entry(
+    entry: &SubsystemEntry,
+    now_ms: u64,
+    deadman_ms: u64,
+) -> (u32, SubsystemHealth, RecoveryAction) {
+    let elapsed = now_ms.saturating_sub(entry.last_heartbeat_ms);
+    let misses = u32::try_from(elapsed / entry.config.timeout_ms).unwrap_or(u32::MAX);
+    let (mut health, mut action) = classify_misses(misses, &entry.config);
+    if entry.config.critical && elapsed >= deadman_ms {
+        health = SubsystemHealth::Failsafe;
+        action = RecoveryAction::EmergencyFailsafe;
+    }
+    (misses, health, action)
+}
+
+fn classify_misses(misses: u32, cfg: &SubsystemConfig) -> (SubsystemHealth, RecoveryAction) {
+    if misses >= cfg.failsafe_misses {
+        (SubsystemHealth::Failsafe, RecoveryAction::EmergencyFailsafe)
+    } else if misses >= cfg.quarantine_misses {
+        (SubsystemHealth::Quarantined, RecoveryAction::Quarantine)
+    } else if misses >= cfg.restart_misses {
+        (SubsystemHealth::Degraded, RecoveryAction::SoftRestart)
+    } else if misses >= cfg.warn_misses {
+        (SubsystemHealth::Warning, RecoveryAction::Warn)
+    } else {
+        (SubsystemHealth::Healthy, RecoveryAction::None)
+    }
+}
