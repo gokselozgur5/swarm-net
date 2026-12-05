@@ -364,3 +364,42 @@ pub fn simulate_energy_horizon(cfg: &EnergyBalanceConfig, initial_wh: f64, slots
     }
     Ok(HorizonForecast { final_wh: wh, min_wh, max_wh, mean_net_wh_per_h: (wh - initial_wh) / total_hours, total_solar_wh, total_load_wh, reserve_breach_slot })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    #[test]
+    fn zenith_sun_and_thermal_derating() {
+        let cfg = SolarPanelConfig::default();
+        let level = WingAttitude::default();
+        let stc = estimate_wing_solar_power(&cfg, &IrradianceSample { irradiance_w_m2: 1000.0, sun_azimuth_rad: 0.0, sun_elevation_rad: FRAC_PI_2, cell_temp_c: 25.0 }, level).unwrap();
+        assert!((stc.incidence_cos - 1.0).abs() < 1e-9);
+        assert!((stc.temp_factor - 1.0).abs() < 1e-9);
+        assert!((stc.mppt_output_w - 1000.0 * 0.45 * 0.22 * 0.95 * 0.96).abs() < 1e-9);
+        let hot = estimate_solar_power_w(&cfg, 1000.0, 1.0, 65.0).unwrap();
+        assert!((hot.temp_factor - 0.84).abs() < 1e-9);
+        assert!(hot.mppt_output_w < stc.mppt_output_w);
+    }
+
+    #[test]
+    fn banking_toward_low_east_sun_increases_harvest() {
+        let cfg = SolarPanelConfig::default();
+        let sun = IrradianceSample { irradiance_w_m2: 800.0, sun_azimuth_rad: FRAC_PI_2, sun_elevation_rad: 0.35, cell_temp_c: 25.0 };
+        let flat = estimate_wing_solar_power(&cfg, &sun, WingAttitude::default()).unwrap();
+        let bank_right = estimate_wing_solar_power(&cfg, &sun, WingAttitude { roll_rad: 0.4, pitch_rad: 0.0, yaw_rad: 0.0 }).unwrap();
+        let bank_left = estimate_wing_solar_power(&cfg, &sun, WingAttitude { roll_rad: -0.4, pitch_rad: 0.0, yaw_rad: 0.0 }).unwrap();
+        assert!(bank_right.mppt_output_w > flat.mppt_output_w);
+        assert!(flat.mppt_output_w > bank_left.mppt_output_w);
+    }
+
+    #[test]
+    fn night_and_invalid_irradiance_cases() {
+        let cfg = SolarPanelConfig::default();
+        let night = estimate_wing_solar_power(&cfg, &IrradianceSample { irradiance_w_m2: 500.0, sun_azimuth_rad: 0.0, sun_elevation_rad: -0.1, cell_temp_c: 15.0 }, WingAttitude::default()).unwrap();
+        assert_eq!(night.mppt_output_w, 0.0);
+        assert_eq!(estimate_solar_power_w(&cfg, -1.0, 1.0, 25.0), Err(SolarMpptError::NegativeValue));
+        assert_eq!(compute_incidence_cos(0.0, 2.0, WingAttitude::default()), Err(SolarMpptError::OutOfRange("sun elevation must be in [-pi/2, pi/2]")));
+    }
+}
