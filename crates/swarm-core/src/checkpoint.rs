@@ -203,5 +203,21 @@ mod tests {
             assert_eq!(store.restore(&oldest).unwrap(), &[] as &[u8]);
             assert_eq!(store.restore(&newest).unwrap(), &[] as &[u8]);
         }
+
+        #[test]
+        fn full_store_steady_save_avoids_scanning_retained_history() {
+            let cap = 8_192usize;
+            let mut store = CheckpointStore::new(cap).unwrap();
+            let empty: Vec<u8> = Vec::new();
+            for i in 0..cap {
+                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
+            }
+            let start = std::time::Instant::now();
+            for i in cap..cap + 100 {
+                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
+            }
+            let us = start.elapsed().as_micros();
+            assert!(us < 5_000, "steady-state full-store saves took {us}us");
+        }
     }
 }
