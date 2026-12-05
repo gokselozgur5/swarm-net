@@ -100,3 +100,32 @@ impl LandingSafetyConfig {
         Ok(())
     }
 }
+
+/// Best-fit ground plane and inlier statistics from deterministic RANSAC.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroundPlaneEstimate {
+    pub plane: PlaneModel,
+    pub inlier_count: usize,
+    pub total_points: usize,
+    pub inlier_ratio: f64,
+    pub roughness_rms_m: f64,
+    pub max_inlier_error_m: f64,
+    pub centroid: Vec3,
+}
+
+/// Primary rejection cause when a candidate landing patch fails safety checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LandingRejection {
+    InsufficientInliers,
+    LowInlierRatio,
+    ExcessiveTilt,
+    ExcessiveRoughness,
+}
+
+/// Complete landing site safety verdict combining RANSAC fit and safety limits.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LandingAssessment {
+    pub safe: bool,
+    pub estimate: GroundPlaneEstimate,
+    pub rejection: Option<LandingRejection>,
+}
