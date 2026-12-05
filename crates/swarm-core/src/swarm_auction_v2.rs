@@ -363,3 +363,22 @@ pub fn solve_winner_determination(
         unassigned_tasks,
     })
 }
+
+/// Runs end-to-end combinatorial bundle generation and conflict-free winner determination.
+pub fn run_combinatorial_auction(
+    agents: &[AuctionAgent],
+    tasks: &[AuctionTask],
+    config: &AuctionConfig,
+) -> Result<AuctionOutcome, AuctionError> {
+    config.validate()?;
+    let mut seen_agents = HashSet::new();
+    let mut all_bids = Vec::new();
+    for agent in agents {
+        agent.validate()?;
+        if !seen_agents.insert(agent.id) {
+            return Err(AuctionError::DuplicateId);
+        }
+        all_bids.extend(build_agent_bids(agent, tasks, config)?);
+    }
+    solve_winner_determination(&all_bids, tasks)
+}
