@@ -210,3 +210,39 @@ def classify_runaway_risk(
         return RunawaySeverity.ADVISORY, LandGuardAction.REDUCE_LOAD, reasons
     return RunawaySeverity.NOMINAL, LandGuardAction.CONTINUE, reasons
 
+
+class ThermalRunawayGuard:
+    """Stateful early-warning and latched emergency-land guard for LiPo packs."""
+
+    def __init__(self, config: ThermalRunawayConfig = ThermalRunawayConfig()) -> None:
+        validate_thermal_runaway_config(config)
+        self.config = config
+        self._prev_sample: ThermalSample | None = None
+        self._ema_slope: float | None = None
+        self._confirm_count = 0
+        self.emergency_land_latched = False
+
+    def reset(self) -> None:
+        """Clear filter history and unlatch emergency landing state."""
+        self._prev_sample = None
+        self._ema_slope = None
+        self._confirm_count = 0
+        self.emergency_land_latched = False
+
+    def _apply_latch(
+        self, pack_temp_c: float, severity: RunawaySeverity, action: LandGuardAction, reasons: tuple[str, ...]
+    ) -> tuple[RunawaySeverity, LandGuardAction, tuple[str, ...]]:
+        if pack_temp_c >= self.config.runaway_temp_c:
+            self.emergency_land_latched = True
+        elif severity == RunawaySeverity.EMERGENCY_LAND:
+            self._confirm_count += 1
+            if self._confirm_count >= self.config.latch_confirm_steps:
+                self.emergency_land_latched = True
+            else:
+                severity, action = RunawaySeverity.WARNING, LandGuardAction.RETURN_TO_HOME
+        else:
+            self._confirm_count = 0
+        if self.emergency_land_latched:
+            return RunawaySeverity.EMERGENCY_LAND, LandGuardAction.EMERGENCY_LAND, reasons or ("emergency_land_latched",)
+        return severity, action, reasons
+
