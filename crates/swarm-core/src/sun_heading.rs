@@ -177,3 +177,32 @@ impl SunHeadingConfig {
         Ok(())
     }
 }
+
+/// Wraps an angle in radians into `[0, 2*PI)`.
+pub fn wrap_2pi(rad: f64) -> f64 {
+    rad.rem_euclid(TAU)
+}
+
+/// Wraps an angle in radians into `(-PI, PI]`.
+pub fn wrap_pi(rad: f64) -> f64 {
+    let w = (rad + PI).rem_euclid(TAU) - PI;
+    if w <= -PI { w + TAU } else { w }
+}
+
+fn solar_equatorial_coords(jd: f64) -> (f64, f64) {
+    let t = (jd - 2451545.0) / 36525.0;
+    let l0 = (280.46646 + t * (36000.76983 + 0.0003032 * t)).rem_euclid(360.0);
+    let m_rad = (357.52911 + t * (35999.05029 - 0.0001537 * t))
+        .rem_euclid(360.0)
+        .to_radians();
+    let c = (1.914602 - t * (0.004817 + 0.000014 * t)) * m_rad.sin()
+        + (0.019993 - 0.000101 * t) * (2.0 * m_rad).sin()
+        + 0.000289 * (3.0 * m_rad).sin();
+    let omega = (125.04 - 1934.136 * t).to_radians();
+    let lambda = (l0 + c - 0.00569 - 0.00478 * omega.sin()).to_radians();
+    let eps0 = 23.0 + (26.0 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60.0) / 60.0;
+    let eps = (eps0 + 0.00256 * omega.cos()).to_radians();
+    let decl = (eps.sin() * lambda.sin()).asin();
+    let ra = (eps.cos() * lambda.sin()).atan2(lambda.cos());
+    (ra, decl)
+}
