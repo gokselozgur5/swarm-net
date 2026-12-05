@@ -402,4 +402,35 @@ mod tests {
         assert_eq!(estimate_solar_power_w(&cfg, -1.0, 1.0, 25.0), Err(SolarMpptError::NegativeValue));
         assert_eq!(compute_incidence_cos(0.0, 2.0, WingAttitude::default()), Err(SolarMpptError::OutOfRange("sun elevation must be in [-pi/2, pi/2]")));
     }
+
+    fn pv_current(v: f64) -> f64 { (4.2 * (1.0 - (v / 34.0).powi(6))).max(0.0) }
+
+    #[test]
+    fn mppt_converges_from_below_and_above_mpp() {
+        let cfg = MpptConfig { power_deadband_w: 0.02, adaptive_gain: 0.015, ..MpptConfig::default() };
+        let v_mpp = 34.0 * (1.0_f64 / 7.0).powf(1.0 / 6.0);
+        for start_v in [16.0, 32.5] {
+            let mut tracker = PerturbObserveTracker::new(cfg, start_v).unwrap();
+            let mut v = start_v;
+            for _ in 0..80 {
+                let cmd = tracker.step(MpptSample { voltage_v: v, current_a: pv_current(v) }).unwrap();
+                v = cmd.target_voltage_v;
+            }
+            assert!((v - v_mpp).abs() < 0.8, "start={start_v}, v={v}, v_mpp={v_mpp}");
+        }
+    }
+
+    #[test]
+    fn mppt_deadband_reset_and_validation() {
+        let cfg = MpptConfig { power_deadband_w: 0.5, ..MpptConfig::default() };
+        let mut tracker = PerturbObserveTracker::new(cfg, 24.0).unwrap();
+        let _ = tracker.step(MpptSample { voltage_v: 24.0, current_a: 3.0 }).unwrap();
+        let hold = tracker.step(MpptSample { voltage_v: 24.25, current_a: 2.97 }).unwrap();
+        assert_eq!(hold.action, MpptAction::Hold);
+        assert!(hold.converged);
+        tracker.reset(50.0).unwrap();
+        assert_eq!(tracker.reference_voltage_v(), cfg.v_max_v);
+        assert_eq!(tracker.step(MpptSample { voltage_v: -1.0, current_a: 1.0 }), Err(SolarMpptError::NegativeValue));
+        assert_eq!(tracker.step(MpptSample { voltage_v: f64::NAN, current_a: 1.0 }), Err(SolarMpptError::NonFiniteInput));
+    }
 }
