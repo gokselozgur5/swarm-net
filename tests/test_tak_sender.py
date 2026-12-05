@@ -77,3 +77,45 @@ class TestTakSender(unittest.TestCase):
             self.assertNotIn(secret, str(err_ctx.exception))
             cmd_args = mock_run.call_args.args[0]
             self.assertTrue(all(secret not in str(arg) for arg in cmd_args))
+
+    def test_p12_ssl_context_avoids_unencrypted_key_export(self) -> None:
+        with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_create, patch(
+            "swarm_net.tak_sender.subprocess.run"
+        ) as mock_run:
+            mock_ctx = MagicMock()
+            mock_create.return_value = mock_ctx
+            mock_run.return_value = subprocess.CompletedProcess([], 0, b"", b"")
+            cfg = TakSenderConfig(
+                host="tak.local",
+                port=8089,
+                protocol="tls",
+                p12_file="client.p12",
+                passphrase="import-secret",
+            )
+            build_ssl_context(cfg)
+            cmd = mock_run.call_args.args[0]
+            self.assertNotIn("-nodes", cmd)
+            chain_kwargs = mock_ctx.load_cert_chain.call_args.kwargs
+            self.assertIsNotNone(chain_kwargs.get("password"))
+
+    def test_pem_cert_chain_skips_openssl_pkcs12(self) -> None:
+        with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_create, patch(
+            "swarm_net.tak_sender.subprocess.run"
+        ) as mock_run:
+            mock_ctx = MagicMock()
+            mock_create.return_value = mock_ctx
+            cfg = TakSenderConfig(
+                host="tak.local",
+                port=8089,
+                protocol="tls",
+                cert_file="client.pem",
+                key_file="client.key",
+                passphrase="pem-secret",
+            )
+            build_ssl_context(cfg)
+            mock_run.assert_not_called()
+            mock_ctx.load_cert_chain.assert_called_once_with(
+                certfile="client.pem",
+                keyfile="client.key",
+                password="pem-secret",
+            )
