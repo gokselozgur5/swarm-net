@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 
 
 class RunawaySeverity(str, Enum):
@@ -38,4 +39,50 @@ class ThermalRunawayConfig:
     min_cell_critical_v: float = 3.10
     ema_alpha: float = 0.40
     latch_confirm_steps: int = 2
+
+
+def validate_thermal_runaway_config(cfg: ThermalRunawayConfig) -> None:
+    """Validate temperature, dT/dt slope, cell voltage, and filter parameters."""
+    vals = (
+        cfg.warn_temp_c, cfg.critical_temp_c, cfg.runaway_temp_c,
+        cfg.warn_slope_c_per_s, cfg.critical_slope_c_per_s,
+        cfg.imbalance_warn_v, cfg.imbalance_critical_v,
+        cfg.min_cell_critical_v, cfg.ema_alpha,
+    )
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError("all numeric configuration values must be finite")
+    if not (cfg.warn_temp_c < cfg.critical_temp_c < cfg.runaway_temp_c):
+        raise ValueError("temperatures must satisfy warn < critical < runaway")
+    if not (0.0 < cfg.warn_slope_c_per_s < cfg.critical_slope_c_per_s):
+        raise ValueError("slopes must satisfy 0 < warn_slope < critical_slope")
+    if not (0.0 < cfg.imbalance_warn_v < cfg.imbalance_critical_v):
+        raise ValueError("imbalance thresholds must satisfy 0 < warn < critical")
+    if not (0.0 < cfg.min_cell_critical_v < 4.5) or not (0.0 < cfg.ema_alpha <= 1.0):
+        raise ValueError("min_cell_critical_v in (0, 4.5) and ema_alpha in (0, 1] required")
+    if cfg.latch_confirm_steps < 1:
+        raise ValueError("latch_confirm_steps must be >= 1")
+
+
+@dataclass(frozen=True)
+class ThermalSample:
+    """Timestamped LiPo pack thermal and per-cell voltage telemetry sample."""
+
+    timestamp_s: float
+    pack_temp_c: float
+    cell_voltages_v: tuple[float, ...]
+    current_a: float = 0.0
+
+
+@dataclass(frozen=True)
+class CellImbalanceReport:
+    """Per-cell LiPo voltage spread and under-voltage diagnostic summary."""
+
+    min_cell_v: float
+    max_cell_v: float
+    mean_cell_v: float
+    delta_v: float
+    weakest_cell_index: int
+    imbalance_warn: bool
+    imbalance_critical: bool
+    under_voltage: bool
 
