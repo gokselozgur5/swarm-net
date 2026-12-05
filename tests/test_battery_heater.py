@@ -69,3 +69,42 @@ def test_preflight_gate_checks_temp_cells_soc_and_eta() -> None:
     gate_ready = evaluate_preflight_gate(ready, cfg)
     assert gate_ready.ready is True
     assert gate_ready.eta_to_ready_s == 0.0
+
+
+def test_pid_preflight_warmup_reaches_ready_phase() -> None:
+    cfg = BatteryHeaterConfig(preflight_min_temp_c=12.0, preflight_target_c=18.0, max_heater_power_w=120.0, heat_capacity_j_per_k=300.0)
+    ctrl = BatteryHeaterController(cfg)
+    temp_c = 0.0
+    cmd = None
+    for step_idx in range(40):
+        cmd = ctrl.step(BatteryThermalTelemetry(float(step_idx), temp_c, -5.0, (3.85, 3.86, 3.85, 3.84), soc_pct=90.0))
+        temp_c = step_heater_thermal_plant(temp_c, -5.0, cmd.heater_power_w, 1.0, cfg)
+    assert cmd is not None
+    assert cmd.phase == ThermalPhase.READY
+    assert cmd.preflight.ready is True
+    assert temp_c >= cfg.preflight_min_temp_c
+
+
+def test_inflight_floor_derating_cutout_and_reset() -> None:
+    cfg = BatteryHeaterConfig(inflight_floor_c=10.0, derate_below_temp_c=10.0, severe_cold_temp_c=-5.0, min_derate_factor=0.25, nominal_max_discharge_c=20.0)
+    ctrl = BatteryHeaterController(cfg)
+    cold_flight = ctrl.step(BatteryThermalTelemetry(1.0, 4.0, -10.0, (3.75, 3.74, 3.75, 3.76), soc_pct=60.0, in_flight=True), mode=HeaterControlMode.BANG_BANG)
+    assert cold_flight.phase == ThermalPhase.IN_FLIGHT_FLOOR
+    assert cold_flight.heater_duty == pytest.approx(1.0)
+    assert cold_flight.derate_factor == pytest.approx(0.7)
+    assert cold_flight.max_discharge_c == pytest.approx(14.0)
+    assert "inflight_cold_derating" in cold_flight.reasons
+
+    severe = ctrl.step(BatteryThermalTelemetry(2.0, -6.0, -15.0, (3.65, 3.66, 3.65, 3.64), soc_pct=50.0, in_flight=True))
+    assert severe.phase == ThermalPhase.CRITICAL_COLD
+    assert severe.derate_factor == pytest.approx(0.25)
+
+    low_soc = ctrl.step(BatteryThermalTelemetry(3.0, 2.0, -10.0, (3.45, 3.45, 3.45, 3.45), soc_pct=10.0, in_flight=True))
+    assert low_soc.phase == ThermalPhase.CUTOUT
+    assert low_soc.heater_duty == 0.0
+    assert "low_soc_heater_cutout" in low_soc.reasons
+
+    with pytest.raises(ValueError):
+        ctrl.step(BatteryThermalTelemetry(3.0, 5.0, 0.0, (3.80, 3.80), soc_pct=50.0))
+    ctrl.reset()
+    assert ctrl.last_duty == 0.0 and ctrl.integral == 0.0 and ctrl.bang_bang_active is False
