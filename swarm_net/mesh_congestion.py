@@ -98,3 +98,45 @@ def validate_packet(packet: MeshPacket) -> None:
         raise ValueError("size_bytes must be positive")
     if not math.isfinite(packet.timestamp_s) or packet.timestamp_s < 0.0:
         raise ValueError("timestamp_s must be finite and non-negative")
+
+
+class TokenBucket:
+    """Deterministic byte-budget token bucket with burst capping."""
+
+    def __init__(self, rate_bytes_per_s: float, burst_bytes: float) -> None:
+        if not (math.isfinite(rate_bytes_per_s) and rate_bytes_per_s > 0.0):
+            raise ValueError("rate_bytes_per_s must be finite and positive")
+        if not (math.isfinite(burst_bytes) and burst_bytes > 0.0):
+            raise ValueError("burst_bytes must be finite and positive")
+        self.rate_bytes_per_s = float(rate_bytes_per_s)
+        self.burst_bytes = float(burst_bytes)
+        self._tokens_bytes = float(burst_bytes)
+        self._last_refill_s: Optional[float] = None
+
+    @property
+    def available_bytes(self) -> float:
+        """Return currently available byte tokens."""
+        return self._tokens_bytes
+
+    def refill(self, now_s: float) -> float:
+        """Advance bucket clock to now_s and refill tokens up to burst_bytes."""
+        if not math.isfinite(now_s) or now_s < 0.0:
+            raise ValueError("now_s must be finite and non-negative")
+        if self._last_refill_s is None:
+            self._last_refill_s = now_s
+            return self._tokens_bytes
+        if now_s < self._last_refill_s:
+            raise ValueError("now_s must not move backwards")
+        elapsed_s = now_s - self._last_refill_s
+        self._tokens_bytes = min(self.burst_bytes, self._tokens_bytes + elapsed_s * self.rate_bytes_per_s)
+        self._last_refill_s = now_s
+        return self._tokens_bytes
+
+    def consume(self, size_bytes: int) -> bool:
+        """Consume size_bytes from available tokens if budget allows."""
+        if size_bytes <= 0:
+            raise ValueError("size_bytes must be positive")
+        if self._tokens_bytes < float(size_bytes):
+            return False
+        self._tokens_bytes = max(0.0, self._tokens_bytes - float(size_bytes))
+        return True
