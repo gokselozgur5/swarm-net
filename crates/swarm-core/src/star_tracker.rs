@@ -300,3 +300,45 @@ pub fn estimate_triad_attitude(
     }
     Ok(AttitudeMatrix { rows })
 }
+
+fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
+    let mut v = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    for _ in 0..32 {
+        let (mut p, mut q, mut max_off) = (0, 1, 0.0);
+        for i in 0..4 {
+            for j in (i + 1)..4 {
+                if a[i][j].abs() > max_off {
+                    max_off = a[i][j].abs();
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+        if max_off < 1e-14 {
+            break;
+        }
+        let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+        let t = if tau >= 0.0 { 1.0 / (tau + (1.0 + tau * tau).sqrt()) } else { -1.0 / (-tau + (1.0 + tau * tau).sqrt()) };
+        let c = 1.0 / (1.0 + t * t).sqrt();
+        let s = t * c;
+        let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
+        a[p][p] = app - t * apq;
+        a[q][q] = aqq + t * apq;
+        a[p][q] = 0.0;
+        a[q][p] = 0.0;
+        for r in 0..4 {
+            if r != p && r != q {
+                let (arp, arq) = (a[r][p], a[r][q]);
+                a[r][p] = c * arp - s * arq;
+                a[p][r] = a[r][p];
+                a[r][q] = s * arp + c * arq;
+                a[q][r] = a[r][q];
+            }
+            let (vrp, vrq) = (v[r][p], v[r][q]);
+            v[r][p] = c * vrp - s * vrq;
+            v[r][q] = s * vrp + c * vrq;
+        }
+    }
+    let best = (0..4).max_by(|&i, &j| a[i][i].total_cmp(&a[j][j])).unwrap_or(0);
+    [v[0][best], v[1][best], v[2][best], v[3][best]]
+}
