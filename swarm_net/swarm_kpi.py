@@ -215,6 +215,8 @@ def _clamp_score(value: float) -> float:
 
 def score_lower_is_better(value: float, max_tolerable: float) -> float:
     """Normalize a lower-is-better metric into [0.0, 100.0]."""
+    _require_finite("value", value)
+    _require_finite("max_tolerable", max_tolerable)
     if value <= 0.0:
         return 100.0
     if value >= max_tolerable:
@@ -224,6 +226,9 @@ def score_lower_is_better(value: float, max_tolerable: float) -> float:
 
 def score_higher_is_better(value: float, floor: float, target: float) -> float:
     """Normalize a higher-is-better metric from [floor, target] into [0.0, 100.0]."""
+    _require_finite("value", value)
+    _require_finite("floor", floor)
+    _require_finite("target", target)
     if value <= floor:
         return 0.0
     if value >= target:
@@ -239,6 +244,12 @@ def compute_score_breakdown(
     policy: SlaPolicy,
 ) -> KpiScoreBreakdown:
     """Compute normalized 0-100 component scores under the given SLA policy."""
+    _require_unit("packet_loss_rate", packet_loss_rate)
+    _require_unit("energy_efficiency", energy_efficiency)
+    _require_finite("formation_error_m", formation_error_m)
+    if formation_error_m < 0.0:
+        raise ValueError("formation_error_m must be >= 0")
+    _require_unit("completion_rate", completion_rate)
     return KpiScoreBreakdown(
         packet_loss=score_lower_is_better(packet_loss_rate, policy.max_packet_loss_rate),
         energy_efficiency=score_higher_is_better(
@@ -253,6 +264,10 @@ def compute_score_breakdown(
 
 def compute_weighted_sla_score(breakdown: KpiScoreBreakdown, weights: KpiWeights) -> float:
     """Combine KPI component scores into a single 0-100 SLA score."""
+    _require_finite("packet_loss", breakdown.packet_loss)
+    _require_finite("energy_efficiency", breakdown.energy_efficiency)
+    _require_finite("formation_error", breakdown.formation_error)
+    _require_finite("completion_rate", breakdown.completion_rate)
     w_loss, w_energy, w_form, w_comp = weights.normalized()
     total = (
         breakdown.packet_loss * w_loss
@@ -285,6 +300,12 @@ def detect_sla_breaches(
     policy: SlaPolicy,
 ) -> tuple[str, ...]:
     """Return sorted breach identifiers for KPI metrics violating hard policy limits."""
+    _require_unit("packet_loss_rate", packet_loss_rate)
+    _require_unit("energy_efficiency", energy_efficiency)
+    _require_finite("formation_error_m", formation_error_m)
+    if formation_error_m < 0.0:
+        raise ValueError("formation_error_m must be >= 0")
+    _require_unit("completion_rate", completion_rate)
     breaches: list[str] = []
     if packet_loss_rate > policy.max_packet_loss_rate:
         breaches.append("packet_loss_exceeded")
