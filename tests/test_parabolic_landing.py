@@ -48,3 +48,33 @@ def test_descent_profile_covers_terminal_sink_and_low_altitude_ballistic_impact(
     assert impact.deployed_below_ground
     assert impact.canopy_descent_time_s == 0.0
     assert impact.impact_vertical_speed_mps > expected_sink
+
+
+def test_wind_drift_and_ballistic_coasting_determine_landing_center() -> None:
+    cfg = ParachuteConfig(opening_delay_s=1.0, deployment_drag_factor=0.5)
+    release = ReleaseState(Vec3(10.0, -5.0, 100.0), Vec3(12.0, 4.0, 0.0), ground_elevation_m=0.0)
+    pred = predict_parabolic_landing(release, default_wind=(3.0, -2.0), cfg=cfg)
+    assert pred.ballistic_drift_m == pytest.approx((6.0, 2.0))
+    t_canopy = pred.descent.canopy_descent_time_s
+    assert pred.wind_drift_m == pytest.approx((3.0 * t_canopy, -2.0 * t_canopy))
+    assert pred.landing_center.x == pytest.approx(10.0 + 6.0 + 3.0 * t_canopy)
+    assert pred.landing_center.y == pytest.approx(-5.0 + 2.0 - 2.0 * t_canopy)
+    assert pred.landing_center.z == pytest.approx(0.0)
+
+
+def test_layered_wind_profile_integrates_altitude_bands_and_rejects_overlaps() -> None:
+    cfg = ParachuteConfig(opening_delay_s=0.0)
+    release = ReleaseState(Vec3(0.0, 0.0, 100.0), Vec3(0.0, 0.0, 0.0))
+    layers = (
+        WindLayer(0.0, 40.0, 2.0, 0.0),
+        WindLayer(40.0, 100.0, 6.0, 3.0),
+    )
+    pred = predict_parabolic_landing(release, default_wind=(0.0, 0.0), wind_layers=layers, cfg=cfg)
+    sink = pred.descent.terminal_sink_mps
+    expected_dx = (40.0 / sink) * 2.0 + (60.0 / sink) * 6.0
+    expected_dy = (60.0 / sink) * 3.0
+    assert pred.wind_drift_m == pytest.approx((expected_dx, expected_dy))
+
+    bad_layers = (WindLayer(0.0, 50.0, 1.0, 0.0), WindLayer(45.0, 90.0, 2.0, 0.0))
+    with pytest.raises(ValueError):
+        predict_parabolic_landing(release, wind_layers=bad_layers, cfg=cfg)
