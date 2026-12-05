@@ -84,3 +84,44 @@ class RejectionCommand:
     thrust_scale: float
     tilt_clamped: bool
     estimate: GustEstimate
+
+
+def _vec3_norm(vec: Vec3) -> float:
+    return math.sqrt(vec.x * vec.x + vec.y * vec.y + vec.z * vec.z)
+
+
+def _vec3_lerp(prev: Vec3, target: Vec3, alpha: float) -> Vec3:
+    return Vec3(
+        prev.x + alpha * (target.x - prev.x),
+        prev.y + alpha * (target.y - prev.y),
+        prev.z + alpha * (target.z - prev.z),
+    )
+
+
+def estimate_wind_from_velocity(ground_vel_enu: Vec3, airspeed_vec_enu: Vec3) -> Vec3:
+    """Compute wind vector in ENU as groundspeed minus airspeed."""
+    _require_finite_vec3(ground_vel_enu, "ground_vel_enu")
+    _require_finite_vec3(airspeed_vec_enu, "airspeed_vec_enu")
+    return Vec3(
+        ground_vel_enu.x - airspeed_vec_enu.x,
+        ground_vel_enu.y - airspeed_vec_enu.y,
+        ground_vel_enu.z - airspeed_vec_enu.z,
+    )
+
+
+def compute_specific_force_residual(
+    imu_specific_force_enu: Vec3,
+    commanded_accel_enu: Vec3,
+    gravity_mps2: float = 9.80665,
+) -> Vec3:
+    """Return unmodeled external disturbance acceleration in ENU."""
+    _require_finite_vec3(imu_specific_force_enu, "imu_specific_force_enu")
+    _require_finite_vec3(commanded_accel_enu, "commanded_accel_enu")
+    _require_finite(gravity_mps2, "gravity_mps2")
+    if gravity_mps2 <= 0.0:
+        raise ValueError("gravity_mps2 must be positive")
+    return Vec3(
+        imu_specific_force_enu.x - commanded_accel_enu.x,
+        imu_specific_force_enu.y - commanded_accel_enu.y,
+        imu_specific_force_enu.z - (commanded_accel_enu.z + gravity_mps2),
+    )
