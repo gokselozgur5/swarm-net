@@ -46,3 +46,37 @@ def test_semtech_airtime_sf7_through_sf12_and_ldro() -> None:
     sf11_bw250 = compute_airtime(LoRaModemParams(sf=11, bandwidth_hz=250_000.0, explicit_header=False, crc_enabled=False))
     assert not sf11_bw250.low_data_rate_optimized
     assert sf11_bw250.total_airtime_s < sf12.total_airtime_s
+
+
+def test_regulator_guards_radio_busy_and_min_gap() -> None:
+    cfg = DutyCycleConfig(duty_cycle_limit=0.1, window_s=10.0, min_gap_s=0.2, max_payload_bytes=32, max_tx_airtime_s=0.1)
+    reg = LoRaDutyCycleRegulator(cfg)
+    pkt = LoRaModemParams(sf=7, bandwidth_hz=125_000.0, payload_bytes=10)
+    assert reg.check_transmit(0.0, LoRaModemParams(payload_bytes=40)).reason == DutyDenialReason.PAYLOAD_TOO_LARGE
+    assert reg.check_transmit(0.0, LoRaModemParams(sf=12, payload_bytes=20)).reason == DutyDenialReason.AIRTIME_TOO_LONG
+    ok = reg.try_transmit(1.0, pkt)
+    assert ok.allowed and ok.reason == DutyDenialReason.NONE
+    busy = reg.check_transmit(1.01, pkt)
+    assert not busy.allowed and busy.reason == DutyDenialReason.RADIO_BUSY
+    assert math.isclose(busy.next_available_s, 1.0 + ok.airtime_s + 0.2, rel_tol=1e-9)
+    gap = reg.check_transmit(1.0 + ok.airtime_s + 0.05, pkt)
+    assert not gap.allowed and gap.reason == DutyDenialReason.MIN_GAP
+    with pytest.raises(ValueError):
+        reg.check_transmit(0.9, pkt)
+
+
+def test_sliding_window_budget_and_exact_next_slot() -> None:
+    pkt = LoRaModemParams(sf=7, bandwidth_hz=125_000.0, coding_rate=1, payload_bytes=10)
+    toa = compute_airtime(pkt).total_airtime_s
+    reg = LoRaDutyCycleRegulator(DutyCycleConfig(duty_cycle_limit=0.025, window_s=4.0))
+    assert reg.try_transmit(0.0, pkt).allowed
+    assert reg.try_transmit(1.0, pkt).allowed
+    denied = reg.try_transmit(2.0, pkt)
+    assert not denied.allowed and denied.reason == DutyDenialReason.BUDGET_EXHAUSTED
+    assert math.isfinite(denied.next_available_s) and denied.wait_s > 0.0
+    assert not reg.check_transmit(denied.next_available_s - 1e-4, pkt).allowed
+    reopened = reg.try_transmit(denied.next_available_s, pkt)
+    assert reopened.allowed and math.isclose(reopened.remaining_budget_s, toa, abs_tol=1e-9)
+    final_status = reg.status(denied.next_available_s + 5.0)
+    assert final_status.record_count == 0
+    assert math.isclose(final_status.remaining_budget_s, 0.1, rel_tol=1e-9)
