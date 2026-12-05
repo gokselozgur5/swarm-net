@@ -140,3 +140,34 @@ def encode_uvarint(value: int) -> bytes:
             raise ValueError("uvarint exceeds maximum byte length")
     return bytes(out)
 
+
+def decode_uvarint(data: bytes | bytearray | memoryview, offset: int = 0) -> tuple[int, int]:
+    """Decode an unsigned LEB128 varint from data starting at offset."""
+    view = memoryview(data)
+    if offset < 0:
+        raise ValueError("offset must be >= 0")
+    result = 0
+    shift = 0
+    pos = offset
+    for _ in range(MAX_VARINT_BYTES):
+        if pos >= len(view):
+            raise ValueError("truncated varint")
+        byte = view[pos]
+        pos += 1
+        result |= (byte & 0x7F) << shift
+        if not (byte & 0x80):
+            return result, pos
+        shift += 7
+    raise ValueError("varint exceeds maximum byte length")
+
+
+def encode_svarint(value: int) -> bytes:
+    """Encode a signed integer using ZigZag mapping followed by LEB128 varint."""
+    return encode_uvarint(zigzag_encode(value))
+
+
+def decode_svarint(data: bytes | bytearray | memoryview, offset: int = 0) -> tuple[int, int]:
+    """Decode a ZigZag-mapped signed LEB128 varint starting at offset."""
+    raw, next_offset = decode_uvarint(data, offset)
+    return zigzag_decode(raw), next_offset
+
