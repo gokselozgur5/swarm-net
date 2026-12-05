@@ -337,3 +337,36 @@ fn classify_misses(misses: u32, cfg: &SubsystemConfig) -> (SubsystemHealth, Reco
         (SubsystemHealth::Healthy, RecoveryAction::None)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_configs() {
+        let zero_to = SubsystemConfig { timeout_ms: 0, ..Default::default() };
+        assert_eq!(zero_to.validate(), Err(WatchdogError::InvalidConfig));
+
+        let bad_order = SubsystemConfig {
+            warn_misses: 2,
+            restart_misses: 2,
+            ..Default::default()
+        };
+        assert_eq!(bad_order.validate(), Err(WatchdogError::InvalidConfig));
+
+        let bad_wd = WatchdogConfig { deadman_timeout_ms: 0, max_faulted_subsystems: 1 };
+        assert_eq!(SwarmWatchdog::new(bad_wd, 0).unwrap_err(), WatchdogError::InvalidConfig);
+    }
+
+    #[test]
+    fn register_unregister_and_duplicate_checks() {
+        let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 100).unwrap();
+        let cfg = SubsystemConfig::default();
+        assert_eq!(wd.register_subsystem(" ", cfg, 100), Err(WatchdogError::InvalidInput));
+        wd.register_subsystem("nav", cfg, 100).unwrap();
+        assert_eq!(wd.register_subsystem("nav", cfg, 110), Err(WatchdogError::DuplicateSubsystem));
+        assert_eq!(wd.subsystem_count(), 1);
+        wd.unregister_subsystem("nav").unwrap();
+        assert_eq!(wd.unregister_subsystem("nav"), Err(WatchdogError::UnknownSubsystem));
+    }
+}
