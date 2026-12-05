@@ -36,3 +36,28 @@ def test_compute_wind_drag_ignores_parallel_wind_and_scales_quadratically() -> N
     assert math.isclose(parallel, 0.0, abs_tol=1e-9)
     assert math.isclose(cross_10 / cross_5, 4.0, rel_tol=1e-6)
     assert math.isclose(compute_wind_drag_n(0.0, anchor, drone, Vec3(10.0, 0.0, 0.0)), 0.0)
+
+
+def test_catenary_sag_and_wind_tension_increase() -> None:
+    anchor = Vec3(0.0, 0.0, 1.0)
+    drone = Vec3(20.0, 0.0, 21.0)
+    calm = estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=29.0))
+    windy = estimate_catenary_and_tension(
+        TetherState(anchor, drone, paid_out_length_m=29.0, wind_mps=Vec3(0.0, 14.0, 0.0))
+    )
+    assert calm.catenary_sag_m > 0.0
+    assert calm.slack_m > 0.0
+    assert windy.lateral_wind_force_n > 0.0
+    assert windy.estimated_tension_n > calm.estimated_tension_n
+    with pytest.raises(ValueError):
+        estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=-1.0))
+
+
+def test_over_taut_and_slack_cable_clearance() -> None:
+    anchor = Vec3(0.0, 0.0, 0.2)
+    drone = Vec3(30.0, 0.0, 10.0)
+    taut = estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=30.0))
+    slack = estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=42.0))
+    assert taut.estimated_tension_n > 180.0
+    assert slack.catenary_sag_m > taut.catenary_sag_m
+    assert slack.min_cable_clearance_m < anchor.z
