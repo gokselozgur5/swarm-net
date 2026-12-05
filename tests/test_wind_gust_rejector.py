@@ -57,3 +57,36 @@ def test_attitude_tilt_compensation_and_clamping() -> None:
     assert math.hypot(roll_c, pitch_c) == pytest.approx(0.4, abs=1e-9)
     assert scale_c > 1.0
 
+
+def test_gust_rejector_convergence_and_fallback() -> None:
+    cfg = WindRejectorConfig(mass_kg=1.5, drag_coeff=0.45, observer_gain=8.0, air_lpf_tau_s=0.05)
+    rej = WindGustRejector(cfg)
+    with pytest.raises(ValueError):
+        rej.update(SensorMeasurement(Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, cfg.gravity_mps2)), dt=0.0)
+
+    hover = SensorMeasurement(Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, cfg.gravity_mps2))
+    out_hover = rej.update(hover, dt=0.02)
+    assert out_hover.estimate.gust_active is False
+    assert out_hover.thrust_scale == pytest.approx(1.0, abs=1e-6)
+
+    gust_sample = SensorMeasurement(
+        ground_vel_enu=Vec3(0.0, 0.0, 0.0),
+        airspeed_vec_enu=Vec3(-6.0, 2.0, 0.0),
+        imu_specific_force_enu=Vec3(2.4, -0.8, cfg.gravity_mps2),
+        yaw_rad=0.0,
+    )
+    for _ in range(40):
+        out = rej.update(gust_sample, dt=0.05)
+    assert out.estimate.gust_active is True
+    assert out.estimate.wind_vel_enu.x == pytest.approx(6.0, abs=0.05)
+    assert out.estimate.wind_vel_enu.y == pytest.approx(-2.0, abs=0.05)
+    assert out.feedforward_accel_enu.x == pytest.approx(-2.4, abs=0.05)
+    assert out.pitch_comp_rad > 0.0
+
+    rej.reset()
+    no_pitot = SensorMeasurement(Vec3(0.0, 0.0, 0.0), Vec3(1.5, 0.0, cfg.gravity_mps2))
+    for _ in range(40):
+        fb = rej.update(no_pitot, dt=0.05)
+    assert fb.estimate.wind_vel_enu.x == pytest.approx(5.0, abs=0.05)
+    assert fb.feedforward_accel_enu.x == pytest.approx(-1.5, abs=0.05)
+
