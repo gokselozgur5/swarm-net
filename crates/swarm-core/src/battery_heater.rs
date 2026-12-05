@@ -290,3 +290,35 @@ impl BatteryHeaterController {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_validation_rejects_bad_thresholds() {
+        let mut cfg = BatteryHeaterConfig::default();
+        assert!(cfg.validate().is_ok());
+
+        cfg.thermal_floor_c = 25.0;
+        assert!(matches!(cfg.validate(), Err(BatteryHeaterError::InvalidConfig(_))));
+
+        cfg = BatteryHeaterConfig::default();
+        cfg.derate_floor_temp_c = f64::NAN;
+        assert!(matches!(cfg.validate(), Err(BatteryHeaterError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn test_low_temp_derating_curve() {
+        let cfg = BatteryHeaterConfig::default();
+        assert_eq!(compute_low_temp_derating(20.0, &cfg).unwrap(), 1.0);
+        assert_eq!(compute_low_temp_derating(-15.0, &cfg).unwrap(), cfg.min_derating_factor);
+
+        let mid = compute_low_temp_derating(2.5, &cfg).unwrap();
+        assert!((mid - 0.625).abs() < 1e-6);
+        assert_eq!(
+            compute_low_temp_derating(f64::INFINITY, &cfg),
+            Err(BatteryHeaterError::NonFiniteInput)
+        );
+    }
+}
