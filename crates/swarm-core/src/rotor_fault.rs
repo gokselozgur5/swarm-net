@@ -443,8 +443,13 @@ mod tests {
 
         let opposed_fault = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_0110).unwrap();
         let deg2 = evaluate_rotor_fault(&cfg, opposed_fault, hover).unwrap();
-        assert_eq!(deg2.mode, FaultRecoveryMode::DegradedHover);
+        assert_eq!(deg2.mode, FaultRecoveryMode::ControlledSpinDescent);
+        assert!(deg2.yaw_authority_lost);
         assert!((deg2.achieved_wrench.thrust_n - cfg.hover_thrust_n).abs() < 1e-4);
+
+        let adjacent_fault = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1100).unwrap();
+        let unrec_hex = evaluate_rotor_fault(&cfg, adjacent_fault, hover).unwrap();
+        assert_eq!(unrec_hex.mode, FaultRecoveryMode::Unrecoverable);
     }
 
     #[test]
