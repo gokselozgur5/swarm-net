@@ -79,6 +79,7 @@ pub mod terrain;
 pub mod terrain_nav;
 pub mod tether_winch;
 pub mod thermal;
+pub mod thermal_runaway;
 pub mod uwb;
 pub mod uxrce;
 pub mod vec3;
@@ -236,6 +237,11 @@ pub use tether_winch::{
     TetherEvaluation, TetherWinchConfig, TetherWinchController, TetherWinchError,
 };
 pub use thermal::{ThermalConfig, ThermalError, ThermalLevel, ThermalMonitor};
+pub use thermal_runaway::{
+    action_for_stage, classify_runaway_stage, compute_cell_imbalance, compute_thermal_slope,
+    CellImbalanceReport, GuardAction, RunawayAssessment, RunawayStage, ThermalRunawayConfig,
+    ThermalRunawayError, ThermalRunawayGuard,
+};
 pub use uwb::{trilaterate_2d, UwbAnchor, UwbError, UwbMeasurement};
 pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
 pub use vec3::Vec3;
