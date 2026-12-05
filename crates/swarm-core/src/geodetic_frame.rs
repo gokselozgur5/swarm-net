@@ -136,3 +136,51 @@ impl EnuPoint {
         Vec3::new(self.east_m, self.north_m, self.up_m)
     }
 }
+
+/// Iterative solver configuration for ECEF-to-LLA conversion.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EcefToLlaConfig {
+    pub max_iterations: usize,
+    pub lat_tolerance_rad: f64,
+    pub alt_tolerance_m: f64,
+}
+
+impl Default for EcefToLlaConfig {
+    fn default() -> Self {
+        Self { max_iterations: 24, lat_tolerance_rad: 1e-13, alt_tolerance_m: 1e-6 }
+    }
+}
+
+impl EcefToLlaConfig {
+    /// Validates iteration count and convergence tolerances.
+    pub fn validate(&self) -> Result<(), GeodeticError> {
+        if self.max_iterations == 0 {
+            return Err(GeodeticError::InvalidConfig("max_iterations must be > 0"));
+        }
+        if !self.lat_tolerance_rad.is_finite() || self.lat_tolerance_rad <= 0.0 {
+            return Err(GeodeticError::InvalidConfig("lat_tolerance_rad must be > 0"));
+        }
+        if !self.alt_tolerance_m.is_finite() || self.alt_tolerance_m <= 0.0 {
+            return Err(GeodeticError::InvalidConfig("alt_tolerance_m must be > 0"));
+        }
+        Ok(())
+    }
+}
+
+fn prime_vertical_radius_m(sin_lat: f64) -> f64 {
+    WGS84_A / (1.0 - WGS84_E2 * sin_lat * sin_lat).sqrt()
+}
+
+/// Converts WGS84 geodetic LLA coordinates into ECEF Cartesian meters.
+pub fn lla_to_ecef(lla: LlaPoint) -> Result<EcefPoint, GeodeticError> {
+    lla.validate()?;
+    let (sin_lat, cos_lat) = lla.lat_deg.to_radians().sin_cos();
+    let (sin_lon, cos_lon) = lla.lon_deg.to_radians().sin_cos();
+    let n = prime_vertical_radius_m(sin_lat);
+    let r_xy = (n + lla.alt_m) * cos_lat;
+    Ok(EcefPoint {
+        x_m: r_xy * cos_lon,
+        y_m: r_xy * sin_lon,
+        z_m: (n * (1.0 - WGS84_E2) + lla.alt_m) * sin_lat,
+    })
+}
