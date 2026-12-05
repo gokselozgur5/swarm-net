@@ -85,6 +85,7 @@ pub mod sar_grid;
 pub mod sar_sweep;
 pub mod sim;
 pub mod slam_2d;
+pub mod solar_mppt;
 pub mod spectrum;
 pub mod spectrum_radar;
 pub mod star_tracker;
