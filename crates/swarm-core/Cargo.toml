@@ -5,6 +5,10 @@ edition = "2021"
 description = "High-performance Rust core for swarm-net kinematics, ORCA, and task auction"
 license = "MIT"
 
+[dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+
 [lib]
 name = "swarm_core"
 path = "src/lib.rs"
