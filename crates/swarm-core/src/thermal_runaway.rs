@@ -303,3 +303,33 @@ impl ThermalRunawayGuard {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_validation_rejects_invalid_bounds() {
+        assert!(ThermalRunawayConfig::default().validate().is_ok());
+        let mut cfg = ThermalRunawayConfig { warn_temp_c: 75.0, ..Default::default() };
+        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
+        cfg = ThermalRunawayConfig { slope_ema_alpha: 0.0, ..Default::default() };
+        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
+        cfg = ThermalRunawayConfig { sustained_warning_samples: 0, ..Default::default() };
+        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
+        cfg = ThermalRunawayConfig { warn_slope_c_per_s: f64::NAN, ..Default::default() };
+        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn test_cell_imbalance_report_and_errors() {
+        assert_eq!(compute_cell_imbalance(&[]), Err(ThermalRunawayError::EmptyCells));
+        assert_eq!(compute_cell_imbalance(&[3.8, f64::NAN]), Err(ThermalRunawayError::NonFiniteInput));
+        assert_eq!(compute_cell_imbalance(&[3.8, 0.0]), Err(ThermalRunawayError::InvalidCellVoltage));
+        let report = compute_cell_imbalance(&[4.12, 3.98, 4.10, 4.05]).unwrap();
+        assert_eq!(report.weakest_cell, 1);
+        assert!((report.min_v - 3.98).abs() < 1e-9);
+        assert!((report.max_v - 4.12).abs() < 1e-9);
+        assert!((report.spread_v - 0.14).abs() < 1e-9);
+    }
+}
