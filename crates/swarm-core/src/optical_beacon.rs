@@ -221,3 +221,32 @@ fn solve_3x3_with_trace_inv(a: [[f64; 3]; 3], b: [f64; 3]) -> Result<([f64; 3], 
     let trace_inv = ((c00 + c11 + c22) * inv).max(0.0);
     Ok((x, trace_inv))
 }
+
+fn build_ray_system(rays: &[(Vec3, Vec3, f64)], reg: f64) -> ([[f64; 3]; 3], [f64; 3]) {
+    let mut a = [[reg, 0.0, 0.0], [0.0, reg, 0.0], [0.0, 0.0, reg]];
+    let mut b = [0.0_f64; 3];
+    for &(p, u, w) in rays {
+        let (uv, pv, p_dot_u) = ([u.x, u.y, u.z], [p.x, p.y, p.z], p.dot(u));
+        for r in 0..3 {
+            b[r] += w * (pv[r] - uv[r] * p_dot_u);
+            for c in 0..3 {
+                a[r][c] += w * ((if r == c { 1.0 } else { 0.0 }) - uv[r] * uv[c]);
+            }
+        }
+    }
+    (a, b)
+}
+
+fn compute_angular_rms(position: Vec3, rays: &[(Vec3, Vec3, f64)]) -> Result<f64, OpticalBeaconError> {
+    let mut sq_err = 0.0_f64;
+    for &(p, u, _) in rays {
+        let delta = position.sub(p);
+        let dist = delta.norm();
+        if dist <= 1e-9 || delta.dot(u) <= 0.0 {
+            return Err(OpticalBeaconError::SingularGeometry);
+        }
+        let ang = (delta.dot(u) / dist).clamp(-1.0, 1.0).acos();
+        sq_err += ang * ang;
+    }
+    Ok((sq_err / rays.len() as f64).sqrt())
+}
