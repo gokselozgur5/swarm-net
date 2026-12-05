@@ -89,6 +89,17 @@ class HeartbeatResponse:
     lease_until_s: float = 0.0
 
 
+@dataclass(frozen=True)
+class LeaseStatus:
+    """Snapshot of current node role and term lease validity."""
+
+    role: RaftRole
+    term: int
+    leader_id: str | None
+    has_active_lease: bool
+    lease_remaining_s: float
+
+
 
 @dataclass
 class SwarmConsensusRaft:
@@ -213,3 +224,29 @@ class SwarmConsensusRaft:
         self.last_heartbeat_s = now_s
         self.lease_expires_s = now_s + self.config.lease_duration_s
         return True
+
+    def check_lease_expiry(self, now_s: float) -> bool:
+        """Step down leader if its term lease expired to prevent split-brain."""
+        if self.role == RaftRole.LEADER and not self.has_valid_lease(now_s):
+            self.step_down(self.current_term)
+            return True
+        return False
+
+    def can_serve_read(self, now_s: float) -> bool:
+        """Return True only when this node is leader with an active lease."""
+        return self.role == RaftRole.LEADER and self.has_valid_lease(now_s)
+
+    def tick(self, now_s: float) -> bool:
+        """Advance node timers: step down expired leader or trigger due election."""
+        if self.role == RaftRole.LEADER:
+            return self.check_lease_expiry(now_s)
+        if self.is_election_due(now_s):
+            self.start_election(now_s)
+            return True
+        return False
+
+    def lease_status(self, now_s: float) -> LeaseStatus:
+        """Return immutable lease and role telemetry snapshot at now_s."""
+        active = self.has_valid_lease(now_s)
+        remaining = max(0.0, self.lease_expires_s - now_s) if active else 0.0
+        return LeaseStatus(self.role, self.current_term, self.leader_id, active, remaining)
