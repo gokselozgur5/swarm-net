@@ -359,4 +359,36 @@ mod tests {
         assert_eq!(action_for_stage(RunawayStage::EarlyWarning), GuardAction::ReturnToHome);
         assert_eq!(action_for_stage(RunawayStage::EmergencyLand), GuardAction::EmergencyLandNow);
     }
+
+    #[test]
+    fn test_guard_sustained_warning_escalates_and_latches() {
+        let cfg = ThermalRunawayConfig { slope_ema_alpha: 1.0, sustained_warning_samples: 2, ..Default::default() };
+        let mut guard = ThermalRunawayGuard::new(cfg).unwrap();
+        let ok_cells = [4.05, 4.04, 4.06];
+        let a0 = guard.update(0.0, 35.0, &ok_cells).unwrap();
+        assert_eq!(a0.stage, RunawayStage::Nominal);
+        let a1 = guard.update(1.0, 35.25, &ok_cells).unwrap();
+        assert_eq!(a1.stage, RunawayStage::EarlyWarning);
+        assert_eq!(a1.action, GuardAction::ReturnToHome);
+        let a2 = guard.update(2.0, 35.50, &ok_cells).unwrap();
+        assert_eq!(a2.stage, RunawayStage::EmergencyLand);
+        assert!(a2.emergency_land && guard.is_emergency_latched());
+        let cooled = guard.update(3.0, 30.0, &ok_cells).unwrap();
+        assert_eq!(cooled.stage, RunawayStage::EmergencyLand);
+        guard.reset();
+        assert!(!guard.is_emergency_latched());
+        assert_eq!(guard.update(4.0, 30.0, &ok_cells).unwrap().stage, RunawayStage::Nominal);
+    }
+
+    #[test]
+    fn test_guard_rejects_non_monotonic_and_skips_tiny_dt() {
+        let mut guard = ThermalRunawayGuard::new(ThermalRunawayConfig::default()).unwrap();
+        let cells = [4.0, 4.0];
+        guard.update(1.0, 30.0, &cells).unwrap();
+        assert_eq!(guard.update(1.0, 30.0, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(guard.update(0.5, 30.0, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        let tiny = guard.update(1.01, 45.0, &cells).unwrap();
+        assert_eq!(tiny.slope_c_per_s, 0.0);
+        assert_eq!(guard.filtered_slope_c_per_s(), 0.0);
+    }
 }
