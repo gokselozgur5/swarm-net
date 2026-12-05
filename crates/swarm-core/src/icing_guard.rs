@@ -283,3 +283,44 @@ impl IcingGuard {
         Ok(IcingAssessment { risk, pitot_status, action, dew_point_spread_c, thrust_drop_ratio, pitot_residual_mps, should_descend, should_rth })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nominal_sample(t: f64) -> IcingSample {
+        IcingSample {
+            timestamp_s: t, oat_c: 12.0, dew_point_c: 2.0,
+            expected_thrust_n: 20.0, measured_thrust_n: 20.0,
+            pitot_airspeed_mps: 18.0, groundspeed_mps: 15.0, headwind_mps: 3.0,
+        }
+    }
+
+    #[test]
+    fn test_config_validation_rejects_invalid_thresholds() {
+        assert!(IcingGuardConfig::default().validate().is_ok());
+        let bad_oat = IcingGuardConfig { icing_oat_min_c: 5.0, ..Default::default() };
+        assert!(matches!(bad_oat.validate(), Err(IcingGuardError::InvalidConfig(_))));
+        let bad_alpha = IcingGuardConfig { thrust_ema_alpha: 0.0, ..Default::default() };
+        assert!(matches!(bad_alpha.validate(), Err(IcingGuardError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn test_oat_dew_point_icing_risk_classification() {
+        let cfg = IcingGuardConfig::default();
+        assert_eq!(classify_icing_risk(8.0, 7.5, &cfg).unwrap(), IcingRiskLevel::None);
+        assert_eq!(classify_icing_risk(-2.0, -10.0, &cfg).unwrap(), IcingRiskLevel::Low);
+        assert_eq!(classify_icing_risk(-2.0, -5.0, &cfg).unwrap(), IcingRiskLevel::Moderate);
+        assert_eq!(classify_icing_risk(-3.0, -3.8, &cfg).unwrap(), IcingRiskLevel::Severe);
+        assert_eq!(classify_icing_risk(-30.0, -30.5, &cfg).unwrap(), IcingRiskLevel::Low);
+    }
+
+    #[test]
+    fn test_thrust_efficiency_drop_and_validation() {
+        let drop = compute_thrust_efficiency_drop(20.0, 14.0).unwrap();
+        assert!((drop - 0.30).abs() < 1e-9);
+        assert_eq!(compute_thrust_efficiency_drop(20.0, 22.0).unwrap(), 0.0);
+        assert_eq!(compute_thrust_efficiency_drop(0.0, 10.0), Err(IcingGuardError::InvalidThrustInput));
+        assert_eq!(compute_thrust_efficiency_drop(f64::NAN, 10.0), Err(IcingGuardError::NonFiniteInput));
+    }
+}
