@@ -113,3 +113,35 @@ def compute_damping_command(state: SlingState, cfg: SlingConfig = SlingConfig())
     scale = cfg.max_accel_cmd_mps2 / mag if saturated else 1.0
     damping_ratio = 0.5 * cfg.rate_gain / math.sqrt(1.0 + cfg.angle_gain)
     return DampingCommand(raw_ax * scale, raw_ay * scale, saturated, omega_n, damping_ratio)
+
+
+@dataclass(frozen=True)
+class SlingEnvelopeStatus:
+    """Safe swing envelope assessment combining angle, rate, and tension."""
+
+    safe: bool
+    angle_ok: bool
+    rate_ok: bool
+    tension_ok: bool
+    swing_margin_deg: float
+    violations: tuple[str, ...]
+    tension: TensionEstimate
+    command: DampingCommand
+
+
+def evaluate_sling_envelope(state: SlingState, cfg: SlingConfig = SlingConfig()) -> SlingEnvelopeStatus:
+    """Evaluate slung-load swing angle, angular rate, and cable tension limits."""
+    tension = estimate_cable_tension(state, cfg)
+    command = compute_damping_command(state, cfg)
+    angle_ok = tension.total_swing_deg <= cfg.max_swing_deg
+    rate_ok = tension.total_rate_deg_s <= cfg.max_rate_deg_s
+    rules = (
+        (angle_ok, "swing_angle_exceeded"),
+        (rate_ok, "swing_rate_exceeded"),
+        (not tension.slack_risk, "cable_slack_risk"),
+        (not tension.overload_risk, "cable_overload_risk"),
+    )
+    violations = tuple(tag for ok, tag in rules if not ok)
+    margin = cfg.max_swing_deg - tension.total_swing_deg
+    safe = angle_ok and rate_ok and tension.tension_ok
+    return SlingEnvelopeStatus(safe, angle_ok, rate_ok, tension.tension_ok, margin, violations, tension, command)
