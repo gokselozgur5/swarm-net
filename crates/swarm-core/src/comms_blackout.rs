@@ -223,3 +223,46 @@ impl BlackoutTracker {
         select_nearest_safe_rally(self.estimated_position, drift, rallies, jam_zones, &self.config)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_validation_rejects_invalid_bounds() {
+        assert!(BlackoutConfig::default().validate().is_ok());
+        let bad_order = BlackoutConfig { degraded_timeout_s: 12.0, blackout_timeout_s: 10.0, ..Default::default() };
+        assert_eq!(bad_order.validate(), Err(BlackoutError::InvalidConfig));
+        let bad_cap = BlackoutConfig { base_uncertainty_m: 10.0, max_drift_radius_m: 5.0, ..Default::default() };
+        assert_eq!(bad_cap.validate(), Err(BlackoutError::InvalidConfig));
+        let nan_rate = BlackoutConfig { drift_rate_mps: f64::NAN, ..Default::default() };
+        assert_eq!(nan_rate.validate(), Err(BlackoutError::InvalidConfig));
+    }
+
+    #[test]
+    fn tracker_tracks_phases_and_resets_on_link_recovery() {
+        let cfg = BlackoutConfig { degraded_timeout_s: 2.0, blackout_timeout_s: 5.0, base_uncertainty_m: 1.0, drift_rate_mps: 2.0, max_drift_radius_m: 12.0, min_rally_clearance_m: 5.0 };
+        let mut tracker = BlackoutTracker::new(cfg, Vec3::new(0.0, 0.0, 10.0)).unwrap();
+        tracker.record_link_fix(Vec3::new(10.0, 0.0, 20.0), Vec3::new(4.0, 0.0, 0.0)).unwrap();
+        assert_eq!(tracker.step_blackout(1.0).unwrap().phase, BlackoutPhase::Nominal);
+        let degraded = tracker.step_blackout(1.5).unwrap();
+        assert_eq!(degraded.phase, BlackoutPhase::Degraded);
+        assert!((degraded.drift_radius_m - 6.0).abs() < 1e-9);
+        let blackout = tracker.step_blackout(4.0).unwrap();
+        assert_eq!(blackout.phase, BlackoutPhase::Blackout);
+        assert!((blackout.drift_radius_m - 12.0).abs() < 1e-9);
+        assert_eq!(blackout.estimated_position, Vec3::new(36.0, 0.0, 20.0));
+        tracker.record_link_fix(Vec3::new(35.0, 1.0, 20.0), Vec3::default()).unwrap();
+        let recovered = tracker.snapshot().unwrap();
+        assert_eq!(recovered.phase, BlackoutPhase::Nominal);
+        assert!((recovered.drift_radius_m - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn invalid_inputs_return_error() {
+        let cfg = BlackoutConfig::default();
+        assert_eq!(propagate_dead_reckoning(Vec3::default(), Vec3::new(1.0, 0.0, 0.0), -0.5), Err(BlackoutError::InvalidInput));
+        assert_eq!(compute_drift_radius(f64::INFINITY, &cfg), Err(BlackoutError::InvalidInput));
+        assert_eq!(BlackoutTracker::new(cfg, Vec3::new(f64::NAN, 0.0, 0.0)), Err(BlackoutError::InvalidInput));
+    }
+}
