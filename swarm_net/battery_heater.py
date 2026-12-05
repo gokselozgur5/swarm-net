@@ -130,3 +130,49 @@ def _validate_telemetry(sample: BatteryThermalTelemetry) -> None:
         raise ValueError("soc_pct must be within [0, 100]")
     if not sample.cell_voltages_v or any(not math.isfinite(v) or v <= 0.0 for v in sample.cell_voltages_v):
         raise ValueError("cell_voltages_v must be non-empty with positive finite voltages")
+
+
+def compute_bang_bang_duty(
+    temp_c: float,
+    target_c: float,
+    hysteresis_c: float,
+    was_active: bool,
+    max_duty: float = 1.0,
+) -> tuple[float, bool]:
+    """Compute hysteresis bang-bang heater duty and latched active state."""
+    if temp_c <= target_c - hysteresis_c:
+        return max_duty, True
+    if temp_c >= target_c:
+        return 0.0, False
+    return (max_duty if was_active else 0.0), was_active
+
+
+def compute_cold_derating(
+    temp_c: float,
+    cfg: BatteryHeaterConfig = BatteryHeaterConfig(),
+) -> float:
+    """Compute piecewise-linear discharge derating factor in [min_derate_factor, 1.0]."""
+    validate_battery_heater_config(cfg)
+    if temp_c >= cfg.derate_below_temp_c:
+        return 1.0
+    if temp_c <= cfg.severe_cold_temp_c:
+        return cfg.min_derate_factor
+    span = cfg.derate_below_temp_c - cfg.severe_cold_temp_c
+    ratio = (cfg.derate_below_temp_c - temp_c) / span
+    return 1.0 - ratio * (1.0 - cfg.min_derate_factor)
+
+
+def step_heater_thermal_plant(
+    temp_c: float,
+    ambient_c: float,
+    heater_power_w: float,
+    dt_s: float,
+    cfg: BatteryHeaterConfig = BatteryHeaterConfig(),
+) -> float:
+    """Advance pack temperature over dt_s using a single-node RC thermal model."""
+    validate_battery_heater_config(cfg)
+    if dt_s <= 0.0 or heater_power_w < 0.0:
+        raise ValueError("dt_s must be positive and heater_power_w non-negative")
+    cooling_w = (temp_c - ambient_c) / cfg.thermal_resistance_k_per_w
+    d_temp = ((heater_power_w - cooling_w) / cfg.heat_capacity_j_per_k) * dt_s
+    return temp_c + d_temp
