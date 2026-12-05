@@ -1,8 +1,11 @@
 """Unit tests for live Foxglove WebSocket server payloads and mission hook."""
 
+import asyncio
+import inspect
 import json
 import math
 import unittest
+from http import HTTPStatus
 
 from swarm_net.foxglove_live_server import (
     SCENE_SCHEMA,
@@ -10,7 +13,9 @@ from swarm_net.foxglove_live_server import (
     _scene_payload,
     _tf_payload,
     build_mission_state,
+    main,
 )
+from swarm_net.service_auth import DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs, resolve_service_token
 
 
 class TestFoxgloveLiveServer(unittest.TestCase):
@@ -51,6 +56,23 @@ class TestFoxgloveLiveServer(unittest.TestCase):
             p1 = e1["cubes"][0]["pose"]["position"]
             disp = math.sqrt((p1["x"] - p0["x"]) ** 2 + (p1["y"] - p0["y"]) ** 2 + (p1["z"] - p0["z"]) ** 2)
             self.assertLessEqual(disp, 5.0 * dt + 1e-9)
+
+    def test_main_defaults_to_loopback_bind(self) -> None:
+        sig = inspect.signature(main)
+        self.assertEqual(sig.parameters["host"].default, DEFAULT_LOOPBACK_HOST)
+
+    def test_websocket_process_request_requires_bearer_token(self) -> None:
+        token = resolve_service_token("ws-test-token")
+        handler = foxglove_server_kwargs(token)["process_request"]
+
+        async def run() -> tuple:
+            bad = await handler("/", {})
+            good = await handler("/", {"Authorization": f"Bearer {token}"})
+            return bad, good
+
+        bad, good = asyncio.run(run())
+        self.assertEqual(bad[0], HTTPStatus.UNAUTHORIZED)
+        self.assertIsNone(good)
 
 
 if __name__ == "__main__":
