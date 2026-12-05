@@ -303,4 +303,42 @@ mod tests {
         let bad_cfg = RansacConfig { inlier_threshold_m: 0.0, ..cfg };
         assert!(matches!(estimate_ground_plane(&line, &bad_cfg), Err(GroundPlaneError::InvalidConfig(_))));
     }
+
+    #[test]
+    fn ransac_recovers_plane_with_outliers_and_evaluates_roughness() {
+        let mut pts = Vec::new();
+        for ix in 0..4 {
+            for iy in 0..4 {
+                let z = if (ix + iy) % 2 == 0 { 0.02 } else { -0.02 };
+                pts.push(Vec3::new(ix as f64, iy as f64, z));
+            }
+        }
+        pts.extend_from_slice(&[Vec3::new(1.0, 1.0, 2.5), Vec3::new(2.0, 2.0, -3.0)]);
+        let cfg = RansacConfig { max_iterations: 96, inlier_threshold_m: 0.05, ..RansacConfig::default() };
+        let est1 = estimate_ground_plane(&pts, &cfg).unwrap();
+        let est2 = estimate_ground_plane(&pts, &cfg).unwrap();
+        assert_eq!(est1, est2);
+        assert_eq!(est1.inlier_count, 16);
+        assert!(est1.roughness_rms_m <= 0.041);
+        let res = assess_landing_site(&pts, &cfg, &LandingSafetyConfig::default()).unwrap();
+        assert!(res.safe && res.rejection.is_none());
+    }
+
+    #[test]
+    fn landing_safety_rejects_excessive_tilt_roughness_and_low_support() {
+        let ransac = RansacConfig::default();
+        let safety = LandingSafetyConfig::default();
+        let steep = vec![
+            Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.4), Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.4), Vec3::new(2.0, 0.0, 0.8), Vec3::new(2.0, 1.0, 0.8),
+        ];
+        assert_eq!(assess_landing_site(&steep, &ransac, &safety).unwrap().rejection, Some(LandingRejection::ExcessiveTilt));
+        let sparse = vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 1.0, 0.0)];
+        assert_eq!(assess_landing_site(&sparse, &ransac, &safety).unwrap().rejection, Some(LandingRejection::InsufficientInliers));
+        let rough_pts: Vec<Vec3> = (0..8)
+            .map(|i| Vec3::new((i / 2) as f64, (i % 2) as f64, if (i / 2 + i % 2) % 2 == 0 { 0.05 } else { -0.05 }))
+            .collect();
+        let rough_ransac = RansacConfig { inlier_threshold_m: 0.12, ..ransac };
+        assert_eq!(assess_landing_site(&rough_pts, &rough_ransac, &LandingSafetyConfig { max_roughness_rms_m: 0.03, ..safety }).unwrap().rejection, Some(LandingRejection::ExcessiveRoughness));
+    }
 }
