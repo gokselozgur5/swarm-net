@@ -48,3 +48,53 @@ pub struct LandingFootprint {
     pub ground_hit_during_deploy: bool,
     pub ellipse: DispersionEllipse,
 }
+
+impl Default for ParachuteConfig {
+    fn default() -> Self {
+        Self {
+            gravity_mps2: 9.80665,
+            deploy_delay_s: 1.2,
+            canopy_sink_rate_mps: 4.5,
+            ballistic_tau_s: 1.5,
+            wind_sigma_along_mps: 1.2,
+            wind_sigma_cross_mps: 0.8,
+            deploy_sigma_s: 0.3,
+            position_sigma_m: 2.5,
+        }
+    }
+}
+
+impl ParachuteConfig {
+    /// Validates physical constants and dispersion parameters.
+    pub fn validate(&self) -> Result<(), LandingError> {
+        let pos = [self.gravity_mps2, self.canopy_sink_rate_mps, self.ballistic_tau_s];
+        if pos.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+            return Err(LandingError::InvalidConfig("gravity, sink rate, and tau must be positive"));
+        }
+        let non_neg = [
+            self.deploy_delay_s, self.wind_sigma_along_mps, self.wind_sigma_cross_mps,
+            self.deploy_sigma_s, self.position_sigma_m,
+        ];
+        if non_neg.iter().any(|v| !v.is_finite() || *v < 0.0) {
+            return Err(LandingError::InvalidConfig("delay and sigma values must be non-negative"));
+        }
+        Ok(())
+    }
+}
+
+impl ReleaseState {
+    /// Validates finite state coordinates and positive release altitude.
+    pub fn validate(&self) -> Result<(), LandingError> {
+        let vals = [
+            self.position.x, self.position.y, self.position.z, self.velocity.x,
+            self.velocity.y, self.velocity.z, self.wind_xy[0], self.wind_xy[1],
+        ];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(LandingError::NonFiniteInput);
+        }
+        if self.position.z <= 0.0 {
+            return Err(LandingError::NonPositiveAltitude);
+        }
+        Ok(())
+    }
+}
