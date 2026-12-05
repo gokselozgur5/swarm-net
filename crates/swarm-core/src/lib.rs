@@ -102,6 +102,7 @@ pub mod vision;
 pub mod voronoi;
 pub mod wake_turbulence;
 pub mod wind;
+pub mod wind_gust_rejector;
 pub mod zenoh_bus;
 
 pub use acoustic_beacon::{
@@ -347,6 +348,10 @@ pub use wake_turbulence::{
     SeparationAdvisory, WakeConfig, WakeError, WakeGeometry, WakeLeader, WakeSeverity,
 };
 pub use wind::WindField;
+pub use wind_gust_rejector::{
+    accel_enu_to_tilt_rad, GustRejectionOutput, WindGustError, WindGustRejector, WindMeasurement,
+    WindRejectorConfig,
+};
 pub mod wind_shear;
 pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
 pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
