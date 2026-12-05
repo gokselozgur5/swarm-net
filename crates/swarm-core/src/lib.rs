@@ -5,6 +5,7 @@ pub mod acoustic_beacon;
 pub mod acoustic_modem;
 pub mod adsb;
 pub mod aero_drag;
+pub mod airspeed_cal;
 pub mod airspace;
 pub mod airspace_notam;
 pub mod apriltag;
