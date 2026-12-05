@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::mission_dsl::MissionStep;
+
 /// A 256-bit SHA-256 cryptographic digest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Digest256(pub [u8; 32]);
@@ -161,4 +163,46 @@ pub fn hash_internal_nodes(left: Digest256, right: Digest256) -> Digest256 {
     buf[1..33].copy_from_slice(&left.0);
     buf[33..65].copy_from_slice(&right.0);
     sha256_digest(&buf)
+}
+
+fn push_canonical_f64(out: &mut Vec<u8>, value: f64, field: &str) -> Result<(), MissionChecksumError> {
+    if !value.is_finite() {
+        return Err(MissionChecksumError::InvalidStepData(format!(
+            "non-finite {field}"
+        )));
+    }
+    let normalized = if value == 0.0 { 0.0 } else { value };
+    out.extend_from_slice(&normalized.to_le_bytes());
+    Ok(())
+}
+
+/// Encodes a [`MissionStep`] into a deterministic canonical byte sequence.
+pub fn canonical_step_bytes(step: &MissionStep) -> Result<Vec<u8>, MissionChecksumError> {
+    let mut out = Vec::with_capacity(33);
+    match *step {
+        MissionStep::Takeoff { altitude_m } => {
+            out.push(0x01);
+            push_canonical_f64(&mut out, altitude_m, "altitude_m")?;
+        }
+        MissionStep::Waypoint { x, y, z, speed_mps } => {
+            out.push(0x02);
+            push_canonical_f64(&mut out, x, "x")?;
+            push_canonical_f64(&mut out, y, "y")?;
+            push_canonical_f64(&mut out, z, "z")?;
+            push_canonical_f64(&mut out, speed_mps, "speed_mps")?;
+        }
+        MissionStep::Hover { duration_s } => {
+            out.push(0x03);
+            push_canonical_f64(&mut out, duration_s, "duration_s")?;
+        }
+        MissionStep::Land => out.push(0x04),
+        MissionStep::Rtl => out.push(0x05),
+    }
+    Ok(out)
+}
+
+/// Computes the domain-separated Merkle leaf digest for a [`MissionStep`].
+pub fn hash_mission_step(step: &MissionStep) -> Result<Digest256, MissionChecksumError> {
+    let bytes = canonical_step_bytes(step)?;
+    Ok(hash_leaf_bytes(&bytes))
 }
