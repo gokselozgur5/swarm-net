@@ -123,3 +123,35 @@ def validate_duty_config(cfg: DutyCycleConfig) -> None:
         math.isfinite(cfg.max_tx_airtime_s) and cfg.max_tx_airtime_s > 0.0
     ):
         raise ValueError("max_tx_airtime_s must be finite and positive")
+
+
+def compute_airtime(params: LoRaModemParams) -> AirtimeBreakdown:
+    """Compute Semtech SX127x/SX126x Time-on-Air breakdown for SF7-SF12."""
+    validate_modem_params(params)
+    symbol_duration_s = float(1 << params.sf) / float(params.bandwidth_hz)
+    if params.low_data_rate_optimize is None:
+        ldro = symbol_duration_s >= 0.016
+    else:
+        ldro = bool(params.low_data_rate_optimize)
+    de = 1 if ldro else 0
+    ih = 0 if params.explicit_header else 1
+    crc = 1 if params.crc_enabled else 0
+    numerator = 8 * params.payload_bytes - 4 * params.sf + 28 + 16 * crc - 20 * ih
+    denom = 4 * (params.sf - 2 * de)
+    payload_blocks = max(math.ceil(numerator / denom), 0)
+    payload_symbols = 8 + payload_blocks * (params.coding_rate + 4)
+    preamble_duration_s = (params.preamble_symbols + 4.25) * symbol_duration_s
+    payload_duration_s = payload_symbols * symbol_duration_s
+    return AirtimeBreakdown(
+        symbol_duration_s=symbol_duration_s,
+        preamble_duration_s=preamble_duration_s,
+        payload_symbols=payload_symbols,
+        payload_duration_s=payload_duration_s,
+        total_airtime_s=preamble_duration_s + payload_duration_s,
+        low_data_rate_optimized=ldro,
+    )
+
+
+def compute_time_on_air_s(params: LoRaModemParams) -> float:
+    """Return total Semtech Time-on-Air duration in seconds."""
+    return compute_airtime(params).total_airtime_s
