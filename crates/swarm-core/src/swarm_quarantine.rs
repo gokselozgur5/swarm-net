@@ -80,3 +80,43 @@ impl QuarantineConfig {
         Ok(())
     }
 }
+
+/// Signed telemetry observation ingested for a single swarm node.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NodeObservation {
+    pub node_id: u32,
+    pub timestamp_s: f64,
+    pub position: Vec3,
+    pub signature_valid: bool,
+}
+
+/// Kinematic and authentication anomaly breakdown for one observation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnomalyReport {
+    pub jump_distance_m: f64,
+    pub max_allowed_m: f64,
+    pub jump_ratio: f64,
+    pub signature_valid: bool,
+    pub timestamp_regression: bool,
+    pub anomaly_score: f64,
+}
+
+/// Current trust and quarantine status snapshot for a tracked node.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NodeTrustSnapshot {
+    pub node_id: u32,
+    pub trust: f64,
+    pub state: NodeTrustState,
+    pub clean_streak: u32,
+    pub quarantine_count: u32,
+    pub last_seen_s: f64,
+}
+
+/// Validates finite timestamps and coordinates on an incoming node observation.
+pub fn validate_observation(obs: &NodeObservation) -> Result<(), QuarantineError> {
+    let valid_pos = obs.position.x.is_finite() && obs.position.y.is_finite() && obs.position.z.is_finite();
+    if !obs.timestamp_s.is_finite() || obs.timestamp_s < 0.0 || !valid_pos {
+        return Err(QuarantineError::InvalidInput);
+    }
+    Ok(())
+}
