@@ -84,6 +84,11 @@ pub mod voronoi;
 pub mod wind;
 pub mod zenoh_bus;
 
+pub use acoustic_beacon::{
+    compute_residual_confidence, expected_range_difference_m, localize_acoustic_beacon,
+    speed_of_sound_from_temp_c, tdoa_range_difference_m, AcousticBeaconError, BeaconEstimate,
+    BeaconSolverConfig, ReceiverObservation, SolverMode, DEFAULT_SPEED_OF_SOUND_MPS,
+};
 pub use adsb::{
     decode_df17_frame, AdsbError, AdsbFrame, AdsbPayload, AdsbTracker, AircraftState, IcaoAddress,
 };
