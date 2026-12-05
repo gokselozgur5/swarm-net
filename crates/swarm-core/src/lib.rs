@@ -62,6 +62,7 @@ pub mod mission_checksum;
 pub mod mission_dsl;
 pub mod monte_carlo;
 pub mod mpc;
+pub mod optical_beacon;
 pub mod optical_flow;
 pub mod orca;
 pub mod orchestrator;
@@ -251,6 +252,11 @@ pub use mission_checksum::{
 };
 pub use mission_dsl::{parse_mission, validate_mission, DslError, MissionStep};
 pub use mpc::{MpcConfig, MpcController, MpcError, MpcSolution};
+pub use optical_beacon::{
+    bearing_to_unit_dir, compute_strobe_crc4, decode_strobe_pulses, dir_to_bearing,
+    encode_strobe_pulses, localize_optical_beacon, BeaconPayload, BearingObservation, OpticalBand,
+    OpticalBeaconError, StrobeConfig, StrobePulse, TriangulatedBeacon, TriangulationConfig,
+};
 pub use optical_flow::{
     average_flow, estimate_ego_velocity, estimate_flow_lucas_kanade, FlowConfig, FlowVector,
     OpticalFlowError,
