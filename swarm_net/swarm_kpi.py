@@ -353,3 +353,40 @@ class SwarmKpiAggregator:
         self._samples.clear()
         self._history.clear()
         self._latest_ts = None
+
+    def _active_window(self, timestamp_s: float | None) -> tuple[float, float, list[KpiSample]]:
+        ref = timestamp_s if timestamp_s is not None else self._latest_ts
+        if ref is None:
+            raise ValueError("cannot evaluate SLA without samples or explicit timestamp")
+        _require_finite("timestamp_s", ref)
+        if self._policy.window_s is None:
+            start = min((s.timestamp_s for s in self._samples), default=ref)
+            return (start, ref, [s for s in self._samples if s.timestamp_s <= ref])
+        start = ref - self._policy.window_s
+        return (start, ref, [s for s in self._samples if start <= s.timestamp_s <= ref])
+
+    def evaluate(self, timestamp_s: float | None = None) -> MissionSlaSnapshot:
+        """Compute an SLA snapshot across the active window and append to history."""
+        start, end, active = self._active_window(timestamp_s)
+        if not active:
+            snap = MissionSlaSnapshot(
+                end, start, end, 0, 0, 0.0, 0.0, 0.0, 0.0,
+                KpiScoreBreakdown(0.0, 0.0, 0.0, 0.0),
+                0.0, SlaTier.BREACH, ("no_active_samples",), False,
+            )
+            self._history.append(snap)
+            return snap
+        loss, energy, form, comp = _weighted_means(active)
+        breakdown = compute_score_breakdown(loss, energy, form, comp, self._policy)
+        sla = compute_weighted_sla_score(breakdown, self._policy.weights)
+        tier = classify_sla_tier(sla, self._policy)
+        breaches = detect_sla_breaches(loss, energy, form, comp, self._policy)
+        nodes = len({s.node_id for s in active})
+        snap = MissionSlaSnapshot(
+            end, start, end, len(active), nodes,
+            loss, energy, form, comp,
+            breakdown, sla, tier, breaches,
+            tier != SlaTier.BREACH and not breaches,
+        )
+        self._history.append(snap)
+        return snap
