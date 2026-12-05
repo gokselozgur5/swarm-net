@@ -140,3 +140,52 @@ class TokenBucket:
             return False
         self._tokens_bytes = max(0.0, self._tokens_bytes - float(size_bytes))
         return True
+
+
+_PRIORITY_ORDER: Tuple[TrafficClass, ...] = (
+    TrafficClass.HEARTBEAT,
+    TrafficClass.CONTROL,
+    TrafficClass.TELEMETRY,
+    TrafficClass.VIDEO,
+)
+
+
+class PriorityPacketQueue:
+    """Strict multi-class priority queue with deterministic QoS eviction."""
+
+    def __init__(self, max_packets: int, max_bytes: int, allow_preemption: bool = True) -> None:
+        if max_packets < 1 or max_bytes < 1:
+            raise ValueError("max_packets and max_bytes must be positive")
+        self.max_packets = max_packets
+        self.max_bytes = max_bytes
+        self.allow_preemption = allow_preemption
+        self._queues: Dict[TrafficClass, deque[MeshPacket]] = {tc: deque() for tc in _PRIORITY_ORDER}
+        self._class_bytes: Dict[TrafficClass, int] = {tc: 0 for tc in _PRIORITY_ORDER}
+        self._total_packets = 0
+        self._total_bytes = 0
+
+    def class_count(self, traffic_class: TrafficClass) -> int:
+        """Return queued packet count for a specific traffic class."""
+        return len(self._queues[traffic_class])
+
+    def class_bytes(self, traffic_class: TrafficClass) -> int:
+        """Return queued byte total for a specific traffic class."""
+        return self._class_bytes[traffic_class]
+
+    def peek_highest(self) -> Optional[MeshPacket]:
+        """Return the head packet of the highest non-empty priority class."""
+        for tc in _PRIORITY_ORDER:
+            if self._queues[tc]:
+                return self._queues[tc][0]
+        return None
+
+    def pop_highest(self) -> Optional[MeshPacket]:
+        """Pop and return the head packet of the highest non-empty class."""
+        for tc in _PRIORITY_ORDER:
+            if self._queues[tc]:
+                pkt = self._queues[tc].popleft()
+                self._class_bytes[tc] -= pkt.size_bytes
+                self._total_packets -= 1
+                self._total_bytes -= pkt.size_bytes
+                return pkt
+        return None
