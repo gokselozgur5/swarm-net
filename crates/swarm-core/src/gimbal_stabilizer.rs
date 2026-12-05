@@ -280,4 +280,34 @@ impl GimbalStabilizer {
 
     /// Resets gimbal angles to neutral `(0, 0, 0)`.
     pub fn reset(&mut self) { self.current = EulerAngles::default(); }
+
+    /// Advances gimbal stabilization toward a desired world ENU orientation over `dt_s` seconds.
+    pub fn step_world_angles(
+        &mut self,
+        body_attitude: EulerAngles,
+        desired_world: EulerAngles,
+        dt_s: f64,
+    ) -> Result<GimbalCommand, GimbalStabilizerError> {
+        if !dt_s.is_finite() || dt_s <= 0.0 { return Err(GimbalStabilizerError::InvalidDt); }
+        let desired_gimbal = compensate_attitude(body_attitude, desired_world)?;
+        let c = clamp_gimbal_angles(desired_gimbal, &self.config)?;
+        let (roll_rad, r_lim) = slew_axis(self.current.roll_rad, c.angles.roll_rad, self.config.max_roll_rate_rad_s * dt_s);
+        let (pitch_rad, p_lim) = slew_axis(self.current.pitch_rad, c.angles.pitch_rad, self.config.max_pitch_rate_rad_s * dt_s);
+        let (yaw_rad, y_lim) = slew_yaw(self.current.yaw_rad, c.angles.yaw_rad, self.config.max_yaw_rate_rad_s * dt_s, self.config.max_yaw_rad);
+        self.current = EulerAngles { roll_rad, pitch_rad, yaw_rad };
+        let err = pointing_error_rad(body_attitude, self.current, Mat3::from_euler(desired_world).boresight_axis())?;
+        Ok(GimbalCommand {
+            angles: self.current, desired_gimbal, desired_world, pointing_error_rad: err,
+            roll_saturated: c.roll_saturated, pitch_saturated: c.pitch_saturated, yaw_saturated: c.yaw_saturated,
+            slew_limited: r_lim || p_lim || y_lim, is_locked: err <= self.config.lock_tolerance_rad,
+        })
+    }
+
+    /// Computes ENU target look-at angles from `platform_enu` to `target_enu` and steps stabilization.
+    pub fn step_target_enu(
+        &mut self, platform_enu: Vec3, body_attitude: EulerAngles, target_enu: Vec3, dt_s: f64,
+    ) -> Result<GimbalCommand, GimbalStabilizerError> {
+        let desired_world = look_at_enu(platform_enu, target_enu, self.config.min_target_range_m)?;
+        self.step_world_angles(body_attitude, desired_world, dt_s)
+    }
 }
