@@ -200,3 +200,43 @@ def evaluate_blackout(
         distance_to_rally_m=dist_to_rally,
         fallback_triggered=in_blackout and selected is not None,
     )
+
+
+class BlackoutTracker:
+    """Stateful per-UAV tracker for RF link loss, drift, and rally fallback."""
+
+    def __init__(self, cfg: BlackoutConfig = BlackoutConfig()) -> None:
+        validate_blackout_config(cfg)
+        self.cfg = cfg
+        self._last_pos: Optional[Vec3] = None
+        self._last_vel: Optional[Vec3] = None
+        self._last_contact_s: Optional[float] = None
+
+    def record_contact(self, pos: Vec3, velocity_mps: Vec3, timestamp_s: float) -> None:
+        """Record a fresh valid RF telemetry contact."""
+        if not (_is_finite_vec3(pos) and _is_finite_vec3(velocity_mps) and math.isfinite(timestamp_s)):
+            raise ValueError("contact pose, velocity, and timestamp must be finite")
+        if self._last_contact_s is not None and timestamp_s < self._last_contact_s:
+            raise ValueError("timestamp_s must be non-decreasing")
+        self._last_pos = pos
+        self._last_vel = velocity_mps
+        self._last_contact_s = timestamp_s
+
+    def step(
+        self,
+        current_time_s: float,
+        rally_points: Sequence[RallyPoint],
+        hazards: Sequence[HazardZone] = (),
+        wind_mps: Vec3 = Vec3(0.0, 0.0, 0.0),
+    ) -> BlackoutEstimate:
+        """Evaluate dead-reckoning and rally fallback at current_time_s."""
+        if self._last_pos is None or self._last_vel is None or self._last_contact_s is None:
+            raise ValueError("no RF contact recorded yet")
+        state = DeadReckoningState(
+            last_known_pos=self._last_pos,
+            velocity_mps=self._last_vel,
+            wind_mps=wind_mps,
+            last_contact_s=self._last_contact_s,
+            current_time_s=current_time_s,
+        )
+        return evaluate_blackout(state, rally_points, hazards, self.cfg)
