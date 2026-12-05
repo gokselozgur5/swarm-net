@@ -241,3 +241,35 @@ class PerturbObserveMPPT:
         next_v = self._target_v if locked else self._advance_voltage(measured_voltage_v)
         self._prev_v, self._prev_p = measured_voltage_v, power_w
         return MPPTCommand(next_v, power_w, 0.0 if locked else next_v - measured_voltage_v, locked, True)
+
+
+@dataclass(frozen=True)
+class BatteryPackState:
+    """Battery energy storage state and round-trip charge parameters."""
+
+    stored_wh: float
+    capacity_wh: float
+    reserve_wh: float = 20.0
+    charge_efficiency: float = 0.92
+
+
+@dataclass(frozen=True)
+class LoadProfile:
+    """Continuous fixed-wing electrical power draw breakdown in watts."""
+
+    propulsion_w: float
+    avionics_w: float = 12.0
+    payload_w: float = 5.0
+
+
+@dataclass(frozen=True)
+class NetEnergyBalance:
+    """Instantaneous Wh/h energy balance and endurance forecast."""
+
+    solar_power_w: float
+    total_load_w: float
+    net_power_w: float
+    battery_rate_wh_per_h: float
+    endurance_hours: float
+    time_to_full_hours: float | None
+    mode: EnduranceMode
