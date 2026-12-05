@@ -80,3 +80,28 @@ class OpticalLocalization:
     gdop_proxy: float
     confidence: float
     used_observations: int
+
+
+def validate_strobe_config(cfg: StrobeConfig) -> None:
+    """Validate optical strobe timing, framing, and threshold bounds."""
+    if not math.isfinite(cfg.bit_period_s) or cfg.bit_period_s <= 0.0:
+        raise ValueError("bit_period_s must be finite and positive")
+    if not cfg.preamble_bits or any(b not in (0, 1) for b in cfg.preamble_bits):
+        raise ValueError("preamble_bits must be a non-empty sequence of 0 and 1")
+    if isinstance(cfg.id_bits, bool) or cfg.id_bits < 1 or cfg.id_bits > 32:
+        raise ValueError("id_bits must be an integer in [1, 32]")
+    if cfg.threshold is not None and not math.isfinite(cfg.threshold):
+        raise ValueError("threshold must be finite when specified")
+    if not math.isfinite(cfg.min_contrast) or cfg.min_contrast < 1.0:
+        raise ValueError("min_contrast must be finite and >= 1.0")
+
+
+def validate_triangulation_config(cfg: TriangulationConfig) -> None:
+    """Validate range, baseline, crossing-angle, and residual scale bounds."""
+    pos = (cfg.max_range_m, cfg.min_baseline_m, cfg.residual_scale_rad)
+    if not all(math.isfinite(v) and v > 0.0 for v in pos):
+        raise ValueError("max_range_m, min_baseline_m, and residual_scale_rad must be finite and positive")
+    if not math.isfinite(cfg.min_cross_sin) or not (0.0 < cfg.min_cross_sin < 1.0):
+        raise ValueError("min_cross_sin must be finite in (0, 1)")
+    if not math.isfinite(cfg.regularization) or cfg.regularization < 0.0:
+        raise ValueError("regularization must be finite and non-negative")
