@@ -78,3 +78,30 @@ def test_component_scoring_tiers_and_breaches() -> None:
         "formation_error_exceeded",
         "completion_rate_below_floor",
     )
+
+
+def test_aggregator_sliding_window_and_weighted_evaluation() -> None:
+    policy = SlaPolicy(window_s=10.0)
+    agg = SwarmKpiAggregator(policy=policy)
+    agg.record(KpiSample(0.0, "uav-1", 0.15, 0.50, 4.0, 0.60, weight=1.0))
+    agg.record_many([
+        KpiSample(12.0, "uav-1", 0.0, 0.95, 0.0, 1.0, weight=3.0),
+        KpiSample(15.0, "uav-2", 0.04, 0.95, 1.0, 1.0, weight=1.0),
+    ])
+    assert agg.sample_count == 2
+    snap = agg.evaluate()
+    assert snap.active_nodes == 2
+    assert snap.mean_packet_loss_rate == pytest.approx(0.01)
+    assert snap.mean_formation_error_m == pytest.approx(0.25)
+    assert snap.tier == SlaTier.PLATINUM
+    assert snap.sla_met is True
+    assert snap.breaches == ()
+
+    agg.record(KpiSample(20.0, "uav-3", 0.30, 0.95, 0.0, 1.0, weight=10.0))
+    breached = agg.evaluate()
+    assert "packet_loss_exceeded" in breached.breaches
+    assert breached.sla_met is False
+
+    agg.reset()
+    assert agg.sample_count == 0
+    assert agg.history == ()
