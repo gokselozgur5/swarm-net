@@ -33,6 +33,7 @@ pub mod energy_router;
 pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
+pub mod flight_recorder;
 pub mod formation;
 pub mod formation_morph;
 pub mod geo_corridor;
