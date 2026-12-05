@@ -354,3 +354,49 @@ class SafePolygonZone:
             for i in range(n)
         )
         return min_dist if (min_dist <= 1e-9 or self._contains(x_m, y_m)) else -min_dist
+
+
+@dataclass(frozen=True)
+class SafeZoneAssessment:
+    """Result of evaluating predicted 2-sigma footprint against safe and hazard zones."""
+
+    is_safe: bool
+    center_inside_safe_zone: bool
+    ellipse_fully_contained: bool
+    hazard_overlap: bool
+    matched_safe_zone_id: str | None
+    min_boundary_clearance_m: float
+    reason: str
+
+
+def evaluate_landing_safety(
+    prediction: LandingPrediction,
+    safe_zones: Sequence[SafeCircleZone | SafePolygonZone],
+    hazard_zones: Sequence[HazardCircleZone] = (),
+    boundary_samples: int = 64,
+) -> SafeZoneAssessment:
+    """Check whether landing center and 2-sigma ellipse stay inside safe zones and clear of hazards."""
+    cx, cy = prediction.landing_center.x, prediction.landing_center.y
+    pts = prediction.dispersion.sample_boundary(boundary_samples) + ((cx, cy),)
+    min_hz = min(
+        (hz.clearance_from(px, py) for hz in hazard_zones for px, py in pts),
+        default=float("inf"),
+    )
+    hz_inside_ellipse = any(prediction.dispersion.contains_point(hz.center_x_m, hz.center_y_m) for hz in hazard_zones)
+    hazard_overlap = hz_inside_ellipse or min_hz < 0.0
+    if not safe_zones:
+        return SafeZoneAssessment(False, False, False, hazard_overlap, None, min_hz if hazard_zones else float("-inf"), "no_safe_zones")
+    best_zone = max(safe_zones, key=lambda z: min(z.signed_clearance(px, py) for px, py in pts))
+    best_fp_clr = min(best_zone.signed_clearance(px, py) for px, py in pts)
+    center_ok = any(z.signed_clearance(cx, cy) >= 0.0 for z in safe_zones)
+    ellipse_ok = best_fp_clr >= 0.0
+    clearance = min(best_fp_clr, min_hz) if hazard_zones else best_fp_clr
+    is_safe = ellipse_ok and not hazard_overlap
+    reason = (
+        "safe" if is_safe
+        else "hazard_overlap" if hazard_overlap
+        else "footprint_exceeds_safe_zone" if center_ok
+        else "center_outside_safe_zone"
+    )
+    matched_id = best_zone.zone_id if (center_ok or ellipse_ok) else None
+    return SafeZoneAssessment(is_safe, center_ok, ellipse_ok, hazard_overlap, matched_id, clearance, reason)
