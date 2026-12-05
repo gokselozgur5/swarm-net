@@ -95,3 +95,36 @@ pub fn angular_separation_rad(a: Vec3, b: Vec3) -> Result<f64, StarTrackerError>
     let ub = normalize_vec(b)?;
     Ok(cross_vec(ua, ub).norm().atan2(ua.dot(ub)))
 }
+
+impl CatalogStar {
+    /// Creates a catalog star after normalizing its inertial direction.
+    pub fn new(id: u32, dir_inertial: Vec3, magnitude: f64) -> Result<Self, StarTrackerError> {
+        if !magnitude.is_finite() {
+            return Err(StarTrackerError::NonFiniteInput);
+        }
+        Ok(Self { id, dir_inertial: normalize_vec(dir_inertial)?, magnitude })
+    }
+
+    /// Creates a catalog star from right ascension and declination in radians.
+    pub fn from_ra_dec(id: u32, ra_rad: f64, dec_rad: f64, magnitude: f64) -> Result<Self, StarTrackerError> {
+        if !ra_rad.is_finite() || !dec_rad.is_finite() {
+            return Err(StarTrackerError::NonFiniteInput);
+        }
+        let (s_dec, c_dec) = dec_rad.sin_cos();
+        let (s_ra, c_ra) = ra_rad.sin_cos();
+        Self::new(id, Vec3::new(c_dec * c_ra, c_dec * s_ra, s_dec), magnitude)
+    }
+}
+
+impl StarObservation {
+    /// Creates a normalized body-frame star observation with positive weight.
+    pub fn new(dir_body: Vec3, weight: f64) -> Result<Self, StarTrackerError> {
+        if !weight.is_finite() {
+            return Err(StarTrackerError::NonFiniteInput);
+        }
+        if weight <= 0.0 {
+            return Err(StarTrackerError::InvalidConfig("observation weight must be positive"));
+        }
+        Ok(Self { dir_body: normalize_vec(dir_body)?, weight })
+    }
+}
