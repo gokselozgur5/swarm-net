@@ -264,3 +264,46 @@ fn remaining_wrench(
     }
     rem
 }
+
+fn solve_bounded_allocation(
+    config: &RotorConfig,
+    mixer: &[[f64; 6]; 4],
+    mask: RotorHealthMask,
+    target: [f64; 4],
+    dof: usize,
+) -> Option<[f64; 6]> {
+    let count = config.airframe.rotor_count();
+    let mut thrusts = [0.0; 6];
+    let mut free = [false; 6];
+    for i in 0..count {
+        free[i] = mask.is_healthy(i);
+    }
+    for iter in 0..count {
+        let rem = remaining_wrench(mixer, mask, &free, &thrusts, target, count, dof);
+        let lambda = match solve_linear_system(build_gram(mixer, &free, count, dof), rem, dof) {
+            Some(l) => l,
+            None if iter == 0 => return None,
+            None => return Some(thrusts),
+        };
+        let mut worst: Option<(usize, f64, f64)> = None;
+        for i in 0..count {
+            if !free[i] {
+                continue;
+            }
+            let u: f64 = (0..dof).map(|r| mixer[r][i] * lambda[r]).sum();
+            thrusts[i] = u.clamp(config.min_rotor_thrust_n, config.max_rotor_thrust_n);
+            let viol = (u - thrusts[i]).abs();
+            if viol > 1e-6 && worst.map_or(true, |w| viol > w.1) {
+                worst = Some((i, viol, thrusts[i]));
+            }
+        }
+        match worst {
+            Some((idx, _, clamped)) => {
+                thrusts[idx] = clamped;
+                free[idx] = false;
+            }
+            None => return Some(thrusts),
+        }
+    }
+    Some(thrusts)
+}
