@@ -95,3 +95,47 @@ pub fn point_to_segment_distance_3d(point: Vec3, start: Vec3, end: Vec3) -> f64 
     let t = (point.sub(start).dot(seg) / len_sq).clamp(0.0, 1.0);
     point.sub(start.add(seg.scale(t))).norm()
 }
+
+/// Computes the minimum Euclidean distance between two 3D segments `[a0, a1]` and `[b0, b1]`.
+pub fn segment_to_segment_distance_3d(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3) -> f64 {
+    let (d1, d2, r) = (a1.sub(a0), b1.sub(b0), a0.sub(b0));
+    let (a, e, f) = (d1.dot(d1), d2.dot(d2), d2.dot(r));
+    let (mut s, mut t) = (0.0, 0.0);
+    if a <= 1e-12 && e <= 1e-12 {
+        return r.norm();
+    } else if a <= 1e-12 {
+        t = (f / e).clamp(0.0, 1.0);
+    } else {
+        let c = d1.dot(r);
+        if e <= 1e-12 {
+            s = (-c / a).clamp(0.0, 1.0);
+        } else {
+            let (b, denom) = (d1.dot(d2), a * e - d1.dot(d2).powi(2));
+            s = if denom > 1e-12 { ((b * f - c * e) / denom).clamp(0.0, 1.0) } else { 0.0 };
+            t = (b * s + f) / e;
+            if t < 0.0 {
+                (t, s) = (0.0, (-c / a).clamp(0.0, 1.0));
+            } else if t > 1.0 {
+                (t, s) = (1.0, ((b - c) / a).clamp(0.0, 1.0));
+            }
+        }
+    }
+    a0.add(d1.scale(s)).sub(b0.add(d2.scale(t))).norm()
+}
+
+/// Active reservation pairing a 3D corridor with a time window.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorridorReservation {
+    pub id: String,
+    pub corridor: GeoCorridor,
+    pub slot: TimeSlot,
+}
+
+/// Detected spatial-temporal overlap against an existing corridor reservation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CorridorConflict {
+    pub existing_id: String,
+    pub overlap_start_s: f64,
+    pub overlap_end_s: f64,
+    pub clearance_gap_m: f64,
+}
