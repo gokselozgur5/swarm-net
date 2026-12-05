@@ -114,6 +114,11 @@ pub use deconflict_4d::{
 pub use dock::{DockError, DockSlot, DockState, DockStation};
 pub use dubins::{plan_dubins_path, DubinsError, DubinsPath, DubinsWord, Pose2D, SegmentType};
 pub use ekf::{Ekf6D, EkfConfig};
+pub use energy_router::{
+    estimate_leg_energy_wh, evaluate_agent_energy, remaining_wh_margin, requires_rth,
+    reroute_or_handoff, select_handoff_candidate, wind_adjusted_ground_speed, EnergyAgent,
+    EnergyDecision, EnergyRouterConfig, EnergyRouterError,
+};
 pub use failover::{
     FailoverConfig, FailoverPrediction, HealthSample, PredictiveFailover, RiskLevel,
 };
