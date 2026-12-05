@@ -50,6 +50,9 @@ def test_single_node_and_quorum_election_with_log_freshness() -> None:
 def test_split_brain_lease_guard_blocks_premature_votes() -> None:
     cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
     follower = SwarmConsensusRaft("n2", cfg)
+    follower.current_term = 2
+    follower.role = RaftRole.FOLLOWER
+    follower.leader_id = "n1"
     hb = HeartbeatRequest(term=2, leader_id="n1", commit_index=4, now_s=10.0)
     ack = follower.handle_heartbeat(hb)
     assert ack.accepted and follower.commit_index == 4

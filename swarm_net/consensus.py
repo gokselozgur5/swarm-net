@@ -78,8 +78,16 @@ class ConsensusNode:
         """Accept leader heartbeat if term is at least current."""
         if term < self.term:
             return False
-        if term > self.term or self.role != NodeRole.FOLLOWER:
+        if term > self.term:
             self._step_down(term)
+            return False
+        if self.role == NodeRole.LEADER:
+            return leader_id == self.node_id
+        if self.leader_id is not None and leader_id != self.leader_id:
+            return False
+        if self.role == NodeRole.CANDIDATE:
+            self.role = NodeRole.FOLLOWER
+            self.votes_received.clear()
         self.leader_id = leader_id
         return True
 
