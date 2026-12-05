@@ -243,4 +243,33 @@ impl MissionMerkleTree {
     pub fn root(&self) -> Digest256 {
         self.levels.last().expect("levels non-empty")[0]
     }
+
+    /// Returns the number of leaves in the mission plan.
+    pub fn leaf_count(&self) -> usize {
+        self.levels[0].len()
+    }
+
+    /// Returns all leaf digests in mission execution order.
+    pub fn leaves(&self) -> &[Digest256] {
+        &self.levels[0]
+    }
+
+    /// Generates a Merkle inclusion proof for the leaf at `leaf_index`.
+    pub fn generate_proof(&self, leaf_index: usize) -> Result<InclusionProof, MissionChecksumError> {
+        let len = self.leaf_count();
+        if leaf_index >= len {
+            return Err(MissionChecksumError::IndexOutOfBounds { index: leaf_index, len });
+        }
+        let mut idx = leaf_index;
+        let mut steps = Vec::with_capacity(self.levels.len().saturating_sub(1));
+        for level in &self.levels[..self.levels.len() - 1] {
+            let is_left = idx % 2 == 0;
+            let sibling_idx = if is_left { idx + 1 } else { idx - 1 };
+            let sibling = if sibling_idx < level.len() { level[sibling_idx] } else { level[idx] };
+            let side = if is_left { HashSide::Right } else { HashSide::Left };
+            steps.push(ProofStep { sibling, side });
+            idx /= 2;
+        }
+        Ok(InclusionProof { leaf_index, leaf_hash: self.levels[0][leaf_index], steps, root: self.root() })
+    }
 }
