@@ -361,4 +361,35 @@ mod tests {
         cfg.min_fresnel_ratio = 1.2;
         assert!(matches!(cfg.validate(), Err(LinkBudgetError::InvalidConfig(_))));
     }
+
+    #[test]
+    fn fresnel_radius_and_sixty_percent_clearance() {
+        let r1 = compute_fresnel_radius_m(1, 1_000.0, 1_000.0, 915e6).unwrap();
+        let r2 = compute_fresnel_radius_m(2, 1_000.0, 1_000.0, 915e6).unwrap();
+        assert!((r1 - 12.799).abs() < 0.05);
+        assert!((r2 / r1 - 2.0_f64.sqrt()).abs() < 1e-9);
+        let pass = evaluate_fresnel_clearance(1_000.0, 1_000.0, 915e6, r1 * 0.60, 0.60).unwrap();
+        let fail = evaluate_fresnel_clearance(1_000.0, 1_000.0, 915e6, r1 * 0.59, 0.60).unwrap();
+        assert!(pass.passes_60_percent);
+        assert!(!fail.passes_60_percent);
+        let clear = los_clearance_m(100.0, 140.0, 1_000.0, 1_000.0, 110.0).unwrap();
+        assert!((clear - 10.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn link_assessment_statuses_and_max_range_roundtrip() {
+        let cfg = LinkBudgetConfig::default();
+        let ok = assess_link_budget(2_000.0, &cfg, Some(ObstacleGeometry { d1_m: 1_000.0, clearance_m: 10.0 })).unwrap();
+        assert!(ok.viable);
+        assert_eq!(ok.status, LinkStatus::Nominal);
+        let obs = assess_link_budget(2_000.0, &cfg, Some(ObstacleGeometry { d1_m: 1_000.0, clearance_m: 5.0 })).unwrap();
+        assert!(!obs.viable);
+        assert_eq!(obs.status, LinkStatus::Obstructed);
+        let max_d = max_fspl_range_m(&cfg, 10.0).unwrap();
+        let at_max = assess_link_budget(max_d, &cfg, None).unwrap();
+        assert!((at_max.fade_margin_db - 10.0).abs() < 1e-6);
+        let too_far = assess_link_budget(max_d * 4.0, &cfg, None).unwrap();
+        assert_eq!(too_far.status, LinkStatus::Unviable);
+        assert!(!too_far.viable);
+    }
 }
