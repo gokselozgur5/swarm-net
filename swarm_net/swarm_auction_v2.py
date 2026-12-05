@@ -127,3 +127,37 @@ def order_bundle_tasks(start: Vec3, tasks: Sequence[AuctionTask]) -> tuple[Aucti
         remaining.remove(nxt)
         cursor = nxt.position
     return tuple(ordered)
+
+
+def evaluate_bundle(
+    agent: AuctionAgent,
+    tasks: Sequence[AuctionTask],
+    config: AuctionConfig | None = None,
+) -> BundleBid | None:
+    """Evaluate a feasible bundle bid with travel cost and low-battery penalty."""
+    cfg = config or AuctionConfig()
+    if not agent.alive or not tasks or len(tasks) > cfg.max_bundle_size:
+        return None
+    if len({t.task_id for t in tasks}) != len(tasks):
+        return None
+    if any(t.required_capability is not None and t.required_capability not in agent.capabilities for t in tasks):
+        return None
+    ordered = order_bundle_tasks(agent.position, tasks)
+    dist = route_distance(agent.position, ordered)
+    battery_used = dist * cfg.energy_per_meter + sum(t.energy_cost for t in ordered)
+    remaining = agent.battery - battery_used
+    if remaining < cfg.min_reserve_battery:
+        return None
+    depletion_ratio = battery_used / max(agent.battery, 1.0)
+    battery_penalty = cfg.battery_penalty_weight * depletion_ratio * (100.0 / max(remaining, 1.0))
+    total_cost = dist * cfg.travel_cost_weight + battery_penalty
+    total_reward = sum(t.reward for t in ordered)
+    return BundleBid(
+        agent_id=agent.agent_id,
+        task_ids=tuple(t.task_id for t in ordered),
+        travel_distance=dist,
+        battery_used=battery_used,
+        total_cost=total_cost,
+        total_reward=total_reward,
+        net_value=total_reward - total_cost,
+    )
