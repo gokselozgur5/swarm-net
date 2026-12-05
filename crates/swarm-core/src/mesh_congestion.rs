@@ -69,3 +69,43 @@ impl CongestionConfig {
         Ok(())
     }
 }
+
+/// Deterministic admission, dispatch, and drop counters for one traffic class.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClassStats {
+    pub admitted_packets: u64,
+    pub admitted_bytes: u64,
+    pub dispatched_packets: u64,
+    pub dispatched_bytes: u64,
+    pub dropped_packets: u64,
+    pub dropped_bytes: u64,
+    pub preempted_packets: u64,
+}
+
+/// Aggregate per-class congestion and QoS drop statistics.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DropStats {
+    pub per_class: [ClassStats; 4],
+}
+
+impl DropStats {
+    /// Returns immutable counters for the requested traffic class.
+    pub const fn for_class(&self, class: TrafficClass) -> &ClassStats {
+        &self.per_class[class.index()]
+    }
+
+    /// Returns total dropped packets across all traffic classes.
+    pub fn total_dropped_packets(&self) -> u64 {
+        self.per_class.iter().map(|s| s.dropped_packets).sum()
+    }
+
+    /// Returns total dropped bytes across all traffic classes.
+    pub fn total_dropped_bytes(&self) -> u64 {
+        self.per_class.iter().map(|s| s.dropped_bytes).sum()
+    }
+
+    /// Returns total dispatched bytes across all traffic classes.
+    pub fn total_dispatched_bytes(&self) -> u64 {
+        self.per_class.iter().map(|s| s.dispatched_bytes).sum()
+    }
+}
