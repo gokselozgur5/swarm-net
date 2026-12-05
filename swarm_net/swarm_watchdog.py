@@ -154,6 +154,7 @@ class _SubsystemRecord:
     recovery_count: int = 0
     clean_streak: int = 0
     deadman_tripped: bool = False
+    committed_s: float = 0.0
 
     def to_snapshot(self, node_id: str, now_s: float) -> SubsystemSnapshot:
         """Build an immutable snapshot at now_s."""
@@ -192,7 +193,7 @@ class SwarmWatchdog:
         ts = _require_ts(timestamp_s)
         subs = self._nodes.setdefault(node_id, {})
         for policy in self._default_policies if policies is None else policies:
-            subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts)
+            subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts, committed_s=ts)
 
     def register_subsystem(
         self,
@@ -204,7 +205,7 @@ class SwarmWatchdog:
         _require_id(node_id, "node_id")
         ts = _require_ts(timestamp_s)
         subs = self._nodes.setdefault(node_id, {})
-        subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts)
+        subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts, committed_s=ts)
 
     def unregister_node(self, node_id: str) -> bool:
         """Remove a node and all of its subsystem records."""
@@ -280,6 +281,7 @@ class SwarmWatchdog:
             raise ValueError("heartbeat timestamp must be monotonic")
         prev = rec.health
         rec.last_heartbeat_s = ts
+        rec.committed_s = ts
         if degraded:
             rec.clean_streak = 0
             rec.health = SubsystemHealth.DEGRADED
@@ -301,6 +303,7 @@ class SwarmWatchdog:
         rec.escalation_level = min(len(rec.policy.escalation_ladder), max(1, new_level))
         rec.current_action = self._ladder_action(rec.policy, rec.escalation_level)
         rec.last_escalation_s = now_s
+        rec.committed_s = now_s
         return self._emit_event(node_id, rec, now_s, prev, reason)
 
     def _derive_as_of_state(
@@ -340,6 +343,8 @@ class SwarmWatchdog:
         return health, esc, action, deadman
 
     def _as_of_snapshot(self, node_id: str, rec: _SubsystemRecord, now_s: float) -> SubsystemSnapshot:
+        if now_s < rec.committed_s:
+            raise ValueError("history unavailable")
         health, esc, action, deadman = self._derive_as_of_state(rec, now_s)
         snap = rec.to_snapshot(node_id, now_s)
         if (health, esc, action, deadman) == (snap.health, snap.escalation_level, snap.current_action, snap.deadman_tripped):
@@ -398,6 +403,7 @@ class SwarmWatchdog:
         rec.last_escalation_s = None
         rec.clean_streak = 0
         rec.deadman_tripped = False
+        rec.committed_s = ts
         self._emit_event(node_id, rec, ts, prev, "manual_reset")
         return rec.to_snapshot(node_id, ts)
 
