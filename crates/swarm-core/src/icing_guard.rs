@@ -170,3 +170,38 @@ pub fn compute_thrust_efficiency_drop(expected_thrust_n: f64, measured_thrust_n:
     }
     Ok((1.0 - (measured_thrust_n / expected_thrust_n)).clamp(0.0, 1.0))
 }
+
+/// Computes absolute residual (m/s) between pitot airspeed and wind-adjusted groundspeed.
+pub fn compute_pitot_residual_mps(
+    pitot_airspeed_mps: f64,
+    groundspeed_mps: f64,
+    headwind_mps: f64,
+) -> Result<f64, IcingGuardError> {
+    if !pitot_airspeed_mps.is_finite() || !groundspeed_mps.is_finite() || !headwind_mps.is_finite() {
+        return Err(IcingGuardError::NonFiniteInput);
+    }
+    if pitot_airspeed_mps < 0.0 || groundspeed_mps < 0.0 {
+        return Err(IcingGuardError::InvalidAirspeedInput);
+    }
+    Ok((pitot_airspeed_mps - (groundspeed_mps + headwind_mps).max(0.0)).abs())
+}
+
+/// Classifies pitot tube health from residual and stuck-zero blockage checks.
+pub fn classify_pitot_status(
+    pitot_airspeed_mps: f64,
+    groundspeed_mps: f64,
+    headwind_mps: f64,
+    cfg: &IcingGuardConfig,
+) -> Result<PitotStatus, IcingGuardError> {
+    let residual = compute_pitot_residual_mps(pitot_airspeed_mps, groundspeed_mps, headwind_mps)?;
+    let expected = (groundspeed_mps + headwind_mps).max(0.0);
+    if (expected >= cfg.min_flight_speed_mps && pitot_airspeed_mps <= cfg.pitot_stuck_zero_mps)
+        || residual >= cfg.pitot_blocked_residual_mps
+    {
+        return Ok(PitotStatus::Blocked);
+    }
+    if residual >= cfg.pitot_degraded_residual_mps {
+        return Ok(PitotStatus::Degraded);
+    }
+    Ok(PitotStatus::Nominal)
+}
