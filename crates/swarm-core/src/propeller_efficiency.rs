@@ -86,3 +86,50 @@ pub fn max_available_thrust_n(config: &PropellerConfig, sigma: f64) -> Result<f6
     }
     Ok(config.sea_level_max_thrust_n * sigma)
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlightPerformanceEstimate {
+    pub air_density_kg_m3: f64,
+    pub density_ratio: f64,
+    pub available_thrust_n: f64,
+    pub thrust_to_weight: f64,
+    pub required_shaft_power_w: f64,
+    pub total_power_w: f64,
+    pub endurance_min: f64,
+    pub range_km: f64,
+}
+
+pub fn hover_shaft_power_w(config: &PropellerConfig, rho: f64) -> Result<f64, PropellerError> {
+    cruise_shaft_power_w(config, rho, 0.0)
+}
+
+pub fn cruise_shaft_power_w(config: &PropellerConfig, rho: f64, airspeed_mps: f64) -> Result<f64, PropellerError> {
+    config.validate()?;
+    if !rho.is_finite() || rho <= 0.0 { return Err(PropellerError::InvalidAltitude); }
+    if !airspeed_mps.is_finite() || airspeed_mps < 0.0 { return Err(PropellerError::InvalidSpeed); }
+    let weight_n = config.mass_kg * GRAVITY_MPS2;
+    let total_disk_area = config.rotor_count as f64 * config.disk_area_per_rotor_m2;
+    let vi_hover = (weight_n / (2.0 * rho * total_disk_area)).sqrt();
+    let induced_w = (weight_n * weight_n) / (2.0 * rho * total_disk_area * airspeed_mps.hypot(vi_hover));
+    let parasitic_w = 0.5 * rho * config.equivalent_flat_plate_area_m2 * airspeed_mps.powi(3);
+    Ok((induced_w / config.figure_of_merit) + (parasitic_w / config.propulsive_efficiency))
+}
+
+pub fn estimate_performance(config: &PropellerConfig, altitude_m: f64, isa_temp_offset_c: f64, airspeed_mps: f64) -> Result<FlightPerformanceEstimate, PropellerError> {
+    let rho = isa_air_density_kg_m3(altitude_m, isa_temp_offset_c)?;
+    let sigma = rho / SEA_LEVEL_DENSITY_KG_M3;
+    let available_thrust_n = max_available_thrust_n(config, sigma)?;
+    let required_shaft_power_w = cruise_shaft_power_w(config, rho, airspeed_mps)?;
+    let total_power_w = required_shaft_power_w + config.avionics_power_w;
+    let endurance_min = (config.usable_battery_wh / total_power_w) * 60.0;
+    Ok(FlightPerformanceEstimate {
+        air_density_kg_m3: rho,
+        density_ratio: sigma,
+        available_thrust_n,
+        thrust_to_weight: available_thrust_n / (config.mass_kg * GRAVITY_MPS2),
+        required_shaft_power_w,
+        total_power_w,
+        endurance_min,
+        range_km: (airspeed_mps * endurance_min * 60.0) / 1000.0,
+    })
+}
