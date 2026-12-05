@@ -74,6 +74,7 @@ def test_per_subsystem_timeout_and_escalation_ladder() -> None:
     assert esc_events[0].escalation_level == 2
     assert esc_events[0].action == RecoveryAction.RESTART_SUBSYSTEM
 
+    wd.heartbeat("uav-1", "radio", timestamp_s=3.3)
     max_events = wd.evaluate(4.4)
     assert len(max_events) == 1
     assert max_events[0].escalation_level == 3
