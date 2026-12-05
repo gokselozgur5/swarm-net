@@ -165,3 +165,50 @@ pub struct RaftNode {
     votes_granted: BTreeSet<u32>,
     lease_acks: BTreeMap<u32, f64>,
 }
+
+impl RaftNode {
+    /// Initializes a node as a Follower with validated timing configuration.
+    pub fn new(node_id: u32, config: RaftConfig, now_s: f64) -> Result<Self, RaftError> {
+        config.validate()?;
+        validate_time(now_s)?;
+        Ok(Self {
+            node_id,
+            config,
+            role: RaftRole::Follower,
+            current_term: 0,
+            voted_for: None,
+            leader_id: None,
+            last_log_term: 0,
+            last_log_index: 0,
+            election_deadline_s: now_s + config.election_timeout_s,
+            lease_deadline_s: None,
+            votes_granted: BTreeSet::new(),
+            lease_acks: BTreeMap::new(),
+        })
+    }
+
+    /// Updates the local log head metadata used during vote freshness checks.
+    pub fn set_log_head(&mut self, log_term: u64, log_index: u64) {
+        self.last_log_term = log_term;
+        self.last_log_index = log_index;
+    }
+
+    /// Evaluates the current leader lease status at `now_s`.
+    pub fn lease_status(&self, now_s: f64) -> Result<LeaseStatus, RaftError> {
+        evaluate_lease_guard(self.lease_deadline_s, now_s, self.current_term, self.leader_id)
+    }
+
+    /// Returns a point-in-time snapshot of node consensus state at `now_s`.
+    pub fn snapshot(&self, now_s: f64) -> Result<NodeSnapshot, RaftError> {
+        let lease = self.lease_status(now_s)?;
+        Ok(NodeSnapshot {
+            node_id: self.node_id,
+            role: self.role,
+            current_term: self.current_term,
+            voted_for: self.voted_for,
+            leader_id: self.leader_id,
+            lease_valid: lease.is_valid,
+            votes_received: self.votes_granted.len(),
+        })
+    }
+}
