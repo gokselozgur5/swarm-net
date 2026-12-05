@@ -393,7 +393,8 @@ pub use swarm_consensus_raft::{
 pub use swarm_kpi::{
     classify_sla_tier, compute_sla_score, detect_sla_breaches, evaluate_kpi_sample,
     score_completion_rate, score_energy_efficiency, score_formation_error, score_packet_loss,
-    KpiConfig, KpiError, KpiReport, KpiSample, KpiWeights, SlaMetric, SlaTier, SwarmKpiAggregator,
+    summarize_kpi_archive, KpiConfig, KpiError, KpiReport, KpiSample, KpiWeights, SlaMetric,
+    SlaTier, SwarmKpiAggregator,
 };
 pub use swarm_quarantine::{
     apply_idle_trust_decay, evaluate_quarantine_transition, score_observation_anomaly,
