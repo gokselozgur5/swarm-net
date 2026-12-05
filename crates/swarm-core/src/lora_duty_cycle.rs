@@ -278,4 +278,37 @@ impl DutyCycleRegulator {
         });
         Ok(used)
     }
+
+    /// Returns remaining airtime budget in microseconds at `now_ms`.
+    pub fn remaining_budget_us(&self, now_ms: u64) -> Result<u64, DutyCycleError> {
+        let used = self.used_airtime_us(now_ms)?;
+        Ok(self.config.budget_us().saturating_sub(used))
+    }
+
+    /// Returns fraction of the duty-cycle budget currently consumed (`0.0..=1.0+`).
+    pub fn utilization_ratio(&self, now_ms: u64) -> Result<f64, DutyCycleError> {
+        let used = self.used_airtime_us(now_ms)?;
+        Ok(used as f64 / self.config.budget_us() as f64)
+    }
+
+    /// Drops transmission records that have completely exited the sliding window.
+    pub fn prune_expired(&mut self, now_ms: u64) -> Result<usize, DutyCycleError> {
+        if now_ms < self.last_now_ms {
+            return Err(DutyCycleError::ClockRegression);
+        }
+        self.last_now_ms = now_ms;
+        let (win_start, _) = self.window_bounds_us(now_ms);
+        let before = self.history.len();
+        self.history.retain(|rec| rec.end_us() > win_start);
+        Ok(before - self.history.len())
+    }
+
+    /// Records a completed or started transmission without checking budget limits.
+    pub fn record_airtime(&mut self, now_ms: u64, airtime_us: u64) -> Result<(), DutyCycleError> {
+        self.prune_expired(now_ms)?;
+        if airtime_us > 0 {
+            self.history.push_back(TxRecord { start_us: now_ms.saturating_mul(1_000), airtime_us });
+        }
+        Ok(())
+    }
 }
