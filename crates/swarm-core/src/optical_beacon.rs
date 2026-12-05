@@ -98,3 +98,36 @@ pub fn encode_strobe_pulses(
     }
     Ok(pulses)
 }
+
+/// Decodes an RLE sequence of optical strobe pulses into a validated beacon payload.
+pub fn decode_strobe_pulses(
+    pulses: &[StrobePulse],
+    band: OpticalBand,
+    cfg: &StrobeConfig,
+) -> Result<BeaconPayload, OpticalBeaconError> {
+    cfg.validate()?;
+    if pulses.is_empty() { return Err(OpticalBeaconError::InvalidStrobeSequence); }
+    let (mut bits, mut lit_sum, mut lit_count) = (Vec::with_capacity(28), 0.0, 0_usize);
+    for p in pulses {
+        if !p.duration_ms.is_finite() || p.duration_ms <= 0.0 || !p.intensity.is_finite() {
+            return Err(OpticalBeaconError::InvalidStrobeSequence);
+        }
+        if p.is_lit {
+            if p.intensity < cfg.min_contrast { return Err(OpticalBeaconError::InvalidStrobeSequence); }
+            lit_sum += p.intensity;
+            lit_count += 1;
+        }
+        let ratio = p.duration_ms / cfg.slot_duration_ms;
+        let slots = ratio.round();
+        if slots < 1.0 || (ratio - slots).abs() > cfg.tolerance_ratio || bits.len() + (slots as usize) > 28 {
+            return Err(OpticalBeaconError::InvalidStrobeSequence);
+        }
+        bits.extend(std::iter::repeat(p.is_lit).take(slots as usize));
+    }
+    if bits.len() != 28 || lit_count == 0 { return Err(OpticalBeaconError::InvalidStrobeSequence); }
+    let frame = bits.iter().fold(0_u32, |acc, &b| (acc << 1) | u32::from(b));
+    if ((frame >> 24) & 0x0F) as u8 != cfg.preamble { return Err(OpticalBeaconError::PreambleMismatch); }
+    let (beacon_id, flags, rx_crc) = (((frame >> 8) & 0xFFFF) as u16, ((frame >> 4) & 0x0F) as u8, (frame & 0x0F) as u8);
+    if compute_strobe_crc4(beacon_id, flags) != rx_crc { return Err(OpticalBeaconError::ChecksumMismatch); }
+    Ok(BeaconPayload { beacon_id, flags, band, signal_strength: (lit_sum / lit_count as f64).clamp(0.0, 1.0) })
+}
