@@ -87,3 +87,33 @@ def segment_to_segment_distance(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3) -> float
         t, s = 1.0, max(0.0, min(1.0, (b - d) / a))
     diff = Vec3(w.x + s * u.x - t * v.x, w.y + s * u.y - t * v.y, w.z + s * u.z - t * v.z)
     return _dot(diff, diff) ** 0.5
+
+
+def corridor_contains_point(
+    corridor: CorridorSpec, point: Vec3, t: float | None = None
+) -> bool:
+    """Return True if point lies inside the 3D corridor and optional time slot."""
+    if t is not None and not (corridor.t_start <= t < corridor.t_end):
+        return False
+    if corridor.min_alt_m is not None and point.z < corridor.min_alt_m:
+        return False
+    if corridor.max_alt_m is not None and point.z > corridor.max_alt_m:
+        return False
+    return point_to_segment_distance(point, corridor.start, corridor.end) <= corridor.radius_m
+
+
+def time_overlap_seconds(a: CorridorSpec, b: CorridorSpec) -> float:
+    """Return overlapping duration in seconds between two corridor time slots."""
+    return max(0.0, min(a.t_end, b.t_end) - max(a.t_start, b.t_start))
+
+
+def corridors_conflict(
+    a: CorridorSpec, b: CorridorSpec, clearance_m: float = 0.0
+) -> bool:
+    """Return True if two corridors overlap in time and violate 3D clearance."""
+    if clearance_m < 0.0:
+        raise ValueError("clearance_m cannot be negative")
+    if time_overlap_seconds(a, b) <= 0.0:
+        return False
+    dist = segment_to_segment_distance(a.start, a.end, b.start, b.end)
+    return dist <= (a.radius_m + b.radius_m + clearance_m)
