@@ -48,3 +48,37 @@ class TurnaroundRequest:
     def battery_margin_pct(self) -> float:
         """Return usable battery percentage above the reserve safety floor."""
         return self.battery_pct - self.reserve_margin_pct
+
+
+@dataclass(frozen=True)
+class TurnaroundEstimate:
+    """Estimated charging and total turnaround durations for a UAV."""
+
+    uav_id: str
+    charge_time_s: float
+    total_turnaround_s: float
+    target_soc_pct: float
+
+
+@dataclass
+class PadSlot:
+    """Mutable pad reservation slot tracking availability and health."""
+
+    pad_id: str
+    available_at_s: float = 0.0
+    reserved_uav_id: str | None = None
+    healthy: bool = True
+
+
+@dataclass(frozen=True)
+class PadReservation:
+    """Confirmed pad slot reservation with start and ready timestamps."""
+
+    pad_id: str
+    uav_id: str
+    start_s: float
+    ready_at_s: float
+    charge_time_s: float
+    priority: int
+    battery_margin_pct: float
+
