@@ -114,3 +114,35 @@ impl ClockSyncConfig {
         Ok(())
     }
 }
+
+fn median_of(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let mid = sorted.len() / 2;
+    if sorted.len() % 2 == 0 {
+        0.5 * (sorted[mid - 1] + sorted[mid])
+    } else {
+        sorted[mid]
+    }
+}
+
+/// Filters out samples exceeding `max_rtt_s` or deviating beyond `mad_sigma` scaled MAD.
+pub fn reject_outliers(samples: &[ClockSample], config: ClockSyncConfig) -> Result<Vec<ClockSample>, ClockSyncError> {
+    config.validate()?;
+    let mut valid_rtt = Vec::new();
+    for s in samples {
+        ensure_finite(&[s.local_midpoint_s, s.remote_midpoint_s, s.rtt_s, s.one_way_delay_s, s.offset_s])?;
+        if s.rtt_s >= 0.0 && s.rtt_s <= config.max_rtt_s {
+            valid_rtt.push(*s);
+        }
+    }
+    if valid_rtt.len() <= 2 {
+        return Ok(valid_rtt);
+    }
+    let offsets: Vec<f64> = valid_rtt.iter().map(|s| s.offset_s).collect();
+    let med = median_of(&offsets);
+    let deviations: Vec<f64> = offsets.iter().map(|o| (o - med).abs()).collect();
+    let scale = (1.4826 * median_of(&deviations)).max(config.min_mad_floor_s);
+    let limit = config.mad_sigma * scale;
+    Ok(valid_rtt.into_iter().filter(|s| (s.offset_s - med).abs() <= limit).collect())
+}
