@@ -34,3 +34,33 @@ def test_remaining_wh_margin_and_rth_threshold() -> None:
     low = EnergyNode("uav-1", Vec3(1200.0, 0.0, 50.0), remaining_wh=18.0)
     assert should_trigger_rth(low, Vec3(0.0, 0.0, 0.0), cfg) is True
     assert remaining_wh_margin(low, Vec3(3600.0, 0.0, 50.0), cfg=cfg) < 0.0
+
+
+def test_select_handoff_candidate_and_rth_decision() -> None:
+    cfg = EnergyRouterConfig(rth_reserve_wh=15.0, min_handoff_margin_wh=10.0)
+    target = Vec3(2400.0, 0.0, 50.0)
+    cur = EnergyNode("uav-1", Vec3(1200.0, 0.0, 50.0), remaining_wh=20.0)
+    cands = [
+        EnergyNode("uav-dead", Vec3(1500.0, 0.0, 50.0), remaining_wh=90.0, alive=False),
+        EnergyNode("uav-low", Vec3(1500.0, 0.0, 50.0), remaining_wh=25.0),
+        EnergyNode("uav-best", Vec3(1800.0, 0.0, 50.0), remaining_wh=85.0),
+    ]
+    assert select_handoff_candidate(cur, target, cands, cfg=cfg) == "uav-best"
+    decision = evaluate_energy_route(cur, target, cands, cfg=cfg)
+    assert decision.needs_rth is True
+    assert decision.handoff_node_id == "uav-best"
+    assert decision.reason == "rth_threshold_reached"
+
+
+def test_insufficient_margin_triggers_handoff_and_nominal() -> None:
+    cfg = EnergyRouterConfig(rth_reserve_wh=15.0, min_handoff_margin_wh=10.0)
+    target = Vec3(4800.0, 0.0, 50.0)
+    cur = EnergyNode("uav-1", Vec3(1200.0, 0.0, 50.0), remaining_wh=30.0)
+    relay = EnergyNode("uav-2", Vec3(4200.0, 0.0, 50.0), remaining_wh=80.0)
+    short = evaluate_energy_route(cur, target, [relay], cfg=cfg)
+    assert short.needs_rth is True
+    assert short.handoff_node_id == "uav-2"
+    assert short.reason == "insufficient_mission_margin"
+    nominal = evaluate_energy_route(relay, target, [cur], cfg=cfg)
+    assert nominal.needs_rth is False
+    assert nominal.reason == "nominal"
