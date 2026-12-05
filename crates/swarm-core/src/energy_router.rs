@@ -139,3 +139,47 @@ pub fn reroute_or_handoff(incumbent: &EnergyAgent, target: Vec3, wind: Vec3, can
     }
     select_handoff_candidate(target, wind, candidates, cfg)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_cfg() -> EnergyRouterConfig {
+        EnergyRouterConfig { cruise_airspeed_mps: 15.0, cruise_power_w: 360.0, reserve_wh: 10.0, min_ground_speed_mps: 2.0 }
+    }
+
+    #[test]
+    fn wind_adjusts_energy_cost() {
+        let cfg = test_cfg();
+        let (a, b) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(3000.0, 0.0, 0.0));
+        let calm = estimate_leg_energy_wh(a, b, Vec3::default(), &cfg).unwrap();
+        let tail = estimate_leg_energy_wh(a, b, Vec3::new(5.0, 0.0, 0.0), &cfg).unwrap();
+        let head = estimate_leg_energy_wh(a, b, Vec3::new(-5.0, 0.0, 0.0), &cfg).unwrap();
+        assert!((calm - 20.0).abs() < 1e-6 && (tail - 15.0).abs() < 1e-6 && (head - 30.0).abs() < 1e-6);
+        assert_eq!(estimate_leg_energy_wh(a, b, Vec3::new(-14.0, 0.0, 0.0), &cfg), Err(EnergyRouterError::HeadwindExceedsAirspeed));
+    }
+
+    #[test]
+    fn rth_threshold_checks_margin() {
+        let cfg = test_cfg();
+        let target = Vec3::new(3000.0, 0.0, 0.0);
+        let healthy = EnergyAgent { id: 1, position: Vec3::default(), home: Vec3::default(), remaining_wh: 55.0 };
+        let low = EnergyAgent { remaining_wh: 45.0, ..healthy };
+        assert!((remaining_wh_margin(&healthy, target, Vec3::default(), &cfg).unwrap() - 5.0).abs() < 1e-6);
+        assert!(!requires_rth(&healthy, target, Vec3::default(), &cfg).unwrap());
+        assert!(requires_rth(&low, target, Vec3::default(), &cfg).unwrap());
+    }
+
+    #[test]
+    fn handoff_selects_highest_margin_and_reroutes() {
+        let cfg = test_cfg();
+        let target = Vec3::new(3000.0, 0.0, 0.0);
+        let incumbent = EnergyAgent { id: 1, position: Vec3::default(), home: Vec3::default(), remaining_wh: 45.0 };
+        let c1 = EnergyAgent { id: 2, remaining_wh: 65.0, ..incumbent };
+        let c2 = EnergyAgent { id: 3, remaining_wh: 90.0, ..incumbent };
+        let picked = reroute_or_handoff(&incumbent, target, Vec3::default(), &[c1, c2], &cfg).unwrap();
+        assert_eq!(picked.selected_id, 3);
+        assert!((picked.post_margin_wh - 40.0).abs() < 1e-6);
+        assert_eq!(select_handoff_candidate(target, Vec3::default(), &[incumbent], &cfg), Err(EnergyRouterError::NoViableCandidate));
+    }
+}
