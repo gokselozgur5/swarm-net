@@ -62,3 +62,30 @@ def test_frame_build_parse_and_error_paths() -> None:
         parse_frame(frame.wire_bytes[:-3])
     with pytest.raises(AcousticModemError):
         build_frame(b"x" * 256, seq=1)
+
+
+def test_doppler_and_symbol_duration_guards() -> None:
+    cfg = ModemConfig()
+    shift_m, shift_s = guard_doppler_and_symbol_duration(cfg, relative_speed_mps=5.0, delay_spread_s=0.005)
+    assert math.isclose(shift_m, compute_doppler_shift_hz(cfg.mark_freq_hz, 5.0), rel_tol=1e-9)
+    assert shift_m > shift_s > 0.0
+    with pytest.raises(DopplerGuardError):
+        guard_doppler_and_symbol_duration(cfg, relative_speed_mps=20.0)
+    with pytest.raises(DopplerGuardError):
+        guard_doppler_and_symbol_duration(ModemConfig(max_doppler_hz=15.0), relative_speed_mps=5.0)
+    with pytest.raises(SymbolDurationGuardError):
+        guard_doppler_and_symbol_duration(cfg, delay_spread_s=0.015)
+
+
+def test_fsk_encode_decode_round_trip_with_doppler_and_bit_offset() -> None:
+    cfg = ModemConfig()
+    pkt = encode_packet(b"beacon-telemetry-ok", seq=99, cfg=cfg, relative_speed_mps=-4.0, delay_spread_s=0.004)
+    assert len(pkt.frequencies_hz) == len(pkt.bits) == len(pkt.frame.wire_bytes) * 8
+    assert math.isclose(pkt.duration_s, len(pkt.bits) * cfg.symbol_duration_s, rel_tol=1e-9)
+
+    rx_tones = (1210.0, 1790.0, 1205.0) + apply_doppler_to_tones(pkt.frequencies_hz, -4.0, cfg.speed_of_sound_mps)
+    decoded = decode_packet(rx_tones, cfg=cfg, relative_speed_mps=-4.0, delay_spread_s=0.004)
+    assert decoded == pkt.frame
+
+    with pytest.raises(SyncWordNotFoundError):
+        decode_packet([1200.0] * 40, cfg=cfg)
