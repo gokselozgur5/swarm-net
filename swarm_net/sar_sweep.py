@@ -236,3 +236,52 @@ def solve_wind_triangle(
     diff = heading_rad - track_heading_rad
     crab_rad = math.atan2(math.sin(diff), math.cos(diff))
     return ground_speed, heading_rad, crab_rad
+
+
+def _rotate_local(x: float, y: float, heading_rad: float) -> tuple[float, float]:
+    c, s = math.cos(heading_rad), math.sin(heading_rad)
+    return c * x - s * y, s * x + c * y
+
+
+def _compile_sweep_plan(
+    mode: SweepMode,
+    spec: SweepSpec,
+    drift: WindDrift,
+    points: list[Vec3],
+    spacing: float,
+    prior_pod: float = 0.0,
+    compensate_live_drift: bool = False,
+) -> SweepPlan:
+    shifted_datum = advance_datum(Vec3(spec.datum.x, spec.datum.y, spec.altitude_m), drift)
+    legs: list[SweepLeg] = []
+    waypoints: list[SweepWaypoint] = []
+    t_now = 0.0
+    total_dist = 0.0
+    cur = points[0]
+    for nxt in points[1:]:
+        dx, dy = nxt.x - cur.x, nxt.y - cur.y
+        base_len = math.hypot(dx, dy)
+        if base_len <= 1e-9:
+            continue
+        trk = math.atan2(dy, dx)
+        gs, hdg, crab = solve_wind_triangle(trk, spec.airspeed_mps, drift.wind_x_mps, drift.wind_y_mps)
+        end_pt = advance_datum(nxt, drift, t_now + base_len / gs) if compensate_live_drift else nxt
+        seg_dx, seg_dy = end_pt.x - cur.x, end_pt.y - cur.y
+        seg_len = math.hypot(seg_dx, seg_dy)
+        trk = math.atan2(seg_dy, seg_dx)
+        gs, hdg, crab = solve_wind_triangle(trk, spec.airspeed_mps, drift.wind_x_mps, drift.wind_y_mps)
+        dur = seg_len / gs
+        if not waypoints:
+            waypoints.append(SweepWaypoint(cur, 0.0, gs, hdg, crab))
+        t_now += dur
+        total_dist += seg_len
+        legs.append(SweepLeg(len(legs), cur, end_pt, seg_len, dur, hdg, crab, gs))
+        waypoints.append(SweepWaypoint(end_pt, t_now, gs, hdg, crab))
+        cur = end_pt
+    cov = spec.sweep_width_m / spacing
+    pod = compute_pod(cov, spec.detection_model)
+    metrics = CoverageMetrics(
+        spacing, cov, pod, cumulative_pod((prior_pod, pod)),
+        total_dist * spec.sweep_width_m, spec.area_width_m * spec.area_height_m, total_dist, t_now,
+    )
+    return SweepPlan(mode, shifted_datum, tuple(waypoints), tuple(legs), metrics)
