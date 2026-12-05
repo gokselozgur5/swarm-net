@@ -48,3 +48,45 @@ def test_thermal_slope_and_eta_estimation() -> None:
     assert s2.ema_slope_c_per_s == pytest.approx(0.6)
     assert estimate_time_to_runaway_s(65.0, 0.5, 85.0) == pytest.approx(40.0)
     assert estimate_time_to_runaway_s(65.0, -0.1, 85.0) is None
+
+
+def test_guard_composite_early_warning_and_nominal() -> None:
+    cfg = ThermalRunawayConfig(ema_alpha=1.0, warn_slope_c_per_s=0.3, imbalance_warn_v=0.12)
+    guard = ThermalRunawayGuard(cfg)
+    nom = guard.evaluate(ThermalSample(0.0, 32.0, (3.90, 3.91, 3.90, 3.89)))
+    assert nom.severity == RunawaySeverity.NOMINAL
+    assert nom.action == LandGuardAction.CONTINUE
+    adv = guard.evaluate(ThermalSample(1.0, 32.4, (3.90, 3.91, 3.90, 3.89)))
+    assert adv.severity == RunawaySeverity.ADVISORY
+    assert adv.action == LandGuardAction.REDUCE_LOAD
+    warn = guard.evaluate(ThermalSample(2.0, 32.8, (3.90, 3.74, 3.89, 3.88)))
+    assert warn.severity == RunawaySeverity.WARNING
+    assert warn.action == LandGuardAction.RETURN_TO_HOME
+    assert "warn_slope" in warn.reasons and "cell_imbalance_warn" in warn.reasons
+
+
+def test_guard_latches_emergency_land_and_resets() -> None:
+    cfg = ThermalRunawayConfig(ema_alpha=1.0, critical_temp_c=70.0, runaway_temp_c=85.0, critical_slope_c_per_s=0.6, latch_confirm_steps=2)
+    guard = ThermalRunawayGuard(cfg)
+    guard.evaluate(ThermalSample(0.0, 70.0, (3.70, 3.68, 3.71, 3.69)))
+    first = guard.evaluate(ThermalSample(1.0, 71.0, (3.70, 3.68, 3.71, 3.69)))
+    assert first.severity == RunawaySeverity.WARNING
+    assert first.emergency_land_latched is False
+    second = guard.evaluate(ThermalSample(2.0, 72.0, (3.70, 3.68, 3.71, 3.69)))
+    assert second.severity == RunawaySeverity.EMERGENCY_LAND
+    assert second.action == LandGuardAction.EMERGENCY_LAND
+    assert second.emergency_land_latched is True
+    cooled = guard.evaluate(ThermalSample(10.0, 35.0, (3.95, 3.95, 3.95, 3.95)))
+    assert cooled.severity == RunawaySeverity.EMERGENCY_LAND
+    guard.reset()
+    recovered = guard.evaluate(ThermalSample(11.0, 35.0, (3.95, 3.95, 3.95, 3.95)))
+    assert recovered.severity == RunawaySeverity.NOMINAL
+
+
+def test_guard_immediate_runaway_and_non_monotonic_time() -> None:
+    guard = ThermalRunawayGuard(ThermalRunawayConfig(runaway_temp_c=85.0, latch_confirm_steps=3))
+    out = guard.evaluate(ThermalSample(5.0, 86.0, (3.60, 3.61, 3.59, 3.60)))
+    assert out.severity == RunawaySeverity.EMERGENCY_LAND
+    assert out.time_to_runaway_s == 0.0
+    with pytest.raises(ValueError):
+        guard.evaluate(ThermalSample(5.0, 80.0, (3.60, 3.61, 3.59, 3.60)))
