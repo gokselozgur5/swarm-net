@@ -599,4 +599,24 @@ mod tests {
         let ids: Vec<u32> = est.matches.iter().map(|m| m.catalog_id).collect();
         assert_eq!(ids, vec![105, 102, 101, 104]);
     }
+
+    #[test]
+    fn rejects_invalid_inputs_and_unmatched_constellations() {
+        assert_eq!(StarCatalog::from_stars(&[]), Err(StarTrackerError::EmptyCatalog));
+        let stars = test_stars();
+        assert_eq!(StarCatalog::from_stars(&stars[..2]), Err(StarTrackerError::InsufficientStars));
+        let dup = vec![stars[0], stars[0], stars[1]];
+        assert_eq!(StarCatalog::from_stars(&dup), Err(StarTrackerError::DuplicateCatalogId));
+        assert_eq!(normalize_vec(Vec3::new(0.0, 0.0, 0.0)), Err(StarTrackerError::DegenerateVector));
+        assert_eq!(normalize_vec(Vec3::new(f64::NAN, 1.0, 0.0)), Err(StarTrackerError::NonFiniteInput));
+        let bad_cfg = StarTrackerConfig { min_matched_stars: 2, ..StarTrackerConfig::default() };
+        assert!(matches!(bad_cfg.validate(), Err(StarTrackerError::InvalidConfig(_))));
+        let cat = StarCatalog::from_stars(&stars).unwrap();
+        let unmatched = vec![
+            StarObservation::new(Vec3::new(1.0, 0.0, 0.0), 1.0).unwrap(),
+            StarObservation::new(Vec3::new(0.0, 1.0, 0.0), 1.0).unwrap(),
+            StarObservation::new(Vec3::new(0.0, 0.0, 1.0), 1.0).unwrap(),
+        ];
+        assert_eq!(solve_lost_in_space(&cat, &unmatched, &StarTrackerConfig::default()), Err(StarTrackerError::NoMatchFound));
+    }
 }
