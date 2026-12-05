@@ -256,3 +256,37 @@ impl Default for SwarmQuarantineRegistry {
         Self::new()
     }
 }
+
+impl SwarmQuarantineRegistry {
+    /// Returns the trust snapshot for `node_id` if registered.
+    pub fn snapshot(&self, node_id: u32) -> Option<NodeTrustSnapshot> {
+        self.nodes.get(&node_id).map(|rec| rec.to_snapshot(node_id))
+    }
+
+    /// Returns true if `node_id` is currently latched in quarantine.
+    pub fn is_quarantined(&self, node_id: u32) -> bool {
+        matches!(self.nodes.get(&node_id), Some(r) if r.state == NodeTrustState::Quarantined)
+    }
+
+    /// Lists node IDs that are currently trusted or suspect.
+    pub fn active_nodes(&self) -> Vec<u32> {
+        self.nodes.iter().filter(|(_, r)| r.state != NodeTrustState::Quarantined).map(|(id, _)| *id).collect()
+    }
+
+    /// Lists node IDs that are currently quarantined.
+    pub fn quarantined_nodes(&self) -> Vec<u32> {
+        self.nodes.iter().filter(|(_, r)| r.state == NodeTrustState::Quarantined).map(|(id, _)| *id).collect()
+    }
+
+    /// Manually latches a known node into quarantine and clears its clean streak.
+    pub fn force_quarantine(&mut self, node_id: u32) -> Result<NodeTrustSnapshot, QuarantineError> {
+        let rec = self.nodes.get_mut(&node_id).ok_or(QuarantineError::UnknownNode)?;
+        if rec.state != NodeTrustState::Quarantined {
+            rec.quarantine_count += 1;
+        }
+        rec.state = NodeTrustState::Quarantined;
+        rec.trust = rec.trust.min(self.config.quarantine_threshold);
+        rec.clean_streak = 0;
+        Ok(rec.to_snapshot(node_id))
+    }
+}
