@@ -129,3 +129,48 @@ pub fn estimate_wing_solar_power(panel: &SolarPanelConfig, sample: &IrradianceSa
     let inc = compute_incidence_cos(sample.sun_azimuth_rad, sample.sun_elevation_rad, att)?;
     estimate_solar_power_w(panel, sample.irradiance_w_m2, inc, sample.cell_temp_c)
 }
+
+/// Configuration for adaptive Perturb-and-Observe (P&O) MPPT voltage tracking.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MpptConfig {
+    pub v_min_v: f64,
+    pub v_max_v: f64,
+    pub step_v: f64,
+    pub min_step_v: f64,
+    pub max_step_v: f64,
+    pub power_deadband_w: f64,
+    pub adaptive_gain: f64,
+}
+
+impl Default for MpptConfig {
+    fn default() -> Self {
+        Self { v_min_v: 10.0, v_max_v: 36.0, step_v: 0.25, min_step_v: 0.05, max_step_v: 1.0, power_deadband_w: 0.15, adaptive_gain: 0.02 }
+    }
+}
+
+impl MpptConfig {
+    /// Validates voltage limits, perturbation step bounds, and deadband parameters.
+    pub fn validate(&self) -> Result<(), SolarMpptError> {
+        let vals = [self.v_min_v, self.v_max_v, self.step_v, self.min_step_v, self.max_step_v, self.power_deadband_w, self.adaptive_gain];
+        if vals.iter().any(|v| !v.is_finite()) { return Err(SolarMpptError::NonFiniteInput); }
+        if self.v_min_v <= 0.0 || self.v_min_v >= self.v_max_v || self.min_step_v <= 0.0
+            || self.min_step_v > self.step_v || self.step_v > self.max_step_v
+            || self.power_deadband_w < 0.0 || self.adaptive_gain < 0.0
+        {
+            return Err(SolarMpptError::InvalidConfig("invalid MPPT tracker parameter"));
+        }
+        Ok(())
+    }
+}
+
+/// Voltage adjustment direction commanded by the P&O MPPT loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MpptAction { IncreaseVoltage, DecreaseVoltage, Hold }
+
+/// Measured photovoltaic terminal voltage and current sample.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MpptSample { pub voltage_v: f64, pub current_a: f64 }
+
+/// Output reference voltage command and diagnostics from one MPPT step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MpptCommand { pub target_voltage_v: f64, pub measured_power_w: f64, pub delta_power_w: f64, pub delta_voltage_v: f64, pub action: MpptAction, pub converged: bool }
