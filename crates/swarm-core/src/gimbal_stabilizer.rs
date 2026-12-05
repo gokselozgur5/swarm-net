@@ -311,3 +311,42 @@ impl GimbalStabilizer {
         self.step_world_angles(body_attitude, desired_world, dt_s)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_4;
+
+    #[test]
+    fn validation_rejects_non_finite_and_invalid_bounds() {
+        assert_eq!(EulerAngles::new(f64::NAN, 0.0, 0.0), Err(GimbalStabilizerError::NonFiniteInput));
+        let bad_cfg = GimbalStabilizerConfig { min_pitch_rad: 0.5, max_pitch_rad: -0.5, ..Default::default() };
+        assert!(matches!(GimbalStabilizer::new(bad_cfg), Err(GimbalStabilizerError::InvalidConfig(_))));
+        let p = Vec3::new(1.0, 2.0, 3.0);
+        assert_eq!(look_at_enu(p, p, 0.1), Err(GimbalStabilizerError::DegenerateTargetVector));
+        let mut g = GimbalStabilizer::new(GimbalStabilizerConfig::default()).unwrap();
+        assert_eq!(g.step_world_angles(EulerAngles::default(), EulerAngles::default(), 0.0), Err(GimbalStabilizerError::InvalidDt));
+    }
+
+    #[test]
+    fn look_at_enu_covers_cardinal_and_elevated_targets() {
+        let origin = Vec3::new(10.0, 20.0, 100.0);
+        let east = look_at_enu(origin, Vec3::new(20.0, 20.0, 100.0), 0.1).unwrap();
+        assert!(east.yaw_rad.abs() < 1e-9 && east.pitch_rad.abs() < 1e-9);
+        let north_down = look_at_enu(origin, Vec3::new(10.0, 30.0, 90.0), 0.1).unwrap();
+        assert!((north_down.yaw_rad - FRAC_PI_2).abs() < 1e-9);
+        assert!((north_down.pitch_rad - (-FRAC_PI_4)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn compensate_attitude_and_nadir_preserve_world_boresight() {
+        let body = EulerAngles { roll_rad: 0.25, pitch_rad: -0.18, yaw_rad: 1.1 };
+        let target = look_at_enu(Vec3::new(0.0, 0.0, 50.0), Vec3::new(-40.0, 30.0, 10.0), 0.1).unwrap();
+        let gimbal = compensate_attitude(body, target).unwrap();
+        let dir = Vec3::new(-40.0, 30.0, -40.0);
+        assert!(pointing_error_rad(body, gimbal, dir).unwrap() < 1e-9);
+        let nadir = EulerAngles { roll_rad: 0.0, pitch_rad: -FRAC_PI_2, yaw_rad: 0.4 };
+        let nadir_gimbal = compensate_attitude(EulerAngles { roll_rad: 0.1, pitch_rad: -0.1, yaw_rad: 0.7 }, nadir).unwrap();
+        assert!(pointing_error_rad(EulerAngles { roll_rad: 0.1, pitch_rad: -0.1, yaw_rad: 0.7 }, nadir_gimbal, Vec3::new(0.0, 0.0, -1.0)).unwrap() < 1e-9);
+    }
+}
