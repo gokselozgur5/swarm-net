@@ -45,6 +45,8 @@ class SwarmSimulation:
             if task is None or task.completed:
                 drone.active_task_id = None
                 continue
+            if task.assigned_to != drone.drone_id:
+                continue
             dist = drone.position.distance_to(task.target)
             if dist <= step_dist:
                 drone.position = task.target

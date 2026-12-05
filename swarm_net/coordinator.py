@@ -24,6 +24,8 @@ class SwarmCoordinator:
                 continue
             owner = drones.get(task.assigned_to)
             if owner is None or not owner.alive or (now - owner.last_heartbeat) > self.heartbeat_timeout:
+                if owner is not None and owner.active_task_id == task.task_id:
+                    owner.active_task_id = None
                 task.assigned_to = None
                 reclaimed += 1
         return reclaimed
