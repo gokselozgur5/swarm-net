@@ -119,3 +119,38 @@ def assess_atmospheric_icing(
         in_icing_band=in_icing, in_severe_band=in_severe,
         moisture_warn=moist_warn, moisture_severe=moist_severe, risk_score=score,
     )
+
+
+@dataclass(frozen=True)
+class ThrustEfficiencyReport:
+    """Propeller and airframe thrust-efficiency degradation summary."""
+
+    efficiency_ratio: float
+    drop_ratio: float
+    ema_drop_ratio: float
+    drop_warn: bool
+    drop_critical: bool
+
+
+def analyze_thrust_efficiency(
+    nominal_thrust_n: float,
+    actual_thrust_n: float,
+    prev_ema_drop: float | None = None,
+    cfg: IcingGuardConfig = IcingGuardConfig(),
+) -> ThrustEfficiencyReport:
+    """Compute instantaneous and EMA-smoothed thrust-efficiency drop ratio."""
+    validate_icing_guard_config(cfg)
+    if not (math.isfinite(nominal_thrust_n) and math.isfinite(actual_thrust_n)):
+        raise ValueError("thrust values must be finite")
+    if nominal_thrust_n <= 0.0 or actual_thrust_n < 0.0:
+        raise ValueError("nominal_thrust_n must be > 0 and actual_thrust_n >= 0")
+    efficiency = actual_thrust_n / nominal_thrust_n
+    drop = max(0.0, 1.0 - efficiency)
+    ema = drop if prev_ema_drop is None else cfg.ema_alpha * drop + (1.0 - cfg.ema_alpha) * prev_ema_drop
+    return ThrustEfficiencyReport(
+        efficiency_ratio=efficiency,
+        drop_ratio=drop,
+        ema_drop_ratio=ema,
+        drop_warn=ema >= cfg.thrust_drop_warn_ratio,
+        drop_critical=ema >= cfg.thrust_drop_critical_ratio,
+    )
