@@ -251,3 +251,39 @@ def apply_slew_and_limits(
     final_angles, final_clamped = clamp_gimbal_angles(GimbalAngles(roll, pitch, yaw), limits)
     merged_clamped = (clamped[0] or final_clamped[0], clamped[1] or final_clamped[1], clamped[2] or final_clamped[2])
     return final_angles, merged_clamped, (r_lim or p_lim or y_lim)
+
+
+class GimbalStabilizer:
+    """Stateful 3-axis camera gimbal stabilizer with ENU target lock."""
+
+    def __init__(
+        self, limits: GimbalLimits | None = None, initial_angles: GimbalAngles | None = None
+    ) -> None:
+        self.limits = limits or GimbalLimits()
+        self.angles, _ = clamp_gimbal_angles(initial_angles or GimbalAngles(), self.limits)
+
+    def reset(self, angles: GimbalAngles | None = None) -> GimbalAngles:
+        """Reset gimbal mechanical angles inside configured limits."""
+        self.angles, _ = clamp_gimbal_angles(angles or GimbalAngles(), self.limits)
+        return self.angles
+
+    def step_world_angles(
+        self, dt: float, body: BodyAttitude, desired_world: GimbalAngles
+    ) -> StabilizerStep:
+        """Compensate body attitude, apply slew and mechanical limits, and step."""
+        target_body = compensate_body_attitude(body, desired_world)
+        new_angles, clamped_axes, rate_limited = apply_slew_and_limits(
+            self.angles, target_body, self.limits, dt
+        )
+        self.angles = new_angles
+        world = body_to_world_pointing(body, new_angles)
+        err = boresight_error_rad(world, desired_world)
+        return StabilizerStep(
+            angles=new_angles,
+            world_pointing=world,
+            target_angles_body=target_body,
+            clamped_axes=clamped_axes,
+            rate_limited=rate_limited,
+            pointing_error_rad=err,
+            locked=err <= self.limits.lock_tolerance_rad,
+        )
