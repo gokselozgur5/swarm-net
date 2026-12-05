@@ -258,3 +258,46 @@ pub fn compression_stats(samples: &[QuantizedSample], encoded: &[u8]) -> Compres
         ratio,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(ts: u64, x: i32, vx: i32, mv: u16, soc: u16, temp: i16) -> QuantizedSample {
+        QuantizedSample {
+            timestamp_ms: ts,
+            pos_mm: [x, x / 2, -x / 4],
+            vel_mms: [vx, -vx / 2, 120],
+            battery_mv: mv,
+            battery_soc_bps: soc,
+            battery_temp_deci_c: temp,
+        }
+    }
+
+    #[test]
+    fn zigzag_and_varint_round_trip_extremes() {
+        for v in [0i64, -1, 1, -2, 2, -100_000, i64::MIN, i64::MAX] {
+            assert_eq!(zigzag_decode(zigzag_encode(v)), v);
+        }
+        for u in [0u64, 1, 127, 128, 16_383, 16_384, u64::MAX] {
+            let mut buf = Vec::new();
+            encode_varint(u, &mut buf);
+            let mut cur = 0;
+            assert_eq!(decode_varint(&buf, &mut cur), Ok(u));
+            assert_eq!(cur, buf.len());
+        }
+    }
+
+    #[test]
+    fn round_trip_flight_trace_is_lossless_and_compact() {
+        let trace: Vec<QuantizedSample> = (0..20)
+            .map(|i| sample(1_700_000_000_000 + i * 100, 10_000 + (i as i32) * 150, 1500, 22_800 - (i as u16) * 5, 9_500 - (i as u16) * 4, 245))
+            .collect();
+        let encoded = compress_samples(&trace).expect("compress should succeed");
+        let decoded = decompress_samples(&encoded).expect("decompress should succeed");
+        assert_eq!(decoded, trace);
+        let stats = compression_stats(&trace, &encoded);
+        assert_eq!(stats.sample_count, 20);
+        assert!(stats.ratio > 2.0, "expected >2x ratio, got {}", stats.ratio);
+    }
+}
