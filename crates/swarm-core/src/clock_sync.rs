@@ -76,3 +76,41 @@ pub fn compute_exchange_sample(exchange: TimestampExchange) -> Result<ClockSampl
         offset_s,
     })
 }
+
+/// Configuration parameters for clock outlier filtering and drift estimation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ClockSyncConfig {
+    pub max_rtt_s: f64,
+    pub mad_sigma: f64,
+    pub min_mad_floor_s: f64,
+    pub max_skew_ppm: f64,
+    pub window_capacity: usize,
+    pub min_samples_for_drift: usize,
+}
+
+impl Default for ClockSyncConfig {
+    fn default() -> Self {
+        Self {
+            max_rtt_s: 0.250,
+            mad_sigma: 3.0,
+            min_mad_floor_s: 1e-4,
+            max_skew_ppm: 500.0,
+            window_capacity: 32,
+            min_samples_for_drift: 3,
+        }
+    }
+}
+
+impl ClockSyncConfig {
+    /// Validates configuration bounds and window parameters.
+    pub fn validate(&self) -> Result<(), ClockSyncError> {
+        ensure_finite(&[self.max_rtt_s, self.mad_sigma, self.min_mad_floor_s, self.max_skew_ppm])?;
+        if self.max_rtt_s <= 0.0 || self.mad_sigma <= 0.0 || self.min_mad_floor_s < 0.0 || self.max_skew_ppm <= 0.0 {
+            return Err(ClockSyncError::InvalidConfig("thresholds must be positive"));
+        }
+        if self.window_capacity == 0 || self.min_samples_for_drift < 2 || self.min_samples_for_drift > self.window_capacity {
+            return Err(ClockSyncError::InvalidConfig("invalid window or min drift sample count"));
+        }
+        Ok(())
+    }
+}
