@@ -159,3 +159,42 @@ pub fn estimate_circulation_m2s(
     let effective_speed = airspeed_mps.max(MIN_WAKE_AIRSPEED_MPS);
     Ok((mass_kg * GRAVITY_MPS2) / (air_density_kgm3 * effective_speed * span_m))
 }
+
+fn wake_axis_and_horiz(vel: Vec3) -> (Vec3, f64) {
+    let speed = vel.norm();
+    if speed <= 1e-3 {
+        return (Vec3::new(0.0, 0.0, -1.0), 0.0);
+    }
+    let horiz_frac = (vel.x * vel.x + vel.y * vel.y).sqrt() / speed;
+    (vel.scale(-1.0 / speed), horiz_frac)
+}
+
+/// Computes 3D wake cone geometry for a trailing drone relative to a leader.
+pub fn compute_wake_geometry(
+    leader: &WakeLeader,
+    follower_pos: Vec3,
+    config: &WakeConfig,
+) -> Result<WakeGeometry, WakeError> {
+    config.validate()?;
+    leader.validate()?;
+    if !is_vec_finite(follower_pos) {
+        return Err(WakeError::NonFiniteInput);
+    }
+    let (axis, horiz_frac) = wake_axis_and_horiz(leader.velocity_mps);
+    let rel = follower_pos.sub(leader.position_m);
+    let axial_dist_m = rel.dot(axis);
+    let clamped_axial = axial_dist_m.max(0.0);
+    let sink_z = -clamped_axial * config.downwash_sink_ratio * horiz_frac;
+    let center = leader.position_m.add(axis.scale(clamped_axial)).add(Vec3::new(0.0, 0.0, sink_z));
+    let offset = follower_pos.sub(center);
+    let perp = offset.sub(axis.scale(offset.dot(axis)));
+    let radial_dist_m = perp.norm();
+    let lateral_offset_m = (perp.x * perp.x + perp.y * perp.y).sqrt();
+    let vertical_offset_m = follower_pos.z - center.z;
+    let cone_radius_m = 0.5 * leader.rotor_span_m + clamped_axial * config.cone_half_angle_rad.tan();
+    let in_wake_cone =
+        axial_dist_m > 0.0 && axial_dist_m <= config.max_wake_length_m && radial_dist_m <= cone_radius_m;
+    Ok(WakeGeometry {
+        axial_dist_m, radial_dist_m, lateral_offset_m, vertical_offset_m, cone_radius_m, in_wake_cone,
+    })
+}
