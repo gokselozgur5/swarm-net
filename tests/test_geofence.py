@@ -37,3 +37,30 @@ def test_bounds_clamp_and_reroute() -> None:
     assert len(route) == 2
     assert mgr.is_safe(route[0])
     assert route[-1] == Vec3(20.0, 0.0, 10.0)
+
+
+def test_reroute_avoids_cylinder_between_start_and_midpoint() -> None:
+    """Segment safety must hold at points other than endpoints and the midpoint."""
+    bounds = GeofenceBounds(
+        min_corner=Vec3(-10.0, -100.0, 0.0),
+        max_corner=Vec3(200.0, 100.0, 100.0),
+    )
+    cyl = NoFlyCylinder(center_x=25.0, center_y=0.0, radius=8.0, min_z=0.0, max_z=100.0)
+    mgr = GeofenceManager(bounds=bounds, zones=[cyl], safety_margin=0.0)
+    start = Vec3(0.0, 0.0, 10.0)
+    goal = Vec3(100.0, 0.0, 10.0)
+    assert mgr.is_safe(Vec3(50.0, 0.0, 10.0))
+    assert not mgr.is_safe(Vec3(25.0, 0.0, 10.0))
+
+    route = mgr.reroute_waypoint(start, goal)
+    assert route[-1] == goal
+    chain = [start, *route]
+    for a, b in zip(chain, chain[1:]):
+        for i in range(21):
+            t = i / 20.0
+            p = Vec3(
+                a.x + t * (b.x - a.x),
+                a.y + t * (b.y - a.y),
+                a.z + t * (b.z - a.z),
+            )
+            assert mgr.is_safe(p)
