@@ -76,3 +76,50 @@ class EnuLookAt:
     yaw_rad: float
     pitch_rad: float
     range_m: float
+
+
+def _validate_bounds(low: float, high: float, name: str) -> None:
+    _require_finite(low, f"min_{name}")
+    _require_finite(high, f"max_{name}")
+    if low > high:
+        raise ValueError(f"Require min_{name} <= max_{name}")
+
+
+@dataclass(frozen=True)
+class GimbalLimits:
+    """Mechanical stop limits, slew rates, and lock threshold for a 3-axis gimbal."""
+
+    min_roll_rad: float = -math.radians(45.0)
+    max_roll_rad: float = math.radians(45.0)
+    min_pitch_rad: float = -math.radians(90.0)
+    max_pitch_rad: float = math.radians(35.0)
+    min_yaw_rad: float = -math.pi
+    max_yaw_rad: float = math.pi
+    max_roll_rate_rad_s: float = math.radians(120.0)
+    max_pitch_rate_rad_s: float = math.radians(90.0)
+    max_yaw_rate_rad_s: float = math.radians(150.0)
+    continuous_yaw: bool = False
+    lock_tolerance_rad: float = math.radians(1.0)
+
+    def __post_init__(self) -> None:
+        _validate_bounds(self.min_roll_rad, self.max_roll_rad, "roll_rad")
+        _validate_bounds(self.min_pitch_rad, self.max_pitch_rad, "pitch_rad")
+        _validate_bounds(self.min_yaw_rad, self.max_yaw_rad, "yaw_rad")
+        for attr in ("max_roll_rate_rad_s", "max_pitch_rate_rad_s", "max_yaw_rate_rad_s", "lock_tolerance_rad"):
+            val = getattr(self, attr)
+            _require_finite(val, attr)
+            if val <= 0.0:
+                raise ValueError(f"{attr} must be positive")
+
+
+@dataclass(frozen=True)
+class StabilizerStep:
+    """Telemetry snapshot emitted by one gimbal stabilization step."""
+
+    angles: GimbalAngles
+    world_pointing: GimbalAngles
+    target_angles_body: GimbalAngles
+    clamped_axes: tuple[bool, bool, bool]
+    rate_limited: bool
+    pointing_error_rad: float
+    locked: bool
