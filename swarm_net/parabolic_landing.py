@@ -311,3 +311,46 @@ class HazardCircleZone:
     def clearance_from(self, x_m: float, y_m: float) -> float:
         """Return signed outward clearance in meters (>= 0 outside hazard)."""
         return math.hypot(x_m - self.center_x_m, y_m - self.center_y_m) - self.radius_m
+
+
+def _point_to_segment_distance(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+    dx, dy = bx - ax, by - ay
+    len_sq = dx * dx + dy * dy
+    if len_sq <= 1e-12:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len_sq))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+@dataclass(frozen=True)
+class SafePolygonZone:
+    """Polygonal approved emergency landing zone in ENU meters."""
+
+    zone_id: str
+    vertices: tuple[tuple[float, float], ...]
+
+    def __post_init__(self) -> None:
+        if not self.zone_id or len(self.vertices) < 3:
+            raise ValueError("zone_id must be non-empty and polygon requires at least 3 vertices")
+        for idx, (vx, vy) in enumerate(self.vertices):
+            _require_finite(vx, f"vertices[{idx}][0]")
+            _require_finite(vy, f"vertices[{idx}][1]")
+
+    def _contains(self, x_m: float, y_m: float) -> bool:
+        inside = False
+        n = len(self.vertices)
+        for i in range(n):
+            x1, y1 = self.vertices[i]
+            x2, y2 = self.vertices[(i + 1) % n]
+            if (y1 > y_m) != (y2 > y_m) and x_m < (x2 - x1) * (y_m - y1) / (y2 - y1) + x1:
+                inside = not inside
+        return inside
+
+    def signed_clearance(self, x_m: float, y_m: float) -> float:
+        """Return signed inward margin in meters (>= 0 inside polygon)."""
+        n = len(self.vertices)
+        min_dist = min(
+            _point_to_segment_distance(x_m, y_m, *self.vertices[i], *self.vertices[(i + 1) % n])
+            for i in range(n)
+        )
+        return min_dist if (min_dist <= 1e-9 or self._contains(x_m, y_m)) else -min_dist
