@@ -178,14 +178,16 @@ mod tests {
         log
     }
 
-    fn with_alloc_probe<F: FnOnce()>(f: F) {
+    fn with_alloc_probe<F: FnOnce() -> T, T>(f: F) -> T {
         use crate::test_alloc;
         use std::sync::{Mutex, OnceLock};
         static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        let _guard = LOCK.get_or_init(|| Mutex::new(())).lock().unwrap();
+        let lock = LOCK.get_or_init(|| Mutex::new(()));
+        let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         test_alloc::reset();
-        f();
+        let out = f();
         assert_eq!(test_alloc::requests(), 0);
+        out
     }
 
     fn log_all_info(n: usize) -> AuditLog {
@@ -199,15 +201,14 @@ mod tests {
     #[test]
     fn severity_first_match_avoids_result_vector_allocation() {
         let log = log_all_info(8192);
-        with_alloc_probe(|| {
-            let first = log.iter_at_least(AuditSeverity::Info).next();
-            assert_eq!(first, Some(&log.entries[0]));
-        });
+        let first = with_alloc_probe(|| log.iter_at_least(AuditSeverity::Info).next());
+        assert_eq!(first, Some(&log.entries[0]));
     }
 
     #[test]
     fn severity_count_avoids_result_vector_allocation() {
         let log = log_all_info(8192);
-        with_alloc_probe(|| assert_eq!(log.count_at_least(AuditSeverity::Info), 8192));
+        let count = with_alloc_probe(|| log.count_at_least(AuditSeverity::Info));
+        assert_eq!(count, 8192);
     }
 }
