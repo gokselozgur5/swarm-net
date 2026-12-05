@@ -6,6 +6,7 @@ from typing import Any
 
 from swarm_net.llm_planner import LLMPlanner
 from swarm_net.models import DroneState, Task, Vec3
+from swarm_net.service_auth import MAX_VISION_DETECTIONS, credentials_valid, resolve_service_token
 from swarm_net.sim import SwarmSimulation
 
 
@@ -48,6 +49,7 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
     """HTTP request handler for swarm REST endpoints."""
 
     api_state: SwarmAPIState
+    api_token: str
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Suppress default stderr request logging."""
@@ -70,9 +72,17 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
             raise ValueError("JSON body must be an object")
         return data
 
+    def _require_auth(self) -> bool:
+        if credentials_valid(self.headers, self.api_token):
+            return True
+        self._send_json(401, {"error": "unauthorized"})
+        return False
+
     def do_GET(self) -> None:
         """Handle GET requests."""
         if self.path == "/swarm/state":
+            if not self._require_auth():
+                return
             self._send_json(200, self.api_state.get_state())
             return
         self._send_json(404, {"error": "not_found"})
@@ -80,6 +90,8 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         """Handle POST requests."""
         try:
+            if self.path in {"/mission/plan", "/swarm/step", "/vision/detect"} and not self._require_auth():
+                return
             body = self._read_json()
             if self.path == "/mission/plan":
                 prompt = str(body.get("prompt", "")).strip()
@@ -92,6 +104,9 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
                 self.api_state.sim.step(dt=dt)
                 self._send_json(200, self.api_state.get_state())
             elif self.path == "/vision/detect":
+                if len(self.api_state.detections) >= MAX_VISION_DETECTIONS:
+                    self._send_json(429, {"error": "detection_limit_reached", "max": MAX_VISION_DETECTIONS})
+                    return
                 label = str(body.get("label", "unknown"))
                 conf = float(body.get("confidence", 0.0))
                 det = {"label": label, "confidence": conf, "frame_id": body.get("frame_id", 0)}
@@ -107,11 +122,14 @@ def create_server(
     host: str = "127.0.0.1",
     port: int = 0,
     api_state: SwarmAPIState | None = None,
+    api_token: str | None = None,
 ) -> HTTPServer:
     """Create configured HTTPServer bound to host and port."""
     state = api_state or SwarmAPIState()
+    token = resolve_service_token(api_token)
 
     class BoundHandler(SwarmRequestHandler):
         api_state = state
+        api_token = token
 
     return HTTPServer((host, port), BoundHandler)
