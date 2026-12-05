@@ -130,3 +130,36 @@ class KpiSample:
         _require_finite("weight", self.weight)
         if self.weight <= 0.0:
             raise ValueError("weight must be > 0")
+
+    @classmethod
+    def from_counts(
+        cls,
+        timestamp_s: float,
+        node_id: str,
+        packets_sent: int,
+        packets_lost: int,
+        useful_energy_wh: float,
+        consumed_energy_wh: float,
+        formation_error_m: float,
+        tasks_completed: int,
+        tasks_total: int,
+        weight: float = 1.0,
+    ) -> KpiSample:
+        """Build a normalized KpiSample from raw packet, energy, and task counters."""
+        if packets_sent < 0 or packets_lost < 0 or packets_lost > packets_sent:
+            raise ValueError("invalid packet counts")
+        if tasks_total < 0 or tasks_completed < 0 or tasks_completed > tasks_total:
+            raise ValueError("invalid task counts")
+        _require_finite("useful_energy_wh", useful_energy_wh)
+        _require_finite("consumed_energy_wh", consumed_energy_wh)
+        if useful_energy_wh < 0.0 or consumed_energy_wh < 0.0:
+            raise ValueError("energy values must be >= 0")
+        loss = (packets_lost / packets_sent) if packets_sent > 0 else 0.0
+        if consumed_energy_wh == 0.0:
+            if useful_energy_wh > 0.0:
+                raise ValueError("consumed_energy_wh cannot be 0 when useful_energy_wh > 0")
+            efficiency = 1.0
+        else:
+            efficiency = min(1.0, useful_energy_wh / consumed_energy_wh)
+        completion = (tasks_completed / tasks_total) if tasks_total > 0 else 1.0
+        return cls(timestamp_s, node_id, loss, efficiency, formation_error_m, completion, weight)
