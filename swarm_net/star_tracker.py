@@ -262,3 +262,24 @@ def _collect_inliers(obs_vecs: Sequence[Vec3], rot: Mat3, cat_vecs: Sequence[Vec
             used_cat.add(ci)
             inliers.append((oi, ci, err))
     return inliers
+
+
+def _finalize_estimate(
+    obs_list: Sequence[StarObservation],
+    catalog: StarCatalog,
+    inliers: Sequence[tuple[int, int, float]],
+    cfg: StarTrackerConfig,
+) -> AttitudeEstimate:
+    if len(inliers) < cfg.min_matched_stars:
+        return _invalid_estimate("no_triangle_match")
+    b_vecs = [obs_list[oi].unit_vector for oi, _, _ in inliers]
+    r_vecs = [catalog.stars[ci].unit_vector for _, ci, _ in inliers]
+    w_seq = [obs_list[oi].weight for oi, _, _ in inliers]
+    rot, quat = solve_wahba_davenport(b_vecs, r_vecs, w_seq)
+    errs = [angular_distance_rad(b, rotate_vector(rot, r)) for b, r in zip(b_vecs, r_vecs)]
+    rms = math.sqrt(sum(e * e for e in errs) / len(errs))
+    if rms > cfg.max_rms_error_rad:
+        return _invalid_estimate("rms_exceeded")
+    matched_ids = tuple(catalog.stars[ci].star_id for _, ci, _ in inliers)
+    conf = max(0.0, min(1.0, (1.0 - rms / cfg.max_rms_error_rad) * (len(inliers) / len(obs_list))))
+    return AttitudeEstimate(True, "ok", rot, quat, matched_ids, len(inliers), rms, conf)
