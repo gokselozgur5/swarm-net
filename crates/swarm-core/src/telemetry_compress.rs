@@ -43,3 +43,52 @@ pub struct QuantizedSample {
     pub battery_soc_bps: u16,
     pub battery_temp_deci_c: i16,
 }
+
+/// Maps a signed 64-bit integer to unsigned using ZigZag encoding.
+pub fn zigzag_encode(value: i64) -> u64 {
+    ((value << 1) ^ (value >> 63)) as u64
+}
+
+/// Reverses ZigZag encoding back into a signed 64-bit integer.
+pub fn zigzag_decode(encoded: u64) -> i64 {
+    ((encoded >> 1) as i64) ^ (-((encoded & 1) as i64))
+}
+
+/// Appends an unsigned 64-bit integer using LEB128 varint encoding.
+pub fn encode_varint(mut value: u64, out: &mut Vec<u8>) {
+    loop {
+        let low = (value & 0x7f) as u8;
+        value >>= 7;
+        if value == 0 {
+            out.push(low);
+            break;
+        }
+        out.push(low | 0x80);
+    }
+}
+
+/// Reads an unsigned LEB128 varint starting at `cursor`.
+pub fn decode_varint(bytes: &[u8], cursor: &mut usize) -> Result<u64, TelemetryCompressError> {
+    let mut result = 0u64;
+    let mut shift = 0u32;
+    while let Some(&byte) = bytes.get(*cursor) {
+        *cursor += 1;
+        if shift == 63 && byte > 1 {
+            return Err(TelemetryCompressError::VarintOverflow);
+        }
+        result |= u64::from(byte & 0x7f) << shift;
+        if byte & 0x80 == 0 {
+            return Ok(result);
+        }
+        shift += 7;
+    }
+    Err(TelemetryCompressError::TruncatedFrame)
+}
+
+fn encode_signed_varint(value: i64, out: &mut Vec<u8>) {
+    encode_varint(zigzag_encode(value), out);
+}
+
+fn decode_signed_varint(bytes: &[u8], cursor: &mut usize) -> Result<i64, TelemetryCompressError> {
+    Ok(zigzag_decode(decode_varint(bytes, cursor)?))
+}
