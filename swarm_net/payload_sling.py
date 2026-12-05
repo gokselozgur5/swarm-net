@@ -43,3 +43,47 @@ def validate_sling_config(cfg: SlingConfig) -> None:
         raise ValueError("tension bounds must satisfy 0 < min_tension_n < max_tension_n")
     if cfg.angle_gain < 0.0 or cfg.rate_gain < 0.0 or cfg.max_accel_cmd_mps2 <= 0.0:
         raise ValueError("gains must be non-negative and max_accel_cmd_mps2 positive")
+
+
+
+def validate_sling_state(state: SlingState) -> None:
+    """Validate finite pendulum state and sub-hemisphere swing angles."""
+    values = (state.theta_x_rad, state.theta_y_rad, state.omega_x_rad_s, state.omega_y_rad_s, state.vertical_accel_mps2)
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("all sling state fields must be finite")
+    if abs(state.theta_x_rad) >= math.pi * 0.5 or abs(state.theta_y_rad) >= math.pi * 0.5:
+        raise ValueError("swing angles must stay strictly within (-pi/2, pi/2)")
+
+
+@dataclass(frozen=True)
+class TensionEstimate:
+    """Estimated tether tension, swing kinematics, and tension safety flags."""
+
+    cable_tension_n: float
+    total_swing_deg: float
+    total_rate_deg_s: float
+    tension_ok: bool
+    slack_risk: bool
+    overload_risk: bool
+
+
+def compute_total_swing_rad(theta_x_rad: float, theta_y_rad: float) -> float:
+    """Return total cone angle from vertical for 2-axis pendulum angles."""
+    cos_cone = max(-1.0, min(1.0, math.cos(theta_x_rad) * math.cos(theta_y_rad)))
+    return math.acos(cos_cone)
+
+
+def estimate_cable_tension(state: SlingState, cfg: SlingConfig = SlingConfig()) -> TensionEstimate:
+    """Estimate instantaneous slung-load cable tension and risk flags."""
+    validate_sling_config(cfg)
+    validate_sling_state(state)
+    swing_rad = compute_total_swing_rad(state.theta_x_rad, state.theta_y_rad)
+    rate_rad_s = math.hypot(state.omega_x_rad_s, state.omega_y_rad_s)
+    effective_g = cfg.gravity_mps2 + state.vertical_accel_mps2
+    raw_tension = cfg.payload_mass_kg * (effective_g * math.cos(swing_rad) + cfg.cable_length_m * rate_rad_s**2)
+    tension_n = max(0.0, raw_tension)
+    slack = tension_n < cfg.min_tension_n
+    overload = tension_n > cfg.max_tension_n
+    return TensionEstimate(
+        tension_n, math.degrees(swing_rad), math.degrees(rate_rad_s), not slack and not overload, slack, overload
+    )
