@@ -51,6 +51,7 @@ pub mod imu_preint;
 pub mod jammer_loc;
 pub mod jamming;
 pub mod lidar;
+pub mod lidar_ground_plane;
 pub mod link_budget;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
