@@ -214,3 +214,46 @@ pub fn compute_descent_rate_cmd(
     let corr = -cfg.altitude_gain * metrics.vertical_err_m;
     Ok((nominal_vz + corr).clamp(-cfg.max_descent_rate_mps, cfg.max_climb_rate_mps))
 }
+
+/// Evaluates whether approach deviations or overshoot require a go-around.
+pub fn should_trigger_go_around(
+    metrics: &GlideslopeErrorMetrics,
+    cfg: &GlideslopeConfig,
+) -> Result<Option<GoAroundReason>, GlideslopeError> {
+    cfg.validate()?;
+    let vals = [
+        metrics.along_track_rem_m, metrics.cross_track_err_m,
+        metrics.agl_m, metrics.vertical_err_m,
+    ];
+    if vals.iter().any(|v| !v.is_finite()) {
+        return Err(GlideslopeError::NonFiniteInput);
+    }
+    if metrics.along_track_rem_m < -cfg.overshoot_margin_m {
+        return Ok(Some(GoAroundReason::Overshoot));
+    }
+    if metrics.cross_track_err_m.abs() > cfg.max_lateral_dev_m {
+        return Ok(Some(GoAroundReason::LateralDeviation));
+    }
+    if metrics.vertical_err_m < -cfg.max_vertical_dev_m
+        || (metrics.agl_m > cfg.flare_altitude_m && metrics.vertical_err_m > cfg.max_vertical_dev_m)
+    {
+        return Ok(Some(GoAroundReason::VerticalDeviation));
+    }
+    if metrics.agl_m <= cfg.decision_height_m && metrics.agl_m > cfg.touchdown_altitude_m
+        && (metrics.cross_track_err_m.abs() > cfg.max_lateral_dev_m * 0.75
+            || metrics.vertical_err_m < -cfg.max_vertical_dev_m * 0.5)
+    {
+        return Ok(Some(GoAroundReason::UnstableAtDecisionHeight));
+    }
+    Ok(None)
+}
+
+/// Velocity and phase command produced by the glideslope controller.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlideslopeCommand {
+    pub phase: ApproachPhase,
+    pub velocity_cmd: Vec3,
+    pub vertical_err_m: f64,
+    pub cross_track_err_m: f64,
+    pub go_around_reason: Option<GoAroundReason>,
+}
