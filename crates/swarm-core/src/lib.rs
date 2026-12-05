@@ -82,6 +82,7 @@ pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
 pub mod terrain;
+pub mod terrain_following;
 pub mod terrain_nav;
 pub mod tether_winch;
 pub mod thermal;
@@ -268,6 +269,11 @@ pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};
 pub use terrain::{TerrainGrid, TerrainSample};
+pub use terrain_following::{
+    analyze_ridge_profile, compute_climb_rate_cmd, guard_min_agl, sample_lookahead_profile,
+    ClearanceStatus, ProfileAnalysis, RadarSample, TerrainFollowingCommand,
+    TerrainFollowingConfig, TerrainFollowingController, TerrainFollowingError,
+};
 pub use tether_winch::{
     estimate_catenary_sag_m, estimate_tension_n, evaluate_tether_envelope, EnvelopeStatus,
     TetherEvaluation, TetherWinchConfig, TetherWinchController, TetherWinchError,
