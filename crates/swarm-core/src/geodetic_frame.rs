@@ -184,3 +184,50 @@ pub fn lla_to_ecef(lla: LlaPoint) -> Result<EcefPoint, GeodeticError> {
         z_m: (n * (1.0 - WGS84_E2) + lla.alt_m) * sin_lat,
     })
 }
+
+fn altitude_from_p_z(p: f64, z_m: f64, sin_lat: f64, cos_lat: f64, n_m: f64) -> f64 {
+    if cos_lat.abs() >= sin_lat.abs() {
+        p / cos_lat - n_m
+    } else {
+        z_m / sin_lat - n_m * (1.0 - WGS84_E2)
+    }
+}
+
+/// Converts ECEF meters to WGS84 geodetic LLA using default solver tolerances.
+pub fn ecef_to_lla(ecef: EcefPoint) -> Result<LlaPoint, GeodeticError> {
+    ecef_to_lla_with_config(ecef, &EcefToLlaConfig::default())
+}
+
+/// Iteratively converts ECEF meters to WGS84 geodetic LLA coordinates.
+pub fn ecef_to_lla_with_config(
+    ecef: EcefPoint,
+    cfg: &EcefToLlaConfig,
+) -> Result<LlaPoint, GeodeticError> {
+    ecef.validate()?;
+    cfg.validate()?;
+    let p = ecef.x_m.hypot(ecef.y_m);
+    if p.hypot(ecef.z_m) < 1e-9 {
+        return Err(GeodeticError::ZeroEcefOrigin);
+    }
+    if p < 1e-12 {
+        let lat = if ecef.z_m >= 0.0 { 90.0 } else { -90.0 };
+        return LlaPoint::new(lat, 0.0, ecef.z_m.abs() - WGS84_B);
+    }
+    let lon_deg = wrap_lon_deg(ecef.y_m.atan2(ecef.x_m).to_degrees());
+    let mut lat = ecef.z_m.atan2(p * (1.0 - WGS84_E2));
+    let mut alt = 0.0;
+    for iter in 0..cfg.max_iterations {
+        let (sin_lat, cos_lat) = lat.sin_cos();
+        let n = prime_vertical_radius_m(sin_lat);
+        let next_alt = altitude_from_p_z(p, ecef.z_m, sin_lat, cos_lat, n);
+        let next_lat = (ecef.z_m + WGS84_E2 * n * sin_lat).atan2(p);
+        let converged = (next_lat - lat).abs() <= cfg.lat_tolerance_rad
+            && (next_alt - alt).abs() <= cfg.alt_tolerance_m;
+        if iter > 0 && converged {
+            return LlaPoint::new(next_lat.to_degrees(), lon_deg, next_alt);
+        }
+        lat = next_lat;
+        alt = next_alt;
+    }
+    Err(GeodeticError::ConvergenceFailed)
+}
