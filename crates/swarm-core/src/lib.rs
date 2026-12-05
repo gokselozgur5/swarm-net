@@ -20,6 +20,7 @@ pub mod coop_ugv;
 pub mod cot;
 pub mod deconflict_4d;
 pub mod dock;
+pub mod dock_scheduler;
 pub mod dubins;
 pub mod ekf;
 pub mod energy_router;
@@ -116,6 +117,10 @@ pub use deconflict_4d::{
     Trajectory4D, Waypoint4D,
 };
 pub use dock::{DockError, DockSlot, DockState, DockStation};
+pub use dock_scheduler::{
+    compare_dock_requests, estimate_turnaround_sec, DockPriority, DockRequest, DockScheduler,
+    DockSchedulerConfig, DockSchedulerError, PadReservation, PadSlotState,
+};
 pub use dubins::{plan_dubins_path, DubinsError, DubinsPath, DubinsWord, Pose2D, SegmentType};
 pub use ekf::{Ekf6D, EkfConfig};
 pub use energy_router::{
