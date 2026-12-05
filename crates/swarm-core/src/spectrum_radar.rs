@@ -381,4 +381,33 @@ mod tests {
         assert_eq!(events[1].class, InterferenceClass::WidebandJammer);
         assert!((events[1].bandwidth_mhz - 6.0).abs() < 1e-6);
     }
+
+    #[test]
+    fn scores_and_selects_cleanest_channel() {
+        let mut bins = vec![-95.0; 30];
+        for b in &mut bins[2..8] {
+            *b = -55.0;
+        }
+        let sweep = SpectrumSweep::new(1.0, 2400.0, 1.0, bins).unwrap();
+        let ch1 = SpectrumChannel::new(1, 2405.0, 6.0, -95.0).unwrap();
+        let ch2 = SpectrumChannel::new(2, 2420.0, 6.0, -95.0).unwrap();
+        let scores = score_channels(&sweep, &[ch1, ch2], &RadarConfig::default()).unwrap();
+        assert_eq!(scores[0].channel_id, 2);
+        assert!(scores[0].is_clean);
+        assert!(!scores[1].is_clean);
+        let best = select_cleanest_channel(&sweep, &[ch1, ch2], &RadarConfig::default()).unwrap();
+        assert_eq!(best.map(|s| s.channel_id), Some(2));
+    }
+
+    #[test]
+    fn returns_none_when_all_channels_are_jammed() {
+        let mut bins = vec![-95.0; 20];
+        for b in &mut bins[0..12] {
+            *b = -50.0;
+        }
+        let sweep = SpectrumSweep::new(1.0, 2400.0, 1.0, bins).unwrap();
+        let ch1 = SpectrumChannel::new(1, 2405.0, 6.0, -95.0).unwrap();
+        let best = select_cleanest_channel(&sweep, &[ch1], &RadarConfig::default()).unwrap();
+        assert!(best.is_none());
+    }
 }
