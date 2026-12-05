@@ -91,3 +91,45 @@ def closest_point_on_polygon_2d(
         if dist < best_dist:
             best_dist, best_x, best_y = dist, cx, cy
     return best_x, best_y, best_dist
+
+
+def prism_signed_distance(
+    point: Vec3, vertices: Sequence[Point2D], min_alt: float, max_alt: float
+) -> float:
+    """Return exact Euclidean SDF to a 3D prism (negative inside, positive outside)."""
+    in_poly = point_in_polygon_2d(point.x, point.y, vertices)
+    _, _, dist_2d = closest_point_on_polygon_2d(point.x, point.y, vertices)
+    d_xy = -dist_2d if in_poly else dist_2d
+    d_z = max(min_alt - point.z, point.z - max_alt)
+    return min(max(d_xy, d_z), 0.0) + math.hypot(max(d_xy, 0.0), max(d_z, 0.0))
+
+
+@dataclass(frozen=True)
+class Geofence3DPoly:
+    """Concave 3D polygon prism geofence supporting keep-in and keep-out modes."""
+
+    vertices: tuple[Point2D, ...]
+    min_alt: float
+    max_alt: float
+    mode: FenceMode = FenceMode.KEEP_IN
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "vertices", _validate_vertices(self.vertices))
+        object.__setattr__(self, "mode", FenceMode(self.mode))
+        if not (math.isfinite(self.min_alt) and math.isfinite(self.max_alt)):
+            raise ValueError("altitude bounds must be finite")
+        if self.max_alt <= self.min_alt:
+            raise ValueError("max_alt must be greater than min_alt")
+
+    def contains(self, point: Vec3) -> bool:
+        """Return True if point is inside the permitted 3D geofence region."""
+        in_prism = (
+            self.min_alt <= point.z <= self.max_alt
+            and point_in_polygon_2d(point.x, point.y, self.vertices)
+        )
+        return in_prism if self.mode is FenceMode.KEEP_IN else not in_prism
+
+    def signed_distance(self, point: Vec3) -> float:
+        """Return SDF to allowed boundary (negative inside allowed, positive outside)."""
+        sdf = prism_signed_distance(point, self.vertices, self.min_alt, self.max_alt)
+        return sdf if self.mode is FenceMode.KEEP_IN else -sdf
