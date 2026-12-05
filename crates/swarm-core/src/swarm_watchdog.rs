@@ -272,6 +272,41 @@ impl SwarmWatchdog {
             critical: entry.config.critical,
         })
     }
+
+    /// Computes a deterministic fleet health summary and deadman status at `now_ms`.
+    pub fn fleet_health_summary(&self, now_ms: u64) -> Result<FleetHealthSummary, WatchdogError> {
+        if now_ms < self.last_tick_ms {
+            return Err(WatchdogError::NonMonotonicTimestamp);
+        }
+        let (mut healthy, mut degraded, mut failsafe) = (0usize, 0usize, 0usize);
+        let (mut worst, mut critical_failsafe, mut faulted) = (RecoveryAction::None, false, Vec::new());
+        for (id, entry) in &self.subsystems {
+            let (_, health, action) = evaluate_entry(entry, now_ms, self.config.deadman_timeout_ms);
+            worst = worst.max(action);
+            match health {
+                SubsystemHealth::Healthy => healthy += 1,
+                SubsystemHealth::Failsafe => {
+                    failsafe += 1;
+                    faulted.push(id.clone());
+                    critical_failsafe |= entry.config.critical;
+                }
+                _ => {
+                    degraded += 1;
+                    faulted.push(id.clone());
+                }
+            }
+        }
+        let deadman_tripped = critical_failsafe || (degraded + failsafe) >= self.config.max_faulted_subsystems;
+        Ok(FleetHealthSummary {
+            total_subsystems: self.subsystems.len(),
+            healthy_count: healthy,
+            degraded_count: degraded,
+            failsafe_count: failsafe,
+            deadman_tripped,
+            worst_action: worst,
+            faulted_subsystems: faulted,
+        })
+    }
 }
 
 fn evaluate_entry(
