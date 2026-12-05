@@ -185,3 +185,38 @@ pub fn classify_sla_tier(sla_score: f64) -> SlaTier {
         SlaTier::Breached
     }
 }
+
+/// Computes the weighted 0-100 SLA score from the four component scores.
+pub fn compute_sla_score(components: [f64; 4], weights: &KpiWeights) -> Result<f64, KpiError> {
+    weights.validate()?;
+    let w = [
+        weights.packet_loss,
+        weights.energy_efficiency,
+        weights.formation_error,
+        weights.completion_rate,
+    ];
+    let total_w: f64 = w.iter().sum();
+    let weighted = components.iter().zip(w.iter()).map(|(s, wt)| s * wt).sum::<f64>();
+    Ok((weighted / total_w).clamp(0.0, 100.0))
+}
+
+/// Identifies which individual metrics or overall SLA score violate `cfg`.
+pub fn detect_sla_breaches(sample: &KpiSample, sla_score: f64, cfg: &KpiConfig) -> Vec<SlaMetric> {
+    let mut breaches = Vec::new();
+    if sample.packet_loss > cfg.max_packet_loss {
+        breaches.push(SlaMetric::PacketLoss);
+    }
+    if sample.energy_efficiency < cfg.min_energy_efficiency {
+        breaches.push(SlaMetric::EnergyEfficiency);
+    }
+    if sample.formation_error_m > cfg.max_formation_error_m {
+        breaches.push(SlaMetric::FormationError);
+    }
+    if sample.completion_rate < cfg.min_completion_rate {
+        breaches.push(SlaMetric::CompletionRate);
+    }
+    if sla_score < cfg.min_sla_score {
+        breaches.push(SlaMetric::OverallSlaScore);
+    }
+    breaches
+}
