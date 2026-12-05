@@ -85,3 +85,49 @@ def filter_valid_observations(
         if obs.snr_db >= min_snr_db:
             valid.append(obs)
     return valid
+
+
+def compute_range_differences(
+    observations: Sequence[AcousticObservation],
+    speed_of_sound_mps: float = DEFAULT_SPEED_OF_SOUND_MPS,
+) -> tuple[AcousticObservation, list[tuple[AcousticObservation, float]]]:
+    """Compute speed-of-sound range differences relative to the highest-SNR node."""
+    if not math.isfinite(speed_of_sound_mps) or speed_of_sound_mps <= 0.0:
+        raise ValueError("speed_of_sound_mps must be finite and positive")
+    if len(observations) < 2:
+        raise ValueError("at least 2 observations are required for range differences")
+    ref = max(observations, key=lambda o: (o.snr_db, -o.arrival_time_s))
+    pairs = [
+        (obs, speed_of_sound_mps * (obs.arrival_time_s - ref.arrival_time_s))
+        for obs in observations
+        if obs is not ref
+    ]
+    return ref, pairs
+
+
+def _detect_is_3d(positions: Sequence[Vec3], force_2d: Optional[bool] = None) -> bool:
+    if force_2d is not None:
+        return not force_2d
+    zs = [p.z for p in positions]
+    return (max(zs) - min(zs)) > 1e-6
+
+
+def _validate_geometry(positions: Sequence[Vec3], is_3d: bool) -> None:
+    min_nodes = 4 if is_3d else 3
+    if len(positions) < min_nodes:
+        raise ValueError(f"at least {min_nodes} valid observations required for {'3D' if is_3d else '2D'} TDOA")
+    p0 = positions[0]
+    vecs = [(p.x - p0.x, p.y - p0.y, p.z - p0.z) for p in positions[1:]]
+    if not is_3d:
+        area = max(abs(a[0] * b[1] - a[1] * b[0]) for i, a in enumerate(vecs) for b in vecs[i + 1 :])
+        if area <= 1e-9:
+            raise ValueError("receiver geometry is collinear in 2D")
+        return
+    vol = max(
+        abs(a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]))
+        for i, a in enumerate(vecs)
+        for j, b in enumerate(vecs[i + 1 :], start=i + 1)
+        for c in vecs[j + 1 :]
+    )
+    if vol <= 1e-9:
+        raise ValueError("receiver geometry is coplanar or degenerate in 3D")
