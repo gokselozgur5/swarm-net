@@ -227,3 +227,44 @@ pub fn estimate_linear_drift(samples: &[ClockSample], config: ClockSyncConfig) -
         sample_count: samples.len(),
     })
 }
+
+/// Stateful sliding-window clock offset and drift estimator.
+#[derive(Debug, Clone)]
+pub struct ClockSyncFilter {
+    config: ClockSyncConfig,
+    samples: Vec<ClockSample>,
+    model: Option<ClockModel>,
+}
+
+impl ClockSyncFilter {
+    /// Creates a new filter after validating `config`.
+    pub fn new(config: ClockSyncConfig) -> Result<Self, ClockSyncError> {
+        config.validate()?;
+        Ok(Self { config, samples: Vec::new(), model: None })
+    }
+
+    /// Ingests a four-timestamp exchange, rejecting excessive RTT or outlier spikes.
+    pub fn ingest(&mut self, exchange: TimestampExchange) -> Result<ClockModel, ClockSyncError> {
+        let sample = compute_exchange_sample(exchange)?;
+        if sample.rtt_s > self.config.max_rtt_s {
+            return Err(ClockSyncError::ExcessiveRtt);
+        }
+        self.samples.push(sample);
+        let inliers = reject_outliers(&self.samples, self.config)?;
+        if !inliers.last().is_some_and(|last| *last == sample) {
+            self.samples.pop();
+            return Err(ClockSyncError::OutlierRejected);
+        }
+        if self.samples.len() > self.config.window_capacity {
+            self.samples.remove(0);
+        }
+        let model = estimate_linear_drift(&inliers, self.config)?;
+        self.model = Some(model);
+        Ok(model)
+    }
+
+    /// Returns the active clock model if at least one valid sample was ingested.
+    pub fn model(&self) -> Option<ClockModel> {
+        self.model
+    }
+}
