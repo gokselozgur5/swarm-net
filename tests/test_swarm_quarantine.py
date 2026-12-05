@@ -36,3 +36,33 @@ def test_nominal_motion_stays_trusted() -> None:
     assert d2.assessment.implied_speed_mps == pytest.approx(20.0)
     assert guard.trusted_nodes() == ["uav-1"]
     assert guard.quarantined_nodes() == []
+
+
+def test_invalid_signature_latches_without_poisoning_anchor() -> None:
+    guard = SwarmQuarantineGuard(QuarantineConfig(critical_sig_failures=2))
+    guard.ingest(TelemetryObservation("uav-2", 1.0, (0.0, 0.0, 10.0)))
+    bad1 = guard.ingest(TelemetryObservation("uav-2", 2.0, (9999.0, 0.0, 10.0), signature_valid=False))
+    assert not bad1.accepted and bad1.status == NodeStatus.PROBATION
+    assert AnomalyReason.INVALID_SIGNATURE in bad1.assessment.reasons
+    assert guard.snapshot("uav-2").last_valid_obs.position == (0.0, 0.0, 10.0)
+
+    bad2 = guard.ingest(TelemetryObservation("uav-2", 3.0, (10.0, 0.0, 10.0), signature_valid=False))
+    assert not bad2.accepted and bad2.status == NodeStatus.QUARANTINED
+    assert guard.is_quarantined("uav-2") and guard.quarantined_nodes() == ["uav-2"]
+
+
+def test_position_jump_and_replay_penalize_and_latch() -> None:
+    cfg = QuarantineConfig(max_speed_mps=20.0, position_tolerance_m=2.0, critical_jump_factor=3.0)
+    guard = SwarmQuarantineGuard(cfg)
+    guard.ingest(TelemetryObservation("uav-3", 1.0, (0.0, 0.0, 5.0)))
+    replay = guard.ingest(TelemetryObservation("uav-3", 1.0, (1.0, 0.0, 5.0)))
+    assert not replay.accepted and replay.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
+    assert replay.trust == pytest.approx(0.70)
+
+    mild_jump = guard.ingest(TelemetryObservation("uav-3", 2.0, (35.0, 0.0, 5.0)))
+    assert not mild_jump.accepted and AnomalyReason.POSITION_JUMP in mild_jump.assessment.reasons
+    assert mild_jump.status in (NodeStatus.PROBATION, NodeStatus.QUARANTINED)
+
+    crit = guard.ingest(TelemetryObservation("uav-3", 3.0, (500.0, 0.0, 5.0)))
+    assert crit.assessment.critical and crit.status == NodeStatus.QUARANTINED
+
