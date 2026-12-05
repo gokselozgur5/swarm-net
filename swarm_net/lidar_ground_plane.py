@@ -172,3 +172,32 @@ def refine_plane_inliers(points: Sequence[Vec3]) -> Optional[PlaneModel]:
     nx, ny, nz = (vec.x, vec.y, vec.z) if vec.z >= 0.0 else (-vec.x, -vec.y, -vec.z)
     d = -(nx * cx + ny * cy + nz * cz)
     return PlaneModel(Vec3(nx, ny, nz), d)
+
+
+def evaluate_landing_site(
+    plane: PlaneModel,
+    inlier_count: int,
+    total_points: int,
+    roughness_rms_m: float,
+    thresholds: LandingThresholds,
+) -> GroundPlaneEstimate:
+    """Assess safe touchdown feasibility from plane tilt, roughness, and support."""
+    tilt = plane.tilt_deg()
+    ratio = inlier_count / total_points if total_points > 0 else 0.0
+    reason = ""
+    if inlier_count < thresholds.min_inlier_count or ratio < thresholds.min_inlier_ratio:
+        reason = "insufficient_inliers"
+    elif tilt > thresholds.max_tilt_deg:
+        reason = "excessive_tilt"
+    elif roughness_rms_m > thresholds.max_roughness_m:
+        reason = "excessive_roughness"
+    return GroundPlaneEstimate(
+        plane=plane,
+        tilt_deg=tilt,
+        roughness_rms_m=roughness_rms_m,
+        inlier_count=inlier_count,
+        total_points=total_points,
+        inlier_ratio=ratio,
+        safe_to_land=(reason == ""),
+        rejection_reason=reason,
+    )
