@@ -11,12 +11,15 @@ from swarm_net.telemetry_compress import (
     QuantizedSample,
     TelemetrySample,
     compress_frame,
+    compress_telemetry,
     decode_svarint,
     decode_uvarint,
     decompress_frame,
+    decompress_telemetry,
     dequantize_sample,
     encode_svarint,
     encode_uvarint,
+    measure_compression,
     quantize_sample,
     zigzag_decode,
     zigzag_encode,
@@ -114,3 +117,43 @@ def test_frame_rejects_corruption_and_malformed_headers() -> None:
         decompress_frame(bad_ver)
     with pytest.raises(ValueError, match="too short"):
         decompress_frame(frame[:8])
+
+
+def test_end_to_end_telemetry_stream_and_compression_stats() -> None:
+    cfg = QuantizationConfig()
+    stream = tuple(
+        TelemetrySample(
+            timestamp_ms=10_000 + i * 50,
+            position=(500.0 + i * 0.04, -120.0 + i * 0.02, 45.0),
+            velocity=(0.8, 0.4, 0.0),
+            battery_pct=95.0 - i * 0.01,
+        )
+        for i in range(100)
+    )
+    frame = compress_telemetry(stream, cfg)
+    recovered = decompress_telemetry(frame, cfg)
+    assert len(recovered) == len(stream)
+    for orig, rec in zip(stream, recovered):
+        assert rec.timestamp_ms == orig.timestamp_ms
+        assert abs(rec.battery_pct - orig.battery_pct) <= cfg.battery_step_pct / 2.0 + 1e-12
+    q_stream = tuple(quantize_sample(s, cfg) for s in stream)
+    stats = measure_compression(q_stream)
+    assert stats.sample_count == 100
+    assert stats.compressed_bytes == len(frame)
+    assert stats.compression_ratio > 4.0
+    assert stats.bytes_per_sample < 16.0
+    empty_stats = measure_compression([])
+    assert (empty_stats.sample_count, empty_stats.raw_bytes, empty_stats.bytes_per_sample) == (0, 0, 0.0)
+
+
+def test_frame_rejects_trailing_bytes_and_bad_flags() -> None:
+    raw = bytearray(compress_frame([QuantizedSample(0, (0, 0, 0), (0, 0, 0), 100)]))
+    trailing = bytearray(raw[:-4]) + b"\x00"
+    trailing += struct.pack(">I", zlib.crc32(trailing) & 0xFFFFFFFF)
+    with pytest.raises(ValueError, match="trailing"):
+        decompress_frame(trailing)
+    bad_flags = bytearray(raw)
+    bad_flags[5] = 1
+    bad_flags[-4:] = struct.pack(">I", zlib.crc32(bad_flags[:-4]) & 0xFFFFFFFF)
+    with pytest.raises(ValueError, match="flags"):
+        decompress_frame(bad_flags)
