@@ -206,3 +206,41 @@ pub fn hash_mission_step(step: &MissionStep) -> Result<Digest256, MissionChecksu
     let bytes = canonical_step_bytes(step)?;
     Ok(hash_leaf_bytes(&bytes))
 }
+
+/// Deterministic binary Merkle tree over a sequence of mission steps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissionMerkleTree {
+    levels: Vec<Vec<Digest256>>,
+}
+
+impl MissionMerkleTree {
+    /// Builds a Merkle tree from precomputed leaf digests.
+    pub fn from_leaves(leaves: Vec<Digest256>) -> Result<Self, MissionChecksumError> {
+        if leaves.is_empty() {
+            return Err(MissionChecksumError::EmptyMission);
+        }
+        let mut levels = vec![leaves];
+        while levels.last().expect("levels non-empty").len() > 1 {
+            let current = levels.last().expect("levels non-empty");
+            let mut next = Vec::with_capacity((current.len() + 1) / 2);
+            for pair in current.chunks(2) {
+                let left = pair[0];
+                let right = if pair.len() == 2 { pair[1] } else { pair[0] };
+                next.push(hash_internal_nodes(left, right));
+            }
+            levels.push(next);
+        }
+        Ok(Self { levels })
+    }
+
+    /// Builds a Merkle tree from canonicalized [`MissionStep`] entries.
+    pub fn from_steps(steps: &[MissionStep]) -> Result<Self, MissionChecksumError> {
+        let leaves = steps.iter().map(hash_mission_step).collect::<Result<Vec<_>, _>>()?;
+        Self::from_leaves(leaves)
+    }
+
+    /// Returns the Merkle root digest for the entire mission plan.
+    pub fn root(&self) -> Digest256 {
+        self.levels.last().expect("levels non-empty")[0]
+    }
+}
