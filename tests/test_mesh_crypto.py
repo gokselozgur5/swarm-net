@@ -29,7 +29,24 @@ def test_replay_nonce_rejected_and_evicted_after_capacity() -> None:
     assert crypto.verify(f1) is False
     assert crypto.verify(f2) is True
     assert crypto.verify(f3) is True
-    assert crypto.verify(f1) is True
+    assert crypto.verify(f1) is False
+
+
+def test_numeric_nonce_accepts_in_window_gap() -> None:
+    window = NonceWindow(capacity=64)
+    assert window.accept("100") is True
+    assert window.accept("50") is True
+    assert window.accept("50") is False
+
+
+def test_numeric_nonce_behind_bound_rejected_if_unseen() -> None:
+    window = NonceWindow(capacity=4)
+    assert window.accept("100") is True
+    assert window.accept("95") is False
+
+
+def test_empty_nonce_rejected() -> None:
+    assert NonceWindow(capacity=8).accept("") is False
 
 
 def test_key_rotation_grace_and_eviction() -> None:
