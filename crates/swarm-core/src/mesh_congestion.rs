@@ -1,5 +1,7 @@
 //! Deterministic swarm mesh congestion controller and priority QoS dropper.
 
+use std::collections::VecDeque;
+
 /// Errors returned by congestion configuration and queue operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CongestionError {
@@ -107,5 +109,44 @@ impl DropStats {
     /// Returns total dispatched bytes across all traffic classes.
     pub fn total_dispatched_bytes(&self) -> u64 {
         self.per_class.iter().map(|s| s.dispatched_bytes).sum()
+    }
+}
+
+/// Reason a mesh packet was dropped by the QoS admission policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DropReason {
+    PacketExceedsBudget,
+    ClassCapReached,
+    QueueFull,
+}
+
+/// Result of attempting to enqueue a mesh packet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnqueueOutcome {
+    Admitted { preempted: usize },
+    Dropped { reason: DropReason },
+}
+
+/// Priority QoS queue and token-bucket bandwidth regulator for swarm mesh links.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MeshCongestionQueue {
+    config: CongestionConfig,
+    queues: [VecDeque<MeshPacket>; 4],
+    queued_bytes: usize,
+    token_millibytes: u128,
+    stats: DropStats,
+}
+
+impl MeshCongestionQueue {
+    /// Creates a new congestion queue with a full initial burst budget.
+    pub fn new(config: CongestionConfig) -> Result<Self, CongestionError> {
+        config.validate()?;
+        Ok(Self {
+            token_millibytes: (config.burst_bytes as u128) * 1000,
+            config,
+            queues: std::array::from_fn(|_| VecDeque::new()),
+            queued_bytes: 0,
+            stats: DropStats::default(),
+        })
     }
 }
