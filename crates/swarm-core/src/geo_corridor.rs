@@ -189,3 +189,38 @@ impl GeoCorridorRegistry {
         Ok(conflicts)
     }
 }
+
+/// Search bounds for resolving corridor conflicts via altitude or time shifts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShiftConfig {
+    pub altitude_step_m: f64,
+    pub max_altitude_steps: usize,
+    pub time_step_s: f64,
+    pub max_time_steps: usize,
+    pub min_altitude_m: f64,
+    pub max_altitude_m: f64,
+}
+
+impl Default for ShiftConfig {
+    fn default() -> Self {
+        Self { altitude_step_m: 15.0, max_altitude_steps: 4, time_step_s: 10.0, max_time_steps: 12, min_altitude_m: 10.0, max_altitude_m: 150.0 }
+    }
+}
+
+/// Suggested altitude or time adjustment that clears all corridor conflicts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShiftSuggestion {
+    pub altitude_delta_m: f64,
+    pub time_delta_s: f64,
+    pub adjusted: CorridorReservation,
+}
+
+impl ShiftConfig {
+    pub fn validate(&self) -> Result<(), GeoCorridorError> {
+        let valid = self.altitude_step_m.is_finite() && self.altitude_step_m > 0.0
+            && self.time_step_s.is_finite() && self.time_step_s > 0.0
+            && self.min_altitude_m.is_finite() && self.max_altitude_m.is_finite()
+            && self.min_altitude_m < self.max_altitude_m;
+        if valid { Ok(()) } else { Err(GeoCorridorError::InvalidShiftConfig) }
+    }
+}
