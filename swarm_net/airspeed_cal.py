@@ -244,3 +244,28 @@ def tas_to_cas(
 ) -> float:
     """Convert true airspeed (m/s) to calibrated airspeed (m/s)."""
     return dp_to_cas(tas_to_dp(tas_mps, static_pressure_pa, temp_c))
+
+
+def _broadcast_series(value: float | Sequence[float], count: int, name: str) -> list[float]:
+    if isinstance(value, (int, float)):
+        return [_require_finite(float(value), name)] * count
+    items = [_require_finite(float(v), name) for v in value]
+    if len(items) != count:
+        raise ValueError(f"{name} length {len(items)} must match sample count {count}")
+    return items
+
+
+def estimate_zero_offset(
+    static_dp_samples_pa: Sequence[float],
+    trim_fraction: float = 0.1,
+) -> float:
+    """Estimate pitot zero-flow pressure offset (Pa) via trimmed mean."""
+    vals = sorted(_require_finite(float(v), "static_dp_samples_pa") for v in static_dp_samples_pa)
+    if not vals:
+        raise ValueError("static_dp_samples_pa must not be empty")
+    frac = _require_finite(trim_fraction, "trim_fraction")
+    if not (0.0 <= frac < 0.5):
+        raise ValueError("trim_fraction must be in [0.0, 0.5)")
+    trim = min(int(len(vals) * frac), (len(vals) - 1) // 2)
+    core = vals[trim : len(vals) - trim] if trim > 0 else vals
+    return sum(core) / len(core)
