@@ -219,3 +219,25 @@ class PerturbObserveMPPT:
             self._direction = -self._direction
         self._target_v = next_v
         return next_v
+
+    def step(self, measured_voltage_v: float, measured_current_a: float) -> MPPTCommand:
+        """Advance MPPT tracker by one voltage and current measurement sample."""
+        if not (math.isfinite(measured_voltage_v) and math.isfinite(measured_current_a)):
+            raise ValueError("measured voltage and current must be finite")
+        if measured_voltage_v < 0.0 or measured_current_a < 0.0:
+            raise ValueError("measured voltage and current must be non-negative")
+        power_w = measured_voltage_v * measured_current_a
+        if power_w < self.config.min_power_w:
+            self._prev_v, self._prev_p = None, None
+            return MPPTCommand(self._target_v, power_w, 0.0, False, False)
+        if self._prev_v is None or self._prev_p is None:
+            self._prev_v, self._prev_p = measured_voltage_v, power_w
+            next_v = self._advance_voltage(measured_voltage_v)
+            return MPPTCommand(next_v, power_w, next_v - measured_voltage_v, False, True)
+        dp, dv = power_w - self._prev_p, measured_voltage_v - self._prev_v
+        locked = abs(dp) <= self.config.hysteresis_w
+        if not locked and dp * dv < 0.0:
+            self._direction = -self._direction
+        next_v = self._target_v if locked else self._advance_voltage(measured_voltage_v)
+        self._prev_v, self._prev_p = measured_voltage_v, power_w
+        return MPPTCommand(next_v, power_w, 0.0 if locked else next_v - measured_voltage_v, locked, True)
