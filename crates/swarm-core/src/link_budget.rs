@@ -193,3 +193,45 @@ pub fn compute_thermal_noise_dbm(
     }
     Ok(10.0 * (BOLTZMANN_J_PER_K * temp_k * bandwidth_hz * 1_000.0).log10() + noise_figure_db)
 }
+
+/// Computes the n-th Fresnel zone radius (m) at point `(d1_m, d2_m)` for frequency `freq_hz`.
+pub fn compute_fresnel_radius_m(
+    zone_n: u8,
+    d1_m: f64,
+    d2_m: f64,
+    freq_hz: f64,
+) -> Result<f64, LinkBudgetError> {
+    if zone_n == 0 {
+        return Err(LinkBudgetError::InvalidFresnelZone);
+    }
+    if !d1_m.is_finite() || !d2_m.is_finite() || !freq_hz.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if d1_m <= 0.0 || d2_m <= 0.0 {
+        return Err(LinkBudgetError::InvalidDistance);
+    }
+    if freq_hz <= 0.0 {
+        return Err(LinkBudgetError::InvalidFrequency);
+    }
+    let wavelength_m = SPEED_OF_LIGHT_MPS / freq_hz;
+    Ok((f64::from(zone_n) * wavelength_m * d1_m * d2_m / (d1_m + d2_m)).sqrt())
+}
+
+/// Computes vertical clearance (m) between the Tx-Rx line-of-sight ray and an obstacle top.
+pub fn los_clearance_m(
+    tx_alt_m: f64,
+    rx_alt_m: f64,
+    d1_m: f64,
+    d2_m: f64,
+    obstacle_top_m: f64,
+) -> Result<f64, LinkBudgetError> {
+    let vals = [tx_alt_m, rx_alt_m, d1_m, d2_m, obstacle_top_m];
+    if vals.iter().any(|v| !v.is_finite()) {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if d1_m <= 0.0 || d2_m <= 0.0 {
+        return Err(LinkBudgetError::InvalidDistance);
+    }
+    let los_alt_m = tx_alt_m + (rx_alt_m - tx_alt_m) * (d1_m / (d1_m + d2_m));
+    Ok(los_alt_m - obstacle_top_m)
+}
