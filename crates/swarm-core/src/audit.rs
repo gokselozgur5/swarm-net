@@ -117,9 +117,18 @@ impl AuditLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard, OnceLock};
+
+    fn audit_serial() -> MutexGuard<'static, ()> {
+        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+        LOCK.get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 
     #[test]
     fn record_and_verify_chain() {
+        let _guard = audit_serial();
         let mut log = AuditLog::new();
         assert!(log.is_empty());
         log.record(100, 1, AuditSeverity::Info, "boot");
@@ -131,6 +140,7 @@ mod tests {
 
     #[test]
     fn tamper_detection_fails_verification() {
+        let _guard = audit_serial();
         let mut log = AuditLog::new();
         log.record(100, 1, AuditSeverity::Info, "boot");
         log.record(200, 2, AuditSeverity::Warn, "drift");
@@ -140,6 +150,7 @@ mod tests {
 
     #[test]
     fn severity_filtering() {
+        let _guard = audit_serial();
         let mut log = AuditLog::new();
         log.record(10, 1, AuditSeverity::Info, "init");
         log.record(20, 1, AuditSeverity::Warn, "wind");
@@ -150,6 +161,7 @@ mod tests {
 
     #[test]
     fn severity_iter_empty_and_no_match_yield_nothing() {
+        let _guard = audit_serial();
         let log = AuditLog::new();
         assert_eq!(log.iter_at_least(AuditSeverity::Info).count(), 0);
         let mut log = AuditLog::new();
@@ -159,6 +171,7 @@ mod tests {
 
     #[test]
     fn severity_iter_matches_eager_insertion_order() {
+        let _guard = audit_serial();
         let log = log_with_alternating_severities(9);
         let eager = log.entries_at_least(AuditSeverity::Warn);
         let lazy: Vec<_> = log.iter_at_least(AuditSeverity::Warn).collect();
@@ -180,10 +193,6 @@ mod tests {
 
     fn with_alloc_probe<F: FnOnce() -> T, T>(f: F) -> T {
         use crate::test_alloc;
-        use std::sync::{Mutex, OnceLock};
-        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-        let lock = LOCK.get_or_init(|| Mutex::new(()));
-        let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         test_alloc::reset();
         let out = f();
         assert_eq!(test_alloc::requests(), 0);
@@ -200,6 +209,7 @@ mod tests {
 
     #[test]
     fn severity_first_match_avoids_result_vector_allocation() {
+        let _guard = audit_serial();
         let log = log_all_info(8192);
         let first = with_alloc_probe(|| log.iter_at_least(AuditSeverity::Info).next());
         assert_eq!(first, Some(&log.entries[0]));
@@ -207,6 +217,7 @@ mod tests {
 
     #[test]
     fn severity_count_avoids_result_vector_allocation() {
+        let _guard = audit_serial();
         let log = log_all_info(8192);
         let count = with_alloc_probe(|| log.count_at_least(AuditSeverity::Info));
         assert_eq!(count, 8192);
