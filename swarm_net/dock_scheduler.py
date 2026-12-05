@@ -1,0 +1,50 @@
+"""Multi-UAV charging dock and turnaround scheduler."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class DockSchedulerConfig:
+    """Configuration for turnaround duration and critical margin thresholds."""
+
+    target_soc_pct: float = 95.0
+    charge_rate_pct_per_min: float = 2.5
+    landing_overhead_s: float = 20.0
+    swap_takeoff_overhead_s: float = 15.0
+
+    def __post_init__(self) -> None:
+        if not 0.0 < self.target_soc_pct <= 100.0:
+            raise ValueError("target_soc_pct must be in (0, 100]")
+        if self.charge_rate_pct_per_min <= 0.0:
+            raise ValueError("charge_rate_pct_per_min must be positive")
+        if self.landing_overhead_s < 0.0 or self.swap_takeoff_overhead_s < 0.0:
+            raise ValueError("overhead durations must be non-negative")
+
+
+@dataclass(frozen=True)
+class TurnaroundRequest:
+    """Queued UAV turnaround request with priority and battery margin telemetry."""
+
+    uav_id: str
+    battery_pct: float
+    reserve_margin_pct: float = 15.0
+    priority: int = 0
+    requested_at_s: float = 0.0
+    target_soc_pct: float | None = None
+
+    def __post_init__(self) -> None:
+        if not self.uav_id.strip():
+            raise ValueError("uav_id must not be empty")
+        if not 0.0 <= self.battery_pct <= 100.0:
+            raise ValueError("battery_pct must be in [0, 100]")
+        if not 0.0 <= self.reserve_margin_pct <= 100.0:
+            raise ValueError("reserve_margin_pct must be in [0, 100]")
+        if self.target_soc_pct is not None and not 0.0 < self.target_soc_pct <= 100.0:
+            raise ValueError("target_soc_pct must be in (0, 100]")
+
+    @property
+    def battery_margin_pct(self) -> float:
+        """Return usable battery percentage above the reserve safety floor."""
+        return self.battery_pct - self.reserve_margin_pct
