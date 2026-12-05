@@ -156,3 +156,34 @@ def recommended_winch_payout_m(
         raise ValueError("target_sag_ratio must be in [0.0, 0.25)")
     chord = anchor.distance_to(drone_pos)
     return chord * (1.0 + (8.0 / 3.0) * target_sag_ratio * target_sag_ratio)
+
+
+def check_tether_envelope(
+    state: TetherState,
+    cfg: WinchConfig = WinchConfig(),
+) -> EnvelopeStatus:
+    """Evaluate winch tension, cable length, clearance, and elevation envelope."""
+    est = estimate_catenary_and_tension(state, cfg)
+    rec_payout = recommended_winch_payout_m(state.anchor, state.drone_pos)
+    within_max = state.paid_out_length_m <= cfg.max_tether_length_m
+    covers_chord = state.paid_out_length_m >= est.chord_length_m - 1e-6 and state.paid_out_length_m > 0.0
+    above_min_t = est.estimated_tension_n >= cfg.min_tension_n
+    below_max_t = est.estimated_tension_n <= cfg.max_tension_n
+    alt_ok = est.altitude_agl_m >= cfg.min_ground_clearance_m
+    cable_ok = est.min_cable_clearance_m >= 0.0
+    elevation_ok = est.elevation_deg >= cfg.min_elevation_deg
+    rules = (
+        (within_max, "max_tether_length_exceeded"),
+        (covers_chord, "insufficient_payout_for_chord"),
+        (above_min_t, "tension_below_min"),
+        (below_max_t, "tension_above_max"),
+        (alt_ok, "altitude_below_clearance"),
+        (cable_ok, "cable_ground_snag_risk"),
+        (elevation_ok, "elevation_below_min"),
+    )
+    violations = tuple(tag for ok, tag in rules if not ok)
+    length_ok = within_max and covers_chord
+    tension_ok = above_min_t and below_max_t
+    clearance_ok = alt_ok and cable_ok
+    safe = length_ok and tension_ok and clearance_ok and elevation_ok
+    return EnvelopeStatus(safe, tension_ok, length_ok, clearance_ok, elevation_ok, rec_payout, violations, est)
