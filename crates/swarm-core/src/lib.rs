@@ -46,6 +46,7 @@ pub mod lidar;
 pub mod los_guidance;
 pub mod mag_cal;
 pub mod mavlink;
+pub mod mesh_congestion;
 pub mod mesh_crypto;
 pub mod metrics;
 pub mod mission_dsl;
