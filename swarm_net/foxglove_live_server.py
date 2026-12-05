@@ -98,8 +98,10 @@ def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
     lock = state.setdefault("lock", threading.Lock())
     previous: dict[str, Vec3] = {}
     speed = 2.0
+    mesh = None
     if state.get("sim") is not None:
         speed = state["sim"].speed_mps
+        mesh = state["sim"].mesh
         previous = {d.drone_id: d.position for d in state["sim"].drones.values()}
     if previous:
         cx = sum(p.x for p in previous.values()) / len(previous)
@@ -124,7 +126,11 @@ def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
         state["goal"] = plan.mission_name
         state["formation"] = plan.formation
         state["_last_t"] = None
-        state["sim"] = SwarmSimulation(drones=drones, tasks=tasks, speed_mps=speed)
+        sim = SwarmSimulation(drones=drones, tasks=tasks, speed_mps=speed, mesh=mesh)
+        sim.mesh.pending_mission = {
+            f"drone-{i + 1}": tasks[f"wp-{i + 1}"] for i in range(len(offsets))
+        }
+        state["sim"] = sim
 
 
 def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> bytes:
