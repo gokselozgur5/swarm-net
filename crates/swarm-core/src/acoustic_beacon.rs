@@ -229,3 +229,31 @@ fn compute_rms_residual(
     }
     if count == 0 { 0.0 } else { (sum_sq / count as f64).sqrt() }
 }
+
+fn accumulate_normal_system(
+    pos: Vec3,
+    observations: &[ReceiverObservation],
+    ref_idx: usize,
+    speed: f64,
+) -> ([[f64; 3]; 3], [f64; 3]) {
+    let ref_obs = observations[ref_idx];
+    let (d_ref, u_ref) = unit_ray(pos, ref_obs.position);
+    let mut mat = [[0.0; 3]; 3];
+    let mut rhs = [0.0; 3];
+    for (idx, obs) in observations.iter().enumerate() {
+        if idx == ref_idx {
+            continue;
+        }
+        let (d_i, u_i) = unit_ray(pos, obs.position);
+        let r = (d_i - d_ref) - (obs.arrival_time_s - ref_obs.arrival_time_s) * speed;
+        let j = [u_i.x - u_ref.x, u_i.y - u_ref.y, u_i.z - u_ref.z];
+        let w = ((obs.snr_db.max(0.0) + 1.0) / 10.0).clamp(0.1, 4.0);
+        for row in 0..3 {
+            rhs[row] -= w * j[row] * r;
+            for col in 0..3 {
+                mat[row][col] += w * j[row] * j[col];
+            }
+        }
+    }
+    (mat, rhs)
+}
