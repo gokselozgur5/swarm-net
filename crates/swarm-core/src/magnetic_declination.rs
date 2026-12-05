@@ -278,3 +278,33 @@ impl MagneticDeclinationEstimator {
         Ok(true_to_magnetic_deg(true_deg, est.declination_deg))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_query(lat_deg: f64, lon_deg: f64) -> GeoMagneticQuery {
+        GeoMagneticQuery { lat_deg, lon_deg, alt_m: 100.0, decimal_year: 2025.0 }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_coordinates() {
+        let bad_cfg = DeclinationConfig { min_horizontal_nt: 0.0, ..Default::default() };
+        assert_eq!(bad_cfg.validate(), Err(DeclinationError::InvalidConfig("min_horizontal_nt must be > 0")));
+        let nan_q = GeoMagneticQuery { lat_deg: f64::NAN, ..sample_query(0.0, 0.0) };
+        assert_eq!(estimate_declination(nan_q), Err(DeclinationError::NonFiniteInput));
+        assert_eq!(estimate_declination(sample_query(91.0, 0.0)), Err(DeclinationError::InvalidLatitude));
+        assert_eq!(estimate_declination(sample_query(0.0, -181.0)), Err(DeclinationError::InvalidLongitude));
+        let bad_alt = GeoMagneticQuery { alt_m: 300_000.0, ..sample_query(0.0, 0.0) };
+        assert_eq!(estimate_declination(bad_alt), Err(DeclinationError::InvalidAltitude));
+        let bad_yr = GeoMagneticQuery { decimal_year: 2100.0, ..sample_query(0.0, 0.0) };
+        assert_eq!(estimate_declination(bad_yr), Err(DeclinationError::InvalidYear));
+    }
+
+    #[test]
+    fn guards_near_magnetic_pole_when_horizontal_too_weak() {
+        let cfg = DeclinationConfig { min_horizontal_nt: 50_000.0, ..Default::default() };
+        let res = estimate_declination_with_config(sample_query(82.0, -160.0), &cfg);
+        assert_eq!(res, Err(DeclinationError::NearMagneticPole));
+    }
+}
