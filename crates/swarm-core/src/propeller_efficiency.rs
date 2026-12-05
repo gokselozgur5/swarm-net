@@ -170,3 +170,46 @@ pub fn solve_service_ceiling(config: &PropellerConfig, isa_temp_offset_c: f64, m
         thrust_to_weight_at_ceiling: est.thrust_to_weight,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quad_config() -> PropellerConfig {
+        PropellerConfig {
+            mass_kg: 2.5,
+            rotor_count: 4,
+            disk_area_per_rotor_m2: 0.08,
+            figure_of_merit: 0.72,
+            propulsive_efficiency: 0.78,
+            max_shaft_power_w: 900.0,
+            sea_level_max_thrust_n: 55.0,
+            equivalent_flat_plate_area_m2: 0.04,
+            avionics_power_w: 25.0,
+            usable_battery_wh: 220.0,
+        }
+    }
+
+    #[test]
+    fn isa_density_matches_standard_and_decreases_with_altitude() {
+        let sl = isa_air_density_kg_m3(0.0, 0.0).unwrap();
+        let mid = isa_air_density_kg_m3(5_000.0, 0.0).unwrap();
+        let strat = isa_air_density_kg_m3(12_000.0, 0.0).unwrap();
+        let hot = isa_air_density_kg_m3(0.0, 20.0).unwrap();
+        assert!((sl - 1.225).abs() < 1e-3);
+        assert!(mid < sl && strat < mid && hot < sl);
+        assert_eq!(isa_air_density_kg_m3(25_000.0, 0.0), Err(PropellerError::InvalidAltitude));
+    }
+
+    #[test]
+    fn hover_and_cruise_power_scale_with_density_and_speed() {
+        let cfg = quad_config();
+        let sl = estimate_performance(&cfg, 0.0, 0.0, 0.0).unwrap();
+        let high = estimate_performance(&cfg, 4_000.0, 0.0, 0.0).unwrap();
+        let cruise = estimate_performance(&cfg, 0.0, 0.0, 12.0).unwrap();
+        assert!((sl.required_shaft_power_w - hover_shaft_power_w(&cfg, sl.air_density_kg_m3).unwrap()).abs() < 1e-9);
+        assert!(high.required_shaft_power_w > sl.required_shaft_power_w);
+        assert!(high.endurance_min < sl.endurance_min);
+        assert!(cruise.range_km > 0.0 && cruise.available_thrust_n > 0.0);
+    }
+}
