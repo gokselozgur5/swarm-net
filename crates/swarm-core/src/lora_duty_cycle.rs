@@ -423,4 +423,40 @@ mod tests {
         let est = estimate_airtime(&implicit).unwrap();
         assert!(est.total_us > 0 && !est.low_data_rate_opt);
     }
+
+    #[test]
+    fn sliding_window_budget_and_next_slot_estimator() {
+        let cfg = DutyCycleConfig { duty_cycle_fraction: 0.10, window_ms: 10_000, safety_margin_us: 0 };
+        let mut reg = DutyCycleRegulator::new(cfg).unwrap();
+        assert_eq!(reg.config().budget_us(), 1_000_000);
+
+        let first = reg.try_transmit_airtime(1_000, 600_000).unwrap();
+        assert!(first.allowed && first.remaining_us == 1_000_000);
+
+        let denied = reg.try_transmit_airtime(2_000, 600_000).unwrap();
+        assert!(!denied.allowed);
+        assert_eq!(denied.used_us, 600_000);
+        assert_eq!(denied.next_available_ms, 11_200);
+        assert_eq!(denied.wait_ms, 9_200);
+
+        let at_slot = reg.try_transmit_airtime(denied.next_available_ms, 600_000).unwrap();
+        assert!(at_slot.allowed);
+        assert_eq!(reg.remaining_budget_us(denied.next_available_ms).unwrap(), 0);
+    }
+
+    #[test]
+    fn clock_regression_oversized_and_frame_transmit() {
+        let cfg = DutyCycleConfig { duty_cycle_fraction: 0.01, window_ms: 1_000, safety_margin_us: 0 };
+        let mut reg = DutyCycleRegulator::new(cfg).unwrap();
+        assert_eq!(reg.evaluate_airtime(0, 20_000), Err(DutyCycleError::AirtimeExceedsBudget));
+
+        let frame = LoRaFrameParams { payload_bytes: 0, ..Default::default() };
+        let est = estimate_airtime(&frame).unwrap();
+        let cfg2 = DutyCycleConfig::eu868_one_percent();
+        let mut reg2 = DutyCycleRegulator::new(cfg2).unwrap();
+        assert!(reg2.try_transmit_frame(5_000, &frame).unwrap().allowed);
+        assert!(reg2.utilization_ratio(5_000).unwrap() > 0.0);
+        assert_eq!(reg2.used_airtime_us(4_999), Err(DutyCycleError::ClockRegression));
+        assert_eq!(reg2.prune_expired(5_000 + cfg2.window_ms + est.total_us / 1_000 + 1).unwrap(), 1);
+    }
 }
