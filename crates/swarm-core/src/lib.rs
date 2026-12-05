@@ -27,6 +27,7 @@ pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
 pub mod formation;
+pub mod formation_morph;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod gimbal;
