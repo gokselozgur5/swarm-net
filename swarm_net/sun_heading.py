@@ -33,3 +33,42 @@ def validate_sun_compass_config(cfg: SunCompassConfig) -> None:
         raise ValueError("Require -5.0 <= min_elevation_deg < max_elevation_deg <= 89.9")
     if cfg.max_elevation_error_deg <= 0.0:
         raise ValueError("max_elevation_error_deg must be positive")
+
+
+@dataclass(frozen=True)
+class SolarPosition:
+    """True-horizon solar azimuth clockwise from North and elevation in degrees."""
+
+    azimuth_deg: float
+    elevation_deg: float
+    declination_deg: float
+
+
+@dataclass(frozen=True)
+class SunObservation:
+    """Body-frame sun angle measurement with optional roll and pitch in degrees."""
+
+    body_azimuth_deg: float
+    body_elevation_deg: float
+    roll_deg: float = 0.0
+    pitch_deg: float = 0.0
+    weight: float = 1.0
+
+
+@dataclass(frozen=True)
+class SunHeadingEstimate:
+    """Estimated True North heading and geometric validity diagnostics."""
+
+    heading_deg: float
+    confidence: float
+    valid: bool
+    reason: str
+    solar_azimuth_deg: float
+    solar_elevation_deg: float
+    elevation_error_deg: float
+
+
+def julian_date(utc_dt: datetime) -> float:
+    """Convert a UTC (or naive treated as UTC) datetime to astronomical Julian Date."""
+    dt = utc_dt.replace(tzinfo=timezone.utc) if utc_dt.tzinfo is None else utc_dt.astimezone(timezone.utc)
+    return dt.timestamp() / 86400.0 + 2440587.5
