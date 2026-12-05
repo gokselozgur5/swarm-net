@@ -93,3 +93,45 @@ pub struct SweepPlan {
     pub total_duration_s: f64,
     pub total_drift_offset_m: Vec3,
 }
+
+fn is_finite_vec3(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+impl SarSweepConfig {
+    /// Validates datum, geometry, POD target, and kinematic limits.
+    pub fn validate(&self) -> Result<(), SarSweepError> {
+        let scalars = [
+            self.sweep_width_m,
+            self.track_spacing_m,
+            self.target_pod,
+            self.search_radius_m,
+            self.cross_track_extent_m,
+            self.heading_rad,
+            self.cruise_airspeed_mps,
+        ];
+        if !is_finite_vec3(self.datum_enu_m)
+            || !is_finite_vec3(self.wind_enu_mps)
+            || !is_finite_vec3(self.drift_velocity_mps)
+            || scalars.iter().any(|v| !v.is_finite())
+        {
+            return Err(SarSweepError::NonFiniteInput);
+        }
+        if self.sweep_width_m <= 0.0 || self.track_spacing_m <= 0.0 {
+            return Err(SarSweepError::InvalidConfig("sweep width and spacing must be > 0"));
+        }
+        if self.search_radius_m <= 0.0 || self.cross_track_extent_m <= 0.0 {
+            return Err(SarSweepError::InvalidConfig("search extents must be > 0"));
+        }
+        if self.cruise_airspeed_mps <= 0.0 || !(0.0..1.0).contains(&self.target_pod) || self.target_pod == 0.0 {
+            return Err(SarSweepError::InvalidConfig("invalid airspeed or target POD"));
+        }
+        if self.max_waypoints < 2 {
+            return Err(SarSweepError::InvalidConfig("max_waypoints must be >= 2"));
+        }
+        if self.wind_enu_mps.x.hypot(self.wind_enu_mps.y) >= self.cruise_airspeed_mps {
+            return Err(SarSweepError::ExcessiveWind);
+        }
+        Ok(())
+    }
+}
