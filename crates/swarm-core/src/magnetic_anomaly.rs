@@ -284,4 +284,48 @@ mod tests {
         let dipped = MagSample { mag_body: Vec3::new(43.3, 0.0, 25.0), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 3.0 };
         assert!(evaluate_residuals(&dipped, &reference, &cfg).unwrap().is_anomalous);
     }
+
+    #[test]
+    fn hysteresis_rejection_and_heading_fallback_recovery() {
+        let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
+        let cfg = AnomalyConfig {
+            reject_streak: 2, recover_streak: 3, min_reject_hold_sec: 2.0,
+            fallback_source: HeadingSource::GnssCourse, ..Default::default()
+        };
+        let mut det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
+        let clean = |t| MagSample { mag_body: Vec3::new(25.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: t };
+        let bad = |t| MagSample { mag_body: Vec3::new(60.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: t };
+
+        let s1 = det.update(&bad(1.0)).unwrap();
+        assert_eq!(s1.status, DetectorStatus::Suspect);
+        assert!(!s1.heading_fallback_active);
+        let s2 = det.update(&bad(1.5)).unwrap();
+        assert_eq!(s2.status, DetectorStatus::Rejected);
+        assert!(s2.mag_rejected && s2.heading_fallback_active);
+        assert_eq!(s2.heading_source, HeadingSource::GnssCourse);
+        // Clean streak reaches 3 at t=3.0, but hold time (3.0 - 1.5 = 1.5s < 2.0s) keeps rejection latched.
+        assert!(det.update(&clean(2.0)).unwrap().mag_rejected);
+        assert!(det.update(&clean(2.5)).unwrap().mag_rejected);
+        assert!(det.update(&clean(3.0)).unwrap().mag_rejected);
+        // Once hold time >= 2.0s and clean_streak >= 3, detector clears rejection and restores magnetometer.
+        let rec = det.update(&clean(3.6)).unwrap();
+        assert_eq!(rec.status, DetectorStatus::Nominal);
+        assert!(!rec.mag_rejected && !rec.heading_fallback_active);
+        assert_eq!(rec.heading_source, HeadingSource::Magnetometer);
+        assert_eq!(rec.rejection_events, 1);
+    }
+
+    #[test]
+    fn non_increasing_timestamp_returns_error_and_reset_clears_state() {
+        let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
+        let cfg = AnomalyConfig { reject_streak: 1, ..Default::default() };
+        let mut det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
+        let bad = MagSample { mag_body: Vec3::new(75.0, 0.0, 0.0), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 5.0 };
+        assert!(det.update(&bad).unwrap().mag_rejected);
+        let stale = MagSample { timestamp_sec: 4.5, ..bad };
+        assert_eq!(det.update(&stale), Err(MagneticAnomalyError::NonIncreasingTimestamp));
+        det.reset();
+        assert!(!det.is_rejected());
+        assert_eq!(det.heading_source(), HeadingSource::Magnetometer);
+    }
 }
