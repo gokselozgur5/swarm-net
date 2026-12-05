@@ -435,7 +435,11 @@ mod tests {
         let deg1 = evaluate_rotor_fault(&cfg, single_fault, hover).unwrap();
         assert_eq!(deg1.mode, FaultRecoveryMode::DegradedHover);
         assert_eq!(deg1.rotor_thrusts_n[0], 0.0);
-        assert!(deg1.attitude_residual_nm < 1e-4);
+        assert!(deg1.attitude_residual_nm <= cfg.max_attitude_residual_nm);
+
+        let zero_idle = RotorConfig { min_rotor_thrust_n: 0.0, ..cfg };
+        let exact = evaluate_rotor_fault(&zero_idle, single_fault, hover).unwrap();
+        assert!(exact.attitude_residual_nm < 1e-6);
 
         let opposed_fault = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_0110).unwrap();
         let deg2 = evaluate_rotor_fault(&cfg, opposed_fault, hover).unwrap();
