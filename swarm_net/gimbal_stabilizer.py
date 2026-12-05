@@ -207,3 +207,47 @@ def boresight_error_rad(actual_world: GimbalAngles, desired_world: GimbalAngles)
         + math.sin(actual_world.pitch_rad) * math.sin(desired_world.pitch_rad)
     )
     return math.acos(max(-1.0, min(1.0, dot)))
+
+
+def clamp_gimbal_angles(
+    angles: GimbalAngles, limits: GimbalLimits
+) -> tuple[GimbalAngles, tuple[bool, bool, bool]]:
+    """Clamp gimbal angles to mechanical limits and return per-axis clamp flags."""
+    roll, c_roll = clamp_with_flag(angles.roll_rad, limits.min_roll_rad, limits.max_roll_rad)
+    pitch, c_pitch = clamp_with_flag(angles.pitch_rad, limits.min_pitch_rad, limits.max_pitch_rad)
+    if limits.continuous_yaw:
+        yaw, c_yaw = wrap_angle_rad(angles.yaw_rad), False
+    else:
+        yaw, c_yaw = clamp_with_flag(angles.yaw_rad, limits.min_yaw_rad, limits.max_yaw_rad)
+    return GimbalAngles(roll_rad=roll, pitch_rad=pitch, yaw_rad=yaw), (c_roll, c_pitch, c_yaw)
+
+
+def step_slew_axis(
+    current: float, target: float, max_rate_rad_s: float, dt: float, wrap_shortest: bool = False
+) -> tuple[float, bool]:
+    """Advance one axis toward target respecting maximum slew rate over dt seconds."""
+    delta = shortest_angle_diff_rad(target, current) if wrap_shortest else (target - current)
+    max_step = max_rate_rad_s * dt
+    if abs(delta) > max_step + _EPS:
+        nxt = current + math.copysign(max_step, delta)
+        return (wrap_angle_rad(nxt) if wrap_shortest else nxt), True
+    nxt = current + delta
+    return (wrap_angle_rad(nxt) if wrap_shortest else nxt), False
+
+
+def apply_slew_and_limits(
+    current: GimbalAngles, target: GimbalAngles, limits: GimbalLimits, dt: float
+) -> tuple[GimbalAngles, tuple[bool, bool, bool], bool]:
+    """Clamp target to mechanical stops and slew from current over dt seconds."""
+    _require_finite(dt, "dt")
+    if dt < 0.0:
+        raise ValueError("dt must be non-negative")
+    safe_target, clamped = clamp_gimbal_angles(target, limits)
+    roll, r_lim = step_slew_axis(current.roll_rad, safe_target.roll_rad, limits.max_roll_rate_rad_s, dt)
+    pitch, p_lim = step_slew_axis(current.pitch_rad, safe_target.pitch_rad, limits.max_pitch_rate_rad_s, dt)
+    yaw, y_lim = step_slew_axis(
+        current.yaw_rad, safe_target.yaw_rad, limits.max_yaw_rate_rad_s, dt, wrap_shortest=limits.continuous_yaw
+    )
+    final_angles, final_clamped = clamp_gimbal_angles(GimbalAngles(roll, pitch, yaw), limits)
+    merged_clamped = (clamped[0] or final_clamped[0], clamped[1] or final_clamped[1], clamped[2] or final_clamped[2])
+    return final_angles, merged_clamped, (r_lim or p_lim or y_lim)
