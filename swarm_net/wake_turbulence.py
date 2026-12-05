@@ -88,3 +88,33 @@ class FollowerState:
     follower_id: str
     position_m: tuple[float, float, float]
     velocity_mps: tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+
+@dataclass(frozen=True)
+class WakeConeGeometry:
+    """Downstream wake or rotor wash cone geometry relative to a leader."""
+
+    is_hover_wash: bool
+    downstream_m: float
+    lateral_offset_m: float
+    vertical_offset_m: float
+    radial_offset_m: float
+    cone_radius_m: float
+    wake_age_s: float
+    inside_cone: bool
+
+
+def _validate_vec3(vec: tuple[float, float, float], label: str) -> None:
+    if len(vec) != 3 or not all(math.isfinite(c) for c in vec):
+        raise ValueError(f"{label} must be 3 finite numbers")
+
+
+def _validate_states(source: WakeSourceState, follower: FollowerState) -> None:
+    _validate_vec3(source.position_m, "source.position_m")
+    _validate_vec3(source.velocity_mps, "source.velocity_mps")
+    _validate_vec3(follower.position_m, "follower.position_m")
+    _validate_vec3(follower.velocity_mps, "follower.velocity_mps")
+    if not (math.isfinite(source.mass_kg) and source.mass_kg > 0.0):
+        raise ValueError("source.mass_kg must be finite and > 0")
+    if not (math.isfinite(source.wingspan_or_rotor_m) and source.wingspan_or_rotor_m > 0.0):
+        raise ValueError("source.wingspan_or_rotor_m must be finite and > 0")
