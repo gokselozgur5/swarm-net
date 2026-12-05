@@ -48,3 +48,47 @@ impl Default for KpiWeights {
         }
     }
 }
+
+impl KpiWeights {
+    /// Validates finite non-negative weights with a positive sum.
+    pub fn validate(&self) -> Result<(), KpiError> {
+        let vals = [
+            self.packet_loss,
+            self.energy_efficiency,
+            self.formation_error,
+            self.completion_rate,
+        ];
+        if vals.iter().any(|v| !v.is_finite() || *v < 0.0) || vals.iter().sum::<f64>() <= 0.0 {
+            return Err(KpiError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Aggregator weights, SLA thresholds, and rolling window configuration.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KpiConfig {
+    pub weights: KpiWeights,
+    pub formation_error_scale_m: f64,
+    pub max_packet_loss: f64,
+    pub min_energy_efficiency: f64,
+    pub max_formation_error_m: f64,
+    pub min_completion_rate: f64,
+    pub min_sla_score: f64,
+    pub window_size: usize,
+}
+
+impl Default for KpiConfig {
+    fn default() -> Self {
+        Self {
+            weights: KpiWeights::default(),
+            formation_error_scale_m: 10.0,
+            max_packet_loss: 0.05,
+            min_energy_efficiency: 0.70,
+            max_formation_error_m: 2.5,
+            min_completion_rate: 0.85,
+            min_sla_score: 75.0,
+            window_size: 32,
+        }
+    }
+}
