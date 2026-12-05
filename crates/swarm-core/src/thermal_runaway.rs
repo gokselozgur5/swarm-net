@@ -38,3 +38,46 @@ pub struct CellImbalanceReport {
     pub mean_v: f64,
     pub weakest_cell: usize,
 }
+
+/// Evaluation output from a single thermal runaway guard update.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RunawayAssessment {
+    pub stage: RunawayStage,
+    pub action: GuardAction,
+    pub temp_c: f64,
+    pub slope_c_per_s: f64,
+    pub imbalance: CellImbalanceReport,
+    pub emergency_land: bool,
+}
+
+/// Threshold and filtering parameters for LiPo thermal runaway detection.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ThermalRunawayConfig {
+    pub warn_cell_imbalance_v: f64,
+    pub critical_cell_imbalance_v: f64,
+    pub min_cell_voltage_v: f64,
+    pub warn_slope_c_per_s: f64,
+    pub critical_slope_c_per_s: f64,
+    pub warn_temp_c: f64,
+    pub critical_temp_c: f64,
+    pub min_dt_s: f64,
+    pub slope_ema_alpha: f64,
+    pub sustained_warning_samples: u32,
+}
+
+impl Default for ThermalRunawayConfig {
+    fn default() -> Self {
+        Self {
+            warn_cell_imbalance_v: 0.08,
+            critical_cell_imbalance_v: 0.20,
+            min_cell_voltage_v: 3.20,
+            warn_slope_c_per_s: 0.15,
+            critical_slope_c_per_s: 0.50,
+            warn_temp_c: 55.0,
+            critical_temp_c: 70.0,
+            min_dt_s: 0.05,
+            slope_ema_alpha: 0.40,
+            sustained_warning_samples: 3,
+        }
+    }
+}
