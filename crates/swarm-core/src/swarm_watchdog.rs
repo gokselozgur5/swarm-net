@@ -212,4 +212,23 @@ impl SwarmWatchdog {
     pub fn unregister_subsystem(&mut self, id: &str) -> Result<(), WatchdogError> {
         self.subsystems.remove(id).map(|_| ()).ok_or(WatchdogError::UnknownSubsystem)
     }
+
+    /// Records a monotonic heartbeat for `id`, restoring its health to `Healthy`.
+    pub fn record_heartbeat(&mut self, id: &str, now_ms: u64) -> Result<(), WatchdogError> {
+        if now_ms < self.last_tick_ms {
+            return Err(WatchdogError::NonMonotonicTimestamp);
+        }
+        let entry = self.subsystems.get_mut(id).ok_or(WatchdogError::UnknownSubsystem)?;
+        self.last_tick_ms = now_ms;
+        entry.last_heartbeat_ms = now_ms;
+        entry.missed_ticks = 0;
+        entry.health = SubsystemHealth::Healthy;
+        entry.last_action = RecoveryAction::None;
+        Ok(())
+    }
+
+    /// Resets escalation state and heartbeat baseline for a subsystem at `now_ms`.
+    pub fn reset_subsystem(&mut self, id: &str, now_ms: u64) -> Result<(), WatchdogError> {
+        self.record_heartbeat(id, now_ms)
+    }
 }
