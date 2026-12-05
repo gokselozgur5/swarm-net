@@ -45,3 +45,46 @@ impl SpreadingFactor {
         self as u8
     }
 }
+
+/// Standard sub-GHz LoRa channel bandwidths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u32)]
+pub enum LoRaBandwidth {
+    Bw125kHz = 125_000,
+    Bw250kHz = 250_000,
+    Bw500kHz = 500_000,
+}
+
+impl LoRaBandwidth {
+    /// Converts a raw bandwidth in Hz into a standard LoRa bandwidth variant.
+    pub fn from_hz(hz: u32) -> Result<Self, DutyCycleError> {
+        match hz {
+            125_000 => Ok(Self::Bw125kHz),
+            250_000 => Ok(Self::Bw250kHz),
+            500_000 => Ok(Self::Bw500kHz),
+            _ => Err(DutyCycleError::InvalidBandwidth),
+        }
+    }
+
+    /// Returns the bandwidth in Hertz.
+    pub const fn hz(self) -> u32 {
+        self as u32
+    }
+}
+
+/// LoRa forward error correction coding rate denominator offset (`4 / (4 + cr)`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(u8)]
+pub enum CodingRate {
+    Cr4_5 = 1,
+    Cr4_6 = 2,
+    Cr4_7 = 3,
+    Cr4_8 = 4,
+}
+
+impl CodingRate {
+    /// Returns the Semtech coding rate parameter `CR` in `1..=4`.
+    pub const fn cr_param(self) -> u8 {
+        self as u8
+    }
+}
