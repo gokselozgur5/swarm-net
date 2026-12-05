@@ -106,12 +106,16 @@ def assess_observation(
     config: QuarantineConfig,
 ) -> AnomalyAssessment:
     """Evaluate signature validity, timestamp monotonicity, and 3D position jump."""
+    if not obs.signature_valid:
+        return AnomalyAssessment(
+            min(1.0, max(0.60, config.invalid_sig_penalty)),
+            min(1.0, config.invalid_sig_penalty),
+            (AnomalyReason.INVALID_SIGNATURE,),
+            0.0,
+            False,
+        )
     reasons: list[AnomalyReason] = []
     score, penalty, implied_speed, critical = 0.0, 0.0, 0.0, False
-    if not obs.signature_valid:
-        reasons.append(AnomalyReason.INVALID_SIGNATURE)
-        score += 0.60
-        penalty += config.invalid_sig_penalty
     if prev_obs is not None:
         dt = obs.timestamp_s - prev_obs.timestamp_s
         if dt <= 0.0:
