@@ -68,6 +68,7 @@ pub mod optical_flow;
 pub mod orca;
 pub mod orchestrator;
 pub mod ota;
+pub mod parabolic_landing;
 pub mod path_astar;
 pub mod payload;
 pub mod payload_sling;
@@ -274,6 +275,11 @@ pub use orchestrator::{
     DroneNode, MissionPhase, OrchestratorConfig, OrchestratorError, SwarmOrchestrator,
 };
 pub use ota::{OtaError, OtaManager, OtaManifest, OtaSession, OtaStage, OtaVersion};
+pub use parabolic_landing::{
+    compute_descent_profile, ellipse_boundary_point, is_footprint_safe, predict_footprint,
+    predict_landing_center, DispersionEllipse, LandingError, LandingFootprint, ParachuteConfig,
+    ReleaseState, SafeZone,
+};
 pub use path_astar::{plan_path, GridCell, GridMap};
 pub use payload::{PayloadConfig, PayloadController, PayloadError, PayloadSpec, PayloadState};
 pub use payload_sling::{
