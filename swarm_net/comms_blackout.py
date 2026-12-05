@@ -125,3 +125,49 @@ def propagate_dead_reckoning(
         last_known_pos.y + velocity_mps.y * elapsed_s,
         last_known_pos.z + velocity_mps.z * elapsed_s,
     )
+
+
+def is_rally_point_safe(
+    rally: RallyPoint,
+    drift_radius_m: float,
+    hazards: Sequence[HazardZone] = (),
+    min_clearance_m: float = 5.0,
+) -> bool:
+    """Return True when an active rally point clears all hazards with drift margin."""
+    if not rally.rally_id.strip():
+        raise ValueError("rally_id must not be empty")
+    if not _is_finite_vec3(rally.position) or not math.isfinite(rally.safe_radius_m) or rally.safe_radius_m < 0.0:
+        raise ValueError("rally position must be finite and safe_radius_m non-negative")
+    if not (math.isfinite(drift_radius_m) and math.isfinite(min_clearance_m)) or drift_radius_m < 0.0 or min_clearance_m < 0.0:
+        raise ValueError("drift_radius_m and min_clearance_m must be finite and non-negative")
+    if not rally.active:
+        return False
+    for hazard in hazards:
+        if not _is_finite_vec3(hazard.center) or not math.isfinite(hazard.radius_m) or hazard.radius_m < 0.0:
+            raise ValueError("hazard center must be finite and radius_m non-negative")
+        required_dist = hazard.radius_m + drift_radius_m + min_clearance_m
+        if rally.position.distance_to(hazard.center) < required_dist:
+            return False
+    return True
+
+
+def select_nearest_safe_rally(
+    estimated_pos: Vec3,
+    drift_radius_m: float,
+    rally_points: Sequence[RallyPoint],
+    hazards: Sequence[HazardZone] = (),
+    cfg: BlackoutConfig = BlackoutConfig(),
+) -> Optional[tuple[RallyPoint, float]]:
+    """Select the nearest active rally point clearing all hazards, or None."""
+    validate_blackout_config(cfg)
+    if not _is_finite_vec3(estimated_pos):
+        raise ValueError("estimated_pos must be finite")
+    candidates: list[tuple[float, int, str, RallyPoint]] = []
+    for rally in rally_points:
+        if is_rally_point_safe(rally, drift_radius_m, hazards, cfg.min_rally_clearance_m):
+            dist = estimated_pos.distance_to(rally.position)
+            candidates.append((dist, -rally.priority, rally.rally_id, rally))
+    if not candidates:
+        return None
+    dist, _, _, best = min(candidates, key=lambda item: (item[0], item[1], item[2]))
+    return best, dist
