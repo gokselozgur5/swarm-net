@@ -69,3 +69,43 @@ def test_residual_thresholds_and_fault_classification() -> None:
     for args in [(-1.0, 0.0), (50000.0, 95.0), (float("nan"), 0.0)]:
         with pytest.raises(ValueError):
             evaluate_field_residual(args[0], args[1], ref, cfg)
+
+
+def test_hysteresis_rejection_deadband_and_dwell_recovery() -> None:
+    ref = MagneticReference(30000.0, 0.0, 40000.0)
+    cfg = MagneticAnomalyConfig(
+        norm_enter_ratio=0.10, norm_exit_ratio=0.04,
+        inclination_enter_deg=10.0, inclination_exit_deg=5.0,
+        severe_norm_ratio=0.40, enter_confirm_samples=3, exit_confirm_samples=3, min_reject_dwell_s=0.4,
+    )
+    det = MagneticAnomalyDetector(ref, cfg)
+    assert not det.mag_rejected and not det.heading_fallback_active
+
+    # Two anomalous samples below confirm_count=3 reset when a clean sample arrives.
+    for _ in range(2):
+        st = det.update_ned(34500.0, 0.0, 46000.0, dt_s=0.1)
+        assert not st.mag_rejected and st.anomaly_count > 0
+    st = det.update_ned(30000.0, 0.0, 40000.0, dt_s=0.1)
+    assert not st.mag_rejected and st.anomaly_count == 0
+
+    # Three consecutive anomalies latch rejection and fire fallback edge once.
+    edges = [det.update_ned(34500.0, 0.0, 46000.0, dt_s=0.1).fallback_triggered_edge for _ in range(3)]
+    assert edges == [False, False, True]
+    assert det.mag_rejected and det.heading_fallback_active
+
+    # Deadband (7% norm offset) must not clear rejection even after many samples.
+    for _ in range(5):
+        st = det.update_ned(32100.0, 0.0, 42800.0, dt_s=0.1)
+        assert st.mag_rejected and st.recovery_count == 0 and st.heading_source == "fallback"
+
+    # Three clean samples with total dwell < 0.4s stay rejected until dwell_s >= 0.4s.
+    # Prior deadband added 0.5s, so verify dwell gating separately after reset.
+    det.reset()
+    assert not det.mag_rejected
+    for _ in range(3):
+        det.update_ned(34500.0, 0.0, 46000.0, dt_s=0.1)
+    for idx in range(3):
+        st = det.update_ned(30000.0, 0.0, 40000.0, dt_s=0.1)
+        assert st.mag_rejected and st.recovery_count == idx + 1
+    st = det.update_ned(30000.0, 0.0, 40000.0, dt_s=0.1)
+    assert not st.mag_rejected and not st.heading_fallback_active and st.heading_source == "magnetometer"
