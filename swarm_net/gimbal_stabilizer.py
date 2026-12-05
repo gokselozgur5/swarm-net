@@ -201,12 +201,11 @@ def body_to_world_pointing(body: BodyAttitude, gimbal_body: GimbalAngles) -> Gim
 def boresight_error_rad(actual_world: GimbalAngles, desired_world: GimbalAngles) -> float:
     """Return 3D angular separation in radians between actual and desired boresight vectors."""
     ca, cb = math.cos(actual_world.pitch_rad), math.cos(desired_world.pitch_rad)
-    dot = (
-        ca * math.cos(actual_world.yaw_rad) * cb * math.cos(desired_world.yaw_rad)
-        + ca * math.sin(actual_world.yaw_rad) * cb * math.sin(desired_world.yaw_rad)
-        + math.sin(actual_world.pitch_rad) * math.sin(desired_world.pitch_rad)
-    )
-    return math.acos(max(-1.0, min(1.0, dot)))
+    ux, uy, uz = ca * math.cos(actual_world.yaw_rad), ca * math.sin(actual_world.yaw_rad), math.sin(actual_world.pitch_rad)
+    vx, vy, vz = cb * math.cos(desired_world.yaw_rad), cb * math.sin(desired_world.yaw_rad), math.sin(desired_world.pitch_rad)
+    diff_norm = math.sqrt((ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2)
+    sum_norm = math.sqrt((ux + vx) ** 2 + (uy + vy) ** 2 + (uz + vz) ** 2)
+    return 2.0 * math.atan2(diff_norm, sum_norm)
 
 
 def clamp_gimbal_angles(
