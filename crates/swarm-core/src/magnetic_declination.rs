@@ -307,4 +307,24 @@ mod tests {
         let res = estimate_declination_with_config(sample_query(82.0, -160.0), &cfg);
         assert_eq!(res, Err(DeclinationError::NearMagneticPole));
     }
+
+    #[test]
+    fn hemisphere_inclination_and_regional_declination_match_physics() {
+        let north = estimate_declination(sample_query(41.0, 29.0)).unwrap();
+        let south = estimate_declination(sample_query(-33.8, 151.2)).unwrap();
+        assert!(north.inclination_deg > 45.0);
+        assert!(north.declination_deg > 0.0 && north.declination_deg < 20.0);
+        assert!(north.field_nt.total_nt > 30_000.0);
+        assert!(south.inclination_deg < -45.0);
+    }
+
+    #[test]
+    fn altitude_attenuates_field_and_secular_drift_matches_rate() {
+        let surface = estimate_declination(sample_query(40.0, -105.0)).unwrap();
+        let high_alt = estimate_declination(GeoMagneticQuery { alt_m: 50_000.0, ..sample_query(40.0, -105.0) }).unwrap();
+        assert!(high_alt.field_nt.total_nt < surface.field_nt.total_nt);
+        let future = estimate_declination(GeoMagneticQuery { decimal_year: 2030.0, ..sample_query(40.0, -105.0) }).unwrap();
+        let delta = future.declination_deg - surface.declination_deg;
+        assert!((delta - 5.0 * surface.secular_variation_deg_per_yr).abs() < 0.25);
+    }
 }
