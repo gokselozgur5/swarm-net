@@ -303,6 +303,52 @@ class SwarmWatchdog:
         rec.last_escalation_s = now_s
         return self._emit_event(node_id, rec, now_s, prev, reason)
 
+    def _derive_as_of_state(
+        self, rec: _SubsystemRecord, now_s: float,
+    ) -> tuple[SubsystemHealth, int, RecoveryAction, bool]:
+        age = now_s - rec.last_heartbeat_s
+        if age < 0.0:
+            return rec.health, rec.escalation_level, rec.current_action, rec.deadman_tripped
+        health = rec.health
+        esc = rec.escalation_level
+        action = rec.current_action
+        deadman = rec.deadman_tripped
+        max_lvl = len(rec.policy.escalation_ladder)
+        due = rec.last_escalation_s is None or (now_s - rec.last_escalation_s) >= rec.policy.escalation_interval_s
+        if age >= rec.policy.effective_deadman_s:
+            first_deadman = not deadman
+            deadman = True
+            target = max(2, esc + 1) if first_deadman else (esc + 1 if due else esc)
+            target = min(max_lvl, target)
+            if first_deadman or target > esc or health != SubsystemHealth.DEAD:
+                health = SubsystemHealth.DEAD
+                esc = min(max_lvl, max(1, target))
+                action = self._ladder_action(rec.policy, esc)
+        elif age >= rec.policy.timeout_s:
+            if health not in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
+                health = SubsystemHealth.TIMED_OUT
+                esc = min(max_lvl, max(1, esc))
+                action = self._ladder_action(rec.policy, esc)
+            elif due and esc < max_lvl:
+                esc = esc + 1
+                health = SubsystemHealth.TIMED_OUT
+                action = self._ladder_action(rec.policy, esc)
+        elif age >= rec.policy.timeout_s * rec.policy.warning_ratio and health == SubsystemHealth.HEALTHY:
+            health = SubsystemHealth.DEGRADED
+            esc = min(max_lvl, max(1, 1))
+            action = self._ladder_action(rec.policy, esc)
+        return health, esc, action, deadman
+
+    def _as_of_snapshot(self, node_id: str, rec: _SubsystemRecord, now_s: float) -> SubsystemSnapshot:
+        health, esc, action, deadman = self._derive_as_of_state(rec, now_s)
+        snap = rec.to_snapshot(node_id, now_s)
+        if (health, esc, action, deadman) == (snap.health, snap.escalation_level, snap.current_action, snap.deadman_tripped):
+            return snap
+        return SubsystemSnapshot(
+            node_id, rec.policy.name, health, rec.last_heartbeat_s, snap.age_s,
+            esc, action, rec.timeout_count, rec.recovery_count, rec.clean_streak, deadman,
+        )
+
     def _evaluate_record(self, node_id: str, rec: _SubsystemRecord, now_s: float) -> WatchdogEvent | None:
         age = now_s - rec.last_heartbeat_s
         if age < 0.0:
@@ -358,7 +404,7 @@ class SwarmWatchdog:
     def snapshot(self, node_id: str, subsystem: str, timestamp_s: float | None = None) -> SubsystemSnapshot:
         """Return a snapshot for a single node subsystem."""
         now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
-        return self._get_record(node_id, subsystem).to_snapshot(node_id, now_s)
+        return self._as_of_snapshot(node_id, self._get_record(node_id, subsystem), now_s)
 
     def node_health(self, node_id: str, timestamp_s: float | None = None) -> dict[str, SubsystemSnapshot]:
         """Return snapshots for all subsystems on a node."""
@@ -366,7 +412,7 @@ class SwarmWatchdog:
         subs = self._nodes.get(node_id)
         if subs is None:
             raise KeyError(f"Unknown node: {node_id}")
-        return {name: subs[name].to_snapshot(node_id, now_s) for name in sorted(subs)}
+        return {name: self._as_of_snapshot(node_id, subs[name], now_s) for name in sorted(subs)}
 
     def events(self, node_id: str | None = None) -> tuple[WatchdogEvent, ...]:
         """Return immutable watchdog events, optionally filtered by node_id."""
@@ -377,8 +423,6 @@ class SwarmWatchdog:
     def fleet_summary(self, timestamp_s: float | None = None) -> FleetHealthSummary:
         """Compute fleet-wide health counts, worst action, and critical alerts."""
         now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
-        if timestamp_s is not None:
-            self.evaluate(now_s)
         counts = {tier: 0 for tier in SubsystemHealth}
         highest = RecoveryAction.NONE
         unhealthy: list[str] = []
@@ -390,15 +434,16 @@ class SwarmWatchdog:
             node_dead = False
             for name, rec in sorted(self._nodes[node_id].items()):
                 total_subs += 1
-                counts[rec.health] += 1
-                if _ACTION_SEVERITY[rec.current_action] > _ACTION_SEVERITY[highest]:
-                    highest = rec.current_action
-                if rec.health != SubsystemHealth.HEALTHY:
+                snap = self._as_of_snapshot(node_id, rec, now_s)
+                counts[snap.health] += 1
+                if _ACTION_SEVERITY[snap.current_action] > _ACTION_SEVERITY[highest]:
+                    highest = snap.current_action
+                if snap.health != SubsystemHealth.HEALTHY:
                     node_unhealthy = True
-                if rec.health == SubsystemHealth.DEAD:
+                if snap.health == SubsystemHealth.DEAD:
                     node_dead = True
-                if rec.policy.critical and rec.health in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
-                    alerts.append(f"{node_id}:{name}:{rec.health.value}:{rec.current_action.value}")
+                if rec.policy.critical and snap.health in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
+                    alerts.append(f"{node_id}:{name}:{snap.health.value}:{snap.current_action.value}")
             if node_unhealthy:
                 unhealthy.append(node_id)
             if node_dead:
