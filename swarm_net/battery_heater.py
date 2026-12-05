@@ -219,3 +219,53 @@ def evaluate_preflight_gate(
         eta_to_ready_s=eta_s,
         reasons=tuple(reasons),
     )
+
+
+class BatteryHeaterController:
+    """Stateful cold-weather battery heater and thermal floor controller."""
+
+    def __init__(self, cfg: BatteryHeaterConfig | None = None) -> None:
+        self._cfg = cfg or BatteryHeaterConfig()
+        validate_battery_heater_config(self._cfg)
+        self._integral = 0.0
+        self._prev_error: float | None = None
+        self._last_timestamp_s: float | None = None
+        self._bang_bang_active = False
+        self._last_duty = 0.0
+
+    @property
+    def config(self) -> BatteryHeaterConfig:
+        return self._cfg
+
+    @property
+    def integral(self) -> float:
+        return self._integral
+
+    @property
+    def last_duty(self) -> float:
+        return self._last_duty
+
+    @property
+    def bang_bang_active(self) -> bool:
+        return self._bang_bang_active
+
+    def reset(self) -> None:
+        """Reset PID integrator, hysteresis latch, and timestamp state."""
+        self._integral = 0.0
+        self._prev_error = None
+        self._last_timestamp_s = None
+        self._bang_bang_active = False
+        self._last_duty = 0.0
+
+    def _compute_pid_duty(self, error_c: float, dt_s: float | None) -> float:
+        deriv = 0.0
+        if dt_s is not None and dt_s > 0.0:
+            if self._prev_error is not None:
+                deriv = (error_c - self._prev_error) / dt_s
+            cand_i = max(-self._cfg.integral_limit, min(self._cfg.integral_limit, self._integral + error_c * dt_s))
+            raw = self._cfg.kp * error_c + self._cfg.ki * cand_i + self._cfg.kd * deriv
+            if (0.0 < raw < self._cfg.max_duty) or (raw >= self._cfg.max_duty and error_c < 0.0) or (raw <= 0.0 and error_c > 0.0):
+                self._integral = cand_i
+        self._prev_error = error_c
+        raw_cmd = self._cfg.kp * error_c + self._cfg.ki * self._integral + self._cfg.kd * deriv
+        return max(0.0, min(self._cfg.max_duty, raw_cmd))
