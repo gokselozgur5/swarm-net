@@ -229,3 +229,35 @@ def score_higher_is_better(value: float, floor: float, target: float) -> float:
     if value >= target:
         return 100.0
     return _clamp_score(100.0 * (value - floor) / (target - floor))
+
+
+def compute_score_breakdown(
+    packet_loss_rate: float,
+    energy_efficiency: float,
+    formation_error_m: float,
+    completion_rate: float,
+    policy: SlaPolicy,
+) -> KpiScoreBreakdown:
+    """Compute normalized 0-100 component scores under the given SLA policy."""
+    return KpiScoreBreakdown(
+        packet_loss=score_lower_is_better(packet_loss_rate, policy.max_packet_loss_rate),
+        energy_efficiency=score_higher_is_better(
+            energy_efficiency, policy.min_energy_efficiency, policy.target_energy_efficiency
+        ),
+        formation_error=score_lower_is_better(formation_error_m, policy.max_formation_error_m),
+        completion_rate=score_higher_is_better(
+            completion_rate, policy.min_completion_rate, policy.target_completion_rate
+        ),
+    )
+
+
+def compute_weighted_sla_score(breakdown: KpiScoreBreakdown, weights: KpiWeights) -> float:
+    """Combine KPI component scores into a single 0-100 SLA score."""
+    w_loss, w_energy, w_form, w_comp = weights.normalized()
+    total = (
+        breakdown.packet_loss * w_loss
+        + breakdown.energy_efficiency * w_energy
+        + breakdown.formation_error * w_form
+        + breakdown.completion_rate * w_comp
+    )
+    return _clamp_score(total)
