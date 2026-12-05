@@ -59,3 +59,38 @@ def test_bundle_ordering_and_battery_penalty() -> None:
     dead = AuctionAgent("uav4", start, battery=90.0, alive=False)
     assert evaluate_bundle(dead, [t_near], cfg) is None
     assert evaluate_bundle(healthy, [t_near, t_near], cfg) is None
+
+
+def test_large_bundle_ordering_and_bid_generation() -> None:
+    start = Vec3(0.0, 0.0, 0.0)
+    tasks = [
+        AuctionTask("t4", Vec3(40.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("t1", Vec3(5.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("t3", Vec3(25.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("t5", Vec3(60.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("t2", Vec3(12.0, 0.0, 0.0), reward=80.0, required_capability="thermal"),
+    ]
+    ordered = order_bundle_tasks(start, tasks)
+    assert [t.task_id for t in ordered] == ["t1", "t2", "t3", "t4", "t5"]
+
+    agent = AuctionAgent("uav1", start, battery=100.0, capabilities=frozenset({"thermal"}))
+    cfg = AuctionConfig(max_bundle_size=2, energy_per_meter=0.05)
+    bids = generate_agent_bids(agent, tasks, cfg, candidate_limit=3)
+    assert bids and all(len(b.task_ids) <= 2 for b in bids)
+    assert all(b.net_value > 0.0 for b in bids)
+    assert all(set(b.task_ids).issubset({"t1", "t2", "t3"}) for b in bids)
+
+
+def test_conflict_free_bundle_resolution() -> None:
+    bids = [
+        BundleBid("a1", ("t1", "t2"), travel_distance=10.0, battery_used=5.0, total_cost=12.0, total_reward=100.0, net_value=88.0),
+        BundleBid("a2", ("t2", "t3"), travel_distance=12.0, battery_used=6.0, total_cost=15.0, total_reward=90.0, net_value=75.0),
+        BundleBid("a2", ("t3",), travel_distance=5.0, battery_used=3.0, total_cost=6.0, total_reward=50.0, net_value=44.0),
+        BundleBid("a1", ("t4",), travel_distance=8.0, battery_used=4.0, total_cost=10.0, total_reward=30.0, net_value=20.0),
+        BundleBid("a3", ("t4",), travel_distance=30.0, battery_used=10.0, total_cost=40.0, total_reward=25.0, net_value=-15.0),
+    ]
+    res = resolve_bundle_bids(bids, task_ids=("t1", "t2", "t3", "t4"))
+    assert res.assignments == {"a1": ("t1", "t2"), "a2": ("t3",)}
+    assert res.task_owners == {"t1": "a1", "t2": "a1", "t3": "a2"}
+    assert res.unassigned_tasks == ("t4",)
+    assert res.total_net_value == pytest.approx(132.0)
