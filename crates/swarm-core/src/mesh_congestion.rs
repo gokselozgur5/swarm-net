@@ -260,3 +260,47 @@ impl MeshCongestionQueue {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pkt(seq: u64, class: TrafficClass, bytes: usize) -> MeshPacket {
+        MeshPacket { seq, src_id: 1, class, bytes, enqueued_ms: seq * 10 }
+    }
+
+    #[test]
+    fn validates_config_bounds() {
+        let base = CongestionConfig::default();
+        assert_eq!(base.validate(), Ok(()));
+        assert_eq!(
+            CongestionConfig { bandwidth_bytes_per_sec: 0, ..base }.validate(),
+            Err(CongestionError::InvalidConfig)
+        );
+        assert_eq!(
+            CongestionConfig { burst_bytes: 0, ..base }.validate(),
+            Err(CongestionError::InvalidConfig)
+        );
+        assert_eq!(
+            CongestionConfig { max_total_bytes: 0, ..base }.validate(),
+            Err(CongestionError::InvalidConfig)
+        );
+        assert_eq!(
+            CongestionConfig { class_packet_caps: [4, 4, 0, 4], ..base }.validate(),
+            Err(CongestionError::InvalidConfig)
+        );
+    }
+
+    #[test]
+    fn rejects_zero_or_oversized_packets() {
+        let cfg = CongestionConfig { burst_bytes: 200, max_total_bytes: 400, ..Default::default() };
+        let mut q = MeshCongestionQueue::new(cfg).unwrap();
+        assert_eq!(q.enqueue(pkt(1, TrafficClass::Control, 0)), Err(CongestionError::InvalidPacket));
+        assert_eq!(
+            q.enqueue(pkt(2, TrafficClass::Video, 250)),
+            Ok(EnqueueOutcome::Dropped { reason: DropReason::PacketExceedsBudget })
+        );
+        assert_eq!(q.stats().for_class(TrafficClass::Video).dropped_packets, 1);
+        assert_eq!(q.stats().for_class(TrafficClass::Video).dropped_bytes, 250);
+    }
+}
