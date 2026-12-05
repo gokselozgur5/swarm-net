@@ -105,3 +105,50 @@ def compute_solar_position(lat_deg: float, lon_deg: float, utc_dt: datetime) -> 
         elevation_deg=math.degrees(math.asin(sin_el)),
         declination_deg=math.degrees(decl),
     )
+
+
+def level_body_sun_angles(obs: SunObservation) -> tuple[float, float]:
+    """Rotate body-frame sun azimuth/elevation into local level horizon frame."""
+    vals = (obs.body_azimuth_deg, obs.body_elevation_deg, obs.roll_deg, obs.pitch_deg, obs.weight)
+    if not all(math.isfinite(v) for v in vals) or obs.weight <= 0.0:
+        raise ValueError("SunObservation angles must be finite and weight must be positive")
+    az, el = math.radians(obs.body_azimuth_deg), math.radians(obs.body_elevation_deg)
+    xb, yb, zb = math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), -math.sin(el)
+    phi, theta = math.radians(obs.roll_deg), math.radians(obs.pitch_deg)
+    y1 = yb * math.cos(phi) - zb * math.sin(phi)
+    z1 = yb * math.sin(phi) + zb * math.cos(phi)
+    xl = xb * math.cos(theta) + z1 * math.sin(theta)
+    zl = -xb * math.sin(theta) + z1 * math.cos(theta)
+    return wrap_deg_360(math.degrees(math.atan2(y1, xl))), math.degrees(math.asin(max(-1.0, min(1.0, -zl))))
+
+
+def estimate_sun_heading(
+    lat_deg: float, lon_deg: float, utc_dt: datetime, obs: SunObservation, cfg: SunCompassConfig = SunCompassConfig(),
+) -> SunHeadingEstimate:
+    """Estimate True North heading from ephemeris and observed body sun angles."""
+    validate_sun_compass_config(cfg)
+    solar = compute_solar_position(lat_deg, lon_deg, utc_dt)
+    leveled_az, leveled_el = level_body_sun_angles(obs)
+    el_err = leveled_el - solar.elevation_deg
+    reason = "ok"
+    if solar.elevation_deg < cfg.min_elevation_deg:
+        reason = "sun_below_min_elevation"
+    elif solar.elevation_deg > cfg.max_elevation_deg:
+        reason = "sun_near_zenith"
+    elif abs(el_err) > cfg.max_elevation_error_deg:
+        reason = "elevation_mismatch"
+    valid = reason == "ok"
+    conf = 0.0
+    if valid:
+        zenith_factor = max(0.0, math.cos(math.radians(solar.elevation_deg)))
+        res_factor = max(0.0, 1.0 - abs(el_err) / cfg.max_elevation_error_deg)
+        conf = max(0.0, min(1.0, zenith_factor * res_factor))
+    return SunHeadingEstimate(
+        heading_deg=wrap_deg_360(solar.azimuth_deg - leveled_az),
+        confidence=conf,
+        valid=valid,
+        reason=reason,
+        solar_azimuth_deg=solar.azimuth_deg,
+        solar_elevation_deg=solar.elevation_deg,
+        elevation_error_deg=el_err,
+    )
