@@ -188,3 +188,24 @@ def estimate_skew_drift(
         sample_count=len(ordered),
         rejected_count=len(rejected),
     )
+
+
+def offset_at(estimate: SkewEstimate, t_local: float) -> float:
+    """Evaluate predicted clock offset (t_swarm - t_local) at local time t_local."""
+    t_loc = _require_finite(t_local, "t_local")
+    return estimate.offset_s + estimate.drift_rate * (t_loc - estimate.anchor_local_s)
+
+
+def local_to_swarm(estimate: SkewEstimate, t_local: float) -> float:
+    """Convert a local timestamp to the synchronized swarm epoch."""
+    t_loc = _require_finite(t_local, "t_local")
+    return t_loc + offset_at(estimate, t_loc)
+
+
+def swarm_to_local(estimate: SkewEstimate, t_swarm: float) -> float:
+    """Convert a synchronized swarm epoch timestamp back to local time."""
+    t_sw = _require_finite(t_swarm, "t_swarm")
+    denom = 1.0 + estimate.drift_rate
+    if denom <= 0.0:
+        raise ValueError("drift_rate <= -1.0 is non-invertible")
+    return (t_sw - estimate.offset_s + estimate.drift_rate * estimate.anchor_local_s) / denom
