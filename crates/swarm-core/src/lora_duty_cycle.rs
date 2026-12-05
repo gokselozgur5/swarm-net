@@ -234,3 +234,48 @@ pub struct TxPermit {
     pub next_available_ms: u64,
     pub wait_ms: u64,
 }
+
+/// Sliding-window LoRa sub-GHz airtime regulator and slot estimator.
+#[derive(Debug, Clone)]
+pub struct DutyCycleRegulator {
+    config: DutyCycleConfig,
+    history: VecDeque<TxRecord>,
+    last_now_ms: u64,
+}
+
+impl DutyCycleRegulator {
+    /// Creates a validated regulator with an empty transmission history.
+    pub fn new(config: DutyCycleConfig) -> Result<Self, DutyCycleError> {
+        config.validate()?;
+        Ok(Self { config, history: VecDeque::new(), last_now_ms: 0 })
+    }
+
+    /// Returns the active duty-cycle configuration.
+    pub const fn config(&self) -> DutyCycleConfig {
+        self.config
+    }
+
+    /// Returns the number of tracked transmissions still in history.
+    pub fn history_len(&self) -> usize {
+        self.history.len()
+    }
+
+    fn window_bounds_us(&self, now_ms: u64) -> (u64, u64) {
+        let now_us = now_ms.saturating_mul(1_000);
+        let win_us = self.config.window_ms.saturating_mul(1_000);
+        (now_us.saturating_sub(win_us), now_us)
+    }
+
+    /// Computes total airtime microseconds overlapping `[now_ms - window_ms, now_ms]`.
+    pub fn used_airtime_us(&self, now_ms: u64) -> Result<u64, DutyCycleError> {
+        if now_ms < self.last_now_ms {
+            return Err(DutyCycleError::ClockRegression);
+        }
+        let (win_start, now_us) = self.window_bounds_us(now_ms);
+        let used = self.history.iter().fold(0u64, |acc, rec| {
+            let overlap = rec.end_us().min(now_us).saturating_sub(rec.start_us.max(win_start));
+            acc.saturating_add(overlap)
+        });
+        Ok(used)
+    }
+}
