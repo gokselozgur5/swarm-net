@@ -165,3 +165,32 @@ def plan_transition_waypoints(
         for aid in ids:
             trajectories[aid].append(resolved[aid])
     return {aid: tuple(pts) for aid, pts in trajectories.items()}, min_dist
+
+
+def morph_formation(
+    agents: Sequence[FormationAgent],
+    kind: str,
+    center: Vec3,
+    spacing: float = 5.0,
+    heading: float = 0.0,
+    cfg: MorphConfig = MorphConfig(),
+) -> MorphPlan:
+    """Morph swarm into target formation with minimum-cost assignment and safe waypoints."""
+    active = [agent for agent in agents if agent.active]
+    slots = compute_corridor_slots(
+        kind, center, len(active), spacing=spacing, heading=heading, corridor_width=cfg.max_corridor_width
+    )
+    assignments, total_cost, dropped = assign_formation_roles(agents, slots)
+    starts = {agent.agent_id: agent.position for agent in active}
+    waypoints, min_dist = plan_transition_waypoints(
+        starts, assignments, steps=cfg.transition_steps, min_separation=cfg.min_separation, smoothing=cfg.smoothing
+    )
+    max_disp = max((starts[aid].distance_to(assignments[aid]) for aid in assignments), default=0.0)
+    return MorphPlan(
+        assignments=assignments,
+        waypoints=waypoints,
+        total_cost=total_cost,
+        max_displacement=max_disp,
+        min_inter_agent_dist=min_dist,
+        dropped_ids=dropped,
+    )
