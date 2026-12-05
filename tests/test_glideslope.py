@@ -67,3 +67,41 @@ def test_exponential_flare_profile_transitions_smoothly_to_touchdown() -> None:
     assert ground.target_sink_mps == pytest.approx(0.4)
     assert ground.flare_progress == pytest.approx(1.0)
     assert ground.target_sink_mps < mid.target_sink_mps < entry.target_sink_mps
+
+
+def test_go_around_triggers_latch_and_reset() -> None:
+    cfg = GlideslopeConfig(max_vertical_error_m=3.0, max_lateral_error_m=2.5, max_sink_rate_mps=4.0, go_around_climb_mps=2.5)
+    corridor = ApproachCorridor(Vec3(0.0, 0.0, 0.0), 0.0)
+    ctrl = GlideslopeController(corridor, cfg)
+    err_lat = compute_glideslope_error(Vec3(-40.0, 3.0, 4.2), corridor, cfg)
+    assert evaluate_go_around(err_lat, Vec3(10.0, 0.0, -1.0), False, cfg).reason == "lateral_error"
+    err_ok = compute_glideslope_error(Vec3(-40.0, 0.0, 40.0 * math.tan(math.radians(6.0))), corridor, cfg)
+    assert evaluate_go_around(err_ok, Vec3(10.0, 0.0, -4.5), False, cfg).reason == "excessive_sink_rate"
+    ga_cmd = ctrl.step(Vec3(-40.0, 3.0, 4.2), Vec3(10.0, 0.0, -1.0))
+    assert ga_cmd.phase == ApproachPhase.GO_AROUND
+    assert ga_cmd.velocity_cmd.z == pytest.approx(2.5)
+    still_ga = ctrl.step(Vec3(-30.0, 0.0, 3.0), Vec3(10.0, 0.0, 2.5))
+    assert still_ga.phase == ApproachPhase.GO_AROUND
+    ctrl.reset()
+    recovered = ctrl.step(Vec3(-30.0, 0.0, 30.0 * math.tan(math.radians(6.0))), Vec3(10.0, 0.0, -1.0))
+    assert recovered.phase == ApproachPhase.APPROACH
+
+
+def test_closed_loop_approach_flare_and_touchdown() -> None:
+    cfg = GlideslopeConfig(glideslope_deg=6.0, approach_speed_mps=8.0, flare_altitude_m=2.5, touchdown_altitude_m=0.15)
+    ctrl = GlideslopeController(ApproachCorridor(Vec3(0.0, 0.0, 0.0), 0.0), cfg)
+    pos = Vec3(-60.0, 1.5, 60.0 * math.tan(math.radians(6.0)) + 0.5)
+    vel = Vec3(8.0, 0.0, -0.8)
+    phases: set[ApproachPhase] = set()
+    dt = 0.05
+    for _ in range(240):
+        cmd = ctrl.step(pos, vel)
+        phases.add(cmd.phase)
+        if cmd.phase == ApproachPhase.TOUCHDOWN:
+            break
+        vel = cmd.velocity_cmd
+        pos = Vec3(pos.x + vel.x * dt, pos.y + vel.y * dt, pos.z + vel.z * dt)
+    assert ApproachPhase.APPROACH in phases
+    assert ApproachPhase.FLARE in phases
+    assert ApproachPhase.TOUCHDOWN in phases
+    assert abs(pos.y) < 0.1
