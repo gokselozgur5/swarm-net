@@ -282,3 +282,52 @@ impl SunObservation {
         })
     }
 }
+
+impl SunObservation {
+    /// Validates observation finiteness and elevation bounds `[-pi/2, pi/2]`.
+    pub fn validate(&self) -> Result<(), SunHeadingError> {
+        if !self.body_azimuth_rad.is_finite() || !self.body_elevation_rad.is_finite() {
+            return Err(SunHeadingError::NonFiniteInput);
+        }
+        if !(-FRAC_PI_2..=FRAC_PI_2).contains(&self.body_elevation_rad) {
+            return Err(SunHeadingError::InvalidElevation);
+        }
+        Ok(())
+    }
+}
+
+/// Estimates True North heading (clockwise `[0, 2*PI)`) from a sun observation.
+pub fn estimate_sun_heading(
+    loc: GeoLocation,
+    utc: UtcTimestamp,
+    obs: SunObservation,
+    cfg: &SunHeadingConfig,
+) -> Result<HeadingEstimate, SunHeadingError> {
+    cfg.validate()?;
+    obs.validate()?;
+    let sun = compute_sun_position(loc, utc)?;
+    if sun.elevation_rad < cfg.min_elevation_rad {
+        return Err(SunHeadingError::SunTooLow);
+    }
+    if sun.elevation_rad > cfg.max_elevation_rad {
+        return Err(SunHeadingError::SunNearZenith);
+    }
+    let elev_res = (obs.body_elevation_rad - sun.elevation_rad).abs();
+    if elev_res > cfg.max_elevation_residual_rad {
+        return Err(SunHeadingError::ElevationMismatch);
+    }
+    let heading_rad = wrap_2pi(sun.azimuth_rad - obs.body_azimuth_rad);
+    let sigma = cfg.nominal_obs_sigma_rad / sun.elevation_rad.cos().max(1e-3);
+    let elev_score = (1.0 - elev_res / cfg.max_elevation_residual_rad).clamp(0.0, 1.0);
+    let zenith_score = sun.elevation_rad.cos().clamp(0.0, 1.0);
+    let confidence = (elev_score * zenith_score).clamp(0.0, 1.0);
+    Ok(HeadingEstimate {
+        heading_rad,
+        heading_deg: heading_rad.to_degrees(),
+        solar_azimuth_rad: sun.azimuth_rad,
+        solar_elevation_rad: sun.elevation_rad,
+        elevation_residual_rad: elev_res,
+        estimated_sigma_rad: sigma,
+        confidence,
+    })
+}
