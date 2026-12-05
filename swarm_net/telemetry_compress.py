@@ -41,3 +41,41 @@ class QuantizationConfig:
         _require_positive_finite(self.vel_step_mps, "vel_step_mps")
         _require_positive_finite(self.battery_step_pct, "battery_step_pct")
 
+
+def _require_int(value: int, name: str) -> int:
+    """Validate that a field is an integer and not a boolean."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{name} must be an int")
+    return value
+
+
+def _require_vec3(vec: tuple[float, float, float], name: str, as_int: bool) -> None:
+    """Validate a 3-element coordinate or velocity tuple."""
+    if not isinstance(vec, tuple) or len(vec) != 3:
+        raise ValueError(f"{name} must be a 3-tuple")
+    for idx, item in enumerate(vec):
+        if as_int:
+            _require_int(item, f"{name}[{idx}]")
+        elif isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(float(item)):
+            raise ValueError(f"{name}[{idx}] must be finite")
+
+
+@dataclass(frozen=True)
+class TelemetrySample:
+    """Raw floating-point telemetry sample for position, velocity, and battery."""
+
+    timestamp_ms: int
+    position: tuple[float, float, float]
+    velocity: tuple[float, float, float]
+    battery_pct: float
+
+    def __post_init__(self) -> None:
+        if _require_int(self.timestamp_ms, "timestamp_ms") < 0:
+            raise ValueError("timestamp_ms must be >= 0")
+        _require_vec3(self.position, "position", as_int=False)
+        _require_vec3(self.velocity, "velocity", as_int=False)
+        if isinstance(self.battery_pct, bool) or not math.isfinite(float(self.battery_pct)):
+            raise ValueError("battery_pct must be finite")
+        if not 0.0 <= float(self.battery_pct) <= 100.0:
+            raise ValueError("battery_pct must be in [0.0, 100.0]")
+
