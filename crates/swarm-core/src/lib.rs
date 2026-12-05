@@ -12,6 +12,7 @@ pub mod audit;
 pub mod avoidance;
 pub mod baro;
 pub mod battery;
+pub mod battery_heater;
 pub mod battery_thermal;
 pub mod bench_sim;
 pub mod boustrophedon;
@@ -131,6 +132,11 @@ pub use baro::{
     ISA_SEA_LEVEL_HPA,
 };
 pub use battery::{BatteryConfig, BatteryModel, BatteryState, BatteryStatus};
+pub use battery_heater::{
+    compute_low_temp_derating, evaluate_preflight_gate, summarize_cell_temps, BatteryHeaterConfig,
+    BatteryHeaterController, BatteryHeaterError, BatteryPackSample, HeaterCommand, HeaterMode,
+    PreflightGate, PreflightStatus,
+};
 pub use battery_thermal::{
     classify_alert, derating_factor, step_thermal, BatteryThermalConfig, ThermalAlert,
 };
