@@ -235,3 +235,28 @@ impl MeshCongestionQueue {
         Ok(EnqueueOutcome::Admitted { preempted })
     }
 }
+
+impl MeshCongestionQueue {
+    /// Refills bandwidth budget for `dt_ms` and drains packets in strict priority order.
+    pub fn dispatch(&mut self, dt_ms: u64) -> Vec<MeshPacket> {
+        self.refill(dt_ms);
+        let mut out = Vec::new();
+        for class in TrafficClass::ALL {
+            let idx = class.index();
+            while let Some(front) = self.queues[idx].front().copied() {
+                let cost = (front.bytes as u128) * 1000;
+                if self.token_millibytes < cost {
+                    return out;
+                }
+                self.queues[idx].pop_front();
+                self.token_millibytes -= cost;
+                self.queued_bytes -= front.bytes;
+                let entry = &mut self.stats.per_class[idx];
+                entry.dispatched_packets += 1;
+                entry.dispatched_bytes += front.bytes as u64;
+                out.push(front);
+            }
+        }
+        out
+    }
+}
