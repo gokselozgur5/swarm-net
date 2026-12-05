@@ -32,3 +32,40 @@ class AuctionConfig:
             raise ValueError("min_reserve_battery must be < 100.0")
         if self.max_bundle_size < 1:
             raise ValueError("max_bundle_size must be >= 1")
+
+
+@dataclass(frozen=True)
+class AuctionTask:
+    """Task item with spatial location, reward, and energy demand."""
+
+    task_id: str
+    position: Vec3
+    reward: float
+    energy_cost: float = 2.0
+    required_capability: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.task_id or not self.task_id.strip():
+            raise ValueError("task_id must be non-empty")
+        _require_non_neg("reward", self.reward)
+        if self.reward <= 0.0:
+            raise ValueError("reward must be > 0")
+        _require_non_neg("energy_cost", self.energy_cost)
+
+
+@dataclass(frozen=True)
+class AuctionAgent:
+    """Autonomous bidder with position, battery state, and capabilities."""
+
+    agent_id: str
+    position: Vec3
+    battery: float = 100.0
+    alive: bool = True
+    capabilities: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        if not self.agent_id or not self.agent_id.strip():
+            raise ValueError("agent_id must be non-empty")
+        _require_non_neg("battery", self.battery)
+        if self.battery > 100.0:
+            raise ValueError("battery must be <= 100.0")
