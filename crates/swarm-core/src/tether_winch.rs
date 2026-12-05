@@ -88,3 +88,52 @@ impl TetherWinchConfig {
         Ok(())
     }
 }
+
+const GRAVITY_MPS2: f64 = 9.80665;
+const AIR_DENSITY_KG_M3: f64 = 1.225;
+const CABLE_DRAG_COEFF: f64 = 1.1;
+
+fn cable_wind_load_per_m(config: &TetherWinchConfig, wind_speed_mps: f64) -> f64 {
+    0.5 * AIR_DENSITY_KG_M3 * wind_speed_mps * wind_speed_mps * CABLE_DRAG_COEFF * config.cable_diameter_m
+}
+
+/// Estimates winch cable tension (N) from base pull, cable weight, and wind drag.
+pub fn estimate_tension_n(
+    config: &TetherWinchConfig,
+    deployed_m: f64,
+    base_pull_n: f64,
+    wind_speed_mps: f64,
+) -> Result<f64, TetherWinchError> {
+    config.validate()?;
+    if [deployed_m, base_pull_n, wind_speed_mps].iter().any(|v| !v.is_finite()) {
+        return Err(TetherWinchError::NonFiniteInput);
+    }
+    if deployed_m < 0.0 || base_pull_n < 0.0 || wind_speed_mps < 0.0 {
+        return Err(TetherWinchError::NegativeValue);
+    }
+    let cable_weight_n = config.cable_linear_mass_kg_per_m * deployed_m * GRAVITY_MPS2;
+    let wind_drag_n = cable_wind_load_per_m(config, wind_speed_mps) * deployed_m;
+    Ok((base_pull_n + cable_weight_n).hypot(wind_drag_n))
+}
+
+/// Estimates mid-span catenary sag (m) due to cable mass, wind load, and excess payout.
+pub fn estimate_catenary_sag_m(
+    config: &TetherWinchConfig,
+    span_m: f64,
+    deployed_m: f64,
+    tension_n: f64,
+    wind_speed_mps: f64,
+) -> Result<f64, TetherWinchError> {
+    config.validate()?;
+    if [span_m, deployed_m, tension_n, wind_speed_mps].iter().any(|v| !v.is_finite()) {
+        return Err(TetherWinchError::NonFiniteInput);
+    }
+    if span_m < 0.0 || deployed_m < 0.0 || tension_n < 0.0 || wind_speed_mps < 0.0 {
+        return Err(TetherWinchError::NegativeValue);
+    }
+    let w_eff = (config.cable_linear_mass_kg_per_m * GRAVITY_MPS2)
+        .hypot(cable_wind_load_per_m(config, wind_speed_mps));
+    let load_sag = if tension_n > 1e-6 { (w_eff * span_m * span_m) / (8.0 * tension_n) } else { 0.5 * deployed_m };
+    let excess_sag = if deployed_m > span_m { (0.375 * span_m * (deployed_m - span_m)).sqrt() } else { 0.0 };
+    Ok(load_sag + excess_sag)
+}
