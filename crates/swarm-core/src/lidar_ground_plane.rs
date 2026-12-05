@@ -129,3 +129,27 @@ pub struct LandingAssessment {
     pub estimate: GroundPlaneEstimate,
     pub rejection: Option<LandingRejection>,
 }
+
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+
+/// Fits an upward-oriented plane through three points, returning `None` if collinear.
+pub fn fit_plane_from_three_points(
+    p0: Vec3,
+    p1: Vec3,
+    p2: Vec3,
+    min_cross_norm: f64,
+) -> Option<PlaneModel> {
+    let raw = cross(p1.sub(p0), p2.sub(p0));
+    let norm = raw.norm();
+    if !norm.is_finite() || norm <= min_cross_norm {
+        return None;
+    }
+    let mut normal = raw.scale(1.0 / norm);
+    if normal.z < 0.0 {
+        normal = normal.scale(-1.0);
+    }
+    let tilt_rad = normal.z.clamp(-1.0, 1.0).acos();
+    Some(PlaneModel { normal, d: -normal.dot(p0), tilt_rad, tilt_deg: tilt_rad.to_degrees() })
+}
