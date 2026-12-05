@@ -226,3 +226,23 @@ def _collect_icing_reasons(
         (pitot.residual_warn and not pitot.residual_critical, "pitot_blockage_warn"),
     )
     return tuple(label for active, label in checks if active)
+
+
+def classify_icing_risk(
+    atmo: AtmosphericIcingReport,
+    thrust: ThrustEfficiencyReport,
+    pitot: PitotResidualReport,
+) -> tuple[IcingSeverity, IcingGuardAction, tuple[str, ...]]:
+    """Classify composite icing and pitot blockage risk into flight action."""
+    reasons = _collect_icing_reasons(atmo, thrust, pitot)
+    atmo_active = atmo.in_icing_band and atmo.moisture_warn
+    atmo_severe = atmo.in_severe_band and atmo.moisture_severe
+    if (pitot.residual_critical and (atmo_active or thrust.drop_warn)) or (atmo_severe and thrust.drop_critical):
+        return IcingSeverity.CRITICAL, IcingGuardAction.RETURN_TO_HOME, reasons
+    if (atmo_active and (thrust.drop_warn or pitot.residual_warn)) or atmo_severe:
+        return IcingSeverity.WARNING, IcingGuardAction.DESCEND_WARM_LAYER, reasons
+    if pitot.residual_critical or thrust.drop_critical:
+        return IcingSeverity.WARNING, IcingGuardAction.RETURN_TO_HOME, reasons
+    if reasons:
+        return IcingSeverity.ADVISORY, IcingGuardAction.ENABLE_PITOT_HEAT, reasons
+    return IcingSeverity.NOMINAL, IcingGuardAction.CONTINUE, reasons
