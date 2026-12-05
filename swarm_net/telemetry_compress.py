@@ -240,3 +240,38 @@ def compress_frame(samples: Sequence[QuantizedSample]) -> bytes:
     buf.extend(struct.pack(">I", crc))
     return bytes(buf)
 
+
+def _validate_frame(view: memoryview) -> memoryview:
+    """Validate frame header magic, version, flags, and CRC-32 trailer."""
+    if len(view) < HEADER_SIZE + 1 + CRC_SIZE:
+        raise ValueError("frame too short")
+    if bytes(view[:4]) != FRAME_MAGIC:
+        raise ValueError("invalid frame magic")
+    if view[4] != FRAME_VERSION:
+        raise ValueError(f"unsupported frame version: {view[4]}")
+    if view[5] != FRAME_FLAGS_NONE:
+        raise ValueError(f"unsupported frame flags: {view[5]}")
+    payload = view[:-CRC_SIZE]
+    expected_crc = struct.unpack(">I", view[-CRC_SIZE:])[0]
+    if (zlib.crc32(payload) & 0xFFFFFFFF) != expected_crc:
+        raise ValueError("frame CRC mismatch")
+    return payload
+
+
+def decompress_frame(data: bytes | bytearray | memoryview) -> tuple[QuantizedSample, ...]:
+    """Decompress a delta-varint ZigZag frame into quantized telemetry samples."""
+    payload = _validate_frame(memoryview(data))
+    count, offset = decode_uvarint(payload, HEADER_SIZE)
+    if offset + count * _CHANNEL_COUNT > len(payload):
+        raise ValueError("truncated frame payload")
+    prev = [0] * _CHANNEL_COUNT
+    samples: list[QuantizedSample] = []
+    for _ in range(count):
+        for idx in range(_CHANNEL_COUNT):
+            delta, offset = decode_svarint(payload, offset)
+            prev[idx] += delta
+        samples.append(QuantizedSample(prev[0], (prev[1], prev[2], prev[3]), (prev[4], prev[5], prev[6]), prev[7]))
+    if offset != len(payload):
+        raise ValueError("trailing bytes in frame payload")
+    return tuple(samples)
+
