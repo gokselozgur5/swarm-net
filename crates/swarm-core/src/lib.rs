@@ -89,6 +89,7 @@ pub mod uxrce;
 pub mod vec3;
 pub mod vision;
 pub mod voronoi;
+pub mod wake_turbulence;
 pub mod wind;
 pub mod zenoh_bus;
 
@@ -273,6 +274,11 @@ pub use vec3::Vec3;
 pub mod vio;
 pub use vio::{ImuSample, VioConfig, VioEstimator, VioState, VisualFeature};
 pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
+pub use wake_turbulence::{
+    advise_wake_separation, classify_wake_severity, compute_wake_geometry,
+    estimate_circulation_m2s, evaluate_swarm_wake_guard, induced_tangential_velocity_mps,
+    SeparationAdvisory, WakeConfig, WakeError, WakeGeometry, WakeLeader, WakeSeverity,
+};
 pub use wind::WindField;
 pub mod wind_shear;
 pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
