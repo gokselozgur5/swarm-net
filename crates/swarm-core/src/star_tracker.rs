@@ -208,4 +208,44 @@ impl StarCatalog {
     pub fn triangles(&self) -> &[CatalogTriangle] {
         &self.triangles
     }
+
+    /// Builds an indexed star catalog with angular triangle bounds.
+    pub fn build(stars: &[CatalogStar], min_separation_rad: f64, max_fov_rad: f64) -> Result<Self, StarTrackerError> {
+        if stars.is_empty() {
+            return Err(StarTrackerError::EmptyCatalog);
+        }
+        if stars.len() < 3 {
+            return Err(StarTrackerError::InsufficientStars);
+        }
+        if !min_separation_rad.is_finite() || !max_fov_rad.is_finite() {
+            return Err(StarTrackerError::NonFiniteInput);
+        }
+        if min_separation_rad <= 0.0 || min_separation_rad >= max_fov_rad || max_fov_rad > PI {
+            return Err(StarTrackerError::InvalidConfig("invalid separation or fov range"));
+        }
+        let mut norm_stars = Vec::with_capacity(stars.len());
+        for (idx, s) in stars.iter().enumerate() {
+            if stars[..idx].iter().any(|prev| prev.id == s.id) {
+                return Err(StarTrackerError::DuplicateCatalogId);
+            }
+            norm_stars.push(CatalogStar::new(s.id, s.dir_inertial, s.magnitude)?);
+        }
+        let mut triangles = Vec::new();
+        for i in 0..norm_stars.len() {
+            for j in (i + 1)..norm_stars.len() {
+                for k in (j + 1)..norm_stars.len() {
+                    let (a, b, c) = (norm_stars[i].dir_inertial, norm_stars[j].dir_inertial, norm_stars[k].dir_inertial);
+                    if cross_vec(a, b).dot(c).abs() < 1e-6 {
+                        continue;
+                    }
+                    let sides = sorted_sides_rad(a, b, c)?;
+                    if sides[0] >= min_separation_rad && sides[2] <= max_fov_rad {
+                        triangles.push(CatalogTriangle { star_indices: [i, j, k], sides_rad: sides });
+                    }
+                }
+            }
+        }
+        triangles.sort_by(|x, y| x.sides_rad[0].total_cmp(&y.sides_rad[0]));
+        Ok(Self { stars: norm_stars, triangles })
+    }
 }
