@@ -42,3 +42,30 @@ def test_config_validation_and_reference_geometry() -> None:
         b_norm, b_incl = body_field_norm_and_inclination(bx, by, bz, 0.35, -0.25)
         assert b_norm == pytest.approx(norm, rel=1e-9)
         assert b_incl == pytest.approx(incl, abs=1e-9)
+
+
+def test_residual_thresholds_and_fault_classification() -> None:
+    ref = MagneticReference(30000.0, 0.0, 40000.0)  # norm=50000 nT, incl=atan2(40,30)=53.13 deg
+    cfg = MagneticAnomalyConfig(norm_enter_ratio=0.10, norm_exit_ratio=0.04, inclination_enter_deg=10.0, inclination_exit_deg=5.0)
+    clean = detect_magnetic_anomaly((30300.0, 0.0, 40400.0), ref, cfg)
+    assert not clean.enter_triggered and clean.exit_clear and clean.reason == "ok"
+
+    deadband = evaluate_field_residual(50000.0 * 1.07, ref.inclination_deg + 2.0, ref, cfg)
+    assert not deadband.enter_triggered and not deadband.exit_clear and deadband.reason == "ok"
+
+    norm_only = evaluate_field_residual(50000.0 * 1.15, ref.inclination_deg + 1.0, ref, cfg)
+    assert norm_only.enter_triggered and not norm_only.severe_triggered and norm_only.reason == "norm_residual"
+
+    incl_only = evaluate_field_residual(50000.0, ref.inclination_deg + 12.0, ref, cfg)
+    assert incl_only.enter_triggered and incl_only.reason == "inclination_residual"
+
+    both = evaluate_field_residual(50000.0 * 1.40, ref.inclination_deg - 15.0, ref, cfg)
+    assert both.enter_triggered and both.severe_triggered and both.reason == "combined_residual"
+
+    weak_ref = MagneticReference(1000.0, 0.0, 1000.0)
+    low_guard = evaluate_field_residual(1400.0, 45.0, weak_ref, cfg)
+    assert low_guard.severe_triggered and low_guard.reason == "low_reference_norm"
+
+    for args in [(-1.0, 0.0), (50000.0, 95.0), (float("nan"), 0.0)]:
+        with pytest.raises(ValueError):
+            evaluate_field_residual(args[0], args[1], ref, cfg)
