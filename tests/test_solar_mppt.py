@@ -65,3 +65,29 @@ def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
     assert pv_power_at_voltage(22.0, 180.0, 17.5, 21.6) == 0.0
     assert pv_power_at_voltage(14.0, 180.0, 17.5, 21.6) < 180.0
     assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
+
+
+def _run_mppt_loop(start_v: float, p_mpp: float, v_mp: float, v_oc: float, steps: int = 35) -> tuple[float, float]:
+    cfg = MPPTConfig(v_oc_nominal=v_oc, v_mp_init=start_v, v_min=10.0, v_max=24.0, step_v=0.25, hysteresis_w=0.05)
+    tracker = PerturbObserveMPPT(cfg)
+    v = start_v
+    last_p = 0.0
+    for _ in range(steps):
+        p = pv_power_at_voltage(v, p_mpp, v_mp, v_oc)
+        cmd = tracker.step(v, p / v if v > 0.0 else 0.0)
+        v, last_p = cmd.target_voltage_v, cmd.measured_power_w
+    return v, last_p
+
+
+def test_mppt_perturb_observe_convergence_and_standby() -> None:
+    v_low, p_low = _run_mppt_loop(13.0, 200.0, 17.8, 22.0)
+    assert abs(v_low - 17.8) <= 0.6
+    assert p_low >= 190.0
+    v_high, p_high = _run_mppt_loop(20.5, 200.0, 17.8, 22.0)
+    assert abs(v_high - 17.8) <= 0.6
+    assert p_high >= 190.0
+    tracker = PerturbObserveMPPT(MPPTConfig(min_power_w=1.0))
+    idle = tracker.step(17.5, 0.01)
+    assert not idle.active and not idle.tracking_locked and idle.delta_v == 0.0
+    with pytest.raises(ValueError):
+        tracker.step(-1.0, 1.0)
