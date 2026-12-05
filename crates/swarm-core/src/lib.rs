@@ -22,6 +22,7 @@ pub mod deconflict_4d;
 pub mod dock;
 pub mod dubins;
 pub mod ekf;
+pub mod energy_router;
 pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
