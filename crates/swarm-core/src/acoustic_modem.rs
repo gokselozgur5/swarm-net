@@ -43,3 +43,44 @@ impl fmt::Display for AcousticModemError {
 }
 
 impl std::error::Error for AcousticModemError {}
+
+/// Configuration for acoustic FSK framing, timing, and Doppler guards.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AcousticModemConfig {
+    pub f0_hz: f64,
+    pub f1_hz: f64,
+    pub symbol_duration_s: f64,
+    pub min_symbol_duration_s: f64,
+    pub speed_of_sound_mps: f64,
+    pub max_doppler_hz: f64,
+    pub min_tone_spacing_hz: f64,
+    pub preamble_len: usize,
+    pub sync_word: u16,
+    pub max_payload_len: usize,
+}
+
+impl Default for AcousticModemConfig {
+    fn default() -> Self {
+        Self {
+            f0_hz: 12_000.0,
+            f1_hz: 14_000.0,
+            symbol_duration_s: 0.010,
+            min_symbol_duration_s: 0.002,
+            speed_of_sound_mps: 1_500.0,
+            max_doppler_hz: 120.0,
+            min_tone_spacing_hz: 400.0,
+            preamble_len: 4,
+            sync_word: DEFAULT_SYNC_WORD,
+            max_payload_len: MAX_PAYLOAD_LEN,
+        }
+    }
+}
+
+/// Framed acoustic packet with node addressing, sequence number, and payload.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcousticPacket {
+    pub src_id: u8,
+    pub dst_id: u8,
+    pub seq: u8,
+    pub payload: Vec<u8>,
+}
