@@ -1,5 +1,7 @@
 //! Passive RF spectrum waterfall analysis and interference classification.
 
+use std::collections::VecDeque;
+
 /// Errors returned by passive spectrum radar operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpectrumRadarError {
@@ -117,5 +119,49 @@ impl SpectrumSweep {
     /// Returns the center frequency in MHz for the given bin index.
     pub fn bin_center_freq_mhz(&self, bin_idx: usize) -> f64 {
         self.start_freq_mhz + (bin_idx as f64 + 0.5) * self.bin_width_mhz
+    }
+}
+
+/// Bounded sliding-window RF spectrum waterfall tracker.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpectrumWaterfall {
+    max_sweeps: usize,
+    sweeps: VecDeque<SpectrumSweep>,
+}
+
+impl SpectrumWaterfall {
+    /// Creates a waterfall tracker retaining up to `max_sweeps` frames.
+    pub fn new(max_sweeps: usize) -> Result<Self, SpectrumRadarError> {
+        if max_sweeps == 0 {
+            return Err(SpectrumRadarError::InvalidConfig);
+        }
+        Ok(Self { max_sweeps, sweeps: VecDeque::with_capacity(max_sweeps) })
+    }
+
+    /// Appends a validated sweep frame if its frequency grid matches.
+    pub fn push_sweep(&mut self, sweep: SpectrumSweep) -> Result<(), SpectrumRadarError> {
+        if let Some(first) = self.sweeps.front() {
+            if first.powers_dbm.len() != sweep.powers_dbm.len()
+                || (first.start_freq_mhz - sweep.start_freq_mhz).abs() > 1e-9
+                || (first.bin_width_mhz - sweep.bin_width_mhz).abs() > 1e-9
+            {
+                return Err(SpectrumRadarError::IncompatibleSweep);
+            }
+        }
+        if self.sweeps.len() == self.max_sweeps {
+            self.sweeps.pop_front();
+        }
+        self.sweeps.push_back(sweep);
+        Ok(())
+    }
+
+    /// Returns the number of sweeps currently stored in the waterfall.
+    pub fn len(&self) -> usize {
+        self.sweeps.len()
+    }
+
+    /// Returns true if no sweeps have been recorded.
+    pub fn is_empty(&self) -> bool {
+        self.sweeps.is_empty()
     }
 }
