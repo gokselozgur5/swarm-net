@@ -98,6 +98,7 @@ pub mod star_tracker;
 pub mod sun_heading;
 pub mod swarm_auction_v2;
 pub mod swarm_consensus_raft;
+pub mod swarm_kpi;
 pub mod swarm_quarantine;
 pub mod swarm_watchdog;
 pub mod tak_sender;
@@ -388,6 +389,11 @@ pub use swarm_auction_v2::{
 pub use swarm_consensus_raft::{
     evaluate_lease_guard, is_log_up_to_date, quorum_threshold, Heartbeat, HeartbeatAck,
     LeaseStatus, NodeSnapshot, RaftConfig, RaftError, RaftNode, RaftRole, VoteReply, VoteRequest,
+};
+pub use swarm_kpi::{
+    classify_sla_tier, compute_sla_score, detect_sla_breaches, evaluate_kpi_sample,
+    score_completion_rate, score_energy_efficiency, score_formation_error, score_packet_loss,
+    KpiConfig, KpiError, KpiReport, KpiSample, KpiWeights, SlaMetric, SlaTier, SwarmKpiAggregator,
 };
 pub use swarm_quarantine::{
     apply_idle_trust_decay, evaluate_quarantine_transition, score_observation_anomaly,
