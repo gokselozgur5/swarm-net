@@ -95,3 +95,33 @@ def sample_lookahead_profile(
     peak = max(samples, key=lambda s: s.elevation_m)
     slope = (peak.elevation_m - local_elev) / peak.distance_m if peak.distance_m > 1e-6 else 0.0
     return LookaheadProfile(samples, horizon, speed, local_elev, peak.elevation_m, peak.distance_m, slope)
+
+
+@dataclass(frozen=True)
+class RadarReturn:
+    """Downward AGL altimeter and forward-looking ridge radar return."""
+
+    agl_m: float
+    in_range: bool
+    forward_ridge_dist_m: float
+    forward_ridge_elev_m: float
+    min_forward_clearance_m: float
+
+
+def measure_agl_radar(
+    pos: Vec3,
+    profile: LookaheadProfile,
+    cfg: TerrainFollowingConfig = TerrainFollowingConfig(),
+    radar_agl_m: float | None = None,
+) -> RadarReturn:
+    """Synthesize or validate AGL radar altimeter and forward ridge return."""
+    validate_terrain_following_config(cfg)
+    if radar_agl_m is not None and not math.isfinite(radar_agl_m):
+        raise ValueError("radar_agl_m must be finite")
+    raw_agl = radar_agl_m if radar_agl_m is not None else (pos.z - profile.local_elevation_m)
+    in_range = raw_agl <= cfg.max_radar_range_m
+    fwd = [s for s in profile.samples if 0.0 < s.distance_m <= cfg.max_radar_range_m]
+    if not fwd:
+        return RadarReturn(raw_agl, in_range, 0.0, profile.local_elevation_m, raw_agl)
+    crit = min(fwd, key=lambda s: pos.z - s.elevation_m)
+    return RadarReturn(raw_agl, in_range, crit.distance_m, crit.elevation_m, pos.z - crit.elevation_m)
