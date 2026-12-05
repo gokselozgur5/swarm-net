@@ -212,3 +212,47 @@ impl RaftNode {
         })
     }
 }
+
+impl RaftNode {
+    fn step_down(&mut self, new_term: u64, now_s: f64) {
+        self.current_term = new_term;
+        self.role = RaftRole::Follower;
+        self.voted_for = None;
+        self.leader_id = None;
+        self.votes_granted.clear();
+        self.lease_acks.clear();
+        self.lease_deadline_s = None;
+        self.election_deadline_s = now_s + self.config.election_timeout_s;
+    }
+
+    fn promote_to_leader(&mut self, now_s: f64) {
+        self.role = RaftRole::Leader;
+        self.leader_id = Some(self.node_id);
+        self.lease_acks.clear();
+        self.lease_acks.insert(self.node_id, now_s);
+        self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
+    }
+
+    /// Transitions node to Candidate for the next term and returns a `VoteRequest`.
+    pub fn start_election(&mut self, now_s: f64) -> Result<VoteRequest, RaftError> {
+        validate_time(now_s)?;
+        self.current_term += 1;
+        self.role = RaftRole::Candidate;
+        self.voted_for = Some(self.node_id);
+        self.leader_id = None;
+        self.lease_deadline_s = None;
+        self.lease_acks.clear();
+        self.votes_granted.clear();
+        self.votes_granted.insert(self.node_id);
+        self.election_deadline_s = now_s + self.config.election_timeout_s;
+        if self.votes_granted.len() >= self.config.quorum_size() {
+            self.promote_to_leader(now_s);
+        }
+        Ok(VoteRequest {
+            term: self.current_term,
+            candidate_id: self.node_id,
+            last_log_index: self.last_log_index,
+            last_log_term: self.last_log_term,
+        })
+    }
+}
