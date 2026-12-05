@@ -205,3 +205,36 @@ class DispersionEllipse:
             ly = self.semi_minor_m * math.sin(theta)
             pts.append((self.center_x_m + lx * cos_a - ly * sin_a, self.center_y_m + lx * sin_a + ly * cos_a))
         return tuple(pts)
+
+
+def compute_dispersion_ellipse(
+    center_xy: tuple[float, float],
+    release: ReleaseState,
+    descent: DescentPrediction,
+    wind_drift: tuple[float, float],
+    cfg: ParachuteConfig = ParachuteConfig(),
+    sigma_scale: float = 2.0,
+) -> DispersionEllipse:
+    """Compute sigma-scaled horizontal dispersion ellipse from covariance propagation."""
+    _require_bound(sigma_scale, "sigma_scale", positive=True)
+    var_iso = cfg.position_sigma_m ** 2 + (cfg.wind_sigma_mps * descent.total_descent_time_s) ** 2
+    sx = release.velocity.x * cfg.deployment_drag_factor * cfg.delay_sigma_s
+    sy = release.velocity.y * cfg.deployment_drag_factor * cfg.delay_sigma_s
+    wx = wind_drift[0] * cfg.sink_sigma_fraction
+    wy = wind_drift[1] * cfg.sink_sigma_fraction
+    cxx = var_iso + sx * sx + wx * wx
+    cyy = var_iso + sy * sy + wy * wy
+    cxy = sx * sy + wx * wy
+    diff = cxx - cyy
+    disc = math.hypot(diff, 2.0 * cxy)
+    lam1 = max(0.0, 0.5 * (cxx + cyy + disc))
+    lam2 = max(0.0, 0.5 * (cxx + cyy - disc))
+    angle = 0.5 * math.atan2(2.0 * cxy, diff) if disc > 1e-12 else 0.0
+    return DispersionEllipse(
+        center_x_m=center_xy[0],
+        center_y_m=center_xy[1],
+        semi_major_m=sigma_scale * math.sqrt(lam1),
+        semi_minor_m=sigma_scale * math.sqrt(lam2),
+        orientation_rad=angle,
+        sigma_scale=sigma_scale,
+    )
