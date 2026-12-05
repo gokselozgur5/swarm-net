@@ -431,4 +431,28 @@ mod tests {
         assert_eq!(cand.receive_vote_reply(higher, 1.1).unwrap(), RaftRole::Follower);
         assert_eq!(cand.snapshot(1.1).unwrap().current_term, 5);
     }
+
+    #[test]
+    fn split_brain_lease_guard_and_heartbeat_renewal() {
+        let cfg = RaftConfig::default();
+        let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut follower = RaftNode::new(2, cfg, 0.0).unwrap();
+        let req = leader.start_election(1.5).unwrap();
+        let rep = follower.handle_vote_request(req, 1.55).unwrap();
+        assert_eq!(leader.receive_vote_reply(rep, 1.6).unwrap(), RaftRole::Leader);
+        let hb = leader.emit_heartbeat(2.0, 7).unwrap();
+        let ack = follower.receive_heartbeat(hb, 2.05).unwrap();
+        let lease = leader.record_heartbeat_ack(ack, 2.1).unwrap();
+        assert!(lease.is_valid);
+        let hijack = VoteRequest { term: 9, candidate_id: 3, last_log_index: 99, last_log_term: 9 };
+        let blocked = follower.handle_vote_request(hijack, 2.5).unwrap();
+        assert!(!blocked.vote_granted);
+        assert_eq!(blocked.term, 1);
+        let expired = follower.handle_vote_request(hijack, 3.3).unwrap();
+        assert!(expired.vote_granted);
+        assert_eq!(leader.tick(3.25).unwrap(), RaftRole::Follower);
+        assert!(!leader.lease_status(3.25).unwrap().is_valid);
+        assert!(!follower.is_election_timed_out(2.5).unwrap());
+        assert!(follower.is_election_timed_out(3.6).unwrap());
+    }
 }
