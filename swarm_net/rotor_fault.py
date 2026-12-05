@@ -222,3 +222,44 @@ def _compute_rotor_bounds(
             hi.append(0.0)
             weights.append(0.0)
     return lo, hi, weights
+
+
+def solve_bounded_allocation(
+    rotors: tuple[RotorSpec, ...],
+    health_mask: tuple[float, ...] | list[float] | None,
+    target: WrenchCommand,
+    cfg: RotorFaultConfig = RotorFaultConfig(),
+    include_yaw: bool = True,
+) -> AllocationResult:
+    """Allocate desired wrench across healthy rotors within thrust limits."""
+    validate_rotor_fault_config(cfg)
+    validate_rotor_specs(rotors)
+    validate_wrench_command(target)
+    health = normalize_health_mask(rotors, health_mask)
+    lo, hi, w = _compute_rotor_bounds(rotors, health, cfg)
+    b_mat = build_effectiveness_matrix(rotors, cfg, include_yaw=include_yaw)
+    m, n = len(b_mat), len(rotors)
+    tgt_vec = [target.thrust_n, target.roll_nm, target.pitch_nm, target.yaw_nm][:m]
+    u = [0.0] * n
+    free = {i for i in range(n) if hi[i] > lo[i] + 1e-12}
+    for _ in range(n + 1):
+        if not free:
+            break
+        rem = [tgt_vec[r] - sum(b_mat[r][j] * u[j] for j in range(n) if j not in free) for r in range(m)]
+        gram = [[sum(b_mat[r][i] * w[i] * b_mat[c][i] for i in free) + (cfg.damping if r == c else 0.0) for c in range(m)] for r in range(m)]
+        lam = _solve_linear_system(gram, rem)
+        cand = {i: w[i] * sum(b_mat[r][i] * lam[r] for r in range(m)) for i in free}
+        worst = max(free, key=lambda i: max(lo[i] - cand[i], cand[i] - hi[i]))
+        if max(lo[worst] - cand[worst], cand[worst] - hi[worst]) <= 1e-9:
+            for i in free:
+                u[i] = cand[i]
+            break
+        u[worst] = min(hi[worst], max(lo[worst], cand[worst]))
+        free.remove(worst)
+    else:
+        for i in free:
+            u[i] = min(hi[i], max(lo[i], u[i]))
+    achieved = compute_achieved_wrench(rotors, u, cfg)
+    active = tuple(rotors[i].rotor_id for i in range(n) if hi[i] > 0.0)
+    sat = tuple(rotors[i].rotor_id for i in range(n) if hi[i] > 0.0 and (u[i] >= hi[i] - 1e-6 or u[i] <= lo[i] + 1e-6))
+    return AllocationResult(tuple(u), achieved, target.thrust_n - achieved.thrust_n, target.roll_nm - achieved.roll_nm, target.pitch_nm - achieved.pitch_nm, target.yaw_nm - achieved.yaw_nm, sat, active)
