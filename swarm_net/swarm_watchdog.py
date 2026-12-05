@@ -373,3 +373,40 @@ class SwarmWatchdog:
         if node_id is None:
             return tuple(self._events)
         return tuple(e for e in self._events if e.node_id == node_id)
+
+    def fleet_summary(self, timestamp_s: float | None = None) -> FleetHealthSummary:
+        """Compute fleet-wide health counts, worst action, and critical alerts."""
+        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        if timestamp_s is not None:
+            self.evaluate(now_s)
+        counts = {tier: 0 for tier in SubsystemHealth}
+        highest = RecoveryAction.NONE
+        unhealthy: list[str] = []
+        dead: list[str] = []
+        alerts: list[str] = []
+        total_subs = 0
+        for node_id in sorted(self._nodes):
+            node_unhealthy = False
+            node_dead = False
+            for name, rec in sorted(self._nodes[node_id].items()):
+                total_subs += 1
+                counts[rec.health] += 1
+                if _ACTION_SEVERITY[rec.current_action] > _ACTION_SEVERITY[highest]:
+                    highest = rec.current_action
+                if rec.health != SubsystemHealth.HEALTHY:
+                    node_unhealthy = True
+                if rec.health == SubsystemHealth.DEAD:
+                    node_dead = True
+                if rec.policy.critical and rec.health in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
+                    alerts.append(f"{node_id}:{name}:{rec.health.value}:{rec.current_action.value}")
+            if node_unhealthy:
+                unhealthy.append(node_id)
+            if node_dead:
+                dead.append(node_id)
+        return FleetHealthSummary(
+            timestamp_s=now_s, total_nodes=len(self._nodes), total_subsystems=total_subs,
+            healthy_count=counts[SubsystemHealth.HEALTHY], degraded_count=counts[SubsystemHealth.DEGRADED],
+            timed_out_count=counts[SubsystemHealth.TIMED_OUT], dead_count=counts[SubsystemHealth.DEAD],
+            highest_action=highest, unhealthy_nodes=tuple(unhealthy),
+            dead_nodes=tuple(dead), critical_alerts=tuple(alerts),
+        )
