@@ -119,6 +119,52 @@ def test_deadman_trip_recovery_hysteresis_and_reset() -> None:
     assert reset.current_action == RecoveryAction.NONE
 
 
+def test_read_apis_agree_at_explicit_timestamp() -> None:
+    policy = SubsystemPolicy("diag", timeout_s=2.0, deadman_timeout_s=4.0)
+    query_s = 8.0
+
+    def assert_agree(wd: SwarmWatchdog) -> None:
+        individual = wd.snapshot("uav-1", "diag", query_s).health
+        node = wd.node_health("uav-1", query_s)["diag"].health
+        summary = wd.fleet_summary(query_s)
+        assert summary.total_subsystems == 1
+        if summary.dead_count == 1:
+            aggregate = SubsystemHealth.DEAD
+        elif summary.timed_out_count == 1:
+            aggregate = SubsystemHealth.TIMED_OUT
+        elif summary.degraded_count == 1:
+            aggregate = SubsystemHealth.DEGRADED
+        else:
+            aggregate = SubsystemHealth.HEALTHY
+        assert individual == node == aggregate
+
+    wd_a = SwarmWatchdog()
+    wd_a.register_subsystem("uav-1", policy, timestamp_s=0.0)
+    assert_agree(wd_a)
+    assert wd_a.snapshot("uav-1", "diag", query_s).health == SubsystemHealth.DEAD
+    assert_agree(wd_a)
+
+    wd_b = SwarmWatchdog()
+    wd_b.register_subsystem("uav-1", policy, timestamp_s=0.0)
+    assert_agree(wd_b)
+    assert wd_b.fleet_summary(query_s).dead_count == 1
+    assert_agree(wd_b)
+
+    wd_c = SwarmWatchdog()
+    wd_c.register_subsystem("uav-1", policy, timestamp_s=0.0)
+    before = len(wd_c.events())
+    assert_agree(wd_c)
+    assert_agree(wd_c)
+    assert len(wd_c.events()) == before
+
+    wd_d = SwarmWatchdog()
+    wd_d.register_subsystem("uav-1", policy, timestamp_s=0.0)
+    transitioned = wd_d.evaluate(query_s)
+    assert len(transitioned) == 1
+    assert wd_d.evaluate(query_s) == []
+    assert len(wd_d.events()) == 1
+
+
 def test_fleet_health_summary_alerts_and_unregister() -> None:
     crit = SubsystemPolicy(
         "flight",
