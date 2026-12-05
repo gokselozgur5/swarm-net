@@ -173,5 +173,35 @@ mod tests {
             assert_eq!(seq, 4);
             assert!(seq > 3);
         }
+
+        #[test]
+        fn rollback_discards_newer_and_allows_id_reuse() {
+            let mut store = CheckpointStore::new(8).unwrap();
+            assert_eq!(store.save("aaaaaaaaaaaa", 1, b"one".to_vec()).unwrap(), 1);
+            assert_eq!(store.save("bbbbbbbbbbbb", 2, b"two".to_vec()).unwrap(), 2);
+            assert_eq!(store.save("cccccccccccc", 3, b"three".to_vec()).unwrap(), 3);
+            assert_eq!(store.rollback_to("aaaaaaaaaaaa").unwrap(), 2);
+            assert_eq!(store.len(), 1);
+            assert_eq!(store.save("bbbbbbbbbbbb", 4, b"two-again".to_vec()).unwrap(), 4);
+            assert_eq!(store.save("cccccccccccc", 5, b"three-again".to_vec()).unwrap(), 5);
+            assert_eq!(store.restore("bbbbbbbbbbbb").unwrap(), b"two-again");
+        }
+
+        #[test]
+        fn restore_oldest_and_newest_retained_after_full_store() {
+            let cap = 128usize;
+            let mut store = CheckpointStore::new(cap).unwrap();
+            let empty: Vec<u8> = Vec::new();
+            for i in 0..cap {
+                store.save(format!("{:012}", i), i as u64, empty.clone()).unwrap();
+            }
+            for i in cap..cap + 64 {
+                store.save(format!("{:012}", i), i as u64, empty.clone()).unwrap();
+            }
+            let oldest = format!("{:012}", 64);
+            let newest = format!("{:012}", cap + 63);
+            assert_eq!(store.restore(&oldest).unwrap(), &[] as &[u8]);
+            assert_eq!(store.restore(&newest).unwrap(), &[] as &[u8]);
+        }
     }
 }
