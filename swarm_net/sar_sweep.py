@@ -366,3 +366,33 @@ def plan_sar_sweep(
     if chosen is SweepMode.EXPANDING_SQUARE:
         return plan_adaptive_expanding_square(spec, drift, prior_pod, compensate_live_drift)
     return plan_parallel_track(spec, drift, prior_pod, compensate_live_drift)
+
+
+def replan_remaining_sweep(
+    spec: SweepSpec,
+    prior_plan: SweepPlan,
+    elapsed_s: float,
+    updated_drift: WindDrift,
+    new_target_pod: float | None = None,
+    mode: SweepMode | str | None = None,
+) -> SweepPlan:
+    """Replan sweep under updated wind/drift while preserving earned POD."""
+    _require_finite(elapsed_s, "elapsed_s")
+    if elapsed_s < 0.0:
+        raise ValueError("elapsed_s must be non-negative")
+    total_t = prior_plan.metrics.total_time_s
+    frac = min(1.0, elapsed_s / total_t) if total_t > 0.0 else 0.0
+    earned_pod = min(0.9999, prior_plan.metrics.cumulative_pod * frac)
+    rem_target = spec.target_pod
+    if new_target_pod is not None:
+        _require_finite(new_target_pod, "new_target_pod")
+        if not (0.0 < new_target_pod < 1.0):
+            raise ValueError("new_target_pod must be in (0.0, 1.0)")
+        if new_target_pod > earned_pod:
+            rem_target = max(1e-4, min(0.9999, 1.0 - (1.0 - new_target_pod) / (1.0 - earned_pod)))
+    adapted = SweepSpec(
+        spec.datum, spec.area_width_m, spec.area_height_m, spec.sweep_width_m,
+        spec.airspeed_mps, spec.altitude_m, spec.overlap_ratio, rem_target,
+        spec.heading_rad, spec.initial_turn_sign, spec.detection_model,
+    )
+    return plan_sar_sweep(adapted, mode=mode or prior_plan.mode, drift=updated_drift, prior_pod=earned_pod)
