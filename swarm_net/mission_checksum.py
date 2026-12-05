@@ -52,3 +52,32 @@ def hash_node(left_hex: str, right_hex: str) -> str:
     left_bytes = bytes.fromhex(left_hex)
     right_bytes = bytes.fromhex(right_hex)
     return hashlib.sha256(NODE_PREFIX + left_bytes + right_bytes).hexdigest()
+
+
+def _normalize_value(value: Any) -> Any:
+    """Convert mission items into deterministic JSON-compatible structures."""
+    if value is None or isinstance(value, (bool, int, str)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("non-finite float is not deterministic")
+        return 0.0 if value == 0.0 else value
+    if isinstance(value, (bytes, bytearray)):
+        return {"__bytes__": bytes(value).hex()}
+    if is_dataclass(value) and not isinstance(value, type):
+        return {f.name: _normalize_value(getattr(value, f.name)) for f in fields(value)}
+    if hasattr(value, "to_dict") and callable(value.to_dict):
+        return _normalize_value(value.to_dict())
+    if isinstance(value, (list, tuple)):
+        return [_normalize_value(item) for item in value]
+    if isinstance(value, dict):
+        if not all(isinstance(k, str) for k in value):
+            raise TypeError("mapping keys must be strings")
+        return {k: _normalize_value(v) for k, v in value.items()}
+    raise TypeError(f"unsupported mission item type: {type(value).__name__}")
+
+
+def canonicalize_leaf(item: Any) -> bytes:
+    """Serialize a mission item into canonical deterministic UTF-8 JSON bytes."""
+    normalized = _normalize_value(item)
+    return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
