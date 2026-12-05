@@ -48,3 +48,48 @@ pub struct SarSweepConfig {
     pub adaptive_refinement: bool,
     pub max_waypoints: usize,
 }
+
+impl Default for SarSweepConfig {
+    fn default() -> Self {
+        Self {
+            datum_enu_m: Vec3::new(0.0, 0.0, 50.0),
+            pattern: SweepPattern::ExpandingSquare,
+            sweep_width_m: 40.0,
+            track_spacing_m: 40.0,
+            target_pod: 0.75,
+            search_radius_m: 200.0,
+            cross_track_extent_m: 200.0,
+            heading_rad: 0.0,
+            cruise_airspeed_mps: 15.0,
+            wind_enu_mps: Vec3::default(),
+            drift_velocity_mps: Vec3::default(),
+            adaptive_refinement: true,
+            max_waypoints: 256,
+        }
+    }
+}
+
+/// Ground-stabilized SAR waypoint with wind crab kinematics and leg POD.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SweepWaypoint {
+    pub position_enu_m: Vec3,
+    pub eta_s: f64,
+    pub track_heading_rad: f64,
+    pub air_heading_rad: f64,
+    pub crab_angle_rad: f64,
+    pub groundspeed_mps: f64,
+    pub leg_pod: f64,
+}
+
+/// Complete SAR sweep plan with POD coverage and drift summary.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SweepPlan {
+    pub pattern: SweepPattern,
+    pub waypoints: Vec<SweepWaypoint>,
+    pub effective_spacing_m: f64,
+    pub single_pass_pod: f64,
+    pub cumulative_pod: f64,
+    pub total_distance_m: f64,
+    pub total_duration_s: f64,
+    pub total_drift_offset_m: Vec3,
+}
