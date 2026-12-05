@@ -80,3 +80,52 @@ pub struct IcingGuardConfig {
     pub thrust_ema_alpha: f64,
     pub sustained_samples: u32,
 }
+
+impl Default for IcingGuardConfig {
+    fn default() -> Self {
+        Self {
+            icing_oat_max_c: 2.0,
+            icing_oat_min_c: -25.0,
+            dew_spread_moderate_c: 4.0,
+            dew_spread_severe_c: 1.5,
+            warn_thrust_drop_ratio: 0.12,
+            severe_thrust_drop_ratio: 0.25,
+            min_flight_speed_mps: 6.0,
+            pitot_degraded_residual_mps: 3.0,
+            pitot_blocked_residual_mps: 7.0,
+            pitot_stuck_zero_mps: 1.0,
+            min_dt_s: 0.05,
+            thrust_ema_alpha: 0.40,
+            sustained_samples: 3,
+        }
+    }
+}
+
+impl IcingGuardConfig {
+    /// Validates threshold ordering, positivity, and EMA filter bounds.
+    pub fn validate(&self) -> Result<(), IcingGuardError> {
+        let f = [
+            self.icing_oat_max_c, self.icing_oat_min_c, self.dew_spread_moderate_c,
+            self.dew_spread_severe_c, self.warn_thrust_drop_ratio, self.severe_thrust_drop_ratio,
+            self.min_flight_speed_mps, self.pitot_degraded_residual_mps,
+            self.pitot_blocked_residual_mps, self.pitot_stuck_zero_mps,
+            self.min_dt_s, self.thrust_ema_alpha,
+        ];
+        if f.iter().any(|v| !v.is_finite()) {
+            return Err(IcingGuardError::InvalidConfig("config fields must be finite"));
+        }
+        if self.icing_oat_min_c >= self.icing_oat_max_c
+            || self.dew_spread_severe_c <= 0.0 || self.dew_spread_moderate_c <= self.dew_spread_severe_c
+            || self.warn_thrust_drop_ratio <= 0.0 || self.severe_thrust_drop_ratio <= self.warn_thrust_drop_ratio
+            || self.severe_thrust_drop_ratio > 1.0 || self.min_flight_speed_mps <= 0.0
+            || self.pitot_degraded_residual_mps <= 0.0
+            || self.pitot_blocked_residual_mps <= self.pitot_degraded_residual_mps
+            || self.pitot_stuck_zero_mps < 0.0 || self.min_dt_s <= 0.0
+            || self.thrust_ema_alpha <= 0.0 || self.thrust_ema_alpha > 1.0
+            || self.sustained_samples == 0
+        {
+            return Err(IcingGuardError::InvalidConfig("invalid icing guard threshold"));
+        }
+        Ok(())
+    }
+}
