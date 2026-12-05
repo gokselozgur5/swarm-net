@@ -43,3 +43,46 @@ impl PropellerConfig {
         Ok(())
     }
 }
+
+pub const SEA_LEVEL_DENSITY_KG_M3: f64 = 1.225;
+pub const SEA_LEVEL_PRESSURE_PA: f64 = 101_325.0;
+pub const SEA_LEVEL_TEMP_K: f64 = 288.15;
+pub const LAPSE_RATE_K_PER_M: f64 = 0.0065;
+pub const TROPOPAUSE_ALT_M: f64 = 11_000.0;
+pub const TROPOPAUSE_TEMP_K: f64 = 216.65;
+pub const GAS_CONSTANT_AIR: f64 = 287.05287;
+pub const GRAVITY_MPS2: f64 = 9.80665;
+
+pub fn isa_air_density_kg_m3(altitude_m: f64, isa_temp_offset_c: f64) -> Result<f64, PropellerError> {
+    if !altitude_m.is_finite() || !isa_temp_offset_c.is_finite()
+        || !(-500.0..=20_000.0).contains(&altitude_m)
+    {
+        return Err(PropellerError::InvalidAltitude);
+    }
+    let exponent = GRAVITY_MPS2 / (GAS_CONSTANT_AIR * LAPSE_RATE_K_PER_M);
+    let (base_temp_k, pressure_pa) = if altitude_m <= TROPOPAUSE_ALT_M {
+        let t = SEA_LEVEL_TEMP_K - LAPSE_RATE_K_PER_M * altitude_m;
+        (t, SEA_LEVEL_PRESSURE_PA * (t / SEA_LEVEL_TEMP_K).powf(exponent))
+    } else {
+        let p_trop = SEA_LEVEL_PRESSURE_PA * (TROPOPAUSE_TEMP_K / SEA_LEVEL_TEMP_K).powf(exponent);
+        let p = p_trop * (-GRAVITY_MPS2 * (altitude_m - TROPOPAUSE_ALT_M) / (GAS_CONSTANT_AIR * TROPOPAUSE_TEMP_K)).exp();
+        (TROPOPAUSE_TEMP_K, p)
+    };
+    let actual_temp_k = base_temp_k + isa_temp_offset_c;
+    if actual_temp_k <= 50.0 {
+        return Err(PropellerError::InvalidAltitude);
+    }
+    Ok(pressure_pa / (GAS_CONSTANT_AIR * actual_temp_k))
+}
+
+pub fn density_ratio_sigma(altitude_m: f64, isa_temp_offset_c: f64) -> Result<f64, PropellerError> {
+    Ok(isa_air_density_kg_m3(altitude_m, isa_temp_offset_c)? / SEA_LEVEL_DENSITY_KG_M3)
+}
+
+pub fn max_available_thrust_n(config: &PropellerConfig, sigma: f64) -> Result<f64, PropellerError> {
+    config.validate()?;
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(PropellerError::InvalidAltitude);
+    }
+    Ok(config.sea_level_max_thrust_n * sigma)
+}
