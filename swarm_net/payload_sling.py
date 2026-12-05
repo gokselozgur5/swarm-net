@@ -87,3 +87,29 @@ def estimate_cable_tension(state: SlingState, cfg: SlingConfig = SlingConfig()) 
     return TensionEstimate(
         tension_n, math.degrees(swing_rad), math.degrees(rate_rad_s), not slack and not overload, slack, overload
     )
+
+
+@dataclass(frozen=True)
+class DampingCommand:
+    """Horizontal UAV acceleration command to damp slung-load pendulum swing."""
+
+    accel_x_mps2: float
+    accel_y_mps2: float
+    saturated: bool
+    natural_freq_rad_s: float
+    damping_ratio: float
+
+
+def compute_damping_command(state: SlingState, cfg: SlingConfig = SlingConfig()) -> DampingCommand:
+    """Compute bounded horizontal pivot acceleration opposing load swing and rate."""
+    validate_sling_config(cfg)
+    validate_sling_state(state)
+    omega_n = math.sqrt(cfg.gravity_mps2 / cfg.cable_length_m)
+    rate_scale = math.sqrt(cfg.gravity_mps2 * cfg.cable_length_m)
+    raw_ax = cfg.angle_gain * cfg.gravity_mps2 * math.sin(state.theta_x_rad) + cfg.rate_gain * rate_scale * state.omega_x_rad_s
+    raw_ay = cfg.angle_gain * cfg.gravity_mps2 * math.sin(state.theta_y_rad) + cfg.rate_gain * rate_scale * state.omega_y_rad_s
+    mag = math.hypot(raw_ax, raw_ay)
+    saturated = mag > cfg.max_accel_cmd_mps2
+    scale = cfg.max_accel_cmd_mps2 / mag if saturated else 1.0
+    damping_ratio = 0.5 * cfg.rate_gain / math.sqrt(1.0 + cfg.angle_gain)
+    return DampingCommand(raw_ax * scale, raw_ay * scale, saturated, omega_n, damping_ratio)
