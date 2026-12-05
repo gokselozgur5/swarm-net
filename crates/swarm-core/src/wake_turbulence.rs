@@ -234,3 +234,48 @@ pub fn induced_tangential_velocity_mps(
     let denom = radial_dist_m * radial_dist_m + r_c * r_c;
     Ok((gamma / (2.0 * std::f64::consts::PI)) * (radial_dist_m / denom))
 }
+
+/// Classifies encounter severity from induced velocity and cone membership.
+pub fn classify_wake_severity(velocity_mps: f64, in_wake_cone: bool, config: &WakeConfig) -> WakeSeverity {
+    if velocity_mps >= config.severe_velocity_mps {
+        WakeSeverity::Severe
+    } else if velocity_mps >= config.hazard_velocity_mps {
+        WakeSeverity::Hazardous
+    } else if velocity_mps >= config.caution_velocity_mps || in_wake_cone {
+        WakeSeverity::Caution
+    } else {
+        WakeSeverity::Clear
+    }
+}
+
+/// Evaluates wake risk and recommends safe lateral or vertical separation.
+pub fn advise_wake_separation(
+    leader: &WakeLeader,
+    follower_pos: Vec3,
+    config: &WakeConfig,
+) -> Result<SeparationAdvisory, WakeError> {
+    let g = compute_wake_geometry(leader, follower_pos, config)?;
+    let v_tan = induced_tangential_velocity_mps(
+        leader.circulation_m2s, leader.rotor_span_m, g.axial_dist_m, g.radial_dist_m, config,
+    )?;
+    let r_c = vortex_core_radius_m(leader.rotor_span_m, g.axial_dist_m, config);
+    let core_peak = decayed_circulation_m2s(leader.circulation_m2s, g.axial_dist_m, config)
+        / (4.0 * std::f64::consts::PI * r_c);
+    let v_eff = if g.in_wake_cone { v_tan.max(core_peak) } else { v_tan };
+    let severity = classify_wake_severity(v_eff, g.in_wake_cone, config);
+    let safe_lat = g.cone_radius_m + config.lateral_margin_m;
+    let safe_vert = g.cone_radius_m + config.vertical_margin_m;
+    let active = severity != WakeSeverity::Clear;
+    Ok(SeparationAdvisory {
+        severity,
+        in_wake_cone: g.in_wake_cone,
+        axial_dist_m: g.axial_dist_m,
+        radial_dist_m: g.radial_dist_m,
+        cone_radius_m: g.cone_radius_m,
+        induced_velocity_mps: v_eff,
+        safe_lateral_sep_m: safe_lat,
+        safe_vertical_sep_m: safe_vert,
+        recommended_lateral_shift_m: if active { (safe_lat - g.lateral_offset_m).max(0.0) } else { 0.0 },
+        recommended_climb_m: if active { (safe_vert - g.vertical_offset_m).max(0.0) } else { 0.0 },
+    })
+}
