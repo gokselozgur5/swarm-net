@@ -205,3 +205,39 @@ impl DockScheduler {
         Ok(assigned)
     }
 }
+
+impl DockScheduler {
+    /// Releases a specific pad slot immediately and returns the departed drone ID.
+    pub fn release_pad(&mut self, pad_id: usize) -> Result<u32, DockSchedulerError> {
+        let pad = self.pads.get_mut(pad_id).ok_or(DockSchedulerError::PadNotFound)?;
+        let res = pad.occupant.take().ok_or(DockSchedulerError::PadIdle)?;
+        Ok(res.drone_id)
+    }
+
+    /// Releases all pads whose reservation ended at or before `now_sec`.
+    pub fn release_completed(&mut self, now_sec: f64) -> Result<Vec<PadReservation>, DockSchedulerError> {
+        if !now_sec.is_finite() || now_sec < 0.0 {
+            return Err(DockSchedulerError::InvalidTime);
+        }
+        let mut completed = Vec::new();
+        for pad in &mut self.pads {
+            if pad.occupant.is_some_and(|r| r.reserved_until_sec <= now_sec) {
+                if let Some(res) = pad.occupant.take() {
+                    completed.push(res);
+                }
+            }
+        }
+        Ok(completed)
+    }
+
+    /// Returns `now_sec` if any pad is idle, or the earliest `reserved_until_sec`.
+    pub fn earliest_pad_free_sec(&self, now_sec: f64) -> Result<f64, DockSchedulerError> {
+        if !now_sec.is_finite() || now_sec < 0.0 {
+            return Err(DockSchedulerError::InvalidTime);
+        }
+        if self.pads.iter().any(|p| p.occupant.is_none()) {
+            return Ok(now_sec);
+        }
+        Ok(self.pads.iter().filter_map(|p| p.occupant.map(|r| r.reserved_until_sec)).fold(f64::INFINITY, f64::min))
+    }
+}
