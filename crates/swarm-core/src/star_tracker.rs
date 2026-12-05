@@ -538,3 +538,45 @@ pub fn solve_lost_in_space(
     }
     refine_with_wahba(catalog, &obs, best.ok_or(StarTrackerError::NoMatchFound)?, cfg.residual_tol_rad)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_stars() -> Vec<CatalogStar> {
+        vec![
+            CatalogStar::from_ra_dec(101, 0.10, 0.25, 1.2).unwrap(),
+            CatalogStar::from_ra_dec(102, 0.65, 0.18, 2.0).unwrap(),
+            CatalogStar::from_ra_dec(103, 0.35, 0.72, 1.8).unwrap(),
+            CatalogStar::from_ra_dec(104, 1.15, -0.10, 2.4).unwrap(),
+            CatalogStar::from_ra_dec(105, -0.40, 0.45, 2.9).unwrap(),
+            CatalogStar::from_ra_dec(106, 0.85, 0.65, 3.1).unwrap(),
+        ]
+    }
+
+    fn axis_angle_matrix(axis: Vec3, angle: f64) -> AttitudeMatrix {
+        let u = normalize_vec(axis).unwrap();
+        let (s, c) = (angle * 0.5).sin_cos();
+        quat_to_attitude([c, u.x * s, u.y * s, u.z * s])
+    }
+
+    #[test]
+    fn catalog_indexing_and_triad_wahba_recover_rotation() {
+        let stars = test_stars();
+        let cat = StarCatalog::from_stars(&stars).unwrap();
+        assert_eq!(cat.stars().len(), 6);
+        assert_eq!(cat.triangles().len(), 20);
+        let q = sorted_sides_rad(stars[0].dir_inertial, stars[1].dir_inertial, stars[2].dir_inertial).unwrap();
+        assert!(!cat.query_triangle(q, 1e-4).is_empty());
+
+        let r_true = axis_angle_matrix(Vec3::new(0.4, -0.7, 0.5), 1.12);
+        let b0 = r_true.rotate(stars[0].dir_inertial);
+        let b1 = r_true.rotate(stars[1].dir_inertial);
+        let b2 = r_true.rotate(stars[2].dir_inertial);
+        let r_triad = estimate_triad_attitude((b0, b1), (stars[0].dir_inertial, stars[1].dir_inertial)).unwrap();
+        assert!(r_triad.angular_distance_rad(&r_true) < 1e-11);
+        let r_wahba = solve_wahba_attitude(&[(b0, stars[0].dir_inertial, 1.0), (b1, stars[1].dir_inertial, 2.0), (b2, stars[2].dir_inertial, 1.5)]).unwrap();
+        assert!((r_wahba.determinant() - 1.0).abs() < 1e-12);
+        assert!(r_wahba.angular_distance_rad(&r_true) < 1e-11);
+    }
+}
