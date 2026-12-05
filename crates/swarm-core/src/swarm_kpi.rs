@@ -268,4 +268,38 @@ impl SwarmKpiAggregator {
     pub fn sample_count(&self) -> usize {
         self.window.len()
     }
+
+    /// Clears all buffered telemetry samples from the rolling window.
+    pub fn clear(&mut self) {
+        self.window.clear();
+    }
+
+    /// Pushes a validated sample into the rolling window and returns the updated report.
+    pub fn push(&mut self, sample: KpiSample) -> Result<KpiReport, KpiError> {
+        sample.validate()?;
+        if self.window.len() == self.config.window_size {
+            self.window.pop_front();
+        }
+        self.window.push_back(sample);
+        self.report()
+    }
+
+    /// Computes the rolling-window mean KPI and SLA report.
+    pub fn report(&self) -> Result<KpiReport, KpiError> {
+        let count = self.window.len();
+        if count == 0 {
+            return Err(KpiError::EmptyWindow);
+        }
+        let n = count as f64;
+        let mean_sample = KpiSample {
+            timestamp_ms: self.window.back().map_or(0, |s| s.timestamp_ms),
+            packet_loss: self.window.iter().map(|s| s.packet_loss).sum::<f64>() / n,
+            energy_efficiency: self.window.iter().map(|s| s.energy_efficiency).sum::<f64>() / n,
+            formation_error_m: self.window.iter().map(|s| s.formation_error_m).sum::<f64>() / n,
+            completion_rate: self.window.iter().map(|s| s.completion_rate).sum::<f64>() / n,
+        };
+        let mut report = evaluate_kpi_sample(&mean_sample, &self.config)?;
+        report.sample_count = count;
+        Ok(report)
+    }
 }
