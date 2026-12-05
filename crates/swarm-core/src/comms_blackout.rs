@@ -159,3 +159,43 @@ pub fn select_nearest_safe_rally(
     }
     best.ok_or(BlackoutError::NoSafeRallyPoint)
 }
+
+/// Snapshot of dead-reckoned position, uncertainty, and blackout phase.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BlackoutSnapshot {
+    pub phase: BlackoutPhase,
+    pub elapsed_blackout_s: f64,
+    pub estimated_position: Vec3,
+    pub drift_radius_m: f64,
+}
+
+/// Stateful RF blackout tracker combining dead-reckoning and drift tracking.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BlackoutTracker {
+    config: BlackoutConfig,
+    elapsed_blackout_s: f64,
+    estimated_position: Vec3,
+    last_velocity_mps: Vec3,
+}
+
+impl BlackoutTracker {
+    /// Creates a new tracker initialized at `initial_pos` with nominal link state.
+    pub fn new(config: BlackoutConfig, initial_pos: Vec3) -> Result<Self, BlackoutError> {
+        config.validate()?;
+        if !is_finite_vec3(initial_pos) {
+            return Err(BlackoutError::InvalidInput);
+        }
+        Ok(Self { config, elapsed_blackout_s: 0.0, estimated_position: initial_pos, last_velocity_mps: Vec3::default() })
+    }
+
+    /// Resets blackout timer and refreshes position and velocity from a valid RF fix.
+    pub fn record_link_fix(&mut self, position: Vec3, velocity_mps: Vec3) -> Result<(), BlackoutError> {
+        if !is_finite_vec3(position) || !is_finite_vec3(velocity_mps) {
+            return Err(BlackoutError::InvalidInput);
+        }
+        self.elapsed_blackout_s = 0.0;
+        self.estimated_position = position;
+        self.last_velocity_mps = velocity_mps;
+        Ok(())
+    }
+}
