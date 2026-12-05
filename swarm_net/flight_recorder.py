@@ -248,3 +248,48 @@ class FlightRecorder:
             if rem == 0:
                 self._state = RecorderState.FROZEN
         return copy.deepcopy(frame)
+
+    def export_window(self) -> tuple[FlightFrame, ...]:
+        """Export chronological pre/post-fault window around the latched trigger."""
+        frames = self.snapshot()
+        if self._fault is None:
+            return frames
+        t_seq = self._fault.trigger_seq
+        if t_seq is None:
+            limit = self.config.post_fault_frames
+            return frames[:limit] if limit > 0 else ()
+        pre = [f for f in frames if f.seq <= t_seq]
+        post = [f for f in frames if f.seq > t_seq]
+        pre_slice = pre[-self.config.pre_fault_frames :] if self.config.pre_fault_frames > 0 else []
+        post_slice = post[: self.config.post_fault_frames] if self.config.post_fault_frames > 0 else []
+        return tuple(pre_slice + post_slice)
+
+    def dump(self, *, window_only: bool = True) -> FlightDump:
+        """Build a SHA-256 checksummed FlightDump from the current buffer."""
+        frames = self.export_window() if window_only else self.snapshot()
+        trigger_seq = self._fault.trigger_seq if self._fault else None
+        fault_reason = self._fault.reason if self._fault else None
+        unsigned = FlightDump(
+            vehicle_id=self.config.vehicle_id,
+            state=self._state,
+            capacity=self.config.capacity,
+            dropped_frames=self._dropped_frames,
+            trigger_seq=trigger_seq,
+            fault_reason=fault_reason,
+            frames=frames,
+        )
+        checksum = compute_dump_checksum(unsigned.body_dict())
+        return FlightDump(
+            vehicle_id=unsigned.vehicle_id,
+            state=unsigned.state,
+            capacity=unsigned.capacity,
+            dropped_frames=unsigned.dropped_frames,
+            trigger_seq=unsigned.trigger_seq,
+            fault_reason=unsigned.fault_reason,
+            frames=unsigned.frames,
+            checksum_sha256=checksum,
+        )
+
+    def dump_json(self, *, window_only: bool = True) -> str:
+        """Serialize a checksummed FlightDump to canonical JSON text."""
+        return self.dump(window_only=window_only).to_json()
