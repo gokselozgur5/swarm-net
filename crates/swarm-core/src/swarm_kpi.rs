@@ -413,4 +413,61 @@ mod tests {
         let score = compute_sla_score([80.0, 100.0, 0.0, 0.0], &weights).unwrap();
         assert!((score - 85.0).abs() < 1e-9);
     }
+
+    fn push_final_report(cfg: &KpiConfig, samples: &[KpiSample]) -> KpiReport {
+        let mut agg = SwarmKpiAggregator::new(*cfg).unwrap();
+        let mut last = agg.push(samples[0]).unwrap();
+        for sample in &samples[1..] {
+            last = agg.push(*sample).unwrap();
+        }
+        last
+    }
+
+    #[test]
+    fn test_offline_archive_matches_push_final_report() {
+        let mut cfg = KpiConfig::default();
+        cfg.window_size = 3;
+        let s1 = KpiSample { timestamp_ms: 1, packet_loss: 0.10, energy_efficiency: 0.80, formation_error_m: 1.0, completion_rate: 0.90 };
+        let s2 = nominal_sample();
+        let archive = [s1, s2, nominal_sample(), nominal_sample()];
+        let offline = summarize_kpi_archive(&archive, &cfg).unwrap();
+        assert_eq!(offline, push_final_report(&cfg, &archive));
+    }
+
+    #[test]
+    fn test_offline_archive_validates_rows_outside_final_window() {
+        let mut cfg = KpiConfig::default();
+        cfg.window_size = 2;
+        let bad = KpiSample { timestamp_ms: 1, packet_loss: 2.0, energy_efficiency: 0.5, formation_error_m: 0.1, completion_rate: 0.5 };
+        let ok = nominal_sample();
+        assert_eq!(summarize_kpi_archive(&[bad, ok, ok], &cfg), Err(KpiError::InvalidSample));
+    }
+
+    #[test]
+    fn test_offline_archive_empty_and_invalid_config() {
+        let cfg = KpiConfig::default();
+        assert_eq!(summarize_kpi_archive(&[], &cfg), Err(KpiError::EmptyWindow));
+        let mut bad_cfg = cfg;
+        bad_cfg.window_size = 0;
+        assert_eq!(summarize_kpi_archive(&[nominal_sample()], &bad_cfg), Err(KpiError::InvalidConfig));
+    }
+
+    #[test]
+    fn test_offline_archive_large_finite_rows_at_common_widths() {
+        for window_size in [32_usize, 512, 8192] {
+            let mut cfg = KpiConfig::default();
+            cfg.window_size = window_size;
+            let row_count = window_size * 4;
+            let archive: Vec<_> = (0..row_count)
+                .map(|i| KpiSample {
+                    timestamp_ms: i as u64,
+                    packet_loss: 0.01,
+                    energy_efficiency: 0.92,
+                    formation_error_m: 0.2,
+                    completion_rate: 0.95,
+                })
+                .collect();
+            assert_eq!(summarize_kpi_archive(&archive, &cfg).unwrap(), push_final_report(&cfg, &archive));
+        }
+    }
 }
