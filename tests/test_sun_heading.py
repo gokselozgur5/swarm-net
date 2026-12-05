@@ -42,3 +42,42 @@ def test_solar_ephemeris_cardinal_noon_morning_and_afternoon() -> None:
     assert 60.0 < morning.azimuth_deg < 110.0
     assert 250.0 < afternoon.azimuth_deg < 300.0
     assert morning.declination_deg > 23.0
+
+
+def _tilted_body_obs(
+    solar_az_deg: float, solar_el_deg: float, true_heading_deg: float, roll_deg: float, pitch_deg: float,
+) -> SunObservation:
+    rel_az, el = math.radians(solar_az_deg - true_heading_deg), math.radians(solar_el_deg)
+    xl, yl, zl = math.cos(el) * math.cos(rel_az), math.cos(el) * math.sin(rel_az), -math.sin(el)
+    phi, theta = math.radians(roll_deg), math.radians(pitch_deg)
+    x1, z1 = xl * math.cos(theta) - zl * math.sin(theta), xl * math.sin(theta) + zl * math.cos(theta)
+    yb = yl * math.cos(phi) + z1 * math.sin(phi)
+    zb = -yl * math.sin(phi) + z1 * math.cos(phi)
+    return SunObservation(
+        body_azimuth_deg=wrap_deg_360(math.degrees(math.atan2(yb, x1))),
+        body_elevation_deg=math.degrees(math.asin(max(-1.0, min(1.0, -zb)))),
+        roll_deg=roll_deg,
+        pitch_deg=pitch_deg,
+    )
+
+
+def test_heading_recovery_and_tilt_compensation() -> None:
+    dt = datetime(2026, 5, 10, 9, 30, tzinfo=timezone.utc)
+    solar = compute_solar_position(39.9, 32.8, dt)
+    for true_hdg in (0.0, 73.5, 180.0, 312.2):
+        est = estimate_sun_heading(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, true_hdg, 14.0, -9.5))
+        assert est.valid and est.reason == "ok" and est.confidence > 0.0
+        assert abs(wrap_deg_180(est.heading_deg - true_hdg)) < 1e-6
+
+
+def test_horizon_zenith_and_elevation_mismatch_rejection() -> None:
+    night_dt = datetime(2026, 3, 20, 23, 0, tzinfo=timezone.utc)
+    night_est = estimate_sun_heading(40.0, 0.0, night_dt, SunObservation(45.0, 10.0))
+    assert not night_est.valid and night_est.reason == "sun_below_min_elevation" and night_est.confidence == 0.0
+    zenith_dt = datetime(2026, 3, 20, 12, 7, tzinfo=timezone.utc)
+    zenith_est = estimate_sun_heading(0.0, 0.0, zenith_dt, SunObservation(0.0, 89.0))
+    assert not zenith_est.valid and zenith_est.reason == "sun_near_zenith"
+    day_dt = datetime(2026, 5, 10, 9, 30, tzinfo=timezone.utc)
+    solar = compute_solar_position(39.9, 32.8, day_dt)
+    bad_el = estimate_sun_heading(39.9, 32.8, day_dt, SunObservation(0.0, solar.elevation_deg + 25.0))
+    assert not bad_el.valid and bad_el.reason == "elevation_mismatch"
