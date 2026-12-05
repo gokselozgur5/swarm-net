@@ -136,3 +136,48 @@ pub fn sample_lookahead_profile(
     }
     Ok(samples)
 }
+
+/// Analyzes a lookahead profile to locate the dominant ridge and required MSL altitude.
+pub fn analyze_ridge_profile(
+    samples: &[RadarSample],
+    current_msl_m: f64,
+    config: &TerrainFollowingConfig,
+) -> Result<ProfileAnalysis, TerrainFollowingError> {
+    config.validate()?;
+    if !current_msl_m.is_finite() {
+        return Err(TerrainFollowingError::NonFiniteInput);
+    }
+    if samples.is_empty() {
+        return Err(TerrainFollowingError::EmptyProfile);
+    }
+    let mut best: Option<RadarSample> = None;
+    let mut base_elev: Option<f64> = None;
+    for s in samples.iter().copied().filter(|s| s.valid) {
+        if !s.distance_ahead_m.is_finite()
+            || s.distance_ahead_m < 0.0
+            || !s.ground_elevation_m.is_finite()
+        {
+            return Err(TerrainFollowingError::InvalidProfile);
+        }
+        base_elev.get_or_insert(s.ground_elevation_m);
+        if best.map_or(true, |b| s.ground_elevation_m > b.ground_elevation_m) {
+            best = Some(s);
+        }
+    }
+    let peak = best.ok_or(TerrainFollowingError::InvalidProfile)?;
+    let min_predicted_agl_m = current_msl_m - peak.ground_elevation_m;
+    let safe_agl = config.target_agl_m.max(config.min_agl_m + config.ridge_safety_margin_m);
+    let slope_rad = if peak.distance_ahead_m > 1e-6 {
+        (peak.ground_elevation_m - base_elev.unwrap_or(peak.ground_elevation_m))
+            .atan2(peak.distance_ahead_m)
+    } else {
+        0.0
+    };
+    Ok(ProfileAnalysis {
+        max_terrain_elevation_m: peak.ground_elevation_m,
+        ridge_distance_m: peak.distance_ahead_m,
+        min_predicted_agl_m,
+        required_msl_m: peak.ground_elevation_m + safe_agl,
+        slope_rad,
+    })
+}
