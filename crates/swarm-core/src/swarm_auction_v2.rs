@@ -123,3 +123,40 @@ impl AuctionAgent {
         Ok(())
     }
 }
+
+impl AuctionTask {
+    /// Validates finite coordinates, non-negative reward, and energy consumption.
+    pub fn validate(&self) -> Result<(), AuctionError> {
+        let valid = is_finite_pos(self.position)
+            && self.reward.is_finite()
+            && self.reward >= 0.0
+            && self.energy_cost_pct.is_finite()
+            && self.energy_cost_pct >= 0.0;
+        if !valid {
+            return Err(AuctionError::InvalidInput);
+        }
+        Ok(())
+    }
+}
+
+/// Computes Euclidean distance in meters between two 3D points.
+pub fn distance_3d(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let dx = a[0] - b[0];
+    let dy = a[1] - b[1];
+    let dz = a[2] - b[2];
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// Computes nonlinear battery depletion and low-reserve penalty.
+pub fn compute_battery_penalty(
+    initial_pct: f64,
+    remaining_pct: f64,
+    config: &AuctionConfig,
+) -> f64 {
+    let used = (initial_pct - remaining_pct).max(0.0);
+    let depletion_ratio = used / initial_pct.max(1.0);
+    let reserve_deficit = (config.low_battery_threshold_pct - remaining_pct).max(0.0);
+    let reserve_span = (config.low_battery_threshold_pct - config.min_battery_pct).max(1.0);
+    let reserve_term = (reserve_deficit / reserve_span).powi(2);
+    config.battery_penalty_weight * (depletion_ratio + reserve_term)
+}
