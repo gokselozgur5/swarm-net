@@ -53,3 +53,46 @@ pub fn cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> Result<f6
     let (closest, _, _, _) = project_on_segment(pos, seg_start, seg_end)?;
     Ok(pos.sub(closest).norm())
 }
+
+/// Computes the 3D L1 lateral acceleration command to track segment `[seg_start, seg_end]`.
+pub fn l1_guidance_accel(
+    pos: Vec3,
+    vel: Vec3,
+    seg_start: Vec3,
+    seg_end: Vec3,
+    cfg: &LosConfig,
+) -> Result<Vec3, LosError> {
+    if !cfg.lookahead_dist.is_finite() || cfg.lookahead_dist <= 0.0
+        || !cfg.max_accel.is_finite() || cfg.max_accel <= 0.0
+    {
+        return Err(LosError::InvalidConfig("lookahead_dist and max_accel must be positive"));
+    }
+    let (closest, seg_unit, proj_dist, seg_len) = project_on_segment(pos, seg_start, seg_end)?;
+    let cte = pos.sub(closest).norm();
+    let along = if cte < cfg.lookahead_dist {
+        (cfg.lookahead_dist * cfg.lookahead_dist - cte * cte).sqrt()
+    } else {
+        0.0
+    };
+    let l1_point = seg_start.add(seg_unit.scale((proj_dist + along).min(seg_len)));
+    let los = l1_point.sub(pos);
+    let (los_len, speed) = (los.norm(), vel.norm());
+    if los_len < 1e-9 || speed < 1e-9 {
+        return Ok(Vec3::default());
+    }
+    let (v_unit, los_unit) = (vel.scale(1.0 / speed), los.scale(1.0 / los_len));
+    let cos_eta = v_unit.dot(los_unit);
+    let mut perp = los_unit.sub(v_unit.scale(cos_eta));
+    let perp_norm = perp.norm();
+    if cos_eta < 0.0 {
+        if perp_norm > 1e-9 {
+            perp = perp.scale(1.0 / perp_norm);
+        } else {
+            let axis = if v_unit.x.abs() < 0.9 { Vec3::new(1.0, 0.0, 0.0) } else { Vec3::new(0.0, 1.0, 0.0) };
+            let ortho = axis.sub(v_unit.scale(v_unit.dot(axis)));
+            perp = ortho.scale(1.0 / ortho.norm());
+        }
+    }
+    let denom = los_len.max(cfg.lookahead_dist * 0.25);
+    Ok(perp.scale(2.0 * speed * speed / denom).clamp_norm(cfg.max_accel))
+}
