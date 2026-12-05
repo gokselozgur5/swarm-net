@@ -203,3 +203,44 @@ impl WindGustRejector {
     /// Returns the current slew-limited `(roll_comp_rad, pitch_comp_rad)` offsets.
     pub fn tilt_offsets_rad(&self) -> (f64, f64) { (self.roll_comp_rad, self.pitch_comp_rad) }
 }
+
+impl WindGustRejector {
+    fn update_observer(&mut self, meas: &WindMeasurement, dt_s: f64) {
+        let alpha_obs = lpf_alpha(self.config.observer_cutoff_hz, dt_s);
+        let alpha_base = lpf_alpha(self.config.baseline_cutoff_hz, dt_s);
+        let k_drag_over_m = self.config.drag_coeff_n_per_mps / self.config.mass_kg;
+
+        let raw_imu_dist = meas.imu_accel_enu_mps2.sub(meas.nominal_thrust_accel_enu_mps2);
+        let w_dob = if k_drag_over_m > 1e-9 {
+            meas.ground_vel_enu_mps.add(raw_imu_dist.scale(1.0 / k_drag_over_m))
+        } else {
+            Vec3::default()
+        };
+
+        let w_fused = match meas.airspeed_enu_mps {
+            Some(air) => {
+                let w_kin = meas.ground_vel_enu_mps.sub(air);
+                if k_drag_over_m > 1e-9 {
+                    blend_vec3(w_dob, w_kin, self.config.airspeed_blend_gain)
+                } else {
+                    w_kin
+                }
+            }
+            None => w_dob,
+        };
+
+        if !self.initialized {
+            self.estimated_wind_enu = w_fused;
+            self.wind_baseline_enu = w_fused;
+            self.disturbance_accel_enu = raw_imu_dist;
+            self.initialized = true;
+            return;
+        }
+
+        self.estimated_wind_enu = blend_vec3(self.estimated_wind_enu, w_fused, alpha_obs);
+        self.wind_baseline_enu = blend_vec3(self.wind_baseline_enu, self.estimated_wind_enu, alpha_base);
+        let gust_drag = self.estimated_wind_enu.sub(self.wind_baseline_enu).scale(k_drag_over_m);
+        let dist_target = if raw_imu_dist.norm() > 1e-6 { raw_imu_dist } else { gust_drag };
+        self.disturbance_accel_enu = blend_vec3(self.disturbance_accel_enu, dist_target, alpha_obs);
+    }
+}
