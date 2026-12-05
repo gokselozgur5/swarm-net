@@ -269,3 +269,32 @@ class BatteryHeaterController:
         self._prev_error = error_c
         raw_cmd = self._cfg.kp * error_c + self._cfg.ki * self._integral + self._cfg.kd * deriv
         return max(0.0, min(self._cfg.max_duty, raw_cmd))
+
+
+    def _check_cutout(self, sample: BatteryThermalTelemetry) -> str | None:
+        if sample.heater_fault:
+            return "heater_fault"
+        if sample.pack_temp_c >= self._cfg.cutout_max_temp_c:
+            return "over_temp_cutout"
+        if sample.soc_pct < self._cfg.min_heater_soc_pct:
+            return "low_soc_heater_cutout"
+        return None
+
+    def _classify_phase(
+        self,
+        sample: BatteryThermalTelemetry,
+        preflight: PreflightGateResult,
+        duty: float,
+        derate: float,
+        reasons: list[str],
+    ) -> ThermalPhase:
+        if sample.pack_temp_c <= self._cfg.severe_cold_temp_c:
+            reasons.append("severe_cold_derating")
+            return ThermalPhase.CRITICAL_COLD
+        if sample.in_flight:
+            if derate < 1.0:
+                reasons.append("inflight_cold_derating")
+            if duty > 0.0 or sample.pack_temp_c < self._cfg.inflight_floor_c:
+                return ThermalPhase.IN_FLIGHT_FLOOR
+            return ThermalPhase.IDLE
+        return ThermalPhase.READY if preflight.ready else ThermalPhase.PREFLIGHT_WARMUP
