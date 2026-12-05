@@ -122,3 +122,37 @@ def _induced_velocity_forward(v_hover: float, airspeed_mps: float) -> float:
             return next_vi
         vi = next_vi
     return vi
+
+
+def _power_at_density(config: PropulsionConfig, rho: float, airspeed_mps: float) -> float:
+    weight_n = config.mass_kg * GRAVITY
+    v_hover = math.sqrt(weight_n / (2.0 * rho * config.total_disk_area_m2))
+    v_i = _induced_velocity_forward(v_hover, airspeed_mps)
+    induced_shaft_w = (weight_n * v_i) / config.figure_of_merit
+    parasitic_w = 0.5 * rho * (airspeed_mps ** 3) * config.parasitic_drag_area_m2
+    prop_shaft_w = parasitic_w / config.prop_efficiency
+    return (induced_shaft_w + prop_shaft_w) / config.drivetrain_efficiency + config.avionics_power_w
+
+
+def hover_power_watts(
+    config: PropulsionConfig,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> float:
+    """Estimate total electrical hover power (W) at altitude using momentum theory."""
+    rho = isa_air_density(altitude_m, temp_offset_c)
+    return _power_at_density(config, rho, 0.0)
+
+
+def cruise_power_watts(
+    config: PropulsionConfig,
+    airspeed_mps: float,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> float:
+    """Estimate total electrical cruise power (W) for forward airspeed and altitude."""
+    _require_finite(airspeed_mps, "airspeed_mps")
+    if airspeed_mps < 0.0:
+        raise ValueError("airspeed_mps must be non-negative")
+    rho = isa_air_density(altitude_m, temp_offset_c)
+    return _power_at_density(config, rho, airspeed_mps)
