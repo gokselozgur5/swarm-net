@@ -81,3 +81,32 @@ def test_horizon_zenith_and_elevation_mismatch_rejection() -> None:
     solar = compute_solar_position(39.9, 32.8, day_dt)
     bad_el = estimate_sun_heading(39.9, 32.8, day_dt, SunObservation(0.0, solar.elevation_deg + 25.0))
     assert not bad_el.valid and bad_el.reason == "elevation_mismatch"
+
+
+def test_circular_fusion_across_north_boundary() -> None:
+    dt = datetime(2026, 5, 10, 9, 30, tzinfo=timezone.utc)
+    solar = compute_solar_position(39.9, 32.8, dt)
+    e1 = estimate_sun_heading(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, 358.0, 0.0, 0.0))
+    e2 = estimate_sun_heading(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, 2.0, 0.0, 0.0))
+    bad = estimate_sun_heading(39.9, 32.8, dt, SunObservation(0.0, solar.elevation_deg + 30.0))
+    fused = fuse_sun_headings([e1, bad, e2])
+    assert fused.used_count == 2
+    assert min(fused.heading_deg, 360.0 - fused.heading_deg) < 1e-6
+    assert fused.resultant_length > 0.999
+    with pytest.raises(ValueError):
+        fuse_sun_headings([bad])
+
+
+def test_sun_heading_tracker_smoothing_hold_and_reset() -> None:
+    dt = datetime(2026, 5, 10, 9, 30, tzinfo=timezone.utc)
+    solar = compute_solar_position(39.9, 32.8, dt)
+    tracker = SunHeadingTracker(alpha=0.5)
+    assert tracker.heading_deg is None
+    first = tracker.update(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, 355.0, 0.0, 0.0))
+    assert first.valid and tracker.heading_deg == pytest.approx(355.0, abs=1e-6)
+    bad = tracker.update(39.9, 32.8, dt, SunObservation(0.0, solar.elevation_deg + 25.0))
+    assert not bad.valid and tracker.heading_deg == pytest.approx(355.0, abs=1e-6)
+    second = tracker.update(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, 5.0, 0.0, 0.0))
+    assert second.valid and (second.heading_deg > 355.0 or second.heading_deg < 5.0)
+    tracker.reset()
+    assert tracker.heading_deg is None
