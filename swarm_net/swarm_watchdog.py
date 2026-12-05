@@ -67,3 +67,51 @@ class SubsystemPolicy:
     def effective_deadman_s(self) -> float:
         """Return explicit deadman timeout or default 2x heartbeat timeout."""
         return self.deadman_timeout_s if self.deadman_timeout_s is not None else self.timeout_s * 2.0
+
+
+@dataclass(frozen=True)
+class WatchdogEvent:
+    """Immutable audit record emitted on health transition or escalation."""
+
+    node_id: str
+    subsystem: str
+    timestamp_s: float
+    previous_health: SubsystemHealth
+    new_health: SubsystemHealth
+    action: RecoveryAction
+    escalation_level: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class SubsystemSnapshot:
+    """Point-in-time state snapshot for a node subsystem."""
+
+    node_id: str
+    subsystem: str
+    health: SubsystemHealth
+    last_heartbeat_s: float
+    age_s: float
+    escalation_level: int
+    current_action: RecoveryAction
+    timeout_count: int
+    recovery_count: int
+    clean_streak: int
+    deadman_tripped: bool
+
+
+@dataclass(frozen=True)
+class FleetHealthSummary:
+    """Aggregated fleet-wide health counts, worst action, and alert lists."""
+
+    timestamp_s: float
+    total_nodes: int
+    total_subsystems: int
+    healthy_count: int
+    degraded_count: int
+    timed_out_count: int
+    dead_count: int
+    highest_action: RecoveryAction
+    unhealthy_nodes: tuple[str, ...]
+    dead_nodes: tuple[str, ...]
+    critical_alerts: tuple[str, ...]
