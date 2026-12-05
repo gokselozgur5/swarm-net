@@ -176,3 +176,52 @@ pub fn evaluate_plane_inliers(
     let inv = 1.0 / count as f64;
     (count, (sum_sq * inv).sqrt(), max_err, sum_p.scale(inv))
 }
+
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
+}
+
+fn sample_triplet(seed: u64, iter: usize, len: usize) -> (usize, usize, usize) {
+    let s = seed ^ (iter as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+    let i0 = (splitmix64(s) as usize) % len;
+    let mut i1 = (splitmix64(s.wrapping_add(1)) as usize) % (len - 1);
+    if i1 >= i0 { i1 += 1; }
+    let (lo, hi) = if i0 < i1 { (i0, i1) } else { (i1, i0) };
+    let mut i2 = (splitmix64(s.wrapping_add(2)) as usize) % (len - 2);
+    if i2 >= lo { i2 += 1; }
+    if i2 >= hi { i2 += 1; }
+    (i0, i1, i2)
+}
+
+/// Estimates the dominant ground plane from 3D points using deterministic RANSAC.
+pub fn estimate_ground_plane(
+    points: &[Vec3],
+    cfg: &RansacConfig,
+) -> Result<GroundPlaneEstimate, GroundPlaneError> {
+    cfg.validate()?;
+    if points.len() < 3 { return Err(GroundPlaneError::InsufficientPoints); }
+    if points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite()) {
+        return Err(GroundPlaneError::NonFinitePoint);
+    }
+    let mut best: Option<GroundPlaneEstimate> = None;
+    for iter in 0..cfg.max_iterations {
+        let (i0, i1, i2) = sample_triplet(cfg.seed, iter, points.len());
+        let Some(plane) = fit_plane_from_three_points(points[i0], points[i1], points[i2], cfg.min_cross_norm) else {
+            continue;
+        };
+        let (inlier_count, roughness_rms_m, max_inlier_error_m, centroid) =
+            evaluate_plane_inliers(points, &plane, cfg.inlier_threshold_m);
+        let better = best.map_or(true, |b| {
+            inlier_count > b.inlier_count
+                || (inlier_count == b.inlier_count && roughness_rms_m < b.roughness_rms_m)
+        });
+        if better {
+            let inlier_ratio = inlier_count as f64 / points.len() as f64;
+            best = Some(GroundPlaneEstimate { plane, inlier_count, total_points: points.len(), inlier_ratio, roughness_rms_m, max_inlier_error_m, centroid });
+        }
+    }
+    best.ok_or(GroundPlaneError::DegenerateCloud)
+}
