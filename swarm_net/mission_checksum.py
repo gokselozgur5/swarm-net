@@ -150,3 +150,53 @@ def verify_inclusion_proof(
     except ValueError:
         return False
     return hmac.compare_digest(current, proof.root)
+
+
+def verify_mission_integrity(items: Sequence[Any], expected_root: str) -> bool:
+    """Verify full mission sequence integrity against an expected Merkle root."""
+    if not items:
+        return False
+    return hmac.compare_digest(compute_merkle_root(items), expected_root)
+
+
+def _as_tree(source: MissionMerkleTree | Sequence[Any]) -> MissionMerkleTree:
+    return source if isinstance(source, MissionMerkleTree) else build_merkle_tree(source)
+
+
+def _walk_diff_levels(
+    exp: MissionMerkleTree,
+    act: MissionMerkleTree,
+    level_idx: int,
+    node_idx: int,
+    out: list[int],
+) -> None:
+    if exp.levels[level_idx][node_idx] == act.levels[level_idx][node_idx]:
+        return
+    if level_idx == 0:
+        out.append(node_idx)
+        return
+    left_child = node_idx * 2
+    _walk_diff_levels(exp, act, level_idx - 1, left_child, out)
+    if left_child + 1 < len(exp.levels[level_idx - 1]):
+        _walk_diff_levels(exp, act, level_idx - 1, left_child + 1, out)
+
+
+def locate_diff_indices(
+    expected: MissionMerkleTree | Sequence[Any],
+    actual: MissionMerkleTree | Sequence[Any],
+) -> list[int]:
+    """Locate sorted indices where mission leaves differ via Merkle pruning."""
+    exp_tree = _as_tree(expected)
+    act_tree = _as_tree(actual)
+    if exp_tree.root == act_tree.root:
+        return []
+    exp_len = len(exp_tree.leaf_hashes)
+    act_len = len(act_tree.leaf_hashes)
+    if exp_len == act_len:
+        diffs: list[int] = []
+        _walk_diff_levels(exp_tree, act_tree, len(exp_tree.levels) - 1, 0, diffs)
+        return diffs
+    common = min(exp_len, act_len)
+    diffs = [i for i in range(common) if exp_tree.leaf_hashes[i] != act_tree.leaf_hashes[i]]
+    diffs.extend(range(common, max(exp_len, act_len)))
+    return diffs
