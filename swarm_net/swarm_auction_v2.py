@@ -245,3 +245,40 @@ def resolve_bundle_bids(
         winners.append(bid)
     universe = tuple(task_ids) if task_ids else tuple(sorted({tid for b in bids for tid in b.task_ids}))
     return _build_auction_result(winners, universe)
+
+
+def solve_marginal_auction(
+    agents: Sequence[AuctionAgent],
+    tasks: Sequence[AuctionTask],
+    config: AuctionConfig | None = None,
+) -> AuctionResult:
+    """Allocate tasks iteratively to maximize marginal bundle net value."""
+    cfg = config or AuctionConfig()
+    active_agents = {a.agent_id: a for a in agents if a.alive}
+    bundles: dict[str, list[AuctionTask]] = {aid: [] for aid in active_agents}
+    current_bids: dict[str, BundleBid | None] = {aid: None for aid in active_agents}
+    remaining = {t.task_id: t for t in tasks}
+    while remaining:
+        best_choice: tuple[float, float, str, str, BundleBid] | None = None
+        for aid, agent in active_agents.items():
+            if len(bundles[aid]) >= cfg.max_bundle_size:
+                continue
+            base_val = current_bids[aid].net_value if current_bids[aid] is not None else 0.0
+            for tid, task in remaining.items():
+                bid = evaluate_bundle(agent, [*bundles[aid], task], cfg)
+                if bid is None:
+                    continue
+                marginal = bid.net_value - base_val
+                if marginal <= 0.0:
+                    continue
+                if best_choice is None or (marginal, bid.net_value) > (best_choice[0], best_choice[1]) or (
+                    (marginal, bid.net_value) == (best_choice[0], best_choice[1]) and (aid, tid) < (best_choice[2], best_choice[3])
+                ):
+                    best_choice = (marginal, bid.net_value, aid, tid, bid)
+        if best_choice is None:
+            break
+        _, _, win_aid, win_tid, win_bid = best_choice
+        bundles[win_aid].append(remaining.pop(win_tid))
+        current_bids[win_aid] = win_bid
+    winners = [b for b in current_bids.values() if b is not None]
+    return _build_auction_result(winners, [t.task_id for t in tasks])
