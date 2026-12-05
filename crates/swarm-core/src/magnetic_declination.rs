@@ -1,5 +1,7 @@
 //! Geomagnetic declination, inclination, and heading conversion primitives.
 
+use std::f64::consts::{PI, TAU};
+
 /// Errors returned by geomagnetic field and heading conversion routines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeclinationError {
@@ -161,4 +163,39 @@ pub fn compute_ned_field(query: GeoMagneticQuery) -> MagneticFieldVector {
         horizontal_nt,
         total_nt: horizontal_nt.hypot(z),
     }
+}
+
+/// Wraps an angle in radians into `[0, TAU)`.
+pub fn wrap_heading_rad(rad: f64) -> f64 {
+    rad.rem_euclid(TAU)
+}
+
+/// Wraps an angle in radians into `[-PI, PI)`.
+pub fn wrap_signed_rad(rad: f64) -> f64 {
+    (rad + PI).rem_euclid(TAU) - PI
+}
+
+/// Wraps an angle in degrees into `[0, 360)`.
+pub fn wrap_heading_deg(deg: f64) -> f64 {
+    deg.rem_euclid(360.0)
+}
+
+/// Converts magnetic heading to true heading in radians (`true = magnetic + east_declination`).
+pub fn magnetic_to_true_rad(magnetic_rad: f64, declination_rad: f64) -> f64 {
+    wrap_heading_rad(magnetic_rad + declination_rad)
+}
+
+/// Converts true heading to magnetic heading in radians (`magnetic = true - east_declination`).
+pub fn true_to_magnetic_rad(true_rad: f64, declination_rad: f64) -> f64 {
+    wrap_heading_rad(true_rad - declination_rad)
+}
+
+/// Converts magnetic heading to true heading in degrees in `[0, 360)`.
+pub fn magnetic_to_true_deg(magnetic_deg: f64, declination_deg: f64) -> f64 {
+    wrap_heading_deg(magnetic_deg + declination_deg)
+}
+
+/// Converts true heading to magnetic heading in degrees in `[0, 360)`.
+pub fn true_to_magnetic_deg(true_deg: f64, declination_deg: f64) -> f64 {
+    wrap_heading_deg(true_deg - declination_deg)
 }
