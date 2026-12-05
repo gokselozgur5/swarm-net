@@ -166,3 +166,51 @@ class MagneticAnomalyStatus:
     recovery_count: int
     dwell_s: float
     residual: MagneticResidual
+
+
+class MagneticAnomalyDetector:
+    """Stateful in-flight hysteresis detector and heading fallback trigger."""
+
+    def __init__(self, reference: MagneticReference, config: MagneticAnomalyConfig | None = None) -> None:
+        self._ref = reference
+        self._cfg = config or MagneticAnomalyConfig()
+        self.reset()
+
+    @property
+    def mag_rejected(self) -> bool:
+        """Whether the magnetometer is currently rejected due to magnetic anomaly."""
+        return self._mag_rejected
+
+    @property
+    def heading_fallback_active(self) -> bool:
+        """Whether downstream estimators should switch to fallback heading source."""
+        return self._mag_rejected
+
+    def reset(self) -> None:
+        """Clear latched rejection and hysteresis counters."""
+        self._mag_rejected = False
+        self._anomaly_count = 0
+        self._recovery_count = 0
+        self._reject_dwell_s = 0.0
+
+    def _step(self, residual: MagneticResidual, dt_s: float) -> MagneticAnomalyStatus:
+        dt = _require_finite(dt_s, "dt_s")
+        if dt < 0.0:
+            raise ValueError("dt_s must be non-negative")
+        prev = self._mag_rejected
+        if not self._mag_rejected:
+            self._anomaly_count = self._cfg.enter_confirm_samples if residual.severe_triggered else (
+                self._anomaly_count + 1 if residual.enter_triggered else 0
+            )
+            if self._anomaly_count >= self._cfg.enter_confirm_samples:
+                self._mag_rejected, self._recovery_count, self._reject_dwell_s = True, 0, 0.0
+        else:
+            self._reject_dwell_s += dt
+            self._recovery_count = self._recovery_count + 1 if residual.exit_clear else 0
+            if self._recovery_count >= self._cfg.exit_confirm_samples and self._reject_dwell_s >= self._cfg.min_reject_dwell_s:
+                self.reset()
+        source = "fallback" if self._mag_rejected else "magnetometer"
+        return MagneticAnomalyStatus(
+            self._mag_rejected, self._mag_rejected, (not prev and self._mag_rejected),
+            source, self._anomaly_count, self._recovery_count, self._reject_dwell_s, residual,
+        )
