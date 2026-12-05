@@ -45,3 +45,32 @@ def test_closest_point_on_concave_boundary() -> None:
     cx2, cy2, dist2 = closest_point_on_polygon_2d(6.0, 8.0, U_SHAPE)
     assert (cx2, cy2) == pytest.approx((4.0, 8.0)) or (cx2, cy2) == pytest.approx((8.0, 8.0))
     assert dist2 == pytest.approx(2.0)
+
+
+def test_3d_containment_altitude_bounds_and_concave_notch() -> None:
+    fence = Geofence3DPoly(L_SHAPE, min_alt=10.0, max_alt=50.0)
+    assert fence.contains(Vec3(2.0, 2.0, 30.0)) is True
+    assert fence.contains(Vec3(2.0, 2.0, 10.0)) is True
+    assert fence.contains(Vec3(2.0, 2.0, 50.0)) is True
+    assert fence.contains(Vec3(2.0, 2.0, 9.99)) is False
+    assert fence.contains(Vec3(2.0, 2.0, 50.01)) is False
+    assert fence.contains(Vec3(6.0, 6.0, 30.0)) is False
+
+
+def test_signed_distance_inside_boundary_outside_and_corner() -> None:
+    fence = Geofence3DPoly(L_SHAPE, min_alt=10.0, max_alt=50.0)
+    assert fence.signed_distance(Vec3(2.0, 2.0, 30.0)) == pytest.approx(-2.0)
+    assert fence.signed_distance(Vec3(2.0, 2.0, 11.0)) == pytest.approx(-1.0)
+    assert fence.signed_distance(Vec3(0.0, 5.0, 30.0)) == pytest.approx(0.0)
+    assert fence.signed_distance(Vec3(6.0, 6.0, 30.0)) == pytest.approx(2.0)
+    assert fence.signed_distance(Vec3(2.0, 2.0, 54.0)) == pytest.approx(4.0)
+    assert fence.signed_distance(Vec3(13.0, 2.0, 54.0)) == pytest.approx(5.0)
+
+
+def test_keep_out_containment_and_signed_distance_polarity() -> None:
+    nfz = Geofence3DPoly(U_SHAPE, min_alt=5.0, max_alt=25.0, mode=FenceMode.KEEP_OUT)
+    assert nfz.contains(Vec3(6.0, 6.0, 15.0)) is True
+    assert nfz.contains(Vec3(2.0, 2.0, 15.0)) is False
+    assert nfz.contains(Vec3(2.0, 2.0, 30.0)) is True
+    assert nfz.signed_distance(Vec3(2.0, 2.0, 15.0)) == pytest.approx(2.0)
+    assert nfz.signed_distance(Vec3(6.0, 6.0, 15.0)) == pytest.approx(-2.0)
