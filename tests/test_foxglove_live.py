@@ -17,7 +17,10 @@ from swarm_net.foxglove_live_server import (
     main,
 )
 from swarm_net.llm_planner import LLMPlanner
+from swarm_net.mesh import MeshNetwork
+from swarm_net.models import DroneState, Vec3
 from swarm_net.service_auth import DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs, resolve_service_token
+from swarm_net.sim import SwarmSimulation
 
 
 class TestFoxgloveLiveServer(unittest.TestCase):
@@ -103,6 +106,30 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         for drone in state["sim"].drones.values():
             self.assertEqual((drone.position.x, drone.position.y, drone.position.z), held[drone.drone_id])
             self.assertGreater(drone.position.distance_to(state["sim"].tasks[f"wp-{drone.drone_id.split('-')[1]}"].target), 1.0)
+
+    def test_jammed_drone_stays_while_neighbor_takes_mesh_mission(self) -> None:
+        mesh = MeshNetwork(comm_range=120.0, packet_loss=0.0)
+        state = {
+            "sim": SwarmSimulation(
+                drones={
+                    "drone-1": DroneState("drone-1", Vec3(0.0, 0.0, 4.0)),
+                    "drone-2": DroneState("drone-2", Vec3(10.0, 0.0, 4.0)),
+                },
+                tasks={},
+                mesh=mesh,
+                speed_mps=2.0,
+            )
+        }
+        mesh.jam("drone-2")
+        apply_mission_plan(state, LLMPlanner().plan("2 drones at 30m to (100, 0)"))
+        held = state["sim"].drones["drone-2"].position
+        free_before = state["sim"].drones["drone-1"].position
+        target = state["sim"].tasks["wp-1"].target
+        state["sim"].step(0.2)
+        jammed = state["sim"].drones["drone-2"].position
+        free = state["sim"].drones["drone-1"].position
+        self.assertEqual((jammed.x, jammed.y, jammed.z), (held.x, held.y, held.z))
+        self.assertLess(free.distance_to(target), free_before.distance_to(target))
 
     def test_main_defaults_to_loopback_bind(self) -> None:
         sig = inspect.signature(main)
