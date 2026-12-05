@@ -273,3 +273,44 @@ class NetEnergyBalance:
     endurance_hours: float
     time_to_full_hours: float | None
     mode: EnduranceMode
+
+
+def estimate_net_energy_balance(
+    solar_power_w: float, load: LoadProfile, battery: BatteryPackState
+) -> NetEnergyBalance:
+    """Compute instantaneous net Wh/h balance, mode, and endurance hours."""
+    vals = (
+        solar_power_w, load.propulsion_w, load.avionics_w, load.payload_w,
+        battery.stored_wh, battery.capacity_wh, battery.reserve_wh, battery.charge_efficiency,
+    )
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError("all energy balance inputs must be finite")
+    if solar_power_w < 0.0 or min(load.propulsion_w, load.avionics_w, load.payload_w) < 0.0:
+        raise ValueError("power values must be non-negative")
+    if battery.capacity_wh <= 0.0 or not (0.0 <= battery.reserve_wh <= battery.capacity_wh):
+        raise ValueError("invalid battery capacity or reserve bounds")
+    if not (0.0 <= battery.stored_wh <= battery.capacity_wh) or not (0.0 < battery.charge_efficiency <= 1.0):
+        raise ValueError("stored_wh must be in [0, capacity_wh] and charge_efficiency in (0, 1]")
+    total_load = load.propulsion_w + load.avionics_w + load.payload_w
+    net_w = solar_power_w - total_load
+    if net_w > 0.0:
+        charge_rate = net_w * battery.charge_efficiency
+        full = battery.stored_wh >= battery.capacity_wh
+        rate = 0.0 if full else charge_rate
+        to_full = 0.0 if full else (battery.capacity_wh - battery.stored_wh) / charge_rate
+        endurance = math.inf
+    elif net_w < 0.0:
+        rate = net_w
+        to_full = None
+        endurance = max(0.0, battery.stored_wh - battery.reserve_wh) / (-net_w)
+    else:
+        rate, to_full, endurance = 0.0, None, math.inf
+    if solar_power_w <= 0.5 and net_w < 0.0:
+        mode = EnduranceMode.NIGHT_DRAIN
+    elif net_w > 1.0:
+        mode = EnduranceMode.NET_SURPLUS
+    elif net_w >= -1.0:
+        mode = EnduranceMode.SUSTAINING
+    else:
+        mode = EnduranceMode.NET_DEFICIT
+    return NetEnergyBalance(solar_power_w, total_load, net_w, rate, endurance, to_full, mode)
