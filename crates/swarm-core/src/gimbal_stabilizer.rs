@@ -252,3 +252,32 @@ fn slew_yaw(cur: f64, target: f64, max_step: f64, max_yaw_rad: f64) -> (f64, boo
         slew_axis(cur, target, max_step)
     }
 }
+
+/// Stateful 3-axis gimbal stabilizer with attitude compensation, slew limiting, and target lock.
+#[derive(Debug, Clone)]
+pub struct GimbalStabilizer {
+    config: GimbalStabilizerConfig,
+    current: EulerAngles,
+}
+
+impl GimbalStabilizer {
+    /// Creates a new gimbal stabilizer starting at neutral body-aligned angles.
+    pub fn new(config: GimbalStabilizerConfig) -> Result<Self, GimbalStabilizerError> {
+        Self::with_initial_angles(config, EulerAngles::default())
+    }
+
+    /// Creates a gimbal stabilizer starting from clamped initial gimbal angles.
+    pub fn with_initial_angles(config: GimbalStabilizerConfig, initial: EulerAngles) -> Result<Self, GimbalStabilizerError> {
+        let clamped = clamp_gimbal_angles(initial, &config)?;
+        Ok(Self { config, current: clamped.angles })
+    }
+
+    /// Returns the active stabilizer configuration.
+    pub fn config(&self) -> GimbalStabilizerConfig { self.config }
+
+    /// Returns the current body-relative gimbal Euler angles (radians).
+    pub fn current_angles(&self) -> EulerAngles { self.current }
+
+    /// Resets gimbal angles to neutral `(0, 0, 0)`.
+    pub fn reset(&mut self) { self.current = EulerAngles::default(); }
+}
