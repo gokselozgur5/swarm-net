@@ -35,3 +35,37 @@ pub struct MeshPacket {
     pub bytes: usize,
     pub enqueued_ms: u64,
 }
+
+/// Bandwidth budget and queue capacity settings for mesh congestion control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CongestionConfig {
+    pub bandwidth_bytes_per_sec: u64,
+    pub burst_bytes: usize,
+    pub max_total_bytes: usize,
+    pub class_packet_caps: [usize; 4],
+}
+
+impl Default for CongestionConfig {
+    fn default() -> Self {
+        Self {
+            bandwidth_bytes_per_sec: 128_000,
+            burst_bytes: 16_384,
+            max_total_bytes: 65_536,
+            class_packet_caps: [64, 64, 128, 32],
+        }
+    }
+}
+
+impl CongestionConfig {
+    /// Validates non-zero bandwidth, burst, buffer, and per-class queue caps.
+    pub fn validate(&self) -> Result<(), CongestionError> {
+        if self.bandwidth_bytes_per_sec == 0
+            || self.burst_bytes == 0
+            || self.max_total_bytes == 0
+            || self.class_packet_caps.contains(&0)
+        {
+            return Err(CongestionError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
