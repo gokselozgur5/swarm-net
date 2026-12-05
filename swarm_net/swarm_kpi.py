@@ -304,3 +304,52 @@ def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, floa
     form = sum(s.formation_error_m * s.weight for s in samples) / total_w
     comp = sum(s.completion_rate * s.weight for s in samples) / total_w
     return (loss, energy, form, comp)
+
+
+class SwarmKpiAggregator:
+    """Sliding-window mission KPI aggregator and real-time SLA evaluator."""
+
+    def __init__(self, policy: SlaPolicy | None = None) -> None:
+        self._policy = policy if policy is not None else SlaPolicy()
+        self._samples: list[KpiSample] = []
+        self._history: list[MissionSlaSnapshot] = []
+        self._latest_ts: float | None = None
+
+    @property
+    def policy(self) -> SlaPolicy:
+        return self._policy
+
+    @property
+    def sample_count(self) -> int:
+        return len(self._samples)
+
+    @property
+    def history(self) -> tuple[MissionSlaSnapshot, ...]:
+        return tuple(self._history)
+
+    def record(self, sample: KpiSample) -> None:
+        """Ingest one KPI sample and prune expired entries outside the window."""
+        self._samples.append(sample)
+        if self._latest_ts is None or sample.timestamp_s > self._latest_ts:
+            self._latest_ts = sample.timestamp_s
+        if self._policy.window_s is not None:
+            self.prune(self._latest_ts - self._policy.window_s)
+
+    def record_many(self, samples: tuple[KpiSample, ...] | list[KpiSample]) -> None:
+        """Ingest a batch of KPI samples."""
+        for sample in samples:
+            self.record(sample)
+
+    def prune(self, min_timestamp_s: float) -> int:
+        """Remove samples strictly older than min_timestamp_s and return removed count."""
+        _require_finite("min_timestamp_s", min_timestamp_s)
+        kept = [s for s in self._samples if s.timestamp_s >= min_timestamp_s]
+        removed = len(self._samples) - len(kept)
+        self._samples = kept
+        return removed
+
+    def reset(self) -> None:
+        """Clear all retained samples and evaluation history."""
+        self._samples.clear()
+        self._history.clear()
+        self._latest_ts = None
