@@ -287,3 +287,25 @@ class GimbalStabilizer:
             pointing_error_rad=err,
             locked=err <= self.limits.lock_tolerance_rad,
         )
+
+    def stabilize_horizon(
+        self,
+        dt: float,
+        body: BodyAttitude,
+        desired_yaw_world_rad: float | None = None,
+        desired_pitch_world_rad: float = 0.0,
+    ) -> StabilizerStep:
+        """Keep camera horizon level while holding world yaw and pitch."""
+        yaw = body.yaw_rad if desired_yaw_world_rad is None else desired_yaw_world_rad
+        return self.step_world_angles(
+            dt, body, GimbalAngles(roll_rad=0.0, pitch_rad=desired_pitch_world_rad, yaw_rad=yaw)
+        )
+
+    def track_target(
+        self, dt: float, body: BodyAttitude, gimbal_pos: Vec3, target_pos: Vec3
+    ) -> StabilizerStep:
+        """Lock camera boresight onto a 3D ENU target position."""
+        look = compute_enu_look_at(gimbal_pos, target_pos)
+        return self.step_world_angles(
+            dt, body, GimbalAngles(roll_rad=0.0, pitch_rad=look.pitch_rad, yaw_rad=look.yaw_rad)
+        )
