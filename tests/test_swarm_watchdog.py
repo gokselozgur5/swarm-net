@@ -165,6 +165,35 @@ def test_read_apis_agree_at_explicit_timestamp() -> None:
     assert len(wd_d.events()) == 1
 
 
+def test_historical_read_ignores_later_transition() -> None:
+    policy = SubsystemPolicy("diag", timeout_s=4.0)
+    wd = SwarmWatchdog()
+    wd.register_subsystem("uav-1", policy, timestamp_s=0.0)
+    assert wd.snapshot("uav-1", "diag", 0.0).health == SubsystemHealth.HEALTHY
+    early = wd.snapshot("uav-1", "diag", 1.0)
+    assert early.health == wd.node_health("uav-1", 1.0)["diag"].health == SubsystemHealth.HEALTHY
+    assert wd.fleet_summary(1.0).dead_count == 0
+    wd.evaluate(20.0)
+    dead = wd.snapshot("uav-1", "diag", 20.0)
+    assert dead.health == wd.node_health("uav-1", 20.0)["diag"].health == SubsystemHealth.DEAD
+    assert wd.fleet_summary(20.0).dead_count == 1
+    for read in (
+        lambda: wd.snapshot("uav-1", "diag", 0.0),
+        lambda: wd.snapshot("uav-1", "diag", 1.0),
+        lambda: wd.node_health("uav-1", 1.0),
+        lambda: wd.fleet_summary(1.0),
+    ):
+        with pytest.raises(ValueError, match="history unavailable"):
+            read()
+    counters = dead.timeout_count
+    event_n = len(wd.events())
+    assert wd.snapshot("uav-1", "diag").timeout_count == counters
+    wd.node_health("uav-1")
+    wd.fleet_summary()
+    assert wd.snapshot("uav-1", "diag").timeout_count == counters
+    assert len(wd.events()) == event_n
+
+
 def test_fleet_health_summary_alerts_and_unregister() -> None:
     crit = SubsystemPolicy(
         "flight",
