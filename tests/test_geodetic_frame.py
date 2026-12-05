@@ -42,3 +42,36 @@ def test_lla_ecef_reference_and_round_trip() -> None:
     for pt in (LlaPoint(39.92, 32.85, 850.0), LlaPoint(-89.999, -179.999, 50000.0), LlaPoint(0.0, -90.0, -25.0)):
         back = ecef_to_lla(lla_to_ecef(pt))
         assert (back.lat_deg, back.lon_deg, back.alt_m) == pytest.approx((pt.lat_deg, pt.lon_deg, pt.alt_m), abs=1e-6)
+
+
+def test_enu_conversions_and_geodetic_frame() -> None:
+    origin = LlaPoint(39.9208, 32.8541, 850.0)
+    origin_enu = lla_to_enu(origin, origin)
+    assert (origin_enu.east_m, origin_enu.north_m, origin_enu.up_m) == pytest.approx((0.0, 0.0, 0.0), abs=1e-7)
+
+    target = LlaPoint(39.9250, 32.8600, 910.0)
+    enu = lla_to_enu(target, origin)
+    assert enu.east_m > 0.0 and enu.north_m > 0.0 and enu.up_m > 50.0
+    back = enu_to_lla(enu, origin)
+    assert (back.lat_deg, back.lon_deg, back.alt_m) == pytest.approx((target.lat_deg, target.lon_deg, target.alt_m), abs=1e-6)
+
+    frame = GeodeticFrame(origin=origin)
+    vec = frame.to_vec3(target)
+    assert isinstance(vec, Vec3)
+    assert (vec.x, vec.y, vec.z) == pytest.approx((enu.east_m, enu.north_m, enu.up_m), abs=1e-9)
+    via_vec = frame.vec3_to_lla(vec)
+    assert (via_vec.lat_deg, via_vec.lon_deg, via_vec.alt_m) == pytest.approx((target.lat_deg, target.lon_deg, target.alt_m), abs=1e-6)
+
+
+def test_great_circle_and_chord_distances() -> None:
+    a = LlaPoint(0.0, 0.0, 0.0)
+    b = LlaPoint(0.0, 1.0, 0.0)
+    assert great_circle_distance_m(a, a) == pytest.approx(0.0, abs=1e-9)
+    assert ecef_chord_distance_m(a, a) == pytest.approx(0.0, abs=1e-9)
+    gc_mean = great_circle_distance_m(a, b)
+    gc_eq = great_circle_distance_m(a, b, radius_m=WGS84_A_M)
+    chord = ecef_chord_distance_m(a, b)
+    assert 111_000.0 < gc_mean < 111_300.0
+    assert 111_300.0 < chord < gc_eq < 111_400.0
+    antipodal = LlaPoint(0.0, 180.0, 0.0)
+    assert ecef_chord_distance_m(a, antipodal) == pytest.approx(2.0 * WGS84_A_M, abs=1e-5)
