@@ -2,6 +2,7 @@
 
 pub mod acoustic;
 pub mod acoustic_beacon;
+pub mod acoustic_modem;
 pub mod adsb;
 pub mod aero_drag;
 pub mod airspace;
