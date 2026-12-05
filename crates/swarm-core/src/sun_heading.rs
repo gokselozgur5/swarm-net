@@ -132,3 +132,48 @@ pub struct HeadingEstimate {
     pub estimated_sigma_rad: f64,
     pub confidence: f64,
 }
+
+/// Tuning thresholds and uncertainty parameters for sun-compass heading estimation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SunHeadingConfig {
+    pub min_elevation_rad: f64,
+    pub max_elevation_rad: f64,
+    pub max_elevation_residual_rad: f64,
+    pub nominal_obs_sigma_rad: f64,
+}
+
+impl Default for SunHeadingConfig {
+    fn default() -> Self {
+        Self {
+            min_elevation_rad: 2.0_f64.to_radians(),
+            max_elevation_rad: 85.0_f64.to_radians(),
+            max_elevation_residual_rad: 10.0_f64.to_radians(),
+            nominal_obs_sigma_rad: 1.0_f64.to_radians(),
+        }
+    }
+}
+
+impl SunHeadingConfig {
+    /// Validates elevation gates and nominal sensor noise parameters.
+    pub fn validate(&self) -> Result<(), SunHeadingError> {
+        let vals = [
+            self.min_elevation_rad,
+            self.max_elevation_rad,
+            self.max_elevation_residual_rad,
+            self.nominal_obs_sigma_rad,
+        ];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(SunHeadingError::NonFiniteInput);
+        }
+        if self.min_elevation_rad <= -FRAC_PI_2 || self.max_elevation_rad >= FRAC_PI_2 {
+            return Err(SunHeadingError::InvalidConfig("elevation bounds must be within (-pi/2, pi/2)"));
+        }
+        if self.min_elevation_rad >= self.max_elevation_rad {
+            return Err(SunHeadingError::InvalidConfig("min_elevation_rad must be < max_elevation_rad"));
+        }
+        if self.max_elevation_residual_rad <= 0.0 || self.nominal_obs_sigma_rad <= 0.0 {
+            return Err(SunHeadingError::InvalidConfig("residual and sigma thresholds must be positive"));
+        }
+        Ok(())
+    }
+}
