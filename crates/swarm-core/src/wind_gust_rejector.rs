@@ -288,3 +288,30 @@ impl WindGustRejector {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validation_rejects_invalid_config_dt_and_non_finite_inputs() {
+        let bad_cfg = WindRejectorConfig { mass_kg: 0.0, ..Default::default() };
+        assert_eq!(WindGustRejector::new(bad_cfg), Err(WindGustError::InvalidConfig("invalid mass, gravity, or drag")));
+        let mut rej = WindGustRejector::new(WindRejectorConfig::default()).unwrap();
+        let meas = WindMeasurement::default();
+        assert_eq!(rej.step(&meas, 0.0), Err(WindGustError::InvalidDt));
+        assert_eq!(rej.step(&meas, f64::NAN), Err(WindGustError::InvalidDt));
+        let nan_meas = WindMeasurement { yaw_rad: f64::INFINITY, ..meas };
+        assert_eq!(rej.step(&nan_meas, 0.02), Err(WindGustError::NonFiniteInput));
+    }
+
+    #[test]
+    fn enu_accel_to_tilt_rotates_with_yaw_and_clamps() {
+        let (r0, p0) = accel_enu_to_tilt_rad(Vec3::new(2.0, 0.0, 0.0), 0.0, 9.80665, 0.45);
+        assert!(r0.abs() < 1e-12 && p0 < -0.15);
+        let (r90, p90) = accel_enu_to_tilt_rad(Vec3::new(2.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2, 9.80665, 0.45);
+        assert!(r90 > 0.15 && p90.abs() < 1e-12);
+        let (_, p_clamp) = accel_enu_to_tilt_rad(Vec3::new(50.0, 0.0, 0.0), 0.0, 9.80665, 0.3);
+        assert!((p_clamp + 0.3).abs() < 1e-12);
+    }
+}
