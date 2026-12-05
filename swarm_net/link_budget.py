@@ -208,3 +208,29 @@ def evaluate_link_budget(
         snr_margin_db=snr_margin, sensitivity_margin_db=sens_margin,
         fade_margin_db=fade_margin, viable=viable, fresnel=fresnel,
     )
+
+
+def _required_rx_power_dbm(params: LinkParams, min_fade_margin_db: float) -> float:
+    validate_link_params(params)
+    margin = _require_finite(min_fade_margin_db, "min_fade_margin_db")
+    noise_floor = thermal_noise_floor_dbm(params.bandwidth_hz, params.noise_figure_db, params.temperature_k)
+    min_rx = noise_floor + params.required_snr_db
+    if params.rx_sensitivity_dbm is not None:
+        min_rx = max(min_rx, params.rx_sensitivity_dbm)
+    return min_rx + margin
+
+
+def max_range_m(params: LinkParams, min_fade_margin_db: float = 0.0) -> float:
+    """Compute maximum free-space range in meters satisfying fade margin bounds."""
+    target_rx = _required_rx_power_dbm(params, min_fade_margin_db)
+    budget_without_fspl = eirp_dbm(params) + params.rx_gain_dbi - params.rx_cable_loss_db - params.extra_loss_db
+    allowed_fspl = budget_without_fspl - target_rx
+    return (wavelength_m(params.freq_hz) / (4.0 * math.pi)) * (10.0 ** (allowed_fspl / 20.0))
+
+
+def min_required_tx_power_dbm(params: LinkParams, min_fade_margin_db: float = 0.0) -> float:
+    """Compute minimum TX power in dBm to meet target fade margin at params.distance_m."""
+    target_rx = _required_rx_power_dbm(params, min_fade_margin_db)
+    path_loss = fspl_db(params.distance_m, params.freq_hz)
+    total_loss = path_loss + params.tx_cable_loss_db + params.rx_cable_loss_db + params.extra_loss_db
+    return target_rx + total_loss - params.tx_gain_dbi - params.rx_gain_dbi
