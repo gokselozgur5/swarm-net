@@ -81,3 +81,41 @@ impl Default for ThermalRunawayConfig {
         }
     }
 }
+
+impl ThermalRunawayConfig {
+    /// Validates threshold ordering, positivity, and EMA filter bounds.
+    pub fn validate(&self) -> Result<(), ThermalRunawayError> {
+        let fields = [
+            self.warn_cell_imbalance_v,
+            self.critical_cell_imbalance_v,
+            self.min_cell_voltage_v,
+            self.warn_slope_c_per_s,
+            self.critical_slope_c_per_s,
+            self.warn_temp_c,
+            self.critical_temp_c,
+            self.min_dt_s,
+            self.slope_ema_alpha,
+        ];
+        if fields.iter().any(|v| !v.is_finite()) {
+            return Err(ThermalRunawayError::InvalidConfig("config fields must be finite"));
+        }
+        if self.warn_cell_imbalance_v <= 0.0
+            || self.critical_cell_imbalance_v <= self.warn_cell_imbalance_v
+        {
+            return Err(ThermalRunawayError::InvalidConfig("invalid cell imbalance thresholds"));
+        }
+        if self.min_cell_voltage_v <= 0.0 || self.min_dt_s <= 0.0 {
+            return Err(ThermalRunawayError::InvalidConfig("voltage and min_dt_s must be positive"));
+        }
+        if self.warn_slope_c_per_s <= 0.0
+            || self.critical_slope_c_per_s <= self.warn_slope_c_per_s
+            || self.critical_temp_c <= self.warn_temp_c
+        {
+            return Err(ThermalRunawayError::InvalidConfig("critical thresholds must exceed warn"));
+        }
+        if self.slope_ema_alpha <= 0.0 || self.slope_ema_alpha > 1.0 || self.sustained_warning_samples == 0 {
+            return Err(ThermalRunawayError::InvalidConfig("invalid EMA alpha or sample count"));
+        }
+        Ok(())
+    }
+}
