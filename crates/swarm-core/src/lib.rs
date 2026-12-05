@@ -80,6 +80,7 @@ pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rtk_gps;
 pub mod sar_grid;
+pub mod sar_sweep;
 pub mod sim;
 pub mod slam_2d;
 pub mod spectrum;
@@ -301,6 +302,11 @@ pub use rotor_fault::{
     WrenchCommand,
 };
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
+pub use sar_sweep::{
+    adaptive_track_spacing_m, compute_coverage_factor, compute_cumulative_pod,
+    compute_single_pass_pod, plan_sar_sweep, solve_wind_crab, SarSweepConfig, SarSweepError,
+    SweepPattern, SweepPlan, SweepWaypoint,
+};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use spectrum::{SpectrumAllocator, SpectrumChannel, SpectrumError};
 pub use spectrum_radar::{
