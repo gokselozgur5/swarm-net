@@ -113,3 +113,36 @@ def validate_solar_irradiance(irr: SolarIrradiance) -> None:
         raise ValueError("sun_elevation_deg must be in [-90, 90]")
     if not (0.0 <= irr.cloud_factor <= 1.0):
         raise ValueError("cloud_factor must be in [0, 1]")
+
+
+def sun_unit_vector_ned(azimuth_deg: float, elevation_deg: float) -> tuple[float, float, float]:
+    """Return NED unit vector pointing from observer toward the sun."""
+    if not (math.isfinite(azimuth_deg) and math.isfinite(elevation_deg)):
+        raise ValueError("sun azimuth and elevation must be finite")
+    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
+    cos_el = math.cos(el)
+    return (cos_el * math.cos(az), cos_el * math.sin(az), -math.sin(el))
+
+
+def wing_up_vector_ned(att: WingAttitude) -> tuple[float, float, float]:
+    """Compute NED unit normal of upper wing surface from roll, pitch, and heading."""
+    if not all(math.isfinite(v) for v in (att.roll_deg, att.pitch_deg, att.heading_deg)):
+        raise ValueError("WingAttitude angles must be finite")
+    phi = math.radians(att.roll_deg)
+    theta = math.radians(att.pitch_deg)
+    psi = math.radians(att.heading_deg)
+    x2 = -math.cos(phi) * math.sin(theta)
+    y2 = math.sin(phi)
+    z2 = -math.cos(phi) * math.cos(theta)
+    n = x2 * math.cos(psi) - y2 * math.sin(psi)
+    e = x2 * math.sin(psi) + y2 * math.cos(psi)
+    return (n, e, z2)
+
+
+def solar_incidence_cos(att: WingAttitude, sun_azimuth_deg: float, sun_elevation_deg: float) -> float:
+    """Compute clamped cosine of solar incidence angle on the upper wing surface."""
+    if sun_elevation_deg <= 0.0:
+        return 0.0
+    wn, we, wd = wing_up_vector_ned(att)
+    sn, se, sd = sun_unit_vector_ned(sun_azimuth_deg, sun_elevation_deg)
+    return max(0.0, wn * sn + we * se + wd * sd)
