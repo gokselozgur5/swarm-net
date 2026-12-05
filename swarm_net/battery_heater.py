@@ -52,3 +52,33 @@ class BatteryHeaterConfig:
     heat_capacity_j_per_k: float = 850.0
     thermal_resistance_k_per_w: float = 2.0
     default_mode: HeaterControlMode = HeaterControlMode.PID
+
+
+def validate_battery_heater_config(cfg: BatteryHeaterConfig) -> None:
+    """Validate thermal thresholds, PID gains, power bounds, and cell gates."""
+    numeric = (
+        cfg.preflight_target_c, cfg.preflight_min_temp_c, cfg.inflight_floor_c,
+        cfg.derate_below_temp_c, cfg.severe_cold_temp_c, cfg.cutout_max_temp_c,
+        cfg.hysteresis_c, cfg.kp, cfg.ki, cfg.kd, cfg.integral_limit, cfg.max_duty,
+        cfg.max_heater_power_w, cfg.min_derate_factor, cfg.nominal_max_discharge_c,
+        cfg.min_cell_voltage_v, cfg.max_cell_spread_v, cfg.min_preflight_soc_pct,
+        cfg.min_heater_soc_pct, cfg.heat_capacity_j_per_k, cfg.thermal_resistance_k_per_w,
+    )
+    if not all(math.isfinite(v) for v in numeric):
+        raise ValueError("all numeric heater configuration fields must be finite")
+    if not (cfg.severe_cold_temp_c < cfg.derate_below_temp_c < cfg.cutout_max_temp_c):
+        raise ValueError("temperatures must satisfy severe_cold < derate_below < cutout_max")
+    if not (cfg.inflight_floor_c <= cfg.preflight_min_temp_c <= cfg.preflight_target_c < cfg.cutout_max_temp_c):
+        raise ValueError("targets must satisfy inflight_floor <= preflight_min <= preflight_target < cutout_max")
+    if cfg.hysteresis_c <= 0.0 or cfg.integral_limit < 0.0 or min(cfg.kp, cfg.ki, cfg.kd) < 0.0:
+        raise ValueError("hysteresis must be positive and PID gains/integral_limit non-negative")
+    if not (0.0 < cfg.max_duty <= 1.0) or cfg.max_heater_power_w <= 0.0:
+        raise ValueError("max_duty must be in (0, 1] and max_heater_power_w must be positive")
+    if not (0.0 < cfg.min_derate_factor <= 1.0) or cfg.nominal_max_discharge_c <= 0.0:
+        raise ValueError("min_derate_factor must be in (0, 1] and nominal_max_discharge_c positive")
+    if not (0.0 < cfg.min_cell_voltage_v < 4.5) or cfg.max_cell_spread_v <= 0.0:
+        raise ValueError("cell voltage bounds must be valid and max_cell_spread_v positive")
+    if not (0.0 <= cfg.min_heater_soc_pct <= cfg.min_preflight_soc_pct <= 100.0):
+        raise ValueError("SoC thresholds must satisfy 0 <= min_heater <= min_preflight <= 100")
+    if cfg.heat_capacity_j_per_k <= 0.0 or cfg.thermal_resistance_k_per_w <= 0.0:
+        raise ValueError("heat_capacity_j_per_k and thermal_resistance_k_per_w must be positive")
