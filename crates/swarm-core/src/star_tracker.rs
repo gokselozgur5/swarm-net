@@ -481,3 +481,20 @@ fn score_triangle_candidate(
     }
     Ok(best)
 }
+
+fn refine_with_wahba(
+    catalog: &StarCatalog,
+    obs: &[StarObservation],
+    est: AttitudeEstimate,
+    residual_tol_rad: f64,
+) -> Result<AttitudeEstimate, StarTrackerError> {
+    let mut pairs = Vec::with_capacity(est.matches.len());
+    for m in &est.matches {
+        if let Some(cs) = catalog.stars().iter().find(|s| s.id == m.catalog_id) {
+            pairs.push((obs[m.obs_index].dir_body, cs.dir_inertial, obs[m.obs_index].weight));
+        }
+    }
+    let rotation = solve_wahba_attitude(&pairs)?;
+    let (matches, rms_residual_rad, max_residual_rad) = match_observations(catalog, obs, &rotation, residual_tol_rad)?;
+    Ok(AttitudeEstimate { rotation, matches, rms_residual_rad, max_residual_rad })
+}
