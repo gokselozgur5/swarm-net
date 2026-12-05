@@ -279,3 +279,46 @@ pub struct EnergyBalanceReport {
     pub projected_wh_after_horizon: f64,
     pub status: EnergyBalanceStatus,
 }
+
+fn net_battery_rate_wh_per_h(cfg: &EnergyBalanceConfig, solar_input_w: f64, load_power_w: f64) -> f64 {
+    let raw_net_w = solar_input_w - load_power_w;
+    if raw_net_w >= 0.0 { raw_net_w * cfg.charge_efficiency } else { raw_net_w / cfg.discharge_efficiency }
+}
+
+/// Computes instantaneous net Wh/h balance, endurance hours, and horizon projection.
+pub fn forecast_net_balance(
+    cfg: &EnergyBalanceConfig,
+    current_wh: f64,
+    solar_input_w: f64,
+    load_power_w: f64,
+    horizon_hours: f64,
+) -> Result<EnergyBalanceReport, SolarMpptError> {
+    cfg.validate()?;
+    if ![current_wh, solar_input_w, load_power_w, horizon_hours].iter().all(|v| v.is_finite()) {
+        return Err(SolarMpptError::NonFiniteInput);
+    }
+    if current_wh < 0.0 || solar_input_w < 0.0 || load_power_w < 0.0 || horizon_hours < 0.0 {
+        return Err(SolarMpptError::NegativeValue);
+    }
+    if current_wh > cfg.battery_capacity_wh {
+        return Err(SolarMpptError::OutOfRange("current_wh exceeds battery capacity"));
+    }
+    let net_wh_per_h = net_battery_rate_wh_per_h(cfg, solar_input_w, load_power_w);
+    let usable_energy_wh = (current_wh - cfg.min_reserve_wh).max(0.0);
+    let raw_diff = (solar_input_w - load_power_w).abs();
+    let status = if current_wh <= cfg.min_reserve_wh + 1e-9 {
+        EnergyBalanceStatus::ReserveCritical
+    } else if raw_diff <= cfg.break_even_band_w {
+        EnergyBalanceStatus::BreakEven
+    } else if net_wh_per_h > 0.0 {
+        EnergyBalanceStatus::SurplusCharging
+    } else {
+        EnergyBalanceStatus::DeficitDischarging
+    };
+    let endurance_hours = if net_wh_per_h < -1e-9 { Some(usable_energy_wh / (-net_wh_per_h)) } else { None };
+    let time_to_full_hours = if net_wh_per_h > 1e-9 && current_wh < cfg.battery_capacity_wh {
+        Some((cfg.battery_capacity_wh - current_wh) / net_wh_per_h)
+    } else { None };
+    let projected_wh_after_horizon = (current_wh + net_wh_per_h * horizon_hours).clamp(0.0, cfg.battery_capacity_wh);
+    Ok(EnergyBalanceReport { solar_input_w, load_power_w, net_wh_per_h, usable_energy_wh, endurance_hours, time_to_full_hours, projected_wh_after_horizon, status })
+}
