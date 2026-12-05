@@ -66,3 +66,26 @@ def test_fresnel_radius_and_60_percent_clearance() -> None:
     for bad_zone in (0, -1, True):
         with pytest.raises(ValueError):
             fresnel_radius_m(500.0, 500.0, 2.4e9, zone=bad_zone)
+
+
+def test_link_budget_snr_fade_margin_and_solvers() -> None:
+    params = LinkParams(
+        tx_power_dbm=20.0, distance_m=1000.0, freq_hz=2.4e9, bandwidth_hz=20e6,
+        tx_gain_dbi=2.0, rx_gain_dbi=2.0, noise_figure_db=5.0,
+        required_snr_db=10.0, rx_sensitivity_dbm=-82.0, extra_loss_db=1.0,
+    )
+    report = evaluate_link_budget(params, obstacle_clearance_m=4.0, d1_m=500.0, min_fade_margin_db=3.0)
+    assert report.viable
+    assert report.fresnel is not None and report.fresnel.clearance_ok
+    assert math.isclose(report.snr_db, report.rx_power_dbm - report.noise_floor_dbm, rel_tol=1e-12)
+    assert math.isclose(report.fade_margin_db, min(report.snr_margin_db, report.sensitivity_margin_db), rel_tol=1e-12)
+    obstructed = evaluate_link_budget(params, obstacle_clearance_m=2.0)
+    assert not obstructed.viable and obstructed.fresnel is not None and not obstructed.fresnel.clearance_ok
+    r_max = max_range_m(params, min_fade_margin_db=6.0)
+    at_max = LinkParams(**{**params.__dict__, "distance_m": r_max})
+    assert math.isclose(evaluate_link_budget(at_max).fade_margin_db, 6.0, abs_tol=1e-9)
+    tx_min = min_required_tx_power_dbm(params, min_fade_margin_db=6.0)
+    at_tx_min = LinkParams(**{**params.__dict__, "tx_power_dbm": tx_min})
+    assert math.isclose(evaluate_link_budget(at_tx_min).fade_margin_db, 6.0, abs_tol=1e-9)
+    with pytest.raises(ValueError):
+        evaluate_link_budget(params, obstacle_clearance_m=4.0, d1_m=1000.0)
