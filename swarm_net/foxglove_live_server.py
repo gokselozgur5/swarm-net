@@ -6,6 +6,8 @@ import math
 import time
 from typing import Any
 
+from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs
+
 _VEC3 = {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}}
 _QUAT = {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}, "w": {"type": "number"}}}
 _TS = {"type": "object", "properties": {"sec": {"type": "integer"}, "nsec": {"type": "integer"}}}
@@ -143,12 +145,17 @@ def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
     return state
 
 
-async def main(host: str = "0.0.0.0", port: int = 8765) -> None:
+async def main(
+    host: str = DEFAULT_LOOPBACK_HOST,
+    port: int = DEFAULT_FOXGLOVE_PORT,
+    token: str | None = None,
+) -> None:
     from foxglove_websocket.server import FoxgloveServer
     from foxglove_websocket.types import ChannelId
 
     mission_state = build_mission_state()
-    async with FoxgloveServer(host, port, "swarm-net") as server:
+    ws_kwargs = foxglove_server_kwargs(token)
+    async with FoxgloveServer(host, port, "swarm-net", **ws_kwargs) as server:
         chan_id: ChannelId = await server.add_channel({
             "topic": "/swarm/scene", "encoding": "json",
             "schemaName": "foxglove.SceneUpdate", "schema": SCENE_SCHEMA, "schemaEncoding": "jsonschema",
