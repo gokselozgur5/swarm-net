@@ -263,3 +263,51 @@ def solve_bounded_allocation(
     active = tuple(rotors[i].rotor_id for i in range(n) if hi[i] > 0.0)
     sat = tuple(rotors[i].rotor_id for i in range(n) if hi[i] > 0.0 and (u[i] >= hi[i] - 1e-6 or u[i] <= lo[i] + 1e-6))
     return AllocationResult(tuple(u), achieved, target.thrust_n - achieved.thrust_n, target.roll_nm - achieved.roll_nm, target.pitch_nm - achieved.pitch_nm, target.yaw_nm - achieved.yaw_nm, sat, active)
+
+
+@dataclass(frozen=True)
+class ControlDecision:
+    """Flight mode decision, allocation output, and authority diagnostics."""
+
+    mode: FlightControlMode
+    allocation: AllocationResult
+    available_thrust_n: float
+    thrust_margin_n: float
+    yaw_authority_lost: bool
+    healthy_rotor_count: int
+
+
+def _within_tolerances(alloc: AllocationResult, cfg: RotorFaultConfig, check_yaw: bool) -> bool:
+    ok_3dof = (
+        abs(alloc.thrust_error_n) <= cfg.thrust_tolerance_n
+        and abs(alloc.roll_error_nm) <= cfg.moment_tolerance_nm
+        and abs(alloc.pitch_error_nm) <= cfg.moment_tolerance_nm
+    )
+    if not ok_3dof:
+        return False
+    return abs(alloc.yaw_error_nm) <= cfg.yaw_tolerance_nm if check_yaw else True
+
+
+def allocate_rotor_control(
+    rotors: tuple[RotorSpec, ...],
+    health_mask: tuple[float, ...] | list[float] | None,
+    target: WrenchCommand,
+    cfg: RotorFaultConfig = RotorFaultConfig(),
+) -> ControlDecision:
+    """Evaluate rotor health and select hover, spin-descent, or cutoff mode."""
+    health = normalize_health_mask(rotors, health_mask)
+    alloc4 = solve_bounded_allocation(rotors, health, target, cfg, include_yaw=True)
+    avail = sum(r.max_thrust_n * h for r, h in zip(rotors, health) if h >= cfg.active_health_threshold)
+    healthy_cnt = sum(1 for h in health if h >= cfg.active_health_threshold)
+    margin = avail - target.thrust_n
+    if _within_tolerances(alloc4, cfg, check_yaw=True):
+        all_nom = all(h >= cfg.nominal_health_threshold for h in health)
+        mode = FlightControlMode.NOMINAL_HOVER if all_nom else FlightControlMode.DEGRADED_HOVER
+        return ControlDecision(mode, alloc4, avail, margin, False, healthy_cnt)
+    descent_cmd = WrenchCommand(target.thrust_n * cfg.spin_descent_thrust_ratio, target.roll_nm, target.pitch_nm, 0.0)
+    alloc3 = solve_bounded_allocation(rotors, health, descent_cmd, cfg, include_yaw=False)
+    if alloc3.achieved_wrench.thrust_n > 0.0 and _within_tolerances(alloc3, cfg, check_yaw=False):
+        return ControlDecision(FlightControlMode.CONTROLLED_SPIN_DESCENT, alloc3, avail, margin, True, healthy_cnt)
+    zero_cmd = WrenchCommand(0.0, 0.0, 0.0, 0.0)
+    cutoff = solve_bounded_allocation(rotors, [0.0] * len(rotors), zero_cmd, cfg, include_yaw=True)
+    return ControlDecision(FlightControlMode.EMERGENCY_CUTOFF, cutoff, avail, margin, True, healthy_cnt)
