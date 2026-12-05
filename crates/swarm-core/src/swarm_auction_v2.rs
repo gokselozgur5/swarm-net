@@ -1,6 +1,6 @@
 //! Multi-item combinatorial task bundle auction with battery-aware costing.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Errors returned by combinatorial auction configuration and solving.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -288,4 +288,32 @@ pub fn build_agent_bids(
         }
     }
     Ok(bids)
+}
+
+fn is_bid_compatible(
+    bid: &BundleBid,
+    task_groups: &BTreeMap<u32, Option<u32>>,
+    used_agents: &HashSet<u32>,
+    used_tasks: &HashSet<u32>,
+    used_groups: &HashSet<u32>,
+) -> Result<bool, AuctionError> {
+    if bid.task_ids.is_empty() || !bid.net_value.is_finite() {
+        return Err(AuctionError::InvalidInput);
+    }
+    if bid.net_value <= 0.0 || used_agents.contains(&bid.agent_id) {
+        return Ok(false);
+    }
+    let (mut local_tasks, mut local_groups) = (HashSet::new(), HashSet::new());
+    for tid in &bid.task_ids {
+        let group = task_groups.get(tid).ok_or(AuctionError::InvalidInput)?;
+        if !local_tasks.insert(*tid) || used_tasks.contains(tid) {
+            return Ok(false);
+        }
+        if let Some(g) = group {
+            if !local_groups.insert(*g) || used_groups.contains(g) {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
 }
