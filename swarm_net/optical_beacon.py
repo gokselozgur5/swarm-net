@@ -195,3 +195,36 @@ def _binarize_samples(
         vals = buckets.get(idx)
         bits.append(None if not vals else (1 if (sum(vals) / len(vals)) >= thresh else 0))
     return t0, contrast, bits
+
+
+def _decode_frame_at(
+    bits: Sequence[Optional[int]],
+    idx: int,
+    config: StrobeConfig,
+    band: str,
+    t0: float,
+    contrast: float,
+) -> Optional[StrobeFrame]:
+    plen = len(config.preamble_bits)
+    frame_len = plen + config.id_bits + (1 if config.parity_bit else 0)
+    window = bits[idx : idx + frame_len]
+    if len(window) < frame_len or any(b is None for b in window):
+        return None
+    if tuple(window[:plen]) != config.preamble_bits:
+        return None
+    payload = [int(b) for b in window[plen : plen + config.id_bits] if b is not None]
+    beacon_id = 0
+    for bit in payload:
+        beacon_id = (beacon_id << 1) | bit
+    parity_valid = True
+    if config.parity_bit:
+        parity_valid = window[plen + config.id_bits] == (sum(payload) & 1)
+    return StrobeFrame(
+        beacon_id=beacon_id,
+        band=band,
+        frame_start_s=t0 + idx * config.bit_period_s,
+        bit_period_s=config.bit_period_s,
+        bit_count=frame_len,
+        contrast_ratio=contrast,
+        parity_valid=parity_valid,
+    )
