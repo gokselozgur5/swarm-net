@@ -262,3 +262,49 @@ pub fn evaluate_fresnel_clearance(
         passes_60_percent: actual_clearance_m >= required_clearance_m,
     })
 }
+
+/// Evaluates full RF link budget, thermal noise, fade margin, and optional Fresnel clearance.
+pub fn assess_link_budget(
+    distance_m: f64,
+    cfg: &LinkBudgetConfig,
+    obstacle: Option<ObstacleGeometry>,
+) -> Result<LinkBudgetReport, LinkBudgetError> {
+    cfg.validate()?;
+    if !distance_m.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if distance_m <= 0.0 {
+        return Err(LinkBudgetError::InvalidDistance);
+    }
+    let eirp_dbm = compute_eirp_dbm(cfg.tx_power_dbm, cfg.tx_antenna_gain_dbi, cfg.tx_cable_loss_db)?;
+    let fspl_db = compute_fspl_db(distance_m, cfg.freq_hz)?;
+    let total_path_loss_db = fspl_db + cfg.extra_loss_db;
+    let rx_power_dbm = eirp_dbm - total_path_loss_db + cfg.rx_antenna_gain_dbi - cfg.rx_cable_loss_db;
+    let noise_floor_dbm = compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
+    let snr_db = rx_power_dbm - noise_floor_dbm;
+    let snr_margin_db = snr_db - cfg.required_snr_db;
+    let sensitivity_margin_db = cfg.rx_sensitivity_dbm.map(|sens| rx_power_dbm - sens);
+    let fade_margin_db = sensitivity_margin_db.map_or(snr_margin_db, |sm| snr_margin_db.min(sm));
+    let fresnel = match obstacle {
+        Some(obs) => Some(evaluate_fresnel_clearance(
+            obs.d1_m, distance_m - obs.d1_m, cfg.freq_hz, obs.clearance_m, cfg.min_fresnel_ratio,
+        )?),
+        None => None,
+    };
+    let fresnel_ok = fresnel.is_none_or(|f| f.passes_60_percent);
+    let status = if fade_margin_db < 0.0 {
+        LinkStatus::Unviable
+    } else if !fresnel_ok {
+        LinkStatus::Obstructed
+    } else if fade_margin_db < cfg.marginal_fade_db {
+        LinkStatus::Marginal
+    } else {
+        LinkStatus::Nominal
+    };
+    Ok(LinkBudgetReport {
+        distance_m, eirp_dbm, fspl_db, total_path_loss_db, rx_power_dbm, noise_floor_dbm,
+        snr_db, snr_margin_db, sensitivity_margin_db, fade_margin_db, fresnel,
+        viable: fade_margin_db >= 0.0 && fresnel_ok,
+        status,
+    })
+}
