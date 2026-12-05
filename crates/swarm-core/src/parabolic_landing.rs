@@ -161,3 +161,21 @@ pub fn predict_footprint(
         ellipse: DispersionEllipse { center_xy, semi_major_m, semi_minor_m, orientation_rad },
     })
 }
+
+/// Permissible landing area geometry in local ENU horizontal coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SafeZone {
+    Circle { center_xy: [f64; 2], radius_m: f64 },
+    Polygon(Vec<[f64; 2]>),
+}
+
+/// Computes a point on the 2-sigma dispersion ellipse perimeter at parametric angle `theta_rad`.
+pub fn ellipse_boundary_point(ellipse: &DispersionEllipse, theta_rad: f64) -> [f64; 2] {
+    let (sin_t, cos_t) = theta_rad.sin_cos();
+    let (sin_o, cos_o) = ellipse.orientation_rad.sin_cos();
+    let (lx, ly) = (ellipse.semi_major_m * cos_t, ellipse.semi_minor_m * sin_t);
+    [
+        ellipse.center_xy[0] + lx * cos_o - ly * sin_o,
+        ellipse.center_xy[1] + lx * sin_o + ly * cos_o,
+    ]
+}
