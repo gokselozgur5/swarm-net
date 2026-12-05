@@ -381,3 +381,34 @@ pub fn evaluate_rotor_fault(
         desired, margin, config.spin_descent_rate_mps, true,
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_config_and_health_masks() {
+        let mut cfg = RotorConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.arm_length_m = 0.0;
+        assert_eq!(cfg.validate(), Err(RotorFaultError::InvalidConfig("invalid thrust or geometry limits")));
+
+        let bad_quad = RotorHealthMask::from_mask(AirframeType::QuadX, 0b01_0000);
+        assert_eq!(bad_quad, Err(RotorFaultError::InvalidMask("mask sets bits outside airframe")));
+
+        let hex_mask = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1010).unwrap();
+        assert_eq!(hex_mask.healthy_count(), 4);
+        assert!(!hex_mask.is_healthy(0));
+        assert!(hex_mask.is_healthy(1));
+    }
+
+    #[test]
+    fn rejects_non_finite_or_negative_thrust() {
+        let cfg = RotorConfig::default();
+        let mask = RotorHealthMask::from_mask(AirframeType::HexX, AirframeType::HexX.full_mask()).unwrap();
+        let bad = WrenchCommand { thrust_n: -1.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+        assert_eq!(evaluate_rotor_fault(&cfg, mask, bad), Err(RotorFaultError::NonFiniteInput));
+        let nan_w = WrenchCommand { thrust_n: f64::NAN, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+        assert_eq!(evaluate_rotor_fault(&cfg, mask, nan_w), Err(RotorFaultError::NonFiniteInput));
+    }
+}
