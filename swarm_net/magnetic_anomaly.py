@@ -48,3 +48,32 @@ class MagneticAnomalyConfig:
             raise ValueError("require 0 < inclination_exit_deg < inclination_enter_deg <= 90")
         if self.enter_confirm_samples < 1 or self.exit_confirm_samples < 1:
             raise ValueError("confirm sample counts must be >= 1")
+
+
+def field_norm_and_inclination(north_nt: float, east_nt: float, down_nt: float) -> tuple[float, float]:
+    """Compute total field norm (nT) and inclination angle (deg) from NED components."""
+    n = _require_finite(north_nt, "north_nt")
+    e = _require_finite(east_nt, "east_nt")
+    d = _require_finite(down_nt, "down_nt")
+    horiz = math.hypot(n, e)
+    total = math.hypot(horiz, d)
+    incl_deg = 0.0 if total <= 1e-12 else math.degrees(math.atan2(d, horiz))
+    return total, incl_deg
+
+
+def body_field_norm_and_inclination(
+    bx_nt: float, by_nt: float, bz_nt: float, roll_rad: float = 0.0, pitch_rad: float = 0.0,
+) -> tuple[float, float]:
+    """Compute yaw-invariant field norm (nT) and tilt-compensated inclination (deg)."""
+    bx = _require_finite(bx_nt, "bx_nt")
+    by = _require_finite(by_nt, "by_nt")
+    bz = _require_finite(bz_nt, "bz_nt")
+    roll = _require_finite(roll_rad, "roll_rad")
+    pitch = _require_finite(pitch_rad, "pitch_rad")
+    total = math.sqrt(bx * bx + by * by + bz * bz)
+    if total <= 1e-12:
+        return 0.0, 0.0
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    down_nt = -sp * bx + (cp * math.sin(roll)) * by + (cp * math.cos(roll)) * bz
+    horiz = math.sqrt(max(0.0, total * total - down_nt * down_nt))
+    return total, math.degrees(math.atan2(down_nt, horiz))
