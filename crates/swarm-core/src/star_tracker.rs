@@ -40,3 +40,35 @@ pub struct StarTrackerConfig {
     pub residual_tol_rad: f64,
     pub min_matched_stars: usize,
 }
+
+impl Default for StarTrackerConfig {
+    fn default() -> Self {
+        Self {
+            angle_tol_rad: 0.004,
+            min_separation_rad: 0.02,
+            max_fov_rad: PI,
+            residual_tol_rad: 0.006,
+            min_matched_stars: 3,
+        }
+    }
+}
+
+impl StarTrackerConfig {
+    /// Validates tolerances, angular bounds, and minimum star count.
+    pub fn validate(&self) -> Result<(), StarTrackerError> {
+        let vals = [self.angle_tol_rad, self.min_separation_rad, self.max_fov_rad, self.residual_tol_rad];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(StarTrackerError::NonFiniteInput);
+        }
+        if self.angle_tol_rad <= 0.0 || self.residual_tol_rad <= 0.0 {
+            return Err(StarTrackerError::InvalidConfig("tolerances must be positive"));
+        }
+        if self.min_separation_rad <= 0.0 || self.min_separation_rad >= self.max_fov_rad || self.max_fov_rad > PI {
+            return Err(StarTrackerError::InvalidConfig("invalid separation or fov range"));
+        }
+        if self.min_matched_stars < 3 {
+            return Err(StarTrackerError::InvalidConfig("min_matched_stars must be >= 3"));
+        }
+        Ok(())
+    }
+}
