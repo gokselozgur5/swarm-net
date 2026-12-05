@@ -251,3 +251,44 @@ def decode_strobe_stream(
         else:
             idx += 1
     return frames
+
+
+def bearing_to_unit_vector(azimuth_rad: float, elevation_rad: float = 0.0) -> Vec3:
+    """Convert azimuth and elevation radians into a 3D unit ray vector."""
+    if not (math.isfinite(azimuth_rad) and math.isfinite(elevation_rad)):
+        raise ValueError("azimuth_rad and elevation_rad must be finite")
+    if abs(elevation_rad) > 0.5 * math.pi + 1e-9:
+        raise ValueError("elevation_rad must lie within [-pi/2, pi/2]")
+    cos_el = math.cos(elevation_rad)
+    return Vec3(
+        cos_el * math.cos(azimuth_rad),
+        cos_el * math.sin(azimuth_rad),
+        math.sin(elevation_rad),
+    )
+
+
+def validate_bearing_observation(obs: BearingObservation) -> None:
+    """Validate finiteness, elevation bounds, and positive confidence."""
+    p = obs.observer_pos
+    vals = (p.x, p.y, p.z, obs.azimuth_rad, obs.elevation_rad, obs.confidence)
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError(f"bearing observation from {obs.observer_id!r} has non-finite values")
+    if obs.confidence <= 0.0:
+        raise ValueError(f"bearing observation from {obs.observer_id!r} confidence must be > 0")
+    if abs(obs.elevation_rad) > 0.5 * math.pi + 1e-9:
+        raise ValueError(f"bearing observation from {obs.observer_id!r} elevation out of range")
+
+
+def _geometry_spread(observations: Sequence[BearingObservation], rays: Sequence[Vec3]) -> tuple[float, float]:
+    max_baseline = 0.0
+    max_cross = 0.0
+    for i in range(len(observations)):
+        pi, di = observations[i].observer_pos, rays[i]
+        for j in range(i + 1, len(observations)):
+            max_baseline = max(max_baseline, pi.distance_to(observations[j].observer_pos))
+            dj = rays[j]
+            cx = di.y * dj.z - di.z * dj.y
+            cy = di.z * dj.x - di.x * dj.z
+            cz = di.x * dj.y - di.y * dj.x
+            max_cross = max(max_cross, math.sqrt(cx * cx + cy * cy + cz * cz))
+    return max_baseline, max_cross
