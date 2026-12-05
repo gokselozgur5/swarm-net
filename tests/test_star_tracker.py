@@ -79,3 +79,30 @@ def test_catalog_duplicate_id_and_lost_in_space_match() -> None:
     assert est.rms_error_rad < 1e-8 and est.confidence > 0.99
     for row_est, row_true in zip(est.rotation_matrix, r_true):
         assert row_est == pytest.approx(row_true, abs=1e-7)
+
+
+def test_outlier_rejection_and_failure_modes() -> None:
+    catalog = _sample_catalog()
+    r_true = quaternion_to_matrix(_quat_from_axis_angle((0.2, 0.9, -0.35), 0.85))
+    subset = [s for s in catalog.stars if s.star_id in (102, 104, 106, 108)]
+    obs = [StarObservation(rotate_vector(r_true, s.unit_vector)) for s in subset]
+    obs.append(StarObservation(radec_to_unit_vector(300.0, -60.0)))
+    est = estimate_attitude_lost_in_space(obs, catalog)
+    assert est.valid and est.inlier_count == 4 and set(est.matched_star_ids) == {102, 104, 106, 108}
+    assert estimate_attitude_lost_in_space(obs[:2], catalog).reason == "insufficient_observations"
+    collinear = [StarObservation((1.0, 0.0, 0.0)), StarObservation((1.0, 0.001, 0.0)), StarObservation((1.0, 0.0, 0.001))]
+    assert estimate_attitude_lost_in_space(collinear, catalog).reason == "degenerate_observations"
+    unknown = [StarObservation(radec_to_unit_vector(ra, 0.0)) for ra in (0.0, 15.0, 50.0)]
+    assert estimate_attitude_lost_in_space(unknown, catalog).reason == "no_triangle_match"
+
+
+def test_stateful_tracker_holds_last_valid_estimate() -> None:
+    catalog = _sample_catalog()
+    tracker = LostInSpaceStarTracker(catalog)
+    assert tracker.last_estimate is None
+    r_true = quaternion_to_matrix(_quat_from_axis_angle((0.0, 0.0, 1.0), 0.7))
+    obs = [StarObservation(rotate_vector(r_true, s.unit_vector)) for s in catalog.stars[:4]]
+    first = tracker.update(obs)
+    assert first.valid and tracker.last_estimate is first
+    failed = tracker.update(obs[:1])
+    assert not failed.valid and tracker.last_estimate is first
