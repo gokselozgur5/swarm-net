@@ -386,4 +386,31 @@ mod tests {
         assert_eq!(bad_report.tier, SlaTier::Breached);
         assert_eq!(bad_report.breaches.len(), 5);
     }
+
+    #[test]
+    fn test_rolling_aggregator_eviction_and_clear() {
+        let mut cfg = KpiConfig::default();
+        cfg.window_size = 2;
+        let mut agg = SwarmKpiAggregator::new(cfg).unwrap();
+        assert_eq!(agg.report().unwrap_err(), KpiError::EmptyWindow);
+
+        let low = KpiSample { timestamp_ms: 1, packet_loss: 0.40, energy_efficiency: 0.40, formation_error_m: 8.0, completion_rate: 0.40 };
+        agg.push(low).unwrap();
+        agg.push(nominal_sample()).unwrap();
+        let mid = agg.push(nominal_sample()).unwrap();
+        assert_eq!(agg.sample_count(), 2);
+        assert_eq!(mid.sample_count, 2);
+        assert_eq!(mid.tier, SlaTier::Optimal);
+
+        agg.clear();
+        assert_eq!(agg.sample_count(), 0);
+        assert_eq!(agg.report().unwrap_err(), KpiError::EmptyWindow);
+    }
+
+    #[test]
+    fn test_custom_weights_normalization() {
+        let weights = KpiWeights { packet_loss: 3.0, energy_efficiency: 1.0, formation_error: 0.0, completion_rate: 0.0 };
+        let score = compute_sla_score([80.0, 100.0, 0.0, 0.0], &weights).unwrap();
+        assert!((score - 85.0).abs() < 1e-9);
+    }
 }
