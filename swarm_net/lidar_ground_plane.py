@@ -125,3 +125,50 @@ def compute_inlier_metrics(
     if not indices:
         return [], math.inf
     return indices, math.sqrt(sq_sum / len(indices))
+
+
+def _smallest_eigenvector_3x3(cov: list[list[float]]) -> Vec3:
+    """Return unit eigenvector corresponding to smallest eigenvalue of 3x3 matrix."""
+    v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    for _ in range(15):
+        for p, q in ((0, 1), (0, 2), (1, 2)):
+            apq = cov[p][q]
+            if abs(apq) < 1e-12:
+                continue
+            tau = (cov[q][q] - cov[p][p]) / (2.0 * apq)
+            t = math.copysign(1.0 / (abs(tau) + math.sqrt(1.0 + tau * tau)), tau)
+            c = 1.0 / math.sqrt(1.0 + t * t)
+            s = t * c
+            cov[p][p] -= t * apq
+            cov[q][q] += t * apq
+            cov[p][q] = cov[q][p] = 0.0
+            for r in range(3):
+                if r not in (p, q):
+                    arp, arq = cov[r][p], cov[r][q]
+                    cov[r][p] = cov[p][r] = c * arp - s * arq
+                    cov[r][q] = cov[q][r] = s * arp + c * arq
+                vrp, vrq = v[r][p], v[r][q]
+                v[r][p], v[r][q] = c * vrp - s * vrq, s * vrp + c * vrq
+    idx = min(range(3), key=lambda k: cov[k][k])
+    return Vec3(v[0][idx], v[1][idx], v[2][idx])
+
+
+def refine_plane_inliers(points: Sequence[Vec3]) -> Optional[PlaneModel]:
+    """Refine an upward unit plane over inliers via total least squares."""
+    n = len(points)
+    if n < 3:
+        return None
+    cx = sum(p.x for p in points) / n
+    cy = sum(p.y for p in points) / n
+    cz = sum(p.z for p in points) / n
+    cov = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for p in points:
+        dx, dy, dz = p.x - cx, p.y - cy, p.z - cz
+        vals = (dx, dy, dz)
+        for i in range(3):
+            for j in range(3):
+                cov[i][j] += vals[i] * vals[j]
+    vec = _smallest_eigenvector_3x3(cov)
+    nx, ny, nz = (vec.x, vec.y, vec.z) if vec.z >= 0.0 else (-vec.x, -vec.y, -vec.z)
+    d = -(nx * cx + ny * cy + nz * cz)
+    return PlaneModel(Vec3(nx, ny, nz), d)
