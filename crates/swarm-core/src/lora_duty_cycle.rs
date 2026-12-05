@@ -341,4 +341,43 @@ impl DutyCycleRegulator {
         }
         now_ms
     }
+
+    /// Evaluates whether a packet with `airtime_us` can transmit at `now_ms`.
+    pub fn evaluate_airtime(&self, now_ms: u64, airtime_us: u64) -> Result<TxPermit, DutyCycleError> {
+        let budget_us = self.config.budget_us();
+        if airtime_us > budget_us {
+            return Err(DutyCycleError::AirtimeExceedsBudget);
+        }
+        let used_us = self.used_airtime_us(now_ms)?;
+        let remaining_us = budget_us.saturating_sub(used_us);
+        let allowed = airtime_us <= remaining_us;
+        let next_available_ms = if allowed {
+            now_ms
+        } else {
+            self.estimate_next_slot_ms(now_ms, airtime_us - remaining_us)
+        };
+        let wait_ms = next_available_ms.saturating_sub(now_ms);
+        Ok(TxPermit { allowed, airtime_us, used_us, budget_us, remaining_us, next_available_ms, wait_ms })
+    }
+
+    /// Evaluates transmit permission for a LoRa frame at `now_ms`.
+    pub fn evaluate_frame(&self, now_ms: u64, frame: &LoRaFrameParams) -> Result<TxPermit, DutyCycleError> {
+        let est = estimate_airtime(frame)?;
+        self.evaluate_airtime(now_ms, est.total_us)
+    }
+
+    /// Checks airtime permission and records the transmission if allowed.
+    pub fn try_transmit_airtime(&mut self, now_ms: u64, airtime_us: u64) -> Result<TxPermit, DutyCycleError> {
+        let permit = self.evaluate_airtime(now_ms, airtime_us)?;
+        if permit.allowed {
+            self.record_airtime(now_ms, airtime_us)?;
+        }
+        Ok(permit)
+    }
+
+    /// Checks frame permission and records its computed airtime if allowed.
+    pub fn try_transmit_frame(&mut self, now_ms: u64, frame: &LoRaFrameParams) -> Result<TxPermit, DutyCycleError> {
+        let est = estimate_airtime(frame)?;
+        self.try_transmit_airtime(now_ms, est.total_us)
+    }
 }
