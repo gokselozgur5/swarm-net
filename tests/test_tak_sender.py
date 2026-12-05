@@ -106,10 +106,13 @@ class TestTakSender(unittest.TestCase):
                 passphrase="import-secret",
             )
             build_ssl_context(cfg)
-            cmd = mock_run.call_args.args[0]
+            cmd = [str(arg) for arg in mock_run.call_args.args[0]]
             self.assertNotIn("-nodes", cmd)
             chain_kwargs = mock_ctx.load_cert_chain.call_args.kwargs
-            self.assertIsNotNone(chain_kwargs.get("password"))
+            password = chain_kwargs.get("password")
+            self.assertTrue(password)
+            self.assertNotIn("import-secret", " ".join(cmd))
+            self.assertNotIn(str(password), " ".join(cmd))
 
     def test_pem_cert_chain_skips_openssl_pkcs12(self) -> None:
         with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_create, patch(
