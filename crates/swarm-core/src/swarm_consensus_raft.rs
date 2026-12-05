@@ -318,10 +318,24 @@ impl RaftNode {
         if hb.term < self.current_term {
             return Err(RaftError::StaleTerm);
         }
-        if hb.term > self.current_term || self.role == RaftRole::Candidate {
+        if hb.term > self.current_term {
             self.step_down(hb.term, now_s);
+            return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
         }
-        self.leader_id = Some(hb.leader_id);
+        if self.role == RaftRole::Leader {
+            if hb.leader_id != self.node_id {
+                return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
+            }
+        } else if self.leader_id.is_some() && self.leader_id != Some(hb.leader_id) {
+            return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
+        }
+        if self.role == RaftRole::Candidate {
+            self.role = RaftRole::Follower;
+            self.votes_granted.clear();
+        }
+        if self.role != RaftRole::Leader {
+            self.leader_id = Some(hb.leader_id);
+        }
         self.election_deadline_s = now_s + self.config.election_timeout_s;
         self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
         Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s })
@@ -430,6 +444,19 @@ mod tests {
         let higher = VoteReply { term: 5, voter_id: 3, vote_granted: false };
         assert_eq!(cand.receive_vote_reply(higher, 1.1).unwrap(), RaftRole::Follower);
         assert_eq!(cand.snapshot(1.1).unwrap().current_term, 5);
+    }
+
+    #[test]
+    fn leader_keeps_identity_on_equal_term_peer_heartbeat() {
+        let cfg = RaftConfig { cluster_size: 1, ..RaftConfig::default() };
+        let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
+        leader.start_election(0.5).unwrap();
+        assert_eq!(leader.snapshot(0.6).unwrap().role, RaftRole::Leader);
+        let rogue = Heartbeat { term: 1, leader_id: 2, timestamp_s: 0.7, commit_index: 99 };
+        leader.receive_heartbeat(rogue, 0.75).unwrap();
+        let snap = leader.snapshot(0.75).unwrap();
+        assert_eq!(snap.role, RaftRole::Leader);
+        assert_eq!(snap.leader_id, Some(1));
     }
 
     #[test]
