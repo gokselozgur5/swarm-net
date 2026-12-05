@@ -304,6 +304,40 @@ impl SwarmKpiAggregator {
     }
 }
 
+/// Returns the final rolling-window KPI report for ordered archived samples.
+pub fn summarize_kpi_archive(
+    samples: &[KpiSample],
+    config: &KpiConfig,
+) -> Result<KpiReport, KpiError> {
+    config.validate()?;
+    if samples.is_empty() {
+        return Err(KpiError::EmptyWindow);
+    }
+    for sample in samples {
+        sample.validate()?;
+    }
+    let keep = samples.len().min(config.window_size);
+    compute_rolling_report(&samples[samples.len() - keep..], config)
+}
+
+fn compute_rolling_report(window: &[KpiSample], config: &KpiConfig) -> Result<KpiReport, KpiError> {
+    let count = window.len();
+    if count == 0 {
+        return Err(KpiError::EmptyWindow);
+    }
+    let n = count as f64;
+    let mean_sample = KpiSample {
+        timestamp_ms: window.last().map_or(0, |s| s.timestamp_ms),
+        packet_loss: window.iter().map(|s| s.packet_loss).sum::<f64>() / n,
+        energy_efficiency: window.iter().map(|s| s.energy_efficiency).sum::<f64>() / n,
+        formation_error_m: window.iter().map(|s| s.formation_error_m).sum::<f64>() / n,
+        completion_rate: window.iter().map(|s| s.completion_rate).sum::<f64>() / n,
+    };
+    let mut report = evaluate_kpi_sample(&mean_sample, config)?;
+    report.sample_count = count;
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
