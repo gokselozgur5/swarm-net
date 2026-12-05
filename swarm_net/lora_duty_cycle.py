@@ -181,3 +181,46 @@ def latest_tx_end_s(records: Sequence[TxRecord]) -> Optional[float]:
     if not records:
         return None
     return max(rec.end_s for rec in records)
+
+
+def estimate_next_available_s(
+    records: Sequence[TxRecord],
+    now_s: float,
+    airtime_s: float,
+    cfg: DutyCycleConfig,
+) -> float:
+    """Estimate earliest timestamp >= now_s where transmission fits duty-cycle bounds."""
+    validate_duty_config(cfg)
+    if not (math.isfinite(now_s) and now_s >= 0.0):
+        raise ValueError("now_s must be finite and non-negative")
+    if not (math.isfinite(airtime_s) and airtime_s > 0.0):
+        raise ValueError("airtime_s must be finite and positive")
+    budget_s = cfg.duty_cycle_limit * cfg.window_s
+    if airtime_s > budget_s + 1e-12:
+        return math.inf
+    if cfg.max_tx_airtime_s is not None and airtime_s > cfg.max_tx_airtime_s + 1e-12:
+        return math.inf
+    last_end = latest_tx_end_s(records)
+    t_prev = max(now_s, last_end + cfg.min_gap_s) if last_end is not None else now_s
+    target_used = max(0.0, budget_s - airtime_s)
+    u_prev = window_used_airtime_s(records, t_prev, cfg.window_s)
+    if u_prev <= target_used + 1e-12:
+        return t_prev
+    breakpoints = sorted(
+        {
+            pt
+            for rec in records
+            for pt in (rec.timestamp_s + cfg.window_s, rec.end_s + cfg.window_s)
+            if pt > t_prev
+        }
+    )
+    for t_next in breakpoints:
+        u_next = window_used_airtime_s(records, t_next, cfg.window_s)
+        if u_next <= target_used + 1e-12:
+            du = u_prev - u_next
+            if du <= 0.0:
+                return t_next
+            frac = min(1.0, max(0.0, (u_prev - target_used) / du))
+            return t_prev + frac * (t_next - t_prev)
+        t_prev, u_prev = t_next, u_next
+    return t_prev
