@@ -36,3 +36,47 @@ pub struct QuarantineConfig {
     pub rehab_threshold: f64,
     pub rehab_clean_streak: u32,
 }
+
+impl Default for QuarantineConfig {
+    fn default() -> Self {
+        Self {
+            max_speed_mps: 35.0,
+            jump_margin_m: 4.0,
+            signature_penalty: 0.45,
+            jump_penalty_scale: 0.25,
+            max_step_penalty: 0.90,
+            idle_grace_s: 5.0,
+            idle_decay_rate_per_s: 0.05,
+            recovery_rate: 0.20,
+            suspect_threshold: 0.70,
+            quarantine_threshold: 0.35,
+            rehab_threshold: 0.75,
+            rehab_clean_streak: 5,
+        }
+    }
+}
+
+impl QuarantineConfig {
+    /// Validates physical kinematic limits, penalty bounds, and hysteresis ordering.
+    pub fn validate(&self) -> Result<(), QuarantineError> {
+        let non_neg = [
+            self.jump_margin_m, self.jump_penalty_scale,
+            self.idle_grace_s, self.idle_decay_rate_per_s,
+        ];
+        let unit = [
+            self.signature_penalty, self.max_step_penalty, self.recovery_rate,
+            self.quarantine_threshold, self.suspect_threshold, self.rehab_threshold,
+        ];
+        if !self.max_speed_mps.is_finite()
+            || self.max_speed_mps <= 0.0
+            || non_neg.iter().any(|v| !v.is_finite() || *v < 0.0)
+            || unit.iter().any(|v| !v.is_finite() || *v < 0.0 || *v > 1.0)
+            || self.quarantine_threshold >= self.suspect_threshold
+            || self.quarantine_threshold >= self.rehab_threshold
+            || self.rehab_clean_streak == 0
+        {
+            return Err(QuarantineError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
