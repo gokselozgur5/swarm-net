@@ -57,3 +57,49 @@ def test_enu_look_at_and_3d_attitude_compensation() -> None:
     assert recovered.pitch_rad == pytest.approx(desired_world.pitch_rad, abs=1e-9)
     assert recovered.yaw_rad == pytest.approx(desired_world.yaw_rad, abs=1e-9)
     assert boresight_error_rad(recovered, desired_world) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_slew_rate_mechanical_limits_and_continuous_yaw() -> None:
+    limits = GimbalLimits(
+        min_roll_rad=-0.4, max_roll_rad=0.4,
+        min_pitch_rad=-1.2, max_pitch_rad=0.5,
+        min_yaw_rad=-1.0, max_yaw_rad=1.0,
+        max_roll_rate_rad_s=1.0, max_pitch_rate_rad_s=1.0, max_yaw_rate_rad_s=1.0,
+        continuous_yaw=False,
+    )
+    angles, clamped, rate_limited = apply_slew_and_limits(
+        GimbalAngles(), GimbalAngles(roll_rad=0.8, pitch_rad=-1.5, yaw_rad=1.5), limits, dt=0.1
+    )
+    assert clamped == (True, True, True)
+    assert rate_limited is True
+    assert (angles.roll_rad, angles.pitch_rad, angles.yaw_rad) == pytest.approx((0.1, -0.1, 0.1), abs=1e-9)
+
+    cont_limits = GimbalLimits(max_yaw_rate_rad_s=math.radians(90.0), continuous_yaw=True)
+    slewed, clamped_c, _ = apply_slew_and_limits(
+        GimbalAngles(yaw_rad=math.radians(170.0)),
+        GimbalAngles(yaw_rad=math.radians(-170.0)),
+        cont_limits,
+        dt=0.5,
+    )
+    assert clamped_c == (False, False, False)
+    assert slewed.yaw_rad == pytest.approx(math.radians(-170.0), abs=1e-9)
+
+
+def test_gimbal_stabilizer_horizon_and_target_track() -> None:
+    stab = GimbalStabilizer(GimbalLimits(lock_tolerance_rad=math.radians(0.5)))
+    body = BodyAttitude(roll_rad=0.25, pitch_rad=-0.1, yaw_rad=0.6)
+    for _ in range(10):
+        step = stab.stabilize_horizon(dt=0.1, body=body, desired_yaw_world_rad=0.6)
+    assert step.locked is True
+    assert step.world_pointing.roll_rad == pytest.approx(0.0, abs=1e-6)
+    assert step.world_pointing.pitch_rad == pytest.approx(0.0, abs=1e-6)
+
+    gimbal_pos = Vec3(0.0, 0.0, 50.0)
+    target_pos = Vec3(100.0, -100.0, 0.0)
+    for _ in range(25):
+        track = stab.track_target(dt=0.1, body=body, gimbal_pos=gimbal_pos, target_pos=target_pos)
+    assert track.locked is True
+    assert track.rate_limited is False
+    assert track.world_pointing.yaw_rad == pytest.approx(-math.pi / 4.0, abs=1e-4)
+    assert track.world_pointing.pitch_rad < 0.0
+    assert stab.reset() == GimbalAngles()
