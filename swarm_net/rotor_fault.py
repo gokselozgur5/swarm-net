@@ -45,3 +45,45 @@ class WrenchCommand:
     roll_nm: float = 0.0
     pitch_nm: float = 0.0
     yaw_nm: float = 0.0
+
+
+@dataclass(frozen=True)
+class RotorFaultConfig:
+    """Validated parameters for rotor loss control allocation."""
+
+    yaw_torque_per_newton: float = 0.05
+    nominal_health_threshold: float = 0.95
+    active_health_threshold: float = 0.05
+    thrust_tolerance_n: float = 0.25
+    moment_tolerance_nm: float = 0.08
+    yaw_tolerance_nm: float = 0.05
+    damping: float = 1e-6
+    spin_descent_thrust_ratio: float = 0.85
+    latch_confirm_steps: int = 2
+
+
+def validate_rotor_fault_config(cfg: RotorFaultConfig) -> None:
+    """Validate aerodynamic torque coefficient, tolerances, and latch steps."""
+    vals = (
+        cfg.yaw_torque_per_newton, cfg.nominal_health_threshold,
+        cfg.active_health_threshold, cfg.thrust_tolerance_n,
+        cfg.moment_tolerance_nm, cfg.yaw_tolerance_nm,
+        cfg.damping, cfg.spin_descent_thrust_ratio,
+    )
+    if not all(math.isfinite(v) for v in vals):
+        raise ValueError("all numeric configuration values must be finite")
+    if cfg.yaw_torque_per_newton <= 0.0 or cfg.damping <= 0.0:
+        raise ValueError("yaw_torque_per_newton and damping must be > 0")
+    if not (0.0 < cfg.active_health_threshold < cfg.nominal_health_threshold <= 1.0):
+        raise ValueError("health thresholds must satisfy 0 < active < nominal <= 1")
+    if cfg.thrust_tolerance_n <= 0.0 or cfg.moment_tolerance_nm <= 0.0 or cfg.yaw_tolerance_nm <= 0.0:
+        raise ValueError("wrench tolerances must be > 0")
+    if not (0.2 <= cfg.spin_descent_thrust_ratio < 1.0) or cfg.latch_confirm_steps < 1:
+        raise ValueError("spin_descent_thrust_ratio in [0.2, 1.0) and latch_confirm_steps >= 1 required")
+
+
+def validate_wrench_command(cmd: WrenchCommand) -> None:
+    """Validate that desired thrust and body moments are finite and thrust >= 0."""
+    vals = (cmd.thrust_n, cmd.roll_nm, cmd.pitch_nm, cmd.yaw_nm)
+    if not all(math.isfinite(v) for v in vals) or cmd.thrust_n < 0.0:
+        raise ValueError("wrench values must be finite with thrust_n >= 0")
