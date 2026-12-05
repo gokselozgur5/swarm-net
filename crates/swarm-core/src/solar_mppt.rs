@@ -433,4 +433,37 @@ mod tests {
         assert_eq!(tracker.step(MpptSample { voltage_v: -1.0, current_a: 1.0 }), Err(SolarMpptError::NegativeValue));
         assert_eq!(tracker.step(MpptSample { voltage_v: f64::NAN, current_a: 1.0 }), Err(SolarMpptError::NonFiniteInput));
     }
+
+    #[test]
+    fn energy_balance_regimes_and_endurance() {
+        let cfg = EnergyBalanceConfig::default();
+        let surplus = forecast_net_balance(&cfg, 120.0, 140.0, 90.0, 1.0).unwrap();
+        assert_eq!(surplus.status, EnergyBalanceStatus::SurplusCharging);
+        assert!((surplus.net_wh_per_h - 50.0 * 0.94).abs() < 1e-9);
+        assert!(surplus.endurance_hours.is_none() && surplus.time_to_full_hours.is_some());
+        let even = forecast_net_balance(&cfg, 120.0, 90.5, 90.0, 1.0).unwrap();
+        assert_eq!(even.status, EnergyBalanceStatus::BreakEven);
+        let deficit = forecast_net_balance(&cfg, 125.0, 40.0, 135.0, 1.0).unwrap();
+        assert_eq!(deficit.status, EnergyBalanceStatus::DeficitDischarging);
+        assert!((deficit.net_wh_per_h - (-95.0 / 0.95)).abs() < 1e-9);
+        assert!((deficit.endurance_hours.unwrap() - 0.95).abs() < 1e-9);
+        let crit = forecast_net_balance(&cfg, 25.0, 30.0, 80.0, 1.0).unwrap();
+        assert_eq!(crit.status, EnergyBalanceStatus::ReserveCritical);
+    }
+
+    #[test]
+    fn horizon_simulation_and_error_bounds() {
+        let cfg = EnergyBalanceConfig::default();
+        let slots = [
+            EnergySlot { dt_hours: 1.0, solar_input_w: 140.0, load_power_w: 90.0 },
+            EnergySlot { dt_hours: 1.0, solar_input_w: 90.0, load_power_w: 90.0 },
+            EnergySlot { dt_hours: 1.5, solar_input_w: 10.0, load_power_w: 105.0 },
+        ];
+        let sim = simulate_energy_horizon(&cfg, 100.0, &slots).unwrap();
+        assert_eq!(sim.reserve_breach_slot, Some(2));
+        assert!((sim.total_solar_wh - 245.0).abs() < 1e-9);
+        assert!(sim.final_wh < cfg.min_reserve_wh);
+        assert_eq!(simulate_energy_horizon(&cfg, 100.0, &[]), Err(SolarMpptError::EmptyHorizon));
+        assert_eq!(forecast_net_balance(&cfg, 300.0, 50.0, 50.0, 1.0), Err(SolarMpptError::OutOfRange("current_wh exceeds battery capacity")));
+    }
 }
