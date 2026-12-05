@@ -266,4 +266,46 @@ mod tests {
         assert!(taut_wind > taut_calm);
         assert!(slack > taut_calm);
     }
+
+    #[test]
+    fn test_envelope_safe_and_boundary_violations() {
+        let cfg = TetherWinchConfig::default();
+        let safe = evaluate_tether_envelope(&cfg, 0.5, 10.0, 0.0, 20.5, 25.0, 30.0, 5.0).unwrap();
+        assert!(safe.is_safe);
+        assert_eq!(safe.status, EnvelopeStatus::Safe);
+
+        let low = evaluate_tether_envelope(&cfg, 0.5, 5.0, 0.0, 2.0, 10.0, 20.0, 0.0).unwrap();
+        assert_eq!(low.status, EnvelopeStatus::BelowMinAltitude);
+
+        let high = evaluate_tether_envelope(&cfg, 0.5, 0.0, 0.0, 105.0, 110.0, 20.0, 0.0).unwrap();
+        assert_eq!(high.status, EnvelopeStatus::AboveMaxAltitude);
+
+        let far = evaluate_tether_envelope(&cfg, 0.5, 65.0, 0.0, 20.5, 80.0, 20.0, 0.0).unwrap();
+        assert_eq!(far.status, EnvelopeStatus::HorizontalRadiusExceeded);
+
+        let short = evaluate_tether_envelope(&cfg, 0.5, 20.0, 0.0, 20.5, 25.0, 20.0, 0.0).unwrap();
+        assert_eq!(short.status, EnvelopeStatus::InsufficientCable);
+
+        let sag_hit = evaluate_tether_envelope(&cfg, 0.5, 20.0, 0.0, 4.0, 35.0, 15.0, 0.0).unwrap();
+        assert_eq!(sag_hit.status, EnvelopeStatus::GroundClearanceViolation);
+    }
+
+    #[test]
+    fn test_controller_enforces_length_and_tension_caps() {
+        let cfg = TetherWinchConfig::default();
+        let mut ctrl = TetherWinchController::new(cfg).unwrap();
+        assert!(ctrl.set_deployed_length(30.0, 25.0, 6.0).is_ok());
+        assert_eq!(ctrl.deployed_m(), 30.0);
+        let eval = ctrl.evaluate_vehicle(0.5, 10.0, 0.0, 20.5, 25.0, 6.0).unwrap();
+        assert!(eval.is_safe);
+
+        assert!(matches!(
+            ctrl.set_deployed_length(150.0, 20.0, 0.0),
+            Err(TetherWinchError::MaxLengthExceeded { .. })
+        ));
+        assert!(matches!(
+            ctrl.set_deployed_length(30.0, 500.0, 0.0),
+            Err(TetherWinchError::TensionLimitExceeded { .. })
+        ));
+    }
 }
