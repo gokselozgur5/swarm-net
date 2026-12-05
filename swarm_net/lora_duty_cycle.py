@@ -93,3 +93,33 @@ class DutyCycleStatus:
     duty_cycle_fraction: float
     active_tx_until_s: float
     record_count: int
+
+
+def validate_modem_params(params: LoRaModemParams) -> None:
+    """Validate Semtech LoRa SF7-SF12 modulation and framing bounds."""
+    if isinstance(params.sf, bool) or not isinstance(params.sf, int) or not (7 <= params.sf <= 12):
+        raise ValueError("sf must be an integer in [7, 12]")
+    if not (math.isfinite(params.bandwidth_hz) and params.bandwidth_hz > 0.0):
+        raise ValueError("bandwidth_hz must be finite and positive")
+    if isinstance(params.coding_rate, bool) or not (1 <= params.coding_rate <= 4):
+        raise ValueError("coding_rate must be an integer in [1, 4]")
+    if isinstance(params.preamble_symbols, bool) or params.preamble_symbols < 6:
+        raise ValueError("preamble_symbols must be at least 6")
+    if isinstance(params.payload_bytes, bool) or params.payload_bytes < 0:
+        raise ValueError("payload_bytes must be non-negative")
+
+
+def validate_duty_config(cfg: DutyCycleConfig) -> None:
+    """Validate duty-cycle limit, sliding window, and packet guard bounds."""
+    if not (math.isfinite(cfg.duty_cycle_limit) and 0.0 < cfg.duty_cycle_limit <= 1.0):
+        raise ValueError("duty_cycle_limit must be finite in (0.0, 1.0]")
+    if not (math.isfinite(cfg.window_s) and cfg.window_s > 0.0):
+        raise ValueError("window_s must be finite and positive")
+    if not (math.isfinite(cfg.min_gap_s) and cfg.min_gap_s >= 0.0):
+        raise ValueError("min_gap_s must be finite and non-negative")
+    if isinstance(cfg.max_payload_bytes, bool) or cfg.max_payload_bytes < 1:
+        raise ValueError("max_payload_bytes must be a positive integer")
+    if cfg.max_tx_airtime_s is not None and not (
+        math.isfinite(cfg.max_tx_airtime_s) and cfg.max_tx_airtime_s > 0.0
+    ):
+        raise ValueError("max_tx_airtime_s must be finite and positive")
