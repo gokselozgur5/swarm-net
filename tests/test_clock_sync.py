@@ -69,3 +69,33 @@ def test_outlier_rejection_rtt_gate_and_mad() -> None:
     exact.append(ClockSample(t_local=3.0, offset_s=9.0, rtt_s=0.01))
     in_zero_mad, rej_zero_mad = reject_outliers(exact, mad_sigma=3.0)
     assert len(in_zero_mad) == 3 and len(rej_zero_mad) == 1 and rej_zero_mad[0].t_local == 3.0
+
+
+def test_linear_drift_estimation_and_epoch_round_trip() -> None:
+    drift = 250e-6
+    samples = [ClockSample(t_local=t, offset_s=3.0 + drift * t, rtt_s=0.01) for t in (0.0, 20.0, 40.0, 60.0)]
+    samples.append(ClockSample(t_local=80.0, offset_s=99.0, rtt_s=0.01))
+    est = estimate_skew_drift(samples, ClockFilterConfig(mad_sigma=3.5))
+    assert est.sample_count == 4 and est.rejected_count == 1
+    assert math.isclose(est.anchor_local_s, 60.0, rel_tol=1e-12)
+    assert math.isclose(est.drift_rate, drift, rel_tol=1e-9)
+    assert math.isclose(est.skew_ppm, 250.0, rel_tol=1e-9)
+    assert math.isclose(est.offset_s, 3.0 + drift * 60.0, rel_tol=1e-9)
+    assert est.residual_rms_s < 1e-12
+    assert math.isclose(offset_at(est, 100.0), 3.0 + drift * 100.0, rel_tol=1e-9)
+    t_swarm = local_to_swarm(est, 100.0)
+    assert math.isclose(swarm_to_local(est, t_swarm), 100.0, rel_tol=1e-12)
+    with pytest.raises(ValueError):
+        swarm_to_local(SkewEstimate(0.0, 0.0, -1.0, -1e6, 0.0, 2, 0), 10.0)
+
+
+def test_swarm_clock_tracks_exchanges_and_bounded_history() -> None:
+    clock = SwarmClock(ClockFilterConfig(max_rtt_s=0.05, max_history=3))
+    with pytest.raises(ValueError):
+        clock.to_swarm(10.0)
+    assert clock.ingest_exchange(SyncExchange(t1=0.0, t2=1.0, t3=1.0, t4=0.2)) is None
+    for t in (10.0, 20.0, 30.0, 40.0):
+        est = clock.ingest_exchange(SyncExchange(t1=t, t2=t + 2.005, t3=t + 2.015, t4=t + 0.02))
+        assert est is not None
+    assert len(clock.samples) == 3
+    assert math.isclose(clock.to_local(clock.to_swarm(50.0)), 50.0, rel_tol=1e-12)
