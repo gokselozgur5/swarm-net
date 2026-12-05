@@ -1,6 +1,7 @@
 //! 3-axis camera gimbal stabilization and ENU target-lock primitives.
 
-use std::f64::consts::{PI, TAU};
+use crate::vec3::Vec3;
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// Errors returned by gimbal stabilization and target-lock operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,4 +127,48 @@ impl Mat3 {
         }
         Self(out)
     }
+}
+
+impl Mat3 {
+    fn boresight_axis(self) -> Vec3 { Vec3::new(self.0[0][0], self.0[1][0], self.0[2][0]) }
+
+    fn to_euler(self) -> EulerAngles {
+        let m = self.0;
+        let sp = m[2][0].clamp(-1.0, 1.0);
+        let pitch_rad = sp.asin();
+        if (1.0 - sp.abs()) < 1e-9 {
+            return EulerAngles { roll_rad: 0.0, pitch_rad: sp.signum() * FRAC_PI_2, yaw_rad: (-m[0][1]).atan2(m[1][1]) };
+        }
+        EulerAngles { roll_rad: m[2][1].atan2(m[2][2]), pitch_rad, yaw_rad: m[1][0].atan2(m[0][0]) }
+    }
+}
+
+/// Computes world ENU look-at angles (`roll = 0`) from `platform` to `target`.
+pub fn look_at_enu(platform: Vec3, target: Vec3, min_range_m: f64) -> Result<EulerAngles, GimbalStabilizerError> {
+    ensure_finite3(platform.x, platform.y, platform.z)?;
+    ensure_finite3(target.x, target.y, target.z)?;
+    if !min_range_m.is_finite() || min_range_m <= 0.0 {
+        return Err(GimbalStabilizerError::InvalidConfig("min_range_m must be > 0"));
+    }
+    let d = target.sub(platform);
+    if d.norm() < min_range_m { return Err(GimbalStabilizerError::DegenerateTargetVector); }
+    let horiz = d.x.hypot(d.y);
+    let yaw_rad = if horiz < 1e-12 { 0.0 } else { d.y.atan2(d.x) };
+    Ok(EulerAngles { roll_rad: 0.0, pitch_rad: d.z.atan2(horiz), yaw_rad })
+}
+
+/// Returns the unit world ENU boresight vector for given body attitude and gimbal angles.
+pub fn boresight_world_vector(body_attitude: EulerAngles, gimbal: EulerAngles) -> Result<Vec3, GimbalStabilizerError> {
+    body_attitude.validate()?;
+    gimbal.validate()?;
+    Ok(Mat3::from_euler(body_attitude).mul(Mat3::from_euler(gimbal)).boresight_axis())
+}
+
+/// Computes angular pointing error (radians) between gimbal boresight and a world ENU direction.
+pub fn pointing_error_rad(body_attitude: EulerAngles, gimbal: EulerAngles, world_dir: Vec3) -> Result<f64, GimbalStabilizerError> {
+    ensure_finite3(world_dir.x, world_dir.y, world_dir.z)?;
+    let n = world_dir.norm();
+    if n < 1e-12 { return Err(GimbalStabilizerError::DegenerateTargetVector); }
+    let bore = boresight_world_vector(body_attitude, gimbal)?;
+    Ok((bore.dot(world_dir.scale(1.0 / n))).clamp(-1.0, 1.0).acos())
 }
