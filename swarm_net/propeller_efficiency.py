@@ -156,3 +156,53 @@ def cruise_power_watts(
         raise ValueError("airspeed_mps must be non-negative")
     rho = isa_air_density(altitude_m, temp_offset_c)
     return _power_at_density(config, rho, airspeed_mps)
+
+
+@dataclass(frozen=True)
+class PropellerEstimate:
+    """Density-corrected propeller performance and endurance snapshot."""
+
+    altitude_m: float
+    air_density_kg_m3: float
+    density_ratio: float
+    max_thrust_n: float
+    thrust_to_weight: float
+    hover_power_w: float
+    cruise_power_w: float
+    endurance_min: float
+    operable: bool
+
+
+def estimate_endurance_minutes(
+    config: PropulsionConfig,
+    airspeed_mps: float = 0.0,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> float:
+    """Estimate usable battery flight endurance in minutes."""
+    power_w = cruise_power_watts(config, airspeed_mps, altitude_m, temp_offset_c)
+    usable_wh = config.battery_energy_wh * config.usable_battery_fraction
+    return (usable_wh / power_w) * 60.0
+
+
+def estimate_propeller_performance(
+    config: PropulsionConfig,
+    airspeed_mps: float = 0.0,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> PropellerEstimate:
+    """Compute combined thrust, power, endurance, and operability estimate."""
+    _require_finite(airspeed_mps, "airspeed_mps")
+    if airspeed_mps < 0.0:
+        raise ValueError("airspeed_mps must be non-negative")
+    rho = isa_air_density(altitude_m, temp_offset_c)
+    sigma = rho / ISA_SEA_LEVEL_DENSITY
+    thrust_n = config.sea_level_max_thrust_n * sigma
+    tw = thrust_n / (config.mass_kg * GRAVITY)
+    hover_w = _power_at_density(config, rho, 0.0)
+    cruise_w = _power_at_density(config, rho, airspeed_mps)
+    endurance_min = (config.battery_energy_wh * config.usable_battery_fraction / cruise_w) * 60.0
+    return PropellerEstimate(
+        altitude_m, rho, sigma, thrust_n, tw, hover_w, cruise_w, endurance_min,
+        tw >= config.min_thrust_to_weight,
+    )
