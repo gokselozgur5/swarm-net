@@ -125,3 +125,39 @@ def compute_specific_force_residual(
         imu_specific_force_enu.y - commanded_accel_enu.y,
         imu_specific_force_enu.z - (commanded_accel_enu.z + gravity_mps2),
     )
+
+
+def accel_enu_to_body_tilt(
+    accel_enu: Vec3,
+    yaw_rad: float,
+    gravity_mps2: float = 9.80665,
+    max_tilt_rad: float = math.radians(30.0),
+) -> tuple[float, float, float, bool]:
+    """Convert ENU feedforward acceleration to (roll, pitch, thrust_scale, clamped)."""
+    _require_finite_vec3(accel_enu, "accel_enu")
+    _require_finite(yaw_rad, "yaw_rad")
+    _require_finite(gravity_mps2, "gravity_mps2")
+    _require_finite(max_tilt_rad, "max_tilt_rad")
+    if gravity_mps2 <= 0.0 or not (0.0 < max_tilt_rad < math.pi / 2.0):
+        raise ValueError("Invalid gravity_mps2 or max_tilt_rad")
+
+    cy, sy = math.cos(yaw_rad), math.sin(yaw_rad)
+    a_fwd = cy * accel_enu.x + sy * accel_enu.y
+    a_left = -sy * accel_enu.x + cy * accel_enu.y
+    effective_up = max(gravity_mps2 + accel_enu.z, 0.1 * gravity_mps2)
+
+    roll_raw = math.atan2(-a_left, effective_up)
+    pitch_raw = math.atan2(-a_fwd, effective_up)
+    tilt_mag = math.hypot(roll_raw, pitch_raw)
+    clamped = tilt_mag > max_tilt_rad
+    if clamped:
+        scale = max_tilt_rad / tilt_mag
+        roll_rad = roll_raw * scale
+        pitch_rad = pitch_raw * scale
+    else:
+        roll_rad = roll_raw
+        pitch_rad = pitch_raw
+
+    cos_tilt = max(math.cos(roll_rad) * math.cos(pitch_rad), 1e-3)
+    thrust_scale = (effective_up / gravity_mps2) / cos_tilt
+    return roll_rad, pitch_rad, thrust_scale, clamped
