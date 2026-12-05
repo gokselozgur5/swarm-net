@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import secrets
 import socket
 import ssl
 import subprocess
@@ -29,17 +30,19 @@ def _load_p12_into_context(
 ) -> None:
     """Convert a PKCS#12 bundle to temporary PEM and load it into SSLContext."""
     pw = passphrase or ""
+    pem_password = secrets.token_urlsafe(32)
     with tempfile.NamedTemporaryFile(suffix=".pem") as pem_tmp:
         subprocess.run(
             [
                 "openssl", "pkcs12", "-in", str(Path(p12_path)),
-                "-out", pem_tmp.name, "-nodes", "-passin", "stdin",
+                "-out", pem_tmp.name, "-passin", "stdin",
+                "-passout", f"pass:{pem_password}",
             ],
             input=f"{pw}\n".encode("utf-8"),
             check=True,
             capture_output=True,
         )
-        ctx.load_cert_chain(certfile=pem_tmp.name)
+        ctx.load_cert_chain(certfile=pem_tmp.name, password=pem_password)
 
 
 def build_ssl_context(cfg: TakSenderConfig) -> ssl.SSLContext:
