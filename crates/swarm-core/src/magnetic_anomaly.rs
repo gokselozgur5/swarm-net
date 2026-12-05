@@ -156,3 +156,46 @@ pub fn evaluate_residuals(
         is_anomalous,
     })
 }
+
+#[derive(Debug, Clone, Copy)]
+pub struct MagneticAnomalyDetector {
+    reference: MagneticReference,
+    config: AnomalyConfig,
+    rejected: bool,
+    anomaly_streak: u32,
+    clean_streak: u32,
+    rejected_since_sec: Option<f64>,
+    last_timestamp_sec: Option<f64>,
+    rejection_events: u64,
+}
+
+impl MagneticAnomalyDetector {
+    pub fn new(reference: MagneticReference, config: AnomalyConfig) -> Result<Self, MagneticAnomalyError> {
+        reference.validate()?;
+        config.validate()?;
+        Ok(Self {
+            reference, config, rejected: false, anomaly_streak: 0, clean_streak: 0,
+            rejected_since_sec: None, last_timestamp_sec: None, rejection_events: 0,
+        })
+    }
+
+    pub fn set_reference(&mut self, reference: MagneticReference) -> Result<(), MagneticAnomalyError> {
+        reference.validate()?;
+        self.reference = reference;
+        Ok(())
+    }
+
+    pub fn is_rejected(&self) -> bool { self.rejected }
+
+    pub fn heading_source(&self) -> HeadingSource {
+        if self.rejected { self.config.fallback_source } else { HeadingSource::Magnetometer }
+    }
+
+    pub fn reset(&mut self) {
+        self.rejected = false;
+        self.anomaly_streak = 0;
+        self.clean_streak = 0;
+        self.rejected_since_sec = None;
+        self.last_timestamp_sec = None;
+    }
+}
