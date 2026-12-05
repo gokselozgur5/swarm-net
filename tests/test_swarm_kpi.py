@@ -80,6 +80,32 @@ def test_component_scoring_tiers_and_breaches() -> None:
     )
 
 
+def test_public_scoring_helpers_reject_non_finite() -> None:
+    policy = SlaPolicy(
+        max_packet_loss_rate=0.20,
+        min_energy_efficiency=0.40,
+        target_energy_efficiency=0.90,
+        max_formation_error_m=4.0,
+        min_completion_rate=0.50,
+        target_completion_rate=1.00,
+    )
+    ok = (0.05, 0.65, 1.0, 0.75)
+    for bad in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError):
+            score_lower_is_better(bad, 0.20)
+        with pytest.raises(ValueError):
+            score_higher_is_better(bad, 0.40, 0.90)
+        for idx, name in enumerate(
+            ("packet_loss_rate", "energy_efficiency", "formation_error_m", "completion_rate")
+        ):
+            vals = list(ok)
+            vals[idx] = bad
+            with pytest.raises(ValueError):
+                compute_score_breakdown(*vals, policy)
+            with pytest.raises(ValueError):
+                detect_sla_breaches(*vals, policy)
+
+
 def test_aggregator_sliding_window_and_weighted_evaluation() -> None:
     policy = SlaPolicy(window_s=10.0)
     agg = SwarmKpiAggregator(policy=policy)
