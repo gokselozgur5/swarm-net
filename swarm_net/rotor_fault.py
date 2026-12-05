@@ -57,7 +57,7 @@ class RotorFaultConfig:
     thrust_tolerance_n: float = 0.25
     moment_tolerance_nm: float = 0.08
     yaw_tolerance_nm: float = 0.05
-    damping: float = 1e-6
+    damping: float = 1e-9
     spin_descent_thrust_ratio: float = 0.85
     latch_confirm_steps: int = 2
 
