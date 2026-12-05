@@ -174,3 +174,33 @@ pub struct MpptSample { pub voltage_v: f64, pub current_a: f64 }
 /// Output reference voltage command and diagnostics from one MPPT step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MpptCommand { pub target_voltage_v: f64, pub measured_power_w: f64, pub delta_power_w: f64, pub delta_voltage_v: f64, pub action: MpptAction, pub converged: bool }
+
+/// Stateful Perturb-and-Observe (P&O) MPPT controller for fixed-wing solar arrays.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PerturbObserveTracker {
+    config: MpptConfig,
+    v_ref_v: f64,
+    prev_voltage_v: Option<f64>,
+    prev_power_w: Option<f64>,
+    direction: f64,
+}
+
+impl PerturbObserveTracker {
+    /// Creates a new tracker clamped inside configured `[v_min_v, v_max_v]` limits.
+    pub fn new(config: MpptConfig, initial_voltage_v: f64) -> Result<Self, SolarMpptError> {
+        config.validate()?;
+        if !initial_voltage_v.is_finite() { return Err(SolarMpptError::NonFiniteInput); }
+        Ok(Self { config, v_ref_v: initial_voltage_v.clamp(config.v_min_v, config.v_max_v), prev_voltage_v: None, prev_power_w: None, direction: 1.0 })
+    }
+
+    /// Returns the latest commanded reference voltage in Volts.
+    pub fn reference_voltage_v(&self) -> f64 { self.v_ref_v }
+
+    /// Clears tracking history and sets a new initial reference voltage.
+    pub fn reset(&mut self, voltage_v: f64) -> Result<(), SolarMpptError> {
+        if !voltage_v.is_finite() { return Err(SolarMpptError::NonFiniteInput); }
+        self.v_ref_v = voltage_v.clamp(self.config.v_min_v, self.config.v_max_v);
+        (self.prev_voltage_v, self.prev_power_w, self.direction) = (None, None, 1.0);
+        Ok(())
+    }
+}
