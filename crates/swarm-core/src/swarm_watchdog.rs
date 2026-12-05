@@ -400,4 +400,38 @@ mod tests {
         assert_eq!(wd.subsystem_status("imu", 2_100).unwrap().missed_ticks, 0);
         assert_eq!(wd.record_heartbeat("missing", 2_100), Err(WatchdogError::UnknownSubsystem));
     }
+
+    #[test]
+    fn deadman_and_fleet_summary_aggregate_faults() {
+        let wd_cfg = WatchdogConfig { deadman_timeout_ms: 400, max_faulted_subsystems: 2 };
+        let mut wd = SwarmWatchdog::new(wd_cfg, 0).unwrap();
+        let crit = SubsystemConfig { timeout_ms: 200, critical: true, ..Default::default() };
+        let aux = SubsystemConfig { timeout_ms: 150, critical: false, ..Default::default() };
+        wd.register_subsystem("flight_ctrl", crit, 0).unwrap();
+        wd.register_subsystem("lidar", aux, 0).unwrap();
+
+        wd.record_heartbeat("flight_ctrl", 180).unwrap();
+        let warn_summary = wd.fleet_health_summary(180).unwrap();
+        assert_eq!(warn_summary.healthy_count, 1);
+        assert_eq!(warn_summary.degraded_count, 1);
+        assert!(!warn_summary.deadman_tripped);
+
+        let tripped = wd.fleet_health_summary(600).unwrap();
+        assert!(tripped.deadman_tripped);
+        assert_eq!(tripped.failsafe_count, 1);
+        assert_eq!(tripped.worst_action, RecoveryAction::EmergencyFailsafe);
+        assert_eq!(tripped.faulted_subsystems, vec!["flight_ctrl", "lidar"]);
+    }
+
+    #[test]
+    fn rejects_non_monotonic_timestamps() {
+        let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 500).unwrap();
+        let cfg = SubsystemConfig::default();
+        assert_eq!(wd.register_subsystem("gps", cfg, 400), Err(WatchdogError::NonMonotonicTimestamp));
+        wd.register_subsystem("gps", cfg, 500).unwrap();
+        assert_eq!(wd.record_heartbeat("gps", 499), Err(WatchdogError::NonMonotonicTimestamp));
+        assert_eq!(wd.tick(450), Err(WatchdogError::NonMonotonicTimestamp));
+        assert_eq!(wd.fleet_health_summary(499).unwrap_err(), WatchdogError::NonMonotonicTimestamp);
+        assert_eq!(wd.last_tick_ms(), 500);
+    }
 }
