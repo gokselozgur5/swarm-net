@@ -127,3 +127,42 @@ pub struct SlingEnvelopeEvaluation {
     pub status: SlingEnvelopeStatus,
     pub is_safe: bool,
 }
+
+/// Estimates cable tension (N) from gravity, vertical acceleration, and centrifugal swing load.
+pub fn estimate_sling_tension_n(
+    config: &PayloadSlingConfig,
+    state: &SlingState,
+    vertical_accel_mps2: f64,
+) -> Result<f64, PayloadSlingError> {
+    config.validate()?;
+    state.validate()?;
+    if !vertical_accel_mps2.is_finite() {
+        return Err(PayloadSlingError::NonFiniteInput);
+    }
+    let theta = state.total_angle_rad();
+    let omega = state.total_rate_rps();
+    let eff_g = config.gravity_mps2 + vertical_accel_mps2;
+    let tension = config.payload_mass_kg * (eff_g * theta.cos() + config.cable_length_m * omega * omega);
+    Ok(tension.max(0.0))
+}
+
+/// Computes bounded carrier horizontal acceleration to damp pendulum angle and angular rate.
+pub fn compute_anti_sway_accel(
+    config: &PayloadSlingConfig,
+    state: &SlingState,
+) -> Result<SlingDampingCommand, PayloadSlingError> {
+    config.validate()?;
+    state.validate()?;
+    let raw_ax = config.damping_angle_gain * state.angle_x_rad + config.damping_rate_gain * state.rate_x_rps;
+    let raw_ay = config.damping_angle_gain * state.angle_y_rad + config.damping_rate_gain * state.rate_y_rps;
+    let mag = raw_ax.hypot(raw_ay);
+    if mag > config.max_accel_cmd_mps2 {
+        let scale = config.max_accel_cmd_mps2 / mag;
+        return Ok(SlingDampingCommand {
+            accel_x_mps2: raw_ax * scale,
+            accel_y_mps2: raw_ay * scale,
+            saturated: true,
+        });
+    }
+    Ok(SlingDampingCommand { accel_x_mps2: raw_ax, accel_y_mps2: raw_ay, saturated: false })
+}
