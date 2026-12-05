@@ -1,0 +1,44 @@
+"""Unit tests for WGS84 LLA, ECEF, and local ENU coordinate conversions."""
+
+import math
+import pytest
+
+from swarm_net.geodetic_frame import (
+    WGS84_A_M,
+    WGS84_B_M,
+    EcefPoint,
+    EnuVector,
+    GeodeticFrame,
+    LlaPoint,
+    ecef_chord_distance_m,
+    ecef_to_lla,
+    enu_to_lla,
+    great_circle_distance_m,
+    lla_to_ecef,
+    lla_to_enu,
+)
+from swarm_net.models import Vec3
+
+
+def test_coordinate_validation() -> None:
+    with pytest.raises(ValueError):
+        LlaPoint(90.1, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        LlaPoint(0.0, math.nan, 0.0)
+    with pytest.raises(ValueError):
+        EcefPoint(math.inf, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        EnuVector(0.0, -math.inf, 0.0)
+    with pytest.raises(ValueError):
+        great_circle_distance_m(LlaPoint(0.0, 0.0), LlaPoint(0.0, 1.0), radius_m=0.0)
+
+
+def test_lla_ecef_reference_and_round_trip() -> None:
+    eq0 = lla_to_ecef(LlaPoint(0.0, 0.0, 0.0))
+    assert (eq0.x_m, eq0.y_m, eq0.z_m) == pytest.approx((WGS84_A_M, 0.0, 0.0), abs=1e-6)
+    pole = lla_to_ecef(LlaPoint(90.0, 45.0, 100.0))
+    assert (pole.x_m, pole.y_m, pole.z_m) == pytest.approx((0.0, 0.0, WGS84_B_M + 100.0), abs=1e-6)
+    assert ecef_to_lla(pole).alt_m == pytest.approx(100.0, abs=1e-6)
+    for pt in (LlaPoint(39.92, 32.85, 850.0), LlaPoint(-89.999, -179.999, 50000.0), LlaPoint(0.0, -90.0, -25.0)):
+        back = ecef_to_lla(lla_to_ecef(pt))
+        assert (back.lat_deg, back.lon_deg, back.alt_m) == pytest.approx((pt.lat_deg, pt.lon_deg, pt.alt_m), abs=1e-6)
