@@ -216,3 +216,50 @@ pub fn is_footprint_safe(footprint: &LandingFootprint, zone: &SafeZone) -> Resul
     }
     Ok(true)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_state(alt_m: f64) -> ReleaseState {
+        ReleaseState { position: Vec3::new(10.0, -5.0, alt_m), velocity: Vec3::default(), wind_xy: [4.0, 3.0] }
+    }
+
+    #[test]
+    fn canopy_descent_and_wind_drift_match_analytical() {
+        let cfg = ParachuteConfig {
+            gravity_mps2: 10.0, deploy_delay_s: 1.0, canopy_sink_rate_mps: 5.0,
+            ballistic_tau_s: 2.0, ..ParachuteConfig::default()
+        };
+        let state = base_state(55.0);
+        let (t, v_imp, early) = compute_descent_profile(&cfg, &state).unwrap();
+        assert!(!early);
+        assert!((t - 11.0).abs() < 1e-9);
+        assert!((v_imp - 5.0).abs() < 1e-9);
+        let center = predict_landing_center(&cfg, &state).unwrap();
+        let throw = 2.0 * (1.0 - (-11.0_f64 / 2.0).exp());
+        assert!((center[0] - (10.0 + 4.0 * (11.0 - throw))).abs() < 1e-9);
+        assert!((center[1] - (-5.0 + 3.0 * (11.0 - throw))).abs() < 1e-9);
+    }
+
+    #[test]
+    fn low_altitude_hits_ground_during_deploy_delay() {
+        let cfg = ParachuteConfig { gravity_mps2: 10.0, deploy_delay_s: 2.0, ..ParachuteConfig::default() };
+        let (t, v_imp, early) = compute_descent_profile(&cfg, &base_state(5.0)).unwrap();
+        assert!(early);
+        assert!((t - 1.0).abs() < 1e-9);
+        assert!((v_imp - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn ballistic_horizontal_throw_decays_without_wind() {
+        let cfg = ParachuteConfig {
+            gravity_mps2: 10.0, deploy_delay_s: 0.0, canopy_sink_rate_mps: 5.0,
+            ballistic_tau_s: 2.0, ..ParachuteConfig::default()
+        };
+        let state = ReleaseState { position: Vec3::new(0.0, 0.0, 20.0), velocity: Vec3::new(10.0, 0.0, 0.0), wind_xy: [0.0, 0.0] };
+        let c = predict_landing_center(&cfg, &state).unwrap();
+        assert!((c[0] - 20.0 * (1.0 - (-2.0_f64).exp())).abs() < 1e-9);
+        assert!(c[1].abs() < 1e-9);
+    }
+}
