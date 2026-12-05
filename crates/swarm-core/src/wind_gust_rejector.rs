@@ -45,3 +45,41 @@ impl Default for WindRejectorConfig {
         }
     }
 }
+
+fn ensure_finite_vec3(v: Vec3) -> Result<(), WindGustError> {
+    if !v.x.is_finite() || !v.y.is_finite() || !v.z.is_finite() {
+        return Err(WindGustError::NonFiniteInput);
+    }
+    Ok(())
+}
+
+impl WindRejectorConfig {
+    /// Validates physical constants, observer gains, and actuation limits.
+    pub fn validate(&self) -> Result<(), WindGustError> {
+        let vals = [
+            self.mass_kg, self.drag_coeff_n_per_mps, self.gravity_mps2,
+            self.observer_cutoff_hz, self.baseline_cutoff_hz, self.airspeed_blend_gain,
+            self.feedforward_gain, self.gust_threshold_mps, self.gust_accel_threshold_mps2,
+            self.max_ff_accel_mps2, self.max_tilt_rad, self.max_tilt_rate_rad_s,
+        ];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(WindGustError::NonFiniteInput);
+        }
+        if self.mass_kg <= 0.0 || self.gravity_mps2 <= 0.0 || self.drag_coeff_n_per_mps < 0.0 {
+            return Err(WindGustError::InvalidConfig("invalid mass, gravity, or drag"));
+        }
+        if self.observer_cutoff_hz <= 0.0 || self.baseline_cutoff_hz <= 0.0 {
+            return Err(WindGustError::InvalidConfig("cutoff frequencies must be > 0"));
+        }
+        if !(0.0..=1.0).contains(&self.airspeed_blend_gain) || self.feedforward_gain < 0.0 {
+            return Err(WindGustError::InvalidConfig("invalid observer or feedforward gain"));
+        }
+        if self.gust_threshold_mps <= 0.0 || self.gust_accel_threshold_mps2 <= 0.0 {
+            return Err(WindGustError::InvalidConfig("gust thresholds must be > 0"));
+        }
+        if self.max_ff_accel_mps2 <= 0.0 || self.max_tilt_rad <= 0.0 || self.max_tilt_rate_rad_s <= 0.0 {
+            return Err(WindGustError::InvalidConfig("actuation limits must be > 0"));
+        }
+        Ok(())
+    }
+}
