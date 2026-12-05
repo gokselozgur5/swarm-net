@@ -161,3 +161,51 @@ def evaluate_clearance_guard(
     if req_climb > 0.0 or radar.agl_m < cfg.target_agl_m - cfg.clearance_margin_m:
         return ClearanceAlert(ClearanceStatus.CLIMB_ADVISORY, radar.agl_m, req_climb, envelope_z, "rising_terrain")
     return ClearanceAlert(ClearanceStatus.NOMINAL, radar.agl_m, req_climb, envelope_z, "clear")
+
+
+@dataclass(frozen=True)
+class TerrainFollowCommand:
+    """Output command and diagnostic state from terrain-following controller."""
+    climb_rate_mps: float
+    target_altitude_m: float
+    agl_m: float
+    status: ClearanceStatus
+    profile: LookaheadProfile
+    radar: RadarReturn
+    alert: ClearanceAlert
+
+def compute_climb_rate_cmd(pos: Vec3, alert: ClearanceAlert, cfg: TerrainFollowingConfig = TerrainFollowingConfig()) -> float:
+    """Compute clamped vertical climb-rate command (m/s) for ridge clearance."""
+    validate_terrain_following_config(cfg)
+    raw = cfg.kp_agl * (alert.target_envelope_z_m - pos.z)
+    if alert.status == ClearanceStatus.MIN_AGL_BREACH:
+        raw = max(raw, alert.required_climb_mps, cfg.max_climb_rate_mps)
+    elif alert.status in (ClearanceStatus.RIDGE_PULL_UP, ClearanceStatus.CLIMB_ADVISORY):
+        raw = max(raw, alert.required_climb_mps)
+    return max(-cfg.max_descent_rate_mps, min(cfg.max_climb_rate_mps, raw))
+
+class TerrainFollowingController:
+    """Stateful AGL terrain-following radar and ridge clearance controller."""
+
+    def __init__(self, cfg: TerrainFollowingConfig = TerrainFollowingConfig()) -> None:
+        validate_terrain_following_config(cfg)
+        self.cfg = cfg
+        self.breach_count = 0
+
+    def reset(self) -> None:
+        """Reset accumulated minimum-AGL breach counter."""
+        self.breach_count = 0
+
+    def step(
+        self, pos: Vec3, vel: Vec3, source: ElevationSource, radar_agl_m: float | None = None, heading_rad: float = 0.0
+    ) -> TerrainFollowCommand:
+        """Sample forward terrain, evaluate AGL guard, and emit climb-rate command."""
+        if not all(math.isfinite(v) for v in (pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, heading_rad)):
+            raise ValueError("pos, vel, and heading_rad must be finite")
+        profile = sample_lookahead_profile(source, pos, vel, self.cfg, heading_rad=heading_rad)
+        radar = measure_agl_radar(pos, profile, self.cfg, radar_agl_m=radar_agl_m)
+        alert = evaluate_clearance_guard(pos, profile, radar, self.cfg)
+        if alert.status == ClearanceStatus.MIN_AGL_BREACH:
+            self.breach_count += 1
+        vz = compute_climb_rate_cmd(pos, alert, self.cfg)
+        return TerrainFollowCommand(vz, alert.target_envelope_z_m, radar.agl_m, alert.status, profile, radar, alert)
