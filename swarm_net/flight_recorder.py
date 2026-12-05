@@ -183,3 +183,21 @@ class FlightRecorder:
     @property
     def fault_marker(self) -> FaultMarker | None:
         return self._fault
+
+    def _push_frame(self, frame: FlightFrame) -> None:
+        if self._count == self.config.capacity:
+            self._dropped_frames += 1
+        else:
+            self._count += 1
+        self._slots[self._write_idx] = frame
+        self._write_idx = (self._write_idx + 1) % self.config.capacity
+
+    def snapshot(self) -> tuple[FlightFrame, ...]:
+        """Return currently buffered frames in chronological order."""
+        start = (self._write_idx - self._count) % self.config.capacity
+        ordered: list[FlightFrame] = []
+        for offset in range(self._count):
+            slot = self._slots[(start + offset) % self.config.capacity]
+            if slot is not None:
+                ordered.append(copy.deepcopy(slot))
+        return tuple(ordered)
