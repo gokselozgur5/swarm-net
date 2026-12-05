@@ -91,3 +91,34 @@ class PropulsionConfig:
     def total_disk_area_m2(self) -> float:
         """Return combined swept disk area (m^2) across all rotors."""
         return self.rotor_count * math.pi * (0.5 * self.rotor_diameter_m) ** 2
+
+
+def max_thrust_at_altitude(
+    config: PropulsionConfig,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> float:
+    """Estimate maximum available total thrust (N) scaled by air density ratio."""
+    return config.sea_level_max_thrust_n * density_ratio(altitude_m, temp_offset_c)
+
+
+def thrust_to_weight_at_altitude(
+    config: PropulsionConfig,
+    altitude_m: float = 0.0,
+    temp_offset_c: float = 0.0,
+) -> float:
+    """Return density-corrected maximum thrust-to-weight ratio (T/W)."""
+    return max_thrust_at_altitude(config, altitude_m, temp_offset_c) / (config.mass_kg * GRAVITY)
+
+
+def _induced_velocity_forward(v_hover: float, airspeed_mps: float) -> float:
+    """Solve Glauert forward-flight induced velocity vi = vh^2 / sqrt(V^2 + vi^2)."""
+    if airspeed_mps == 0.0:
+        return v_hover
+    vi = v_hover
+    for _ in range(25):
+        next_vi = (v_hover * v_hover) / math.hypot(airspeed_mps, vi)
+        if abs(next_vi - vi) <= 1e-9:
+            return next_vi
+        vi = next_vi
+    return vi
