@@ -73,3 +73,47 @@ fn vec3_finite(v: Vec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
+
+impl TfrVolume {
+    /// Validate finite coordinates and positive volume extent.
+    pub fn validate(&self) -> Result<(), NotamError> {
+        match *self {
+            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
+                if !vec3_finite(center) || !radius_m.is_finite() || !min_alt_m.is_finite() || !max_alt_m.is_finite() {
+                    return Err(NotamError::NonFiniteInput);
+                }
+                if radius_m <= 0.0 || min_alt_m >= max_alt_m {
+                    return Err(NotamError::InvalidGeometry);
+                }
+                Ok(())
+            }
+            Self::Box3d { min, max } => {
+                if !vec3_finite(min) || !vec3_finite(max) {
+                    return Err(NotamError::NonFiniteInput);
+                }
+                if min.x >= max.x || min.y >= max.y || min.z >= max.z {
+                    return Err(NotamError::InvalidGeometry);
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Return true if `point` lies inside or on the volume inflated by `margin_m`.
+    pub fn contains_point(&self, point: Vec3, margin_m: f64) -> bool {
+        let m = margin_m.max(0.0);
+        match *self {
+            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
+                let dx = point.x - center.x;
+                let dy = point.y - center.y;
+                let r = radius_m + m;
+                dx * dx + dy * dy <= r * r && point.z >= min_alt_m - m && point.z <= max_alt_m + m
+            }
+            Self::Box3d { min, max } => {
+                point.x >= min.x - m && point.x <= max.x + m
+                    && point.y >= min.y - m && point.y <= max.y + m
+                    && point.z >= min.z - m && point.z <= max.z + m
+            }
+        }
+    }
+}
