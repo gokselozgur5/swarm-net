@@ -326,3 +326,40 @@ impl GlideslopeController {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_geom() -> ApproachGeometry {
+        ApproachGeometry {
+            initial_fix: Vec3::new(-200.0, 0.0, 20.0),
+            touchdown: Vec3::new(0.0, 0.0, 0.0),
+        }
+    }
+
+    #[test]
+    fn config_and_geometry_validation_rejects_invalid_inputs() {
+        let mut cfg = GlideslopeConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.flare_altitude_m = 0.2;
+        assert_eq!(cfg.validate(), Err(GlideslopeError::InvalidConfig("touchdown_altitude_m must be < flare_altitude_m")));
+        let bad_geom = ApproachGeometry { initial_fix: Vec3::new(1.0, 2.0, 5.0), touchdown: Vec3::new(1.0, 2.0, 0.0) };
+        assert_eq!(bad_geom.course_unit_xy(), Err(GlideslopeError::DegenerateApproach));
+    }
+
+    #[test]
+    fn glideslope_error_measures_vertical_and_lateral_offsets() {
+        let cfg = GlideslopeConfig::default();
+        let geom = test_geom();
+        let on_beam_z = 100.0 * cfg.glideslope_angle_rad.tan();
+        let on_beam = compute_glideslope_error(Vec3::new(-100.0, 0.0, on_beam_z), &geom, &cfg).unwrap();
+        assert!((on_beam.along_track_rem_m - 100.0).abs() < 1e-9);
+        assert!(on_beam.total_err_3d_m < 1e-9);
+
+        let off_beam = compute_glideslope_error(Vec3::new(-100.0, -3.0, on_beam_z + 4.0), &geom, &cfg).unwrap();
+        assert!((off_beam.cross_track_err_m - 3.0).abs() < 1e-9);
+        assert!((off_beam.vertical_err_m - 4.0).abs() < 1e-9);
+        assert!((off_beam.total_err_3d_m - 5.0).abs() < 1e-9);
+    }
+}
