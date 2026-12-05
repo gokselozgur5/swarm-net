@@ -82,3 +82,51 @@ def validate_battery_heater_config(cfg: BatteryHeaterConfig) -> None:
         raise ValueError("SoC thresholds must satisfy 0 <= min_heater <= min_preflight <= 100")
     if cfg.heat_capacity_j_per_k <= 0.0 or cfg.thermal_resistance_k_per_w <= 0.0:
         raise ValueError("heat_capacity_j_per_k and thermal_resistance_k_per_w must be positive")
+
+
+@dataclass(frozen=True)
+class BatteryThermalTelemetry:
+    """Timestamped battery thermal and cell state telemetry."""
+
+    timestamp_s: float
+    pack_temp_c: float
+    ambient_c: float
+    cell_voltages_v: tuple[float, ...]
+    soc_pct: float
+    in_flight: bool = False
+    heater_fault: bool = False
+
+
+@dataclass(frozen=True)
+class PreflightGateResult:
+    """Pre-flight thermal and electrical readiness assessment."""
+
+    ready: bool
+    min_cell_v: float
+    cell_spread_v: float
+    eta_to_ready_s: float | None
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class BatteryHeaterCommand:
+    """Computed heater duty, readiness gate, and in-flight derating output."""
+
+    heater_duty: float
+    heater_power_w: float
+    target_temp_c: float
+    mode: HeaterControlMode
+    phase: ThermalPhase
+    preflight: PreflightGateResult
+    derate_factor: float
+    max_discharge_c: float
+    reasons: tuple[str, ...]
+
+
+def _validate_telemetry(sample: BatteryThermalTelemetry) -> None:
+    if not all(math.isfinite(v) for v in (sample.timestamp_s, sample.pack_temp_c, sample.ambient_c, sample.soc_pct)):
+        raise ValueError("telemetry timestamp, temperatures, and SoC must be finite")
+    if not (0.0 <= sample.soc_pct <= 100.0):
+        raise ValueError("soc_pct must be within [0, 100]")
+    if not sample.cell_voltages_v or any(not math.isfinite(v) or v <= 0.0 for v in sample.cell_voltages_v):
+        raise ValueError("cell_voltages_v must be non-empty with positive finite voltages")
