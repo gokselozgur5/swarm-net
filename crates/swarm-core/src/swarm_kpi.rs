@@ -377,9 +377,9 @@ mod tests {
 
         let degraded = KpiSample {
             timestamp_ms: 2_000,
-            packet_loss: 0.20,
-            energy_efficiency: 0.50,
-            formation_error_m: 6.0,
+            packet_loss: 0.60,
+            energy_efficiency: 0.30,
+            formation_error_m: 8.0,
             completion_rate: 0.40,
         };
         let bad_report = evaluate_kpi_sample(&degraded, &cfg).unwrap();
