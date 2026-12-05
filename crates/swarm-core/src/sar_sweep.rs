@@ -172,3 +172,38 @@ pub fn adaptive_track_spacing_m(cfg: &SarSweepConfig) -> f64 {
     let min_spacing = 0.25 * cfg.sweep_width_m;
     cfg.track_spacing_m.min(req_spacing).max(min_spacing)
 }
+
+fn wrap_angle_pi(angle_rad: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    (angle_rad + pi).rem_euclid(2.0 * pi) - pi
+}
+
+/// Solves groundspeed, air heading, and crab angle for a horizontal track vector under wind.
+pub fn solve_wind_crab(
+    track_dir_xy: [f64; 2],
+    airspeed_mps: f64,
+    wind_enu_mps: Vec3,
+) -> Result<(f64, f64, f64), SarSweepError> {
+    let norm = track_dir_xy[0].hypot(track_dir_xy[1]);
+    if !norm.is_finite() || norm <= 1e-9 || !airspeed_mps.is_finite() || airspeed_mps <= 0.0 {
+        return Err(SarSweepError::InvalidConfig("invalid track direction or airspeed"));
+    }
+    let (ux, uy) = (track_dir_xy[0] / norm, track_dir_xy[1] / norm);
+    let along_wind = wind_enu_mps.x * ux + wind_enu_mps.y * uy;
+    let cross_wind = ux * wind_enu_mps.y - uy * wind_enu_mps.x;
+    let air_sq = airspeed_mps * airspeed_mps;
+    let cross_sq = cross_wind * cross_wind;
+    if cross_sq >= air_sq {
+        return Err(SarSweepError::ExcessiveWind);
+    }
+    let groundspeed = (air_sq - cross_sq).sqrt() + along_wind;
+    if groundspeed <= 1e-6 {
+        return Err(SarSweepError::ExcessiveWind);
+    }
+    let air_vx = groundspeed * ux - wind_enu_mps.x;
+    let air_vy = groundspeed * uy - wind_enu_mps.y;
+    let track_heading = uy.atan2(ux);
+    let air_heading = air_vy.atan2(air_vx);
+    let crab_angle = wrap_angle_pi(air_heading - track_heading);
+    Ok((groundspeed, air_heading, crab_angle))
+}
