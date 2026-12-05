@@ -67,7 +67,8 @@ def test_triangulate_2d_exact_and_weighted() -> None:
     assert est.beacon_id == 7
     assert est.position.distance_to(target) < 1e-6
     assert est.confidence > 0.7
-    noisy = observations + [BearingObservation("noisy", Vec3(50.0, 60.0, 12.0), observations[0].azimuth_rad + 0.3, confidence=0.05, beacon_id=7)]
+    noisy_az, _ = _bearing_to(Vec3(50.0, 60.0, 12.0), target)
+    noisy = observations + [BearingObservation("noisy", Vec3(50.0, 60.0, 12.0), noisy_az + 0.3, confidence=0.05, beacon_id=7)]
     est_w = triangulate_bearings(noisy)
     assert est_w.position.distance_to(target) < 1.5
 
