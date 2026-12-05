@@ -79,3 +79,44 @@ class FaultMarker:
     trigger_timestamp_s: float
     reason: str
     post_remaining: int
+
+
+def compute_dump_checksum(payload: dict[str, Any]) -> str:
+    """Compute canonical SHA-256 checksum for a flight dump body."""
+    canonical = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class FlightDump:
+    """Checksummed blackbox export snapshot with fault metadata."""
+
+    vehicle_id: str
+    state: RecorderState
+    capacity: int
+    dropped_frames: int
+    trigger_seq: int | None
+    fault_reason: str | None
+    frames: tuple[FlightFrame, ...]
+    checksum_sha256: str = ""
+
+    def body_dict(self) -> dict[str, Any]:
+        """Return dump fields covered by the SHA-256 integrity digest."""
+        return {
+            "vehicle_id": self.vehicle_id,
+            "state": self.state.value,
+            "capacity": self.capacity,
+            "dropped_frames": self.dropped_frames,
+            "trigger_seq": self.trigger_seq,
+            "fault_reason": self.fault_reason,
+            "frames": [frame.to_dict() for frame in self.frames],
+        }
+
+    def verify_checksum(self) -> bool:
+        """Return True if checksum_sha256 matches the canonical dump body."""
+        return self.checksum_sha256 == compute_dump_checksum(self.body_dict())
