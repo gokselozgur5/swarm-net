@@ -30,3 +30,38 @@ pub struct LlaPoint {
     pub lon_deg: f64,
     pub alt_m: f64,
 }
+
+const MIN_ALT_M: f64 = -100_000.0;
+const MAX_ALT_M: f64 = 100_000_000.0;
+
+impl LlaPoint {
+    /// Creates and validates a WGS84 geodetic point.
+    pub fn new(lat_deg: f64, lon_deg: f64, alt_m: f64) -> Result<Self, GeodeticError> {
+        let pt = Self { lat_deg, lon_deg, alt_m };
+        pt.validate()?;
+        Ok(pt)
+    }
+
+    /// Validates latitude `[-90, 90]`, longitude `[-180, 180]`, and altitude bounds.
+    pub fn validate(&self) -> Result<(), GeodeticError> {
+        if !self.lat_deg.is_finite() || !self.lon_deg.is_finite() || !self.alt_m.is_finite() {
+            return Err(GeodeticError::NonFiniteInput);
+        }
+        if !(-90.0..=90.0).contains(&self.lat_deg) {
+            return Err(GeodeticError::InvalidLatitude);
+        }
+        if !(-180.0..=180.0).contains(&self.lon_deg) {
+            return Err(GeodeticError::InvalidLongitude);
+        }
+        if !(MIN_ALT_M..=MAX_ALT_M).contains(&self.alt_m) {
+            return Err(GeodeticError::InvalidAltitude);
+        }
+        Ok(())
+    }
+}
+
+/// Wraps longitude in degrees into `[-180.0, 180.0]`.
+pub fn wrap_lon_deg(lon_deg: f64) -> f64 {
+    let wrapped = (lon_deg + 180.0).rem_euclid(360.0) - 180.0;
+    if wrapped == -180.0 && lon_deg > 0.0 { 180.0 } else { wrapped }
+}
