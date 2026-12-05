@@ -81,3 +81,41 @@ class IcingSample:
     nominal_thrust_n: float
     actual_thrust_n: float
     wind_head_mps: float = 0.0
+
+
+@dataclass(frozen=True)
+class AtmosphericIcingReport:
+    """OAT and dew-point spread icing risk diagnostic summary."""
+
+    oat_c: float
+    dew_point_c: float
+    spread_c: float
+    in_icing_band: bool
+    in_severe_band: bool
+    moisture_warn: bool
+    moisture_severe: bool
+    risk_score: float
+
+
+def assess_atmospheric_icing(
+    oat_c: float,
+    dew_point_c: float,
+    cfg: IcingGuardConfig = IcingGuardConfig(),
+) -> AtmosphericIcingReport:
+    """Evaluate airframe icing risk from outside air temperature and dew point."""
+    validate_icing_guard_config(cfg)
+    if not (math.isfinite(oat_c) and math.isfinite(dew_point_c)):
+        raise ValueError("oat_c and dew_point_c must be finite")
+    spread_c = oat_c - dew_point_c
+    in_icing = cfg.icing_min_oat_c <= oat_c <= cfg.icing_max_oat_c
+    in_severe = cfg.severe_min_oat_c <= oat_c <= cfg.severe_max_oat_c
+    moist_warn = spread_c <= cfg.dewpoint_spread_warn_c
+    moist_severe = spread_c <= cfg.dewpoint_spread_severe_c
+    score = 0.0
+    if in_icing and moist_warn:
+        score = 0.5 + (0.25 if in_severe else 0.0) + (0.25 if moist_severe else 0.0)
+    return AtmosphericIcingReport(
+        oat_c=oat_c, dew_point_c=dew_point_c, spread_c=spread_c,
+        in_icing_band=in_icing, in_severe_band=in_severe,
+        moisture_warn=moist_warn, moisture_severe=moist_severe, risk_score=score,
+    )
