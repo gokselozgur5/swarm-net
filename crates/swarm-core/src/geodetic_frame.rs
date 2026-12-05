@@ -376,4 +376,41 @@ mod tests {
             assert!((back.alt_m - alt).abs() < 1e-5);
         }
     }
+
+    #[test]
+    fn enu_cardinal_axes_and_distances() {
+        let origin = LlaPoint::new(0.0, 0.0, 100.0).unwrap();
+        let up = lla_to_enu(LlaPoint::new(0.0, 0.0, 250.0).unwrap(), origin).unwrap();
+        assert!(up.east_m.abs() < 1e-9 && up.north_m.abs() < 1e-9 && (up.up_m - 150.0).abs() < 1e-8);
+        let east_pt = enu_to_ecef(EnuPoint::new(300.0, 400.0, 0.0).unwrap(), origin).unwrap();
+        let recovered = ecef_to_enu(east_pt, origin).unwrap();
+        assert!((recovered.horizontal_distance_m() - 500.0).abs() < 1e-9);
+        assert!((recovered.slant_range_m() - 500.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lla_enu_round_trip_and_frame_consistency() {
+        let origin = LlaPoint::new(41.0082, 28.9784, 50.0).unwrap();
+        let frame = LocalTangentFrame::new(origin).unwrap();
+        let enu = EnuPoint::new(1_250.0, -840.0, 320.0).unwrap();
+        let target = frame.enu_to_lla(enu).unwrap();
+        let back = lla_to_enu(target, origin).unwrap();
+        assert!((back.east_m - enu.east_m).abs() < 1e-5);
+        assert!((back.north_m - enu.north_m).abs() < 1e-5);
+        assert!((back.up_m - enu.up_m).abs() < 1e-5);
+        assert_eq!(frame.origin(), origin);
+        assert!((frame.origin_ecef().to_vec3().norm() - lla_to_ecef(origin).unwrap().to_vec3().norm()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn custom_config_and_wrap_lon_behavior() {
+        assert_eq!(wrap_lon_deg(181.0), -179.0);
+        assert_eq!(wrap_lon_deg(-181.0), 179.0);
+        assert_eq!(wrap_lon_deg(180.0), 180.0);
+        let cfg_bad = EcefToLlaConfig { max_iterations: 0, ..EcefToLlaConfig::default() };
+        assert!(matches!(cfg_bad.validate(), Err(GeodeticError::InvalidConfig(_))));
+        let ecef = lla_to_ecef(LlaPoint::new(45.0, 30.0, 1_000.0).unwrap()).unwrap();
+        let cfg_tight = EcefToLlaConfig { max_iterations: 1, ..EcefToLlaConfig::default() };
+        assert_eq!(ecef_to_lla_with_config(ecef, &cfg_tight), Err(GeodeticError::ConvergenceFailed));
+    }
 }
