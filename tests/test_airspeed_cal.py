@@ -72,3 +72,29 @@ def test_cas_eas_tas_altitude_conversions() -> None:
     eas = tas_to_eas(tas, rho_hi)
     assert math.isclose(eas_to_tas(eas, rho_hi), tas, rel_tol=1e-9)
     assert math.isclose(eas, cas, rel_tol=2e-3)
+
+
+def test_zero_offset_trimmed_mean_and_validation() -> None:
+    samples = [9.8, 10.1, 10.0, 9.9, 10.2, 42.0, -25.0, 10.0, 10.1, 9.9]
+    offset = estimate_zero_offset(samples, trim_fraction=0.2)
+    assert math.isclose(offset, 10.0, abs_tol=1e-6)
+    with pytest.raises(ValueError):
+        estimate_zero_offset([])
+    with pytest.raises(ValueError):
+        estimate_zero_offset([1.0, 2.0], trim_fraction=0.5)
+
+
+def test_scale_and_offset_estimation_exact_and_fixed() -> None:
+    true_scale, true_offset = 1.15, -14.0
+    p, t = isa_pressure_temp(1500.0)
+    tas_refs = [12.0, 18.0, 25.0, 32.0, 40.0]
+    raw_dps = [tas_to_dp(v, p, t) / true_scale + true_offset for v in tas_refs]
+    est = estimate_scale_and_offset(raw_dps, tas_refs, static_pressure_pa=p, temp_c=t)
+    assert est.sample_count == len(tas_refs)
+    assert math.isclose(est.params.scale_factor, true_scale, rel_tol=1e-9)
+    assert math.isclose(est.params.zero_offset_pa, true_offset, abs_tol=1e-7)
+    assert est.rmse_dp_pa < 1e-8 and est.rmse_tas_mps < 1e-8 and math.isclose(est.r_squared, 1.0)
+    fixed = estimate_scale_and_offset(raw_dps, tas_refs, p, t, fixed_zero_offset_pa=true_offset)
+    assert math.isclose(fixed.params.scale_factor, true_scale, rel_tol=1e-9)
+    with pytest.raises(ValueError):
+        estimate_scale_and_offset([5.0, 5.0], [10.0, 20.0])
