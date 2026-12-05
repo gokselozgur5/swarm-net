@@ -280,6 +280,7 @@ def compute_weighted_sla_score(breakdown: KpiScoreBreakdown, weights: KpiWeights
 
 def classify_sla_tier(score: float, policy: SlaPolicy) -> SlaTier:
     """Map a 0-100 SLA score onto a compliance tier."""
+    _require_finite("score", score)
     platinum, gold, silver, bronze = policy.tier_cutoffs
     if score >= platinum:
         return SlaTier.PLATINUM
