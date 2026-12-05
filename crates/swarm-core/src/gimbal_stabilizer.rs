@@ -349,4 +349,44 @@ mod tests {
         let nadir_gimbal = compensate_attitude(EulerAngles { roll_rad: 0.1, pitch_rad: -0.1, yaw_rad: 0.7 }, nadir).unwrap();
         assert!(pointing_error_rad(EulerAngles { roll_rad: 0.1, pitch_rad: -0.1, yaw_rad: 0.7 }, nadir_gimbal, Vec3::new(0.0, 0.0, -1.0)).unwrap() < 1e-9);
     }
+
+    #[test]
+    fn clamp_reports_mechanical_saturation_flags() {
+        let cfg = GimbalStabilizerConfig { max_yaw_rad: 2.0, ..Default::default() };
+        let c = clamp_gimbal_angles(EulerAngles { roll_rad: 1.5, pitch_rad: -2.0, yaw_rad: -2.5 }, &cfg).unwrap();
+        assert!(c.roll_saturated && c.pitch_saturated && c.yaw_saturated);
+        assert!((c.angles.roll_rad - cfg.max_roll_rad).abs() < 1e-9);
+        assert!((c.angles.pitch_rad - cfg.min_pitch_rad).abs() < 1e-9);
+        assert!((c.angles.yaw_rad + 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn slew_rate_limits_and_converges_to_target_lock() {
+        let mut g = GimbalStabilizer::new(GimbalStabilizerConfig::default()).unwrap();
+        let platform = Vec3::new(0.0, 0.0, 50.0);
+        let target = Vec3::new(50.0, 50.0, 0.0);
+        let body = EulerAngles { roll_rad: 0.15, pitch_rad: 0.1, yaw_rad: 0.2 };
+        let first = g.step_target_enu(platform, body, target, 0.1).unwrap();
+        assert!(first.slew_limited && !first.is_locked);
+        assert!(first.angles.yaw_rad <= 0.300001);
+        let mut last = first;
+        for _ in 0..10 {
+            last = g.step_target_enu(platform, body, target, 0.1).unwrap();
+        }
+        assert!(last.is_locked && !last.slew_limited && last.pointing_error_rad < 1e-9);
+    }
+
+    #[test]
+    fn yaw_slew_takes_shortest_path_across_pi_and_resets() {
+        let mut g = GimbalStabilizer::with_initial_angles(
+            GimbalStabilizerConfig::default(),
+            EulerAngles { roll_rad: 0.0, pitch_rad: 0.0, yaw_rad: 3.0 },
+        ).unwrap();
+        let cmd = g.step_world_angles(EulerAngles::default(), EulerAngles { roll_rad: 0.0, pitch_rad: 0.0, yaw_rad: -3.0 }, 0.05).unwrap();
+        assert!(cmd.slew_limited && cmd.angles.yaw_rad < -3.0);
+        let locked = g.step_world_angles(EulerAngles::default(), EulerAngles { roll_rad: 0.0, pitch_rad: 0.0, yaw_rad: -3.0 }, 0.1).unwrap();
+        assert!(locked.is_locked && (locked.angles.yaw_rad + 3.0).abs() < 1e-9);
+        g.reset();
+        assert_eq!(g.current_angles(), EulerAngles::default());
+    }
 }
