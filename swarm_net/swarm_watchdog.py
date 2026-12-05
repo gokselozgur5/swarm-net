@@ -258,3 +258,35 @@ class SwarmWatchdog:
         rec.clean_streak = 0
         rec.recovery_count += 1
         self._emit_event(node_id, rec, ts, prev, "recovered")
+
+    @staticmethod
+    def _ladder_action(policy: SubsystemPolicy, level: int) -> RecoveryAction:
+        if level <= 0:
+            return RecoveryAction.NONE
+        idx = min(level - 1, len(policy.escalation_ladder) - 1)
+        return policy.escalation_ladder[idx]
+
+    def heartbeat(
+        self,
+        node_id: str,
+        subsystem: str,
+        timestamp_s: float,
+        degraded: bool = False,
+    ) -> SubsystemSnapshot:
+        """Record a monotonic subsystem heartbeat and apply recovery hysteresis."""
+        ts = _require_ts(timestamp_s)
+        rec = self._get_record(node_id, subsystem)
+        if ts < rec.last_heartbeat_s:
+            raise ValueError("heartbeat timestamp must be monotonic")
+        prev = rec.health
+        rec.last_heartbeat_s = ts
+        if degraded:
+            rec.clean_streak = 0
+            rec.health = SubsystemHealth.DEGRADED
+            rec.escalation_level = max(1, rec.escalation_level)
+            rec.current_action = self._ladder_action(rec.policy, rec.escalation_level)
+            if prev != SubsystemHealth.DEGRADED:
+                self._emit_event(node_id, rec, ts, prev, "degraded_heartbeat")
+        elif prev != SubsystemHealth.HEALTHY or rec.escalation_level > 0:
+            self._recover_record(node_id, rec, ts, prev)
+        return rec.to_snapshot(node_id, ts)
