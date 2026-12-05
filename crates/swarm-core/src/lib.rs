@@ -1,6 +1,7 @@
 //! High-performance core primitives for swarm-net.
 
 pub mod acoustic;
+pub mod acoustic_beacon;
 pub mod adsb;
 pub mod aero_drag;
 pub mod airspace;
