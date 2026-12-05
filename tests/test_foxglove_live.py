@@ -148,6 +148,38 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         self.assertEqual(bad[0], HTTPStatus.UNAUTHORIZED)
         self.assertIsNone(good)
 
+    def test_preview_constructors_accept_production_options(self) -> None:
+        from swarm_net.foxglove_live_server import build_foxglove_server
+        from swarm_net.tui import _serve_ws
+
+        token = "preview-token"
+
+        async def construct():
+            standalone = build_foxglove_server(DEFAULT_LOOPBACK_HOST, None, "swarm-net", token)
+            terminal = build_foxglove_server(DEFAULT_LOOPBACK_HOST, None, "swarm-net-tui", token)
+            return standalone, terminal
+
+        standalone, terminal = asyncio.run(construct())
+        self.assertIn("build_foxglove_server", inspect.getsource(main))
+        self.assertIn("build_foxglove_server", inspect.getsource(_serve_ws))
+        self.assertNotIn("**ws_kwargs", inspect.getsource(_serve_ws))
+        self.assertEqual(standalone.name, "swarm-net")
+        self.assertEqual(terminal.name, "swarm-net-tui")
+        for server in (standalone, terminal):
+            self.assertEqual(server.host, DEFAULT_LOOPBACK_HOST)
+            options = server._server_kwargs
+            self.assertIsNone(options["compression"])
+            self.assertNotIn("compression", server.__dict__)
+
+            async def check(handler=options["process_request"]):
+                denied = await handler("/", {})
+                allowed = await handler("/", {"Authorization": f"Bearer {token}"})
+                return denied, allowed
+
+            denied, allowed = asyncio.run(check())
+            self.assertEqual(denied[0], HTTPStatus.UNAUTHORIZED)
+            self.assertIsNone(allowed)
+
 
 if __name__ == "__main__":
     unittest.main()
