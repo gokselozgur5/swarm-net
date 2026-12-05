@@ -184,3 +184,46 @@ impl ClockModel {
         self.skew_s_per_s * 1_000_000.0
     }
 }
+
+/// Estimates linear clock offset and skew from filtered samples using least squares.
+pub fn estimate_linear_drift(samples: &[ClockSample], config: ClockSyncConfig) -> Result<ClockModel, ClockSyncError> {
+    config.validate()?;
+    if samples.is_empty() {
+        return Err(ClockSyncError::InsufficientSamples);
+    }
+    for s in samples {
+        ensure_finite(&[s.local_midpoint_s, s.offset_s])?;
+    }
+    let n = samples.len() as f64;
+    let mean_t = samples.iter().map(|s| s.local_midpoint_s).sum::<f64>() / n;
+    let mean_y = samples.iter().map(|s| s.offset_s).sum::<f64>() / n;
+    let mut s_tt = 0.0;
+    let mut s_ty = 0.0;
+    for s in samples {
+        let dt = s.local_midpoint_s - mean_t;
+        s_tt += dt * dt;
+        s_ty += dt * (s.offset_s - mean_y);
+    }
+    let max_skew = config.max_skew_ppm * 1e-6;
+    let skew = if samples.len() >= config.min_samples_for_drift && s_tt > 1e-12 {
+        (s_ty / s_tt).clamp(-max_skew, max_skew)
+    } else {
+        0.0
+    };
+    let t_ref_s = samples[samples.len() - 1].local_midpoint_s;
+    let offset_at_ref_s = mean_y + skew * (t_ref_s - mean_t);
+    let sq_err: f64 = samples
+        .iter()
+        .map(|s| {
+            let err = s.offset_s - (offset_at_ref_s + skew * (s.local_midpoint_s - t_ref_s));
+            err * err
+        })
+        .sum();
+    Ok(ClockModel {
+        t_ref_s,
+        offset_at_ref_s,
+        skew_s_per_s: skew,
+        rms_residual_s: (sq_err / n).sqrt(),
+        sample_count: samples.len(),
+    })
+}
