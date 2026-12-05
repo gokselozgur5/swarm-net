@@ -166,3 +166,24 @@ def _build_span(
         bin_count=count,
     )
 
+
+
+def detect_interference_spans(
+    frame: SpectrumFrame,
+    noise_floor_dbm: float,
+    cfg: RadarConfig = RadarConfig(),
+) -> list[InterferenceSpan]:
+    """Extract contiguous interference bands above the noise floor margin."""
+    threshold = noise_floor_dbm + cfg.interference_margin_db
+    total_span_hz = len(frame.powers_dbm) * frame.bin_width_hz
+    spans: list[InterferenceSpan] = []
+    run_start: int | None = None
+    for idx, power in enumerate(frame.powers_dbm):
+        if power >= threshold:
+            run_start = idx if run_start is None else run_start
+        elif run_start is not None:
+            spans.append(_build_span(frame, run_start, idx - 1, total_span_hz, cfg))
+            run_start = None
+    if run_start is not None:
+        spans.append(_build_span(frame, run_start, len(frame.powers_dbm) - 1, total_span_hz, cfg))
+    return spans
