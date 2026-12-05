@@ -117,3 +117,38 @@ impl TfrVolume {
         }
     }
 }
+
+fn clip_slab(p0: f64, d: f64, lo: f64, hi: f64, t0: &mut f64, t1: &mut f64) -> bool {
+    if d.abs() <= 1e-12 {
+        return p0 >= lo && p0 <= hi;
+    }
+    let inv = 1.0 / d;
+    let (mut a, mut b) = ((lo - p0) * inv, (hi - p0) * inv);
+    if a > b {
+        core::mem::swap(&mut a, &mut b);
+    }
+    *t0 = t0.max(a);
+    *t1 = t1.min(b);
+    *t0 <= *t1
+}
+
+fn segment_intersects_cylinder(
+    a: Vec3, b: Vec3, c: Vec3, r: f64, min_z: f64, max_z: f64, m: f64,
+) -> Option<f64> {
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    if !clip_slab(a.z, b.z - a.z, min_z - m, max_z + m, &mut t0, &mut t1) {
+        return None;
+    }
+    let (ox, oy, dx, dy) = (a.x - c.x, a.y - c.y, b.x - a.x, b.y - a.y);
+    let (qa, qb, qc) = (dx * dx + dy * dy, 2.0 * (ox * dx + oy * dy), ox * ox + oy * oy - (r + m).powi(2));
+    if qa <= 1e-12 {
+        return (qc <= 0.0).then_some(t0);
+    }
+    let disc = qb * qb - 4.0 * qa * qc;
+    if disc < 0.0 {
+        return None;
+    }
+    let (sq, inv2a) = (disc.sqrt(), 0.5 / qa);
+    let (enter, exit) = (t0.max((-qb - sq) * inv2a), t1.min((-qb + sq) * inv2a));
+    (enter <= exit).then_some(enter)
+}
