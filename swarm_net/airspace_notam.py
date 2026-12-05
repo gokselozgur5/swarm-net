@@ -232,3 +232,31 @@ class NotamAirspaceGuard:
             for z in self._notams_in_span(t_start, t_end)
             if z.geometry.intersects_segment(p0, p1, self.safety_margin_m)
         ]
+
+    @staticmethod
+    def _path_length(p0: Point3D, waypoints: tuple[Point3D, ...]) -> float:
+        total, prev = 0.0, p0
+        for wp in waypoints:
+            total += math.dist(prev, wp)
+            prev = wp
+        return total
+
+    def _detour_options(
+        self, p0: Point3D, p1: Point3D, blocker_ids: tuple[str, ...], step_m: float
+    ) -> list[tuple[RerouteAction, tuple[Point3D, ...]]]:
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        horiz = math.hypot(dx, dy)
+        nx, ny = (-dy / horiz, dx / horiz) if horiz > 1e-9 else (1.0, 0.0)
+        mid = ((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5)
+        anchors = [mid, *((*self._zones[nid].geometry.center_xy(), mid[2]) for nid in blocker_ids)]
+        options: list[tuple[RerouteAction, tuple[Point3D, ...]]] = []
+        for mult in (1.0, 2.0, 4.0, 8.0):
+            off = step_m * mult
+            for ax, ay, az in anchors:
+                options.append((RerouteAction.DETOUR_LATERAL, ((ax + nx * off, ay + ny * off, az), p1)))
+                options.append((RerouteAction.DETOUR_LATERAL, ((ax - nx * off, ay - ny * off, az), p1)))
+        tops = [self._zones[nid].geometry.top_clearance_z(self.safety_margin_m) for nid in blocker_ids]
+        if all(t is not None for t in tops):
+            cz = max(t for t in tops if t is not None) + max(step_m * 0.2, 2.0)
+            options.append((RerouteAction.CLIMB_ABOVE, ((p0[0], p0[1], cz), (p1[0], p1[1], cz), p1)))
+        return options
