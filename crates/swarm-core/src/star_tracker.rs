@@ -387,3 +387,51 @@ pub fn solve_wahba_attitude(pairs: &[(Vec3, Vec3, f64)]) -> Result<AttitudeMatri
     }
     Ok(quat_to_attitude(jacobi_max_eigenvector_4x4(k)))
 }
+
+/// Matched body-frame observation and catalog star entry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StarMatch {
+    pub obs_index: usize,
+    pub catalog_id: u32,
+    pub angular_residual_rad: f64,
+}
+
+/// Lost-in-space attitude estimation solution and verification metrics.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttitudeEstimate {
+    pub rotation: AttitudeMatrix,
+    pub matches: Vec<StarMatch>,
+    pub rms_residual_rad: f64,
+    pub max_residual_rad: f64,
+}
+
+fn match_observations(
+    catalog: &StarCatalog,
+    obs: &[StarObservation],
+    rot: &AttitudeMatrix,
+    residual_tol_rad: f64,
+) -> Result<(Vec<StarMatch>, f64, f64), StarTrackerError> {
+    let mut used_cat = vec![false; catalog.stars().len()];
+    let mut matches = Vec::new();
+    let (mut sq_sum, mut max_res) = (0.0, 0.0_f64);
+    for (oi, o) in obs.iter().enumerate() {
+        let mut best: Option<(usize, f64)> = None;
+        for (ci, cs) in catalog.stars().iter().enumerate() {
+            if used_cat[ci] {
+                continue;
+            }
+            let err = angular_separation_rad(o.dir_body, rot.rotate(cs.dir_inertial))?;
+            if err <= residual_tol_rad && best.map_or(true, |(_, be)| err < be) {
+                best = Some((ci, err));
+            }
+        }
+        if let Some((ci, err)) = best {
+            used_cat[ci] = true;
+            sq_sum += err * err;
+            max_res = max_res.max(err);
+            matches.push(StarMatch { obs_index: oi, catalog_id: catalog.stars()[ci].id, angular_residual_rad: err });
+        }
+    }
+    let rms = if matches.is_empty() { 0.0 } else { (sq_sum / matches.len() as f64).sqrt() };
+    Ok((matches, rms, max_res))
+}
