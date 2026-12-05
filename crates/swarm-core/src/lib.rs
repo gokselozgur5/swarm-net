@@ -378,6 +378,11 @@ pub use sun_heading::{
     tilt_level_sun_vector, wrap_2pi, wrap_pi, GeoLocation, HeadingEstimate, SunCompassEstimator,
     SunHeadingConfig, SunHeadingError, SunObservation, SunPosition, UtcTimestamp,
 };
+pub use swarm_auction_v2::{
+    build_agent_bids, compute_battery_penalty, distance_3d, evaluate_bundle, marginal_task_value,
+    run_combinatorial_auction, solve_winner_determination, AuctionAgent, AuctionConfig,
+    AuctionError, AuctionOutcome, AuctionTask, BundleBid, BundleEvaluation,
+};
 pub use swarm_consensus_raft::{
     evaluate_lease_guard, is_log_up_to_date, quorum_threshold, Heartbeat, HeartbeatAck,
     LeaseStatus, NodeSnapshot, RaftConfig, RaftError, RaftNode, RaftRole, VoteReply, VoteRequest,
