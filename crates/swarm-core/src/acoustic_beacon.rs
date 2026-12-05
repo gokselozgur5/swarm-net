@@ -257,3 +257,29 @@ fn accumulate_normal_system(
     }
     (mat, rhs)
 }
+
+fn solve_normal_step(
+    mat: [[f64; 3]; 3],
+    rhs: [f64; 3],
+    mode: SolverMode,
+    damping: f64,
+) -> Result<Vec3, AcousticBeaconError> {
+    match mode {
+        SolverMode::Plan2D => {
+            let raw = [[mat[0][0], mat[0][1]], [mat[1][0], mat[1][1]]];
+            let _ = solve_linear_2x2(raw, [rhs[0], rhs[1]])?;
+            let damped = [[mat[0][0] + damping, mat[0][1]], [mat[1][0], mat[1][1] + damping]];
+            let d = solve_linear_2x2(damped, [rhs[0], rhs[1]])?;
+            Ok(Vec3::new(d[0], d[1], 0.0))
+        }
+        SolverMode::Spatial3D => {
+            let _ = solve_linear_3x3(mat, rhs)?;
+            let mut damped = mat;
+            for (i, row) in damped.iter_mut().enumerate() {
+                row[i] += damping;
+            }
+            let d = solve_linear_3x3(damped, rhs)?;
+            Ok(Vec3::new(d[0], d[1], d[2]))
+        }
+    }
+}
