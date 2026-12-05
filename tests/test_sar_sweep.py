@@ -68,3 +68,48 @@ def test_datum_drift_advance() -> None:
     drift = WindDrift(target_drift_x_mps=1.5, target_drift_y_mps=-0.5, datum_elapsed_s=20.0)
     shifted = advance_datum(Vec3(10.0, 20.0, 50.0), drift)
     assert shifted == Vec3(40.0, 10.0, 50.0)
+
+
+def test_expanding_square_wind_and_pod() -> None:
+    spec = SweepSpec(
+        datum=Vec3(0.0, 0.0, 60.0),
+        area_width_m=120.0,
+        area_height_m=120.0,
+        sweep_width_m=40.0,
+        airspeed_mps=20.0,
+        altitude_m=60.0,
+        target_pod=0.90,
+        heading_rad=math.pi / 4.0,
+        initial_turn_sign=-1,
+    )
+    drift = WindDrift(wind_x_mps=4.0, wind_y_mps=2.0, target_drift_x_mps=0.5, datum_elapsed_s=40.0)
+    plan = plan_adaptive_expanding_square(spec, drift=drift)
+    assert plan.mode is SweepMode.EXPANDING_SQUARE
+    assert plan.shifted_datum == Vec3(20.0, 0.0, 60.0)
+    assert plan.waypoints[0].position == plan.shifted_datum
+    assert plan.metrics.pod == pytest.approx(0.90, rel=1e-5)
+    assert plan.metrics.total_time_s > plan.metrics.total_distance_m / 24.0
+    assert any(abs(leg.crab_angle_rad) > 0.0 for leg in plan.legs)
+
+    live_plan = plan_adaptive_expanding_square(spec, drift=drift, compensate_live_drift=True)
+    assert live_plan.waypoints[-1].position.x > plan.waypoints[-1].position.x
+
+
+def test_parallel_track_coverage_and_rotation() -> None:
+    spec = SweepSpec(
+        datum=Vec3(100.0, 50.0, 80.0),
+        area_width_m=200.0,
+        area_height_m=100.0,
+        sweep_width_m=50.0,
+        airspeed_mps=25.0,
+        altitude_m=80.0,
+        target_pod=0.85,
+        heading_rad=math.pi / 2.0,
+    )
+    plan = plan_parallel_track(spec, drift=WindDrift(wind_y_mps=-5.0))
+    assert plan.mode is SweepMode.PARALLEL_TRACK
+    assert len(plan.legs) >= 5
+    assert plan.metrics.pod >= 0.85 - 1e-6
+    assert plan.metrics.swept_area_m2 > plan.metrics.search_area_m2
+    assert plan.waypoints[0].eta_s == 0.0
+    assert plan.waypoints[-1].eta_s == pytest.approx(plan.metrics.total_time_s)
