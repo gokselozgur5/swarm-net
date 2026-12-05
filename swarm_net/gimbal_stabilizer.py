@@ -39,3 +39,40 @@ def clamp_with_flag(value: float, low: float, high: float) -> tuple[float, bool]
     if value > high:
         return high, True
     return value, False
+
+
+@dataclass(frozen=True)
+class BodyAttitude:
+    """UAV body Euler attitude (roll, pitch elevation, yaw) in radians."""
+
+    roll_rad: float = 0.0
+    pitch_rad: float = 0.0
+    yaw_rad: float = 0.0
+
+    def __post_init__(self) -> None:
+        _require_finite(self.roll_rad, "roll_rad")
+        _require_finite(self.pitch_rad, "pitch_rad")
+        _require_finite(self.yaw_rad, "yaw_rad")
+
+
+@dataclass(frozen=True)
+class GimbalAngles:
+    """3-axis gimbal orientation (roll, pitch elevation, yaw) in radians."""
+
+    roll_rad: float = 0.0
+    pitch_rad: float = 0.0
+    yaw_rad: float = 0.0
+
+    def __post_init__(self) -> None:
+        _require_finite(self.roll_rad, "roll_rad")
+        _require_finite(self.pitch_rad, "pitch_rad")
+        _require_finite(self.yaw_rad, "yaw_rad")
+
+
+@dataclass(frozen=True)
+class EnuLookAt:
+    """Target look-at azimuth, elevation pitch, and slant range in ENU."""
+
+    yaw_rad: float
+    pitch_rad: float
+    range_m: float
