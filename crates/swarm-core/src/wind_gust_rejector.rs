@@ -244,3 +244,47 @@ impl WindGustRejector {
         self.disturbance_accel_enu = blend_vec3(self.disturbance_accel_enu, dist_target, alpha_obs);
     }
 }
+
+impl WindGustRejector {
+    /// Advances the wind observer by `dt_s` and computes slew-limited tilt compensation.
+    pub fn step(
+        &mut self,
+        meas: &WindMeasurement,
+        dt_s: f64,
+    ) -> Result<GustRejectionOutput, WindGustError> {
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(WindGustError::InvalidDt);
+        }
+        meas.validate()?;
+        self.update_observer(meas, dt_s);
+
+        let gust_delta = self.estimated_wind_enu.sub(self.wind_baseline_enu);
+        let gust_detected = gust_delta.norm() >= self.config.gust_threshold_mps
+            || self.disturbance_accel_enu.norm() >= self.config.gust_accel_threshold_mps2;
+
+        let horiz_dist = Vec3::new(self.disturbance_accel_enu.x, self.disturbance_accel_enu.y, 0.0);
+        let ff_accel = horiz_dist
+            .scale(-self.config.feedforward_gain)
+            .clamp_norm(self.config.max_ff_accel_mps2);
+
+        let (target_roll, target_pitch) = accel_enu_to_tilt_rad(
+            ff_accel,
+            meas.yaw_rad,
+            self.config.gravity_mps2,
+            self.config.max_tilt_rad,
+        );
+        self.roll_comp_rad = slew_limit(self.roll_comp_rad, target_roll, self.config.max_tilt_rate_rad_s, dt_s);
+        self.pitch_comp_rad = slew_limit(self.pitch_comp_rad, target_pitch, self.config.max_tilt_rate_rad_s, dt_s);
+
+        Ok(GustRejectionOutput {
+            estimated_wind_enu_mps: self.estimated_wind_enu,
+            wind_baseline_enu_mps: self.wind_baseline_enu,
+            gust_delta_enu_mps: gust_delta,
+            disturbance_accel_enu_mps2: self.disturbance_accel_enu,
+            feedforward_accel_enu_mps2: ff_accel,
+            roll_comp_rad: self.roll_comp_rad,
+            pitch_comp_rad: self.pitch_comp_rad,
+            gust_detected,
+        })
+    }
+}
