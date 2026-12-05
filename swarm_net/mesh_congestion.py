@@ -76,3 +76,25 @@ class DispatchReport:
     forwarded: Tuple[MeshPacket, ...]
     dropped_packet_ids: Tuple[str, ...]
     stats: CongestionStats
+
+
+def validate_congestion_config(cfg: CongestionConfig) -> None:
+    """Validate token-bucket rates and queue capacity bounds."""
+    if not (math.isfinite(cfg.rate_bytes_per_s) and cfg.rate_bytes_per_s > 0.0):
+        raise ValueError("rate_bytes_per_s must be finite and positive")
+    if not (math.isfinite(cfg.burst_bytes) and cfg.burst_bytes > 0.0):
+        raise ValueError("burst_bytes must be finite and positive")
+    if cfg.max_queue_packets < 1 or cfg.max_queue_bytes < 1:
+        raise ValueError("queue limits must be positive integers")
+
+
+def validate_packet(packet: MeshPacket) -> None:
+    """Validate packet identifier, class, positive byte size, and timestamp."""
+    if not packet.packet_id.strip():
+        raise ValueError("packet_id must not be empty")
+    if not isinstance(packet.traffic_class, TrafficClass):
+        raise ValueError("traffic_class must be a TrafficClass member")
+    if packet.size_bytes <= 0:
+        raise ValueError("size_bytes must be positive")
+    if not math.isfinite(packet.timestamp_s) or packet.timestamp_s < 0.0:
+        raise ValueError("timestamp_s must be finite and non-negative")
