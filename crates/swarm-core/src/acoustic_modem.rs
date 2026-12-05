@@ -275,3 +275,40 @@ impl AcousticModem {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crc16_matches_ccitt_false_standard_vector() {
+        assert_eq!(crc16_ccitt(b"123456789"), 0x29B1);
+        assert_eq!(crc16_ccitt(&[]), 0xFFFF);
+    }
+
+    #[test]
+    fn encode_decode_round_trip_with_leading_noise() {
+        let modem = AcousticModem::new(AcousticModemConfig::default()).unwrap();
+        let pkt = AcousticPacket { src_id: 3, dst_id: 17, seq: 42, payload: b"DIVE-OK".to_vec() };
+        let frame = modem.encode_packet(&pkt).unwrap();
+        let mut rx = vec![0x00, 0x55, 0xFF];
+        rx.extend_from_slice(&frame);
+        assert_eq!(modem.decode_packet(&rx).unwrap(), pkt);
+    }
+
+    #[test]
+    fn framing_rejects_crc_corruption_missing_sync_and_bad_lengths() {
+        let modem = AcousticModem::new(AcousticModemConfig::default()).unwrap();
+        let pkt = AcousticPacket { src_id: 1, dst_id: 2, seq: 9, payload: vec![0xAB, 0xCD] };
+        let mut frame = modem.encode_packet(&pkt).unwrap();
+        let last = frame.len() - 1;
+        frame[last] ^= 0x01;
+        assert!(matches!(modem.decode_packet(&frame), Err(AcousticModemError::CrcMismatch { .. })));
+        assert_eq!(modem.decode_packet(&[0x11, 0x22, 0x33, 0x44]), Err(AcousticModemError::SyncWordNotFound));
+        assert_eq!(modem.decode_packet(&frame[..8]), Err(AcousticModemError::TruncatedFrame));
+        let empty = AcousticPacket { src_id: 1, dst_id: 2, seq: 0, payload: Vec::new() };
+        assert_eq!(modem.encode_packet(&empty), Err(AcousticModemError::EmptyPayload));
+        let oversized = AcousticPacket { src_id: 1, dst_id: 2, seq: 0, payload: vec![1; 256] };
+        assert!(matches!(modem.encode_packet(&oversized), Err(AcousticModemError::PayloadTooLarge { .. })));
+    }
+}
