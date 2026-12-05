@@ -339,3 +339,37 @@ class SwarmWatchdog:
                 if event is not None:
                     emitted.append(event)
         return emitted
+
+    def reset_subsystem(self, node_id: str, subsystem: str, timestamp_s: float) -> SubsystemSnapshot:
+        """Manually reset a subsystem to HEALTHY and clear its escalation state."""
+        ts = _require_ts(timestamp_s)
+        rec = self._get_record(node_id, subsystem)
+        prev = rec.health
+        rec.last_heartbeat_s = ts
+        rec.health = SubsystemHealth.HEALTHY
+        rec.escalation_level = 0
+        rec.current_action = RecoveryAction.NONE
+        rec.last_escalation_s = None
+        rec.clean_streak = 0
+        rec.deadman_tripped = False
+        self._emit_event(node_id, rec, ts, prev, "manual_reset")
+        return rec.to_snapshot(node_id, ts)
+
+    def snapshot(self, node_id: str, subsystem: str, timestamp_s: float | None = None) -> SubsystemSnapshot:
+        """Return a snapshot for a single node subsystem."""
+        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        return self._get_record(node_id, subsystem).to_snapshot(node_id, now_s)
+
+    def node_health(self, node_id: str, timestamp_s: float | None = None) -> dict[str, SubsystemSnapshot]:
+        """Return snapshots for all subsystems on a node."""
+        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        subs = self._nodes.get(node_id)
+        if subs is None:
+            raise KeyError(f"Unknown node: {node_id}")
+        return {name: subs[name].to_snapshot(node_id, now_s) for name in sorted(subs)}
+
+    def events(self, node_id: str | None = None) -> tuple[WatchdogEvent, ...]:
+        """Return immutable watchdog events, optionally filtered by node_id."""
+        if node_id is None:
+            return tuple(self._events)
+        return tuple(e for e in self._events if e.node_id == node_id)
