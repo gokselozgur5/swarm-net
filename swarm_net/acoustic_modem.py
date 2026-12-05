@@ -91,3 +91,39 @@ def validate_modem_config(cfg: ModemConfig) -> None:
         raise SymbolDurationGuardError("symbol_duration_s is below min_symbol_duration_s")
     if abs(cfg.mark_freq_hz - cfg.space_freq_hz) * cfg.symbol_duration_s < 1.0 - 1e-9:
         raise SymbolDurationGuardError("tone spacing * symbol_duration_s must be >= 1.0")
+
+
+def compute_doppler_shift_hz(
+    carrier_hz: float,
+    relative_speed_mps: float,
+    speed_of_sound_mps: float = DEFAULT_SPEED_OF_SOUND_MPS,
+) -> float:
+    """Compute acoustic Doppler shift (Hz); positive speed indicates closing nodes."""
+    if not (math.isfinite(carrier_hz) and math.isfinite(relative_speed_mps) and math.isfinite(speed_of_sound_mps)):
+        raise DopplerGuardError("Doppler inputs must be finite")
+    if carrier_hz <= 0.0 or speed_of_sound_mps <= 0.0:
+        raise DopplerGuardError("carrier_hz and speed_of_sound_mps must be positive")
+    if abs(relative_speed_mps) >= speed_of_sound_mps:
+        raise DopplerGuardError("relative speed must remain subsonic for acoustic link")
+    return carrier_hz * (relative_speed_mps / speed_of_sound_mps)
+
+
+def guard_doppler_and_symbol_duration(
+    cfg: ModemConfig,
+    relative_speed_mps: float = 0.0,
+    delay_spread_s: float = 0.0,
+) -> tuple[float, float]:
+    """Verify Doppler shift and symbol duration guards against channel limits."""
+    validate_modem_config(cfg)
+    if not math.isfinite(delay_spread_s) or delay_spread_s < 0.0:
+        raise SymbolDurationGuardError("delay_spread_s must be finite and non-negative")
+    if delay_spread_s > cfg.symbol_duration_s:
+        raise SymbolDurationGuardError("symbol_duration_s is shorter than multipath delay spread")
+    if not math.isfinite(relative_speed_mps) or abs(relative_speed_mps) > cfg.max_relative_speed_mps:
+        raise DopplerGuardError("relative_speed_mps exceeds configured max_relative_speed_mps")
+    shift_mark = compute_doppler_shift_hz(cfg.mark_freq_hz, relative_speed_mps, cfg.speed_of_sound_mps)
+    shift_space = compute_doppler_shift_hz(cfg.space_freq_hz, relative_speed_mps, cfg.speed_of_sound_mps)
+    peak_shift = max(abs(shift_mark), abs(shift_space))
+    if peak_shift > cfg.max_doppler_hz or 2.0 * peak_shift >= abs(cfg.mark_freq_hz - cfg.space_freq_hz):
+        raise DopplerGuardError("Doppler shift exceeds max_doppler_hz or tone separation margin")
+    return shift_mark, shift_space
