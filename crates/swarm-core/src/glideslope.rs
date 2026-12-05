@@ -362,4 +362,45 @@ mod tests {
         assert!((off_beam.vertical_err_m - 4.0).abs() < 1e-9);
         assert!((off_beam.total_err_3d_m - 5.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn flare_profile_and_descent_rate_smoothly_reduce_sink() {
+        let cfg = GlideslopeConfig::default();
+        let (h0, vz0) = flare_vertical_profile(0.0, cfg.flare_altitude_m, &cfg).unwrap();
+        let (h_end, vz_end) = flare_vertical_profile(12.0, cfg.flare_altitude_m, &cfg).unwrap();
+        assert!((h0 - cfg.flare_altitude_m).abs() < 1e-9);
+        assert!(vz0 < -cfg.flare_sink_rate_mps);
+        assert!((h_end - cfg.touchdown_altitude_m).abs() < 1e-9);
+        assert!((vz_end + cfg.flare_sink_rate_mps).abs() < 1e-9);
+
+        let geom = test_geom();
+        let high = compute_glideslope_error(Vec3::new(-100.0, 0.0, 12.0), &geom, &cfg).unwrap();
+        let cmd_vz = compute_descent_rate_cmd(&high, 12.0, &cfg).unwrap();
+        assert!(cmd_vz < -12.0 * cfg.glideslope_angle_rad.tan());
+    }
+
+    #[test]
+    fn go_around_triggers_and_closed_loop_approach_lands() {
+        let cfg = GlideslopeConfig::default();
+        let geom = test_geom();
+        let overshoot = compute_glideslope_error(Vec3::new(5.0, 0.0, 2.0), &geom, &cfg).unwrap();
+        assert_eq!(should_trigger_go_around(&overshoot, &cfg).unwrap(), Some(GoAroundReason::Overshoot));
+        let lat_err = compute_glideslope_error(Vec3::new(-50.0, 6.5, 4.5), &geom, &cfg).unwrap();
+        assert_eq!(should_trigger_go_around(&lat_err, &cfg).unwrap(), Some(GoAroundReason::LateralDeviation));
+        let dh_err = compute_glideslope_error(Vec3::new(-30.0, -4.0, 2.5), &geom, &cfg).unwrap();
+        assert_eq!(should_trigger_go_around(&dh_err, &cfg).unwrap(), Some(GoAroundReason::UnstableAtDecisionHeight));
+
+        let mut ctrl = GlideslopeController::new(cfg, geom).unwrap();
+        let mut pos = Vec3::new(-120.0, 2.0, 120.0 * cfg.glideslope_angle_rad.tan() + 1.5);
+        let mut saw_flare = false;
+        for _ in 0..500 {
+            let cmd = ctrl.step(pos, 6.0).unwrap();
+            saw_flare |= cmd.phase == ApproachPhase::Flare;
+            if cmd.phase == ApproachPhase::Touchdown { break; }
+            pos = pos.add(cmd.velocity_cmd.scale(0.05));
+        }
+        assert!(saw_flare);
+        assert_eq!(ctrl.phase(), ApproachPhase::Touchdown);
+        assert!(pos.y.abs() < 0.2);
+    }
 }
