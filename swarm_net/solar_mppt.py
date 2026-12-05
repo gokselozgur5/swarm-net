@@ -236,8 +236,8 @@ class PerturbObserveMPPT:
             return MPPTCommand(next_v, power_w, next_v - measured_voltage_v, False, True)
         dp, dv = power_w - self._prev_p, measured_voltage_v - self._prev_v
         locked = abs(dp) <= self.config.hysteresis_w
-        if not locked and dp * dv < 0.0:
-            self._direction = -self._direction
+        if not locked and dv != 0.0:
+            self._direction = 1.0 if dp * dv > 0.0 else -1.0
         next_v = self._target_v if locked else self._advance_voltage(measured_voltage_v)
         self._prev_v, self._prev_p = measured_voltage_v, power_w
         return MPPTCommand(next_v, power_w, 0.0 if locked else next_v - measured_voltage_v, locked, True)
