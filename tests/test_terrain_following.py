@@ -72,3 +72,28 @@ def test_clearance_guard_alerts_and_climb_command() -> None:
     alert_pull = evaluate_clearance_guard(Vec3(0.0, 0.0, 120.0), ridge_prof, measure_agl_radar(Vec3(0.0, 0.0, 120.0), ridge_prof, cfg), cfg)
     assert alert_pull.status == ClearanceStatus.RIDGE_PULL_UP
     assert compute_climb_rate_cmd(Vec3(0.0, 0.0, 120.0), alert_pull, cfg) >= 4.0
+
+
+def test_closed_loop_ridge_clearance_and_breach_reset() -> None:
+    cfg = TerrainFollowingConfig(target_agl_m=20.0, min_agl_m=10.0, lookahead_time_s=6.0, max_climb_rate_mps=6.0, kp_agl=1.0)
+    ctrl = TerrainFollowingController(cfg)
+    ridge = lambda x, _y: 45.0 * math.exp(-((x - 120.0) / 35.0) ** 2)
+    pos = Vec3(0.0, 0.0, 20.0)
+    vel = Vec3(10.0, 0.0, 0.0)
+    min_agl = float("inf")
+    max_z = pos.z
+    for _ in range(120):
+        cmd = ctrl.step(pos, vel, ridge)
+        min_agl = min(min_agl, cmd.agl_m)
+        pos = Vec3(pos.x + vel.x * 0.2, pos.y, pos.z + cmd.climb_rate_mps * 0.2)
+        max_z = max(max_z, pos.z)
+    assert min_agl >= cfg.min_agl_m
+    assert max_z >= 60.0
+    assert pos.z < 40.0
+    breach_cmd = ctrl.step(Vec3(0.0, 0.0, 5.0), vel, ridge)
+    assert breach_cmd.status == ClearanceStatus.MIN_AGL_BREACH
+    assert ctrl.breach_count == 1
+    ctrl.reset()
+    assert ctrl.breach_count == 0
+    with pytest.raises(ValueError):
+        ctrl.step(Vec3(float("nan"), 0.0, 20.0), vel, ridge)
