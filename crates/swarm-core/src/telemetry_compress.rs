@@ -137,3 +137,50 @@ pub fn compress_samples(samples: &[QuantizedSample]) -> Result<Vec<u8>, Telemetr
     }
     Ok(out)
 }
+
+fn decode_header(bytes: &[u8]) -> Result<(usize, usize), TelemetryCompressError> {
+    if bytes.len() < 5 {
+        return Err(TelemetryCompressError::TruncatedFrame);
+    }
+    if bytes[..4] != FRAME_MAGIC {
+        return Err(TelemetryCompressError::InvalidHeader);
+    }
+    if bytes[4] != FRAME_VERSION {
+        return Err(TelemetryCompressError::UnsupportedVersion(bytes[4]));
+    }
+    let mut cursor = 5;
+    let count = decode_varint(bytes, &mut cursor)?;
+    if count == 0 {
+        return Err(TelemetryCompressError::EmptyInput);
+    }
+    let count = usize::try_from(count).map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    Ok((count, cursor))
+}
+
+fn decode_anchor(bytes: &[u8], cursor: &mut usize) -> Result<QuantizedSample, TelemetryCompressError> {
+    let timestamp_ms = decode_varint(bytes, cursor)?;
+    let mut pos_mm = [0i32; 3];
+    for slot in &mut pos_mm {
+        *slot = i32::try_from(decode_signed_varint(bytes, cursor)?)
+            .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    }
+    let mut vel_mms = [0i32; 3];
+    for slot in &mut vel_mms {
+        *slot = i32::try_from(decode_signed_varint(bytes, cursor)?)
+            .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    }
+    let battery_mv = u16::try_from(decode_varint(bytes, cursor)?)
+        .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    let battery_soc_bps = u16::try_from(decode_varint(bytes, cursor)?)
+        .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    let battery_temp_deci_c = i16::try_from(decode_signed_varint(bytes, cursor)?)
+        .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+    Ok(QuantizedSample {
+        timestamp_ms,
+        pos_mm,
+        vel_mms,
+        battery_mv,
+        battery_soc_bps,
+        battery_temp_deci_c,
+    })
+}
