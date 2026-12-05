@@ -345,3 +345,45 @@ pub fn estimate_heading_from_body_vec(
     let obs = SunObservation::from_body_vector(leveled)?;
     estimate_sun_heading(loc, utc, obs, cfg)
 }
+
+/// Accumulates sun-compass heading estimates and fuses them on the circle.
+#[derive(Debug, Clone)]
+pub struct SunCompassEstimator {
+    config: SunHeadingConfig,
+    sum_sin: f64,
+    sum_cos: f64,
+    sum_weight: f64,
+    count: usize,
+}
+
+impl SunCompassEstimator {
+    /// Creates an empty estimator validated against `config`.
+    pub fn new(config: SunHeadingConfig) -> Result<Self, SunHeadingError> {
+        config.validate()?;
+        Ok(Self { config, sum_sin: 0.0, sum_cos: 0.0, sum_weight: 0.0, count: 0 })
+    }
+
+    /// Incorporates one sun observation using inverse-variance weighting.
+    pub fn push_observation(
+        &mut self,
+        loc: GeoLocation,
+        utc: UtcTimestamp,
+        obs: SunObservation,
+    ) -> Result<HeadingEstimate, SunHeadingError> {
+        let est = estimate_sun_heading(loc, utc, obs, &self.config)?;
+        let w = 1.0 / (est.estimated_sigma_rad * est.estimated_sigma_rad).max(1e-12);
+        self.sum_sin += w * est.heading_rad.sin();
+        self.sum_cos += w * est.heading_rad.cos();
+        self.sum_weight += w;
+        self.count += 1;
+        Ok(est)
+    }
+
+    /// Returns the fused True North heading in radians `[0, 2*PI)` and sample count.
+    pub fn fused_heading(&self) -> Result<(f64, usize), SunHeadingError> {
+        if self.count == 0 || self.sum_weight <= 0.0 {
+            return Err(SunHeadingError::NoObservations);
+        }
+        Ok((wrap_2pi(self.sum_sin.atan2(self.sum_cos)), self.count))
+    }
+}
