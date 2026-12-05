@@ -129,3 +129,40 @@ def estimate_noise_mad_db(powers_dbm: Sequence[float]) -> float:
     med = _sorted_median(ordered)
     devs = sorted(abs(val - med) for val in ordered)
     return 1.4826 * _sorted_median(devs)
+
+
+def classify_jammer_span(
+    bandwidth_hz: float,
+    total_span_hz: float,
+    cfg: RadarConfig = RadarConfig(),
+) -> str:
+    """Classify an interference band as narrowband or wideband."""
+    if bandwidth_hz <= 0.0 or total_span_hz <= 0.0:
+        raise ValueError("bandwidth_hz and total_span_hz must be positive")
+    duty = bandwidth_hz / total_span_hz
+    if bandwidth_hz >= cfg.wideband_min_hz or duty >= cfg.wideband_duty_ratio:
+        return "wideband"
+    return "narrowband"
+
+
+def _build_span(
+    frame: SpectrumFrame,
+    start_idx: int,
+    end_idx: int,
+    total_span_hz: float,
+    cfg: RadarConfig,
+) -> InterferenceSpan:
+    bins = frame.powers_dbm[start_idx : end_idx + 1]
+    count = end_idx - start_idx + 1
+    bw_hz = count * frame.bin_width_hz
+    start_hz = frame.start_freq_hz + start_idx * frame.bin_width_hz
+    return InterferenceSpan(
+        kind=classify_jammer_span(bw_hz, total_span_hz, cfg),
+        start_freq_hz=start_hz,
+        end_freq_hz=start_hz + bw_hz,
+        bandwidth_hz=bw_hz,
+        peak_dbm=max(bins),
+        mean_dbm=sum(bins) / count,
+        bin_count=count,
+    )
+
