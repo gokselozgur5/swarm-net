@@ -199,3 +199,49 @@ def parse_frame(stream: bytes, cfg: Optional[ModemConfig] = None) -> AcousticFra
         crc16=rx_crc,
         wire_bytes=active.preamble_bytes + raw[sync_idx : payload_end + 2],
     )
+
+
+def apply_doppler_to_tones(
+    frequencies_hz: Sequence[float],
+    relative_speed_mps: float,
+    speed_of_sound_mps: float = DEFAULT_SPEED_OF_SOUND_MPS,
+) -> tuple[float, ...]:
+    """Apply acoustic Doppler frequency shift to a sequence of FSK tones."""
+    return tuple(f + compute_doppler_shift_hz(f, relative_speed_mps, speed_of_sound_mps) for f in frequencies_hz)
+
+
+def encode_packet(
+    payload: bytes,
+    seq: int = 0,
+    cfg: Optional[ModemConfig] = None,
+    relative_speed_mps: float = 0.0,
+    delay_spread_s: float = 0.0,
+) -> EncodedPacket:
+    """Validate guards, frame payload, and modulate wire bytes into FSK tones."""
+    active = cfg or ModemConfig()
+    guard_doppler_and_symbol_duration(active, relative_speed_mps=relative_speed_mps, delay_spread_s=delay_spread_s)
+    frame = build_frame(payload, seq=seq, cfg=active)
+    bits = bytes_to_bits(frame.wire_bytes)
+    tones = tuple(active.mark_freq_hz if bit else active.space_freq_hz for bit in bits)
+    return EncodedPacket(frame=frame, bits=bits, frequencies_hz=tones, duration_s=len(bits) * active.symbol_duration_s)
+
+
+def decode_packet(
+    tones_hz: Sequence[float],
+    cfg: Optional[ModemConfig] = None,
+    relative_speed_mps: float = 0.0,
+    delay_spread_s: float = 0.0,
+) -> AcousticFrame:
+    """Demodulate FSK tones with Doppler compensation and bit-aligned sync search."""
+    active = cfg or ModemConfig()
+    shift_m, shift_s = guard_doppler_and_symbol_duration(active, relative_speed_mps, delay_spread_s)
+    if not all(math.isfinite(f) for f in tones_hz):
+        raise AcousticModemError("received FSK tone frequencies must be finite")
+    mark_rx, space_rx = active.mark_freq_hz + shift_m, active.space_freq_hz + shift_s
+    bits = [1 if abs(f - mark_rx) <= abs(f - space_rx) else 0 for f in tones_hz]
+    sync_bits = bytes_to_bits(struct.pack(">H", active.sync_word))
+    sync_pos = next((i for i in range(len(bits) - 15) if tuple(bits[i : i + 16]) == sync_bits), -1)
+    if sync_pos < 0:
+        raise SyncWordNotFoundError("sync word bits not found in tone stream")
+    aligned = bits[sync_pos : sync_pos + ((len(bits) - sync_pos) // 8) * 8]
+    return parse_frame(bits_to_bytes(aligned), cfg=active)
