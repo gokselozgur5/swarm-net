@@ -74,3 +74,42 @@ def validate_filter_config(config: ClockFilterConfig) -> None:
         or config.min_samples_for_drift < 2
     ):
         raise ValueError("min_samples_for_drift must be an integer >= 2")
+
+
+def validate_exchange(exchange: SyncExchange) -> None:
+    """Validate finiteness and causality of a four-timestamp NTP/PTP exchange."""
+    t1 = _require_finite(exchange.t1, "t1")
+    t2 = _require_finite(exchange.t2, "t2")
+    t3 = _require_finite(exchange.t3, "t3")
+    t4 = _require_finite(exchange.t4, "t4")
+    if t4 < t1:
+        raise ValueError("t4 must be >= t1")
+    if t3 < t2:
+        raise ValueError("t3 must be >= t2")
+    if (t4 - t1) < (t3 - t2):
+        raise ValueError("round-trip delay cannot be negative")
+
+
+def compute_rtt_s(exchange: SyncExchange) -> float:
+    """Compute symmetric round-trip network delay in seconds."""
+    validate_exchange(exchange)
+    return (exchange.t4 - exchange.t1) - (exchange.t3 - exchange.t2)
+
+
+def compute_offset_s(exchange: SyncExchange) -> float:
+    """Compute clock offset (t_swarm - t_local) in seconds."""
+    validate_exchange(exchange)
+    return 0.5 * ((exchange.t2 - exchange.t1) + (exchange.t3 - exchange.t4))
+
+
+def exchange_to_sample(exchange: SyncExchange) -> ClockSample:
+    """Convert a validated four-timestamp exchange into a ClockSample."""
+    rtt_s = compute_rtt_s(exchange)
+    offset_s = 0.5 * ((exchange.t2 - exchange.t1) + (exchange.t3 - exchange.t4))
+    t_local = 0.5 * (exchange.t1 + exchange.t4)
+    return ClockSample(
+        t_local=t_local,
+        offset_s=offset_s,
+        rtt_s=rtt_s,
+        peer_id=exchange.peer_id,
+    )
