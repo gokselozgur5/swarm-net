@@ -131,3 +131,33 @@ pub fn predict_landing_center(
         state.position.y + state.wind_xy[1] * t_total + dvy * throw_scale,
     ])
 }
+
+/// Predicts the full emergency descent profile and 2-sigma dispersion ellipse.
+pub fn predict_footprint(
+    cfg: &ParachuteConfig,
+    state: &ReleaseState,
+) -> Result<LandingFootprint, LandingError> {
+    let (descent_time_s, impact_vertical_speed_mps, ground_hit_during_deploy) =
+        compute_descent_profile(cfg, state)?;
+    let center_xy = predict_landing_center(cfg, state)?;
+    let wind_speed = state.wind_xy[0].hypot(state.wind_xy[1]);
+    let pos_var = cfg.position_sigma_m.powi(2);
+    let r_along = 2.0
+        * (pos_var
+            + (cfg.wind_sigma_along_mps * descent_time_s).powi(2)
+            + (wind_speed * cfg.deploy_sigma_s).powi(2))
+        .sqrt();
+    let r_cross = 2.0 * (pos_var + (cfg.wind_sigma_cross_mps * descent_time_s).powi(2)).sqrt();
+    let wind_angle = if wind_speed > 1e-9 { state.wind_xy[1].atan2(state.wind_xy[0]) } else { 0.0 };
+    let (semi_major_m, semi_minor_m, orientation_rad) = if r_along >= r_cross {
+        (r_along, r_cross, wind_angle)
+    } else {
+        (r_cross, r_along, wind_angle + std::f64::consts::FRAC_PI_2)
+    };
+    Ok(LandingFootprint {
+        descent_time_s,
+        impact_vertical_speed_mps,
+        ground_hit_during_deploy,
+        ellipse: DispersionEllipse { center_xy, semi_major_m, semi_minor_m, orientation_rad },
+    })
+}
