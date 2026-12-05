@@ -298,3 +298,52 @@ fn solve_drifted_leg(
     };
     Ok((wp, delta.norm()))
 }
+
+/// Generates a wind- and drift-compensated SAR sweep plan with POD metrics.
+pub fn plan_sar_sweep(cfg: &SarSweepConfig) -> Result<SweepPlan, SarSweepError> {
+    cfg.validate()?;
+    let spacing = adaptive_track_spacing_m(cfg);
+    let single_pass_pod = compute_single_pass_pod(cfg.sweep_width_m, spacing);
+    let local = match cfg.pattern {
+        SweepPattern::ExpandingSquare => {
+            generate_expanding_square_local(spacing, cfg.search_radius_m, cfg.max_waypoints)
+        }
+        SweepPattern::ParallelTrack => generate_parallel_track_local(
+            cfg.search_radius_m,
+            cfg.cross_track_extent_m,
+            spacing,
+            cfg.max_waypoints,
+        ),
+    };
+    let (sin_h, cos_h) = cfg.heading_rad.sin_cos();
+    let base_start = rotate_local_to_enu(cfg.datum_enu_m, local[0], cos_h, sin_h);
+    let mut waypoints = Vec::with_capacity(local.len());
+    waypoints.push(SweepWaypoint {
+        position_enu_m: base_start,
+        eta_s: 0.0,
+        track_heading_rad: cfg.heading_rad,
+        air_heading_rad: cfg.heading_rad,
+        crab_angle_rad: 0.0,
+        groundspeed_mps: cfg.cruise_airspeed_mps,
+        leg_pod: single_pass_pod,
+    });
+    let mut total_distance_m = 0.0;
+    for pt in local.iter().skip(1) {
+        let prev = *waypoints.last().expect("at least one waypoint");
+        let base_target = rotate_local_to_enu(cfg.datum_enu_m, *pt, cos_h, sin_h);
+        let (wp, dist) = solve_drifted_leg(prev.position_enu_m, prev.eta_s, base_target, cfg, single_pass_pod)?;
+        total_distance_m += dist;
+        waypoints.push(wp);
+    }
+    let total_duration_s = waypoints.last().map_or(0.0, |w| w.eta_s);
+    Ok(SweepPlan {
+        pattern: cfg.pattern,
+        waypoints,
+        effective_spacing_m: spacing,
+        single_pass_pod,
+        cumulative_pod: single_pass_pod,
+        total_distance_m,
+        total_duration_s,
+        total_drift_offset_m: cfg.drift_velocity_mps.scale(total_duration_s),
+    })
+}
