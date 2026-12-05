@@ -204,3 +204,31 @@ class NotamAirspaceGuard:
         for nid in expired:
             del self._zones[nid]
         return len(expired)
+
+    def _notams_in_span(self, t_start: float, t_end: float | None) -> list[NotamZone]:
+        if t_end is None:
+            return self.active_notams(t_start)
+        if not (math.isfinite(t_start) and math.isfinite(t_end)) or t_end < t_start:
+            raise ValueError("t_end must be finite and >= t_start")
+        if t_end == t_start:
+            return self.active_notams(t_start)
+        return [z for z in sorted(self._zones.values(), key=lambda n: n.notam_id) if z.window.overlaps(t_start, t_end)]
+
+    def check_point(self, point: Point3D, t_s: float) -> list[TfrViolation]:
+        """Return active TFR violations containing point at timestamp t_s."""
+        _validate_point(point, "point")
+        return [
+            TfrViolation(z.notam_id, z.severity, z.reason, z.window.end_s - t_s)
+            for z in self.active_notams(t_s)
+            if z.geometry.contains(point, self.safety_margin_m)
+        ]
+
+    def check_segment(self, p0: Point3D, p1: Point3D, t_start: float, t_end: float | None = None) -> list[TfrViolation]:
+        """Return TFR violations intersected by segment [p0, p1] during [t_start, t_end]."""
+        _validate_point(p0, "p0")
+        _validate_point(p1, "p1")
+        return [
+            TfrViolation(z.notam_id, z.severity, z.reason, max(0.0, z.window.end_s - t_start))
+            for z in self._notams_in_span(t_start, t_end)
+            if z.geometry.intersects_segment(p0, p1, self.safety_margin_m)
+        ]
