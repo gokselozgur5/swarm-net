@@ -232,3 +232,25 @@ impl NotamRegistry {
             .collect())
     }
 }
+
+impl NotamRegistry {
+    pub fn is_airspace_clear(&self, point: Vec3, epoch_s: f64, margin_m: f64) -> Result<bool, NotamError> {
+        Ok(self.violated_notices(point, epoch_s, margin_m)?.is_empty())
+    }
+
+    pub fn check_segment_conflicts(
+        &self, start: Vec3, end: Vec3, epoch_s: f64, margin_m: f64,
+    ) -> Result<Vec<(&NotamNotice, f64)>, NotamError> {
+        validate_query(epoch_s, margin_m)?;
+        if !vec3_finite(start) || !vec3_finite(end) {
+            return Err(NotamError::NonFiniteInput);
+        }
+        let mut hits: Vec<(&NotamNotice, f64)> = self
+            .active_notices(epoch_s)
+            .into_iter()
+            .filter_map(|n| n.volume.intersects_segment(start, end, margin_m).map(|t| (n, t)))
+            .collect();
+        hits.sort_by(|a, b| a.1.total_cmp(&b.1));
+        Ok(hits)
+    }
+}
