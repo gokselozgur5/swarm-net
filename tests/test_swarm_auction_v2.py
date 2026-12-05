@@ -94,3 +94,30 @@ def test_conflict_free_bundle_resolution() -> None:
     assert res.task_owners == {"t1": "a1", "t2": "a1", "t3": "a2"}
     assert res.unassigned_tasks == ("t4",)
     assert res.total_net_value == pytest.approx(132.0)
+
+
+def test_marginal_and_greedy_bundle_strategies() -> None:
+    agents = [
+        AuctionAgent("east", Vec3(100.0, 0.0, 0.0), battery=95.0),
+        AuctionAgent("west", Vec3(-100.0, 0.0, 0.0), battery=95.0, capabilities=frozenset({"lidar"})),
+    ]
+    tasks = [
+        AuctionTask("e1", Vec3(95.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("e2", Vec3(90.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("w1", Vec3(-95.0, 0.0, 0.0), reward=80.0),
+        AuctionTask("w_lidar", Vec3(-90.0, 0.0, 0.0), reward=90.0, required_capability="lidar"),
+    ]
+    cfg = AuctionConfig(max_bundle_size=2, travel_cost_weight=1.0, battery_penalty_weight=15.0)
+    for strat in ("marginal", "greedy_bundles"):
+        res = run_combinatorial_auction(agents, tasks, cfg, strategy=strat)
+        assert res.assignments["east"] == ("e1", "e2")
+        assert res.assignments["west"] == ("w1", "w_lidar")
+        assert res.unassigned_tasks == ()
+        assert len(res.task_owners) == 4
+        assert res.total_net_value > 0.0
+
+    empty_res = run_combinatorial_auction(agents, [], cfg)
+    assert empty_res.winning_bids == ()
+    assert empty_res.total_net_value == 0.0
+    with pytest.raises(ValueError):
+        run_combinatorial_auction(agents, tasks, cfg, strategy="unknown")
