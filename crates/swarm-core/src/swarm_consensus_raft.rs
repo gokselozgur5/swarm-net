@@ -296,3 +296,34 @@ impl RaftNode {
         Ok(self.role)
     }
 }
+
+impl RaftNode {
+    /// Emits a leader heartbeat frame and records the leader's local lease ack.
+    pub fn emit_heartbeat(&mut self, now_s: f64, commit_index: u64) -> Result<Heartbeat, RaftError> {
+        validate_time(now_s)?;
+        if self.role != RaftRole::Leader {
+            return Err(RaftError::NotLeader);
+        }
+        self.lease_acks.insert(self.node_id, now_s);
+        if self.config.quorum_size() == 1 {
+            self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
+        }
+        Ok(Heartbeat { term: self.current_term, leader_id: self.node_id, timestamp_s: now_s, commit_index })
+    }
+
+    /// Processes a leader heartbeat on a Follower or Candidate and renews its lease view.
+    pub fn receive_heartbeat(&mut self, hb: Heartbeat, now_s: f64) -> Result<HeartbeatAck, RaftError> {
+        validate_time(now_s)?;
+        validate_time(hb.timestamp_s)?;
+        if hb.term < self.current_term {
+            return Err(RaftError::StaleTerm);
+        }
+        if hb.term > self.current_term || self.role == RaftRole::Candidate {
+            self.step_down(hb.term, now_s);
+        }
+        self.leader_id = Some(hb.leader_id);
+        self.election_deadline_s = now_s + self.config.election_timeout_s;
+        self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
+        Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s })
+    }
+}
