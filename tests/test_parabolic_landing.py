@@ -1,0 +1,50 @@
+"""Unit tests for ballistic parachute descent and 2-sigma footprint prediction."""
+
+import math
+
+import pytest
+
+from swarm_net.models import Vec3
+from swarm_net.parabolic_landing import (
+    HazardCircleZone,
+    ParachuteConfig,
+    ReleaseState,
+    SafeCircleZone,
+    SafePolygonZone,
+    WindLayer,
+    compute_descent_profile,
+    compute_terminal_sink_speed,
+    evaluate_landing_safety,
+    predict_parabolic_landing,
+)
+
+
+def test_validation_rejects_invalid_config_release_and_wind_layers() -> None:
+    with pytest.raises(ValueError):
+        ParachuteConfig(mass_kg=0.0)
+    with pytest.raises(ValueError):
+        ParachuteConfig(deployment_drag_factor=1.2)
+    with pytest.raises(ValueError):
+        ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(0.0, 0.0, 0.0), ground_elevation_m=10.0)
+    with pytest.raises(ValueError):
+        WindLayer(50.0, 40.0, 3.0, 0.0)
+
+
+def test_descent_profile_covers_terminal_sink_and_low_altitude_ballistic_impact() -> None:
+    cfg = ParachuteConfig(mass_kg=4.5, canopy_area_m2=2.5, drag_coefficient=1.35, opening_delay_s=1.0)
+    expected_sink = math.sqrt((2.0 * 4.5 * cfg.gravity_mps2) / (1.225 * 2.5 * 1.35))
+    assert compute_terminal_sink_speed(cfg) == pytest.approx(expected_sink)
+
+    high = ReleaseState(Vec3(0.0, 0.0, 120.0), Vec3(10.0, 0.0, 0.0), ground_elevation_m=20.0)
+    res = compute_descent_profile(high, cfg)
+    assert not res.deployed_below_ground
+    assert res.opening_duration_s == pytest.approx(1.0)
+    assert res.opening_altitude_agl_m == pytest.approx(100.0 - 0.5 * cfg.gravity_mps2)
+    assert res.total_descent_time_s == pytest.approx(1.0 + res.opening_altitude_agl_m / expected_sink)
+    assert res.impact_vertical_speed_mps == pytest.approx(expected_sink)
+
+    low = ReleaseState(Vec3(0.0, 0.0, 3.0), Vec3(5.0, 0.0, -2.0))
+    impact = compute_descent_profile(low, cfg)
+    assert impact.deployed_below_ground
+    assert impact.canopy_descent_time_s == 0.0
+    assert impact.impact_vertical_speed_mps > expected_sink
