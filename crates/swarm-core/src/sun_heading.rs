@@ -36,3 +36,49 @@ pub struct UtcTimestamp {
     pub minute: u8,
     pub second: f64,
 }
+
+impl GeoLocation {
+    /// Validates latitude `[-90, 90]` and longitude `[-180, 180]`.
+    pub fn validate(&self) -> Result<(), SunHeadingError> {
+        if !self.lat_deg.is_finite() || !self.lon_deg.is_finite() {
+            return Err(SunHeadingError::NonFiniteInput);
+        }
+        if !(-90.0..=90.0).contains(&self.lat_deg) {
+            return Err(SunHeadingError::InvalidLatitude);
+        }
+        if !(-180.0..=180.0).contains(&self.lon_deg) {
+            return Err(SunHeadingError::InvalidLongitude);
+        }
+        Ok(())
+    }
+}
+
+fn days_in_month(year: i32, month: u8) -> u8 {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => if leap { 29 } else { 28 },
+        _ => 0,
+    }
+}
+
+impl UtcTimestamp {
+    /// Validates civil UTC date and time field ranges.
+    pub fn validate(&self) -> Result<(), SunHeadingError> {
+        if !self.second.is_finite() {
+            return Err(SunHeadingError::NonFiniteInput);
+        }
+        if !(1..=12).contains(&self.month) {
+            return Err(SunHeadingError::InvalidTimestamp("month must be 1..=12"));
+        }
+        let max_day = days_in_month(self.year, self.month);
+        if self.day < 1 || self.day > max_day {
+            return Err(SunHeadingError::InvalidTimestamp("day out of range for month"));
+        }
+        if self.hour > 23 || self.minute > 59 || self.second < 0.0 || self.second >= 60.0 {
+            return Err(SunHeadingError::InvalidTimestamp("time field out of range"));
+        }
+        Ok(())
+    }
+}
