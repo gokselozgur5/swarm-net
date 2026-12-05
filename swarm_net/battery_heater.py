@@ -176,3 +176,46 @@ def step_heater_thermal_plant(
     cooling_w = (temp_c - ambient_c) / cfg.thermal_resistance_k_per_w
     d_temp = ((heater_power_w - cooling_w) / cfg.heat_capacity_j_per_k) * dt_s
     return temp_c + d_temp
+
+
+def evaluate_preflight_gate(
+    sample: BatteryThermalTelemetry,
+    cfg: BatteryHeaterConfig = BatteryHeaterConfig(),
+) -> PreflightGateResult:
+    """Evaluate cold-weather pre-flight readiness gate and warmup ETA."""
+    validate_battery_heater_config(cfg)
+    _validate_telemetry(sample)
+    min_v = min(sample.cell_voltages_v)
+    spread_v = max(sample.cell_voltages_v) - min_v
+    reasons: list[str] = []
+    if sample.heater_fault:
+        reasons.append("heater_fault")
+    if sample.pack_temp_c < cfg.preflight_min_temp_c:
+        reasons.append("pack_below_preflight_min_temp")
+    if min_v < cfg.min_cell_voltage_v:
+        reasons.append("cell_under_voltage")
+    if spread_v > cfg.max_cell_spread_v:
+        reasons.append("cell_imbalance_high")
+    if sample.soc_pct < cfg.min_preflight_soc_pct:
+        reasons.append("soc_below_preflight_min")
+
+    eta_s: float | None = 0.0
+    if sample.pack_temp_c < cfg.preflight_min_temp_c:
+        if sample.heater_fault or sample.soc_pct < cfg.min_heater_soc_pct:
+            eta_s = None
+        else:
+            max_p = cfg.max_heater_power_w * cfg.max_duty
+            avg_t = 0.5 * (sample.pack_temp_c + cfg.preflight_min_temp_c)
+            net_p = max_p - (avg_t - sample.ambient_c) / cfg.thermal_resistance_k_per_w
+            if net_p <= 0.0:
+                eta_s = None
+            else:
+                eta_s = (cfg.preflight_min_temp_c - sample.pack_temp_c) * cfg.heat_capacity_j_per_k / net_p
+
+    return PreflightGateResult(
+        ready=len(reasons) == 0,
+        min_cell_v=min_v,
+        cell_spread_v=spread_v,
+        eta_to_ready_s=eta_s,
+        reasons=tuple(reasons),
+    )
