@@ -206,3 +206,36 @@ fn solar_equatorial_coords(jd: f64) -> (f64, f64) {
     let ra = (eps.cos() * lambda.sin()).atan2(lambda.cos());
     (ra, decl)
 }
+
+/// Computes topocentric solar azimuth (clockwise from True North) and elevation from lat/lon and UTC time.
+pub fn compute_sun_position(
+    loc: GeoLocation,
+    utc: UtcTimestamp,
+) -> Result<SunPosition, SunHeadingError> {
+    loc.validate()?;
+    let jd = utc.julian_day()?;
+    let n = jd - 2451545.0;
+    let t = n / 36525.0;
+    let (ra, decl) = solar_equatorial_coords(jd);
+    let gmst_deg = (280.46061837 + 360.98564736629 * n + 0.000387933 * t * t
+        - t * t * t / 38710000.0)
+        .rem_euclid(360.0);
+    let lst_rad = wrap_2pi((gmst_deg + loc.lon_deg).to_radians());
+    let hour_angle = wrap_pi(lst_rad - ra);
+    let lat = loc.lat_deg.to_radians();
+    let (sin_lat, cos_lat) = lat.sin_cos();
+    let (sin_dec, cos_dec) = decl.sin_cos();
+    let (sin_ha, cos_ha) = hour_angle.sin_cos();
+    let elevation = (sin_lat * sin_dec + cos_lat * cos_dec * cos_ha)
+        .clamp(-1.0, 1.0)
+        .asin();
+    let north = cos_lat * sin_dec - sin_lat * cos_dec * cos_ha;
+    let east = -cos_dec * sin_ha;
+    let azimuth = wrap_2pi(east.atan2(north));
+    Ok(SunPosition {
+        azimuth_rad: azimuth,
+        elevation_rad: elevation,
+        declination_rad: decl,
+        hour_angle_rad: hour_angle,
+    })
+}
