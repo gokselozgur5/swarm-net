@@ -3,7 +3,9 @@
 import asyncio
 import json
 import math
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs
@@ -63,69 +65,91 @@ def _tf_payload() -> bytes:
     }).encode("utf-8")
 
 
-def _clamp_step(
-    cur: tuple[float, float, float], tgt: tuple[float, float, float], max_step: float
-) -> tuple[float, float, float]:
-    dx, dy, dz = tgt[0] - cur[0], tgt[1] - cur[1], tgt[2] - cur[2]
-    dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-    if dist <= max_step or dist == 0.0:
-        return tgt
-    scale = max_step / dist
-    return (cur[0] + dx * scale, cur[1] + dy * scale, cur[2] + dz * scale)
+_MAX_FRAME_DT = 0.2
+_PROMPT_PORT = 8780
+
+
+def formation_offsets(formation: str, count: int, spacing: float = 3.0) -> list[tuple[float, float]]:
+    """Return planar offsets that keep `count` drones from sharing one point."""
+    if formation == "line":
+        origin = (count - 1) * spacing / 2.0
+        return [(-origin + i * spacing, 0.0) for i in range(count)]
+    if formation == "circle":
+        return [
+            (6.0 * math.cos(2.0 * math.pi * i / count), 6.0 * math.sin(2.0 * math.pi * i / count))
+            for i in range(count)
+        ]
+    if formation == "v_formation":
+        offsets: list[tuple[float, float]] = []
+        for i in range(count):
+            rank = (i + 1) // 2
+            side = -1.0 if i % 2 == 0 else 1.0
+            offsets.append((side * rank * spacing, -rank * spacing))
+        return offsets
+    cols = max(1, math.ceil(math.sqrt(count)))
+    return [((i % cols) * spacing, (i // cols) * spacing) for i in range(count)]
+
+
+def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
+    """Replace the live simulation with drones and tasks from a validated plan."""
+    from swarm_net.models import DroneState, Task, Vec3
+    from swarm_net.sim import SwarmSimulation
+
+    lock = state.setdefault("lock", threading.Lock())
+    previous: dict[str, Vec3] = {}
+    speed = 2.0
+    if state.get("sim") is not None:
+        speed = state["sim"].speed_mps
+        previous = {d.drone_id: d.position for d in state["sim"].drones.values()}
+    if previous:
+        cx = sum(p.x for p in previous.values()) / len(previous)
+        cy = sum(p.y for p in previous.values()) / len(previous)
+        cz = sum(p.z for p in previous.values()) / len(previous)
+    else:
+        cx, cy, cz = 0.0, 0.0, 4.0
+    offsets = formation_offsets(plan.formation, plan.drone_count)
+    drones: dict[str, DroneState] = {}
+    tasks: dict[str, Task] = {}
+    for i, (ox, oy) in enumerate(offsets):
+        wp = plan.waypoints[i % len(plan.waypoints)]
+        drone_id = f"drone-{i + 1}"
+        pos = previous.get(drone_id, Vec3(cx + ox, cy + oy, cz))
+        drones[drone_id] = DroneState(drone_id=drone_id, position=pos)
+        tasks[f"wp-{i + 1}"] = Task(
+            task_id=f"wp-{i + 1}",
+            target=Vec3(wp.x + ox, wp.y + oy, wp.z),
+            priority=wp.priority,
+        )
+    with lock:
+        state["goal"] = plan.mission_name
+        state["formation"] = plan.formation
+        state["_last_t"] = None
+        state["sim"] = SwarmSimulation(drones=drones, tasks=tasks, speed_mps=speed)
 
 
 def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> bytes:
-    ts = _timestamp()
-    jammed_ids = set(mission_state.get("jammed_ids", (2, 4))) if mission_state else {2, 4}
-    locked_ids = set(mission_state.get("locked_ids", (1, 3))) if mission_state else {1, 3}
-    if mission_state and mission_state.get("sim") is not None:
+    """Publish one Foxglove frame from the simulation step. No scripted orbit."""
+    if mission_state is None or mission_state.get("sim") is None:
+        raise ValueError("scene requires a simulation")
+    lock = mission_state.setdefault("lock", threading.Lock())
+    with lock:
         sim = mission_state["sim"]
-        sim.step(0.1)
-        entities = []
-        for idx, drone in enumerate(sim.drones.values()):
-            jammed = idx in jammed_ids and (10 <= int(t) % 30 < 20)
-            color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0}
-            entities.append({
-                "timestamp": ts, "frame_id": "map", "id": drone.drone_id,
-                "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
-                "cubes": [{"pose": {"position": {"x": drone.position.x, "y": drone.position.y, "z": drone.position.z},
-                                    "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}},
-                           "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
-            })
-        return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
-    tx = float(mission_state.get("target_x", 0.0)) if mission_state else 0.0
-    ty = float(mission_state.get("target_y", 0.0)) if mission_state else 0.0
-    tz = float(mission_state.get("target_z", 4.0)) if mission_state else 4.0
-    formation = str(mission_state.get("formation", "circle")) if mission_state else "circle"
-    home_mode = bool(mission_state and mission_state.get("goal", "").lower().startswith("return"))
-    home_progress = min(1.0, t / 8.0) if home_mode else 0.0
-    positions = mission_state.setdefault("_positions", {}) if mission_state is not None else None
-    last_t = mission_state.get("_last_t") if mission_state is not None else None
-    dt = max(0.0, t - last_t) if last_t is not None else 0.1
-    max_step = (float(mission_state.get("max_speed", 5.0)) if mission_state else 5.0) * dt
-    entities = []
-    for i in range(8):
-        angle = t * 0.4 + i * (math.pi / 4.0)
-        jammed = (not home_mode) and (i in jammed_ids) and (10 <= int(t) % 30 < 20)
-        locked = (not home_mode) and (i in locked_ids) and (int(t) % 30 >= 20)
-        r = (6.0 * (1.0 - home_progress) + 1.2 * home_progress) if home_mode else (3.0 if locked else (6.0 + math.sin(t * 0.5 + i)))
-        z = (4.0 * (1.0 - home_progress) + 1.5 * home_progress) if home_mode else (2.0 if jammed else tz + 0.5 * math.sin(t + i))
-        px = (tx - i * 1.4 + math.sin(t * 0.5) * 0.3) if formation == "line" else (tx + r * math.cos(angle))
-        py = (ty - i * 1.0) if formation == "line" else (ty + r * math.sin(angle))
-        if positions is not None:
-            if i in positions:
-                px, py, z = _clamp_step(positions[i], (px, py, z), max_step)
-            positions[i] = (px, py, z)
-        color = {"r": 1.0, "g": 0.2, "b": 0.2, "a": 1.0} if jammed else ({"r": 1.0, "g": 0.85, "b": 0.1, "a": 1.0} if locked else {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0})
-        entities.append({
-            "timestamp": ts, "frame_id": "map", "id": f"drone-{i + 1}",
-            "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
-            "cubes": [{"pose": {"position": {"x": px, "y": py, "z": z},
-                                "orientation": {"x": 0.0, "y": 0.0, "z": math.sin(angle / 2), "w": math.cos(angle / 2)}},
-                       "size": {"x": 0.6, "y": 0.6, "z": 0.25}, "color": color}],
-        })
-    if mission_state is not None:
+        last_t = mission_state.get("_last_t")
+        dt = _MAX_FRAME_DT if last_t is None else min(_MAX_FRAME_DT, max(0.0, t - last_t))
         mission_state["_last_t"] = t
+        if dt > 0.0:
+            sim.step(dt)
+    ts = _timestamp()
+    entities = []
+    for drone in sim.drones.values():
+        entities.append({
+            "timestamp": ts, "frame_id": "map", "id": drone.drone_id,
+            "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
+            "cubes": [{"pose": {"position": {"x": drone.position.x, "y": drone.position.y, "z": drone.position.z},
+                                "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}},
+                       "size": {"x": 0.6, "y": 0.6, "z": 0.25},
+                       "color": {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0}}],
+        })
     return json.dumps({"deletions": [], "entities": entities}).encode("utf-8")
 
 
@@ -136,13 +160,45 @@ def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
         from swarm_net import llm_planner  # noqa: F401
         from swarm_net.models import DroneState, Task, Vec3
         from swarm_net.sim import SwarmSimulation
-        drones = {f"drone-{i + 1}": DroneState(drone_id=f"drone-{i + 1}", position=Vec3(float(i), 0.0, 4.0)) for i in range(8)}
-        tasks = {"patrol-1": Task(task_id="patrol-1", target=Vec3(0.0, 0.0, 4.0))}
+        drones = {f"drone-{i + 1}": DroneState(drone_id=f"drone-{i + 1}", position=Vec3(float(i) * 3.0, 0.0, 4.0)) for i in range(8)}
+        tasks = {
+            f"patrol-{i + 1}": Task(task_id=f"patrol-{i + 1}", target=Vec3(float(i) * 3.0, 40.0, 4.0))
+            for i in range(8)
+        }
         state["planner"] = "llm_planner"
-        state["sim"] = SwarmSimulation(drones=drones, tasks=tasks)
+        state["sim"] = SwarmSimulation(drones=drones, tasks=tasks, speed_mps=2.0)
     except Exception:
         pass
     return state
+
+
+def _serve_prompts(state: dict[str, Any]) -> None:
+    """Accept a natural-language prompt and apply the validated plan to the sim."""
+    from swarm_net.llm_planner import LLMPlanner
+
+    planner = LLMPlanner()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            if self.path != "/prompt":
+                self.send_error(404)
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length) or b"{}")
+            prompt = str(body.get("prompt", "")).strip()
+            plan = planner.plan(prompt)
+            apply_mission_plan(state, plan)
+            data = json.dumps(plan.to_dict()).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, fmt: str, *args: Any) -> None:
+            return
+
+    ThreadingHTTPServer(("127.0.0.1", _PROMPT_PORT), Handler).serve_forever()
 
 
 async def main(
@@ -155,7 +211,15 @@ async def main(
 
     mission_state = build_mission_state()
     ws_kwargs = foxglove_server_kwargs(token)
-    async with FoxgloveServer(host, port, "swarm-net", **ws_kwargs) as server:
+    async with FoxgloveServer(
+        host,
+        port,
+        "swarm-net",
+        server_kwargs={
+            "compression": ws_kwargs["compression"],
+            "process_request": ws_kwargs["process_request"],
+        },
+    ) as server:
         chan_id: ChannelId = await server.add_channel({
             "topic": "/swarm/scene", "encoding": "json",
             "schemaName": "foxglove.SceneUpdate", "schema": SCENE_SCHEMA, "schemaEncoding": "jsonschema",
@@ -165,6 +229,8 @@ async def main(
             "schemaName": "foxglove.FrameTransforms", "schema": TF_SCHEMA, "schemaEncoding": "jsonschema",
         })
         print(f"Foxglove WebSocket listening on ws://{host}:{port}", flush=True)
+        print(f"Prompt POST http://127.0.0.1:{_PROMPT_PORT}/prompt", flush=True)
+        threading.Thread(target=_serve_prompts, args=(mission_state,), daemon=True).start()
         t0 = time.monotonic()
         while True:
             t = time.monotonic() - t0

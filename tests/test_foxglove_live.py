@@ -12,9 +12,11 @@ from swarm_net.foxglove_live_server import (
     TF_SCHEMA,
     _scene_payload,
     _tf_payload,
+    apply_mission_plan,
     build_mission_state,
     main,
 )
+from swarm_net.llm_planner import LLMPlanner
 from swarm_net.service_auth import DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs, resolve_service_token
 
 
@@ -43,19 +45,64 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         self.assertEqual(state["goal"], "escort")
         self.assertIn(state["planner"], ("thor", "llm_planner"))
 
-    def test_scene_payload_clamps_velocity_on_target_change(self) -> None:
-        state: dict = {"target_x": 0.0, "target_y": 0.0, "target_z": 4.0, "formation": "circle"}
+    def test_scene_payload_follows_simulation_step(self) -> None:
+        state = build_mission_state("recon")
+        sim = state["sim"]
         first = json.loads(_scene_payload(1.0, state).decode("utf-8"))
-        state["target_x"] = 100.0
-        state["target_y"] = 100.0
-        state["formation"] = "line"
+        for task in sim.tasks.values():
+            task.target = type(task.target)(100.0, 100.0, 30.0)
+            task.completed = False
+            task.assigned_to = None
+        for drone in sim.drones.values():
+            drone.active_task_id = None
         dt = 0.2
         second = json.loads(_scene_payload(1.0 + dt, state).decode("utf-8"))
+        speed = sim.speed_mps
         for e0, e1 in zip(first["entities"], second["entities"]):
             p0 = e0["cubes"][0]["pose"]["position"]
             p1 = e1["cubes"][0]["pose"]["position"]
+            drone = sim.drones[e1["id"]]
+            self.assertAlmostEqual(p1["x"], drone.position.x)
+            self.assertAlmostEqual(p1["y"], drone.position.y)
             disp = math.sqrt((p1["x"] - p0["x"]) ** 2 + (p1["y"] - p0["y"]) ** 2 + (p1["z"] - p0["z"]) ** 2)
-            self.assertLessEqual(disp, 5.0 * dt + 1e-9)
+            self.assertLessEqual(disp, speed * dt + 1e-6)
+        self.assertGreater(
+            math.sqrt(
+                (second["entities"][-1]["cubes"][0]["pose"]["position"]["x"] - first["entities"][-1]["cubes"][0]["pose"]["position"]["x"]) ** 2
+                + (second["entities"][-1]["cubes"][0]["pose"]["position"]["y"] - first["entities"][-1]["cubes"][0]["pose"]["position"]["y"]) ** 2
+            ),
+            0.0,
+        )
+
+
+    def test_prompt_rebuilds_the_walking_swarm(self) -> None:
+        state = build_mission_state("recon")
+        plan = LLMPlanner().plan("4 drones at 30m to (100, 100)")
+        apply_mission_plan(state, plan)
+        sim = state["sim"]
+        self.assertEqual(len(sim.drones), 4)
+        self.assertEqual(len(sim.tasks), 4)
+        for task in sim.tasks.values():
+            self.assertAlmostEqual(task.target.z, 30.0)
+            self.assertGreater(task.target.distance_to(sim.drones[task.task_id.replace("wp-", "drone-")].position), 50.0)
+        _scene_payload(1.0, state)
+        before = {d.drone_id: (d.position.x, d.position.y) for d in sim.drones.values()}
+        _scene_payload(1.2, state)
+        for drone in sim.drones.values():
+            moved = math.dist(before[drone.drone_id], (drone.position.x, drone.position.y))
+            self.assertLessEqual(moved, sim.speed_mps * 0.2 + 1e-6)
+            self.assertGreater(moved, 0.0)
+
+    def test_second_prompt_keeps_current_positions(self) -> None:
+        state = build_mission_state("recon")
+        apply_mission_plan(state, LLMPlanner().plan("4 drones at 30m to (100, 100)"))
+        for drone in state["sim"].drones.values():
+            drone.position = type(drone.position)(50.0, 10.0, 12.0)
+        held = {d.drone_id: (d.position.x, d.position.y, d.position.z) for d in state["sim"].drones.values()}
+        apply_mission_plan(state, LLMPlanner().plan("4 drones in line at 20m to (-40, 15)"))
+        for drone in state["sim"].drones.values():
+            self.assertEqual((drone.position.x, drone.position.y, drone.position.z), held[drone.drone_id])
+            self.assertGreater(drone.position.distance_to(state["sim"].tasks[f"wp-{drone.drone_id.split('-')[1]}"].target), 1.0)
 
     def test_main_defaults_to_loopback_bind(self) -> None:
         sig = inspect.signature(main)
