@@ -1,5 +1,6 @@
 """Unit tests for UDP, TCP, and TLS CoT senders."""
 
+import os
 import socket
 import subprocess
 import threading
@@ -58,6 +59,7 @@ class TestTakSender(unittest.TestCase):
 
     def test_passphrase_redacted_in_repr_subprocess_and_exception(self) -> None:
         secret = "s3cr3t-p12-pw"
+        pem_secret = "temp-pem-sentinel"
         cfg = TakSenderConfig(
             host="tak.local",
             port=8089,
@@ -69,14 +71,25 @@ class TestTakSender(unittest.TestCase):
 
         with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_ctx, patch(
             "swarm_net.tak_sender.subprocess.run"
-        ) as mock_run:
+        ) as mock_run, patch(
+            "swarm_net.tak_sender.secrets.token_urlsafe", return_value=pem_secret
+        ):
             mock_ctx.return_value = MagicMock()
-            mock_run.side_effect = subprocess.CalledProcessError(1, ["openssl", "pkcs12"])
+            pem_out: dict[str, str] = {}
+
+            def fail(cmd, *args, **kwargs):
+                pem_out["path"] = cmd[cmd.index("-out") + 1]
+                raise subprocess.CalledProcessError(1, cmd, stderr=b"pkcs12 failed")
+
+            mock_run.side_effect = fail
             with self.assertRaises(subprocess.CalledProcessError) as err_ctx:
                 build_ssl_context(cfg)
-            self.assertNotIn(secret, str(err_ctx.exception))
-            cmd_args = mock_run.call_args.args[0]
-            self.assertTrue(all(secret not in str(arg) for arg in cmd_args))
+            shown = str(err_ctx.exception)
+            cmd_args = [str(arg) for arg in mock_run.call_args.args[0]]
+            for marker in (secret, pem_secret):
+                self.assertNotIn(marker, shown)
+                self.assertTrue(all(marker not in arg for arg in cmd_args))
+            self.assertFalse(os.path.exists(pem_out["path"]))
 
     def test_p12_ssl_context_avoids_unencrypted_key_export(self) -> None:
         with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_create, patch(
