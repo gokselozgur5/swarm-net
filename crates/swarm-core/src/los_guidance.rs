@@ -131,3 +131,44 @@ pub fn pn_intercept_accel(
     let accel = cross(los_rate, r_unit).scale(cfg.nav_gain * closing_speed);
     Ok(accel.clamp_norm(cfg.max_accel))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_cross_track_error_and_degenerate() {
+        let a = Vec3::new(0.0, 0.0, 0.0);
+        let b = Vec3::new(100.0, 0.0, 0.0);
+        let cte = cross_track_error(Vec3::new(25.0, 3.0, 4.0), a, b).unwrap();
+        assert!((cte - 5.0).abs() < 1e-9);
+        let end_cte = cross_track_error(Vec3::new(103.0, 4.0, 0.0), a, b).unwrap();
+        assert!((end_cte - 5.0).abs() < 1e-9);
+        assert!(matches!(cross_track_error(a, a, a), Err(LosError::DegenerateSegment)));
+    }
+
+    #[test]
+    fn test_l1_tracks_3d_offset_and_zero_on_path() {
+        let cfg = LosConfig::default();
+        let (a, b) = (Vec3::new(0.0, 0.0, 0.0), Vec3::new(200.0, 0.0, 0.0));
+        let vel = Vec3::new(10.0, 0.0, 0.0);
+        let on_path = l1_guidance_accel(Vec3::new(20.0, 0.0, 0.0), vel, a, b, &cfg).unwrap();
+        assert!(on_path.norm() < 1e-9);
+        let off_path = l1_guidance_accel(Vec3::new(20.0, -5.0, -4.0), vel, a, b, &cfg).unwrap();
+        assert!(off_path.y > 0.0 && off_path.z > 0.0);
+        assert!(off_path.norm() <= cfg.max_accel + 1e-9);
+    }
+
+    #[test]
+    fn test_pn_intercept_lead_and_invalid_config() {
+        let cfg = LosConfig::default();
+        let p0 = Vec3::default();
+        let tp = Vec3::new(100.0, 0.0, 0.0);
+        let head_on = pn_intercept_accel(p0, Vec3::new(10.0, 0.0, 0.0), tp, Vec3::new(-5.0, 0.0, 0.0), &cfg).unwrap();
+        assert!(head_on.norm() < 1e-9);
+        let lead = pn_intercept_accel(p0, Vec3::new(10.0, 0.0, 0.0), tp, Vec3::new(0.0, 5.0, 3.0), &cfg).unwrap();
+        assert!(lead.y > 0.0 && lead.z > 0.0 && lead.norm() <= cfg.max_accel + 1e-9);
+        let bad = LosConfig { nav_gain: 0.0, ..cfg };
+        assert!(matches!(pn_intercept_accel(p0, p0, tp, p0, &bad), Err(LosError::InvalidConfig(_))));
+    }
+}
