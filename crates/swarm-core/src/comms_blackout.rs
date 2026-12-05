@@ -1,5 +1,7 @@
 //! RF communications blackout dead-reckoning and rally point fallback.
 
+use crate::vec3::Vec3;
+
 /// Errors returned by blackout tracking and rally fallback selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlackoutError {
@@ -38,4 +40,43 @@ impl Default for BlackoutConfig {
             min_rally_clearance_m: 5.0,
         }
     }
+}
+
+impl BlackoutConfig {
+    /// Validates threshold ordering and non-negative finite drift bounds.
+    pub fn validate(&self) -> Result<(), BlackoutError> {
+        let non_neg = [
+            self.base_uncertainty_m,
+            self.drift_rate_mps,
+            self.min_rally_clearance_m,
+        ];
+        if !self.degraded_timeout_s.is_finite()
+            || self.degraded_timeout_s <= 0.0
+            || !self.blackout_timeout_s.is_finite()
+            || self.blackout_timeout_s < self.degraded_timeout_s
+            || non_neg.iter().any(|v| !v.is_finite() || *v < 0.0)
+            || !self.max_drift_radius_m.is_finite()
+            || self.max_drift_radius_m < self.base_uncertainty_m
+        {
+            return Err(BlackoutError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Candidate safe rally point for comms-blackout fallback.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RallyPoint {
+    pub id: u32,
+    pub position: Vec3,
+    pub safe_radius_m: f64,
+}
+
+/// Selected rally point and clearance metrics relative to drift uncertainty.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RallySelection {
+    pub rally_id: u32,
+    pub position: Vec3,
+    pub distance_m: f64,
+    pub clearance_margin_m: f64,
 }
