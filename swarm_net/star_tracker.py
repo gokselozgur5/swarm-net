@@ -141,3 +141,33 @@ def _jacobi_largest_eigenvector_4x4(mat: list[list[float]]) -> Quat:
     norm = math.sqrt(sum(x * x for x in q_raw))
     sign = -1.0 if q_raw[0] < 0.0 else 1.0
     return (sign * q_raw[0] / norm, sign * q_raw[1] / norm, sign * q_raw[2] / norm, sign * q_raw[3] / norm)
+
+
+def solve_wahba_davenport(
+    body_vectors: Sequence[Vec3],
+    inertial_vectors: Sequence[Vec3],
+    weights: Sequence[float] | None = None,
+) -> tuple[Mat3, Quat]:
+    """Estimate proper body-from-inertial rotation via Davenport q-method."""
+    n = len(body_vectors)
+    if n < 2 or n != len(inertial_vectors):
+        raise ValueError("Require at least 2 paired body and inertial vectors")
+    w_seq = [1.0] * n if weights is None else list(weights)
+    if len(w_seq) != n or any(not math.isfinite(w) or w <= 0.0 for w in w_seq):
+        raise ValueError("Weights must match vector count and be positive finite")
+    b_mat = [[0.0, 0.0, 0.0] for _ in range(3)]
+    for b_vec, r_vec, w in zip(body_vectors, inertial_vectors, w_seq):
+        bn, rn = normalize_vector(b_vec), normalize_vector(r_vec)
+        for i in range(3):
+            for j in range(3):
+                b_mat[i][j] += w * bn[i] * rn[j]
+    sigma = b_mat[0][0] + b_mat[1][1] + b_mat[2][2]
+    z = (b_mat[2][1] - b_mat[1][2], b_mat[0][2] - b_mat[2][0], b_mat[1][0] - b_mat[0][1])
+    k_mat = [
+        [sigma, z[0], z[1], z[2]],
+        [z[0], 2.0 * b_mat[0][0] - sigma, b_mat[0][1] + b_mat[1][0], b_mat[0][2] + b_mat[2][0]],
+        [z[1], b_mat[1][0] + b_mat[0][1], 2.0 * b_mat[1][1] - sigma, b_mat[1][2] + b_mat[2][1]],
+        [z[2], b_mat[2][0] + b_mat[0][2], b_mat[2][1] + b_mat[1][2], 2.0 * b_mat[2][2] - sigma],
+    ]
+    quat = _jacobi_largest_eigenvector_4x4(k_mat)
+    return quaternion_to_matrix(quat), quat
