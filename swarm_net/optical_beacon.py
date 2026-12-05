@@ -43,3 +43,40 @@ class BearingObservation:
     elevation_rad: float = 0.0
     confidence: float = 1.0
     beacon_id: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class StrobeConfig:
+    """Configuration for optical strobe framing, threshold, and parity."""
+
+    bit_period_s: float = 0.02
+    preamble_bits: tuple[int, ...] = (1, 0, 1, 0)
+    id_bits: int = 8
+    parity_bit: bool = True
+    threshold: Optional[float] = None
+    min_contrast: float = 1.5
+
+
+@dataclass(frozen=True)
+class TriangulationConfig:
+    """Configuration for 2D/3D optical bearing triangulation and gating."""
+
+    max_range_m: float = 10000.0
+    min_baseline_m: float = 0.5
+    min_cross_sin: float = 0.05
+    regularization: float = 1e-6
+    residual_scale_rad: float = 0.05
+
+
+@dataclass(frozen=True)
+class OpticalLocalization:
+    """Triangulated 2D/3D optical beacon position and quality metrics."""
+
+    beacon_id: Optional[int]
+    position: Vec3
+    is_3d: bool
+    angular_rms_rad: float
+    baseline_m: float
+    gdop_proxy: float
+    confidence: float
+    used_observations: int
