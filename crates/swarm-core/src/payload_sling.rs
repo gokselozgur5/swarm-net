@@ -166,3 +166,27 @@ pub fn compute_anti_sway_accel(
     }
     Ok(SlingDampingCommand { accel_x_mps2: raw_ax, accel_y_mps2: raw_ay, saturated: false })
 }
+
+/// Evaluates swing angle and cable tension against configured safety limits.
+pub fn evaluate_sling_envelope(
+    config: &PayloadSlingConfig,
+    state: &SlingState,
+    vertical_accel_mps2: f64,
+) -> Result<SlingEnvelopeEvaluation, PayloadSlingError> {
+    let tension_n = estimate_sling_tension_n(config, state, vertical_accel_mps2)?;
+    let total_angle_rad = state.total_angle_rad();
+    let warn_limit = config.max_swing_angle_rad * config.warning_swing_ratio;
+    let status = if tension_n > config.max_tension_n {
+        SlingEnvelopeStatus::TensionExceeded
+    } else if tension_n < config.min_tension_n {
+        SlingEnvelopeStatus::TensionLow
+    } else if total_angle_rad > config.max_swing_angle_rad {
+        SlingEnvelopeStatus::SwingExceeded
+    } else if total_angle_rad >= warn_limit {
+        SlingEnvelopeStatus::SwingWarning
+    } else {
+        SlingEnvelopeStatus::Safe
+    };
+    let is_safe = matches!(status, SlingEnvelopeStatus::Safe | SlingEnvelopeStatus::SwingWarning);
+    Ok(SlingEnvelopeEvaluation { total_angle_rad, tension_n, status, is_safe })
+}
