@@ -238,3 +238,34 @@ def compute_dispersion_ellipse(
         orientation_rad=angle,
         sigma_scale=sigma_scale,
     )
+
+
+@dataclass(frozen=True)
+class LandingPrediction:
+    """Combined vertical descent, wind-drifted landing center, and dispersion footprint."""
+
+    landing_center: Vec3
+    descent: DescentPrediction
+    dispersion: DispersionEllipse
+    ballistic_drift_m: tuple[float, float]
+    wind_drift_m: tuple[float, float]
+
+
+def predict_parabolic_landing(
+    release: ReleaseState,
+    default_wind: tuple[float, float] = (0.0, 0.0),
+    wind_layers: Sequence[WindLayer] = (),
+    cfg: ParachuteConfig = ParachuteConfig(),
+    sigma_scale: float = 2.0,
+) -> LandingPrediction:
+    """Predict emergency parachute landing center, descent profile, and 2-sigma ellipse."""
+    descent = compute_descent_profile(release, cfg)
+    ballistic_dx, ballistic_dy = compute_ballistic_drift(release, descent, cfg)
+    wind_dx, wind_dy = compute_wind_drift(
+        descent.opening_altitude_agl_m, descent.terminal_sink_mps, default_wind, wind_layers
+    )
+    cx = release.position.x + ballistic_dx + wind_dx
+    cy = release.position.y + ballistic_dy + wind_dy
+    dispersion = compute_dispersion_ellipse((cx, cy), release, descent, (wind_dx, wind_dy), cfg, sigma_scale)
+    center = Vec3(cx, cy, release.ground_elevation_m)
+    return LandingPrediction(center, descent, dispersion, (ballistic_dx, ballistic_dy), (wind_dx, wind_dy))
