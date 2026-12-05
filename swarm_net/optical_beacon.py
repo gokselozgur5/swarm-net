@@ -371,3 +371,41 @@ def _evaluate_bearing_fit(
         weighted_sq += obs.confidence * ang * ang
         total_w += obs.confidence
     return math.sqrt(weighted_sq / total_w)
+
+
+def triangulate_bearings(
+    observations: Sequence[BearingObservation],
+    config: TriangulationConfig = TriangulationConfig(),
+    force_2d: Optional[bool] = None,
+    beacon_id: Optional[int] = None,
+) -> OpticalLocalization:
+    """Triangulate 2D/3D beacon position from multi-observer optical bearings."""
+    validate_triangulation_config(config)
+    selected = [o for o in observations if beacon_id is None or o.beacon_id == beacon_id]
+    if len(selected) < 2:
+        raise ValueError("at least 2 bearing observations are required for triangulation")
+    for obs in selected:
+        validate_bearing_observation(obs)
+    is_3d = _detect_bearing_is_3d(selected, force_2d)
+    rays = [bearing_to_unit_vector(o.azimuth_rad, o.elevation_rad if is_3d else 0.0) for o in selected]
+    baseline, max_cross = _geometry_spread(selected, rays)
+    if baseline < config.min_baseline_m:
+        raise ValueError("observer baseline is below min_baseline_m")
+    if max_cross < config.min_cross_sin:
+        raise ValueError("bearing rays are nearly parallel (insufficient crossing angle)")
+    est = _solve_ray_intersection(selected, rays, is_3d, config.regularization)
+    rms = _evaluate_bearing_fit(est, selected, rays, is_3d, config.max_range_m)
+    gdop_proxy = 1.0 / max(max_cross, 1e-6)
+    confidence = min(1.0, max_cross) * math.exp(-rms / config.residual_scale_rad)
+    ids = {o.beacon_id for o in selected if o.beacon_id is not None}
+    resolved_id = beacon_id if beacon_id is not None else (next(iter(ids)) if len(ids) == 1 else None)
+    return OpticalLocalization(
+        beacon_id=resolved_id,
+        position=est,
+        is_3d=is_3d,
+        angular_rms_rad=rms,
+        baseline_m=baseline,
+        gdop_proxy=gdop_proxy,
+        confidence=confidence,
+        used_observations=len(selected),
+    )
