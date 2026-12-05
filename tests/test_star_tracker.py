@@ -5,8 +5,13 @@ import math
 import pytest
 
 from swarm_net.star_tracker import (
+    CatalogStar,
+    LostInSpaceStarTracker,
+    StarCatalog,
+    StarObservation,
     StarTrackerConfig,
     angular_distance_rad,
+    estimate_attitude_lost_in_space,
     normalize_vector,
     quaternion_to_matrix,
     radec_to_unit_vector,
@@ -45,3 +50,32 @@ def test_davenport_wahba_recovers_arbitrary_rotation() -> None:
     for row_est, row_true in zip(r_est, r_true):
         assert row_est == pytest.approx(row_true, abs=1e-9)
     assert abs(sum(a * b for a, b in zip(q_est, q_true))) == pytest.approx(1.0, abs=1e-9)
+
+
+def _sample_catalog() -> StarCatalog:
+    coords = [
+        (101, 10.0, 12.0, 1.1),
+        (102, 24.5, 19.0, 1.8),
+        (103, 39.0, 7.5, 2.2),
+        (104, 52.0, 29.0, 2.5),
+        (105, 71.0, -8.0, 3.0),
+        (106, 95.0, 41.0, 3.2),
+        (107, 145.0, -25.0, 2.7),
+        (108, 210.0, 55.0, 1.5),
+    ]
+    return StarCatalog([CatalogStar(sid, radec_to_unit_vector(ra, dec), mag) for sid, ra, dec, mag in coords])
+
+
+def test_catalog_duplicate_id_and_lost_in_space_match() -> None:
+    with pytest.raises(ValueError):
+        StarCatalog([CatalogStar(1, (1.0, 0.0, 0.0)), CatalogStar(1, (0.0, 1.0, 0.0)), CatalogStar(2, (0.0, 0.0, 1.0))])
+    catalog = _sample_catalog()
+    r_true = quaternion_to_matrix(_quat_from_axis_angle((-0.4, 0.7, 0.58), 2.05))
+    subset = [s for s in catalog.stars if s.star_id in (101, 102, 103, 104, 105)]
+    obs = [StarObservation(rotate_vector(r_true, s.unit_vector)) for s in reversed(subset)]
+    est = estimate_attitude_lost_in_space(obs, catalog)
+    assert est.valid and est.reason == "ok"
+    assert est.inlier_count == 5 and set(est.matched_star_ids) == {101, 102, 103, 104, 105}
+    assert est.rms_error_rad < 1e-8 and est.confidence > 0.99
+    for row_est, row_true in zip(est.rotation_matrix, r_true):
+        assert row_est == pytest.approx(row_true, abs=1e-7)
