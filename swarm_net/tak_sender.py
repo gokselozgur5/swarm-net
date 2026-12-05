@@ -1,6 +1,7 @@
 """CoT transport senders for UDP, TCP, and TLS-secured TAK Server."""
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 import secrets
 import socket
@@ -32,16 +33,26 @@ def _load_p12_into_context(
     pw = passphrase or ""
     pem_password = secrets.token_urlsafe(32)
     with tempfile.NamedTemporaryFile(suffix=".pem") as pem_tmp:
-        subprocess.run(
-            [
-                "openssl", "pkcs12", "-in", str(Path(p12_path)),
-                "-out", pem_tmp.name, "-passin", "stdin",
-                "-passout", f"pass:{pem_password}",
-            ],
-            input=f"{pw}\n".encode("utf-8"),
-            check=True,
-            capture_output=True,
-        )
+        read_fd, write_fd = os.pipe()
+        try:
+            os.write(write_fd, f"{pem_password}\n".encode("utf-8"))
+            os.close(write_fd)
+            write_fd = -1
+            subprocess.run(
+                [
+                    "openssl", "pkcs12", "-in", str(Path(p12_path)),
+                    "-out", pem_tmp.name, "-passin", "stdin",
+                    "-passout", f"fd:{read_fd}",
+                ],
+                input=f"{pw}\n".encode("utf-8"),
+                check=True,
+                capture_output=True,
+                pass_fds=(read_fd,),
+            )
+        finally:
+            if write_fd >= 0:
+                os.close(write_fd)
+            os.close(read_fd)
         ctx.load_cert_chain(certfile=pem_tmp.name, password=pem_password)
 
 
