@@ -359,4 +359,51 @@ mod tests {
         let c_noisy = compute_residual_confidence(2.5, 5, 4, true, 1.5);
         assert!(c_clean > 0.9 && c_noisy < c_clean);
     }
+
+    #[test]
+    fn localizes_2d_and_3d_beacons_accurately() {
+        let rx_2d = vec![
+            (1, Vec3::new(0.0, 0.0, 10.0)),
+            (2, Vec3::new(100.0, 0.0, 10.0)),
+            (3, Vec3::new(0.0, 100.0, 10.0)),
+            (4, Vec3::new(100.0, 100.0, 10.0)),
+        ];
+        let src_2d = Vec3::new(32.0, 68.0, 10.0);
+        let obs_2d = synth_obs(&rx_2d, src_2d, 10.0, DEFAULT_SPEED_OF_SOUND_MPS);
+        let cfg_2d = BeaconSolverConfig { mode: SolverMode::Plan2D, ..Default::default() };
+        let est_2d = localize_acoustic_beacon(&obs_2d, None, &cfg_2d).unwrap();
+        assert!(est_2d.converged && est_2d.position.sub(src_2d).norm() < 0.05);
+
+        let rx_3d = vec![
+            (1, Vec3::new(0.0, 0.0, 0.0)),
+            (2, Vec3::new(120.0, 0.0, 15.0)),
+            (3, Vec3::new(0.0, 120.0, 25.0)),
+            (4, Vec3::new(120.0, 120.0, 5.0)),
+            (5, Vec3::new(60.0, 60.0, 90.0)),
+        ];
+        let src_3d = Vec3::new(45.0, 75.0, 38.0);
+        let obs_3d = synth_obs(&rx_3d, src_3d, 2.5, DEFAULT_SPEED_OF_SOUND_MPS);
+        let est_3d = localize_acoustic_beacon(&obs_3d, None, &BeaconSolverConfig::default()).unwrap();
+        assert!(est_3d.converged && est_3d.position.sub(src_3d).norm() < 0.05);
+        assert!(est_3d.confidence > 0.95 && est_3d.rms_residual_m < 0.02);
+    }
+
+    #[test]
+    fn rejects_insufficient_or_singular_geometry_and_tracks_noise() {
+        let colinear = vec![
+            (1, Vec3::new(0.0, 0.0, 0.0)),
+            (2, Vec3::new(40.0, 0.0, 0.0)),
+            (3, Vec3::new(80.0, 0.0, 0.0)),
+        ];
+        let obs_col = synth_obs(&colinear, Vec3::new(30.0, 25.0, 0.0), 0.0, 343.0);
+        let cfg_2d = BeaconSolverConfig { mode: SolverMode::Plan2D, ..Default::default() };
+        assert_eq!(
+            localize_acoustic_beacon(&obs_col[..2], None, &cfg_2d),
+            Err(AcousticBeaconError::InsufficientReceivers)
+        );
+        assert_eq!(
+            localize_acoustic_beacon(&obs_col, None, &cfg_2d),
+            Err(AcousticBeaconError::SingularGeometry)
+        );
+    }
 }
