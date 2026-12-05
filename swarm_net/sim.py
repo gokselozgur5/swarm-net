@@ -33,8 +33,10 @@ class SwarmSimulation:
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self.drones.values():
-            linked = drone.drone_id not in self.mesh.jammed_nodes and bool(drone.neighbors)
-            if drone.alive and linked:
+            heard = drone.drone_id not in self.mesh.jammed_nodes and (
+                bool(drone.neighbors) or drone.active_task_id is not None
+            )
+            if drone.alive and heard:
                 drone.last_heartbeat = self.sim_time
         self._move_drones(dt)
 
