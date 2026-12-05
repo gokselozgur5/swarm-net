@@ -436,3 +436,35 @@ class OpticalBeaconTracker:
         """Triangulate a single tracked beacon ID from accumulated bearings."""
         obs = self._observations.get(beacon_id, ())
         return triangulate_bearings(obs, self.triangulation_config, force_2d=force_2d, beacon_id=beacon_id)
+
+    def ingest_strobe(
+        self,
+        observer_id: str,
+        observer_pos: Vec3,
+        azimuth_rad: float,
+        samples: Sequence[StrobePulse],
+        elevation_rad: float = 0.0,
+        confidence: float = 1.0,
+    ) -> list[StrobeFrame]:
+        """Decode valid strobe frames and associate bearing rays with each ID."""
+        frames = decode_strobe_stream(samples, self.strobe_config, require_valid_parity=True)
+        for beacon_id in dict.fromkeys(f.beacon_id for f in frames):
+            self.add_bearing(
+                BearingObservation(
+                    observer_id=observer_id,
+                    observer_pos=observer_pos,
+                    azimuth_rad=azimuth_rad,
+                    elevation_rad=elevation_rad,
+                    confidence=confidence,
+                    beacon_id=beacon_id,
+                )
+            )
+        return frames
+
+    def localize_all(self, force_2d: Optional[bool] = None) -> dict[int, OpticalLocalization]:
+        """Triangulate all tracked beacons that have at least 2 bearing rays."""
+        return {
+            bid: triangulate_bearings(obs, self.triangulation_config, force_2d=force_2d, beacon_id=bid)
+            for bid, obs in sorted(self._observations.items())
+            if len(obs) >= 2
+        }
