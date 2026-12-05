@@ -153,3 +153,38 @@ def reject_outliers(
         is_inlier = diff == 0.0 if scale == 0.0 else (diff / scale) <= mad_sigma
         (inliers if is_inlier else rejected).append(sample)
     return inliers, rejected
+
+
+def estimate_skew_drift(
+    samples: Sequence[ClockSample],
+    config: Optional[ClockFilterConfig] = None,
+) -> SkewEstimate:
+    """Reject outliers and fit a linear offset-plus-drift model anchored at latest t_local."""
+    cfg = config or ClockFilterConfig()
+    validate_filter_config(cfg)
+    inliers, rejected = reject_outliers(samples, max_rtt_s=cfg.max_rtt_s, mad_sigma=cfg.mad_sigma)
+    if not inliers:
+        raise ValueError("no valid inlier clock samples available")
+    ordered = sorted(inliers, key=lambda s: s.t_local)
+    anchor = ordered[-1].t_local
+    xs = [s.t_local - anchor for s in ordered]
+    ys = [s.offset_s for s in ordered]
+    x_mean = statistics.fmean(xs)
+    y_mean = statistics.fmean(ys)
+    s_xx = sum((x - x_mean) ** 2 for x in xs)
+    if len(ordered) >= cfg.min_samples_for_drift and s_xx > 0.0:
+        drift_rate = sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, ys)) / s_xx
+        offset_s = y_mean - drift_rate * x_mean
+    else:
+        drift_rate = 0.0
+        offset_s = y_mean
+    rms = math.sqrt(statistics.fmean((y - (offset_s + drift_rate * x)) ** 2 for x, y in zip(xs, ys)))
+    return SkewEstimate(
+        anchor_local_s=anchor,
+        offset_s=offset_s,
+        drift_rate=drift_rate,
+        skew_ppm=drift_rate * 1e6,
+        residual_rms_s=rms,
+        sample_count=len(ordered),
+        rejected_count=len(rejected),
+    )
