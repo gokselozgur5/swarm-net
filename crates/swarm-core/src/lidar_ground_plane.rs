@@ -66,3 +66,37 @@ impl RansacConfig {
         Ok(())
     }
 }
+
+/// Safety thresholds for approving a fitted LiDAR ground patch for landing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LandingSafetyConfig {
+    pub max_tilt_deg: f64,
+    pub max_roughness_rms_m: f64,
+    pub min_inlier_ratio: f64,
+    pub min_inliers: usize,
+}
+
+impl Default for LandingSafetyConfig {
+    fn default() -> Self {
+        Self { max_tilt_deg: 12.0, max_roughness_rms_m: 0.06, min_inlier_ratio: 0.60, min_inliers: 6 }
+    }
+}
+
+impl LandingSafetyConfig {
+    /// Validates finite landing slope, roughness, and inlier support bounds.
+    pub fn validate(&self) -> Result<(), GroundPlaneError> {
+        if !self.max_tilt_deg.is_finite() || !(0.0..90.0).contains(&self.max_tilt_deg) {
+            return Err(GroundPlaneError::InvalidConfig("max_tilt_deg must be in [0, 90)"));
+        }
+        if !self.max_roughness_rms_m.is_finite() || self.max_roughness_rms_m < 0.0 {
+            return Err(GroundPlaneError::InvalidConfig("max_roughness_rms_m must be non-negative"));
+        }
+        if !self.min_inlier_ratio.is_finite() || !(0.0..=1.0).contains(&self.min_inlier_ratio) {
+            return Err(GroundPlaneError::InvalidConfig("min_inlier_ratio must be in [0, 1]"));
+        }
+        if self.min_inliers < 3 {
+            return Err(GroundPlaneError::InvalidConfig("min_inliers must be at least 3"));
+        }
+        Ok(())
+    }
+}
