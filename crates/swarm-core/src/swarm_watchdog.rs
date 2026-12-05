@@ -255,6 +255,23 @@ impl SwarmWatchdog {
         }
         Ok(events)
     }
+
+    /// Returns a live status snapshot for `id` evaluated at `now_ms`.
+    pub fn subsystem_status(&self, id: &str, now_ms: u64) -> Result<SubsystemStatus, WatchdogError> {
+        if now_ms < self.last_tick_ms {
+            return Err(WatchdogError::NonMonotonicTimestamp);
+        }
+        let entry = self.subsystems.get(id).ok_or(WatchdogError::UnknownSubsystem)?;
+        let (missed_ticks, health, action) = evaluate_entry(entry, now_ms, self.config.deadman_timeout_ms);
+        Ok(SubsystemStatus {
+            id: id.to_string(),
+            health,
+            action,
+            missed_ticks,
+            last_heartbeat_ms: entry.last_heartbeat_ms,
+            critical: entry.config.critical,
+        })
+    }
 }
 
 fn evaluate_entry(
