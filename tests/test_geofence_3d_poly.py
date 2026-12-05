@@ -74,3 +74,29 @@ def test_keep_out_containment_and_signed_distance_polarity() -> None:
     assert nfz.contains(Vec3(2.0, 2.0, 30.0)) is True
     assert nfz.signed_distance(Vec3(2.0, 2.0, 15.0)) == pytest.approx(2.0)
     assert nfz.signed_distance(Vec3(6.0, 6.0, 15.0)) == pytest.approx(-2.0)
+
+
+def test_push_out_vector_and_clamp_keep_in() -> None:
+    fence = Geofence3DPoly(L_SHAPE, min_alt=10.0, max_alt=50.0)
+    assert fence.push_out_vector(Vec3(2.0, 2.0, 20.0)) == Vec3(0.0, 0.0, 0.0)
+    v_side = fence.push_out_vector(Vec3(12.0, 2.0, 25.0))
+    assert (v_side.x, v_side.y, v_side.z) == pytest.approx((-2.0, 0.0, 0.0))
+    v_corner = fence.push_out_vector(Vec3(13.0, 2.0, 54.0))
+    assert (v_corner.x, v_corner.y, v_corner.z) == pytest.approx((-3.0, 0.0, -4.0))
+    assert math.hypot(v_corner.x, v_corner.y, v_corner.z) == pytest.approx(5.0)
+    clamped = fence.clamp(Vec3(13.0, 2.0, 54.0))
+    assert fence.contains(clamped) is True
+    assert clamped == Vec3(10.0, 2.0, 50.0)
+
+
+def test_push_out_vector_keep_out_shortest_exit_and_swarm_eval() -> None:
+    nfz = Geofence3DPoly(U_SHAPE, min_alt=10.0, max_alt=30.0, mode=FenceMode.KEEP_OUT)
+    v_wall = nfz.push_out_vector(Vec3(1.0, 5.0, 20.0))
+    assert (v_wall.x, v_wall.y, v_wall.z) == pytest.approx((-1.0, 0.0, 0.0))
+    v_roof = nfz.push_out_vector(Vec3(2.0, 2.0, 29.0))
+    assert (v_roof.x, v_roof.y, v_roof.z) == pytest.approx((0.0, 0.0, 1.0))
+    results = nfz.evaluate_swarm({"d1": Vec3(6.0, 6.0, 20.0), "d2": Vec3(2.0, 2.0, 29.0)})
+    assert results["d1"].inside is True
+    assert results["d1"].push_out == Vec3(0.0, 0.0, 0.0)
+    assert results["d2"].inside is False
+    assert results["d2"].clamped_point == Vec3(2.0, 2.0, 30.0)
