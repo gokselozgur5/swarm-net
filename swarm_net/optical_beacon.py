@@ -64,7 +64,7 @@ class TriangulationConfig:
     max_range_m: float = 10000.0
     min_baseline_m: float = 0.5
     min_cross_sin: float = 0.05
-    regularization: float = 1e-6
+    regularization: float = 1e-10
     residual_scale_rad: float = 0.05
 
 
@@ -320,11 +320,16 @@ def _solve_ray_intersection(
     regularization: float,
 ) -> Vec3:
     dim = 3 if is_3d else 2
+    total_w = sum(o.confidence for o in observations)
+    center = [
+        sum(o.confidence * getattr(o.observer_pos, ax) for o in observations) / total_w
+        for ax in ("x", "y", "z")[:dim]
+    ]
     a_mat = [[regularization if i == j else 0.0 for j in range(dim)] for i in range(dim)]
     b_vec = [0.0] * dim
     for obs, ray in zip(observations, rays):
         d = (ray.x, ray.y, ray.z) if is_3d else (math.cos(obs.azimuth_rad), math.sin(obs.azimuth_rad))
-        p = (obs.observer_pos.x, obs.observer_pos.y, obs.observer_pos.z)
+        p = (obs.observer_pos.x - center[0], obs.observer_pos.y - center[1], obs.observer_pos.z - (center[2] if is_3d else 0.0))
         w = obs.confidence
         for r in range(dim):
             for c in range(dim):
@@ -333,10 +338,9 @@ def _solve_ray_intersection(
                 b_vec[r] += w * proj * p[c]
     sol = _solve_linear_system(a_mat, b_vec)
     if is_3d:
-        return Vec3(sol[0], sol[1], sol[2])
-    total_w = sum(o.confidence for o in observations)
+        return Vec3(center[0] + sol[0], center[1] + sol[1], center[2] + sol[2])
     mean_z = sum(o.confidence * o.observer_pos.z for o in observations) / total_w
-    return Vec3(sol[0], sol[1], mean_z)
+    return Vec3(center[0] + sol[0], center[1] + sol[1], mean_z)
 
 
 def _detect_bearing_is_3d(observations: Sequence[BearingObservation], force_2d: Optional[bool]) -> bool:
