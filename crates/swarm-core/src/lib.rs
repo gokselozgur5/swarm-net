@@ -39,6 +39,7 @@ pub mod glideslope;
 pub mod gossip;
 pub mod health;
 pub mod hungarian;
+pub mod icing_guard;
 pub mod icp;
 pub mod imu_preint;
 pub mod jammer_loc;
@@ -176,6 +177,12 @@ pub use glideslope::{
 pub use gossip::{GossipEntry, GossipNode};
 pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
+pub use icing_guard::{
+    classify_icing_risk, classify_pitot_status, compute_dew_point_spread_c,
+    compute_pitot_residual_mps, compute_thrust_efficiency_drop, recommend_icing_action,
+    IcingAction, IcingAssessment, IcingGuard, IcingGuardConfig, IcingGuardError, IcingRiskLevel,
+    IcingSample, PitotStatus,
+};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
 pub use los_guidance::{
