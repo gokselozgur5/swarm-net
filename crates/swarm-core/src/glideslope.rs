@@ -97,3 +97,45 @@ impl ApproachGeometry {
         Ok(Vec3::new(dx / horiz, dy / horiz, 0.0))
     }
 }
+
+impl GlideslopeConfig {
+    /// Validates physical bounds and approach envelope limits.
+    pub fn validate(&self) -> Result<(), GlideslopeError> {
+        let pos = [
+            self.glideslope_angle_rad, self.flare_altitude_m, self.touchdown_altitude_m,
+            self.flare_tau_s, self.flare_sink_rate_mps, self.max_descent_rate_mps,
+            self.max_climb_rate_mps, self.max_lateral_vel_mps, self.max_vertical_dev_m,
+            self.max_lateral_dev_m, self.decision_height_m, self.overshoot_margin_m,
+            self.go_around_climb_mps,
+        ];
+        if pos.iter().any(|v| !v.is_finite() || *v <= 0.0) {
+            return Err(GlideslopeError::InvalidConfig("bounds must be positive and finite"));
+        }
+        if !self.altitude_gain.is_finite() || self.altitude_gain < 0.0
+            || !self.lateral_gain.is_finite() || self.lateral_gain < 0.0
+        {
+            return Err(GlideslopeError::InvalidConfig("gains must be non-negative"));
+        }
+        if self.glideslope_angle_rad >= std::f64::consts::FRAC_PI_2 {
+            return Err(GlideslopeError::InvalidConfig("glideslope_angle_rad must be < pi/2"));
+        }
+        if self.touchdown_altitude_m >= self.flare_altitude_m {
+            return Err(GlideslopeError::InvalidConfig("touchdown_altitude_m must be < flare_altitude_m"));
+        }
+        if self.flare_sink_rate_mps > self.max_descent_rate_mps {
+            return Err(GlideslopeError::InvalidConfig("flare_sink_rate_mps exceeds max_descent_rate_mps"));
+        }
+        Ok(())
+    }
+}
+
+/// 3D glideslope tracking errors relative to the nominal approach beam.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlideslopeErrorMetrics {
+    pub along_track_rem_m: f64,
+    pub cross_track_err_m: f64,
+    pub agl_m: f64,
+    pub reference_alt_m: f64,
+    pub vertical_err_m: f64,
+    pub total_err_3d_m: f64,
+}
