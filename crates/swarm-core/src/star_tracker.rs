@@ -435,3 +435,49 @@ fn match_observations(
     let rms = if matches.is_empty() { 0.0 } else { (sq_sum / matches.len() as f64).sqrt() };
     Ok((matches, rms, max_res))
 }
+
+const PERMS_3: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+
+fn score_triangle_candidate(
+    catalog: &StarCatalog,
+    obs: &[StarObservation],
+    obs_idx: [usize; 3],
+    cat_tri: &CatalogTriangle,
+    cfg: &StarTrackerConfig,
+) -> Result<Option<AttitudeEstimate>, StarTrackerError> {
+    let stars = catalog.stars();
+    let (b0, b1, b2) = (obs[obs_idx[0]].dir_body, obs[obs_idx[1]].dir_body, obs[obs_idx[2]].dir_body);
+    let (d01, d12, d02) = (
+        angular_separation_rad(b0, b1)?,
+        angular_separation_rad(b1, b2)?,
+        angular_separation_rad(b0, b2)?,
+    );
+    let mut best: Option<AttitudeEstimate> = None;
+    for p in PERMS_3 {
+        let (r0, r1, r2) = (
+            stars[cat_tri.star_indices[p[0]]].dir_inertial,
+            stars[cat_tri.star_indices[p[1]]].dir_inertial,
+            stars[cat_tri.star_indices[p[2]]].dir_inertial,
+        );
+        if (angular_separation_rad(r0, r1)? - d01).abs() > cfg.angle_tol_rad
+            || (angular_separation_rad(r1, r2)? - d12).abs() > cfg.angle_tol_rad
+            || (angular_separation_rad(r0, r2)? - d02).abs() > cfg.angle_tol_rad
+        {
+            continue;
+        }
+        let Ok(rot) = estimate_triad_attitude((b0, b1), (r0, r1)) else { continue };
+        if angular_separation_rad(b2, rot.rotate(r2))? > cfg.residual_tol_rad {
+            continue;
+        }
+        let (matches, rms, max_res) = match_observations(catalog, obs, &rot, cfg.residual_tol_rad)?;
+        if matches.len() >= cfg.min_matched_stars {
+            let replace = best.as_ref().map_or(true, |cur| {
+                matches.len() > cur.matches.len() || (matches.len() == cur.matches.len() && rms < cur.rms_residual_rad)
+            });
+            if replace {
+                best = Some(AttitudeEstimate { rotation: rot, matches, rms_residual_rad: rms, max_residual_rad: max_res });
+            }
+        }
+    }
+    Ok(best)
+}
