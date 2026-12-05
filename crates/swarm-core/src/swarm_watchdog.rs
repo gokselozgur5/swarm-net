@@ -424,6 +424,34 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_registration_does_not_advance_clock() {
+        let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
+        let cfg = SubsystemConfig::default();
+        let display_cfg = SubsystemConfig { timeout_ms: 500, ..Default::default() };
+
+        wd.register_subsystem("nav", cfg, 1).unwrap();
+        assert_eq!(wd.last_tick_ms(), 1);
+        assert_eq!(wd.subsystem_count(), 1);
+        let nav_before = wd.subsystem_status("nav", 1).unwrap();
+
+        assert_eq!(
+            wd.register_subsystem("nav", cfg, 10),
+            Err(WatchdogError::DuplicateSubsystem)
+        );
+        assert_eq!(wd.last_tick_ms(), 1);
+        assert_eq!(wd.subsystem_count(), 1);
+        assert_eq!(wd.subsystem_status("nav", 1).unwrap(), nav_before);
+
+        wd.register_subsystem("display", display_cfg, 2).unwrap();
+        assert_eq!(wd.last_tick_ms(), 2);
+        assert_eq!(wd.subsystem_count(), 2);
+
+        wd.record_heartbeat("nav", 2).unwrap();
+        assert_eq!(wd.last_tick_ms(), 2);
+        assert_eq!(wd.subsystem_status("display", 2).unwrap().last_heartbeat_ms, 2);
+    }
+
+    #[test]
     fn rejects_non_monotonic_timestamps() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 500).unwrap();
         let cfg = SubsystemConfig::default();
