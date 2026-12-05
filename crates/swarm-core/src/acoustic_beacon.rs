@@ -201,3 +201,31 @@ fn initial_position(
     let sum = observations.iter().fold(Vec3::default(), |acc, o| acc.add(o.position));
     Ok(sum.scale(1.0 / n))
 }
+
+fn unit_ray(pos: Vec3, rx: Vec3) -> (f64, Vec3) {
+    let diff = pos.sub(rx);
+    let d = diff.norm();
+    if d < 1e-9 { (0.0, Vec3::default()) } else { (d, diff.scale(1.0 / d)) }
+}
+
+fn compute_rms_residual(
+    pos: Vec3,
+    observations: &[ReceiverObservation],
+    ref_idx: usize,
+    speed: f64,
+) -> f64 {
+    let ref_obs = observations[ref_idx];
+    let mut sum_sq = 0.0;
+    let mut count = 0usize;
+    for (idx, obs) in observations.iter().enumerate() {
+        if idx == ref_idx {
+            continue;
+        }
+        let meas_diff = (obs.arrival_time_s - ref_obs.arrival_time_s) * speed;
+        let pred_diff = expected_range_difference_m(pos, obs.position, ref_obs.position);
+        let r = pred_diff - meas_diff;
+        sum_sq += r * r;
+        count += 1;
+    }
+    if count == 0 { 0.0 } else { (sum_sq / count as f64).sqrt() }
+}
