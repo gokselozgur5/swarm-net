@@ -84,3 +84,38 @@ pub struct AcousticPacket {
     pub seq: u8,
     pub payload: Vec<u8>,
 }
+
+/// Computes CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) over `data`.
+pub fn crc16_ccitt(data: &[u8]) -> u16 {
+    let mut crc: u16 = 0xFFFF;
+    for &byte in data {
+        crc ^= u16::from(byte) << 8;
+        for _ in 0..8 {
+            crc = if (crc & 0x8000) != 0 {
+                (crc << 1) ^ 0x1021
+            } else {
+                crc << 1
+            };
+        }
+    }
+    crc
+}
+
+/// Computes acoustic Doppler frequency shift (Hz) for `relative_speed_mps`.
+/// Positive `relative_speed_mps` indicates closing motion toward the receiver.
+pub fn doppler_shift_hz(
+    carrier_hz: f64,
+    relative_speed_mps: f64,
+    speed_of_sound_mps: f64,
+) -> Result<f64, AcousticModemError> {
+    if !carrier_hz.is_finite() || carrier_hz <= 0.0 {
+        return Err(AcousticModemError::InvalidConfig("carrier_hz must be positive"));
+    }
+    if !speed_of_sound_mps.is_finite() || speed_of_sound_mps <= 0.0 {
+        return Err(AcousticModemError::InvalidConfig("speed_of_sound_mps must be positive"));
+    }
+    if !relative_speed_mps.is_finite() || relative_speed_mps.abs() >= speed_of_sound_mps {
+        return Err(AcousticModemError::InvalidConfig("relative speed must be subsonic"));
+    }
+    Ok(carrier_hz * (relative_speed_mps / speed_of_sound_mps))
+}
