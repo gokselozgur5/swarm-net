@@ -207,3 +207,25 @@ class MissionSlaSnapshot:
     tier: SlaTier
     breaches: tuple[str, ...]
     sla_met: bool
+
+
+def _clamp_score(value: float) -> float:
+    return max(0.0, min(100.0, value))
+
+
+def score_lower_is_better(value: float, max_tolerable: float) -> float:
+    """Normalize a lower-is-better metric into [0.0, 100.0]."""
+    if value <= 0.0:
+        return 100.0
+    if value >= max_tolerable:
+        return 0.0
+    return _clamp_score(100.0 * (1.0 - value / max_tolerable))
+
+
+def score_higher_is_better(value: float, floor: float, target: float) -> float:
+    """Normalize a higher-is-better metric from [floor, target] into [0.0, 100.0]."""
+    if value <= floor:
+        return 0.0
+    if value >= target:
+        return 100.0
+    return _clamp_score(100.0 * (value - floor) / (target - floor))
