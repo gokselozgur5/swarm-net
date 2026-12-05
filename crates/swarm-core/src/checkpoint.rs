@@ -220,4 +220,43 @@ mod tests {
             assert!(us < 5_000, "steady-state full-store saves took {us}us");
         }
     }
+
+    mod full_store_fixture {
+        use super::*;
+        use std::time::Instant;
+
+        fn measure_full_store(cap: usize) -> (u128, u128, u128) {
+            let ids = fixed_width_ids(cap);
+            let mut store = CheckpointStore::new(cap).unwrap();
+            let empty: Vec<u8> = Vec::new();
+            fill_unique_empty_payload(&mut store, &ids);
+            let save_start = Instant::now();
+            for i in cap..cap + 32 {
+                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
+            }
+            let save_ns = save_start.elapsed().as_nanos() / 32;
+            let newest = ids.last().unwrap().clone();
+            let oldest = store.entries.first().unwrap().id.clone();
+            let newest_start = Instant::now();
+            for _ in 0..32 {
+                let _ = store.restore(&newest).unwrap();
+            }
+            let newest_ns = newest_start.elapsed().as_nanos() / 32;
+            let oldest_start = Instant::now();
+            for _ in 0..32 {
+                let _ = store.restore(&oldest).unwrap();
+            }
+            let oldest_ns = oldest_start.elapsed().as_nanos() / 32;
+            (save_ns, newest_ns, oldest_ns)
+        }
+
+        #[test]
+        #[ignore = "record release timings outside ordinary unit tests"]
+        fn record_release_timings_at_fixed_capacities() {
+            for cap in [32usize, 512, 8_192] {
+                let (save_ns, newest_ns, oldest_ns) = measure_full_store(cap);
+                eprintln!("capacity={cap} save_ns={save_ns} newest_lookup_ns={newest_ns} oldest_lookup_ns={oldest_ns}");
+            }
+        }
+    }
 }
