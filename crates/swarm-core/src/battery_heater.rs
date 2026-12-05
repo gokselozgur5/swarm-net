@@ -244,3 +244,49 @@ impl BatteryHeaterController {
         self.mode
     }
 }
+
+impl BatteryHeaterController {
+    /// Advances the heater duty controller and thermal floor guard by one step.
+    pub fn step(&mut self, sample: &BatteryPackSample<'_>) -> Result<HeaterCommand, BatteryHeaterError> {
+        if !sample.dt_s.is_finite() || sample.dt_s <= 0.0 {
+            return Err(BatteryHeaterError::NonPositiveDt);
+        }
+        let preflight = evaluate_preflight_gate(sample.cell_temps_c, sample.min_cell_v, &self.config)?;
+        let derating_factor = compute_low_temp_derating(preflight.min_temp_c, &self.config)?;
+        let max_temp_c = preflight.min_temp_c + preflight.temp_spread_c;
+        if max_temp_c >= self.config.max_temp_cutoff_c {
+            self.reset();
+            self.mode = HeaterMode::FaultCutoff;
+            return Ok(HeaterCommand {
+                mode: self.mode,
+                duty_cycle: 0.0,
+                heater_power_w: 0.0,
+                derating_factor,
+                preflight,
+            });
+        }
+        let target = if sample.in_flight { self.config.thermal_floor_c } else { self.config.target_preheat_c };
+        if preflight.min_temp_c < target - self.config.hysteresis_c {
+            self.active = true;
+        } else if preflight.min_temp_c >= target {
+            self.active = false;
+            self.integral_error = 0.0;
+        }
+        let duty_cycle = if self.active {
+            let err = (target - preflight.min_temp_c).max(0.0);
+            self.integral_error = (self.integral_error + err * sample.dt_s).clamp(0.0, 100.0);
+            self.mode = if sample.in_flight { HeaterMode::MaintainFloor } else { HeaterMode::Preheat };
+            (self.config.kp_duty * err + self.config.ki_duty * self.integral_error).clamp(0.0, 1.0)
+        } else {
+            self.mode = if preflight.min_temp_c >= self.config.thermal_floor_c { HeaterMode::ThermalHold } else { HeaterMode::Off };
+            0.0
+        };
+        Ok(HeaterCommand {
+            mode: self.mode,
+            duty_cycle,
+            heater_power_w: duty_cycle * self.config.heater_power_w,
+            derating_factor,
+            preflight,
+        })
+    }
+}
