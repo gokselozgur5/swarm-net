@@ -218,3 +218,43 @@ class SwarmWatchdog:
         if rec is None:
             raise KeyError(f"Unknown subsystem {subsystem!r} for node {node_id!r}")
         return rec
+
+    def _emit_event(
+        self,
+        node_id: str,
+        rec: _SubsystemRecord,
+        timestamp_s: float,
+        previous_health: SubsystemHealth,
+        reason: str,
+    ) -> WatchdogEvent:
+        event = WatchdogEvent(
+            node_id=node_id,
+            subsystem=rec.policy.name,
+            timestamp_s=timestamp_s,
+            previous_health=previous_health,
+            new_health=rec.health,
+            action=rec.current_action,
+            escalation_level=rec.escalation_level,
+            reason=reason,
+        )
+        self._events.append(event)
+        return event
+
+    def _recover_record(
+        self,
+        node_id: str,
+        rec: _SubsystemRecord,
+        ts: float,
+        prev: SubsystemHealth,
+    ) -> None:
+        rec.clean_streak += 1
+        if rec.clean_streak < rec.policy.recover_streak:
+            return
+        rec.health = SubsystemHealth.HEALTHY
+        rec.escalation_level = 0
+        rec.current_action = RecoveryAction.NONE
+        rec.last_escalation_s = None
+        rec.deadman_tripped = False
+        rec.clean_streak = 0
+        rec.recovery_count += 1
+        self._emit_event(node_id, rec, ts, prev, "recovered")
