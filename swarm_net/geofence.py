@@ -83,6 +83,20 @@ class NoFlyBox:
             and self.min_corner.z - margin <= pos.z <= self.max_corner.z + margin
         )
 
+    def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
+        """Return True if the segment intersects the box expanded by margin."""
+        t_lo, t_hi = 0.0, 1.0
+        for v0, dv, lo, hi in (
+            (start.x, end.x - start.x, self.min_corner.x - margin, self.max_corner.x + margin),
+            (start.y, end.y - start.y, self.min_corner.y - margin, self.max_corner.y + margin),
+            (start.z, end.z - start.z, self.min_corner.z - margin, self.max_corner.z + margin),
+        ):
+            clipped = _clip_axis(v0, dv, lo, hi, t_lo, t_hi)
+            if clipped is None:
+                return False
+            t_lo, t_hi = clipped
+        return True
+
 
 @dataclass(frozen=True)
 class GeofenceBounds:
