@@ -47,3 +47,43 @@ class QuarantineConfig:
     rehab_threshold: float = 0.75
     cooldown_s: float = 15.0
     rehab_clean_streak: int = 4
+
+    def __post_init__(self) -> None:
+        unit_fields = (
+            self.initial_trust,
+            self.jump_penalty,
+            self.invalid_sig_penalty,
+            self.replay_penalty,
+            self.recovery_step,
+            self.quarantine_threshold,
+            self.probation_threshold,
+            self.rehab_threshold,
+        )
+        if not all(math.isfinite(v) and 0.0 <= v <= 1.0 for v in unit_fields):
+            raise ValueError("trust, penalty, and threshold values must be in [0.0, 1.0]")
+        if self.quarantine_threshold >= self.probation_threshold:
+            raise ValueError("quarantine_threshold must be < probation_threshold")
+        if self.max_speed_mps <= 0.0 or not math.isfinite(self.max_speed_mps):
+            raise ValueError("max_speed_mps must be finite and > 0")
+        if self.position_tolerance_m < 0.0 or self.cooldown_s < 0.0 or self.trust_decay_rate_per_s < 0.0:
+            raise ValueError("tolerance, cooldown, and decay rate must be non-negative")
+        if self.critical_sig_failures < 1 or self.rehab_clean_streak < 1 or self.critical_jump_factor < 1.0:
+            raise ValueError("failure counts >= 1 and critical_jump_factor >= 1.0 required")
+
+
+@dataclass(frozen=True)
+class TelemetryObservation:
+    """Single node position and signature observation at timestamp_s."""
+
+    node_id: str
+    timestamp_s: float
+    position: Point3D
+    signature_valid: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.node_id or not self.node_id.strip():
+            raise ValueError("node_id must be non-empty")
+        if not math.isfinite(self.timestamp_s):
+            raise ValueError("timestamp_s must be finite")
+        if len(self.position) != 3 or not all(math.isfinite(c) for c in self.position):
+            raise ValueError("position must contain 3 finite coordinates")
