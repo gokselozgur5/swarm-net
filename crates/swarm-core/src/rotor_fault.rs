@@ -280,10 +280,19 @@ fn solve_bounded_allocation(
     }
     for iter in 0..count {
         let rem = remaining_wrench(mixer, mask, &free, &thrusts, target, count, dof);
-        let lambda = match solve_linear_system(build_gram(mixer, &free, count, dof), rem, dof) {
+        let mut gram = build_gram(mixer, &free, count, dof);
+        let lambda = match solve_linear_system(gram, rem, dof) {
             Some(l) => l,
             None if iter == 0 => return None,
-            None => return Some(thrusts),
+            None => {
+                for d in 0..dof {
+                    gram[d][d] += 1e-6;
+                }
+                match solve_linear_system(gram, rem, dof) {
+                    Some(l) => l,
+                    None => return Some(thrusts),
+                }
+            }
         };
         let mut worst: Option<(usize, f64, f64)> = None;
         for i in 0..count {
