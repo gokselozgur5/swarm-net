@@ -233,3 +233,48 @@ pub fn estimate_declination_with_config(
 pub fn estimate_declination(query: GeoMagneticQuery) -> Result<DeclinationEstimate, DeclinationError> {
     estimate_declination_with_config(query, &DeclinationConfig::default())
 }
+
+/// Configured geomagnetic declination and heading conversion estimator.
+#[derive(Debug, Clone, Copy)]
+pub struct MagneticDeclinationEstimator {
+    config: DeclinationConfig,
+}
+
+impl MagneticDeclinationEstimator {
+    /// Creates a new estimator after validating its configuration.
+    pub fn new(config: DeclinationConfig) -> Result<Self, DeclinationError> {
+        config.validate()?;
+        Ok(Self { config })
+    }
+
+    /// Estimates geomagnetic parameters at the given query point and epoch.
+    pub fn estimate(&self, query: GeoMagneticQuery) -> Result<DeclinationEstimate, DeclinationError> {
+        estimate_declination_with_config(query, &self.config)
+    }
+
+    /// Converts a magnetic heading in degrees to true heading at the given location and epoch.
+    pub fn magnetic_to_true_deg_at(
+        &self,
+        magnetic_deg: f64,
+        query: GeoMagneticQuery,
+    ) -> Result<f64, DeclinationError> {
+        if !magnetic_deg.is_finite() {
+            return Err(DeclinationError::NonFiniteInput);
+        }
+        let est = self.estimate(query)?;
+        Ok(magnetic_to_true_deg(magnetic_deg, est.declination_deg))
+    }
+
+    /// Converts a true heading in degrees to magnetic heading at the given location and epoch.
+    pub fn true_to_magnetic_deg_at(
+        &self,
+        true_deg: f64,
+        query: GeoMagneticQuery,
+    ) -> Result<f64, DeclinationError> {
+        if !true_deg.is_finite() {
+            return Err(DeclinationError::NonFiniteInput);
+        }
+        let est = self.estimate(query)?;
+        Ok(true_to_magnetic_deg(true_deg, est.declination_deg))
+    }
+}
