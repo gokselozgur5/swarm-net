@@ -28,12 +28,12 @@ class SwarmSimulation:
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by dt seconds."""
         self.sim_time += dt
-        for drone in self.drones.values():
-            if drone.alive:
-                drone.last_heartbeat = self.sim_time
         self.mesh.discover_neighbors(self.drones)
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
         self.coordinator.allocate_tasks(self.drones, self.tasks)
+        for drone in self.drones.values():
+            if drone.alive:
+                drone.last_heartbeat = self.sim_time
         self._move_drones(dt)
 
     def _move_drones(self, dt: float) -> None:
