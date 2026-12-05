@@ -41,3 +41,37 @@ def test_wgs84_projection_and_schmidt_legendre() -> None:
     assert p[2][1] == pytest.approx(math.sqrt(3.0) * math.cos(theta) * math.sin(theta))
     assert p[3][1] == pytest.approx(math.sqrt(3.0 / 8.0) * math.sin(theta) * (5.0 * math.cos(theta) ** 2 - 1.0))
     assert dp[1][1] == pytest.approx(math.cos(theta))
+
+
+def test_dipole_field_hemispheres_altitude_and_secular_drift() -> None:
+    axial = GeomagneticModel(2025.0, 2000.0, 2030.0, 6371.2, (GaussCoefficient(1, 0, -30000.0),))
+    eq = estimate_magnetic_field(0.0, 20.0, 0.0, 2025.0, axial)
+    assert eq.valid and eq.declination_deg == pytest.approx(0.0, abs=1e-9)
+    assert eq.inclination_deg == pytest.approx(0.0, abs=1e-9) and eq.north_nt > 29000.0
+    north = estimate_magnetic_field(45.0, 0.0, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
+    south = estimate_magnetic_field(-45.0, 0.0, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
+    assert north.valid and north.inclination_deg > 50.0
+    assert south.valid and south.inclination_deg < -50.0
+    low = estimate_magnetic_field(0.0, 32.8, 0.0, 2025.0)
+    high = estimate_magnetic_field(0.0, 32.8, 500.0, 2025.0)
+    assert high.total_nt < low.total_nt
+    r0, _, _ = geodetic_to_geocentric(0.0, 0.0)
+    r1, _, _ = geodetic_to_geocentric(0.0, 500.0)
+    assert high.total_nt / low.total_nt == pytest.approx((r0 / r1) ** 3, rel=1e-9)
+    y2020 = estimate_magnetic_field(40.0, -75.0, 0.0, 2020.0)
+    y2030 = estimate_magnetic_field(40.0, -75.0, 0.0, 2030.0)
+    assert y2020.declination_deg != pytest.approx(y2030.declination_deg, abs=1e-3)
+
+
+def test_geographic_poles_higher_degree_and_near_magnetic_pole_guard() -> None:
+    quad = GeomagneticModel(
+        2025.0, 2020.0, 2030.0, 6371.2,
+        (GaussCoefficient(1, 0, -29400.0), GaussCoefficient(2, 1, 3000.0, -2500.0)),
+    )
+    npole = estimate_magnetic_field(90.0, 45.0, 0.0, 2025.0, quad, min_horizontal_nt=1.0)
+    spole = estimate_magnetic_field(-90.0, 45.0, 0.0, 2025.0, quad, min_horizontal_nt=1.0)
+    assert math.isfinite(npole.declination_deg) and math.isfinite(spole.inclination_deg)
+    axial = GeomagneticModel(2025.0, 2000.0, 2030.0, 6371.2, (GaussCoefficient(1, 0, -30000.0),))
+    near_pole = estimate_magnetic_field(89.95, 0.0, 0.0, 2025.0, axial, min_horizontal_nt=100.0)
+    assert not near_pole.valid and near_pole.reason == "near_magnetic_pole"
+    assert near_pole.horizontal_nt < 100.0 and near_pole.inclination_deg > 89.0
