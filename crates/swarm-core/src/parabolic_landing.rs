@@ -262,4 +262,42 @@ mod tests {
         assert!((c[0] - 20.0 * (1.0 - (-2.0_f64).exp())).abs() < 1e-9);
         assert!(c[1].abs() < 1e-9);
     }
+
+    #[test]
+    fn dispersion_ellipse_aligns_with_wind_and_scales_2sigma() {
+        let cfg = ParachuteConfig {
+            wind_sigma_along_mps: 2.0, wind_sigma_cross_mps: 0.5,
+            deploy_sigma_s: 0.0, position_sigma_m: 0.0, ..ParachuteConfig::default()
+        };
+        let fp = predict_footprint(&cfg, &base_state(60.0)).unwrap();
+        assert!(fp.ellipse.semi_major_m > fp.ellipse.semi_minor_m);
+        assert!((fp.ellipse.semi_major_m - 4.0 * fp.descent_time_s).abs() < 1e-9);
+        assert!((fp.ellipse.orientation_rad - 3.0_f64.atan2(4.0)).abs() < 1e-9);
+        let cross_cfg = ParachuteConfig { wind_sigma_along_mps: 0.2, wind_sigma_cross_mps: 1.5, ..cfg };
+        let fp2 = predict_footprint(&cross_cfg, &base_state(60.0)).unwrap();
+        assert!((fp2.ellipse.orientation_rad - (3.0_f64.atan2(4.0) + std::f64::consts::FRAC_PI_2)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn safe_zone_checks_circle_and_polygon_conservatively() {
+        let fp = predict_footprint(&ParachuteConfig::default(), &base_state(50.0)).unwrap();
+        let c = fp.ellipse.center_xy;
+        let r = fp.ellipse.semi_major_m;
+        assert!(is_footprint_safe(&fp, &SafeZone::Circle { center_xy: c, radius_m: r + 1.0 }).unwrap());
+        assert!(!is_footprint_safe(&fp, &SafeZone::Circle { center_xy: c, radius_m: r - 1.0 }).unwrap());
+        let big_box = SafeZone::Polygon(vec![[c[0] - 100.0, c[1] - 100.0], [c[0] + 100.0, c[1] - 100.0], [c[0] + 100.0, c[1] + 100.0], [c[0] - 100.0, c[1] + 100.0]]);
+        let tight_box = SafeZone::Polygon(vec![[c[0] - 1.0, c[1] - 1.0], [c[0] + 1.0, c[1] - 1.0], [c[0] + 1.0, c[1] + 1.0], [c[0] - 1.0, c[1] + 1.0]]);
+        assert!(is_footprint_safe(&fp, &big_box).unwrap());
+        assert!(!is_footprint_safe(&fp, &tight_box).unwrap());
+    }
+
+    #[test]
+    fn validation_rejects_invalid_inputs() {
+        let cfg = ParachuteConfig::default();
+        assert_eq!(predict_footprint(&cfg, &base_state(0.0)), Err(LandingError::NonPositiveAltitude));
+        assert_eq!(predict_footprint(&ParachuteConfig { canopy_sink_rate_mps: 0.0, ..cfg }, &base_state(20.0)), Err(LandingError::InvalidConfig("gravity, sink rate, and tau must be positive")));
+        let fp = predict_footprint(&cfg, &base_state(20.0)).unwrap();
+        assert_eq!(is_footprint_safe(&fp, &SafeZone::Circle { center_xy: [0.0, 0.0], radius_m: 0.0 }), Err(LandingError::InvalidSafeZone));
+        assert_eq!(is_footprint_safe(&fp, &SafeZone::Polygon(vec![[0.0, 0.0], [1.0, 0.0]])), Err(LandingError::InvalidSafeZone));
+    }
 }
