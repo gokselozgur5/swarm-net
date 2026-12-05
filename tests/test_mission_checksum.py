@@ -65,3 +65,36 @@ def test_inclusion_proof_rejects_tampering() -> None:
     assert not verify_inclusion_proof(items[1], replace(proof, steps=(bad_step, *proof.steps[1:])))
     hex_bad = replace(proof.steps[0], sibling_hash="not-hex")
     assert not verify_inclusion_proof(items[1], replace(proof, steps=(hex_bad, *proof.steps[1:])))
+
+
+class _CustomTask:
+    def __init__(self, task_id: str) -> None:
+        self.task_id = task_id
+
+    def to_dict(self) -> dict[str, str]:
+        return {"task_id": self.task_id}
+
+
+def test_verify_mission_integrity_and_custom_to_dict() -> None:
+    items = [_CustomTask("t0"), _CustomTask("t1"), _CustomTask("t2")]
+    root = compute_merkle_root(items)
+    assert verify_mission_integrity(items, root)
+    assert not verify_mission_integrity([], root)
+    assert not verify_mission_integrity([_CustomTask("t0"), _CustomTask("bad"), _CustomTask("t2")], root)
+    with pytest.raises(TypeError, match="unsupported"):
+        canonicalize_leaf(object())
+
+
+def test_locate_diff_indices_equal_and_mismatched_lengths() -> None:
+    base = [{"wp": i, "alt": 100.0} for i in range(5)]
+    base_tree = build_merkle_tree(base)
+    assert locate_diff_indices(base_tree, base) == []
+
+    modified = [dict(x) for x in base]
+    modified[1]["alt"] = 120.0
+    modified[4]["alt"] = 90.0
+    assert locate_diff_indices(base_tree, modified) == [1, 4]
+
+    extended = [*base, {"wp": 5, "alt": 100.0}]
+    assert locate_diff_indices(base, extended) == [5]
+    assert locate_diff_indices(extended, base[:3]) == [3, 4, 5]
