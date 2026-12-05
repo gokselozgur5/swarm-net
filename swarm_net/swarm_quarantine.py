@@ -258,3 +258,50 @@ class SwarmQuarantineGuard:
         """Return True if node_id is currently latched in quarantine."""
         rec = self._nodes.get(node_id)
         return rec is not None and rec.status == NodeStatus.QUARANTINED
+
+    def apply_trust_decay(self, now_s: float) -> dict[str, NodeStatus]:
+        """Sweep all tracked nodes and apply idle trust decay up to now_s."""
+        if not math.isfinite(now_s):
+            raise ValueError("now_s must be finite")
+        updated: dict[str, NodeStatus] = {}
+        for nid, rec in list(self._nodes.items()):
+            decayed = _apply_idle_decay(rec, now_s, self._config)
+            self._nodes[nid] = decayed
+            updated[nid] = decayed.status
+        return updated
+
+    def quarantine_node(self, node_id: str, now_s: float) -> NodeTrustSnapshot:
+        """Manually latch node_id into quarantine at now_s."""
+        if not node_id or not node_id.strip() or not math.isfinite(now_s):
+            raise ValueError("node_id must be non-empty and now_s must be finite")
+        rec = self._nodes.get(node_id)
+        if rec is None:
+            nxt = NodeTrustSnapshot(node_id, 0.0, NodeStatus.QUARANTINED, now_s, None, now_s, 0, 0, 1)
+        else:
+            nxt = replace(
+                rec, trust=min(rec.trust, self._config.quarantine_threshold * 0.5),
+                status=NodeStatus.QUARANTINED, quarantined_at_s=now_s, clean_streak=0,
+            )
+        self._nodes[node_id] = nxt
+        return nxt
+
+    def rehabilitate_node(self, node_id: str, now_s: float, trust: float | None = None) -> NodeTrustSnapshot:
+        """Manually unlatch node_id to probation/trusted at now_s."""
+        if not math.isfinite(now_s):
+            raise ValueError("now_s must be finite")
+        rec = self._nodes[node_id]
+        target_trust = self._config.rehab_threshold if trust is None else trust
+        if not math.isfinite(target_trust) or not 0.0 <= target_trust <= 1.0:
+            raise ValueError("trust must be in [0.0, 1.0]")
+        status = NodeStatus.TRUSTED if target_trust >= self._config.probation_threshold else NodeStatus.PROBATION
+        nxt = replace(rec, trust=target_trust, status=status, last_seen_s=now_s, quarantined_at_s=None, clean_streak=0, invalid_sig_streak=0)
+        self._nodes[node_id] = nxt
+        return nxt
+
+    def trusted_nodes(self) -> list[str]:
+        """Return sorted node IDs currently in TRUSTED status."""
+        return sorted(nid for nid, rec in self._nodes.items() if rec.status == NodeStatus.TRUSTED)
+
+    def quarantined_nodes(self) -> list[str]:
+        """Return sorted node IDs currently latched in QUARANTINED status."""
+        return sorted(nid for nid, rec in self._nodes.items() if rec.status == NodeStatus.QUARANTINED)
