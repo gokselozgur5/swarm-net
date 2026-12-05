@@ -167,3 +167,42 @@ pub fn guard_symbol_and_tones(cfg: &AcousticModemConfig, relative_speed_mps: f64
     let signed_peak = if df0.abs() >= df1.abs() { df0 } else { df1 };
     Ok(ModemLinkMetrics { shifted_f0_hz, shifted_f1_hz, doppler_shift_hz: signed_peak, symbol_rate_baud: 1.0 / cfg.symbol_duration_s, tone_spacing_hz })
 }
+
+/// Acoustic FSK packet framer and link guard codec.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AcousticModem {
+    config: AcousticModemConfig,
+}
+
+impl AcousticModem {
+    /// Creates an acoustic modem after verifying baseline timing and tone spacing.
+    pub fn new(config: AcousticModemConfig) -> Result<Self, AcousticModemError> {
+        guard_symbol_and_tones(&config, 0.0)?;
+        Ok(Self { config })
+    }
+
+    /// Returns the active modem configuration.
+    pub fn config(&self) -> &AcousticModemConfig {
+        &self.config
+    }
+
+    /// Encodes a packet into `[preamble][sync_word][header][payload][crc16]`.
+    pub fn encode_packet(&self, packet: &AcousticPacket) -> Result<Vec<u8>, AcousticModemError> {
+        let len = packet.payload.len();
+        if len == 0 {
+            return Err(AcousticModemError::EmptyPayload);
+        }
+        if len > self.config.max_payload_len {
+            return Err(AcousticModemError::PayloadTooLarge { len, max: self.config.max_payload_len });
+        }
+        let mut frame = Vec::with_capacity(self.config.preamble_len + 8 + len);
+        frame.resize(self.config.preamble_len, PREAMBLE_BYTE);
+        frame.extend_from_slice(&self.config.sync_word.to_be_bytes());
+        let body_start = frame.len();
+        frame.extend_from_slice(&[packet.src_id, packet.dst_id, packet.seq, len as u8]);
+        frame.extend_from_slice(&packet.payload);
+        let crc = crc16_ccitt(&frame[body_start..]);
+        frame.extend_from_slice(&crc.to_be_bytes());
+        Ok(frame)
+    }
+}
