@@ -92,6 +92,7 @@ pub mod swarm_quarantine;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
+pub mod telemetry_compress;
 pub mod terrain;
 pub mod terrain_following;
 pub mod terrain_nav;
