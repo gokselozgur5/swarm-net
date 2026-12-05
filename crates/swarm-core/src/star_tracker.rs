@@ -248,4 +248,23 @@ impl StarCatalog {
         triangles.sort_by(|x, y| x.sides_rad[0].total_cmp(&y.sides_rad[0]));
         Ok(Self { stars: norm_stars, triangles })
     }
+
+    /// Builds a star catalog using default minimum separation and full-sky FOV bounds.
+    pub fn from_stars(stars: &[CatalogStar]) -> Result<Self, StarTrackerError> {
+        let cfg = StarTrackerConfig::default();
+        Self::build(stars, cfg.min_separation_rad, cfg.max_fov_rad)
+    }
+
+    /// Queries candidate catalog triangles matching sorted side lengths within `tol_rad`.
+    pub fn query_triangle(&self, sides_rad: [f64; 3], tol_rad: f64) -> Vec<&CatalogTriangle> {
+        let lo = self.triangles.partition_point(|t| t.sides_rad[0] < sides_rad[0] - tol_rad);
+        let hi = self.triangles.partition_point(|t| t.sides_rad[0] <= sides_rad[0] + tol_rad);
+        self.triangles[lo..hi]
+            .iter()
+            .filter(|t| {
+                (t.sides_rad[1] - sides_rad[1]).abs() <= tol_rad
+                    && (t.sides_rad[2] - sides_rad[2]).abs() <= tol_rad
+            })
+            .collect()
+    }
 }
