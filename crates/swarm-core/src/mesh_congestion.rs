@@ -303,4 +303,31 @@ mod tests {
         assert_eq!(q.stats().for_class(TrafficClass::Video).dropped_packets, 1);
         assert_eq!(q.stats().for_class(TrafficClass::Video).dropped_bytes, 250);
     }
+
+    #[test]
+    fn dispatches_strict_priority_under_bandwidth_budget() {
+        let cfg = CongestionConfig {
+            bandwidth_bytes_per_sec: 1000,
+            burst_bytes: 150,
+            max_total_bytes: 1024,
+            class_packet_caps: [8; 4],
+        };
+        let mut q = MeshCongestionQueue::new(cfg).unwrap();
+        for (seq, cls, sz) in [
+            (1, TrafficClass::Video, 100),
+            (2, TrafficClass::Telemetry, 50),
+            (3, TrafficClass::Control, 60),
+            (4, TrafficClass::Heartbeat, 40),
+        ] {
+            assert_eq!(q.enqueue(pkt(seq, cls, sz)), Ok(EnqueueOutcome::Admitted { preempted: 0 }));
+        }
+        let first: Vec<u64> = q.dispatch(0).into_iter().map(|p| p.seq).collect();
+        assert_eq!(first, vec![4, 3, 2]);
+        assert_eq!(q.available_budget_bytes(), 0);
+        assert!(q.dispatch(50).is_empty());
+        let second: Vec<u64> = q.dispatch(50).into_iter().map(|p| p.seq).collect();
+        assert_eq!(second, vec![1]);
+        assert_eq!(q.stats().total_dispatched_bytes(), 250);
+        assert_eq!(q.queued_bytes(), 0);
+    }
 }
