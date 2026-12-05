@@ -92,3 +92,48 @@ fn encode_signed_varint(value: i64, out: &mut Vec<u8>) {
 fn decode_signed_varint(bytes: &[u8], cursor: &mut usize) -> Result<i64, TelemetryCompressError> {
     Ok(zigzag_decode(decode_varint(bytes, cursor)?))
 }
+
+/// Compresses a non-empty slice of quantized telemetry samples losslessly.
+pub fn compress_samples(samples: &[QuantizedSample]) -> Result<Vec<u8>, TelemetryCompressError> {
+    let Some(first) = samples.first() else {
+        return Err(TelemetryCompressError::EmptyInput);
+    };
+    let mut out = Vec::with_capacity(6 + samples.len() * 12);
+    out.extend_from_slice(&FRAME_MAGIC);
+    out.push(FRAME_VERSION);
+    encode_varint(samples.len() as u64, &mut out);
+
+    encode_varint(first.timestamp_ms, &mut out);
+    for v in first.pos_mm {
+        encode_signed_varint(i64::from(v), &mut out);
+    }
+    for v in first.vel_mms {
+        encode_signed_varint(i64::from(v), &mut out);
+    }
+    encode_varint(u64::from(first.battery_mv), &mut out);
+    encode_varint(u64::from(first.battery_soc_bps), &mut out);
+    encode_signed_varint(i64::from(first.battery_temp_deci_c), &mut out);
+
+    for pair in samples.windows(2) {
+        let (prev, curr) = (&pair[0], &pair[1]);
+        let dt = i64::try_from(curr.timestamp_ms as i128 - prev.timestamp_ms as i128)
+            .map_err(|_| TelemetryCompressError::NumericOverflow)?;
+        encode_signed_varint(dt, &mut out);
+        for i in 0..3 {
+            encode_signed_varint(i64::from(curr.pos_mm[i]) - i64::from(prev.pos_mm[i]), &mut out);
+        }
+        for i in 0..3 {
+            encode_signed_varint(i64::from(curr.vel_mms[i]) - i64::from(prev.vel_mms[i]), &mut out);
+        }
+        encode_signed_varint(i64::from(curr.battery_mv) - i64::from(prev.battery_mv), &mut out);
+        encode_signed_varint(
+            i64::from(curr.battery_soc_bps) - i64::from(prev.battery_soc_bps),
+            &mut out,
+        );
+        encode_signed_varint(
+            i64::from(curr.battery_temp_deci_c) - i64::from(prev.battery_temp_deci_c),
+            &mut out,
+        );
+    }
+    Ok(out)
+}
