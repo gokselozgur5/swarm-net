@@ -294,4 +294,39 @@ mod tests {
         let ok_cmd = SlingDampingCommand { accel_x_mps2: 0.0, accel_y_mps2: 0.0, saturated: false };
         assert_eq!(step_pendulum(&cfg, &SlingState::default(), &ok_cmd, 0.0, 0.0), Err(PayloadSlingError::NonPositiveTimestep));
     }
+
+    #[test]
+    fn envelope_classifies_safe_warning_and_limits() {
+        let cfg = PayloadSlingConfig::default();
+        let safe = evaluate_sling_envelope(&cfg, &SlingState::default(), 0.0).unwrap();
+        assert_eq!(safe.status, SlingEnvelopeStatus::Safe);
+        assert!(safe.is_safe);
+
+        let warn_st = SlingState { angle_x_rad: 0.36, ..SlingState::default() };
+        let warn = evaluate_sling_envelope(&cfg, &warn_st, 0.0).unwrap();
+        assert_eq!(warn.status, SlingEnvelopeStatus::SwingWarning);
+        assert!(warn.is_safe);
+
+        let over_st = SlingState { angle_x_rad: 0.5, ..SlingState::default() };
+        assert_eq!(evaluate_sling_envelope(&cfg, &over_st, 0.0).unwrap().status, SlingEnvelopeStatus::SwingExceeded);
+
+        let low = evaluate_sling_envelope(&cfg, &SlingState::default(), -9.80665).unwrap();
+        assert_eq!(low.status, SlingEnvelopeStatus::TensionLow);
+        let high = evaluate_sling_envelope(&cfg, &SlingState::default(), 45.0).unwrap();
+        assert_eq!(high.status, SlingEnvelopeStatus::TensionExceeded);
+    }
+
+    #[test]
+    fn controller_closed_loop_damps_initial_swing() {
+        let cfg = PayloadSlingConfig::default();
+        let mut ctrl = PayloadSlingController::new(cfg).unwrap();
+        let mut state = SlingState { angle_x_rad: 0.28, angle_y_rad: -0.15, rate_x_rps: 0.0, rate_y_rps: 0.0 };
+        let initial_angle = state.total_angle_rad();
+        for _ in 0..800 {
+            let (cmd, _) = ctrl.step(&state, 0.0).unwrap();
+            state = step_pendulum(&cfg, &state, &cmd, 0.0, 0.02).unwrap();
+        }
+        assert!(state.total_angle_rad() < initial_angle * 0.25);
+        assert!(ctrl.last_evaluation().unwrap().is_safe);
+    }
 }
