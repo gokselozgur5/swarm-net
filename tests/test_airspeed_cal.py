@@ -45,3 +45,30 @@ def test_atmospheric_density_sound_and_isa_profile() -> None:
     p15k, t15k = isa_pressure_temp(15000.0)
     assert 50000.0 < p5k < 60000.0 and math.isclose(t5k, -17.5, abs_tol=1e-6)
     assert p15k < p5k and math.isclose(t15k, -56.5, abs_tol=1e-6)
+
+
+def test_dp_ias_cas_roundtrips_and_position_error() -> None:
+    assert dp_to_ias(-15.0) == 0.0 and dp_to_cas(0.0) == 0.0
+    for speed in (12.0, 28.0, 65.0, 120.0):
+        dp_inc = ias_to_dp(speed)
+        assert math.isclose(dp_to_ias(dp_inc), speed, rel_tol=1e-9)
+        dp_comp = cas_to_dp(speed)
+        assert dp_comp >= dp_inc
+        assert math.isclose(dp_to_cas(dp_comp), speed, rel_tol=1e-9)
+    cas = ias_to_cas(25.0, position_scale=1.04, position_offset_mps=-0.5)
+    assert math.isclose(cas, 25.5, rel_tol=1e-9)
+    assert math.isclose(cas_to_ias(cas, position_scale=1.04, position_offset_mps=-0.5), 25.0, rel_tol=1e-9)
+    assert ias_to_cas(0.0, position_scale=1.04, position_offset_mps=1.5) == 0.0
+
+
+def test_cas_eas_tas_altitude_conversions() -> None:
+    p_hi, t_hi = isa_pressure_temp(4000.0)
+    rho_hi = air_density_from_pressure_temp(p_hi, t_hi)
+    cas = 35.0
+    tas = cas_to_tas(cas, static_pressure_pa=p_hi, temp_c=t_hi)
+    assert tas > cas
+    assert math.isclose(tas_to_cas(tas, static_pressure_pa=p_hi, temp_c=t_hi), cas, rel_tol=1e-9)
+    assert math.isclose(dp_to_tas(tas_to_dp(tas, p_hi, t_hi), p_hi, t_hi), tas, rel_tol=1e-9)
+    eas = tas_to_eas(tas, rho_hi)
+    assert math.isclose(eas_to_tas(eas, rho_hi), tas, rel_tol=1e-9)
+    assert math.isclose(eas, cas, rel_tol=2e-3)
