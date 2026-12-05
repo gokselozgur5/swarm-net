@@ -296,3 +296,45 @@ impl TerrainFollowingController {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ridge_grid() -> TerrainGrid {
+        let mut elev = Vec::with_capacity(11 * 3);
+        for _y in 0..3 {
+            for x in 0..11 {
+                let h = if x == 5 { 40.0 } else if x == 4 || x == 6 { 25.0 } else { 10.0 };
+                elev.push(h);
+            }
+        }
+        TerrainGrid::new(0.0, 0.0, 10.0, 11, 3, elev).unwrap()
+    }
+
+    #[test]
+    fn rejects_invalid_config_bounds() {
+        let mut cfg = TerrainFollowingConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.critical_agl_m = cfg.min_agl_m;
+        assert!(matches!(cfg.validate(), Err(TerrainFollowingError::InvalidConfig(_))));
+        cfg.critical_agl_m = 5.0;
+        cfg.lookahead_step_m = cfg.lookahead_distance_m + 1.0;
+        assert!(matches!(cfg.validate(), Err(TerrainFollowingError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn samples_lookahead_profile_and_radar_range() {
+        let grid = ridge_grid();
+        let cfg = TerrainFollowingConfig {
+            lookahead_distance_m: 60.0, lookahead_step_m: 10.0, radar_max_range_m: 100.0,
+            ..Default::default()
+        };
+        let samples = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
+        assert_eq!(samples.len(), 7);
+        assert!((samples[5].ground_elevation_m - 40.0).abs() < 1e-9);
+        assert!(samples[5].valid);
+        let high = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 200.0), 0.0, &cfg).unwrap();
+        assert!(!high[0].valid);
+    }
+}
