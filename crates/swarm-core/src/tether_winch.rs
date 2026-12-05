@@ -183,3 +183,50 @@ pub fn evaluate_tether_envelope(
         is_safe: status == EnvelopeStatus::Safe,
     })
 }
+
+/// Stateful winch controller enforcing cable length and tension limits.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TetherWinchController {
+    config: TetherWinchConfig,
+    deployed_m: f64,
+}
+
+impl TetherWinchController {
+    /// Creates a new winch controller after validating configuration bounds.
+    pub fn new(config: TetherWinchConfig) -> Result<Self, TetherWinchError> {
+        config.validate()?;
+        Ok(Self { config, deployed_m: 0.0 })
+    }
+
+    pub fn deployed_m(&self) -> f64 {
+        self.deployed_m
+    }
+
+    pub fn config(&self) -> &TetherWinchConfig {
+        &self.config
+    }
+
+    /// Adjusts deployed cable length while enforcing length and tension caps.
+    pub fn set_deployed_length(&mut self, target_m: f64, base_pull_n: f64, wind_speed_mps: f64) -> Result<f64, TetherWinchError> {
+        if !target_m.is_finite() {
+            return Err(TetherWinchError::NonFiniteInput);
+        }
+        if target_m < 0.0 {
+            return Err(TetherWinchError::NegativeValue);
+        }
+        if target_m > self.config.max_length_m {
+            return Err(TetherWinchError::MaxLengthExceeded { requested_m: target_m, max_m: self.config.max_length_m });
+        }
+        let tension_n = estimate_tension_n(&self.config, target_m, base_pull_n, wind_speed_mps)?;
+        if tension_n > self.config.max_tension_n {
+            return Err(TetherWinchError::TensionLimitExceeded { tension_n, max_n: self.config.max_tension_n });
+        }
+        self.deployed_m = target_m;
+        Ok(tension_n)
+    }
+
+    /// Evaluates the current deployed cable against a vehicle position.
+    pub fn evaluate_vehicle(&self, anchor_z_m: f64, dx_m: f64, dy_m: f64, z_m: f64, base_pull_n: f64, wind_speed_mps: f64) -> Result<TetherEvaluation, TetherWinchError> {
+        evaluate_tether_envelope(&self.config, anchor_z_m, dx_m, dy_m, z_m, self.deployed_m, base_pull_n, wind_speed_mps)
+    }
+}
