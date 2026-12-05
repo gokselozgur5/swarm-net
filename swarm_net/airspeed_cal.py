@@ -325,3 +325,52 @@ def estimate_scale_and_offset(
     rmse_dp = math.sqrt(ss_res / len(raw))
     rmse_tas = math.sqrt(sum((a - b) ** 2 for a, b in zip(pred_tas, tas_ref)) / len(raw))
     return PitotCalEstimate(params=params, sample_count=len(raw), rmse_dp_pa=rmse_dp, rmse_tas_mps=rmse_tas, r_squared=r2)
+
+
+class AirspeedCalibrator:
+    """Stateful pitot-static calibrator converting raw pressure to IAS/CAS/EAS/TAS."""
+
+    def __init__(self, params: PitotCalParams | None = None, ema_alpha: float = 1.0) -> None:
+        alpha = _require_finite(ema_alpha, "ema_alpha")
+        if not (0.0 < alpha <= 1.0):
+            raise ValueError("ema_alpha must be in (0, 1]")
+        self.params = params or PitotCalParams()
+        self.ema_alpha = alpha
+        self._filtered_dp_pa: float | None = None
+
+    def update_params(self, params: PitotCalParams) -> None:
+        """Replace active pitot-static calibration parameters."""
+        self.params = params
+
+    def reset(self) -> None:
+        """Reset internal differential-pressure filter state."""
+        self._filtered_dp_pa = None
+
+    def convert(
+        self,
+        raw_dp_pa: float,
+        static_pressure_pa: float = ISA_SEA_LEVEL_PRESSURE_PA,
+        temp_c: float = 15.0,
+    ) -> AirspeedSample:
+        """Calibrate raw differential pressure and compute IAS, CAS, EAS, TAS, and Mach."""
+        dp_cal = self.params.apply_dp(raw_dp_pa)
+        if self._filtered_dp_pa is None or self.ema_alpha == 1.0:
+            self._filtered_dp_pa = dp_cal
+        else:
+            self._filtered_dp_pa = self.ema_alpha * dp_cal + (1.0 - self.ema_alpha) * self._filtered_dp_pa
+        dp = self._filtered_dp_pa
+        ias = dp_to_ias(dp)
+        cas = ias_to_cas(dp_to_cas(dp), self.params.position_scale, self.params.position_offset_mps)
+        tas = cas_to_tas(cas, static_pressure_pa, temp_c)
+        rho = air_density_from_pressure_temp(static_pressure_pa, temp_c)
+        return AirspeedSample(
+            ias_mps=ias, cas_mps=cas, tas_mps=tas, eas_mps=tas_to_eas(tas, rho),
+            mach=tas / speed_of_sound(temp_c), calibrated_dp_pa=dp, air_density_kg_m3=rho,
+        )
+
+    def convert_at_altitude(
+        self, raw_dp_pa: float, altitude_m: float, temp_offset_c: float = 0.0
+    ) -> AirspeedSample:
+        """Calibrate raw differential pressure using ISA atmospheric conditions at altitude_m."""
+        pressure_pa, temp_c = isa_pressure_temp(altitude_m, temp_offset_c)
+        return self.convert(raw_dp_pa, static_pressure_pa=pressure_pa, temp_c=temp_c)
