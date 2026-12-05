@@ -336,4 +336,44 @@ mod tests {
         assert!(win.post_fault().is_empty());
         assert_eq!(win.fault_frame().unwrap().seq, 0);
     }
+
+    #[test]
+    fn manual_trigger_fault_and_empty_guard() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 4, post_trigger_frames: 1, enforce_monotonic_ts: true }).unwrap();
+        assert_eq!(rec.trigger_fault(), Err(FlightRecorderError::NoFramesToFreeze));
+        assert!(rec.record(sample(1.0, FrameSeverity::Telemetry, 0)).is_ok());
+        assert_eq!(rec.trigger_fault(), Ok(RecorderState::PostTrigger { fault_seq: 0, remaining: 1 }));
+        assert_eq!(rec.record(sample(2.0, FrameSeverity::Telemetry, 0)), Ok(RecorderState::Frozen { fault_seq: 0 }));
+        assert_eq!(rec.trigger_fault(), Err(FlightRecorderError::RecorderFrozen));
+    }
+
+    #[test]
+    fn relative_window_slices_around_fault_and_armed_tail() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 6, post_trigger_frames: 2, enforce_monotonic_ts: false }).unwrap();
+        for i in 0..3 {
+            rec.record(sample(i as f64, FrameSeverity::Telemetry, 0)).unwrap();
+        }
+        assert_eq!(rec.export_relative_window(2, 2).frames.iter().map(|f| f.seq).collect::<Vec<_>>(), vec![1, 2]);
+        rec.record(sample(1.0, FrameSeverity::Fault, 77)).unwrap();
+        rec.record(sample(2.0, FrameSeverity::Telemetry, 0)).unwrap();
+        rec.record(sample(3.0, FrameSeverity::Telemetry, 0)).unwrap();
+        let rel = rec.export_relative_window(1, 1);
+        assert_eq!(rel.frames.iter().map(|f| f.seq).collect::<Vec<_>>(), vec![2, 3, 4]);
+        assert_eq!(rel.fault_index, Some(1));
+        assert_eq!(rel.pre_fault().len(), 1);
+        assert_eq!(rel.post_fault().len(), 1);
+    }
+
+    #[test]
+    fn reset_clears_buffer_and_preserves_monotonic_seq() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 3, post_trigger_frames: 0, enforce_monotonic_ts: true }).unwrap();
+        rec.record(sample(1.0, FrameSeverity::Fault, 10)).unwrap();
+        assert!(rec.is_frozen());
+        rec.reset();
+        assert!(rec.is_empty());
+        assert!(!rec.is_frozen());
+        assert_eq!(rec.dropped_frames(), 0);
+        assert_eq!(rec.record(sample(0.5, FrameSeverity::Telemetry, 0)), Ok(RecorderState::Armed));
+        assert_eq!(rec.latest().unwrap().seq, 1);
+    }
 }
