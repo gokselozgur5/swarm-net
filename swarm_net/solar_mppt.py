@@ -189,3 +189,33 @@ def pv_power_at_voltage(v_pv: float, p_mpp: float, v_mp: float, v_oc: float) -> 
     if v_pv <= v_mp:
         return p_mpp * (v_pv / v_mp)
     return max(0.0, p_mpp * (1.0 - ((v_pv - v_mp) / (v_oc - v_mp)) ** 2))
+
+
+@dataclass(frozen=True)
+class MPPTCommand:
+    """Output setpoint and diagnostics from one Perturb-and-Observe cycle."""
+
+    target_voltage_v: float
+    measured_power_w: float
+    delta_v: float
+    tracking_locked: bool
+    active: bool
+
+
+class PerturbObserveMPPT:
+    """Stateful Perturb-and-Observe maximum power point voltage tracker."""
+
+    def __init__(self, config: MPPTConfig | None = None) -> None:
+        self.config = config or MPPTConfig()
+        validate_mppt_config(self.config)
+        self._target_v = self.config.v_mp_init
+        self._prev_v: float | None = None
+        self._prev_p: float | None = None
+        self._direction = 1.0
+
+    def _advance_voltage(self, base_v: float) -> float:
+        next_v = min(self.config.v_max, max(self.config.v_min, base_v + self._direction * self.config.step_v))
+        if next_v == base_v:
+            self._direction = -self._direction
+        self._target_v = next_v
+        return next_v
