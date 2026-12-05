@@ -61,3 +61,32 @@ def test_over_taut_and_slack_cable_clearance() -> None:
     assert taut.estimated_tension_n > 180.0
     assert slack.catenary_sag_m > taut.catenary_sag_m
     assert slack.min_cable_clearance_m < anchor.z
+
+
+def test_check_tether_envelope_nominal_and_recommended_payout() -> None:
+    anchor = Vec3(0.0, 0.0, 1.0)
+    drone = Vec3(20.0, 0.0, 41.0)
+    payout = recommended_winch_payout_m(anchor, drone, target_sag_ratio=0.02)
+    status = check_tether_envelope(
+        TetherState(anchor, drone, paid_out_length_m=payout, wind_mps=Vec3(0.0, 8.0, 0.0))
+    )
+    assert status.safe is True
+    assert status.violations == ()
+    assert status.tension_ok and status.length_ok and status.clearance_ok and status.elevation_ok
+    with pytest.raises(ValueError):
+        recommended_winch_payout_m(anchor, drone, target_sag_ratio=0.3)
+
+
+def test_check_tether_envelope_detects_all_violation_modes() -> None:
+    anchor = Vec3(0.0, 0.0, 0.2)
+    low_far = check_tether_envelope(TetherState(anchor, Vec3(60.0, 0.0, 1.0), paid_out_length_m=50.0))
+    assert low_far.safe is False
+    assert "insufficient_payout_for_chord" in low_far.violations
+    assert "tension_above_max" in low_far.violations
+    assert "altitude_below_clearance" in low_far.violations
+    assert "elevation_below_min" in low_far.violations
+    snag = check_tether_envelope(TetherState(anchor, Vec3(2.0, 0.0, 6.0), paid_out_length_m=10.0))
+    assert "cable_ground_snag_risk" in snag.violations
+    assert "tension_below_min" in snag.violations
+    over_len = check_tether_envelope(TetherState(anchor, Vec3(0.0, 0.0, 50.0), paid_out_length_m=130.0))
+    assert "max_tether_length_exceeded" in over_len.violations
