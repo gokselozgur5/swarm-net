@@ -10,8 +10,13 @@ import readline  # noqa: F401 - enables arrow-key history in input()
 import threading
 from typing import Any
 
-from swarm_net.foxglove_live_server import _scene_payload, _tf_payload, build_mission_state
-from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs
+from swarm_net.foxglove_live_server import (
+    _scene_payload,
+    _tf_payload,
+    build_foxglove_server,
+    build_mission_state,
+)
+from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST
 from swarm_net.llm_planner import LLMPlanner
 
 DEFAULT_ENDPOINT: str | None = None
@@ -47,10 +52,7 @@ async def _serve_ws(
     port: int = DEFAULT_FOXGLOVE_PORT,
     token: str | None = None,
 ) -> None:
-    from foxglove_websocket.server import FoxgloveServer
-
-    ws_kwargs = foxglove_server_kwargs(token)
-    async with FoxgloveServer(host, port, "swarm-net-tui", **ws_kwargs) as server:
+    async with build_foxglove_server(host, port, "swarm-net-tui", token) as server:
         tf_id = await server.add_channel({"topic": "/tf", "encoding": "json", "schemaName": "foxglove.FrameTransforms", "schema": '{"type":"object"}'})
         sc_id = await server.add_channel({"topic": "/swarm/scene", "encoding": "json", "schemaName": "foxglove.SceneUpdate", "schema": '{"type":"object"}'})
         t = 0.0

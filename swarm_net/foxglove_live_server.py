@@ -207,25 +207,36 @@ def _serve_prompts(state: dict[str, Any]) -> None:
     ThreadingHTTPServer(("127.0.0.1", _PROMPT_PORT), Handler).serve_forever()
 
 
+def build_foxglove_server(
+    host: str,
+    port: int | None,
+    name: str,
+    token: str | None = None,
+):
+    """Construct a Foxglove server. Options go through server_kwargs; no socket yet."""
+    from foxglove_websocket.server import FoxgloveServer
+
+    ws_kwargs = foxglove_server_kwargs(token)
+    return FoxgloveServer(
+        host,
+        port,
+        name,
+        server_kwargs={
+            "compression": ws_kwargs["compression"],
+            "process_request": ws_kwargs["process_request"],
+        },
+    )
+
+
 async def main(
     host: str = DEFAULT_LOOPBACK_HOST,
     port: int = DEFAULT_FOXGLOVE_PORT,
     token: str | None = None,
 ) -> None:
-    from foxglove_websocket.server import FoxgloveServer
     from foxglove_websocket.types import ChannelId
 
     mission_state = build_mission_state()
-    ws_kwargs = foxglove_server_kwargs(token)
-    async with FoxgloveServer(
-        host,
-        port,
-        "swarm-net",
-        server_kwargs={
-            "compression": ws_kwargs["compression"],
-            "process_request": ws_kwargs["process_request"],
-        },
-    ) as server:
+    async with build_foxglove_server(host, port, "swarm-net", token) as server:
         chan_id: ChannelId = await server.add_channel({
             "topic": "/swarm/scene", "encoding": "json",
             "schemaName": "foxglove.SceneUpdate", "schema": SCENE_SCHEMA, "schemaEncoding": "jsonschema",
