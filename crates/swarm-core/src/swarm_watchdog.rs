@@ -125,3 +125,47 @@ pub struct FleetHealthSummary {
     pub worst_action: RecoveryAction,
     pub faulted_subsystems: Vec<String>,
 }
+
+#[derive(Debug, Clone)]
+struct SubsystemEntry {
+    config: SubsystemConfig,
+    last_heartbeat_ms: u64,
+    health: SubsystemHealth,
+    last_action: RecoveryAction,
+    missed_ticks: u32,
+}
+
+/// Multi-subsystem heartbeat monitor with deadman timer and escalated recovery.
+#[derive(Debug, Clone)]
+pub struct SwarmWatchdog {
+    config: WatchdogConfig,
+    last_tick_ms: u64,
+    subsystems: BTreeMap<String, SubsystemEntry>,
+    total_escalations: u64,
+}
+
+impl SwarmWatchdog {
+    /// Creates a validated multi-subsystem watchdog starting at `initial_ms`.
+    pub fn new(config: WatchdogConfig, initial_ms: u64) -> Result<Self, WatchdogError> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            last_tick_ms: initial_ms,
+            subsystems: BTreeMap::new(),
+            total_escalations: 0,
+        })
+    }
+
+    fn advance_clock(&mut self, now_ms: u64) -> Result<(), WatchdogError> {
+        if now_ms < self.last_tick_ms {
+            return Err(WatchdogError::NonMonotonicTimestamp);
+        }
+        self.last_tick_ms = now_ms;
+        Ok(())
+    }
+
+    /// Returns the number of currently registered subsystems.
+    pub fn subsystem_count(&self) -> usize {
+        self.subsystems.len()
+    }
+}
