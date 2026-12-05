@@ -119,3 +119,49 @@ impl ThermalRunawayConfig {
         Ok(())
     }
 }
+
+/// Computes LiPo per-cell voltage spread, mean, and weakest cell index.
+pub fn compute_cell_imbalance(
+    cell_voltages_v: &[f64],
+) -> Result<CellImbalanceReport, ThermalRunawayError> {
+    if cell_voltages_v.is_empty() {
+        return Err(ThermalRunawayError::EmptyCells);
+    }
+    let mut min_v = f64::INFINITY;
+    let mut max_v = f64::NEG_INFINITY;
+    let mut sum_v = 0.0;
+    let mut weakest_cell = 0;
+    for (idx, &v) in cell_voltages_v.iter().enumerate() {
+        if !v.is_finite() {
+            return Err(ThermalRunawayError::NonFiniteInput);
+        }
+        if v <= 0.0 {
+            return Err(ThermalRunawayError::InvalidCellVoltage);
+        }
+        if v < min_v {
+            min_v = v;
+            weakest_cell = idx;
+        }
+        if v > max_v {
+            max_v = v;
+        }
+        sum_v += v;
+    }
+    let count = cell_voltages_v.len() as f64;
+    Ok(CellImbalanceReport { min_v, max_v, spread_v: max_v - min_v, mean_v: sum_v / count, weakest_cell })
+}
+
+/// Computes instantaneous thermal slope dT/dt in Celsius per second.
+pub fn compute_thermal_slope(
+    prev_temp_c: f64,
+    curr_temp_c: f64,
+    dt_s: f64,
+) -> Result<f64, ThermalRunawayError> {
+    if !prev_temp_c.is_finite() || !curr_temp_c.is_finite() || !dt_s.is_finite() {
+        return Err(ThermalRunawayError::NonFiniteInput);
+    }
+    if dt_s <= 0.0 {
+        return Err(ThermalRunawayError::NonPositiveDt);
+    }
+    Ok((curr_temp_c - prev_temp_c) / dt_s)
+}
