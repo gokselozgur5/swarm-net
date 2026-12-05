@@ -90,3 +90,45 @@ pub fn tas_to_cas_mps(tas_mps: f64, air_density_kg_m3: f64) -> Result<f64, Airsp
     validate_speed_and_density(tas_mps, air_density_kg_m3)?;
     Ok(tas_mps * (air_density_kg_m3 / SEA_LEVEL_DENSITY_KG_M3).sqrt())
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CalibrationFit {
+    pub scale_factor: f64,
+    pub zero_offset_pa: f64,
+    pub rmse_pa: f64,
+    pub sample_count: usize,
+}
+
+pub fn estimate_zero_offset_pa(static_dp_samples: &[f64]) -> Result<f64, AirspeedCalError> {
+    if static_dp_samples.is_empty() {
+        return Err(AirspeedCalError::InsufficientSamples);
+    }
+    if static_dp_samples.iter().any(|s| !s.is_finite()) {
+        return Err(AirspeedCalError::InvalidPressure);
+    }
+    Ok(static_dp_samples.iter().sum::<f64>() / static_dp_samples.len() as f64)
+}
+
+pub fn estimate_scale_and_offset(samples: &[(f64, f64)]) -> Result<CalibrationFit, AirspeedCalError> {
+    if samples.len() < 2 {
+        return Err(AirspeedCalError::InsufficientSamples);
+    }
+    if samples.iter().any(|(raw, ref_dp)| !raw.is_finite() || !ref_dp.is_finite() || *ref_dp < 0.0) {
+        return Err(AirspeedCalError::InvalidPressure);
+    }
+    let n = samples.len() as f64;
+    let mean_x = samples.iter().map(|(x, _)| *x).sum::<f64>() / n;
+    let mean_y = samples.iter().map(|(_, y)| *y).sum::<f64>() / n;
+    let sxx: f64 = samples.iter().map(|(x, _)| (x - mean_x).powi(2)).sum();
+    let sxy: f64 = samples.iter().map(|(x, y)| (x - mean_x) * (y - mean_y)).sum();
+    if sxx <= 1e-12 {
+        return Err(AirspeedCalError::DegenerateFit);
+    }
+    let scale_factor = sxy / sxx;
+    if !scale_factor.is_finite() || scale_factor <= 0.0 {
+        return Err(AirspeedCalError::DegenerateFit);
+    }
+    let zero_offset_pa = mean_x - mean_y / scale_factor;
+    let mse = samples.iter().map(|(x, y)| (scale_factor * (x - zero_offset_pa) - y).powi(2)).sum::<f64>() / n;
+    Ok(CalibrationFit { scale_factor, zero_offset_pa, rmse_pa: mse.sqrt(), sample_count: samples.len() })
+}
