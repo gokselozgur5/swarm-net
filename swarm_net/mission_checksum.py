@@ -81,3 +81,31 @@ def canonicalize_leaf(item: Any) -> bytes:
     """Serialize a mission item into canonical deterministic UTF-8 JSON bytes."""
     normalized = _normalize_value(item)
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+
+
+def build_merkle_tree(items: Sequence[Any]) -> MissionMerkleTree:
+    """Build a deterministic SHA-256 Merkle tree from mission items."""
+    if not items:
+        raise ValueError("cannot build Merkle tree from empty mission sequence")
+    leaves = tuple(canonicalize_leaf(item) for item in items)
+    current = tuple(hash_leaf(leaf) for leaf in leaves)
+    levels: list[tuple[str, ...]] = [current]
+    while len(current) > 1:
+        next_level: list[str] = []
+        for idx in range(0, len(current), 2):
+            left = current[idx]
+            right = current[idx + 1] if idx + 1 < len(current) else current[idx]
+            next_level.append(hash_node(left, right))
+        current = tuple(next_level)
+        levels.append(current)
+    return MissionMerkleTree(
+        leaves=leaves,
+        leaf_hashes=levels[0],
+        levels=tuple(levels),
+        root=current[0],
+    )
+
+
+def compute_merkle_root(items: Sequence[Any]) -> str:
+    """Compute the deterministic SHA-256 Merkle root hex digest for mission items."""
+    return build_merkle_tree(items).root
