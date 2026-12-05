@@ -129,3 +129,51 @@ class SwarmConsensusRaft:
         if self.role == RaftRole.LEADER:
             return False
         return (now_s - self.last_heartbeat_s) >= self.config.election_timeout_s
+
+    def _become_leader(self, now_s: float) -> None:
+        self.role = RaftRole.LEADER
+        self.leader_id = self.node_id
+        self.last_heartbeat_s = now_s
+        self.lease_expires_s = now_s + self.config.lease_duration_s
+
+    def start_election(self, now_s: float) -> VoteRequest:
+        """Increment term, vote for self, and promote immediately if quorum is 1."""
+        self.current_term += 1
+        self.role = RaftRole.CANDIDATE
+        self.voted_for = self.node_id
+        self.leader_id = None
+        self.lease_expires_s = 0.0
+        self.votes_received = {self.node_id}
+        self.last_heartbeat_s = now_s
+        if quorum_size(self.config.cluster_size) == 1:
+            self._become_leader(now_s)
+        return VoteRequest(self.current_term, self.node_id, self.last_log_index, self.last_log_term, now_s)
+
+    def handle_vote_request(self, req: VoteRequest) -> VoteResponse:
+        """Evaluate vote request with split-brain lease guard and log freshness check."""
+        if self.has_valid_lease(req.now_s) and self.leader_id != req.candidate_id:
+            return VoteResponse(self.current_term, self.node_id, False, "active_leader_lease")
+        if req.term < self.current_term:
+            return VoteResponse(self.current_term, self.node_id, False, "stale_term")
+        if req.term > self.current_term:
+            self.step_down(req.term)
+        eligible = self.voted_for in (None, req.candidate_id)
+        fresh = is_log_fresh(req.last_log_term, req.last_log_index, self.last_log_term, self.last_log_index)
+        if eligible and fresh:
+            self.voted_for = req.candidate_id
+            self.last_heartbeat_s = req.now_s
+            return VoteResponse(self.current_term, self.node_id, True, "granted")
+        return VoteResponse(self.current_term, self.node_id, False, "rejected")
+
+    def handle_vote_response(self, resp: VoteResponse, now_s: float) -> bool:
+        """Count granted vote and promote to leader once majority quorum is met."""
+        if resp.term > self.current_term:
+            self.step_down(resp.term)
+            return False
+        if not resp.granted or self.role != RaftRole.CANDIDATE or resp.term != self.current_term:
+            return False
+        self.votes_received.add(resp.voter_id)
+        if len(self.votes_received) >= quorum_size(self.config.cluster_size):
+            self._become_leader(now_s)
+            return True
+        return False
