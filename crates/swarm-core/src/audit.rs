@@ -92,9 +92,19 @@ impl AuditLog {
         true
     }
 
+    /// Borrows entries matching at least the given severity, in insertion order.
+    pub fn iter_at_least(&self, min_severity: AuditSeverity) -> impl Iterator<Item = &AuditEntry> + '_ {
+        self.entries.iter().filter(move |e| e.severity >= min_severity)
+    }
+
     /// Returns all entries matching at least the given severity.
     pub fn entries_at_least(&self, min_severity: AuditSeverity) -> Vec<&AuditEntry> {
-        self.entries.iter().filter(|e| e.severity >= min_severity).collect()
+        self.iter_at_least(min_severity).collect()
+    }
+
+    /// Returns how many entries match at least the given severity.
+    pub fn count_at_least(&self, min_severity: AuditSeverity) -> usize {
+        self.iter_at_least(min_severity).count()
     }
 
     /// Returns the number of recorded entries.
@@ -134,8 +144,25 @@ mod tests {
         log.record(10, 1, AuditSeverity::Info, "init");
         log.record(20, 1, AuditSeverity::Warn, "wind");
         log.record(30, 2, AuditSeverity::Critical, "link_loss");
-        assert_eq!(log.entries_at_least(AuditSeverity::Warn).len(), 2);
-        assert_eq!(log.entries_at_least(AuditSeverity::Critical).len(), 1);
+        assert_eq!(log.count_at_least(AuditSeverity::Warn), 2);
+        assert_eq!(log.count_at_least(AuditSeverity::Critical), 1);
+    }
+
+    #[test]
+    fn severity_iter_empty_and_no_match_yield_nothing() {
+        let log = AuditLog::new();
+        assert_eq!(log.iter_at_least(AuditSeverity::Info).count(), 0);
+        let mut log = AuditLog::new();
+        log.record(1, 1, AuditSeverity::Info, "a");
+        assert_eq!(log.iter_at_least(AuditSeverity::Critical).count(), 0);
+    }
+
+    #[test]
+    fn severity_iter_matches_eager_insertion_order() {
+        let log = log_with_alternating_severities(9);
+        let eager = log.entries_at_least(AuditSeverity::Warn);
+        let lazy: Vec<_> = log.iter_at_least(AuditSeverity::Warn).collect();
+        assert_eq!(eager, lazy);
     }
 
     fn log_with_alternating_severities(n: usize) -> AuditLog {
@@ -151,6 +178,16 @@ mod tests {
         log
     }
 
+    fn with_alloc_probe<F: FnOnce()>(f: F) {
+        use crate::test_alloc;
+        use std::sync::{Mutex, OnceLock};
+        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+        let _guard = LOCK.get_or_init(|| Mutex::new(())).lock().unwrap();
+        test_alloc::reset();
+        f();
+        assert_eq!(test_alloc::requests(), 0);
+    }
+
     fn log_all_info(n: usize) -> AuditLog {
         let mut log = AuditLog::new();
         for i in 0..n {
@@ -161,20 +198,16 @@ mod tests {
 
     #[test]
     fn severity_first_match_avoids_result_vector_allocation() {
-        use crate::test_alloc;
         let log = log_all_info(8192);
-        test_alloc::reset();
-        let first = log.entries_at_least(AuditSeverity::Info).first().copied();
-        assert_eq!(first, Some(&log.entries[0]));
-        assert_eq!(test_alloc::requests(), 0);
+        with_alloc_probe(|| {
+            let first = log.iter_at_least(AuditSeverity::Info).next();
+            assert_eq!(first, Some(&log.entries[0]));
+        });
     }
 
     #[test]
     fn severity_count_avoids_result_vector_allocation() {
-        use crate::test_alloc;
         let log = log_all_info(8192);
-        test_alloc::reset();
-        assert_eq!(log.entries_at_least(AuditSeverity::Info).len(), 8192);
-        assert_eq!(test_alloc::requests(), 0);
+        with_alloc_probe(|| assert_eq!(log.count_at_least(AuditSeverity::Info), 8192));
     }
 }
