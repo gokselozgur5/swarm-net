@@ -139,3 +139,51 @@ def normalize_health_mask(rotors: tuple[RotorSpec, ...], health_mask: tuple[floa
     if not all(math.isfinite(h) and 0.0 <= h <= 1.0 for h in out):
         raise ValueError("all health_mask values must be finite and within [0.0, 1.0]")
     return out
+
+
+def build_effectiveness_matrix(
+    rotors: tuple[RotorSpec, ...],
+    cfg: RotorFaultConfig,
+    include_yaw: bool = True,
+) -> list[list[float]]:
+    """Build 4xN (or 3xN without yaw) control effectiveness matrix B."""
+    rows = [
+        [1.0 for _ in rotors],
+        [-r.y_m for r in rotors],
+        [r.x_m for r in rotors],
+    ]
+    if include_yaw:
+        rows.append([r.spin_dir * cfg.yaw_torque_per_newton for r in rotors])
+    return rows
+
+
+def compute_achieved_wrench(
+    rotors: tuple[RotorSpec, ...],
+    thrusts: tuple[float, ...] | list[float],
+    cfg: RotorFaultConfig,
+) -> WrenchCommand:
+    """Compute realized thrust and body moments for a per-rotor thrust vector."""
+    mat = build_effectiveness_matrix(rotors, cfg, include_yaw=True)
+    vals = [sum(row[i] * thrusts[i] for i in range(len(rotors))) for row in mat]
+    return WrenchCommand(vals[0], vals[1], vals[2], vals[3])
+
+
+def _solve_linear_system(a: list[list[float]], b: list[float]) -> list[float]:
+    """Solve square dense linear system A x = b with partial pivoting."""
+    n = len(b)
+    aug = [a[r][:] + [b[r]] for r in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        aug[col], aug[piv] = aug[piv], aug[col]
+        diag = aug[col][col]
+        if abs(diag) < 1e-12:
+            raise ValueError("singular control allocation matrix")
+        for r in range(col + 1, n):
+            factor = aug[r][col] / diag
+            for c in range(col, n + 1):
+                aug[r][c] -= factor * aug[col][c]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        rhs = aug[r][n] - sum(aug[r][c] * x[c] for c in range(r + 1, n))
+        x[r] = rhs / aug[r][r]
+    return x
