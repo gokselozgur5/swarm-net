@@ -76,3 +76,33 @@ pub fn estimate_leg_energy_wh(from: Vec3, to: Vec3, wind: Vec3, cfg: &EnergyRout
     let gs = wind_adjusted_ground_speed(delta, wind, cfg)?;
     Ok(if dist <= 1e-9 { 0.0 } else { (dist / gs / 3600.0) * cfg.cruise_power_w })
 }
+
+/// Selected agent and energy breakdown for a routed task or relay hop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyDecision {
+    pub selected_id: u32,
+    pub task_cost_wh: f64,
+    pub rth_cost_wh: f64,
+    pub post_margin_wh: f64,
+}
+
+/// Evaluates task cost, RTH cost, and post-mission Wh margin for `agent`.
+pub fn evaluate_agent_energy(agent: &EnergyAgent, target: Vec3, wind: Vec3, cfg: &EnergyRouterConfig) -> Result<EnergyDecision, EnergyRouterError> {
+    if !agent.remaining_wh.is_finite() || agent.remaining_wh < 0.0 {
+        return Err(EnergyRouterError::InvalidState);
+    }
+    let task_cost_wh = estimate_leg_energy_wh(agent.position, target, wind, cfg)?;
+    let rth_cost_wh = estimate_leg_energy_wh(target, agent.home, wind, cfg)?;
+    let post_margin_wh = agent.remaining_wh - task_cost_wh - rth_cost_wh - cfg.reserve_wh;
+    Ok(EnergyDecision { selected_id: agent.id, task_cost_wh, rth_cost_wh, post_margin_wh })
+}
+
+/// Returns remaining Wh margin after task execution, RTH transit, and reserve.
+pub fn remaining_wh_margin(agent: &EnergyAgent, target: Vec3, wind: Vec3, cfg: &EnergyRouterConfig) -> Result<f64, EnergyRouterError> {
+    Ok(evaluate_agent_energy(agent, target, wind, cfg)?.post_margin_wh)
+}
+
+/// Returns true when `agent` lacks sufficient Wh margin and must trigger RTH.
+pub fn requires_rth(agent: &EnergyAgent, target: Vec3, wind: Vec3, cfg: &EnergyRouterConfig) -> Result<bool, EnergyRouterError> {
+    Ok(remaining_wh_margin(agent, target, wind, cfg)? < 0.0)
+}
