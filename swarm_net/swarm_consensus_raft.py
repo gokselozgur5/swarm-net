@@ -203,9 +203,19 @@ class SwarmConsensusRaft:
         """Accept leader heartbeat, update follower lease, and advance commit index."""
         if req.term < self.current_term:
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
-        if req.term > self.current_term or self.role != RaftRole.FOLLOWER:
+        if req.term > self.current_term:
             self.step_down(req.term)
-        self.leader_id = req.leader_id
+            return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
+        if self.role == RaftRole.LEADER:
+            if req.leader_id != self.node_id:
+                return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
+        elif self.leader_id is not None and req.leader_id != self.leader_id:
+            return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
+        if self.role == RaftRole.CANDIDATE:
+            self.role = RaftRole.FOLLOWER
+            self.votes_received.clear()
+        if self.role != RaftRole.LEADER:
+            self.leader_id = req.leader_id
         self.last_heartbeat_s = req.now_s
         self.lease_expires_s = req.now_s + self.config.lease_duration_s
         self.commit_index = max(self.commit_index, req.commit_index)
