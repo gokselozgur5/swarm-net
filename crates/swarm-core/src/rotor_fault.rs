@@ -71,3 +71,38 @@ impl Default for RotorConfig {
         }
     }
 }
+
+impl RotorConfig {
+    /// Validates physical rotor bounds, hover weight, and safety margins.
+    pub fn validate(&self) -> Result<(), RotorFaultError> {
+        let vals = [
+            self.arm_length_m, self.yaw_torque_coeff, self.max_rotor_thrust_n,
+            self.min_rotor_thrust_n, self.hover_thrust_n, self.min_hover_margin,
+            self.max_attitude_residual_nm, self.spin_descent_rate_mps,
+        ];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(RotorFaultError::InvalidConfig("config fields must be finite"));
+        }
+        if self.arm_length_m <= 0.0 || self.yaw_torque_coeff <= 0.0
+            || self.max_rotor_thrust_n <= 0.0 || self.min_rotor_thrust_n < 0.0
+            || self.min_rotor_thrust_n >= self.max_rotor_thrust_n
+        {
+            return Err(RotorFaultError::InvalidConfig("invalid thrust or geometry limits"));
+        }
+        if self.hover_thrust_n <= 0.0 || self.min_hover_margin < 1.0
+            || self.max_attitude_residual_nm < 0.0 || self.spin_descent_rate_mps <= 0.0
+        {
+            return Err(RotorFaultError::InvalidConfig("invalid hover or safety thresholds"));
+        }
+        Ok(())
+    }
+}
+
+/// Desired body-frame wrench: collective thrust (N) and roll/pitch/yaw torques (N*m).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WrenchCommand {
+    pub thrust_n: f64,
+    pub roll_nm: f64,
+    pub pitch_nm: f64,
+    pub yaw_nm: f64,
+}
