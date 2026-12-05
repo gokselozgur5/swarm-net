@@ -303,3 +303,51 @@ impl SwarmKpiAggregator {
         Ok(report)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn nominal_sample() -> KpiSample {
+        KpiSample {
+            timestamp_ms: 1_000,
+            packet_loss: 0.02,
+            energy_efficiency: 0.90,
+            formation_error_m: 0.5,
+            completion_rate: 0.96,
+        }
+    }
+
+    #[test]
+    fn test_config_and_weights_validation() {
+        assert!(KpiConfig::default().validate().is_ok());
+
+        let zero_weights = KpiWeights { packet_loss: 0.0, energy_efficiency: 0.0, formation_error: 0.0, completion_rate: 0.0 };
+        assert_eq!(zero_weights.validate(), Err(KpiError::InvalidConfig));
+
+        let mut bad_cfg = KpiConfig::default();
+        bad_cfg.window_size = 0;
+        assert_eq!(bad_cfg.validate(), Err(KpiError::InvalidConfig));
+
+        bad_cfg = KpiConfig::default();
+        bad_cfg.formation_error_scale_m = 0.0;
+        assert_eq!(bad_cfg.validate(), Err(KpiError::InvalidConfig));
+    }
+
+    #[test]
+    fn test_sample_validation_rejects_out_of_bounds_and_nan() {
+        assert!(nominal_sample().validate().is_ok());
+
+        let mut bad = nominal_sample();
+        bad.packet_loss = 1.1;
+        assert_eq!(bad.validate(), Err(KpiError::InvalidSample));
+
+        bad = nominal_sample();
+        bad.formation_error_m = -0.1;
+        assert_eq!(bad.validate(), Err(KpiError::InvalidSample));
+
+        bad = nominal_sample();
+        bad.energy_efficiency = f64::NAN;
+        assert_eq!(bad.validate(), Err(KpiError::InvalidSample));
+    }
+}
