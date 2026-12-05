@@ -55,3 +55,27 @@ class PitotCalParams:
         raw = _require_finite(raw_dp_pa, "raw_dp_pa")
         dp = (raw - self.zero_offset_pa) * self.scale_factor
         return 0.0 if dp <= self.min_dp_pa else dp
+
+
+@dataclass(frozen=True)
+class AirspeedSample:
+    """Converted airspeed sample across IAS, CAS, EAS, and TAS."""
+
+    ias_mps: float
+    cas_mps: float
+    tas_mps: float
+    eas_mps: float
+    mach: float
+    calibrated_dp_pa: float
+    air_density_kg_m3: float
+
+
+@dataclass(frozen=True)
+class PitotCalEstimate:
+    """Result of pitot-static scale-factor and zero-offset estimation."""
+
+    params: PitotCalParams
+    sample_count: int
+    rmse_dp_pa: float
+    rmse_tas_mps: float
+    r_squared: float
