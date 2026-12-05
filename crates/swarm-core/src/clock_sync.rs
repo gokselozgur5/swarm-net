@@ -304,3 +304,29 @@ pub fn local_to_swarm_time(local_time_s: f64, model: &ClockModel) -> Result<f64,
 pub fn swarm_to_local_time(swarm_time_s: f64, model: &ClockModel) -> Result<f64, ClockSyncError> {
     model.swarm_to_local(swarm_time_s)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_exchange_offset_and_rtt() {
+        let ex = TimestampExchange::new(10.0, 12.515, 12.525, 10.040).unwrap();
+        let sample = compute_exchange_sample(ex).unwrap();
+        assert!((sample.rtt_s - 0.030).abs() < 1e-12);
+        assert!((sample.one_way_delay_s - 0.015).abs() < 1e-12);
+        assert!((sample.offset_s - 2.5).abs() < 1e-12);
+        assert!((sample.local_midpoint_s - 10.020).abs() < 1e-12);
+        assert!((sample.remote_midpoint_s - 12.520).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_exchange_and_config_validation_errors() {
+        assert_eq!(TimestampExchange::new(f64::NAN, 1.0, 1.0, 2.0), Err(ClockSyncError::NonFiniteInput));
+        assert_eq!(TimestampExchange::new(5.0, 6.0, 6.1, 4.9), Err(ClockSyncError::InvalidTimestampOrder));
+        let neg = TimestampExchange::new(10.0, 12.0, 12.05, 10.02).unwrap();
+        assert_eq!(compute_exchange_sample(neg), Err(ClockSyncError::NegativeRtt));
+        let bad_cfg = ClockSyncConfig { max_rtt_s: 0.0, ..ClockSyncConfig::default() };
+        assert!(matches!(bad_cfg.validate(), Err(ClockSyncError::InvalidConfig(_))));
+    }
+}
