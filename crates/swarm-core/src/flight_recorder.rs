@@ -308,4 +308,32 @@ mod tests {
         assert!(rec.record(sample(2.0, FrameSeverity::Telemetry, 0)).is_ok());
         assert_eq!(rec.record(sample(1.5, FrameSeverity::Telemetry, 0)), Err(FlightRecorderError::NonMonotonicTimestamp));
     }
+
+    #[test]
+    fn freeze_on_fault_captures_post_window_then_locks() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 5, post_trigger_frames: 2, enforce_monotonic_ts: true }).unwrap();
+        for i in 0..4 {
+            assert_eq!(rec.record(sample(i as f64, FrameSeverity::Telemetry, 0)), Ok(RecorderState::Armed));
+        }
+        assert_eq!(rec.record(sample(4.0, FrameSeverity::Fault, 404)), Ok(RecorderState::PostTrigger { fault_seq: 4, remaining: 2 }));
+        assert_eq!(rec.record(sample(5.0, FrameSeverity::Warning, 1)), Ok(RecorderState::PostTrigger { fault_seq: 4, remaining: 1 }));
+        assert_eq!(rec.record(sample(6.0, FrameSeverity::Telemetry, 0)), Ok(RecorderState::Frozen { fault_seq: 4 }));
+        assert_eq!(rec.record(sample(7.0, FrameSeverity::Telemetry, 0)), Err(FlightRecorderError::RecorderFrozen));
+        let win = rec.export_window();
+        assert_eq!(win.fault_seq, Some(4));
+        assert_eq!(win.pre_fault().iter().map(|f| f.seq).collect::<Vec<_>>(), vec![2, 3]);
+        assert_eq!(win.fault_frame().unwrap().sample.fault_code, 404);
+        assert_eq!(win.post_fault().iter().map(|f| f.seq).collect::<Vec<_>>(), vec![5, 6]);
+    }
+
+    #[test]
+    fn zero_post_trigger_freezes_immediately_on_fault() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 1, post_trigger_frames: 0, enforce_monotonic_ts: true }).unwrap();
+        assert_eq!(rec.record(sample(1.0, FrameSeverity::Fault, 99)), Ok(RecorderState::Frozen { fault_seq: 0 }));
+        assert!(rec.is_frozen());
+        let win = rec.export_window();
+        assert!(win.pre_fault().is_empty());
+        assert!(win.post_fault().is_empty());
+        assert_eq!(win.fault_frame().unwrap().seq, 0);
+    }
 }
