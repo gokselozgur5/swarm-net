@@ -46,6 +46,7 @@ pub mod imu_preint;
 pub mod jammer_loc;
 pub mod jamming;
 pub mod lidar;
+pub mod link_budget;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
 pub mod mag_cal;
@@ -197,6 +198,13 @@ pub use icing_guard::{
 };
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
+pub use link_budget::{
+    assess_link_budget, compute_eirp_dbm, compute_fresnel_radius_m, compute_fspl_db,
+    compute_thermal_noise_dbm, evaluate_fresnel_clearance, los_clearance_m, max_fspl_range_m,
+    FresnelAssessment, LinkBudgetConfig, LinkBudgetError, LinkBudgetReport, LinkStatus,
+    ObstacleGeometry, BOLTZMANN_J_PER_K, DEFAULT_FRESNEL_CLEARANCE_RATIO, DEFAULT_TEMP_K,
+    SPEED_OF_LIGHT_MPS,
+};
 pub use lora_duty_cycle::{
     estimate_airtime, AirtimeEstimate, CodingRate, DutyCycleConfig, DutyCycleError,
     DutyCycleRegulator, LoRaBandwidth, LoRaFrameParams, SpreadingFactor, TxPermit, TxRecord,
