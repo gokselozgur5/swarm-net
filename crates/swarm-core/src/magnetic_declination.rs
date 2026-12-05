@@ -327,4 +327,28 @@ mod tests {
         let delta = future.declination_deg - surface.declination_deg;
         assert!((delta - 5.0 * surface.secular_variation_deg_per_yr).abs() < 0.25);
     }
+
+    #[test]
+    fn heading_conversions_wrap_and_round_trip() {
+        assert!((magnetic_to_true_deg(355.0, 10.0) - 5.0).abs() < 1e-12);
+        assert!((true_to_magnetic_deg(5.0, 10.0) - 355.0).abs() < 1e-12);
+        let decl_rad = (-12.5_f64).to_radians();
+        let mag_rad = 0.25;
+        let true_rad = magnetic_to_true_rad(mag_rad, decl_rad);
+        assert!((wrap_signed_rad(true_to_magnetic_rad(true_rad, decl_rad) - mag_rad)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn estimator_applies_local_anomaly_and_round_trips() {
+        let cfg = DeclinationConfig { local_anomaly_deg: 2.5, ..Default::default() };
+        let est = MagneticDeclinationEstimator::new(cfg).unwrap();
+        let q = sample_query(37.77, -122.42);
+        let base = estimate_declination(q).unwrap();
+        let biased = est.estimate(q).unwrap();
+        assert!((wrap_signed_rad(biased.declination_rad - base.declination_rad).to_degrees() - 2.5).abs() < 1e-9);
+        let t = est.magnetic_to_true_deg_at(350.0, q).unwrap();
+        let m = est.true_to_magnetic_deg_at(t, q).unwrap();
+        assert!((m - 350.0).abs() < 1e-9);
+        assert_eq!(est.magnetic_to_true_deg_at(f64::INFINITY, q), Err(DeclinationError::NonFiniteInput));
+    }
 }
