@@ -82,3 +82,53 @@ impl UtcTimestamp {
         Ok(())
     }
 }
+
+impl UtcTimestamp {
+    /// Converts validated UTC timestamp into Julian Day (Gregorian calendar).
+    pub fn julian_day(&self) -> Result<f64, SunHeadingError> {
+        self.validate()?;
+        let (mut y, mut m) = (self.year, self.month as i32);
+        if m <= 2 {
+            y -= 1;
+            m += 12;
+        }
+        let a = y.div_euclid(100);
+        let b = 2 - a + a.div_euclid(4);
+        let day_frac = self.day as f64
+            + (self.hour as f64 + (self.minute as f64 + self.second / 60.0) / 60.0) / 24.0;
+        let jd = (365.25 * (y + 4716) as f64).floor()
+            + (30.6001 * (m + 1) as f64).floor()
+            + day_frac
+            + b as f64
+            - 1524.5;
+        Ok(jd)
+    }
+}
+
+/// Topocentric solar coordinates in radians.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SunPosition {
+    pub azimuth_rad: f64,
+    pub elevation_rad: f64,
+    pub declination_rad: f64,
+    pub hour_angle_rad: f64,
+}
+
+/// Observed solar direction in vehicle horizontal body frame (FRD: +X forward, +Y right, +Z down).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SunObservation {
+    pub body_azimuth_rad: f64,
+    pub body_elevation_rad: f64,
+}
+
+/// True North heading estimate and quality metrics derived from solar observation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeadingEstimate {
+    pub heading_rad: f64,
+    pub heading_deg: f64,
+    pub solar_azimuth_rad: f64,
+    pub solar_elevation_rad: f64,
+    pub elevation_residual_rad: f64,
+    pub estimated_sigma_rad: f64,
+    pub confidence: f64,
+}
