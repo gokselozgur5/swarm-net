@@ -113,3 +113,39 @@ def isa_pressure_temp(altitude_m: float, temp_offset_c: float = 0.0) -> tuple[fl
         pressure = p_trop * math.exp(-GRAVITY * (alt - TROPOPAUSE_ALTITUDE_M) / (AIR_GAS_CONSTANT * t_trop))
         temp_isa = t_trop
     return pressure, (temp_isa + offset) - 273.15
+
+
+def dp_to_ias(dp_pa: float, sea_level_density: float = ISA_SEA_LEVEL_DENSITY_KG_M3) -> float:
+    """Convert differential pressure (Pa) to indicated airspeed (m/s)."""
+    dp = _require_finite(dp_pa, "dp_pa")
+    rho0 = _require_positive(sea_level_density, "sea_level_density")
+    return 0.0 if dp <= 0.0 else math.sqrt(2.0 * dp / rho0)
+
+
+def ias_to_dp(ias_mps: float, sea_level_density: float = ISA_SEA_LEVEL_DENSITY_KG_M3) -> float:
+    """Convert indicated airspeed (m/s) to incompressible dynamic pressure (Pa)."""
+    ias = _require_finite(ias_mps, "ias_mps")
+    rho0 = _require_positive(sea_level_density, "sea_level_density")
+    if ias < 0.0:
+        raise ValueError("ias_mps must be non-negative")
+    return 0.5 * rho0 * ias * ias
+
+
+def dp_to_cas(dp_pa: float) -> float:
+    """Convert pitot impact pressure (Pa) to calibrated airspeed (m/s) via Saint-Venant."""
+    dp = _require_finite(dp_pa, "dp_pa")
+    if dp <= 0.0:
+        return 0.0
+    exp = (GAMMA_AIR - 1.0) / GAMMA_AIR
+    term = (dp / ISA_SEA_LEVEL_PRESSURE_PA + 1.0) ** exp - 1.0
+    return ISA_SPEED_OF_SOUND_MPS * math.sqrt((2.0 / (GAMMA_AIR - 1.0)) * term)
+
+
+def cas_to_dp(cas_mps: float) -> float:
+    """Convert calibrated airspeed (m/s) to pitot impact pressure (Pa)."""
+    cas = _require_finite(cas_mps, "cas_mps")
+    if cas < 0.0:
+        raise ValueError("cas_mps must be non-negative")
+    mach_sl = cas / ISA_SPEED_OF_SOUND_MPS
+    exp = GAMMA_AIR / (GAMMA_AIR - 1.0)
+    return ISA_SEA_LEVEL_PRESSURE_PA * ((1.0 + 0.5 * (GAMMA_AIR - 1.0) * mach_sl * mach_sl) ** exp - 1.0)
