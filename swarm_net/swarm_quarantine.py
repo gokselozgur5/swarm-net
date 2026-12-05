@@ -219,3 +219,42 @@ def _apply_clean(
         quarantined_at_s=None if rehab else rec.quarantined_at_s, clean_streak=streak, invalid_sig_streak=0,
     )
     return nxt, rehab
+
+
+class SwarmQuarantineGuard:
+    """Tracks per-node trust decay, anomaly scoring, and quarantine latches."""
+
+    def __init__(self, config: QuarantineConfig | None = None) -> None:
+        self._config = config or QuarantineConfig()
+        self._nodes: dict[str, NodeTrustSnapshot] = {}
+
+    @property
+    def config(self) -> QuarantineConfig:
+        """Return active quarantine configuration."""
+        return self._config
+
+    def ingest(self, obs: TelemetryObservation) -> QuarantineDecision:
+        """Evaluate an observation, update trust/latch state, and return decision."""
+        rec = self._nodes.get(obs.node_id)
+        if rec is None:
+            init_status = NodeStatus.TRUSTED if self._config.initial_trust >= self._config.probation_threshold else NodeStatus.PROBATION
+            rec = NodeTrustSnapshot(obs.node_id, self._config.initial_trust, init_status, obs.timestamp_s, None)
+        else:
+            rec = _apply_idle_decay(rec, obs.timestamp_s, self._config)
+        ev = assess_observation(obs, rec.last_valid_obs, self._config)
+        if ev.reasons:
+            nxt, rehab = _apply_anomaly(rec, obs, ev, self._config), False
+        else:
+            nxt, rehab = _apply_clean(rec, obs, self._config)
+        self._nodes[obs.node_id] = nxt
+        accepted = nxt.status != NodeStatus.QUARANTINED and not ev.reasons
+        return QuarantineDecision(obs.node_id, accepted, nxt.status, nxt.trust, ev, rehab)
+
+    def snapshot(self, node_id: str) -> NodeTrustSnapshot | None:
+        """Return immutable trust snapshot for node_id, if tracked."""
+        return self._nodes.get(node_id)
+
+    def is_quarantined(self, node_id: str) -> bool:
+        """Return True if node_id is currently latched in quarantine."""
+        rec = self._nodes.get(node_id)
+        return rec is not None and rec.status == NodeStatus.QUARANTINED
