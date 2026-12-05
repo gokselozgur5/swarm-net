@@ -312,3 +312,31 @@ def plan_adaptive_expanding_square(
     return _compile_sweep_plan(
         SweepMode.EXPANDING_SQUARE, spec, active_drift, points, spacing, prior_pod, compensate_live_drift
     )
+
+
+def plan_parallel_track(
+    spec: SweepSpec,
+    drift: WindDrift | None = None,
+    prior_pod: float = 0.0,
+    compensate_live_drift: bool = False,
+) -> SweepPlan:
+    """Plan an adaptive parallel-track (creeping-line) SAR sweep."""
+    active_drift = drift or WindDrift()
+    spacing = resolve_track_spacing(spec)
+    datum = advance_datum(Vec3(spec.datum.x, spec.datum.y, spec.altitude_m), active_drift)
+    n_tracks = max(1, math.ceil(spec.area_height_m / spacing))
+    step_y = spec.area_height_m / n_tracks
+    half_w = 0.5 * spec.area_width_m
+    half_h = 0.5 * spec.area_height_m
+    points: list[Vec3] = []
+    for row in range(n_tracks):
+        offset = (row + 0.5) * step_y
+        ly = (-half_h + offset) if spec.initial_turn_sign > 0 else (half_h - offset)
+        x0, x1 = (-half_w, half_w) if row % 2 == 0 else (half_w, -half_w)
+        for lx in (x0, x1):
+            rx, ry = _rotate_local(lx, ly, spec.heading_rad)
+            points.append(Vec3(datum.x + rx, datum.y + ry, spec.altitude_m))
+    actual_spacing = step_y if n_tracks > 1 else spacing
+    return _compile_sweep_plan(
+        SweepMode.PARALLEL_TRACK, spec, active_drift, points, actual_spacing, prior_pod, compensate_live_drift
+    )
