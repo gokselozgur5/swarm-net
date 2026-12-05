@@ -139,3 +139,53 @@ pub struct CorridorConflict {
     pub overlap_end_s: f64,
     pub clearance_gap_m: f64,
 }
+
+/// Registry managing 3D corridor time-slot reservations and conflict detection.
+#[derive(Debug, Default, Clone)]
+pub struct GeoCorridorRegistry {
+    reservations: Vec<CorridorReservation>,
+}
+
+impl GeoCorridorRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn reservations(&self) -> &[CorridorReservation] {
+        &self.reservations
+    }
+
+    pub fn reserve(&mut self, res: CorridorReservation) -> Result<(), GeoCorridorError> {
+        res.corridor.validate()?;
+        TimeSlot::new(res.slot.start_s, res.slot.end_s)?;
+        if self.reservations.iter().any(|r| r.id == res.id) {
+            return Err(GeoCorridorError::DuplicateReservation(res.id));
+        }
+        self.reservations.push(res);
+        Ok(())
+    }
+
+    pub fn release(&mut self, id: &str) -> Result<CorridorReservation, GeoCorridorError> {
+        let idx = self.reservations.iter().position(|r| r.id == id)
+            .ok_or_else(|| GeoCorridorError::ReservationNotFound(id.to_string()))?;
+        Ok(self.reservations.remove(idx))
+    }
+
+    pub fn detect_conflicts(&self, candidate: &CorridorReservation) -> Result<Vec<CorridorConflict>, GeoCorridorError> {
+        candidate.corridor.validate()?;
+        TimeSlot::new(candidate.slot.start_s, candidate.slot.end_s)?;
+        let mut conflicts = Vec::new();
+        for r in self.reservations.iter().filter(|r| r.id != candidate.id) {
+            let Some((overlap_start_s, overlap_end_s)) = candidate.slot.overlap_window(&r.slot) else { continue; };
+            if candidate.corridor.min_alt_m > r.corridor.max_alt_m || r.corridor.min_alt_m > candidate.corridor.max_alt_m {
+                continue;
+            }
+            let dist = segment_to_segment_distance_3d(candidate.corridor.start, candidate.corridor.end, r.corridor.start, r.corridor.end);
+            let clearance_gap_m = dist - (candidate.corridor.radius_m + r.corridor.radius_m);
+            if clearance_gap_m <= 0.0 {
+                conflicts.push(CorridorConflict { existing_id: r.id.clone(), overlap_start_s, overlap_end_s, clearance_gap_m });
+            }
+        }
+        Ok(conflicts)
+    }
+}
