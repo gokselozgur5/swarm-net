@@ -113,3 +113,26 @@ def test_parallel_track_coverage_and_rotation() -> None:
     assert plan.metrics.swept_area_m2 > plan.metrics.search_area_m2
     assert plan.waypoints[0].eta_s == 0.0
     assert plan.waypoints[-1].eta_s == pytest.approx(plan.metrics.total_time_s)
+
+
+def test_mode_selection_and_replanning() -> None:
+    square_spec = SweepSpec(Vec3(0.0, 0.0, 50.0), 120.0, 120.0, 30.0, 18.0, target_pod=0.75)
+    wide_spec = SweepSpec(Vec3(0.0, 0.0, 50.0), 400.0, 120.0, 30.0, 18.0, target_pod=0.75)
+    assert select_sweep_mode(square_spec, datum_uncertainty_m=20.0) is SweepMode.EXPANDING_SQUARE
+    assert select_sweep_mode(square_spec, datum_uncertainty_m=90.0) is SweepMode.PARALLEL_TRACK
+    assert select_sweep_mode(wide_spec, datum_uncertainty_m=10.0) is SweepMode.PARALLEL_TRACK
+
+    first_plan = plan_sar_sweep(square_spec, datum_uncertainty_m=15.0)
+    assert first_plan.mode is SweepMode.EXPANDING_SQUARE
+
+    updated_drift = WindDrift(wind_x_mps=6.0, target_drift_x_mps=1.0, datum_elapsed_s=first_plan.metrics.total_time_s * 0.5)
+    replanned = replan_remaining_sweep(
+        square_spec,
+        first_plan,
+        elapsed_s=first_plan.metrics.total_time_s * 0.5,
+        updated_drift=updated_drift,
+        new_target_pod=0.92,
+    )
+    assert replanned.metrics.cumulative_pod >= 0.92 - 1e-5
+    assert replanned.metrics.track_spacing_m < first_plan.metrics.track_spacing_m
+    assert replanned.shifted_datum.x > first_plan.shifted_datum.x
