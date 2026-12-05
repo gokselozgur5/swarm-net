@@ -329,4 +329,50 @@ mod tests {
         let bad_cfg = ClockSyncConfig { max_rtt_s: 0.0, ..ClockSyncConfig::default() };
         assert!(matches!(bad_cfg.validate(), Err(ClockSyncError::InvalidConfig(_))));
     }
+
+    fn make_exchange(t_local: f64, true_offset: f64, rtt: f64) -> TimestampExchange {
+        let half = 0.5 * rtt;
+        let t1 = t_local - half;
+        let t4 = t_local + half;
+        let t2 = t_local + true_offset;
+        let t3 = t2;
+        TimestampExchange::new(t1, t2, t3, t4).unwrap()
+    }
+
+    #[test]
+    fn test_reject_outliers_filters_rtt_and_spikes() {
+        let cfg = ClockSyncConfig::default();
+        let samples = vec![
+            compute_exchange_sample(make_exchange(1.0, 1.000, 0.02)).unwrap(),
+            compute_exchange_sample(make_exchange(2.0, 1.0002, 0.02)).unwrap(),
+            compute_exchange_sample(make_exchange(3.0, 0.9999, 0.02)).unwrap(),
+            compute_exchange_sample(make_exchange(4.0, 1.500, 0.02)).unwrap(),
+            compute_exchange_sample(make_exchange(5.0, 1.000, 0.40)).unwrap(),
+        ];
+        let clean = reject_outliers(&samples, cfg).unwrap();
+        assert_eq!(clean.len(), 3);
+        assert!(clean.iter().all(|s| (s.offset_s - 1.0).abs() < 0.001));
+    }
+
+    #[test]
+    fn test_filter_drift_recovery_and_epoch_round_trip() {
+        let mut filter = ClockSyncFilter::new(ClockSyncConfig::default()).unwrap();
+        let skew = 50e-6;
+        for i in 0..6 {
+            let t = i as f64 * 10.0;
+            filter.ingest(make_exchange(t, 5.0 + skew * t, 0.01)).unwrap();
+        }
+        assert_eq!(filter.ingest(make_exchange(60.0, 5.0, 0.50)), Err(ClockSyncError::ExcessiveRtt));
+        assert_eq!(filter.ingest(make_exchange(65.0, 8.0, 0.01)), Err(ClockSyncError::OutlierRejected));
+        let model = filter.model().unwrap();
+        assert!((model.skew_ppm() - 50.0).abs() < 1e-6);
+        assert!(model.rms_residual_s < 1e-12);
+        let t_swarm = filter.local_to_swarm(100.0).unwrap();
+        assert!((t_swarm - (105.0 + skew * 100.0)).abs() < 1e-9);
+        let t_local = swarm_to_local_time(t_swarm, &model).unwrap();
+        assert!((t_local - 100.0).abs() < 1e-9);
+        filter.reset();
+        assert_eq!(filter.sample_count(), 0);
+        assert_eq!(filter.local_to_swarm(10.0), Err(ClockSyncError::InsufficientSamples));
+    }
 }
