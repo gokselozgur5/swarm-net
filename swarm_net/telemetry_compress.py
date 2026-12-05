@@ -275,3 +275,37 @@ def decompress_frame(data: bytes | bytearray | memoryview) -> tuple[QuantizedSam
         raise ValueError("trailing bytes in frame payload")
     return tuple(samples)
 
+
+def compress_telemetry(
+    samples: Sequence[TelemetrySample],
+    config: QuantizationConfig = QuantizationConfig(),
+) -> bytes:
+    """Quantize floating-point telemetry samples and compress them into a frame."""
+    quantized = [quantize_sample(sample, config) for sample in samples]
+    return compress_frame(quantized)
+
+
+def decompress_telemetry(
+    data: bytes | bytearray | memoryview,
+    config: QuantizationConfig = QuantizationConfig(),
+) -> tuple[TelemetrySample, ...]:
+    """Decompress a frame and dequantize samples back to floating-point units."""
+    return tuple(dequantize_sample(q, config) for q in decompress_frame(data))
+
+
+def measure_compression(samples: Sequence[QuantizedSample]) -> CompressionStats:
+    """Compress samples and compute raw versus compressed size statistics."""
+    compressed = compress_frame(samples)
+    count = len(samples)
+    raw_bytes = count * RAW_BYTES_PER_SAMPLE
+    comp_bytes = len(compressed)
+    ratio = raw_bytes / comp_bytes if comp_bytes > 0 else 0.0
+    bps = comp_bytes / count if count > 0 else 0.0
+    return CompressionStats(
+        sample_count=count,
+        raw_bytes=raw_bytes,
+        compressed_bytes=comp_bytes,
+        compression_ratio=ratio,
+        bytes_per_sample=bps,
+    )
+
