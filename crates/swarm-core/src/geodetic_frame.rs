@@ -231,3 +231,34 @@ pub fn ecef_to_lla_with_config(
     }
     Err(GeodeticError::ConvergenceFailed)
 }
+
+/// Precomputed local East-North-Up tangent frame anchored at a WGS84 origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LocalTangentFrame {
+    origin: LlaPoint,
+    origin_ecef: EcefPoint,
+    sin_lat: f64,
+    cos_lat: f64,
+    sin_lon: f64,
+    cos_lon: f64,
+}
+
+impl LocalTangentFrame {
+    /// Constructs a tangent frame anchored at `origin`.
+    pub fn new(origin: LlaPoint) -> Result<Self, GeodeticError> {
+        let origin_ecef = lla_to_ecef(origin)?;
+        let (sin_lat, cos_lat) = origin.lat_deg.to_radians().sin_cos();
+        let (sin_lon, cos_lon) = origin.lon_deg.to_radians().sin_cos();
+        Ok(Self { origin, origin_ecef, sin_lat, cos_lat, sin_lon, cos_lon })
+    }
+
+    /// Returns the geodetic origin of this tangent frame.
+    pub fn origin(&self) -> LlaPoint {
+        self.origin
+    }
+
+    /// Returns the precomputed ECEF coordinates of the frame origin.
+    pub fn origin_ecef(&self) -> EcefPoint {
+        self.origin_ecef
+    }
+}
