@@ -306,3 +306,32 @@ impl LocalTangentFrame {
         ecef_to_lla_with_config(self.enu_to_ecef(enu)?, cfg)
     }
 }
+
+/// Projects an ECEF point into local ENU meters around `origin`.
+pub fn ecef_to_enu(target: EcefPoint, origin: LlaPoint) -> Result<EnuPoint, GeodeticError> {
+    LocalTangentFrame::new(origin)?.ecef_to_enu(target)
+}
+
+/// Converts local ENU meters around `origin` into ECEF coordinates.
+pub fn enu_to_ecef(enu: EnuPoint, origin: LlaPoint) -> Result<EcefPoint, GeodeticError> {
+    LocalTangentFrame::new(origin)?.enu_to_ecef(enu)
+}
+
+/// Projects a WGS84 geodetic target into local ENU meters around `origin`.
+pub fn lla_to_enu(target: LlaPoint, origin: LlaPoint) -> Result<EnuPoint, GeodeticError> {
+    LocalTangentFrame::new(origin)?.lla_to_enu(target)
+}
+
+/// Converts local ENU meters around `origin` into WGS84 geodetic LLA.
+pub fn enu_to_lla(enu: EnuPoint, origin: LlaPoint) -> Result<LlaPoint, GeodeticError> {
+    LocalTangentFrame::new(origin)?.enu_to_lla(enu)
+}
+
+/// Converts local ENU meters around `origin` into WGS84 LLA with custom solver config.
+pub fn enu_to_lla_with_config(
+    enu: EnuPoint,
+    origin: LlaPoint,
+    cfg: &EcefToLlaConfig,
+) -> Result<LlaPoint, GeodeticError> {
+    LocalTangentFrame::new(origin)?.enu_to_lla_with_config(enu, cfg)
+}
