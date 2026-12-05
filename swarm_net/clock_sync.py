@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import statistics
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 DEFAULT_MAD_SIGMA = 3.5
@@ -113,3 +114,42 @@ def exchange_to_sample(exchange: SyncExchange) -> ClockSample:
         rtt_s=rtt_s,
         peer_id=exchange.peer_id,
     )
+
+
+def validate_sample(sample: ClockSample) -> None:
+    """Validate finiteness and non-negative RTT of a ClockSample."""
+    _require_finite(sample.t_local, "t_local")
+    _require_finite(sample.offset_s, "offset_s")
+    if not (math.isfinite(sample.rtt_s) and sample.rtt_s >= 0.0):
+        raise ValueError("rtt_s must be finite and non-negative")
+
+
+def reject_outliers(
+    samples: Iterable[ClockSample],
+    max_rtt_s: Optional[float] = None,
+    mad_sigma: float = DEFAULT_MAD_SIGMA,
+) -> Tuple[List[ClockSample], List[ClockSample]]:
+    """Filter samples by RTT gate and MAD z-score; return (inliers, rejected)."""
+    if max_rtt_s is not None and not (math.isfinite(max_rtt_s) and max_rtt_s >= 0.0):
+        raise ValueError("max_rtt_s must be finite and non-negative")
+    if not (math.isfinite(mad_sigma) and mad_sigma > 0.0):
+        raise ValueError("mad_sigma must be finite and positive")
+    candidates: List[ClockSample] = []
+    rejected: List[ClockSample] = []
+    for sample in samples:
+        validate_sample(sample)
+        if max_rtt_s is not None and sample.rtt_s > max_rtt_s:
+            rejected.append(sample)
+        else:
+            candidates.append(sample)
+    if len(candidates) < 3:
+        return candidates, rejected
+    med = statistics.median(s.offset_s for s in candidates)
+    mad = statistics.median(abs(s.offset_s - med) for s in candidates)
+    scale = mad / 0.6744897501960817
+    inliers: List[ClockSample] = []
+    for sample in candidates:
+        diff = abs(sample.offset_s - med)
+        is_inlier = diff == 0.0 if scale == 0.0 else (diff / scale) <= mad_sigma
+        (inliers if is_inlier else rejected).append(sample)
+    return inliers, rejected
