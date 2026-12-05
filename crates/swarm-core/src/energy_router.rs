@@ -106,3 +106,36 @@ pub fn remaining_wh_margin(agent: &EnergyAgent, target: Vec3, wind: Vec3, cfg: &
 pub fn requires_rth(agent: &EnergyAgent, target: Vec3, wind: Vec3, cfg: &EnergyRouterConfig) -> Result<bool, EnergyRouterError> {
     Ok(remaining_wh_margin(agent, target, wind, cfg)? < 0.0)
 }
+
+/// Selects the feasible handoff candidate with the highest post-mission Wh margin.
+pub fn select_handoff_candidate(target: Vec3, wind: Vec3, candidates: &[EnergyAgent], cfg: &EnergyRouterConfig) -> Result<EnergyDecision, EnergyRouterError> {
+    validate_config(cfg)?;
+    let mut best: Option<EnergyDecision> = None;
+    for candidate in candidates {
+        if let Ok(d) = evaluate_agent_energy(candidate, target, wind, cfg) {
+            if d.post_margin_wh >= 0.0 {
+                let better = best.map_or(true, |b| {
+                    d.post_margin_wh > b.post_margin_wh + 1e-9
+                        || ((d.post_margin_wh - b.post_margin_wh).abs() <= 1e-9
+                            && (d.task_cost_wh < b.task_cost_wh - 1e-9
+                                || ((d.task_cost_wh - b.task_cost_wh).abs() <= 1e-9 && d.selected_id < b.selected_id)))
+                });
+                if better {
+                    best = Some(d);
+                }
+            }
+        }
+    }
+    best.ok_or(EnergyRouterError::NoViableCandidate)
+}
+
+/// Keeps `incumbent` when margin is non-negative, otherwise selects a handoff candidate.
+pub fn reroute_or_handoff(incumbent: &EnergyAgent, target: Vec3, wind: Vec3, candidates: &[EnergyAgent], cfg: &EnergyRouterConfig) -> Result<EnergyDecision, EnergyRouterError> {
+    validate_config(cfg)?;
+    if let Ok(d) = evaluate_agent_energy(incumbent, target, wind, cfg) {
+        if d.post_margin_wh >= 0.0 {
+            return Ok(d);
+        }
+    }
+    select_handoff_candidate(target, wind, candidates, cfg)
+}
