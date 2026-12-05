@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import bisect
 from dataclasses import dataclass
 import math
 from typing import Sequence
@@ -171,3 +172,50 @@ def solve_wahba_davenport(
     ]
     quat = _jacobi_largest_eigenvector_4x4(k_mat)
     return quaternion_to_matrix(quat), quat
+
+
+@dataclass(frozen=True)
+class _CatalogTriangle:
+    """Indexed star catalog triangle sorted by opposite-edge angular lengths."""
+
+    edges: tuple[float, float, float]
+    indices: tuple[int, int, int]
+
+
+def _sorted_triangle(vecs: Sequence[Vec3], i: int, j: int, k: int) -> tuple[tuple[float, float, float], tuple[int, int, int]]:
+    pairs = sorted(((angular_distance_rad(vecs[j], vecs[k]), i), (angular_distance_rad(vecs[i], vecs[k]), j), (angular_distance_rad(vecs[i], vecs[j]), k)))
+    return (pairs[0][0], pairs[1][0], pairs[2][0]), (pairs[0][1], pairs[1][1], pairs[2][1])
+
+
+class StarCatalog:
+    """Indexed inertial unit-vector star catalog for triangle matching."""
+
+    def __init__(self, stars: Sequence[CatalogStar], min_angle_rad: float = 0.02, max_angle_rad: float = 2.8) -> None:
+        if len(stars) < 3:
+            raise ValueError("StarCatalog requires at least 3 stars")
+        seen_ids: set[int] = set()
+        norm_stars: list[CatalogStar] = []
+        for star in stars:
+            if star.star_id in seen_ids:
+                raise ValueError(f"Duplicate catalog star_id: {star.star_id}")
+            seen_ids.add(star.star_id)
+            norm_stars.append(CatalogStar(star.star_id, normalize_vector(star.unit_vector), star.magnitude))
+        self.stars: tuple[CatalogStar, ...] = tuple(sorted(norm_stars, key=lambda s: s.magnitude))
+        vecs = [s.unit_vector for s in self.stars]
+        tris: list[_CatalogTriangle] = []
+        n = len(vecs)
+        for i in range(n - 2):
+            for j in range(i + 1, n - 1):
+                for k in range(j + 1, n):
+                    edges, indices = _sorted_triangle(vecs, i, j, k)
+                    if edges[0] >= min_angle_rad and edges[2] <= max_angle_rad:
+                        tris.append(_CatalogTriangle(edges, indices))
+        tris.sort(key=lambda t: t.edges)
+        self._triangles: tuple[_CatalogTriangle, ...] = tuple(tris)
+        self._e0: tuple[float, ...] = tuple(t.edges[0] for t in tris)
+
+    def query_triangles(self, edges: tuple[float, float, float], tol_rad: float) -> list[tuple[int, int, int]]:
+        """Return catalog star-index triples matching sorted edge lengths within tol_rad."""
+        lo = bisect.bisect_left(self._e0, edges[0] - tol_rad)
+        hi = bisect.bisect_right(self._e0, edges[0] + tol_rad)
+        return [t.indices for t in self._triangles[lo:hi] if abs(t.edges[1] - edges[1]) <= tol_rad and abs(t.edges[2] - edges[2]) <= tol_rad]
