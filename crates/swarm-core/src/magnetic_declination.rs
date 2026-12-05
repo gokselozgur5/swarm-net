@@ -199,3 +199,37 @@ pub fn magnetic_to_true_deg(magnetic_deg: f64, declination_deg: f64) -> f64 {
 pub fn true_to_magnetic_deg(true_deg: f64, declination_deg: f64) -> f64 {
     wrap_heading_deg(true_deg - declination_deg)
 }
+
+/// Estimates geomagnetic declination, inclination, and secular variation for a query.
+pub fn estimate_declination_with_config(
+    query: GeoMagneticQuery,
+    cfg: &DeclinationConfig,
+) -> Result<DeclinationEstimate, DeclinationError> {
+    cfg.validate()?;
+    query.validate(cfg)?;
+    let field = compute_ned_field(query);
+    if field.horizontal_nt < cfg.min_horizontal_nt {
+        return Err(DeclinationError::NearMagneticPole);
+    }
+    let raw_decl = field.east_nt.atan2(field.north_nt);
+    let declination_rad = wrap_signed_rad(raw_decl + cfg.local_anomaly_deg.to_radians());
+    let inclination_rad = field.down_nt.atan2(field.horizontal_nt);
+    let f_prev = compute_ned_field(GeoMagneticQuery { decimal_year: query.decimal_year - 0.5, ..query });
+    let f_next = compute_ned_field(GeoMagneticQuery { decimal_year: query.decimal_year + 0.5, ..query });
+    let d_prev = f_prev.east_nt.atan2(f_prev.north_nt);
+    let d_next = f_next.east_nt.atan2(f_next.north_nt);
+    let secular_variation_deg_per_yr = wrap_signed_rad(d_next - d_prev).to_degrees();
+    Ok(DeclinationEstimate {
+        declination_deg: declination_rad.to_degrees(),
+        declination_rad,
+        inclination_deg: inclination_rad.to_degrees(),
+        inclination_rad,
+        secular_variation_deg_per_yr,
+        field_nt: field,
+    })
+}
+
+/// Estimates geomagnetic declination and inclination using default configuration.
+pub fn estimate_declination(query: GeoMagneticQuery) -> Result<DeclinationEstimate, DeclinationError> {
+    estimate_declination_with_config(query, &DeclinationConfig::default())
+}
