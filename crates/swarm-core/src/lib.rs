@@ -187,6 +187,11 @@ pub use ros2_bridge::{
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use spectrum::{SpectrumAllocator, SpectrumChannel, SpectrumError};
+pub use spectrum_radar::{
+    classify_interference, estimate_noise_floor_dbm, score_channel, score_channels,
+    select_cleanest_channel, ChannelScore, InterferenceClass, InterferenceEvent, RadarConfig,
+    SpectrumRadarError, SpectrumSweep, SpectrumWaterfall,
+};
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
 pub use telemetry::{FailoverEvent, FailoverReason, TelemetryRecorder, TelemetrySnapshot};

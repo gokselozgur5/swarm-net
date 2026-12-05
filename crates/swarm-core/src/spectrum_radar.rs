@@ -294,3 +294,29 @@ pub fn score_channel(
         is_clean: peak_excess < config.interference_margin_db,
     })
 }
+
+/// Scores candidate RF channels against a sweep and sorts cleanest first.
+pub fn score_channels(
+    sweep: &SpectrumSweep,
+    channels: &[SpectrumChannel],
+    config: &RadarConfig,
+) -> Result<Vec<ChannelScore>, SpectrumRadarError> {
+    config.validate()?;
+    let floor_dbm = estimate_noise_floor_dbm(&sweep.powers_dbm, config.noise_percentile)?;
+    let mut scores = Vec::with_capacity(channels.len());
+    for ch in channels {
+        scores.push(score_channel(sweep, ch, floor_dbm, config)?);
+    }
+    scores.sort_by(|a, b| b.score.total_cmp(&a.score));
+    Ok(scores)
+}
+
+/// Selects the highest-scoring clean candidate channel if any exists.
+pub fn select_cleanest_channel(
+    sweep: &SpectrumSweep,
+    channels: &[SpectrumChannel],
+    config: &RadarConfig,
+) -> Result<Option<ChannelScore>, SpectrumRadarError> {
+    let scores = score_channels(sweep, channels, config)?;
+    Ok(scores.into_iter().find(|s| s.is_clean))
+}
