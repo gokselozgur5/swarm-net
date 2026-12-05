@@ -205,3 +205,33 @@ pub fn classify_pitot_status(
     }
     Ok(PitotStatus::Nominal)
 }
+
+/// Recommends a graduated icing and pitot mitigation action from current indicators.
+pub fn recommend_icing_action(
+    risk: IcingRiskLevel,
+    pitot: PitotStatus,
+    thrust_drop_ratio: f64,
+    sustained_icing: bool,
+    sustained_pitot: bool,
+    cfg: &IcingGuardConfig,
+) -> IcingAction {
+    let severe_thrust = thrust_drop_ratio >= cfg.severe_thrust_drop_ratio;
+    let warn_thrust = thrust_drop_ratio >= cfg.warn_thrust_drop_ratio;
+    if pitot == PitotStatus::Blocked && sustained_pitot {
+        return if risk >= IcingRiskLevel::Moderate || warn_thrust {
+            IcingAction::EmergencyDescendAndRth
+        } else {
+            IcingAction::ReturnToHome
+        };
+    }
+    if risk == IcingRiskLevel::Severe && severe_thrust && sustained_icing {
+        return IcingAction::EmergencyDescendAndRth;
+    }
+    if (risk >= IcingRiskLevel::Moderate && warn_thrust) || (risk == IcingRiskLevel::Severe && sustained_icing) {
+        return IcingAction::DescendToWarmerAir;
+    }
+    if pitot == PitotStatus::Degraded || pitot == PitotStatus::Blocked || risk >= IcingRiskLevel::Moderate || warn_thrust {
+        return IcingAction::AntiIceAndMonitor;
+    }
+    IcingAction::Continue
+}
