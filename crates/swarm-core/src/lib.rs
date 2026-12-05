@@ -197,6 +197,10 @@ pub use ffi::{
     swarm_assign_tasks, swarm_orca_step, swarm_sim_free, swarm_sim_new, swarm_sim_step,
     FfiAgentState, FfiBid, FfiSimMetrics, FfiTaskAssignment, FfiVec3, SwarmSimHandle,
 };
+pub use flight_recorder::{
+    BlackboxWindow, FlightRecorder, FlightRecorderError, FlightSample, FrameSeverity,
+    RecordedFrame, RecorderConfig, RecorderState,
+};
 pub use formation::{generate_formation, FormationKind};
 pub use formation_morph::{
     adapt_formation_slots, plan_formation_morph, step_morph_transition, CorridorConstraint,
