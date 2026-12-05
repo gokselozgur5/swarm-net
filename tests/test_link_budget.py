@@ -48,3 +48,21 @@ def test_fspl_eirp_and_thermal_noise_floor() -> None:
     nf_1hz = thermal_noise_floor_dbm(1.0, noise_figure_db=0.0, temperature_k=290.0)
     assert math.isclose(nf_1hz, -173.977, abs_tol=0.01)
     assert math.isclose(thermal_noise_floor_dbm(20e6, noise_figure_db=5.0), nf_1hz + 73.0103 + 5.0, abs_tol=0.01)
+
+
+def test_fresnel_radius_and_60_percent_clearance() -> None:
+    r1 = fresnel_radius_m(500.0, 500.0, 2.4e9, zone=1)
+    r_mid = max_fresnel_radius_m(1000.0, 2.4e9, zone=1)
+    assert math.isclose(r1, r_mid, rel_tol=1e-12)
+    assert math.isclose(r1, 5.588, abs_tol=0.01)
+    r2 = fresnel_radius_m(500.0, 500.0, 2.4e9, zone=2)
+    assert math.isclose(r2, r1 * math.sqrt(2.0), rel_tol=1e-12)
+    ok_res = check_fresnel_clearance(0.6 * r1, 500.0, 500.0, 2.4e9)
+    assert ok_res.clearance_ok and math.isclose(ok_res.clearance_ratio, 0.6, rel_tol=1e-12)
+    blocked = check_fresnel_clearance(0.59 * r1, 500.0, 500.0, 2.4e9)
+    assert not blocked.clearance_ok
+    below_los = check_fresnel_clearance(-1.0, 500.0, 500.0, 2.4e9)
+    assert not below_los.clearance_ok and below_los.clearance_ratio < 0.0
+    for bad_zone in (0, -1, True):
+        with pytest.raises(ValueError):
+            fresnel_radius_m(500.0, 500.0, 2.4e9, zone=bad_zone)
