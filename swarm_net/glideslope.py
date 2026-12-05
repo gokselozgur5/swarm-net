@@ -76,3 +76,45 @@ class GlideslopeError:
     height_above_touchdown_m: float
     glide_angle_error_deg: float
     range_3d_m: float
+
+
+def _validate_vec3(v: Vec3, name: str) -> None:
+    if not (math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z)):
+        raise ValueError(f"{name} components must be finite")
+
+
+def _corridor_axes(heading_rad: float) -> tuple[float, float, float, float]:
+    """Return unit (fwd_x, fwd_y, left_x, left_y) axes for inbound heading."""
+    if not math.isfinite(heading_rad):
+        raise ValueError("approach_heading_rad must be finite")
+    fwd_x, fwd_y = math.cos(heading_rad), math.sin(heading_rad)
+    return fwd_x, fwd_y, -fwd_y, fwd_x
+
+
+def compute_glideslope_error(
+    pos: Vec3, corridor: ApproachCorridor, cfg: GlideslopeConfig = GlideslopeConfig()
+) -> GlideslopeError:
+    """Compute 3D glideslope geometry errors relative to touchdown corridor."""
+    validate_glideslope_config(cfg)
+    _validate_vec3(pos, "pos")
+    _validate_vec3(corridor.touchdown, "touchdown")
+    fwd_x, fwd_y, left_x, left_y = _corridor_axes(corridor.approach_heading_rad)
+    dx, dy = pos.x - corridor.touchdown.x, pos.y - corridor.touchdown.y
+    along_track = -(dx * fwd_x + dy * fwd_y)
+    lateral_err = dx * left_x + dy * left_y
+    height_td = pos.z - corridor.touchdown.z
+    nominal_alt = max(0.0, along_track) * math.tan(math.radians(cfg.glideslope_deg))
+    angle_err = (
+        math.degrees(math.atan2(height_td, along_track)) - cfg.glideslope_deg
+        if along_track > 1e-6
+        else 0.0
+    )
+    return GlideslopeError(
+        along_track_m=along_track,
+        lateral_error_m=lateral_err,
+        vertical_error_m=height_td - nominal_alt,
+        nominal_altitude_m=nominal_alt,
+        height_above_touchdown_m=height_td,
+        glide_angle_error_deg=angle_err,
+        range_3d_m=pos.distance_to(corridor.touchdown),
+    )
