@@ -37,3 +37,35 @@ def test_atmospheric_icing_risk_and_thrust_drop() -> None:
     assert t1.drop_ratio == pytest.approx(0.30) and t1.drop_critical is True
     t2 = analyze_thrust_efficiency(20.0, 18.0, prev_ema_drop=t1.ema_drop_ratio, cfg=cfg)
     assert t2.ema_drop_ratio == pytest.approx(0.20) and t2.drop_warn is True and t2.drop_critical is False
+
+
+def test_pitot_residual_detects_blockage_and_ignores_low_speed() -> None:
+    cfg = IcingGuardConfig(ema_alpha=1.0, min_expected_airspeed_mps=8.0, pitot_residual_warn_mps=3.5, pitot_residual_critical_mps=6.5)
+    hover = analyze_pitot_residual(0.5, 2.0, wind_head_mps=1.0, cfg=cfg)
+    assert hover.blockage_suspected is False
+    blocked = analyze_pitot_residual(3.0, 14.0, wind_head_mps=2.0, cfg=cfg)
+    assert blocked.expected_airspeed_mps == pytest.approx(16.0)
+    assert blocked.residual_mps == pytest.approx(13.0)
+    assert blocked.residual_critical is True and blocked.blockage_suspected is True
+
+
+def test_guard_advisory_descend_rth_latch_and_reset() -> None:
+    cfg = IcingGuardConfig(ema_alpha=1.0, latch_confirm_steps=2)
+    guard = IcingGuard(cfg)
+    nom = guard.evaluate(IcingSample(0.0, 15.0, 5.0, 14.5, 14.0, 20.0, 19.8))
+    assert nom.severity == IcingSeverity.NOMINAL and nom.action == IcingGuardAction.CONTINUE
+    adv = guard.evaluate(IcingSample(1.0, 1.0, -1.0, 14.2, 14.0, 20.0, 19.5))
+    assert adv.severity == IcingSeverity.ADVISORY and adv.action == IcingGuardAction.ENABLE_PITOT_HEAT
+    warn = guard.evaluate(IcingSample(2.0, -2.0, -3.0, 14.0, 14.0, 20.0, 16.5))
+    assert warn.severity == IcingSeverity.WARNING and warn.action == IcingGuardAction.DESCEND_WARM_LAYER
+    c1 = guard.evaluate(IcingSample(3.0, -5.0, -5.5, 2.0, 15.0, 20.0, 14.0))
+    assert c1.severity == IcingSeverity.WARNING and c1.rth_latched is False
+    c2 = guard.evaluate(IcingSample(4.0, -5.0, -5.5, 2.0, 15.0, 20.0, 14.0))
+    assert c2.severity == IcingSeverity.CRITICAL and c2.action == IcingGuardAction.RETURN_TO_HOME and c2.rth_latched is True
+    warm = guard.evaluate(IcingSample(5.0, 18.0, 5.0, 15.0, 15.0, 20.0, 20.0))
+    assert warm.action == IcingGuardAction.RETURN_TO_HOME and warm.rth_latched is True
+    guard.reset()
+    recovered = guard.evaluate(IcingSample(6.0, 18.0, 5.0, 15.0, 15.0, 20.0, 20.0))
+    assert recovered.severity == IcingSeverity.NOMINAL and recovered.rth_latched is False
+    with pytest.raises(ValueError):
+        guard.evaluate(IcingSample(6.0, 18.0, 5.0, 15.0, 15.0, 20.0, 20.0))
