@@ -100,3 +100,25 @@ impl GeoMagneticQuery {
         Ok(())
     }
 }
+
+const WMM_EPOCH_YEAR: f64 = 2025.0;
+const EARTH_MAG_RADIUS_M: f64 = 6_371_200.0;
+
+#[derive(Debug, Clone, Copy)]
+struct GaussCoeff {
+    n: u8,
+    m: u8,
+    g: f64,
+    h: f64,
+    dg: f64,
+    dh: f64,
+}
+
+// Low-order WMM2025 Schmidt quasi-normalized Gauss coefficients (nT, nT/yr).
+const GAUSS_TERMS: [GaussCoeff; 5] = [
+    GaussCoeff { n: 1, m: 0, g: -29_351.8, h: 0.0, dg: 12.0, dh: 0.0 },
+    GaussCoeff { n: 1, m: 1, g: -1_410.8, h: 4_545.4, dg: 9.7, dh: -21.5 },
+    GaussCoeff { n: 2, m: 0, g: -2_556.6, h: 0.0, dg: -11.6, dh: 0.0 },
+    GaussCoeff { n: 2, m: 1, g: 2_951.1, h: -3_133.6, dg: -5.2, dh: -27.7 },
+    GaussCoeff { n: 2, m: 2, g: 1_649.3, h: -815.1, dg: -8.0, dh: -25.3 },
+];
