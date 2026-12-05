@@ -204,3 +204,44 @@ def generate_all_bids(
         bids.extend(generate_agent_bids(agent, tasks, cfg, candidate_limit))
     bids.sort(key=lambda b: (-b.net_value, -len(b.task_ids), b.agent_id, b.task_ids))
     return bids
+
+
+def _build_auction_result(
+    winning_bids: Sequence[BundleBid],
+    all_task_ids: Sequence[str],
+) -> AuctionResult:
+    ordered_winners = tuple(sorted(winning_bids, key=lambda b: b.agent_id))
+    assignments = {bid.agent_id: bid.task_ids for bid in ordered_winners}
+    task_owners = {tid: bid.agent_id for bid in ordered_winners for tid in bid.task_ids}
+    unassigned = tuple(tid for tid in all_task_ids if tid not in task_owners)
+    return AuctionResult(
+        winning_bids=ordered_winners,
+        assignments=assignments,
+        task_owners=task_owners,
+        unassigned_tasks=unassigned,
+        total_net_value=sum(bid.net_value for bid in ordered_winners),
+        total_cost=sum(bid.total_cost for bid in ordered_winners),
+        total_reward=sum(bid.total_reward for bid in ordered_winners),
+    )
+
+
+def resolve_bundle_bids(
+    bids: Sequence[BundleBid],
+    task_ids: Sequence[str] = (),
+) -> AuctionResult:
+    """Select conflict-free winning bundle bids by descending net value."""
+    ranked = sorted(
+        (b for b in bids if b.net_value > 0.0 and b.task_ids),
+        key=lambda b: (-b.net_value, -len(b.task_ids), b.agent_id, b.task_ids),
+    )
+    used_agents: set[str] = set()
+    used_tasks: set[str] = set()
+    winners: list[BundleBid] = []
+    for bid in ranked:
+        if bid.agent_id in used_agents or any(tid in used_tasks for tid in bid.task_ids):
+            continue
+        used_agents.add(bid.agent_id)
+        used_tasks.update(bid.task_ids)
+        winners.append(bid)
+    universe = tuple(task_ids) if task_ids else tuple(sorted({tid for b in bids for tid in b.task_ids}))
+    return _build_auction_result(winners, universe)
