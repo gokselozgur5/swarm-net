@@ -290,3 +290,52 @@ class SwarmWatchdog:
         elif prev != SubsystemHealth.HEALTHY or rec.escalation_level > 0:
             self._recover_record(node_id, rec, ts, prev)
         return rec.to_snapshot(node_id, ts)
+
+    def _escalate_record(
+        self, node_id: str, rec: _SubsystemRecord, now_s: float,
+        new_health: SubsystemHealth, new_level: int, reason: str,
+    ) -> WatchdogEvent:
+        prev = rec.health
+        rec.health = new_health
+        rec.clean_streak = 0
+        rec.escalation_level = min(len(rec.policy.escalation_ladder), max(1, new_level))
+        rec.current_action = self._ladder_action(rec.policy, rec.escalation_level)
+        rec.last_escalation_s = now_s
+        return self._emit_event(node_id, rec, now_s, prev, reason)
+
+    def _evaluate_record(self, node_id: str, rec: _SubsystemRecord, now_s: float) -> WatchdogEvent | None:
+        age = now_s - rec.last_heartbeat_s
+        if age < 0.0:
+            return None
+        max_lvl = len(rec.policy.escalation_ladder)
+        due = rec.last_escalation_s is None or (now_s - rec.last_escalation_s) >= rec.policy.escalation_interval_s
+        if age >= rec.policy.effective_deadman_s:
+            first_deadman = not rec.deadman_tripped
+            rec.deadman_tripped = True
+            if rec.health not in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
+                rec.timeout_count += 1
+            target = max(2, rec.escalation_level + 1) if first_deadman else (rec.escalation_level + 1 if due else rec.escalation_level)
+            target = min(max_lvl, target)
+            if first_deadman or target > rec.escalation_level or rec.health != SubsystemHealth.DEAD:
+                return self._escalate_record(node_id, rec, now_s, SubsystemHealth.DEAD, target, "deadman_timeout")
+        elif age >= rec.policy.timeout_s:
+            if rec.health not in (SubsystemHealth.TIMED_OUT, SubsystemHealth.DEAD):
+                rec.timeout_count += 1
+                return self._escalate_record(node_id, rec, now_s, SubsystemHealth.TIMED_OUT, max(1, rec.escalation_level), "heartbeat_timeout")
+            if due and rec.escalation_level < max_lvl:
+                return self._escalate_record(node_id, rec, now_s, SubsystemHealth.TIMED_OUT, rec.escalation_level + 1, "heartbeat_timeout")
+        elif age >= rec.policy.timeout_s * rec.policy.warning_ratio and rec.health == SubsystemHealth.HEALTHY:
+            return self._escalate_record(node_id, rec, now_s, SubsystemHealth.DEGRADED, 1, "heartbeat_warning")
+        return None
+
+    def evaluate(self, timestamp_s: float) -> list[WatchdogEvent]:
+        """Evaluate all registered subsystems at timestamp_s and return emitted events."""
+        now_s = _require_ts(timestamp_s)
+        self._last_eval_s = max(self._last_eval_s, now_s)
+        emitted: list[WatchdogEvent] = []
+        for node_id in sorted(self._nodes):
+            for name in sorted(self._nodes[node_id]):
+                event = self._evaluate_record(node_id, self._nodes[node_id][name], now_s)
+                if event is not None:
+                    emitted.append(event)
+        return emitted
