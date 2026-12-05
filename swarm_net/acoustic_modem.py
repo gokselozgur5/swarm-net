@@ -127,3 +127,33 @@ def guard_doppler_and_symbol_duration(
     if peak_shift > cfg.max_doppler_hz or 2.0 * peak_shift >= abs(cfg.mark_freq_hz - cfg.space_freq_hz):
         raise DopplerGuardError("Doppler shift exceeds max_doppler_hz or tone separation margin")
     return shift_mark, shift_space
+
+
+def crc16_ccitt(data: bytes, init: int = 0xFFFF) -> int:
+    """Compute CRC-16/CCITT-FALSE (polynomial 0x1021) over payload bytes."""
+    crc = init & 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if (crc & 0x8000) else (crc << 1) & 0xFFFF
+    return crc
+
+
+def bytes_to_bits(data: bytes) -> tuple[int, ...]:
+    """Unpack bytes into an MSB-first tuple of 0/1 bits."""
+    return tuple((byte >> shift) & 1 for byte in data for shift in range(7, -1, -1))
+
+
+def bits_to_bytes(bits: Sequence[int]) -> bytes:
+    """Pack an MSB-first sequence of 0/1 bits into bytes."""
+    if len(bits) % 8 != 0:
+        raise AcousticModemError("bit sequence length must be a multiple of 8")
+    out = bytearray()
+    for idx in range(0, len(bits), 8):
+        val = 0
+        for bit in bits[idx : idx + 8]:
+            if bit not in (0, 1):
+                raise AcousticModemError(f"invalid bit value: {bit!r}")
+            val = (val << 1) | bit
+        out.append(val)
+    return bytes(out)
