@@ -161,3 +161,42 @@ def compute_descent_rate_cmd(
         nominal_sink = cfg.approach_speed_mps * math.tan(math.radians(cfg.glideslope_deg))
         raw_vz = -nominal_sink - cfg.kp_vertical * error.vertical_error_m
     return max(-cfg.max_descent_rate_mps, min(cfg.max_climb_rate_mps, raw_vz))
+
+
+@dataclass(frozen=True)
+class GoAroundStatus:
+    """Go-around safety evaluation and trigger reason."""
+
+    triggered: bool
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class GlideslopeCommand:
+    """Closed-loop precision approach and flare velocity command."""
+
+    phase: ApproachPhase
+    velocity_cmd: Vec3
+    descent_rate_cmd_mps: float
+    error: GlideslopeError
+    go_around: GoAroundStatus
+
+
+def evaluate_go_around(
+    error: GlideslopeError,
+    vel: Vec3,
+    in_flare: bool,
+    cfg: GlideslopeConfig = GlideslopeConfig(),
+) -> GoAroundStatus:
+    """Evaluate approach safety envelope and return go-around trigger status."""
+    validate_glideslope_config(cfg)
+    _validate_vec3(vel, "vel")
+    if error.along_track_m < -cfg.max_lateral_error_m and error.height_above_touchdown_m > cfg.touchdown_altitude_m:
+        return GoAroundStatus(True, "overshoot")
+    if -vel.z > cfg.max_sink_rate_mps:
+        return GoAroundStatus(True, "excessive_sink_rate")
+    if abs(error.lateral_error_m) > cfg.max_lateral_error_m:
+        return GoAroundStatus(True, "lateral_error")
+    if not in_flare and abs(error.vertical_error_m) > cfg.max_vertical_error_m:
+        return GoAroundStatus(True, "vertical_error")
+    return GoAroundStatus(False, None)
