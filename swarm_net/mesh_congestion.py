@@ -283,3 +283,18 @@ class MeshCongestionController:
         """Validate, shape, and enqueue packet with deterministic QoS dropping."""
         accepted, _ = self._enqueue_tracked(packet)
         return accepted
+
+    def drain(self, now_s: float) -> List[MeshPacket]:
+        """Refill token budget to now_s and forward highest-priority packets."""
+        self.bucket.refill(now_s)
+        forwarded: List[MeshPacket] = []
+        while (head := self.queue.peek_highest()) is not None:
+            if not self.bucket.consume(head.size_bytes):
+                break
+            pkt = self.queue.pop_highest()
+            assert pkt is not None
+            c = self._counters[pkt.traffic_class]
+            c["forwarded"] += 1
+            c["bytes_forwarded"] += pkt.size_bytes
+            forwarded.append(pkt)
+        return forwarded
