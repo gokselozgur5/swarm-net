@@ -171,3 +171,32 @@ def select_nearest_safe_rally(
         return None
     dist, _, _, best = min(candidates, key=lambda item: (item[0], item[1], item[2]))
     return best, dist
+
+
+def evaluate_blackout(
+    state: DeadReckoningState,
+    rally_points: Sequence[RallyPoint],
+    hazards: Sequence[HazardZone] = (),
+    cfg: BlackoutConfig = BlackoutConfig(),
+) -> BlackoutEstimate:
+    """Evaluate RF blackout elapsed time, dead-reckoning drift, and rally fallback."""
+    validate_blackout_config(cfg)
+    elapsed_s = compute_elapsed_blackout(state.last_contact_s, state.current_time_s)
+    estimated_pos = propagate_dead_reckoning(state.last_known_pos, state.velocity_mps, elapsed_s)
+    drift_radius_m = estimate_drift_radius(elapsed_s, state.wind_mps, cfg)
+    in_blackout = elapsed_s >= cfg.blackout_timeout_s
+    selected: Optional[RallyPoint] = None
+    dist_to_rally: Optional[float] = None
+    if in_blackout:
+        match = select_nearest_safe_rally(estimated_pos, drift_radius_m, rally_points, hazards, cfg)
+        if match is not None:
+            selected, dist_to_rally = match
+    return BlackoutEstimate(
+        elapsed_s=elapsed_s,
+        in_blackout=in_blackout,
+        estimated_pos=estimated_pos,
+        drift_radius_m=drift_radius_m,
+        selected_rally=selected,
+        distance_to_rally_m=dist_to_rally,
+        fallback_triggered=in_blackout and selected is not None,
+    )
