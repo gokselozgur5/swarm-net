@@ -77,6 +77,22 @@ impl Geofence3DPrism {
         Ok(Vec3::new(bx, by, point.z.clamp(self.min_alt_m, self.max_alt_m)))
     }
 
+    /// Shortest displacement vector pushing an interior point out to the nearest boundary face; zero outside.
+    pub fn push_out_vector(&self, point: Vec3) -> Result<Vec3, Geofence3DPolyError> {
+        if !self.contains(point)? {
+            return Ok(Vec3::default());
+        }
+        Ok(self.nearest_boundary_point(point)?.sub(point))
+    }
+
+    /// Shortest displacement vector pulling an exterior point back onto the prism boundary; zero inside.
+    pub fn pull_in_vector(&self, point: Vec3) -> Result<Vec3, Geofence3DPolyError> {
+        if self.contains(point)? {
+            return Ok(Vec3::default());
+        }
+        Ok(self.nearest_boundary_point(point)?.sub(point))
+    }
+
     fn nearest_edge_2d(&self, x: f64, y: f64) -> (Point2D, f64) {
         let n = self.vertices.len();
         let mut best = closest_on_segment_2d(x, y, self.vertices[n - 1], self.vertices[0]);
