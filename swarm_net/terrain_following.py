@@ -47,3 +47,51 @@ def validate_terrain_following_config(cfg: TerrainFollowingConfig) -> None:
         raise ValueError("invalid lookahead distance or sample_step_m")
     if cfg.max_radar_range_m <= 0.0 or cfg.kp_agl <= 0.0 or cfg.max_climb_rate_mps <= 0.0 or cfg.max_descent_rate_mps <= 0.0:
         raise ValueError("radar range, kp_agl, and vertical rate limits must be positive")
+
+
+@dataclass(frozen=True)
+class ElevationSample:
+    """Single forward terrain elevation sample along the flight track."""
+    distance_m: float
+    x: float
+    y: float
+    elevation_m: float
+
+@dataclass(frozen=True)
+class LookaheadProfile:
+    """Sampled forward terrain elevation profile and critical ridge summary."""
+    samples: tuple[ElevationSample, ...]
+    horizon_m: float
+    ground_speed_mps: float
+    local_elevation_m: float
+    max_elevation_m: float
+    critical_distance_m: float
+    ridge_slope: float
+
+
+def _resolve_elevation_fn(source: ElevationSource) -> Callable[[float, float], float]:
+    return source.elevation_at if isinstance(source, ElevationGrid) else source
+
+
+def sample_lookahead_profile(
+    source: ElevationSource,
+    pos: Vec3,
+    vel: Vec3,
+    cfg: TerrainFollowingConfig = TerrainFollowingConfig(),
+    heading_rad: float = 0.0,
+) -> LookaheadProfile:
+    """Sample terrain elevation forward along the horizontal track."""
+    validate_terrain_following_config(cfg)
+    elev_fn = _resolve_elevation_fn(source)
+    speed = math.hypot(vel.x, vel.y)
+    ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
+    horizon = max(cfg.min_lookahead_m, min(cfg.max_lookahead_m, speed * cfg.lookahead_time_s))
+    steps = max(1, int(math.ceil(horizon / cfg.sample_step_m)))
+    samples = tuple(
+        ElevationSample(d := min(horizon, i * cfg.sample_step_m), px := pos.x + ux * d, py := pos.y + uy * d, float(elev_fn(px, py)))
+        for i in range(steps + 1)
+    )
+    local_elev = samples[0].elevation_m
+    peak = max(samples, key=lambda s: s.elevation_m)
+    slope = (peak.elevation_m - local_elev) / peak.distance_m if peak.distance_m > 1e-6 else 0.0
+    return LookaheadProfile(samples, horizon, speed, local_elev, peak.elevation_m, peak.distance_m, slope)
