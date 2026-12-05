@@ -195,3 +195,40 @@ impl NotamRegistry {
         Ok(())
     }
 }
+
+fn validate_query(epoch_s: f64, margin_m: f64) -> Result<(), NotamError> {
+    if !epoch_s.is_finite() {
+        return Err(NotamError::NonFiniteInput);
+    }
+    if !margin_m.is_finite() || margin_m < 0.0 {
+        return Err(NotamError::InvalidMargin);
+    }
+    Ok(())
+}
+
+impl NotamRegistry {
+    pub fn remove_notice(&mut self, id: &str) -> Result<NotamNotice, NotamError> {
+        let idx = self
+            .notices
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or_else(|| NotamError::NoticeNotFound(id.to_string()))?;
+        Ok(self.notices.remove(idx))
+    }
+
+    pub fn active_notices(&self, epoch_s: f64) -> Vec<&NotamNotice> {
+        self.notices.iter().filter(|n| n.window.is_active_at(epoch_s)).collect()
+    }
+
+    pub fn violated_notices(&self, point: Vec3, epoch_s: f64, margin_m: f64) -> Result<Vec<&NotamNotice>, NotamError> {
+        validate_query(epoch_s, margin_m)?;
+        if !vec3_finite(point) {
+            return Err(NotamError::NonFiniteInput);
+        }
+        Ok(self
+            .active_notices(epoch_s)
+            .into_iter()
+            .filter(|n| n.volume.contains_point(point, margin_m))
+            .collect())
+    }
+}
