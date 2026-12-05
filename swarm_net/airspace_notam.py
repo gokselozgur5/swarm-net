@@ -136,3 +136,29 @@ class TfrBox:
                 return False
             t_lo, t_hi = clipped
         return True
+
+
+TfrGeometry = TfrCylinder | TfrBox
+
+
+@dataclass(frozen=True)
+class NotamZone:
+    """Time-windowed NOTAM entry binding 3D geometry and severity."""
+    notam_id: str
+    geometry: TfrGeometry
+    window: NotamWindow
+    severity: TfrSeverity = TfrSeverity.RESTRICTED
+    reason: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.notam_id or not self.notam_id.strip():
+            raise ValueError("notam_id must be a non-empty string")
+
+
+@dataclass(frozen=True)
+class TfrViolation:
+    """Active TFR violation detail for a queried point or segment."""
+    notam_id: str
+    severity: TfrSeverity
+    reason: str
+    expires_in_s: float
