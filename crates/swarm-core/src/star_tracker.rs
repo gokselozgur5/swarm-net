@@ -342,3 +342,48 @@ fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
     let best = (0..4).max_by(|&i, &j| a[i][i].total_cmp(&a[j][j])).unwrap_or(0);
     [v[0][best], v[1][best], v[2][best], v[3][best]]
 }
+
+fn quat_to_attitude(q: [f64; 4]) -> AttitudeMatrix {
+    let n = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    let (w, x, y, z) = (q[0] / n, q[1] / n, q[2] / n, q[3] / n);
+    AttitudeMatrix {
+        rows: [
+            [w * w + x * x - y * y - z * z, 2.0 * (x * y - w * z), 2.0 * (x * z + w * y)],
+            [2.0 * (x * y + w * z), w * w - x * x + y * y - z * z, 2.0 * (y * z - w * x)],
+            [2.0 * (x * z - w * y), 2.0 * (y * z + w * x), w * w - x * x - y * y + z * z],
+        ],
+    }
+}
+
+/// Solves Wahba's attitude problem from weighted `(body, inertial, weight)` pairs via Davenport q-method.
+pub fn solve_wahba_attitude(pairs: &[(Vec3, Vec3, f64)]) -> Result<AttitudeMatrix, StarTrackerError> {
+    if pairs.len() < 2 {
+        return Err(StarTrackerError::InsufficientStars);
+    }
+    let mut b = [[0.0; 3]; 3];
+    for &(vb, vr, weight) in pairs {
+        if !weight.is_finite() || weight <= 0.0 {
+            return Err(StarTrackerError::InvalidConfig("pair weights must be positive and finite"));
+        }
+        let ub = normalize_vec(vb)?;
+        let ur = normalize_vec(vr)?;
+        let (bv, rv) = ([ub.x, ub.y, ub.z], [ur.x, ur.y, ur.z]);
+        for i in 0..3 {
+            for j in 0..3 {
+                b[i][j] += weight * bv[i] * rv[j];
+            }
+        }
+    }
+    let sigma = b[0][0] + b[1][1] + b[2][2];
+    let z = [b[2][1] - b[1][2], b[0][2] - b[2][0], b[1][0] - b[0][1]];
+    let mut k = [[0.0; 4]; 4];
+    k[0][0] = sigma;
+    for i in 0..3 {
+        k[0][i + 1] = z[i];
+        k[i + 1][0] = z[i];
+        for j in 0..3 {
+            k[i + 1][j + 1] = b[i][j] + b[j][i] - if i == j { sigma } else { 0.0 };
+        }
+    }
+    Ok(quat_to_attitude(jacobi_max_eigenvector_4x4(k)))
+}
