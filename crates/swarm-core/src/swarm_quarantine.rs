@@ -344,3 +344,18 @@ impl SwarmQuarantineRegistry {
         Ok(rec.to_snapshot(obs.node_id))
     }
 }
+
+impl SwarmQuarantineRegistry {
+    /// Applies idle trust decay across all tracked nodes up to timestamp `now_s`.
+    pub fn decay_idle(&mut self, now_s: f64) -> Result<Vec<NodeTrustSnapshot>, QuarantineError> {
+        if !now_s.is_finite() || now_s < 0.0 {
+            return Err(QuarantineError::InvalidInput);
+        }
+        let mut snapshots = Vec::with_capacity(self.nodes.len());
+        for (&node_id, rec) in &mut self.nodes {
+            rec.advance_idle_to(now_s, &self.config)?;
+            snapshots.push(rec.to_snapshot(node_id));
+        }
+        Ok(snapshots)
+    }
+}
