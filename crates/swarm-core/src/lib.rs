@@ -69,6 +69,7 @@ pub mod relay;
 pub mod replay;
 pub mod rf_prop;
 pub mod ros2_bridge;
+pub mod rotor_fault;
 pub mod rtk_gps;
 pub mod sar_grid;
 pub mod sim;
@@ -239,6 +240,11 @@ pub use rf_prop::{
 pub use ros2_bridge::{
     build_namespaced_topic, validate_topic_name, Durability, HistoryPolicy, Reliability, Ros2Bridge,
     Ros2Error, Ros2Header, Ros2Message, Ros2Qos,
+};
+pub use rotor_fault::{
+    build_mixer_matrix, compute_achieved_wrench, evaluate_rotor_fault, AirframeType,
+    AllocationResult, FaultRecoveryMode, RotorConfig, RotorFaultError, RotorHealthMask,
+    WrenchCommand,
 };
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
