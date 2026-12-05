@@ -168,4 +168,48 @@ impl SwarmWatchdog {
     pub fn subsystem_count(&self) -> usize {
         self.subsystems.len()
     }
+
+    /// Returns the latest monotonic clock timestamp seen by the watchdog.
+    pub fn last_tick_ms(&self) -> u64 {
+        self.last_tick_ms
+    }
+
+    /// Returns cumulative escalation transitions emitted across all subsystems.
+    pub fn total_escalations(&self) -> u64 {
+        self.total_escalations
+    }
+
+    /// Registers a subsystem with its per-subsystem timeout and escalation thresholds.
+    pub fn register_subsystem(
+        &mut self,
+        id: impl Into<String>,
+        config: SubsystemConfig,
+        now_ms: u64,
+    ) -> Result<(), WatchdogError> {
+        let key = id.into();
+        if key.trim().is_empty() {
+            return Err(WatchdogError::InvalidInput);
+        }
+        config.validate()?;
+        self.advance_clock(now_ms)?;
+        if self.subsystems.contains_key(&key) {
+            return Err(WatchdogError::DuplicateSubsystem);
+        }
+        self.subsystems.insert(
+            key,
+            SubsystemEntry {
+                config,
+                last_heartbeat_ms: now_ms,
+                health: SubsystemHealth::Healthy,
+                last_action: RecoveryAction::None,
+                missed_ticks: 0,
+            },
+        );
+        Ok(())
+    }
+
+    /// Removes a subsystem from active watchdog monitoring.
+    pub fn unregister_subsystem(&mut self, id: &str) -> Result<(), WatchdogError> {
+        self.subsystems.remove(id).map(|_| ()).ok_or(WatchdogError::UnknownSubsystem)
+    }
 }
