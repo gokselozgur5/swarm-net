@@ -198,3 +198,39 @@ pub fn compute_wake_geometry(
         axial_dist_m, radial_dist_m, lateral_offset_m, vertical_offset_m, cone_radius_m, in_wake_cone,
     })
 }
+
+fn vortex_core_radius_m(span_m: f64, axial_dist_m: f64, config: &WakeConfig) -> f64 {
+    (span_m * config.core_radius_ratio).max(0.1) + 0.02 * axial_dist_m.max(0.0)
+}
+
+fn decayed_circulation_m2s(circulation_m2s: f64, axial_dist_m: f64, config: &WakeConfig) -> f64 {
+    circulation_m2s * (-axial_dist_m / config.decay_distance_m).exp()
+}
+
+/// Computes Burnham-Hallock induced tangential velocity (m/s) with axial decay.
+pub fn induced_tangential_velocity_mps(
+    circulation_m2s: f64,
+    span_m: f64,
+    axial_dist_m: f64,
+    radial_dist_m: f64,
+    config: &WakeConfig,
+) -> Result<f64, WakeError> {
+    config.validate()?;
+    if !circulation_m2s.is_finite()
+        || !span_m.is_finite()
+        || !axial_dist_m.is_finite()
+        || !radial_dist_m.is_finite()
+    {
+        return Err(WakeError::NonFiniteInput);
+    }
+    if circulation_m2s < 0.0 || span_m <= 0.0 || radial_dist_m < 0.0 {
+        return Err(WakeError::InvalidGeometry("invalid vortex velocity query parameter"));
+    }
+    if axial_dist_m <= 0.0 || axial_dist_m > config.max_wake_length_m {
+        return Ok(0.0);
+    }
+    let gamma = decayed_circulation_m2s(circulation_m2s, axial_dist_m, config);
+    let r_c = vortex_core_radius_m(span_m, axial_dist_m, config);
+    let denom = radial_dist_m * radial_dist_m + r_c * r_c;
+    Ok((gamma / (2.0 * std::f64::consts::PI)) * (radial_dist_m / denom))
+}
