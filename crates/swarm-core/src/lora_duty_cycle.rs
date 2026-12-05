@@ -273,8 +273,11 @@ impl DutyCycleRegulator {
         }
         let (win_start, now_us) = self.window_bounds_us(now_ms);
         let used = self.history.iter().fold(0u64, |acc, rec| {
-            let overlap = rec.end_us().min(now_us).saturating_sub(rec.start_us.max(win_start));
-            acc.saturating_add(overlap)
+            if rec.start_us > now_us {
+                return acc;
+            }
+            let active = rec.end_us().saturating_sub(rec.start_us.max(win_start));
+            acc.saturating_add(active)
         });
         Ok(used)
     }
@@ -310,5 +313,32 @@ impl DutyCycleRegulator {
             self.history.push_back(TxRecord { start_us: now_ms.saturating_mul(1_000), airtime_us });
         }
         Ok(())
+    }
+
+    fn estimate_next_slot_ms(&self, now_ms: u64, deficit_us: u64) -> u64 {
+        let (win_start, now_us) = self.window_bounds_us(now_ms);
+        let win_us = self.config.window_ms.saturating_mul(1_000);
+        let mut events: Vec<(u64, i32)> = Vec::with_capacity(self.history.len() * 2);
+        for rec in &self.history {
+            if rec.start_us <= now_us && rec.end_us() > win_start {
+                events.push((rec.start_us.max(win_start), 1));
+                events.push((rec.end_us(), -1));
+            }
+        }
+        events.sort_unstable_by_key(|e| e.0);
+        let (mut cur_ws, mut active, mut rem) = (win_start, 0i64, deficit_us);
+        for (pos, delta) in events {
+            if pos > cur_ws && active > 0 {
+                let release = (pos - cur_ws).saturating_mul(active as u64);
+                if release >= rem {
+                    let target_ws = cur_ws + rem.div_ceil(active as u64);
+                    return target_ws.saturating_add(win_us).div_ceil(1_000).max(now_ms);
+                }
+                rem -= release;
+            }
+            cur_ws = pos;
+            active += i64::from(delta);
+        }
+        now_ms
     }
 }
