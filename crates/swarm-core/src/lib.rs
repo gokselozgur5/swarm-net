@@ -57,6 +57,7 @@ pub mod orchestrator;
 pub mod ota;
 pub mod path_astar;
 pub mod payload;
+pub mod payload_sling;
 pub mod pid;
 pub mod poly_fence;
 pub mod relay;
@@ -186,6 +187,11 @@ pub use orchestrator::{
 pub use ota::{OtaError, OtaManager, OtaManifest, OtaSession, OtaStage, OtaVersion};
 pub use path_astar::{plan_path, GridCell, GridMap};
 pub use payload::{PayloadConfig, PayloadController, PayloadError, PayloadSpec, PayloadState};
+pub use payload_sling::{
+    compute_anti_sway_accel, estimate_sling_tension_n, evaluate_sling_envelope, step_pendulum,
+    PayloadSlingConfig, PayloadSlingController, PayloadSlingError, SlingDampingCommand,
+    SlingEnvelopeEvaluation, SlingEnvelopeStatus, SlingState,
+};
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
 pub use relay::{plan_relay_positions, select_best_relay, RelayConfig, RelayError, RelayNode};
