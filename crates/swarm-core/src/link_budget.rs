@@ -308,3 +308,24 @@ pub fn assess_link_budget(
         status,
     })
 }
+
+/// Estimates maximum free-space link range (m) sustaining `target_fade_margin_db`.
+pub fn max_fspl_range_m(
+    cfg: &LinkBudgetConfig,
+    target_fade_margin_db: f64,
+) -> Result<f64, LinkBudgetError> {
+    cfg.validate()?;
+    if !target_fade_margin_db.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    let eirp_dbm = compute_eirp_dbm(cfg.tx_power_dbm, cfg.tx_antenna_gain_dbi, cfg.tx_cable_loss_db)?;
+    let noise_floor_dbm = compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
+    let min_rx_snr_dbm = noise_floor_dbm + cfg.required_snr_db + target_fade_margin_db;
+    let min_rx_dbm = cfg
+        .rx_sensitivity_dbm
+        .map_or(min_rx_snr_dbm, |sens| min_rx_snr_dbm.max(sens + target_fade_margin_db));
+    let max_fspl_db =
+        eirp_dbm + cfg.rx_antenna_gain_dbi - cfg.rx_cable_loss_db - cfg.extra_loss_db - min_rx_dbm;
+    let factor = 10.0_f64.powf(max_fspl_db / 20.0);
+    Ok(factor * SPEED_OF_LIGHT_MPS / (4.0 * PI * cfg.freq_hz))
+}
