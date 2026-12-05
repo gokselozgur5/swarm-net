@@ -230,3 +230,40 @@ impl TetherWinchController {
         evaluate_tether_envelope(&self.config, anchor_z_m, dx_m, dy_m, z_m, self.deployed_m, base_pull_n, wind_speed_mps)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_validation_rejects_invalid_bounds() {
+        let mut cfg = TetherWinchConfig::default();
+        assert!(cfg.validate().is_ok());
+        cfg.min_altitude_m = cfg.max_altitude_m;
+        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
+        cfg = TetherWinchConfig { max_altitude_m: 150.0, ..TetherWinchConfig::default() };
+        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
+        cfg = TetherWinchConfig { cable_diameter_m: 0.0, ..TetherWinchConfig::default() };
+        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
+    }
+
+    #[test]
+    fn test_tension_increases_with_wind_and_rejects_negative() {
+        let cfg = TetherWinchConfig::default();
+        let calm = estimate_tension_n(&cfg, 50.0, 20.0, 0.0).unwrap();
+        let windy = estimate_tension_n(&cfg, 50.0, 20.0, 15.0).unwrap();
+        assert!(windy > calm);
+        assert_eq!(estimate_tension_n(&cfg, -1.0, 10.0, 0.0), Err(TetherWinchError::NegativeValue));
+        assert_eq!(estimate_tension_n(&cfg, 10.0, f64::NAN, 0.0), Err(TetherWinchError::NonFiniteInput));
+    }
+
+    #[test]
+    fn test_catenary_sag_grows_with_wind_and_slack() {
+        let cfg = TetherWinchConfig::default();
+        let taut_calm = estimate_catenary_sag_m(&cfg, 40.0, 40.0, 80.0, 0.0).unwrap();
+        let taut_wind = estimate_catenary_sag_m(&cfg, 40.0, 40.0, 80.0, 18.0).unwrap();
+        let slack = estimate_catenary_sag_m(&cfg, 40.0, 44.0, 80.0, 0.0).unwrap();
+        assert!(taut_wind > taut_calm);
+        assert!(slack > taut_calm);
+    }
+}
