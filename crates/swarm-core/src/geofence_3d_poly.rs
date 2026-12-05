@@ -46,10 +46,45 @@ impl Geofence3DPrism {
 
     /// Returns true if `point` lies inside or on the boundary of the 3D prism.
     pub fn contains(&self, point: Vec3) -> Result<bool, Geofence3DPolyError> {
-        if !point.x.is_finite() || !point.y.is_finite() || !point.z.is_finite() {
-            return Err(Geofence3DPolyError::NonFiniteInput);
-        }
+        check_finite_vec3(point)?;
         Ok(point.z >= self.min_alt_m && point.z <= self.max_alt_m && self.contains_2d_raw(point.x, point.y))
+    }
+
+    /// Exact 3D Euclidean signed distance to the prism boundary (negative inside, zero on boundary, positive outside).
+    pub fn signed_distance(&self, point: Vec3) -> Result<f64, Geofence3DPolyError> {
+        check_finite_vec3(point)?;
+        let (_, dist_2d) = self.nearest_edge_2d(point.x, point.y);
+        let d_xy = if self.contains_2d_raw(point.x, point.y) { -dist_2d } else { dist_2d };
+        let d_z = (self.min_alt_m - point.z).max(point.z - self.max_alt_m);
+        Ok(d_xy.max(d_z).min(0.0) + (d_xy.max(0.0).powi(2) + d_z.max(0.0).powi(2)).sqrt())
+    }
+
+    /// Projects `point` onto the nearest point on the 3D prism boundary surface.
+    pub fn nearest_boundary_point(&self, point: Vec3) -> Result<Vec3, Geofence3DPolyError> {
+        check_finite_vec3(point)?;
+        let (q2d, dist_2d) = self.nearest_edge_2d(point.x, point.y);
+        let in_2d = self.contains_2d_raw(point.x, point.y);
+        let in_alt = point.z >= self.min_alt_m && point.z <= self.max_alt_m;
+        if in_2d && in_alt {
+            let (d_bot, d_top) = (point.z - self.min_alt_m, self.max_alt_m - point.z);
+            if dist_2d <= d_bot && dist_2d <= d_top {
+                return Ok(Vec3::new(q2d.x, q2d.y, point.z));
+            }
+            let bz = if d_bot <= d_top { self.min_alt_m } else { self.max_alt_m };
+            return Ok(Vec3::new(point.x, point.y, bz));
+        }
+        let (bx, by) = if in_2d { (point.x, point.y) } else { (q2d.x, q2d.y) };
+        Ok(Vec3::new(bx, by, point.z.clamp(self.min_alt_m, self.max_alt_m)))
+    }
+
+    fn nearest_edge_2d(&self, x: f64, y: f64) -> (Point2D, f64) {
+        let n = self.vertices.len();
+        let mut best = closest_on_segment_2d(x, y, self.vertices[n - 1], self.vertices[0]);
+        for i in 1..n {
+            let cand = closest_on_segment_2d(x, y, self.vertices[i - 1], self.vertices[i]);
+            if cand.1 < best.1 { best = cand; }
+        }
+        best
     }
 
     fn contains_2d_raw(&self, x: f64, y: f64) -> bool {
@@ -63,6 +98,10 @@ impl Geofence3DPrism {
         }
         inside
     }
+}
+
+fn check_finite_vec3(p: Vec3) -> Result<(), Geofence3DPolyError> {
+    if p.x.is_finite() && p.y.is_finite() && p.z.is_finite() { Ok(()) } else { Err(Geofence3DPolyError::NonFiniteInput) }
 }
 
 fn closest_on_segment_2d(px: f64, py: f64, a: Point2D, b: Point2D) -> (Point2D, f64) {
