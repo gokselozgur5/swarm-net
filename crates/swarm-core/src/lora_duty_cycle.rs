@@ -165,3 +165,46 @@ pub fn estimate_airtime(params: &LoRaFrameParams) -> Result<AirtimeEstimate, Dut
         low_data_rate_opt: ldro,
     })
 }
+
+/// Regional sliding-window duty-cycle budget configuration.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DutyCycleConfig {
+    pub duty_cycle_fraction: f64,
+    pub window_ms: u64,
+    pub safety_margin_us: u64,
+}
+
+impl Default for DutyCycleConfig {
+    fn default() -> Self {
+        Self::eu868_one_percent()
+    }
+}
+
+impl DutyCycleConfig {
+    /// ETSI EN 300 220 sub-band G1 1% duty-cycle over a 1-hour sliding window.
+    pub const fn eu868_one_percent() -> Self {
+        Self { duty_cycle_fraction: 0.01, window_ms: 3_600_000, safety_margin_us: 0 }
+    }
+
+    /// ETSI EN 300 220 sub-band G3 10% duty-cycle over a 1-hour sliding window.
+    pub const fn eu868_ten_percent() -> Self {
+        Self { duty_cycle_fraction: 0.10, window_ms: 3_600_000, safety_margin_us: 0 }
+    }
+
+    /// Returns the effective airtime budget in microseconds within one window.
+    pub fn budget_us(&self) -> u64 {
+        let raw = (self.window_ms as f64 * 1_000.0 * self.duty_cycle_fraction).floor() as u64;
+        raw.saturating_sub(self.safety_margin_us)
+    }
+
+    /// Validates positive finite duty-cycle fraction, non-zero window, and usable budget.
+    pub fn validate(&self) -> Result<(), DutyCycleError> {
+        let valid_frac = self.duty_cycle_fraction.is_finite()
+            && self.duty_cycle_fraction > 0.0
+            && self.duty_cycle_fraction <= 1.0;
+        if !valid_frac || self.window_ms == 0 || self.budget_us() == 0 {
+            return Err(DutyCycleError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
