@@ -337,4 +337,33 @@ mod tests {
         let high = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 200.0), 0.0, &cfg).unwrap();
         assert!(!high[0].valid);
     }
+
+    #[test]
+    fn analyzes_ridge_peak_and_clearance_bands() {
+        let grid = ridge_grid();
+        let cfg = TerrainFollowingConfig::default();
+        let samples = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
+        let analysis = analyze_ridge_profile(&samples, 50.0, &cfg).unwrap();
+        assert!((analysis.max_terrain_elevation_m - 40.0).abs() < 1e-9);
+        assert!((analysis.ridge_distance_m - 50.0).abs() < 1e-9);
+        assert!((analysis.min_predicted_agl_m - 10.0).abs() < 1e-9);
+        assert!(analysis.slope_rad > 0.0);
+        assert_eq!(guard_min_agl(40.0, 35.0, &cfg).unwrap(), ClearanceStatus::Nominal);
+        assert_eq!(guard_min_agl(20.0, 20.0, &cfg).unwrap(), ClearanceStatus::ClimbAdvisory);
+        assert_eq!(guard_min_agl(40.0, 10.0, &cfg).unwrap(), ClearanceStatus::RidgeWarning);
+        assert_eq!(guard_min_agl(5.0, 30.0, &cfg).unwrap(), ClearanceStatus::CriticalFloor);
+    }
+
+    #[test]
+    fn computes_ridge_feedforward_and_critical_climb() {
+        let cfg = TerrainFollowingConfig::default();
+        let analysis = ProfileAnalysis {
+            max_terrain_elevation_m: 40.0, ridge_distance_m: 20.0,
+            min_predicted_agl_m: 8.0, required_msl_m: 70.0, slope_rad: 0.5,
+        };
+        let cmd = compute_climb_rate_cmd(48.0, 38.0, &analysis, 10.0, &cfg).unwrap();
+        assert!((cmd - cfg.max_climb_rate_mps).abs() < 1e-9);
+        let crit = ProfileAnalysis { min_predicted_agl_m: 4.0, ..analysis };
+        assert!((compute_climb_rate_cmd(44.0, 4.0, &crit, 0.0, &cfg).unwrap() - cfg.max_climb_rate_mps).abs() < 1e-9);
+    }
 }
