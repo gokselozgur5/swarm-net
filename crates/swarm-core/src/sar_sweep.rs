@@ -255,3 +255,46 @@ fn generate_parallel_track_local(
     }
     pts
 }
+
+fn rotate_local_to_enu(datum: Vec3, local: [f64; 2], cos_h: f64, sin_h: f64) -> Vec3 {
+    Vec3::new(
+        datum.x + local[0] * cos_h - local[1] * sin_h,
+        datum.y + local[0] * sin_h + local[1] * cos_h,
+        datum.z,
+    )
+}
+
+fn solve_drifted_leg(
+    prev_pos: Vec3,
+    prev_eta_s: f64,
+    base_pos: Vec3,
+    cfg: &SarSweepConfig,
+    leg_pod: f64,
+) -> Result<(SweepWaypoint, f64), SarSweepError> {
+    let mut dt = base_pos.sub(prev_pos).norm() / cfg.cruise_airspeed_mps;
+    let mut target = base_pos;
+    let (mut gs, mut air_h, mut crab) = (cfg.cruise_airspeed_mps, cfg.heading_rad, 0.0);
+    for _ in 0..4 {
+        target = base_pos.add(cfg.drift_velocity_mps.scale(prev_eta_s + dt));
+        let delta = target.sub(prev_pos);
+        if delta.x.hypot(delta.y) <= 1e-6 {
+            return Ok((
+                SweepWaypoint {
+                    position_enu_m: target, eta_s: prev_eta_s,
+                    track_heading_rad: cfg.heading_rad, air_heading_rad: cfg.heading_rad,
+                    crab_angle_rad: 0.0, groundspeed_mps: cfg.cruise_airspeed_mps, leg_pod,
+                },
+                0.0,
+            ));
+        }
+        (gs, air_h, crab) = solve_wind_crab([delta.x, delta.y], cfg.cruise_airspeed_mps, cfg.wind_enu_mps)?;
+        dt = delta.norm() / gs;
+    }
+    let delta = target.sub(prev_pos);
+    let wp = SweepWaypoint {
+        position_enu_m: target, eta_s: prev_eta_s + dt,
+        track_heading_rad: delta.y.atan2(delta.x), air_heading_rad: air_h,
+        crab_angle_rad: crab, groundspeed_mps: gs, leg_pod,
+    };
+    Ok((wp, delta.norm()))
+}
