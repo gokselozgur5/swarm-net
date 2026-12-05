@@ -230,3 +230,37 @@ fn solve_linear_system(mut a: [[f64; 4]; 4], mut b: [f64; 4], dim: usize) -> Opt
     }
     Some(x)
 }
+
+fn build_gram(mixer: &[[f64; 6]; 4], free: &[bool; 6], count: usize, dof: usize) -> [[f64; 4]; 4] {
+    let mut g = [[0.0; 4]; 4];
+    for r in 0..dof {
+        for c in 0..dof {
+            for i in 0..count {
+                if free[i] {
+                    g[r][c] += mixer[r][i] * mixer[c][i];
+                }
+            }
+        }
+    }
+    g
+}
+
+fn remaining_wrench(
+    mixer: &[[f64; 6]; 4],
+    mask: RotorHealthMask,
+    free: &[bool; 6],
+    thrusts: &[f64; 6],
+    target: [f64; 4],
+    count: usize,
+    dof: usize,
+) -> [f64; 4] {
+    let mut rem = target;
+    for r in 0..dof {
+        for i in 0..count {
+            if mask.is_healthy(i) && !free[i] {
+                rem[r] -= mixer[r][i] * thrusts[i];
+            }
+        }
+    }
+    rem
+}
