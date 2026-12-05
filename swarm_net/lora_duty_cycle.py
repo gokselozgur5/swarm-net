@@ -155,3 +155,29 @@ def compute_airtime(params: LoRaModemParams) -> AirtimeBreakdown:
 def compute_time_on_air_s(params: LoRaModemParams) -> float:
     """Return total Semtech Time-on-Air duration in seconds."""
     return compute_airtime(params).total_airtime_s
+
+
+def record_window_overlap_s(record: TxRecord, win_start_s: float, win_end_s: float) -> float:
+    """Return airtime overlap between a TX record and [win_start_s, win_end_s]."""
+    start = max(record.timestamp_s, win_start_s)
+    end = min(record.end_s, win_end_s)
+    return max(0.0, end - start)
+
+
+def window_used_airtime_s(records: Sequence[TxRecord], now_s: float, window_s: float) -> float:
+    """Compute total airtime within sliding window [now_s - window_s, now_s]."""
+    win_start_s = now_s - window_s
+    return sum(record_window_overlap_s(rec, win_start_s, now_s) for rec in records)
+
+
+def prune_expired_records(records: Sequence[TxRecord], now_s: float, window_s: float) -> List[TxRecord]:
+    """Keep only TX records that still overlap or follow the sliding window."""
+    cutoff_s = now_s - window_s
+    return [rec for rec in records if rec.end_s > cutoff_s]
+
+
+def latest_tx_end_s(records: Sequence[TxRecord]) -> Optional[float]:
+    """Return the latest TX completion timestamp, or None when empty."""
+    if not records:
+        return None
+    return max(rec.end_s for rec in records)
