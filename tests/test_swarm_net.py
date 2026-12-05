@@ -156,8 +156,7 @@ class TestSwarmNet(unittest.TestCase):
         fence = GeofenceManager(zones=[cyl], safety_margin=0.0)
         drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
         tasks = {"t1": Task("t1", Vec3(100.0, 0.0, 10.0))}
-        sim = SwarmSimulation(drones, tasks, speed_mps=10.0)
-        sim.geofence = fence
+        sim = SwarmSimulation(drones, tasks, speed_mps=10.0, geofence=fence)
         flown = []
         for _ in range(3):
             sim.step(dt=1.0)

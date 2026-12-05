@@ -3,6 +3,7 @@
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator
+from swarm_net.geofence import GeofenceManager
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
@@ -17,12 +18,14 @@ class SwarmSimulation:
         mesh: MeshNetwork | None = None,
         coordinator: SwarmCoordinator | None = None,
         speed_mps: float = 10.0,
+        geofence: GeofenceManager | None = None,
     ) -> None:
         self.drones = drones
         self.tasks = tasks
         self.mesh = mesh or MeshNetwork()
         self.coordinator = coordinator or SwarmCoordinator()
         self.speed_mps = speed_mps
+        self.geofence = geofence
         self.sim_time = 0.0
 
     def step(self, dt: float = 1.0) -> None:
@@ -74,16 +77,22 @@ class SwarmSimulation:
                 continue
             if task.assigned_to != drone.drone_id:
                 continue
-            dist = drone.position.distance_to(task.target)
+            aim = task.target
+            if self.geofence is not None:
+                route = self.geofence.reroute_waypoint(drone.position, task.target)
+                if route:
+                    aim = route[0]
+            dist = drone.position.distance_to(aim)
             if dist <= step_dist:
-                drone.position = task.target
-                task.completed = True
-                drone.active_task_id = None
+                drone.position = aim
+                if aim == task.target:
+                    task.completed = True
+                    drone.active_task_id = None
             else:
                 ratio = step_dist / dist
                 drone.position = Vec3(
-                    drone.position.x + (task.target.x - drone.position.x) * ratio,
-                    drone.position.y + (task.target.y - drone.position.y) * ratio,
-                    drone.position.z + (task.target.z - drone.position.z) * ratio,
+                    drone.position.x + (aim.x - drone.position.x) * ratio,
+                    drone.position.y + (aim.y - drone.position.y) * ratio,
+                    drone.position.z + (aim.z - drone.position.z) * ratio,
                 )
             drone.battery = max(0.0, drone.battery - 0.1 * dt)
