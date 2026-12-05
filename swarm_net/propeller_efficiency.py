@@ -206,3 +206,42 @@ def estimate_propeller_performance(
         altitude_m, rho, sigma, thrust_n, tw, hover_w, cruise_w, endurance_min,
         tw >= config.min_thrust_to_weight,
     )
+
+
+def solve_service_ceiling(
+    config: PropulsionConfig,
+    temp_offset_c: float = 0.0,
+    max_power_w: Optional[float] = None,
+    min_climb_power_margin_w: float = 0.0,
+    airspeed_mps: float = 0.0,
+) -> float:
+    """Solve maximum operable altitude (m) within [0, MAX_ISA_ALTITUDE_M]."""
+    _require_finite(min_climb_power_margin_w, "min_climb_power_margin_w")
+    if min_climb_power_margin_w < 0.0:
+        raise ValueError("min_climb_power_margin_w must be non-negative")
+    if max_power_w is not None:
+        _require_finite(max_power_w, "max_power_w")
+        if max_power_w <= 0.0:
+            raise ValueError("max_power_w must be positive")
+
+    def _operable(alt: float) -> bool:
+        if thrust_to_weight_at_altitude(config, alt, temp_offset_c) < config.min_thrust_to_weight:
+            return False
+        if max_power_w is not None:
+            req_w = cruise_power_watts(config, airspeed_mps, alt, temp_offset_c)
+            if req_w + min_climb_power_margin_w > max_power_w:
+                return False
+        return True
+
+    if not _operable(0.0):
+        return 0.0
+    if _operable(MAX_ISA_ALTITUDE_M):
+        return MAX_ISA_ALTITUDE_M
+    lo, hi = 0.0, MAX_ISA_ALTITUDE_M
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if _operable(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo
