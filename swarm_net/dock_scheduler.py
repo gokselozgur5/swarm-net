@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Sequence
 
 
 @dataclass(frozen=True)
@@ -117,5 +118,43 @@ def queue_sort_key(
         request.requested_at_s,
         request.uav_id,
     )
+
+
+class DockScheduler:
+    """Multi-UAV charging dock queue and pad turnaround scheduler."""
+
+    def __init__(
+        self,
+        pad_ids: Sequence[str],
+        config: DockSchedulerConfig = DockSchedulerConfig(),
+    ) -> None:
+        if not pad_ids or len(set(pad_ids)) != len(pad_ids):
+            raise ValueError("pad_ids must be non-empty and unique")
+        self.config = config
+        self.pads: dict[str, PadSlot] = {pid: PadSlot(pad_id=pid) for pid in pad_ids}
+        self._queue: list[TurnaroundRequest] = []
+
+    def enqueue(self, request: TurnaroundRequest) -> None:
+        """Insert or refresh a UAV turnaround request in priority-margin order."""
+        self._queue = [req for req in self._queue if req.uav_id != request.uav_id]
+        self._queue.append(request)
+        self._queue.sort(key=queue_sort_key)
+
+    def cancel(self, uav_id: str) -> bool:
+        """Remove a pending UAV request from the queue if present."""
+        before = len(self._queue)
+        self._queue = [req for req in self._queue if req.uav_id != uav_id]
+        return len(self._queue) < before
+
+    def pending_queue(self) -> list[TurnaroundRequest]:
+        """Return a snapshot of queued requests in scheduled priority order."""
+        return list(self._queue)
+
+    def set_pad_health(self, pad_id: str, healthy: bool) -> None:
+        """Update operational health status for a charging pad."""
+        if pad_id not in self.pads:
+            raise ValueError(f"unknown pad_id: {pad_id}")
+        self.pads[pad_id].healthy = healthy
+
 
 
