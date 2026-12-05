@@ -204,3 +204,30 @@ impl PerturbObserveTracker {
         Ok(())
     }
 }
+
+impl PerturbObserveTracker {
+    /// Advances one P&O MPPT step from a voltage and current measurement sample.
+    pub fn step(&mut self, sample: MpptSample) -> Result<MpptCommand, SolarMpptError> {
+        if !sample.voltage_v.is_finite() || !sample.current_a.is_finite() { return Err(SolarMpptError::NonFiniteInput); }
+        if sample.voltage_v < 0.0 || sample.current_a < 0.0 { return Err(SolarMpptError::NegativeValue); }
+        let power_w = sample.voltage_v * sample.current_a;
+        let prev = match (self.prev_voltage_v, self.prev_power_w) { (Some(v), Some(p)) => Some((v, p)), _ => None };
+        self.prev_voltage_v = Some(sample.voltage_v);
+        self.prev_power_w = Some(power_w);
+        let (dp, dv, step) = match prev {
+            None => (0.0, 0.0, self.config.step_v),
+            Some((pv, pp)) => {
+                let (dp, dv) = (power_w - pp, sample.voltage_v - pv);
+                if dp.abs() <= self.config.power_deadband_w {
+                    return Ok(MpptCommand { target_voltage_v: self.v_ref_v, measured_power_w: power_w, delta_power_w: dp, delta_voltage_v: dv, action: MpptAction::Hold, converged: true });
+                }
+                if dv.abs() > 1e-9 { self.direction = if (dp > 0.0) == (dv > 0.0) { 1.0 } else { -1.0 }; }
+                let s = (self.config.step_v + self.config.adaptive_gain * dp.abs()).clamp(self.config.min_step_v, self.config.max_step_v);
+                (dp, dv, s)
+            }
+        };
+        self.v_ref_v = (sample.voltage_v + self.direction * step).clamp(self.config.v_min_v, self.config.v_max_v);
+        let action = if self.v_ref_v > sample.voltage_v + 1e-12 { MpptAction::IncreaseVoltage } else if self.v_ref_v < sample.voltage_v - 1e-12 { MpptAction::DecreaseVoltage } else { MpptAction::Hold };
+        Ok(MpptCommand { target_voltage_v: self.v_ref_v, measured_power_w: power_w, delta_power_w: dp, delta_voltage_v: dv, action, converged: false })
+    }
+}
