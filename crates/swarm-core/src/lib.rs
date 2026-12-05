@@ -72,6 +72,7 @@ pub mod sim;
 pub mod slam_2d;
 pub mod spectrum;
 pub mod spectrum_radar;
+pub mod sun_heading;
 pub mod tak_sender;
 pub mod tdma;
 pub mod telemetry;
@@ -227,6 +228,11 @@ pub use spectrum_radar::{
     classify_interference, estimate_noise_floor_dbm, score_channel, score_channels,
     select_cleanest_channel, ChannelScore, InterferenceClass, InterferenceEvent, RadarConfig,
     SpectrumRadarError, SpectrumSweep, SpectrumWaterfall,
+};
+pub use sun_heading::{
+    compute_sun_position, estimate_heading_from_body_vec, estimate_sun_heading,
+    tilt_level_sun_vector, wrap_2pi, wrap_pi, GeoLocation, HeadingEstimate, SunCompassEstimator,
+    SunHeadingConfig, SunHeadingError, SunObservation, SunPosition, UtcTimestamp,
 };
 pub use tak_sender::{TakSender, TakSenderError, TakTransport};
 pub use tdma::{TdmaConfig, TdmaError, TdmaScheduler};
