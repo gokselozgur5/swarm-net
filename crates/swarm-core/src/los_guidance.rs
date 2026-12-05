@@ -1,5 +1,7 @@
 //! 3D Line-of-Sight (L1) path guidance and Proportional Navigation intercept laws.
 
+use crate::vec3::Vec3;
+
 /// Errors returned by 3D LOS guidance and intercept calculations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LosError {
@@ -28,4 +30,26 @@ impl Default for LosConfig {
             max_accel: 12.0,
         }
     }
+}
+
+fn project_on_segment(
+    pos: Vec3,
+    seg_start: Vec3,
+    seg_end: Vec3,
+) -> Result<(Vec3, Vec3, f64, f64), LosError> {
+    let seg = seg_end.sub(seg_start);
+    let seg_len = seg.norm();
+    if seg_len < 1e-9 || !seg_len.is_finite() {
+        return Err(LosError::DegenerateSegment);
+    }
+    let seg_unit = seg.scale(1.0 / seg_len);
+    let proj_dist = pos.sub(seg_start).dot(seg_unit).clamp(0.0, seg_len);
+    let closest = seg_start.add(seg_unit.scale(proj_dist));
+    Ok((closest, seg_unit, proj_dist, seg_len))
+}
+
+/// Computes the Euclidean cross-track error from `pos` to segment `[seg_start, seg_end]`.
+pub fn cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> Result<f64, LosError> {
+    let (closest, _, _, _) = project_on_segment(pos, seg_start, seg_end)?;
+    Ok(pos.sub(closest).norm())
 }
