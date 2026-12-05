@@ -229,3 +229,39 @@ def recommend_wake_separation(
     if v_eff >= cfg.safe_tangential_mps or (geometry.lateral_offset_m < req_lat and geometry.vertical_offset_m < req_vert):
         return SeparationAdvisory(WakeSeverity.ADVISORY, avoid, req_lat, req_vert, lat_delta, vert_delta, "wake_buffer_margin")
     return SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, req_lat, req_vert, 0.0, 0.0, "separation_safe")
+
+
+@dataclass(frozen=True)
+class WakeTurbulenceReport:
+    """Composite wake turbulence assessment for the dominant wake source."""
+
+    timestamp_s: float
+    dominant_source_id: str | None
+    geometry: WakeConeGeometry | None
+    velocity: InducedVelocityReport | None
+    advisory: SeparationAdvisory
+    hold_latched: bool
+
+
+class WakeTurbulenceGuard:
+    """Stateful wake vortex and rotor wash separation guard."""
+
+    def __init__(self, config: WakeTurbulenceConfig = WakeTurbulenceConfig()) -> None:
+        validate_wake_turbulence_config(config)
+        self.config = config
+        self._prev_ts: float | None = None
+        self._confirm_count = 0
+        self.hold_latched = False
+
+    def reset(self) -> None:
+        """Clear timestamp history and unlatch hold-separation state."""
+        self._prev_ts = None
+        self._confirm_count = 0
+        self.hold_latched = False
+
+    def assess_pair(self, source: WakeSourceState, follower: FollowerState) -> tuple[WakeConeGeometry, InducedVelocityReport, SeparationAdvisory]:
+        """Evaluate wake geometry, induced velocity, and separation advisory for one pair."""
+        geom = compute_wake_cone_geometry(source, follower, self.config)
+        vel = compute_induced_tangential_velocity(source, geom, self.config)
+        adv = recommend_wake_separation(geom, vel, self.config)
+        return geom, vel, adv
