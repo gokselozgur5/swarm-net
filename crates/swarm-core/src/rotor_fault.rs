@@ -106,3 +106,49 @@ pub struct WrenchCommand {
     pub pitch_nm: f64,
     pub yaw_nm: f64,
 }
+
+/// Bitmask tracking operational status for up to six airframe rotors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RotorHealthMask {
+    mask: u8,
+    rotor_count: usize,
+}
+
+impl RotorHealthMask {
+    /// Builds a validated health mask where bit `i` means rotor `i` is healthy.
+    pub fn from_mask(airframe: AirframeType, mask: u8) -> Result<Self, RotorFaultError> {
+        let full = airframe.full_mask();
+        if mask & !full != 0 {
+            return Err(RotorFaultError::InvalidMask("mask sets bits outside airframe"));
+        }
+        Ok(Self { mask, rotor_count: airframe.rotor_count() })
+    }
+
+    /// Returns true if the indexed rotor is healthy.
+    pub fn is_healthy(&self, idx: usize) -> bool {
+        idx < self.rotor_count && ((self.mask >> idx) & 1) == 1
+    }
+
+    /// Returns the number of healthy rotors.
+    pub fn healthy_count(&self) -> usize {
+        (self.mask & ((1u8 << self.rotor_count) - 1)).count_ones() as usize
+    }
+
+    /// Returns the underlying raw bitmask.
+    pub const fn raw(&self) -> u8 {
+        self.mask
+    }
+}
+
+/// Control reallocation output and flight recovery decision.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AllocationResult {
+    pub mode: FaultRecoveryMode,
+    pub healthy_rotors: usize,
+    pub rotor_thrusts_n: [f64; 6],
+    pub achieved_wrench: WrenchCommand,
+    pub attitude_residual_nm: f64,
+    pub hover_margin_ratio: f64,
+    pub recommended_descent_mps: f64,
+    pub yaw_authority_lost: bool,
+}
