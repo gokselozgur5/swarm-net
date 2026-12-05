@@ -105,3 +105,30 @@ def test_aggregator_sliding_window_and_weighted_evaluation() -> None:
     agg.reset()
     assert agg.sample_count == 0
     assert agg.history == ()
+
+
+def test_node_breakdown_trend_delta_and_empty_window() -> None:
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=10.0))
+    with pytest.raises(ValueError):
+        agg.evaluate()
+    assert agg.trend_delta() is None
+
+    agg.record(KpiSample(10.0, "uav-1", 0.0, 0.95, 0.0, 1.0))
+    first = agg.evaluate()
+    assert first.sla_score == pytest.approx(100.0)
+    assert agg.trend_delta() is None
+
+    agg.record(KpiSample(12.0, "uav-2", 0.20, 0.40, 5.0, 0.50))
+    second = agg.evaluate()
+    assert agg.trend_delta() == pytest.approx(second.sla_score - first.sla_score)
+
+    nodes = agg.node_breakdown()
+    assert nodes["uav-1"].tier == SlaTier.PLATINUM
+    assert nodes["uav-2"].tier == SlaTier.BREACH
+    assert nodes["uav-2"].sla_score == pytest.approx(0.0)
+
+    expired = agg.evaluate(timestamp_s=100.0)
+    assert expired.sample_count == 0
+    assert expired.tier == SlaTier.BREACH
+    assert expired.breaches == ("no_active_samples",)
+    assert expired.sla_met is False
