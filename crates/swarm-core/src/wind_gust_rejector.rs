@@ -358,4 +358,40 @@ mod tests {
         assert_eq!(rej.disturbance_accel_enu(), Vec3::default());
         assert_eq!(rej.tilt_offsets_rad(), (0.0, 0.0));
     }
+
+    #[test]
+    fn steady_wind_adapts_baseline_and_clears_gust_flag() {
+        let mut rej = WindGustRejector::new(WindRejectorConfig::default()).unwrap();
+        let steady = WindMeasurement {
+            airspeed_enu_mps: Some(Vec3::new(0.0, -5.0, 0.0)),
+            ..Default::default()
+        };
+        let mut out = GustRejectionOutput::default();
+        for _ in 0..250 {
+            out = rej.step(&steady, 0.02).unwrap();
+        }
+        assert!(!out.gust_detected);
+        assert!((out.wind_baseline_enu_mps.y - out.estimated_wind_enu_mps.y).abs() < 0.2);
+    }
+
+    #[test]
+    fn airspeed_only_gust_triggers_roll_compensation_with_north_yaw() {
+        let cfg = WindRejectorConfig { airspeed_blend_gain: 1.0, ..Default::default() };
+        let mut rej = WindGustRejector::new(cfg).unwrap();
+        let calm = WindMeasurement { yaw_rad: std::f64::consts::FRAC_PI_2, ..Default::default() };
+        for _ in 0..10 {
+            rej.step(&calm, 0.02).unwrap();
+        }
+        let east_gust = WindMeasurement {
+            airspeed_enu_mps: Some(Vec3::new(-8.0, 0.0, 0.0)),
+            yaw_rad: std::f64::consts::FRAC_PI_2,
+            ..Default::default()
+        };
+        let mut out = GustRejectionOutput::default();
+        for _ in 0..25 {
+            out = rej.step(&east_gust, 0.02).unwrap();
+        }
+        assert!(out.gust_detected);
+        assert!(out.roll_comp_rad < -0.05 && out.pitch_comp_rad.abs() < 1e-9);
+    }
 }
