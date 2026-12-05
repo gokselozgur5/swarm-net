@@ -42,6 +42,44 @@ impl Default for RadarConfig {
     }
 }
 
+impl RadarConfig {
+    /// Validates radar configuration thresholds and quantile bounds.
+    pub fn validate(&self) -> Result<(), SpectrumRadarError> {
+        if !(0.0..=1.0).contains(&self.noise_percentile)
+            || !self.interference_margin_db.is_finite()
+            || self.interference_margin_db <= 0.0
+            || !self.wideband_min_bw_mhz.is_finite()
+            || self.wideband_min_bw_mhz <= 0.0
+        {
+            return Err(SpectrumRadarError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+/// Estimates the RF noise floor in dBm at the requested percentile.
+pub fn estimate_noise_floor_dbm(
+    powers_dbm: &[f64],
+    percentile: f64,
+) -> Result<f64, SpectrumRadarError> {
+    if powers_dbm.is_empty() {
+        return Err(SpectrumRadarError::EmptySweep);
+    }
+    if !(0.0..=1.0).contains(&percentile) {
+        return Err(SpectrumRadarError::InvalidConfig);
+    }
+    if powers_dbm.iter().any(|p| !p.is_finite()) {
+        return Err(SpectrumRadarError::NonFinitePower);
+    }
+    let mut sorted = powers_dbm.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let pos = percentile * (sorted.len() - 1) as f64;
+    let lo = pos.floor() as usize;
+    let hi = pos.ceil() as usize;
+    let frac = pos - lo as f64;
+    Ok(sorted[lo] + frac * (sorted[hi] - sorted[lo]))
+}
+
 /// Single timestamped RF spectrum sweep frame across uniform frequency bins.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpectrumSweep {
