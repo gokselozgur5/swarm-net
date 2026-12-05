@@ -164,3 +164,44 @@ def compute_wind_drift(
         drift_x += default_wind[0] * dt
         drift_y += default_wind[1] * dt
     return (drift_x, drift_y)
+
+
+@dataclass(frozen=True)
+class DispersionEllipse:
+    """2-sigma horizontal landing dispersion ellipse in ENU coordinates."""
+
+    center_x_m: float
+    center_y_m: float
+    semi_major_m: float
+    semi_minor_m: float
+    orientation_rad: float
+    sigma_scale: float = 2.0
+
+    @property
+    def area_m2(self) -> float:
+        """Return ellipse footprint area in square meters."""
+        return math.pi * self.semi_major_m * self.semi_minor_m
+
+    def contains_point(self, x_m: float, y_m: float) -> bool:
+        """Return True if (x_m, y_m) lies inside or on the ellipse boundary."""
+        dx = x_m - self.center_x_m
+        dy = y_m - self.center_y_m
+        cos_a, sin_a = math.cos(self.orientation_rad), math.sin(self.orientation_rad)
+        local_x = dx * cos_a + dy * sin_a
+        local_y = -dx * sin_a + dy * cos_a
+        a = max(self.semi_major_m, 1e-9)
+        b = max(self.semi_minor_m, 1e-9)
+        return (local_x / a) ** 2 + (local_y / b) ** 2 <= 1.0 + 1e-12
+
+    def sample_boundary(self, num_points: int = 32) -> tuple[tuple[float, float], ...]:
+        """Return evenly spaced ENU perimeter points around the ellipse."""
+        if num_points < 8:
+            raise ValueError("num_points must be at least 8")
+        cos_a, sin_a = math.cos(self.orientation_rad), math.sin(self.orientation_rad)
+        pts: list[tuple[float, float]] = []
+        for idx in range(num_points):
+            theta = (2.0 * math.pi * idx) / num_points
+            lx = self.semi_major_m * math.cos(theta)
+            ly = self.semi_minor_m * math.sin(theta)
+            pts.append((self.center_x_m + lx * cos_a - ly * sin_a, self.center_y_m + lx * sin_a + ly * cos_a))
+        return tuple(pts)
