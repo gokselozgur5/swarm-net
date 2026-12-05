@@ -45,3 +45,42 @@ class WindRejectorConfig:
         _require_finite(self.max_tilt_rad, "max_tilt_rad")
         if not (0.0 < self.max_tilt_rad < math.pi / 2.0):
             raise ValueError("max_tilt_rad must be in (0, pi/2)")
+
+
+@dataclass(frozen=True)
+class SensorMeasurement:
+    """Instantaneous flight velocities, IMU specific force in ENU, and yaw."""
+
+    ground_vel_enu: Vec3
+    imu_specific_force_enu: Vec3
+    airspeed_vec_enu: Vec3 | None = None
+    yaw_rad: float = 0.0
+
+    def __post_init__(self) -> None:
+        _require_finite_vec3(self.ground_vel_enu, "ground_vel_enu")
+        _require_finite_vec3(self.imu_specific_force_enu, "imu_specific_force_enu")
+        if self.airspeed_vec_enu is not None:
+            _require_finite_vec3(self.airspeed_vec_enu, "airspeed_vec_enu")
+        _require_finite(self.yaw_rad, "yaw_rad")
+
+
+@dataclass(frozen=True)
+class GustEstimate:
+    """Estimated ambient wind velocity and external disturbance acceleration."""
+
+    wind_vel_enu: Vec3
+    disturbance_accel_enu: Vec3
+    gust_magnitude_mps2: float
+    gust_active: bool
+
+
+@dataclass(frozen=True)
+class RejectionCommand:
+    """Feedforward acceleration rejection and body attitude tilt compensation."""
+
+    feedforward_accel_enu: Vec3
+    roll_comp_rad: float
+    pitch_comp_rad: float
+    thrust_scale: float
+    tilt_clamped: bool
+    estimate: GustEstimate
