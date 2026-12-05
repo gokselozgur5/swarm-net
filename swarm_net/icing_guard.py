@@ -194,3 +194,35 @@ def analyze_pitot_residual(
         residual_mps=residual, ema_residual_mps=ema,
         residual_warn=warn, residual_critical=crit, blockage_suspected=warn,
     )
+
+
+@dataclass(frozen=True)
+class IcingAssessment:
+    """Composite airframe icing and pitot blockage guard output."""
+
+    severity: IcingSeverity
+    action: IcingGuardAction
+    reasons: tuple[str, ...]
+    icing_risk_score: float
+    ema_thrust_drop_ratio: float
+    ema_pitot_residual_mps: float
+    pitot_blockage_suspected: bool
+    rth_latched: bool
+
+
+def _collect_icing_reasons(
+    atmo: AtmosphericIcingReport,
+    thrust: ThrustEfficiencyReport,
+    pitot: PitotResidualReport,
+) -> tuple[str, ...]:
+    atmo_active = atmo.in_icing_band and atmo.moisture_warn
+    atmo_severe = atmo.in_severe_band and atmo.moisture_severe
+    checks = (
+        (atmo_severe, "severe_icing_band"),
+        (atmo_active and not atmo_severe, "icing_band"),
+        (thrust.drop_critical, "thrust_drop_critical"),
+        (thrust.drop_warn and not thrust.drop_critical, "thrust_drop_warn"),
+        (pitot.residual_critical, "pitot_blockage_critical"),
+        (pitot.residual_warn and not pitot.residual_critical, "pitot_blockage_warn"),
+    )
+    return tuple(label for active, label in checks if active)
