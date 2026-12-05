@@ -247,6 +247,27 @@ impl TerrainFollowingController {
         Ok(Self { config, last_valid_agl_m: None })
     }
 
+    pub fn config(&self) -> &TerrainFollowingConfig {
+        &self.config
+    }
+
+    pub fn last_valid_agl_m(&self) -> Option<f64> {
+        self.last_valid_agl_m
+    }
+
+    /// Evaluates DEM lookahead along `heading_rad` and produces a climb-rate command.
+    pub fn step(
+        &mut self,
+        grid: &TerrainGrid,
+        position: Vec3,
+        heading_rad: f64,
+        horizontal_speed_mps: f64,
+    ) -> Result<TerrainFollowingCommand, TerrainFollowingError> {
+        let samples = sample_lookahead_profile(grid, position, heading_rad, &self.config)?;
+        let current_agl_m = samples.first().ok_or(TerrainFollowingError::EmptyProfile)?.measured_agl_m;
+        self.step_from_radar(position.z, current_agl_m, &samples, horizontal_speed_mps)
+    }
+
     /// Evaluates pre-sampled radar AGL and forward lookahead profile.
     pub fn step_from_radar(
         &mut self,
