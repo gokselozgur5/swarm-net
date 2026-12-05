@@ -89,3 +89,43 @@ pub fn compute_incidence_cos(sun_azimuth_rad: f64, sun_elevation_rad: f64, att: 
     let normal = panel_normal_enu(att)?;
     Ok(sun.dot(normal).clamp(0.0, 1.0))
 }
+
+/// Instantaneous solar irradiance and cell temperature telemetry sample.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IrradianceSample {
+    pub irradiance_w_m2: f64,
+    pub sun_azimuth_rad: f64,
+    pub sun_elevation_rad: f64,
+    pub cell_temp_c: f64,
+}
+
+/// Breakdown of photovoltaic optical, electrical, and MPPT output power.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SolarPowerEstimate {
+    pub incidence_cos: f64,
+    pub temp_factor: f64,
+    pub raw_optical_w: f64,
+    pub array_electrical_w: f64,
+    pub mppt_output_w: f64,
+}
+
+/// Estimates photovoltaic array and MPPT output power for a known incidence cosine.
+pub fn estimate_solar_power_w(panel: &SolarPanelConfig, irradiance_w_m2: f64, incidence_cos: f64, cell_temp_c: f64) -> Result<SolarPowerEstimate, SolarMpptError> {
+    panel.validate()?;
+    if !irradiance_w_m2.is_finite() || !incidence_cos.is_finite() || !cell_temp_c.is_finite() {
+        return Err(SolarMpptError::NonFiniteInput);
+    }
+    if irradiance_w_m2 < 0.0 { return Err(SolarMpptError::NegativeValue); }
+    if !(0.0..=1.0).contains(&incidence_cos) { return Err(SolarMpptError::OutOfRange("incidence_cos must be in [0, 1]")); }
+    let temp_factor = (1.0 + panel.temp_coeff_per_c * (cell_temp_c - panel.ref_temp_c)).clamp(0.1, 1.25);
+    let raw_optical_w = irradiance_w_m2 * incidence_cos * panel.area_m2;
+    let array_electrical_w = raw_optical_w * panel.efficiency_stc * temp_factor * panel.soiling_factor;
+    let mppt_output_w = array_electrical_w * panel.mppt_efficiency;
+    Ok(SolarPowerEstimate { incidence_cos, temp_factor, raw_optical_w, array_electrical_w, mppt_output_w })
+}
+
+/// Estimates wing solar power from sun angles, irradiance, cell temperature, and airframe attitude.
+pub fn estimate_wing_solar_power(panel: &SolarPanelConfig, sample: &IrradianceSample, att: WingAttitude) -> Result<SolarPowerEstimate, SolarMpptError> {
+    let inc = compute_incidence_cos(sample.sun_azimuth_rad, sample.sun_elevation_rad, att)?;
+    estimate_solar_power_w(panel, sample.irradiance_w_m2, inc, sample.cell_temp_c)
+}
