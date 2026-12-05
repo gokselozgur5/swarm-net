@@ -164,4 +164,27 @@ mod tests {
         assert!(p.contains_2d(4.0, 4.0).unwrap());
         assert_eq!(p.contains(Vec3::new(f64::INFINITY, 0.0, 20.0)), Err(Geofence3DPolyError::NonFiniteInput));
     }
+
+    #[test]
+    fn signed_distance_inside_boundary_and_outside() {
+        let p = u_prism();
+        assert!((p.signed_distance(Vec3::new(2.0, 7.0, 49.0)).unwrap() + 1.0).abs() < 1e-9);
+        assert!((p.signed_distance(Vec3::new(1.5, 7.0, 30.0)).unwrap() + 1.5).abs() < 1e-9);
+        assert!(p.signed_distance(Vec3::new(4.0, 7.0, 30.0)).unwrap().abs() < 1e-9);
+        assert!((p.signed_distance(Vec3::new(6.0, 7.0, 30.0)).unwrap() - 2.0).abs() < 1e-9);
+        assert!((p.signed_distance(Vec3::new(-3.0, 5.0, 54.0)).unwrap() - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn push_out_and_pull_in_vectors_resolve_penetration() {
+        let p = u_prism();
+        let push_wall = p.push_out_vector(Vec3::new(3.5, 7.0, 30.0)).unwrap();
+        assert!((push_wall.x - 0.5).abs() < 1e-9 && push_wall.y.abs() < 1e-9 && push_wall.z.abs() < 1e-9);
+        let push_cap = p.push_out_vector(Vec3::new(2.0, 7.0, 49.2)).unwrap();
+        assert!((push_cap.z - 0.8).abs() < 1e-9 && push_cap.x.abs() < 1e-9);
+        assert_eq!(p.push_out_vector(Vec3::new(6.0, 7.0, 30.0)).unwrap(), Vec3::default());
+        let pull = p.pull_in_vector(Vec3::new(-3.0, 5.0, 54.0)).unwrap();
+        assert!((pull.x - 3.0).abs() < 1e-9 && pull.y.abs() < 1e-9 && (pull.z + 4.0).abs() < 1e-9);
+        assert_eq!(p.pull_in_vector(Vec3::new(2.0, 7.0, 30.0)).unwrap(), Vec3::default());
+    }
 }
