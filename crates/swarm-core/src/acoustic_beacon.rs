@@ -157,3 +157,47 @@ fn solve_linear_3x3(a: [[f64; 3]; 3], b: [f64; 3]) -> Result<[f64; 3], AcousticB
         (b[0] * c02 + b[1] * c12 + b[2] * c22) * inv,
     ])
 }
+
+fn is_finite_vec3(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn validate_observations(
+    observations: &[ReceiverObservation],
+    min_required: usize,
+) -> Result<usize, AcousticBeaconError> {
+    if observations.len() < min_required {
+        return Err(AcousticBeaconError::InsufficientReceivers);
+    }
+    let mut best_idx = 0;
+    for (idx, obs) in observations.iter().enumerate() {
+        if !is_finite_vec3(obs.position)
+            || !obs.arrival_time_s.is_finite()
+            || !obs.snr_db.is_finite()
+        {
+            return Err(AcousticBeaconError::InvalidMeasurement);
+        }
+        let best = &observations[best_idx];
+        if obs.arrival_time_s < best.arrival_time_s
+            || (obs.arrival_time_s == best.arrival_time_s && obs.snr_db > best.snr_db)
+        {
+            best_idx = idx;
+        }
+    }
+    Ok(best_idx)
+}
+
+fn initial_position(
+    observations: &[ReceiverObservation],
+    guess: Option<Vec3>,
+) -> Result<Vec3, AcousticBeaconError> {
+    if let Some(g) = guess {
+        if !is_finite_vec3(g) {
+            return Err(AcousticBeaconError::InvalidMeasurement);
+        }
+        return Ok(g);
+    }
+    let n = observations.len() as f64;
+    let sum = observations.iter().fold(Vec3::default(), |acc, o| acc.add(o.position));
+    Ok(sum.scale(1.0 / n))
+}
