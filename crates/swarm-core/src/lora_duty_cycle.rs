@@ -138,3 +138,30 @@ pub struct AirtimeEstimate {
     pub payload_symbols: u32,
     pub low_data_rate_opt: bool,
 }
+
+/// Computes Semtech SX126x/SX127x Time-on-Air for the given LoRa frame parameters.
+pub fn estimate_airtime(params: &LoRaFrameParams) -> Result<AirtimeEstimate, DutyCycleError> {
+    params.validate()?;
+    let sf = params.sf.as_u8() as i32;
+    let symbol_duration_ms = (1u32 << params.sf.as_u8()) as f64 * 1_000.0 / params.bw.hz() as f64;
+    let ldro = params.low_data_rate_opt.unwrap_or(symbol_duration_ms >= 16.0);
+    let num = 8 * i32::from(params.payload_bytes) - 4 * sf + 28
+        + 16 * i32::from(params.crc_enabled)
+        - 20 * i32::from(!params.explicit_header);
+    let den = 4 * (sf - 2 * i32::from(ldro));
+    let ceil_blocks = if num <= 0 { 0 } else { (num + den - 1) / den };
+    let payload_symbols = (8 + ceil_blocks * (i32::from(params.cr.cr_param()) + 4)) as u32;
+    let preamble_ms = (f64::from(params.preamble_symbols) + 4.25) * symbol_duration_ms;
+    let payload_ms = f64::from(payload_symbols) * symbol_duration_ms;
+    let total_ms = preamble_ms + payload_ms;
+    let total_us = (total_ms * 1_000.0).round() as u64;
+    Ok(AirtimeEstimate {
+        symbol_duration_ms,
+        preamble_ms,
+        payload_ms,
+        total_ms,
+        total_us,
+        payload_symbols,
+        low_data_rate_opt: ldro,
+    })
+}
