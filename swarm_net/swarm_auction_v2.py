@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations, permutations
 import math
+from typing import Sequence
 
 from swarm_net.models import Vec3
 
@@ -95,3 +97,33 @@ class AuctionResult:
     total_net_value: float
     total_cost: float
     total_reward: float
+
+
+def route_distance(start: Vec3, tasks: Sequence[AuctionTask]) -> float:
+    """Compute sequential Euclidean travel distance from start through ordered tasks."""
+    total = 0.0
+    cursor = start
+    for task in tasks:
+        total += cursor.distance_to(task.position)
+        cursor = task.position
+    return total
+
+
+def order_bundle_tasks(start: Vec3, tasks: Sequence[AuctionTask]) -> tuple[AuctionTask, ...]:
+    """Order a task bundle to minimize travel distance from the agent start position."""
+    if len(tasks) <= 1:
+        return tuple(tasks)
+    if len(tasks) <= 4:
+        return min(
+            permutations(tasks),
+            key=lambda seq: (route_distance(start, seq), tuple(t.task_id for t in seq)),
+        )
+    remaining = sorted(tasks, key=lambda t: t.task_id)
+    ordered: list[AuctionTask] = []
+    cursor = start
+    while remaining:
+        nxt = min(remaining, key=lambda t: (cursor.distance_to(t.position), t.task_id))
+        ordered.append(nxt)
+        remaining.remove(nxt)
+        cursor = nxt.position
+    return tuple(ordered)
