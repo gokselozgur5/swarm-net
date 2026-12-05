@@ -192,3 +192,40 @@ def compute_induced_tangential_velocity(
     v_theta = (gamma_t / (2.0 * math.pi)) * (r / denom)
     v_axial = v_hover * decay * (core_r * core_r / denom) if geometry.is_hover_wash else 0.0
     return InducedVelocityReport(gamma_0, gamma_t, core_r, v_theta, v_axial, math.hypot(v_theta, v_axial))
+
+
+@dataclass(frozen=True)
+class SeparationAdvisory:
+    """Safe lateral and vertical wake separation recommendation."""
+
+    severity: WakeSeverity
+    action: WakeAdvisoryAction
+    required_lateral_m: float
+    required_vertical_m: float
+    lateral_delta_m: float
+    vertical_delta_m: float
+    reason: str
+
+
+def recommend_wake_separation(
+    geometry: WakeConeGeometry,
+    velocity: InducedVelocityReport,
+    cfg: WakeTurbulenceConfig = WakeTurbulenceConfig(),
+) -> SeparationAdvisory:
+    """Compute safe lateral/vertical separation deltas and avoidance advisory."""
+    validate_wake_turbulence_config(cfg)
+    req_lat = geometry.cone_radius_m + cfg.min_lateral_margin_m
+    req_vert = geometry.cone_radius_m + cfg.min_vertical_margin_m
+    if geometry.downstream_m < 0.0 or geometry.downstream_m > cfg.max_wake_distance_m:
+        return SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, req_lat, req_vert, 0.0, 0.0, "outside_wake_range")
+    lat_delta = max(0.0, req_lat - geometry.lateral_offset_m)
+    vert_delta = max(0.0, req_vert - geometry.vertical_offset_m)
+    v_eff = velocity.effective_velocity_mps
+    avoid = WakeAdvisoryAction.CLIMB_ABOVE_WAKE if (not geometry.is_hover_wash and vert_delta <= lat_delta) else WakeAdvisoryAction.OFFSET_LATERAL
+    if geometry.inside_cone and v_eff >= cfg.critical_tangential_mps:
+        return SeparationAdvisory(WakeSeverity.CRITICAL, WakeAdvisoryAction.HOLD_SEPARATION, req_lat, req_vert, lat_delta, vert_delta, "critical_wake_core")
+    if geometry.inside_cone or v_eff >= cfg.warn_tangential_mps:
+        return SeparationAdvisory(WakeSeverity.WARNING, avoid, req_lat, req_vert, lat_delta, vert_delta, "wake_cone_intrusion")
+    if v_eff >= cfg.safe_tangential_mps or (geometry.lateral_offset_m < req_lat and geometry.vertical_offset_m < req_vert):
+        return SeparationAdvisory(WakeSeverity.ADVISORY, avoid, req_lat, req_vert, lat_delta, vert_delta, "wake_buffer_margin")
+    return SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, req_lat, req_vert, 0.0, 0.0, "separation_safe")
