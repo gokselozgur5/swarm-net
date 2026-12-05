@@ -41,3 +41,29 @@ def test_glideslope_error_on_path_offset_and_rotated_heading() -> None:
     err_n = compute_glideslope_error(Vec3(-3.0, -40.0, 4.0), north, cfg)
     assert err_n.along_track_m == pytest.approx(40.0)
     assert err_n.lateral_error_m == pytest.approx(3.0)
+
+
+def test_descent_rate_command_tracks_vertical_error_and_clamps() -> None:
+    cfg = GlideslopeConfig(glideslope_deg=6.0, approach_speed_mps=10.0, kp_vertical=1.0, max_descent_rate_mps=3.0)
+    corridor = ApproachCorridor(Vec3(0.0, 0.0, 0.0), 0.0)
+    nom_h = 50.0 * math.tan(math.radians(6.0))
+    nom_sink = 10.0 * math.tan(math.radians(6.0))
+    on_path = compute_glideslope_error(Vec3(-50.0, 0.0, nom_h), corridor, cfg)
+    assert compute_descent_rate_cmd(on_path, cfg) == pytest.approx(-nom_sink)
+    too_high = compute_glideslope_error(Vec3(-50.0, 0.0, nom_h + 10.0), corridor, cfg)
+    assert compute_descent_rate_cmd(too_high, cfg) == pytest.approx(-3.0)
+    too_low = compute_glideslope_error(Vec3(-50.0, 0.0, nom_h - 3.0), corridor, cfg)
+    assert compute_descent_rate_cmd(too_low, cfg) > -nom_sink
+
+
+def test_exponential_flare_profile_transitions_smoothly_to_touchdown() -> None:
+    cfg = GlideslopeConfig(glideslope_deg=6.0, approach_speed_mps=10.0, flare_altitude_m=3.0, touchdown_sink_mps=0.4)
+    entry = compute_flare_profile(3.0, cfg)
+    mid = compute_flare_profile(1.5, cfg)
+    ground = compute_flare_profile(0.0, cfg)
+    nom_sink = 10.0 * math.tan(math.radians(6.0))
+    assert entry.target_sink_mps == pytest.approx(nom_sink)
+    assert entry.flare_progress == pytest.approx(0.0)
+    assert ground.target_sink_mps == pytest.approx(0.4)
+    assert ground.flare_progress == pytest.approx(1.0)
+    assert ground.target_sink_mps < mid.target_sink_mps < entry.target_sink_mps
