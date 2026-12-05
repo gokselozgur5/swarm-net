@@ -239,3 +239,46 @@ pub fn compute_sun_position(
         hour_angle_rad: hour_angle,
     })
 }
+
+/// Rotates a body-frame FRD sun vector into the horizontal plane using roll and pitch.
+pub fn tilt_level_sun_vector(
+    body_vec: Vec3,
+    roll_rad: f64,
+    pitch_rad: f64,
+) -> Result<Vec3, SunHeadingError> {
+    if !body_vec.x.is_finite()
+        || !body_vec.y.is_finite()
+        || !body_vec.z.is_finite()
+        || !roll_rad.is_finite()
+        || !pitch_rad.is_finite()
+    {
+        return Err(SunHeadingError::NonFiniteInput);
+    }
+    let norm = body_vec.norm();
+    if norm < 1e-9 {
+        return Err(SunHeadingError::DegenerateVector);
+    }
+    let (sr, cr) = roll_rad.sin_cos();
+    let (sp, cp) = pitch_rad.sin_cos();
+    let x1 = body_vec.x / norm;
+    let y1 = (body_vec.y * cr - body_vec.z * sr) / norm;
+    let z1 = (body_vec.y * sr + body_vec.z * cr) / norm;
+    Ok(Vec3::new(x1 * cp + z1 * sp, y1, -x1 * sp + z1 * cp))
+}
+
+impl SunObservation {
+    /// Builds a horizontal body-frame sun observation from a leveled FRD sun direction vector.
+    pub fn from_body_vector(leveled_frd: Vec3) -> Result<Self, SunHeadingError> {
+        if !leveled_frd.x.is_finite() || !leveled_frd.y.is_finite() || !leveled_frd.z.is_finite() {
+            return Err(SunHeadingError::NonFiniteInput);
+        }
+        let horiz = leveled_frd.x.hypot(leveled_frd.y);
+        if horiz.hypot(leveled_frd.z) < 1e-9 {
+            return Err(SunHeadingError::DegenerateVector);
+        }
+        Ok(Self {
+            body_azimuth_rad: wrap_2pi(leveled_frd.y.atan2(leveled_frd.x)),
+            body_elevation_rad: (-leveled_frd.z).atan2(horiz),
+        })
+    }
+}
