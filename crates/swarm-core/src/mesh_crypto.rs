@@ -102,6 +102,41 @@ mod tests {
     }
 
     #[test]
+    fn tag_forgery_from_single_honest_tag_is_rejected() {
+        const FNV_PRIME: u64 = 0x100000001b3;
+        let mut inv = FNV_PRIME;
+        for _ in 0..6 {
+            inv = inv.wrapping_mul(2u64.wrapping_sub(FNV_PRIME.wrapping_mul(inv)));
+        }
+        let undo = |state: u64, byte: u8| state.wrapping_mul(inv) ^ u64::from(byte);
+
+        let key = [0x42u8; 32];
+        let payload = b"swarm-frame-payload";
+        let mut state = compute_tag(&key, 7, payload).0;
+        for &b in payload.iter().rev() {
+            state = undo(state, b);
+        }
+        for &b in 7u64.to_le_bytes().iter().rev() {
+            state = undo(state, b);
+        }
+        let forged_nonce = 99u64;
+        let forged_payload = b"divert-to-rogue-waypoint";
+        for &b in forged_nonce
+            .to_le_bytes()
+            .iter()
+            .chain(forged_payload.iter())
+        {
+            state ^= u64::from(b);
+            state = state.wrapping_mul(FNV_PRIME);
+        }
+        let forged = AuthTag(state);
+        assert_eq!(
+            verify_tag(&key, forged_nonce, forged_payload, forged),
+            Err(CryptoError::InvalidTag)
+        );
+    }
+
+    #[test]
     fn replay_window_accepts_out_of_order_and_rejects_replays() {
         let mut win = ReplayWindow::new();
         assert_eq!(win.highest_nonce(), None);
