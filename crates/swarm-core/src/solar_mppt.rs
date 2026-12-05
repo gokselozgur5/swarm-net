@@ -41,3 +41,51 @@ impl SolarPanelConfig {
         Ok(())
     }
 }
+
+use crate::vec3::Vec3;
+use std::f64::consts::FRAC_PI_2;
+
+/// Fixed-wing airframe Euler attitude in radians (roll right+, pitch up+, yaw clockwise from North).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct WingAttitude {
+    pub roll_rad: f64,
+    pub pitch_rad: f64,
+    pub yaw_rad: f64,
+}
+
+/// Computes the unit vector toward the sun in ENU `(east, north, up)` coordinates.
+pub fn sun_unit_enu(sun_azimuth_rad: f64, sun_elevation_rad: f64) -> Result<Vec3, SolarMpptError> {
+    if !sun_azimuth_rad.is_finite() || !sun_elevation_rad.is_finite() {
+        return Err(SolarMpptError::NonFiniteInput);
+    }
+    if !(-FRAC_PI_2..=FRAC_PI_2).contains(&sun_elevation_rad) {
+        return Err(SolarMpptError::OutOfRange("sun elevation must be in [-pi/2, pi/2]"));
+    }
+    let (el_sin, el_cos) = sun_elevation_rad.sin_cos();
+    let (az_sin, az_cos) = sun_azimuth_rad.sin_cos();
+    Ok(Vec3::new(el_cos * az_sin, el_cos * az_cos, el_sin))
+}
+
+/// Computes the upper wing solar array outward normal in ENU `(east, north, up)` coordinates.
+pub fn panel_normal_enu(att: WingAttitude) -> Result<Vec3, SolarMpptError> {
+    if !att.roll_rad.is_finite() || !att.pitch_rad.is_finite() || !att.yaw_rad.is_finite() {
+        return Err(SolarMpptError::NonFiniteInput);
+    }
+    let (sr, cr) = att.roll_rad.sin_cos();
+    let (sp, cp) = att.pitch_rad.sin_cos();
+    let (sy, cy) = att.yaw_rad.sin_cos();
+    let (nx_b, ny_b, nz_b) = (-cr * sp, sr, -cr * cp);
+    let ned_n = nx_b * cy - ny_b * sy;
+    let ned_e = nx_b * sy + ny_b * cy;
+    Ok(Vec3::new(ned_e, ned_n, -nz_b))
+}
+
+/// Returns clamped cosine of solar incidence angle `[0.0, 1.0]`, zero below horizon or backside.
+pub fn compute_incidence_cos(sun_azimuth_rad: f64, sun_elevation_rad: f64, att: WingAttitude) -> Result<f64, SolarMpptError> {
+    let sun = sun_unit_enu(sun_azimuth_rad, sun_elevation_rad)?;
+    if sun_elevation_rad <= 0.0 {
+        return Ok(0.0);
+    }
+    let normal = panel_normal_enu(att)?;
+    Ok(sun.dot(normal).clamp(0.0, 1.0))
+}
