@@ -85,3 +85,37 @@ def test_triangulate_3d_oblique_rays() -> None:
     assert est.is_3d is True
     assert est.position.distance_to(target) < 1e-6
     assert est.angular_rms_rad < 1e-6
+
+
+def test_triangulation_rejects_parallel_and_backward_rays() -> None:
+    parallel = [
+        BearingObservation("a", Vec3(0.0, 0.0, 0.0), 0.0),
+        BearingObservation("b", Vec3(0.0, 10.0, 0.0), 0.01),
+    ]
+    with pytest.raises(ValueError, match="parallel"):
+        triangulate_bearings(parallel)
+    backward = [
+        BearingObservation("a", Vec3(0.0, 0.0, 0.0), math.radians(-135.0)),
+        BearingObservation("b", Vec3(10.0, 0.0, 0.0), math.radians(-45.0)),
+    ]
+    with pytest.raises(ValueError, match="cheirality"):
+        triangulate_bearings(backward)
+
+
+def test_optical_beacon_tracker_end_to_end() -> None:
+    tracker = OpticalBeaconTracker()
+    beacon_a, beacon_b = Vec3(40.0, 50.0, 5.0), Vec3(-20.0, 35.0, 15.0)
+    observers = [Vec3(0.0, 0.0, 20.0), Vec3(80.0, 0.0, 25.0), Vec3(20.0, 90.0, 30.0)]
+    for idx, pos in enumerate(observers):
+        az_a, el_a = _bearing_to(pos, beacon_a)
+        samples_a = encode_strobe_samples(17, 100.0, tracker.strobe_config, band="ir")
+        frames_a = tracker.ingest_strobe(f"d-{idx}", pos, az_a, samples_a, elevation_rad=el_a)
+        assert [f.beacon_id for f in frames_a] == [17]
+        if idx < 2:
+            az_b, el_b = _bearing_to(pos, beacon_b)
+            samples_b = encode_strobe_samples(99, 100.0, tracker.strobe_config, band="visible")
+            tracker.ingest_strobe(f"d-{idx}", pos, az_b, samples_b, elevation_rad=el_b)
+    results = tracker.localize_all()
+    assert set(results.keys()) == {17, 99}
+    assert results[17].position.distance_to(beacon_a) < 1e-6
+    assert results[99].position.distance_to(beacon_b) < 1e-6
