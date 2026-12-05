@@ -136,3 +136,52 @@ impl KpiSample {
     }
 }
 
+
+/// Aggregated mission SLA assessment with component scores and breaches.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KpiReport {
+    pub sla_score: f64,
+    pub tier: SlaTier,
+    pub packet_loss_score: f64,
+    pub energy_efficiency_score: f64,
+    pub formation_error_score: f64,
+    pub completion_rate_score: f64,
+    pub breaches: Vec<SlaMetric>,
+    pub sample_count: usize,
+}
+
+/// Converts packet loss ratio in [0, 1] into a 0-100 component score.
+pub fn score_packet_loss(packet_loss: f64) -> f64 {
+    (1.0 - packet_loss.clamp(0.0, 1.0)) * 100.0
+}
+
+/// Converts energy efficiency ratio in [0, 1] into a 0-100 component score.
+pub fn score_energy_efficiency(efficiency: f64) -> f64 {
+    efficiency.clamp(0.0, 1.0) * 100.0
+}
+
+/// Converts formation error in meters into a 0-100 score against `scale_m`.
+pub fn score_formation_error(error_m: f64, scale_m: f64) -> f64 {
+    if !scale_m.is_finite() || scale_m <= 0.0 {
+        return 0.0;
+    }
+    (1.0 - (error_m.max(0.0) / scale_m)).clamp(0.0, 1.0) * 100.0
+}
+
+/// Converts completion rate in [0, 1] into a 0-100 component score.
+pub fn score_completion_rate(completion_rate: f64) -> f64 {
+    completion_rate.clamp(0.0, 1.0) * 100.0
+}
+
+/// Maps a 0-100 SLA score to its corresponding compliance tier.
+pub fn classify_sla_tier(sla_score: f64) -> SlaTier {
+    if sla_score >= 90.0 {
+        SlaTier::Optimal
+    } else if sla_score >= 75.0 {
+        SlaTier::Compliant
+    } else if sla_score >= 50.0 {
+        SlaTier::Degraded
+    } else {
+        SlaTier::Breached
+    }
+}
