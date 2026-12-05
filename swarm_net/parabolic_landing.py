@@ -85,3 +85,41 @@ class ReleaseState:
         _require_finite(self.ground_elevation_m, "ground_elevation_m")
         if self.position.z <= self.ground_elevation_m:
             raise ValueError("release altitude must exceed ground_elevation_m")
+
+
+@dataclass(frozen=True)
+class DescentPrediction:
+    """Ballistic opening and canopy-steady vertical descent summary."""
+
+    opening_duration_s: float
+    opening_altitude_agl_m: float
+    canopy_descent_time_s: float
+    total_descent_time_s: float
+    terminal_sink_mps: float
+    impact_vertical_speed_mps: float
+    impact_kinetic_energy_j: float
+    deployed_below_ground: bool
+
+
+def compute_terminal_sink_speed(cfg: ParachuteConfig) -> float:
+    """Return steady-state canopy vertical sink speed in m/s."""
+    denom = cfg.air_density_kg_m3 * cfg.canopy_area_m2 * cfg.drag_coefficient
+    return math.sqrt((2.0 * cfg.mass_kg * cfg.gravity_mps2) / denom)
+
+
+def compute_descent_profile(release: ReleaseState, cfg: ParachuteConfig = ParachuteConfig()) -> DescentPrediction:
+    """Predict ballistic opening transient, canopy descent time, and impact speed."""
+    agl = release.position.z - release.ground_elevation_m
+    vz0 = release.velocity.z
+    g = cfg.gravity_mps2
+    terminal_sink = compute_terminal_sink_speed(cfg)
+    t_ballistic = (vz0 + math.sqrt(vz0 * vz0 + 2.0 * g * agl)) / g
+    if t_ballistic <= cfg.opening_delay_s:
+        impact_vz = abs(vz0 - g * t_ballistic)
+        ke = 0.5 * cfg.mass_kg * impact_vz * impact_vz
+        return DescentPrediction(t_ballistic, 0.0, 0.0, t_ballistic, terminal_sink, impact_vz, ke, True)
+    t_open = cfg.opening_delay_s
+    h_open = agl + vz0 * t_open - 0.5 * g * t_open * t_open
+    canopy_time = h_open / terminal_sink
+    ke = 0.5 * cfg.mass_kg * terminal_sink * terminal_sink
+    return DescentPrediction(t_open, h_open, canopy_time, t_open + canopy_time, terminal_sink, terminal_sink, ke, False)
