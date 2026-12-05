@@ -130,3 +130,29 @@ def estimate_catenary_and_tension(
     return CatenaryEstimate(
         chord, horiz, dz, elev_deg, slack, wind_force, weight, sag, min_z, tension
     )
+
+
+@dataclass(frozen=True)
+class EnvelopeStatus:
+    """Flight envelope safety status and violation tags for tethered ops."""
+
+    safe: bool
+    tension_ok: bool
+    length_ok: bool
+    clearance_ok: bool
+    elevation_ok: bool
+    recommended_payout_m: float
+    violations: tuple[str, ...]
+    estimate: CatenaryEstimate
+
+
+def recommended_winch_payout_m(
+    anchor: Vec3,
+    drone_pos: Vec3,
+    target_sag_ratio: float = 0.02,
+) -> float:
+    """Return nominal winch payout length for a gentle target catenary sag."""
+    if not (0.0 <= target_sag_ratio < 0.25):
+        raise ValueError("target_sag_ratio must be in [0.0, 0.25)")
+    chord = anchor.distance_to(drone_pos)
+    return chord * (1.0 + (8.0 / 3.0) * target_sag_ratio * target_sag_ratio)
