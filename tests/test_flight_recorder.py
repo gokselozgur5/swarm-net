@@ -78,3 +78,38 @@ def test_immediate_freeze_when_post_fault_frames_is_zero() -> None:
     marker = rec.trigger_fault("manual_abort", timestamp_s=3.5)
     assert marker.trigger_seq == 3 and rec.state == RecorderState.FROZEN
     assert [f.seq for f in rec.export_window()] == [2, 3]
+
+
+def test_checksummed_dump_round_trip_and_tamper_detection() -> None:
+    rec = FlightRecorder(FlightRecorderConfig(capacity=6, pre_fault_frames=2, post_fault_frames=1, vehicle_id="drone-9"))
+    for idx in range(4):
+        rec.record(float(idx), "ekf", {"alt": idx * 1.5})
+    rec.record(4.0, "fault", {"code": "EKF_DIV"}, fault_flag=True, fault_reason="ekf_divergence")
+    rec.record(5.0, "ekf", {"alt": 0.0})
+
+    dump = rec.dump()
+    assert dump.verify_checksum()
+    assert dump.vehicle_id == "drone-9" and dump.fault_reason == "ekf_divergence"
+    assert [f.seq for f in dump.frames] == [3, 4, 5]
+
+    full_dump = rec.dump(window_only=False)
+    assert full_dump.verify_checksum() and len(full_dump.frames) == 6
+
+    raw = rec.dump_json()
+    restored = FlightDump.from_json(raw)
+    assert restored == dump
+
+    tampered_raw = raw.replace("ekf_divergence", "benign_notice")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        FlightDump.from_json(tampered_raw)
+    assert not FlightDump.from_json(tampered_raw, verify=False).verify_checksum()
+
+
+def test_fault_trigger_before_any_frame_captures_post_window() -> None:
+    rec = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=2, post_fault_frames=2))
+    marker = rec.trigger_fault("preflight_sensor_fault")
+    assert marker.trigger_seq is None and rec.state == RecorderState.POST_CAPTURE
+    rec.record(1.0, "imu", {"ok": False})
+    rec.record(2.0, "imu", {"ok": False})
+    assert rec.state == RecorderState.FROZEN
+    assert [f.seq for f in rec.export_window()] == [0, 1]
