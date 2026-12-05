@@ -1,5 +1,7 @@
 //! Multi-item combinatorial task bundle auction with battery-aware costing.
 
+use std::collections::HashSet;
+
 /// Errors returned by combinatorial auction configuration and solving.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AuctionError {
@@ -159,4 +161,52 @@ pub fn compute_battery_penalty(
     let reserve_span = (config.low_battery_threshold_pct - config.min_battery_pct).max(1.0);
     let reserve_term = (reserve_deficit / reserve_span).powi(2);
     config.battery_penalty_weight * (depletion_ratio + reserve_term)
+}
+
+/// Evaluates route travel cost, battery penalty, and net value for an ordered task bundle.
+pub fn evaluate_bundle(
+    agent: &AuctionAgent,
+    bundle: &[AuctionTask],
+    config: &AuctionConfig,
+) -> Result<BundleEvaluation, AuctionError> {
+    config.validate()?;
+    agent.validate()?;
+    let cap = agent.max_bundle_size.min(config.max_bundle_size);
+    if bundle.is_empty() {
+        return Err(AuctionError::InvalidInput);
+    }
+    if bundle.len() > cap {
+        return Err(AuctionError::InfeasibleBundle);
+    }
+    let (mut cursor, mut dist, mut energy, mut reward) = (agent.position, 0.0, 0.0, 0.0);
+    let (mut seen_ids, mut seen_groups) = (HashSet::new(), HashSet::new());
+    for task in bundle {
+        task.validate()?;
+        if !seen_ids.insert(task.id) {
+            return Err(AuctionError::DuplicateId);
+        }
+        if task.conflict_group.is_some_and(|g| !seen_groups.insert(g)) {
+            return Err(AuctionError::InfeasibleBundle);
+        }
+        let leg = distance_3d(cursor, task.position);
+        dist += leg;
+        energy += leg * agent.energy_per_meter_pct + task.energy_cost_pct;
+        reward += task.reward;
+        cursor = task.position;
+    }
+    let remaining = agent.battery_pct - energy;
+    if remaining < config.min_battery_pct {
+        return Err(AuctionError::InfeasibleBundle);
+    }
+    let travel_cost = dist * config.travel_cost_per_meter;
+    let battery_penalty = compute_battery_penalty(agent.battery_pct, remaining, config);
+    Ok(BundleEvaluation {
+        total_distance_m: dist,
+        travel_cost,
+        energy_used_pct: energy,
+        remaining_battery_pct: remaining,
+        battery_penalty,
+        gross_reward: reward,
+        net_value: reward - travel_cost - battery_penalty,
+    })
 }
