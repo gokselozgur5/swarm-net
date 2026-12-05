@@ -84,3 +84,42 @@ pub struct AuctionOutcome {
     pub total_travel_cost: f64,
     pub total_battery_penalty: f64,
 }
+
+fn is_finite_pos(pos: [f64; 3]) -> bool {
+    pos.iter().all(|v| v.is_finite())
+}
+
+impl AuctionConfig {
+    /// Validates non-negative weights, bounded reserve thresholds, and bundle cap.
+    pub fn validate(&self) -> Result<(), AuctionError> {
+        let valid_weights = self.travel_cost_per_meter.is_finite()
+            && self.travel_cost_per_meter >= 0.0
+            && self.battery_penalty_weight.is_finite()
+            && self.battery_penalty_weight >= 0.0;
+        let valid_battery = self.min_battery_pct.is_finite()
+            && self.low_battery_threshold_pct.is_finite()
+            && (0.0..=100.0).contains(&self.min_battery_pct)
+            && self.low_battery_threshold_pct >= self.min_battery_pct
+            && self.low_battery_threshold_pct <= 100.0;
+        if !valid_weights || !valid_battery || self.max_bundle_size == 0 {
+            return Err(AuctionError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+impl AuctionAgent {
+    /// Validates finite coordinates, battery range, energy rate, and bundle limit.
+    pub fn validate(&self) -> Result<(), AuctionError> {
+        let valid = is_finite_pos(self.position)
+            && self.battery_pct.is_finite()
+            && (0.0..=100.0).contains(&self.battery_pct)
+            && self.energy_per_meter_pct.is_finite()
+            && self.energy_per_meter_pct >= 0.0
+            && self.max_bundle_size > 0;
+        if !valid {
+            return Err(AuctionError::InvalidInput);
+        }
+        Ok(())
+    }
+}
