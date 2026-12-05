@@ -83,3 +83,42 @@ impl WindRejectorConfig {
         Ok(())
     }
 }
+
+/// Instantaneous sensor and command snapshot in ENU frame for gust estimation.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct WindMeasurement {
+    pub ground_vel_enu_mps: Vec3,
+    pub airspeed_enu_mps: Option<Vec3>,
+    pub imu_accel_enu_mps2: Vec3,
+    pub nominal_thrust_accel_enu_mps2: Vec3,
+    pub yaw_rad: f64,
+}
+
+impl WindMeasurement {
+    /// Validates that all kinematic, IMU, and attitude inputs are finite.
+    pub fn validate(&self) -> Result<(), WindGustError> {
+        ensure_finite_vec3(self.ground_vel_enu_mps)?;
+        if let Some(air) = self.airspeed_enu_mps {
+            ensure_finite_vec3(air)?;
+        }
+        ensure_finite_vec3(self.imu_accel_enu_mps2)?;
+        ensure_finite_vec3(self.nominal_thrust_accel_enu_mps2)?;
+        if !self.yaw_rad.is_finite() {
+            return Err(WindGustError::NonFiniteInput);
+        }
+        Ok(())
+    }
+}
+
+/// Estimated disturbance state and feedforward attitude compensation output.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct GustRejectionOutput {
+    pub estimated_wind_enu_mps: Vec3,
+    pub wind_baseline_enu_mps: Vec3,
+    pub gust_delta_enu_mps: Vec3,
+    pub disturbance_accel_enu_mps2: Vec3,
+    pub feedforward_accel_enu_mps2: Vec3,
+    pub roll_comp_rad: f64,
+    pub pitch_comp_rad: f64,
+    pub gust_detected: bool,
+}
