@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import Enum
 import math
@@ -177,3 +178,38 @@ class SwarmConsensusRaft:
             self._become_leader(now_s)
             return True
         return False
+
+    def issue_heartbeat(self, now_s: float) -> HeartbeatRequest:
+        """Create a leader heartbeat if role is leader and lease is valid."""
+        if self.role != RaftRole.LEADER:
+            raise RuntimeError("only leader can issue heartbeats")
+        if not self.has_valid_lease(now_s):
+            self.step_down(self.current_term)
+            raise RuntimeError("leader lease expired; stepped down")
+        return HeartbeatRequest(self.current_term, self.node_id, self.commit_index, now_s)
+
+    def handle_heartbeat(self, req: HeartbeatRequest) -> HeartbeatResponse:
+        """Accept leader heartbeat, update follower lease, and advance commit index."""
+        if req.term < self.current_term:
+            return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
+        if req.term > self.current_term or self.role != RaftRole.FOLLOWER:
+            self.step_down(req.term)
+        self.leader_id = req.leader_id
+        self.last_heartbeat_s = req.now_s
+        self.lease_expires_s = req.now_s + self.config.lease_duration_s
+        self.commit_index = max(self.commit_index, req.commit_index)
+        return HeartbeatResponse(self.current_term, self.node_id, True, self.lease_expires_s)
+
+    def renew_lease(self, ack_ids: Iterable[str], now_s: float) -> bool:
+        """Extend leader lease when majority quorum acknowledges before expiry."""
+        if self.role != RaftRole.LEADER:
+            return False
+        if not self.has_valid_lease(now_s):
+            self.step_down(self.current_term)
+            return False
+        voters = {vid for vid in ack_ids if vid} | {self.node_id}
+        if len(voters) < quorum_size(self.config.cluster_size):
+            return False
+        self.last_heartbeat_s = now_s
+        self.lease_expires_s = now_s + self.config.lease_duration_s
+        return True
