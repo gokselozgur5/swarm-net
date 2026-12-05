@@ -7,7 +7,10 @@ from urllib import error as urlerror, request as urlrequest
 
 from swarm_net.api_server import SwarmAPIState, create_server
 from swarm_net.models import DroneState, Task, Vec3
+from swarm_net.service_auth import MAX_VISION_DETECTIONS, authorization_header
 from swarm_net.sim import SwarmSimulation
+
+_TEST_TOKEN = "test-api-token"
 
 
 class TestAPIServer(unittest.TestCase):
@@ -18,7 +21,7 @@ class TestAPIServer(unittest.TestCase):
             drones={"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))},
             tasks={"t1": Task("t1", Vec3(5.0, 0.0, 10.0))},
         )
-        self.server = create_server(api_state=SwarmAPIState(sim=sim))
+        self.server = create_server(api_state=SwarmAPIState(sim=sim), api_token=_TEST_TOKEN)
         self.port = self.server.server_address[1]
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -27,9 +30,20 @@ class TestAPIServer(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def _req(self, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+    def _req(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        *,
+        token: str | None = _TEST_TOKEN,
+    ) -> tuple[int, dict]:
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Content-Type": "application/json"} if body is not None else {}
+        headers: dict[str, str] = {}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        if token is not None:
+            headers.update(authorization_header(token))
         req = urlrequest.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=headers, method=method)
         try:
             with urlrequest.urlopen(req, timeout=2.0) as resp:
@@ -56,3 +70,25 @@ class TestAPIServer(unittest.TestCase):
 
         code, _ = self._req("GET", "/unknown")
         self.assertEqual(code, 404)
+
+    def test_mutating_post_without_credential_is_rejected(self) -> None:
+        _, before = self._req("GET", "/swarm/state")
+        code, body = self._req("POST", "/swarm/step", {"dt": 1.0}, token=None)
+        self.assertEqual(code, 401)
+        self.assertIn("error", body)
+        _, after = self._req("GET", "/swarm/state")
+        self.assertEqual(before["sim_time"], after["sim_time"])
+
+    def test_get_state_without_credential_is_rejected(self) -> None:
+        code, body = self._req("GET", "/swarm/state", token=None)
+        self.assertEqual(code, 401)
+        self.assertIn("error", body)
+
+    def test_detections_stop_at_documented_bound(self) -> None:
+        for i in range(MAX_VISION_DETECTIONS):
+            code, _ = self._req("POST", "/vision/detect", {"label": f"obj-{i}", "confidence": 0.5})
+            self.assertEqual(code, 200)
+        code, body = self._req("POST", "/vision/detect", {"label": "overflow", "confidence": 0.1})
+        self.assertEqual(code, 429)
+        _, state = self._req("GET", "/swarm/state")
+        self.assertEqual(state["detections_count"], MAX_VISION_DETECTIONS)
