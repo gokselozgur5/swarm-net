@@ -76,6 +76,7 @@ pub mod payload;
 pub mod payload_sling;
 pub mod pid;
 pub mod poly_fence;
+pub mod propeller_efficiency;
 pub mod relay;
 pub mod replay;
 pub mod rf_prop;
@@ -304,6 +305,11 @@ pub use payload_sling::{
 };
 pub use pid::{PidConfig, PidController};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
+pub use propeller_efficiency::{
+    cruise_shaft_power_w, density_ratio_sigma, estimate_performance, hover_shaft_power_w,
+    isa_air_density_kg_m3, max_available_thrust_n, solve_service_ceiling,
+    FlightPerformanceEstimate, PropellerConfig, PropellerError, ServiceCeilingReport,
+};
 pub use relay::{plan_relay_positions, select_best_relay, RelayConfig, RelayError, RelayNode};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
 pub use rtk_gps::{

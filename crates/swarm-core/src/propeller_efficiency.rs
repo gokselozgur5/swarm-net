@@ -133,3 +133,40 @@ pub fn estimate_performance(config: &PropellerConfig, altitude_m: f64, isa_temp_
         range_km: (airspeed_mps * endurance_min * 60.0) / 1000.0,
     })
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ServiceCeilingReport {
+    pub service_ceiling_m: f64,
+    pub density_at_ceiling_kg_m3: f64,
+    pub power_margin_w: f64,
+    pub thrust_to_weight_at_ceiling: f64,
+}
+
+pub fn solve_service_ceiling(config: &PropellerConfig, isa_temp_offset_c: f64, min_thrust_to_weight: f64, airspeed_mps: f64) -> Result<ServiceCeilingReport, PropellerError> {
+    if !min_thrust_to_weight.is_finite() || min_thrust_to_weight < 1.0 {
+        return Err(PropellerError::InsufficientThrust);
+    }
+    let is_feasible = |alt: f64| -> Result<bool, PropellerError> {
+        let e = estimate_performance(config, alt, isa_temp_offset_c, airspeed_mps)?;
+        Ok(e.thrust_to_weight >= min_thrust_to_weight && e.required_shaft_power_w <= config.max_shaft_power_w)
+    };
+    if !is_feasible(0.0)? {
+        return Err(PropellerError::InsufficientThrust);
+    }
+    let (mut lo, mut hi) = (0.0_f64, 20_000.0_f64);
+    if is_feasible(hi)? {
+        lo = hi;
+    } else {
+        for _ in 0..48 {
+            let mid = 0.5 * (lo + hi);
+            if is_feasible(mid)? { lo = mid; } else { hi = mid; }
+        }
+    }
+    let est = estimate_performance(config, lo, isa_temp_offset_c, airspeed_mps)?;
+    Ok(ServiceCeilingReport {
+        service_ceiling_m: lo,
+        density_at_ceiling_kg_m3: est.air_density_kg_m3,
+        power_margin_w: config.max_shaft_power_w - est.required_shaft_power_w,
+        thrust_to_weight_at_ceiling: est.thrust_to_weight,
+    })
+}
