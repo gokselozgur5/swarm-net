@@ -276,3 +276,39 @@ class SpectrumRadar:
             return []
         scores = list(self._last_snapshot.channel_scores)
         return scores if limit is None else scores[: max(0, limit)]
+
+    def _validate_grid(self, frame: SpectrumFrame) -> None:
+        if not self._frames:
+            return
+        ref = self._frames[0]
+        if (
+            len(frame.powers_dbm) != len(ref.powers_dbm)
+            or not math.isclose(frame.start_freq_hz, ref.start_freq_hz)
+            or not math.isclose(frame.bin_width_hz, ref.bin_width_hz)
+        ):
+            raise ValueError("frame frequency grid mismatches waterfall window")
+
+    def ingest(self, frame: SpectrumFrame) -> RadarSnapshot:
+        """Ingest a spectrum sweep frame and return updated radar classification."""
+        self._validate_grid(frame)
+        self._frames.append(frame)
+        all_powers = [p for item in self._frames for p in item.powers_dbm]
+        noise_floor = estimate_noise_floor(all_powers, self.config.noise_quantile)
+        spans = tuple(detect_interference_spans(frame, noise_floor, self.config))
+        scores: list[ChannelScore] = []
+        for band in self.channels:
+            instant = score_channel(band, frame, noise_floor, 0.0, self.config)
+            hist = self._history[band.channel_id]
+            hist.append(instant.jammed)
+            persistence = sum(1 for flag in hist if flag) / len(hist)
+            scores.append(score_channel(band, frame, noise_floor, persistence, self.config))
+        scores.sort(key=lambda item: (-item.clean_score, item.peak_dbm, item.channel_id))
+        snapshot = RadarSnapshot(
+            timestamp_s=frame.timestamp_s,
+            noise_floor_dbm=noise_floor,
+            spans=spans,
+            channel_scores=tuple(scores),
+            dominant_threat=_dominant_threat(spans),
+        )
+        self._last_snapshot = snapshot
+        return snapshot
