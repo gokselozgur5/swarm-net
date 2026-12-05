@@ -579,4 +579,24 @@ mod tests {
         assert!((r_wahba.determinant() - 1.0).abs() < 1e-12);
         assert!(r_wahba.angular_distance_rad(&r_true) < 1e-11);
     }
+
+    #[test]
+    fn lost_in_space_recovers_attitude_with_outliers_and_noise() {
+        let stars = test_stars();
+        let cat = StarCatalog::from_stars(&stars).unwrap();
+        let r_true = axis_angle_matrix(Vec3::new(-0.3, 0.8, 0.5), 2.15);
+        let obs = vec![
+            StarObservation::new(r_true.rotate(stars[4].dir_inertial), 1.0).unwrap(),
+            StarObservation::new(Vec3::new(-0.9, -0.3, -0.2), 0.5).unwrap(),
+            StarObservation::new(r_true.rotate(stars[1].dir_inertial).add(Vec3::new(0.0004, -0.0003, 0.0)), 1.5).unwrap(),
+            StarObservation::new(r_true.rotate(stars[0].dir_inertial).add(Vec3::new(-0.0002, 0.0004, 0.0)), 2.0).unwrap(),
+            StarObservation::new(r_true.rotate(stars[3].dir_inertial), 1.2).unwrap(),
+        ];
+        let est = solve_lost_in_space(&cat, &obs, &StarTrackerConfig::default()).unwrap();
+        assert_eq!(est.matches.len(), 4);
+        assert!(est.rotation.angular_distance_rad(&r_true) < 1e-3);
+        assert!(est.rms_residual_rad < 1e-3);
+        let ids: Vec<u32> = est.matches.iter().map(|m| m.catalog_id).collect();
+        assert_eq!(ids, vec![105, 102, 101, 104]);
+    }
 }
