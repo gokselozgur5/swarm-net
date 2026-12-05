@@ -174,3 +174,40 @@ def compute_localization_confidence(
     fit_score = math.exp(-max(0.0, residual_rms_m) / cfg.residual_scale_m)
     snr_score = min(1.0, max(0.0, (mean_snr_db - cfg.min_snr_db) / 20.0 + 0.25))
     return max(0.0, min(1.0, fit_score * snr_score))
+
+
+def _unit_delta(pos: Vec3, src: Vec3) -> tuple[float, float, float, float]:
+    dx, dy, dz = pos.x - src.x, pos.y - src.y, pos.z - src.z
+    dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist < 1e-9:
+        return 1e-9, 0.0, 0.0, 0.0
+    return dist, dx / dist, dy / dist, dz / dist
+
+
+def _build_normal_equations(
+    pos: Vec3,
+    ref: AcousticObservation,
+    pairs: Sequence[tuple[AcousticObservation, float]],
+    is_3d: bool,
+) -> tuple[float, list[list[float]], list[float], float]:
+    dim = 3 if is_3d else 2
+    h_mat = [[0.0] * dim for _ in range(dim)]
+    grad = [0.0] * dim
+    cost = 0.0
+    sq_err_sum = 0.0
+    w_sum = 0.0
+    d0, u0x, u0y, u0z = _unit_delta(pos, ref.position)
+    for obs, dr in pairs:
+        di, uix, uiy, uiz = _unit_delta(pos, obs.position)
+        res = (di - d0) - dr
+        w = obs.weight
+        jac = (uix - u0x, uiy - u0y, uiz - u0z)[:dim]
+        cost += w * res * res
+        sq_err_sum += w * res * res
+        w_sum += w
+        for r in range(dim):
+            grad[r] += w * jac[r] * res
+            for c in range(dim):
+                h_mat[r][c] += w * jac[r] * jac[c]
+    rms_m = math.sqrt(sq_err_sum / w_sum) if w_sum > 0.0 else 0.0
+    return cost, h_mat, grad, rms_m
