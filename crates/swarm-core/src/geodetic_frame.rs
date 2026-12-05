@@ -1,5 +1,7 @@
 //! WGS84 geodetic (LLA), ECEF, and local tangent ENU frame conversions.
 
+use crate::vec3::Vec3;
+
 /// WGS84 semi-major equatorial radius in meters.
 pub const WGS84_A: f64 = 6_378_137.0;
 /// WGS84 flattening factor (`1 / 298.257223563`).
@@ -44,9 +46,7 @@ impl LlaPoint {
 
     /// Validates latitude `[-90, 90]`, longitude `[-180, 180]`, and altitude bounds.
     pub fn validate(&self) -> Result<(), GeodeticError> {
-        if !self.lat_deg.is_finite() || !self.lon_deg.is_finite() || !self.alt_m.is_finite() {
-            return Err(GeodeticError::NonFiniteInput);
-        }
+        ensure_finite3(self.lat_deg, self.lon_deg, self.alt_m)?;
         if !(-90.0..=90.0).contains(&self.lat_deg) {
             return Err(GeodeticError::InvalidLatitude);
         }
@@ -64,4 +64,38 @@ impl LlaPoint {
 pub fn wrap_lon_deg(lon_deg: f64) -> f64 {
     let wrapped = (lon_deg + 180.0).rem_euclid(360.0) - 180.0;
     if wrapped == -180.0 && lon_deg > 0.0 { 180.0 } else { wrapped }
+}
+
+fn ensure_finite3(a: f64, b: f64, c: f64) -> Result<(), GeodeticError> {
+    if !a.is_finite() || !b.is_finite() || !c.is_finite() {
+        return Err(GeodeticError::NonFiniteInput);
+    }
+    Ok(())
+}
+
+/// Earth-Centered, Earth-Fixed Cartesian coordinates in meters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EcefPoint {
+    pub x_m: f64,
+    pub y_m: f64,
+    pub z_m: f64,
+}
+
+impl EcefPoint {
+    /// Creates and validates finite ECEF coordinates.
+    pub fn new(x_m: f64, y_m: f64, z_m: f64) -> Result<Self, GeodeticError> {
+        let pt = Self { x_m, y_m, z_m };
+        pt.validate()?;
+        Ok(pt)
+    }
+
+    /// Validates that all ECEF components are finite.
+    pub fn validate(&self) -> Result<(), GeodeticError> {
+        ensure_finite3(self.x_m, self.y_m, self.z_m)
+    }
+
+    /// Converts ECEF coordinates into a `Vec3`.
+    pub fn to_vec3(self) -> Vec3 {
+        Vec3::new(self.x_m, self.y_m, self.z_m)
+    }
 }
