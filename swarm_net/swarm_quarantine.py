@@ -144,6 +144,7 @@ class NodeTrustSnapshot:
     clean_streak: int = 0
     invalid_sig_streak: int = 0
     total_anomalies: int = 0
+    last_decay_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -160,10 +161,12 @@ class QuarantineDecision:
 
 def _apply_idle_decay(rec: NodeTrustSnapshot, now_s: float, cfg: QuarantineConfig) -> NodeTrustSnapshot:
     """Decay trust exponentially when silence exceeds stale_grace_s."""
-    idle_dt = now_s - rec.last_seen_s
-    if idle_dt <= cfg.stale_grace_s or cfg.trust_decay_rate_per_s == 0.0:
+    start_s = rec.last_seen_s + cfg.stale_grace_s
+    if rec.last_decay_s is not None:
+        start_s = max(start_s, rec.last_decay_s)
+    if now_s <= start_s or cfg.trust_decay_rate_per_s == 0.0:
         return rec
-    decayed = rec.trust * math.exp(-cfg.trust_decay_rate_per_s * (idle_dt - cfg.stale_grace_s))
+    decayed = rec.trust * math.exp(-cfg.trust_decay_rate_per_s * (now_s - start_s))
     status = rec.status
     q_at = rec.quarantined_at_s
     if status != NodeStatus.QUARANTINED:
@@ -171,7 +174,7 @@ def _apply_idle_decay(rec: NodeTrustSnapshot, now_s: float, cfg: QuarantineConfi
             status, q_at = NodeStatus.QUARANTINED, now_s
         elif decayed < cfg.probation_threshold:
             status = NodeStatus.PROBATION
-    return replace(rec, trust=decayed, status=status, quarantined_at_s=q_at)
+    return replace(rec, trust=decayed, status=status, quarantined_at_s=q_at, last_decay_s=now_s)
 
 
 def _apply_anomaly(
@@ -194,6 +197,7 @@ def _apply_anomaly(
         clean_streak=0,
         invalid_sig_streak=sig_streak,
         total_anomalies=rec.total_anomalies + 1,
+        last_decay_s=None,
     )
 
 
@@ -206,7 +210,7 @@ def _apply_clean(
         status = NodeStatus.TRUSTED if trust >= cfg.probation_threshold else NodeStatus.PROBATION
         nxt = replace(
             rec, trust=trust, status=status, last_seen_s=obs.timestamp_s,
-            last_valid_obs=obs, clean_streak=rec.clean_streak + 1, invalid_sig_streak=0,
+            last_valid_obs=obs, clean_streak=rec.clean_streak + 1, invalid_sig_streak=0, last_decay_s=None,
         )
         return nxt, False
     cooldown_ok = rec.quarantined_at_s is not None and (obs.timestamp_s - rec.quarantined_at_s) >= cfg.cooldown_s
@@ -216,7 +220,8 @@ def _apply_clean(
     status = (NodeStatus.TRUSTED if trust >= cfg.probation_threshold else NodeStatus.PROBATION) if rehab else NodeStatus.QUARANTINED
     nxt = replace(
         rec, trust=trust, status=status, last_seen_s=obs.timestamp_s, last_valid_obs=obs,
-        quarantined_at_s=None if rehab else rec.quarantined_at_s, clean_streak=streak, invalid_sig_streak=0,
+        quarantined_at_s=None if rehab else rec.quarantined_at_s, clean_streak=streak,
+        invalid_sig_streak=0, last_decay_s=None,
     )
     return nxt, rehab
 
@@ -294,7 +299,10 @@ class SwarmQuarantineGuard:
         if not math.isfinite(target_trust) or not 0.0 <= target_trust <= 1.0:
             raise ValueError("trust must be in [0.0, 1.0]")
         status = NodeStatus.TRUSTED if target_trust >= self._config.probation_threshold else NodeStatus.PROBATION
-        nxt = replace(rec, trust=target_trust, status=status, last_seen_s=now_s, quarantined_at_s=None, clean_streak=0, invalid_sig_streak=0)
+        nxt = replace(
+            rec, trust=target_trust, status=status, last_seen_s=now_s,
+            quarantined_at_s=None, clean_streak=0, invalid_sig_streak=0, last_decay_s=None,
+        )
         self._nodes[node_id] = nxt
         return nxt
 
