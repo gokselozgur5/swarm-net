@@ -33,6 +33,7 @@ pub mod ffi;
 pub mod formation;
 pub mod formation_morph;
 pub mod geo_corridor;
+pub mod geodetic_frame;
 pub mod geofence;
 pub mod ghostmesh;
 pub mod gimbal;
