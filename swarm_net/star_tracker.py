@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import bisect
 from dataclasses import dataclass
+import itertools
 import math
 from typing import Sequence
 
@@ -219,3 +220,45 @@ class StarCatalog:
         lo = bisect.bisect_left(self._e0, edges[0] - tol_rad)
         hi = bisect.bisect_right(self._e0, edges[0] + tol_rad)
         return [t.indices for t in self._triangles[lo:hi] if abs(t.edges[1] - edges[1]) <= tol_rad and abs(t.edges[2] - edges[2]) <= tol_rad]
+
+
+_IDENTITY_MAT: Mat3 = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+_IDENTITY_QUAT: Quat = (1.0, 0.0, 0.0, 0.0)
+
+
+def _invalid_estimate(reason: str) -> AttitudeEstimate:
+    return AttitudeEstimate(False, reason, _IDENTITY_MAT, _IDENTITY_QUAT, (), 0, float("inf"), 0.0)
+
+
+def _matching_permutations(
+    obs_vecs: Sequence[Vec3], obs_idx: tuple[int, int, int], cat_vecs: Sequence[Vec3], cat_idx: tuple[int, int, int], tol: float,
+) -> list[tuple[int, int, int]]:
+    oa, ob, oc = obs_idx
+    dab, dbc, dca = angular_distance_rad(obs_vecs[oa], obs_vecs[ob]), angular_distance_rad(obs_vecs[ob], obs_vecs[oc]), angular_distance_rad(obs_vecs[oc], obs_vecs[oa])
+    matches: list[tuple[int, int, int]] = []
+    for ca, cb, cc in itertools.permutations(cat_idx):
+        if (
+            abs(angular_distance_rad(cat_vecs[ca], cat_vecs[cb]) - dab) <= tol
+            and abs(angular_distance_rad(cat_vecs[cb], cat_vecs[cc]) - dbc) <= tol
+            and abs(angular_distance_rad(cat_vecs[cc], cat_vecs[ca]) - dca) <= tol
+        ):
+            matches.append((ca, cb, cc))
+    return matches
+
+
+def _collect_inliers(obs_vecs: Sequence[Vec3], rot: Mat3, cat_vecs: Sequence[Vec3], tol: float) -> list[tuple[int, int, float]]:
+    projected = [rotate_vector(rot, r) for r in cat_vecs]
+    candidates: list[tuple[float, int, int]] = []
+    for oi, b_vec in enumerate(obs_vecs):
+        for ci, p_vec in enumerate(projected):
+            err = angular_distance_rad(b_vec, p_vec)
+            if err <= tol:
+                candidates.append((err, oi, ci))
+    candidates.sort()
+    used_obs, used_cat, inliers = set(), set(), []
+    for err, oi, ci in candidates:
+        if oi not in used_obs and ci not in used_cat:
+            used_obs.add(oi)
+            used_cat.add(ci)
+            inliers.append((oi, ci, err))
+    return inliers
