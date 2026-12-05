@@ -86,3 +86,24 @@ pub struct LinkBudgetReport {
     pub viable: bool,
     pub status: LinkStatus,
 }
+
+impl Default for LinkBudgetConfig {
+    fn default() -> Self {
+        Self {
+            tx_power_dbm: 20.0,
+            tx_antenna_gain_dbi: 2.15,
+            tx_cable_loss_db: 0.5,
+            rx_antenna_gain_dbi: 2.15,
+            rx_cable_loss_db: 0.5,
+            extra_loss_db: 0.0,
+            freq_hz: 915_000_000.0,
+            bandwidth_hz: 125_000.0,
+            temp_k: DEFAULT_TEMP_K,
+            rx_noise_figure_db: 6.0,
+            required_snr_db: -10.0,
+            rx_sensitivity_dbm: Some(-125.0),
+            min_fresnel_ratio: DEFAULT_FRESNEL_CLEARANCE_RATIO,
+            marginal_fade_db: 6.0,
+        }
+    }
+}
