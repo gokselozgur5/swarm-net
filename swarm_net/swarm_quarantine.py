@@ -172,3 +172,50 @@ def _apply_idle_decay(rec: NodeTrustSnapshot, now_s: float, cfg: QuarantineConfi
         elif decayed < cfg.probation_threshold:
             status = NodeStatus.PROBATION
     return replace(rec, trust=decayed, status=status, quarantined_at_s=q_at)
+
+
+def _apply_anomaly(
+    rec: NodeTrustSnapshot, obs: TelemetryObservation, ev: AnomalyAssessment, cfg: QuarantineConfig
+) -> NodeTrustSnapshot:
+    """Apply trust penalty and latch quarantine on threshold or critical breach."""
+    trust = max(0.0, rec.trust - ev.penalty)
+    sig_streak = rec.invalid_sig_streak + 1 if AnomalyReason.INVALID_SIGNATURE in ev.reasons else 0
+    latch = ev.critical or trust < cfg.quarantine_threshold or sig_streak >= cfg.critical_sig_failures
+    status = NodeStatus.QUARANTINED if (rec.status == NodeStatus.QUARANTINED or latch) else (
+        NodeStatus.PROBATION if trust < cfg.probation_threshold else NodeStatus.TRUSTED
+    )
+    q_at = obs.timestamp_s if status == NodeStatus.QUARANTINED else rec.quarantined_at_s
+    return replace(
+        rec,
+        trust=trust,
+        status=status,
+        last_seen_s=max(rec.last_seen_s, obs.timestamp_s),
+        quarantined_at_s=q_at,
+        clean_streak=0,
+        invalid_sig_streak=sig_streak,
+        total_anomalies=rec.total_anomalies + 1,
+    )
+
+
+def _apply_clean(
+    rec: NodeTrustSnapshot, obs: TelemetryObservation, cfg: QuarantineConfig
+) -> tuple[NodeTrustSnapshot, bool]:
+    """Advance clean streak, recover trust, and unlatch quarantine after cooldown."""
+    if rec.status != NodeStatus.QUARANTINED:
+        trust = min(1.0, rec.trust + cfg.recovery_step)
+        status = NodeStatus.TRUSTED if trust >= cfg.probation_threshold else NodeStatus.PROBATION
+        nxt = replace(
+            rec, trust=trust, status=status, last_seen_s=obs.timestamp_s,
+            last_valid_obs=obs, clean_streak=rec.clean_streak + 1, invalid_sig_streak=0,
+        )
+        return nxt, False
+    cooldown_ok = rec.quarantined_at_s is not None and (obs.timestamp_s - rec.quarantined_at_s) >= cfg.cooldown_s
+    trust = min(1.0, rec.trust + cfg.recovery_step) if cooldown_ok else rec.trust
+    streak = rec.clean_streak + 1 if cooldown_ok else 0
+    rehab = cooldown_ok and streak >= cfg.rehab_clean_streak and trust >= cfg.rehab_threshold
+    status = (NodeStatus.TRUSTED if trust >= cfg.probation_threshold else NodeStatus.PROBATION) if rehab else NodeStatus.QUARANTINED
+    nxt = replace(
+        rec, trust=trust, status=status, last_seen_s=obs.timestamp_s, last_valid_obs=obs,
+        quarantined_at_s=None if rehab else rec.quarantined_at_s, clean_streak=streak, invalid_sig_streak=0,
+    )
+    return nxt, rehab
