@@ -166,3 +166,47 @@ def lla_to_enu(point: LlaPoint, origin: LlaPoint) -> EnuVector:
 def enu_to_lla(enu: EnuVector, origin: LlaPoint) -> LlaPoint:
     """Convert local ENU meters relative to origin back into WGS84 LLA."""
     return ecef_to_lla(enu_to_ecef(enu, origin))
+
+
+def great_circle_distance_m(
+    a: LlaPoint, b: LlaPoint, radius_m: float = WGS84_MEAN_RADIUS_M
+) -> float:
+    """Return Haversine surface great-circle distance in meters."""
+    if not math.isfinite(radius_m) or radius_m <= 0.0:
+        raise ValueError("radius_m must be positive and finite")
+    lat1, lon1 = math.radians(a.lat_deg), math.radians(a.lon_deg)
+    lat2, lon2 = math.radians(b.lat_deg), math.radians(b.lon_deg)
+    d_lat, d_lon = lat2 - lat1, lon2 - lon1
+    sin_dlat = math.sin(0.5 * d_lat)
+    sin_dlon = math.sin(0.5 * d_lon)
+    h = sin_dlat * sin_dlat + math.cos(lat1) * math.cos(lat2) * sin_dlon * sin_dlon
+    return 2.0 * radius_m * math.asin(min(1.0, math.sqrt(h)))
+
+
+def ecef_chord_distance_m(a: LlaPoint, b: LlaPoint) -> float:
+    """Return 3D straight-line Euclidean chord distance in ECEF meters."""
+    pa, pb = lla_to_ecef(a), lla_to_ecef(b)
+    return math.hypot(pb.x_m - pa.x_m, pb.y_m - pa.y_m, pb.z_m - pa.z_m)
+
+
+@dataclass(frozen=True)
+class GeodeticFrame:
+    """Anchored local ENU frame converter backed by a WGS84 LLA origin."""
+
+    origin: LlaPoint
+
+    def to_enu(self, point: LlaPoint) -> EnuVector:
+        """Convert LLA point into local ENU meters relative to this origin."""
+        return lla_to_enu(point, self.origin)
+
+    def to_lla(self, enu: EnuVector) -> LlaPoint:
+        """Convert local ENU meters into WGS84 LLA using this origin."""
+        return enu_to_lla(enu, self.origin)
+
+    def to_vec3(self, point: LlaPoint) -> Vec3:
+        """Convert LLA point directly into a local ENU SwarmNet Vec3."""
+        return self.to_enu(point).to_vec3()
+
+    def vec3_to_lla(self, vec: Vec3) -> LlaPoint:
+        """Convert a local ENU SwarmNet Vec3 back into WGS84 LLA."""
+        return self.to_lla(EnuVector.from_vec3(vec))
