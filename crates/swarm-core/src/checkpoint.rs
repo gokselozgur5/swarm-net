@@ -1,5 +1,6 @@
 //! Deterministic state checkpointing and rollback for swarm-net.
 
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 
 /// Errors returned by checkpoint operations.
@@ -53,7 +54,8 @@ pub fn fnv1a_64(data: &[u8]) -> u64 {
 pub struct CheckpointStore {
     max_entries: usize,
     next_seq: u64,
-    entries: Vec<Checkpoint>,
+    order: VecDeque<String>,
+    checkpoints: HashMap<String, Checkpoint>,
 }
 
 impl CheckpointStore {
@@ -61,7 +63,12 @@ impl CheckpointStore {
         if max_entries == 0 {
             return Err(CheckpointError::InvalidCapacity);
         }
-        Ok(Self { max_entries, next_seq: 1, entries: Vec::with_capacity(max_entries) })
+        Ok(Self {
+            max_entries,
+            next_seq: 1,
+            order: VecDeque::with_capacity(max_entries),
+            checkpoints: HashMap::with_capacity(max_entries),
+        })
     }
 
     pub fn save(&mut self, id: impl Into<String>, timestamp_ms: u64, payload: Vec<u8>) -> Result<u64, CheckpointError> {
@@ -69,21 +76,24 @@ impl CheckpointStore {
         if id.is_empty() {
             return Err(CheckpointError::EmptyId);
         }
-        if self.entries.iter().any(|c| c.id == id) {
+        if self.checkpoints.contains_key(&id) {
             return Err(CheckpointError::DuplicateId(id));
         }
-        if self.entries.len() == self.max_entries {
-            self.entries.remove(0);
+        if self.order.len() == self.max_entries {
+            let evicted = self.order.pop_front().expect("fifo length matches capacity");
+            self.checkpoints.remove(&evicted);
         }
         let seq = self.next_seq;
         self.next_seq += 1;
         let checksum = fnv1a_64(&payload);
-        self.entries.push(Checkpoint { id, seq, timestamp_ms, checksum, payload });
+        let checkpoint = Checkpoint { id: id.clone(), seq, timestamp_ms, checksum, payload };
+        self.checkpoints.insert(id.clone(), checkpoint);
+        self.order.push_back(id);
         Ok(seq)
     }
 
     pub fn restore(&self, id: &str) -> Result<&[u8], CheckpointError> {
-        let cp = self.entries.iter().find(|c| c.id == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
+        let cp = self.checkpoints.get(id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
         let actual = fnv1a_64(&cp.payload);
         if actual != cp.checksum {
             return Err(CheckpointError::CorruptChecksum { expected: cp.checksum, actual });
@@ -92,15 +102,29 @@ impl CheckpointStore {
     }
 
     pub fn rollback_to(&mut self, id: &str) -> Result<usize, CheckpointError> {
-        let idx = self.entries.iter().position(|c| c.id == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
-        let removed = self.entries.len() - (idx + 1);
-        self.entries.truncate(idx + 1);
+        let keep = self.order.iter().position(|entry_id| entry_id == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
+        let removed = self.order.len() - (keep + 1);
+        for dropped in self.order.drain(keep + 1..) {
+            self.checkpoints.remove(&dropped);
+        }
         Ok(removed)
     }
 
-    pub fn latest(&self) -> Option<&Checkpoint> { self.entries.last() }
-    pub fn len(&self) -> usize { self.entries.len() }
-    pub fn is_empty(&self) -> bool { self.entries.is_empty() }
+    pub fn latest(&self) -> Option<&Checkpoint> {
+        self.order.back().and_then(|id| self.checkpoints.get(id))
+    }
+
+    pub fn len(&self) -> usize { self.order.len() }
+    pub fn is_empty(&self) -> bool { self.order.is_empty() }
+
+    pub fn retained_ids(&self) -> Vec<String> {
+        self.order.iter().cloned().collect()
+    }
+
+    #[cfg(test)]
+    fn test_checkpoint_payload_mut(&mut self, id: &str) -> Option<&mut Vec<u8>> {
+        self.checkpoints.get_mut(id).map(|cp| &mut cp.payload)
+    }
 }
 
 #[cfg(test)]
@@ -128,7 +152,7 @@ mod tests {
         assert_eq!(store.save("", 1, vec![]), Err(CheckpointError::EmptyId));
         store.save("cp-a", 10, b"ok".to_vec()).unwrap();
         assert_eq!(store.save("cp-a", 20, vec![]), Err(CheckpointError::DuplicateId("cp-a".into())));
-        store.entries[0].payload[0] ^= 0xff;
+        store.test_checkpoint_payload_mut("cp-a").unwrap()[0] ^= 0xff;
         assert!(matches!(store.restore("cp-a"), Err(CheckpointError::CorruptChecksum { .. })));
     }
 
@@ -151,13 +175,13 @@ mod tests {
             let ids = fixed_width_ids(8);
             let mut store = CheckpointStore::new(ids.len()).unwrap();
             fill_unique_empty_payload(&mut store, &ids);
-            let order: Vec<String> = store.entries.iter().map(|c| c.id.clone()).collect();
+            let order = store.retained_ids();
             assert_eq!(
                 store.save(ids[3].clone(), 99, vec![0xee]),
                 Err(CheckpointError::DuplicateId(ids[3].clone()))
             );
             assert_eq!(store.len(), ids.len());
-            assert_eq!(store.entries.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), order);
+            assert_eq!(store.retained_ids(), order);
             assert_eq!(store.restore(&ids[0]).unwrap(), &[] as &[u8]);
             assert_eq!(store.restore(ids.last().unwrap()).unwrap(), &[] as &[u8]);
         }
@@ -235,8 +259,8 @@ mod tests {
                 store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
             }
             let save_ns = save_start.elapsed().as_nanos() / 32;
-            let newest = ids.last().unwrap().clone();
-            let oldest = store.entries.first().unwrap().id.clone();
+            let newest = store.retained_ids().last().unwrap().clone();
+            let oldest = store.retained_ids().first().unwrap().clone();
             let newest_start = Instant::now();
             for _ in 0..32 {
                 let _ = store.restore(&newest).unwrap();
