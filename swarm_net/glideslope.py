@@ -200,3 +200,42 @@ def evaluate_go_around(
     if not in_flare and abs(error.vertical_error_m) > cfg.max_vertical_error_m:
         return GoAroundStatus(True, "vertical_error")
     return GoAroundStatus(False, None)
+
+
+class GlideslopeController:
+    """Stateful precision approach, exponential flare, and go-around controller."""
+
+    def __init__(self, corridor: ApproachCorridor, config: GlideslopeConfig = GlideslopeConfig()) -> None:
+        validate_glideslope_config(config)
+        _validate_vec3(corridor.touchdown, "touchdown")
+        _corridor_axes(corridor.approach_heading_rad)
+        self.corridor = corridor
+        self.config = config
+        self.go_around_latched = False
+        self.go_around_reason: str | None = None
+
+    def reset(self) -> None:
+        """Clear latched go-around state for a new approach."""
+        self.go_around_latched = False
+        self.go_around_reason = None
+
+    def step(self, pos: Vec3, vel: Vec3) -> GlideslopeCommand:
+        """Compute 3D velocity command, approach phase, and go-around status."""
+        err = compute_glideslope_error(pos, self.corridor, self.config)
+        fwd_x, fwd_y, left_x, left_y = _corridor_axes(self.corridor.approach_heading_rad)
+        if not self.go_around_latched and err.height_above_touchdown_m <= self.config.touchdown_altitude_m and abs(err.lateral_error_m) <= self.config.max_lateral_error_m and abs(err.along_track_m) <= self.config.max_lateral_error_m:
+            return GlideslopeCommand(ApproachPhase.TOUCHDOWN, Vec3(0.0, 0.0, 0.0), 0.0, err, GoAroundStatus(False, None))
+        in_flare = 0.0 < err.height_above_touchdown_m <= self.config.flare_altitude_m and err.along_track_m >= -self.config.max_lateral_error_m
+        status = GoAroundStatus(True, self.go_around_reason) if self.go_around_latched else evaluate_go_around(err, vel, in_flare, self.config)
+        if status.triggered:
+            self.go_around_latched = True
+            self.go_around_reason = status.reason
+            v_ga = Vec3(fwd_x * self.config.approach_speed_mps, fwd_y * self.config.approach_speed_mps, self.config.go_around_climb_mps)
+            return GlideslopeCommand(ApproachPhase.GO_AROUND, v_ga, -self.config.go_around_climb_mps, err, status)
+        flare = compute_flare_profile(err.height_above_touchdown_m, self.config) if in_flare else None
+        vz_cmd = compute_descent_rate_cmd(err, self.config, flare)
+        v_lat = -self.config.kp_lateral * err.lateral_error_m
+        v_fwd = self.config.approach_speed_mps if err.along_track_m > 0.0 else 0.0
+        v_cmd = Vec3(fwd_x * v_fwd + left_x * v_lat, fwd_y * v_fwd + left_y * v_lat, vz_cmd)
+        phase = ApproachPhase.FLARE if in_flare else ApproachPhase.APPROACH
+        return GlideslopeCommand(phase, v_cmd, -vz_cmd, err, status)
