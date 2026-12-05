@@ -369,4 +369,35 @@ mod tests {
         wd.unregister_subsystem("nav").unwrap();
         assert_eq!(wd.unregister_subsystem("nav"), Err(WatchdogError::UnknownSubsystem));
     }
+
+    #[test]
+    fn escalates_across_tiers_without_duplicates_and_recovers() {
+        let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
+        let cfg = SubsystemConfig { timeout_ms: 100, ..Default::default() };
+        wd.register_subsystem("comms", cfg, 0).unwrap();
+
+        assert!(wd.tick(99).unwrap().is_empty());
+        assert_eq!(wd.tick(100).unwrap()[0].action, RecoveryAction::Warn);
+        assert!(wd.tick(150).unwrap().is_empty());
+        assert_eq!(wd.tick(200).unwrap()[0].action, RecoveryAction::SoftRestart);
+        assert_eq!(wd.tick(300).unwrap()[0].action, RecoveryAction::Quarantine);
+        assert_eq!(wd.tick(500).unwrap()[0].action, RecoveryAction::EmergencyFailsafe);
+        assert_eq!(wd.total_escalations(), 4);
+
+        wd.record_heartbeat("comms", 520).unwrap();
+        let status = wd.subsystem_status("comms", 520).unwrap();
+        assert_eq!(status.health, SubsystemHealth::Healthy);
+        assert_eq!(status.action, RecoveryAction::None);
+        assert_eq!(wd.tick(620).unwrap()[0].action, RecoveryAction::Warn);
+    }
+
+    #[test]
+    fn reset_subsystem_clears_fault_and_unknown_errors() {
+        let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
+        wd.register_subsystem("imu", SubsystemConfig::default(), 0).unwrap();
+        assert_eq!(wd.tick(2_000).unwrap()[0].action, RecoveryAction::SoftRestart);
+        wd.reset_subsystem("imu", 2_100).unwrap();
+        assert_eq!(wd.subsystem_status("imu", 2_100).unwrap().missed_ticks, 0);
+        assert_eq!(wd.record_heartbeat("missing", 2_100), Err(WatchdogError::UnknownSubsystem));
+    }
 }
