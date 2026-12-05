@@ -75,3 +75,39 @@ class SweepLeg:
     heading_rad: float
     crab_angle_rad: float
     ground_speed_mps: float
+
+
+@dataclass(frozen=True)
+class SweepSpec:
+    """Mission parameters for adaptive SAR sweep planning."""
+
+    datum: Vec3
+    area_width_m: float
+    area_height_m: float
+    sweep_width_m: float
+    airspeed_mps: float
+    altitude_m: float = 50.0
+    overlap_ratio: float = 0.1
+    target_pod: float | None = None
+    heading_rad: float = 0.0
+    initial_turn_sign: int = 1
+    detection_model: DetectionModel = DetectionModel.IAMSAR
+
+    def __post_init__(self) -> None:
+        for attr in ("x", "y", "z"):
+            _require_finite(getattr(self.datum, attr), f"datum.{attr}")
+        for attr in ("area_width_m", "area_height_m", "sweep_width_m", "airspeed_mps"):
+            _require_positive(getattr(self, attr), attr)
+        _require_finite(self.altitude_m, "altitude_m")
+        _require_finite(self.overlap_ratio, "overlap_ratio")
+        _require_finite(self.heading_rad, "heading_rad")
+        if self.altitude_m < 0.0:
+            raise ValueError("altitude_m must be non-negative")
+        if not (0.0 <= self.overlap_ratio < 0.9):
+            raise ValueError("overlap_ratio must be in [0.0, 0.9)")
+        if self.target_pod is not None:
+            _require_finite(self.target_pod, "target_pod")
+            if not (0.0 < self.target_pod < 1.0):
+                raise ValueError("target_pod must be in (0.0, 1.0)")
+        if self.initial_turn_sign not in (-1, 1):
+            raise ValueError("initial_turn_sign must be -1 or 1")
