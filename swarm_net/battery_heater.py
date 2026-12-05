@@ -298,3 +298,46 @@ class BatteryHeaterController:
                 return ThermalPhase.IN_FLIGHT_FLOOR
             return ThermalPhase.IDLE
         return ThermalPhase.READY if preflight.ready else ThermalPhase.PREFLIGHT_WARMUP
+
+
+    def step(
+        self,
+        sample: BatteryThermalTelemetry,
+        mode: HeaterControlMode | None = None,
+    ) -> BatteryHeaterCommand:
+        """Advance heater controller one telemetry step and return duty and derating."""
+        _validate_telemetry(sample)
+        if self._last_timestamp_s is not None and sample.timestamp_s <= self._last_timestamp_s:
+            raise ValueError("timestamp_s must be strictly increasing")
+        dt_s = None if self._last_timestamp_s is None else sample.timestamp_s - self._last_timestamp_s
+        self._last_timestamp_s = sample.timestamp_s
+
+        active_mode = mode or self._cfg.default_mode
+        preflight = evaluate_preflight_gate(sample, self._cfg)
+        target_c = self._cfg.inflight_floor_c if sample.in_flight else self._cfg.preflight_target_c
+        derate = compute_cold_derating(sample.pack_temp_c, self._cfg)
+        max_discharge_c = self._cfg.nominal_max_discharge_c * derate
+        reasons = list(preflight.reasons) if not sample.in_flight else []
+
+        cutout_reason = self._check_cutout(sample)
+        if cutout_reason is not None:
+            self._integral = 0.0
+            self._prev_error = None
+            self._bang_bang_active = False
+            self._last_duty = 0.0
+            if cutout_reason not in reasons:
+                reasons.append(cutout_reason)
+            return BatteryHeaterCommand(0.0, 0.0, target_c, active_mode, ThermalPhase.CUTOUT, preflight, derate, max_discharge_c, tuple(reasons))
+
+        if active_mode == HeaterControlMode.PID:
+            duty = self._compute_pid_duty(target_c - sample.pack_temp_c, dt_s)
+        else:
+            duty, self._bang_bang_active = compute_bang_bang_duty(
+                sample.pack_temp_c, target_c, self._cfg.hysteresis_c, self._bang_bang_active, self._cfg.max_duty
+            )
+        self._last_duty = duty
+        phase = self._classify_phase(sample, preflight, duty, derate, reasons)
+        return BatteryHeaterCommand(
+            duty, duty * self._cfg.max_heater_power_w, target_c, active_mode,
+            phase, preflight, derate, max_discharge_c, tuple(reasons),
+        )
