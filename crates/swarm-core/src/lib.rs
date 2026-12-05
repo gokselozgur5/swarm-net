@@ -95,6 +95,7 @@ pub mod spectrum;
 pub mod spectrum_radar;
 pub mod star_tracker;
 pub mod sun_heading;
+pub mod swarm_auction_v2;
 pub mod swarm_consensus_raft;
 pub mod swarm_quarantine;
 pub mod swarm_watchdog;
