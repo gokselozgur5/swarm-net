@@ -157,3 +157,45 @@ def bits_to_bytes(bits: Sequence[int]) -> bytes:
             val = (val << 1) | bit
         out.append(val)
     return bytes(out)
+
+
+def build_frame(payload: bytes, seq: int = 0, cfg: Optional[ModemConfig] = None) -> AcousticFrame:
+    """Frame payload bytes with preamble, sync word, header, and CRC-16."""
+    active = cfg or ModemConfig()
+    validate_modem_config(active)
+    data = bytes(payload)
+    if not (0 <= seq <= 255):
+        raise AcousticModemError("seq must be in range 0..255")
+    if len(data) > MAX_PAYLOAD_BYTES:
+        raise AcousticModemError(f"payload length {len(data)} exceeds {MAX_PAYLOAD_BYTES} bytes")
+    body = struct.pack(">BB", seq, len(data)) + data
+    crc = crc16_ccitt(body)
+    wire = active.preamble_bytes + struct.pack(">H", active.sync_word) + body + struct.pack(">H", crc)
+    return AcousticFrame(seq=seq, payload=data, crc16=crc, wire_bytes=wire)
+
+
+def parse_frame(stream: bytes, cfg: Optional[ModemConfig] = None) -> AcousticFrame:
+    """Locate sync word in byte stream, parse frame fields, and verify CRC-16."""
+    active = cfg or ModemConfig()
+    validate_modem_config(active)
+    raw = bytes(stream)
+    sync_idx = raw.find(struct.pack(">H", active.sync_word))
+    if sync_idx < 0:
+        raise SyncWordNotFoundError("sync word not found in byte stream")
+    hdr_idx = sync_idx + 2
+    if len(raw) < hdr_idx + 4:
+        raise AcousticModemError("truncated frame header or CRC")
+    seq, length = struct.unpack_from(">BB", raw, hdr_idx)
+    payload_end = hdr_idx + 2 + length
+    if len(raw) < payload_end + 2:
+        raise AcousticModemError("truncated frame payload or CRC")
+    payload = raw[hdr_idx + 2 : payload_end]
+    (rx_crc,) = struct.unpack_from(">H", raw, payload_end)
+    if rx_crc != crc16_ccitt(raw[hdr_idx:payload_end]):
+        raise CrcMismatchError("frame CRC-16 verification failed")
+    return AcousticFrame(
+        seq=seq,
+        payload=payload,
+        crc16=rx_crc,
+        wire_bytes=active.preamble_bytes + raw[sync_idx : payload_end + 2],
+    )
