@@ -327,3 +327,47 @@ impl RaftNode {
         Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s })
     }
 }
+
+impl RaftNode {
+    /// Records a follower heartbeat ack and extends the leader lease across a quorum.
+    pub fn record_heartbeat_ack(&mut self, ack: HeartbeatAck, now_s: f64) -> Result<LeaseStatus, RaftError> {
+        validate_time(now_s)?;
+        validate_time(ack.ack_time_s)?;
+        if ack.term > self.current_term {
+            self.step_down(ack.term, now_s);
+            return self.lease_status(now_s);
+        }
+        if self.role != RaftRole::Leader {
+            return Err(RaftError::NotLeader);
+        }
+        if ack.term < self.current_term {
+            return Err(RaftError::StaleTerm);
+        }
+        self.lease_acks
+            .entry(ack.follower_id)
+            .and_modify(|t| *t = t.max(ack.ack_time_s))
+            .or_insert(ack.ack_time_s);
+        let quorum = self.config.quorum_size();
+        if self.lease_acks.len() >= quorum {
+            let mut times: Vec<f64> = self.lease_acks.values().copied().collect();
+            times.sort_by(|a, b| b.total_cmp(a));
+            self.lease_deadline_s = Some(times[quorum - 1] + self.config.lease_duration_s);
+        }
+        self.lease_status(now_s)
+    }
+
+    /// Steps down a Leader whose quorum lease has expired at `now_s`.
+    pub fn tick(&mut self, now_s: f64) -> Result<RaftRole, RaftError> {
+        validate_time(now_s)?;
+        if self.role == RaftRole::Leader && !self.lease_status(now_s)?.is_valid {
+            self.step_down(self.current_term, now_s);
+        }
+        Ok(self.role)
+    }
+
+    /// Returns true if a Follower or Candidate has passed its election timeout at `now_s`.
+    pub fn is_election_timed_out(&self, now_s: f64) -> Result<bool, RaftError> {
+        validate_time(now_s)?;
+        Ok(self.role != RaftRole::Leader && now_s >= self.election_deadline_s)
+    }
+}
