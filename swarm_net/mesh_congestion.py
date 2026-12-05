@@ -298,3 +298,41 @@ class MeshCongestionController:
             c["bytes_forwarded"] += pkt.size_bytes
             forwarded.append(pkt)
         return forwarded
+
+    def stats(self) -> CongestionStats:
+        """Return deterministic snapshot of queue depths, forwarding, and drops."""
+        per_class: Dict[TrafficClass, ClassStats] = {}
+        for tc in _PRIORITY_ORDER:
+            c = self._counters[tc]
+            per_class[tc] = ClassStats(
+                enqueued=c["enqueued"],
+                forwarded=c["forwarded"],
+                dropped_queue=c["dropped_queue"],
+                dropped_preempted=c["dropped_preempted"],
+                dropped_budget=c["dropped_budget"],
+                bytes_forwarded=c["bytes_forwarded"],
+                bytes_dropped=c["bytes_dropped"],
+                queued_packets=self.queue.class_count(tc),
+                queued_bytes=self.queue.class_bytes(tc),
+            )
+        total_fwd = sum(s.forwarded for s in per_class.values())
+        total_drop = sum(s.dropped_queue + s.dropped_preempted + s.dropped_budget for s in per_class.values())
+        return CongestionStats(
+            available_tokens_bytes=self.bucket.available_bytes,
+            queued_packets=self.queue.total_packets,
+            queued_bytes=self.queue.total_bytes,
+            total_forwarded=total_fwd,
+            total_dropped=total_drop,
+            bytes_forwarded=sum(s.bytes_forwarded for s in per_class.values()),
+            bytes_dropped=sum(s.bytes_dropped for s in per_class.values()),
+            per_class=per_class,
+        )
+
+    def step(self, now_s: float, packets: Sequence[MeshPacket] = ()) -> DispatchReport:
+        """Enqueue incoming packets and drain available budget at now_s."""
+        dropped_ids: List[str] = []
+        for pkt in packets:
+            _, ids = self._enqueue_tracked(pkt)
+            dropped_ids.extend(ids)
+        forwarded = self.drain(now_s)
+        return DispatchReport(tuple(forwarded), tuple(dropped_ids), self.stats())
