@@ -70,3 +70,26 @@ def compute_corridor_slots(
         )
         for p, lat in zip(slots, lats)
     ]
+
+
+def assign_formation_roles(
+    agents: Sequence[FormationAgent],
+    target_slots: Sequence[Vec3],
+) -> tuple[dict[str, Vec3], float, tuple[str, ...]]:
+    """Assign active agents to target slots with minimum Euclidean cost."""
+    active = [agent for agent in agents if agent.active]
+    dropped = tuple(agent.agent_id for agent in agents if not agent.active)
+    if not active:
+        return {}, 0.0, dropped
+    if len(target_slots) < len(active):
+        raise ValueError("not enough target slots for active agents")
+    cost_matrix = [
+        [agent.position.distance_to(slot) for slot in target_slots]
+        for agent in active
+    ]
+    result = solve_assignment(cost_matrix)
+    assignments = {
+        active[row].agent_id: target_slots[col]
+        for row, col in result.assignments
+    }
+    return assignments, result.total_cost, dropped
