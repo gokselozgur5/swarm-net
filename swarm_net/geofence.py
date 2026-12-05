@@ -7,6 +7,16 @@ from typing import Iterable, List
 from swarm_net.models import Vec3
 
 
+def _clip_axis(
+    v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float
+) -> tuple[float, float] | None:
+    if abs(dv) <= 1e-12:
+        return (t_lo, t_hi) if lo <= v0 <= hi else None
+    a, b = (lo - v0) / dv, (hi - v0) / dv
+    n_lo, n_hi = max(t_lo, min(a, b)), min(t_hi, max(a, b))
+    return (n_lo, n_hi) if n_lo <= n_hi else None
+
+
 @dataclass(frozen=True)
 class NoFlyCylinder:
     """Vertical 3D cylindrical no-fly zone."""
@@ -24,6 +34,38 @@ class NoFlyCylinder:
         dx = pos.x - self.center_x
         dy = pos.y - self.center_y
         return math.hypot(dx, dy) <= self.radius + margin
+
+    def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
+        """Return True if the segment intersects the cylinder expanded by margin."""
+        clipped = _clip_axis(
+            start.z,
+            end.z - start.z,
+            self.min_z - margin,
+            self.max_z + margin,
+            0.0,
+            1.0,
+        )
+        if clipped is None:
+            return False
+        t_lo, t_hi = clipped
+        dx, dy = end.x - start.x, end.y - start.y
+        ax = start.x + t_lo * dx
+        ay = start.y + t_lo * dy
+        sx, sy = (t_hi - t_lo) * dx, (t_hi - t_lo) * dy
+        ss = sx * sx + sy * sy
+        if ss <= 1e-12:
+            return math.hypot(ax - self.center_x, ay - self.center_y) <= self.radius + margin
+        u = max(
+            0.0,
+            min(
+                1.0,
+                ((self.center_x - ax) * sx + (self.center_y - ay) * sy) / ss,
+            ),
+        )
+        return (
+            math.hypot(ax + u * sx - self.center_x, ay + u * sy - self.center_y)
+            <= self.radius + margin
+        )
 
 
 @dataclass(frozen=True)
