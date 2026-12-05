@@ -254,3 +254,44 @@ impl NotamRegistry {
         Ok(hits)
     }
 }
+
+fn lateral_bypass(volume: &TfrVolume, start: Vec3, end: Vec3, clearance_m: f64) -> (Vec3, f64) {
+    let (cx, cy, bound_r, max_z) = match *volume {
+        TfrVolume::Cylinder { center, radius_m, max_alt_m, .. } => (center.x, center.y, radius_m, max_alt_m),
+        TfrVolume::Box3d { min, max } => {
+            let (hx, hy) = (0.5 * (max.x - min.x), 0.5 * (max.y - min.y));
+            (0.5 * (min.x + max.x), 0.5 * (min.y + max.y), (hx * hx + hy * hy).sqrt(), max.z)
+        }
+    };
+    let (dx, dy) = (end.x - start.x, end.y - start.y);
+    let len = (dx * dx + dy * dy).sqrt();
+    let (nx, ny) = if len > 1e-9 { (-dy / len, dx / len) } else { (1.0, 0.0) };
+    let (mx, my) = (0.5 * (start.x + end.x) - cx, 0.5 * (start.y + end.y) - cy);
+    let sign = if mx * nx + my * ny >= 0.0 { 1.0 } else { -1.0 };
+    let offset = bound_r + clearance_m;
+    let wp = Vec3::new(cx + sign * nx * offset, cy + sign * ny * offset, 0.5 * (start.z + end.z));
+    (wp, max_z + clearance_m)
+}
+
+impl NotamRegistry {
+    /// Generate a deterministic bypass advisory for the earliest conflicting active TFR.
+    pub fn advise_reroute(
+        &self, start: Vec3, end: Vec3, epoch_s: f64, margin_m: f64, buffer_m: f64,
+    ) -> Result<Option<RerouteAdvisory>, NotamError> {
+        if !buffer_m.is_finite() || buffer_m <= 0.0 {
+            return Err(NotamError::InvalidMargin);
+        }
+        let hits = self.check_segment_conflicts(start, end, epoch_s, margin_m)?;
+        let Some((notice, entry_t)) = hits.into_iter().next() else {
+            return Ok(None);
+        };
+        let (waypoint, climb_alt_m) = lateral_bypass(&notice.volume, start, end, margin_m + buffer_m);
+        Ok(Some(RerouteAdvisory {
+            notice_id: notice.id.clone(),
+            severity: notice.severity,
+            entry_t,
+            waypoint,
+            climb_alt_m: Some(climb_alt_m),
+        }))
+    }
+}
