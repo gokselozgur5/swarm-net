@@ -94,3 +94,36 @@ impl GimbalStabilizerConfig {
         Ok(())
     }
 }
+
+#[derive(Debug, Clone, Copy)]
+struct Mat3([[f64; 3]; 3]);
+
+impl Mat3 {
+    fn from_euler(a: EulerAngles) -> Self {
+        let (sr, cr) = a.roll_rad.sin_cos();
+        let (sp, cp) = a.pitch_rad.sin_cos();
+        let (sy, cy) = a.yaw_rad.sin_cos();
+        // R_z(yaw) * R_y(-pitch) * R_x(roll): +pitch noses +X up toward +Z.
+        Self([
+            [cy * cp, -sy * cr - cy * sp * sr, sy * sr - cy * sp * cr],
+            [sy * cp, cy * cr - sy * sp * sr, -cy * sr - sy * sp * cr],
+            [sp, cp * sr, cp * cr],
+        ])
+    }
+
+    fn transpose(self) -> Self {
+        let m = self.0;
+        Self([[m[0][0], m[1][0], m[2][0]], [m[0][1], m[1][1], m[2][1]], [m[0][2], m[1][2], m[2][2]]])
+    }
+
+    fn mul(self, rhs: Self) -> Self {
+        let (a, b) = (self.0, rhs.0);
+        let mut out = [[0.0; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+            }
+        }
+        Self(out)
+    }
+}
