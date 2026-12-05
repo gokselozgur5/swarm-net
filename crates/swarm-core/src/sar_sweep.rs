@@ -347,3 +347,44 @@ pub fn plan_sar_sweep(cfg: &SarSweepConfig) -> Result<SweepPlan, SarSweepError> 
         total_drift_offset_m: cfg.drift_velocity_mps.scale(total_duration_s),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_finite_and_excessive_wind_configs() {
+        let mut cfg = SarSweepConfig::default();
+        assert!(cfg.validate().is_ok());
+
+        cfg.sweep_width_m = f64::NAN;
+        assert_eq!(cfg.validate(), Err(SarSweepError::NonFiniteInput));
+
+        cfg = SarSweepConfig::default();
+        cfg.target_pod = 1.0;
+        assert!(matches!(cfg.validate(), Err(SarSweepError::InvalidConfig(_))));
+
+        cfg = SarSweepConfig::default();
+        cfg.wind_enu_mps = Vec3::new(15.0, 0.0, 0.0);
+        assert_eq!(cfg.validate(), Err(SarSweepError::ExcessiveWind));
+    }
+
+    #[test]
+    fn pod_math_and_adaptive_spacing_tighten_to_target() {
+        let pod1 = compute_single_pass_pod(40.0, 40.0);
+        assert!((pod1 - (1.0 - (-1.0_f64).exp())).abs() < 1e-9);
+        let cum2 = compute_cumulative_pod(&[0.5, 0.5]);
+        assert!((cum2 - 0.75).abs() < 1e-9);
+
+        let cfg = SarSweepConfig {
+            sweep_width_m: 40.0,
+            track_spacing_m: 40.0,
+            target_pod: 0.90,
+            adaptive_refinement: true,
+            ..SarSweepConfig::default()
+        };
+        let eff = adaptive_track_spacing_m(&cfg);
+        assert!(eff < cfg.track_spacing_m);
+        assert!(compute_single_pass_pod(cfg.sweep_width_m, eff) >= 0.90 - 1e-6);
+    }
+}
