@@ -269,3 +269,45 @@ def predict_parabolic_landing(
     dispersion = compute_dispersion_ellipse((cx, cy), release, descent, (wind_dx, wind_dy), cfg, sigma_scale)
     center = Vec3(cx, cy, release.ground_elevation_m)
     return LandingPrediction(center, descent, dispersion, (ballistic_dx, ballistic_dy), (wind_dx, wind_dy))
+
+
+def _validate_circle(zone_id: str, cx: float, cy: float, radius_m: float) -> None:
+    if not zone_id:
+        raise ValueError("zone_id must be non-empty")
+    _require_finite(cx, "center_x_m")
+    _require_finite(cy, "center_y_m")
+    _require_bound(radius_m, "radius_m", positive=True)
+
+
+@dataclass(frozen=True)
+class SafeCircleZone:
+    """Circular approved emergency landing zone in ENU meters."""
+
+    zone_id: str
+    center_x_m: float
+    center_y_m: float
+    radius_m: float
+
+    def __post_init__(self) -> None:
+        _validate_circle(self.zone_id, self.center_x_m, self.center_y_m, self.radius_m)
+
+    def signed_clearance(self, x_m: float, y_m: float) -> float:
+        """Return signed inward margin in meters (>= 0 inside zone)."""
+        return self.radius_m - math.hypot(x_m - self.center_x_m, y_m - self.center_y_m)
+
+
+@dataclass(frozen=True)
+class HazardCircleZone:
+    """Circular ground hazard exclusion zone in ENU meters."""
+
+    zone_id: str
+    center_x_m: float
+    center_y_m: float
+    radius_m: float
+
+    def __post_init__(self) -> None:
+        _validate_circle(self.zone_id, self.center_x_m, self.center_y_m, self.radius_m)
+
+    def clearance_from(self, x_m: float, y_m: float) -> float:
+        """Return signed outward clearance in meters (>= 0 outside hazard)."""
+        return math.hypot(x_m - self.center_x_m, y_m - self.center_y_m) - self.radius_m
