@@ -161,3 +161,46 @@ def evaluate_bundle(
         total_reward=total_reward,
         net_value=total_reward - total_cost,
     )
+
+
+def generate_agent_bids(
+    agent: AuctionAgent,
+    tasks: Sequence[AuctionTask],
+    config: AuctionConfig | None = None,
+    candidate_limit: int | None = None,
+) -> list[BundleBid]:
+    """Generate profitable feasible bundle bids for one agent up to max_bundle_size."""
+    cfg = config or AuctionConfig()
+    if not agent.alive or not tasks:
+        return []
+    eligible = [
+        t for t in tasks
+        if t.required_capability is None or t.required_capability in agent.capabilities
+    ]
+    if candidate_limit is not None and candidate_limit > 0 and len(eligible) > candidate_limit:
+        eligible.sort(key=lambda t: (agent.position.distance_to(t.position), t.task_id))
+        eligible = eligible[:candidate_limit]
+    bids: list[BundleBid] = []
+    max_k = min(cfg.max_bundle_size, len(eligible))
+    for size in range(1, max_k + 1):
+        for combo in combinations(eligible, size):
+            bid = evaluate_bundle(agent, combo, cfg)
+            if bid is not None and bid.net_value > 0.0:
+                bids.append(bid)
+    bids.sort(key=lambda b: (-b.net_value, -len(b.task_ids), b.task_ids))
+    return bids
+
+
+def generate_all_bids(
+    agents: Sequence[AuctionAgent],
+    tasks: Sequence[AuctionTask],
+    config: AuctionConfig | None = None,
+    candidate_limit: int | None = None,
+) -> list[BundleBid]:
+    """Generate and rank profitable bundle bids across all agents."""
+    cfg = config or AuctionConfig()
+    bids: list[BundleBid] = []
+    for agent in agents:
+        bids.extend(generate_agent_bids(agent, tasks, cfg, candidate_limit))
+    bids.sort(key=lambda b: (-b.net_value, -len(b.task_ids), b.agent_id, b.task_ids))
+    return bids
