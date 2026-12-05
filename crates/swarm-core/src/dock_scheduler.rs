@@ -124,3 +124,50 @@ pub fn compare_dock_requests(a: &DockRequest, b: &DockRequest) -> Ordering {
         .then_with(|| a.arrival_sec.total_cmp(&b.arrival_sec))
         .then_with(|| a.drone_id.cmp(&b.drone_id))
 }
+
+/// Multi-pad charging dock scheduler with priority+margin queueing and slot tracking.
+#[derive(Debug, Clone)]
+pub struct DockScheduler {
+    config: DockSchedulerConfig,
+    pads: Vec<PadSlotState>,
+    queue: Vec<DockRequest>,
+}
+
+impl DockScheduler {
+    /// Creates a new scheduler with `config.pad_count` idle charging pads.
+    pub fn new(config: DockSchedulerConfig) -> Result<Self, DockSchedulerError> {
+        config.validate()?;
+        let pads = (0..config.pad_count)
+            .map(|pad_id| PadSlotState { pad_id, occupant: None })
+            .collect();
+        Ok(Self { config, pads, queue: Vec::new() })
+    }
+
+    /// Enqueues a validated request and keeps the waiting queue sorted by urgency.
+    pub fn enqueue(&mut self, req: DockRequest) -> Result<(), DockSchedulerError> {
+        req.validate()?;
+        let in_queue = self.queue.iter().any(|r| r.drone_id == req.drone_id);
+        let on_pad = self.pads.iter().any(|p| p.occupant.is_some_and(|o| o.drone_id == req.drone_id));
+        if in_queue || on_pad {
+            return Err(DockSchedulerError::DuplicateDrone);
+        }
+        self.queue.push(req);
+        self.queue.sort_by(compare_dock_requests);
+        Ok(())
+    }
+
+    /// Returns the number of drones waiting in the dock queue.
+    pub fn queued_len(&self) -> usize {
+        self.queue.len()
+    }
+
+    /// Returns the ordered waiting queue slice.
+    pub fn queue(&self) -> &[DockRequest] {
+        &self.queue
+    }
+
+    /// Returns the current state of all charging pads.
+    pub fn pads(&self) -> &[PadSlotState] {
+        &self.pads
+    }
+}
