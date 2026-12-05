@@ -69,3 +69,29 @@ class AuctionAgent:
         _require_non_neg("battery", self.battery)
         if self.battery > 100.0:
             raise ValueError("battery must be <= 100.0")
+
+
+@dataclass(frozen=True)
+class BundleBid:
+    """Evaluated agent bid for an ordered bundle of tasks."""
+
+    agent_id: str
+    task_ids: tuple[str, ...]
+    travel_distance: float
+    battery_used: float
+    total_cost: float
+    total_reward: float
+    net_value: float
+
+
+@dataclass(frozen=True)
+class AuctionResult:
+    """Conflict-free combinatorial auction outcome and aggregate metrics."""
+
+    winning_bids: tuple[BundleBid, ...]
+    assignments: dict[str, tuple[str, ...]]
+    task_owners: dict[str, str]
+    unassigned_tasks: tuple[str, ...]
+    total_net_value: float
+    total_cost: float
+    total_reward: float
