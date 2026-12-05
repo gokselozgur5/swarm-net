@@ -307,3 +307,31 @@ fn solve_bounded_allocation(
     }
     Some(thrusts)
 }
+
+fn attitude_residual_nm(desired: WrenchCommand, achieved: WrenchCommand) -> f64 {
+    let dr = achieved.roll_nm - desired.roll_nm;
+    let dp = achieved.pitch_nm - desired.pitch_nm;
+    (dr * dr + dp * dp).sqrt()
+}
+
+fn build_result(
+    mode: FaultRecoveryMode,
+    healthy_rotors: usize,
+    rotor_thrusts_n: [f64; 6],
+    achieved_wrench: WrenchCommand,
+    desired: WrenchCommand,
+    hover_margin_ratio: f64,
+    recommended_descent_mps: f64,
+    yaw_authority_lost: bool,
+) -> AllocationResult {
+    AllocationResult {
+        mode,
+        healthy_rotors,
+        rotor_thrusts_n,
+        achieved_wrench,
+        attitude_residual_nm: attitude_residual_nm(desired, achieved_wrench),
+        hover_margin_ratio,
+        recommended_descent_mps,
+        yaw_authority_lost,
+    }
+}
