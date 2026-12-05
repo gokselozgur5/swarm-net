@@ -317,3 +317,49 @@ fn is_bid_compatible(
     }
     Ok(true)
 }
+
+/// Solves conflict-free winner determination by ranking positive bids by net value.
+pub fn solve_winner_determination(
+    bids: &[BundleBid],
+    tasks: &[AuctionTask],
+) -> Result<AuctionOutcome, AuctionError> {
+    let mut task_groups = BTreeMap::new();
+    for task in tasks {
+        task.validate()?;
+        if task_groups.insert(task.id, task.conflict_group).is_some() {
+            return Err(AuctionError::DuplicateId);
+        }
+    }
+    let mut ranked: Vec<&BundleBid> = bids.iter().collect();
+    ranked.sort_by(|a, b| {
+        b.net_value
+            .total_cmp(&a.net_value)
+            .then_with(|| a.travel_cost.total_cmp(&b.travel_cost))
+            .then_with(|| a.agent_id.cmp(&b.agent_id))
+            .then_with(|| a.task_ids.cmp(&b.task_ids))
+    });
+    let (mut used_agents, mut used_tasks, mut used_groups) =
+        (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut winners = Vec::new();
+    for bid in ranked {
+        if is_bid_compatible(bid, &task_groups, &used_agents, &used_tasks, &used_groups)? {
+            used_agents.insert(bid.agent_id);
+            for tid in &bid.task_ids {
+                used_tasks.insert(*tid);
+                if let Some(g) = task_groups[tid] {
+                    used_groups.insert(g);
+                }
+            }
+            winners.push(bid.clone());
+        }
+    }
+    let unassigned_tasks =
+        task_groups.keys().copied().filter(|id| !used_tasks.contains(id)).collect();
+    Ok(AuctionOutcome {
+        total_net_value: winners.iter().map(|b| b.net_value).sum(),
+        total_travel_cost: winners.iter().map(|b| b.travel_cost).sum(),
+        total_battery_penalty: winners.iter().map(|b| b.battery_penalty).sum(),
+        winners,
+        unassigned_tasks,
+    })
+}
