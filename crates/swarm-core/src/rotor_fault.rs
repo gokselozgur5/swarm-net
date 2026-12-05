@@ -433,4 +433,27 @@ mod tests {
         assert_eq!(deg2.mode, FaultRecoveryMode::DegradedHover);
         assert!((deg2.achieved_wrench.thrust_n - cfg.hover_thrust_n).abs() < 1e-4);
     }
+
+    #[test]
+    fn quad_enters_controlled_spin_descent_or_unrecoverable() {
+        let cfg = RotorConfig {
+            airframe: AirframeType::QuadX,
+            hover_thrust_n: 20.0,
+            min_rotor_thrust_n: 0.2,
+            ..RotorConfig::default()
+        };
+        let cmd = WrenchCommand { thrust_n: 20.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+
+        let one_lost = RotorHealthMask::from_mask(AirframeType::QuadX, 0b1110).unwrap();
+        let spin = evaluate_rotor_fault(&cfg, one_lost, cmd).unwrap();
+        assert_eq!(spin.mode, FaultRecoveryMode::ControlledSpinDescent);
+        assert!(spin.yaw_authority_lost);
+        assert_eq!(spin.recommended_descent_mps, cfg.spin_descent_rate_mps);
+        assert!(spin.attitude_residual_nm <= cfg.max_attitude_residual_nm);
+
+        let two_lost = RotorHealthMask::from_mask(AirframeType::QuadX, 0b1010).unwrap();
+        let unrec = evaluate_rotor_fault(&cfg, two_lost, cmd).unwrap();
+        assert_eq!(unrec.mode, FaultRecoveryMode::Unrecoverable);
+        assert_eq!(unrec.rotor_thrusts_n, [0.0; 6]);
+    }
 }
