@@ -38,3 +38,38 @@ impl Default for RaftConfig {
         }
     }
 }
+
+impl RaftConfig {
+    /// Validates cluster size, finite positive timings, and lease ordering.
+    pub fn validate(&self) -> Result<(), RaftError> {
+        let valid_times = [self.election_timeout_s, self.heartbeat_interval_s, self.lease_duration_s]
+            .iter()
+            .all(|v| v.is_finite() && *v > 0.0);
+        if self.cluster_size == 0
+            || !valid_times
+            || self.heartbeat_interval_s >= self.lease_duration_s
+            || self.lease_duration_s > self.election_timeout_s
+        {
+            return Err(RaftError::InvalidConfig);
+        }
+        Ok(())
+    }
+
+    /// Returns the strict majority quorum required for leader election and lease renewal.
+    pub fn quorum_size(&self) -> usize {
+        self.cluster_size / 2 + 1
+    }
+}
+
+/// Computes the strict majority quorum size for a cluster of `cluster_size` nodes.
+pub fn quorum_threshold(cluster_size: usize) -> Result<usize, RaftError> {
+    if cluster_size == 0 {
+        return Err(RaftError::InvalidConfig);
+    }
+    Ok(cluster_size / 2 + 1)
+}
+
+/// Checks whether a candidate log is at least as up-to-date as the local log.
+pub fn is_log_up_to_date(cand_term: u64, cand_idx: u64, local_term: u64, local_idx: u64) -> bool {
+    cand_term > local_term || (cand_term == local_term && cand_idx >= local_idx)
+}
