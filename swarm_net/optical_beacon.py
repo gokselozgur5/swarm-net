@@ -409,3 +409,30 @@ def triangulate_bearings(
         confidence=confidence,
         used_observations=len(selected),
     )
+
+
+class OpticalBeaconTracker:
+    """Stateful optical strobe decoder and multi-beacon bearing localizer."""
+
+    def __init__(
+        self,
+        strobe_config: StrobeConfig = StrobeConfig(),
+        triangulation_config: TriangulationConfig = TriangulationConfig(),
+    ) -> None:
+        validate_strobe_config(strobe_config)
+        validate_triangulation_config(triangulation_config)
+        self.strobe_config = strobe_config
+        self.triangulation_config = triangulation_config
+        self._observations: dict[int, list[BearingObservation]] = {}
+
+    def add_bearing(self, obs: BearingObservation) -> None:
+        """Record a validated bearing observation associated with a beacon ID."""
+        validate_bearing_observation(obs)
+        if obs.beacon_id is None:
+            raise ValueError("tracker observations must carry a beacon_id")
+        self._observations.setdefault(obs.beacon_id, []).append(obs)
+
+    def localize_beacon(self, beacon_id: int, force_2d: Optional[bool] = None) -> OpticalLocalization:
+        """Triangulate a single tracked beacon ID from accumulated bearings."""
+        obs = self._observations.get(beacon_id, ())
+        return triangulate_bearings(obs, self.triangulation_config, force_2d=force_2d, beacon_id=beacon_id)
