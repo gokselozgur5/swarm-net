@@ -87,3 +87,45 @@ class TelemetryObservation:
             raise ValueError("timestamp_s must be finite")
         if len(self.position) != 3 or not all(math.isfinite(c) for c in self.position):
             raise ValueError("position must contain 3 finite coordinates")
+
+
+@dataclass(frozen=True)
+class AnomalyAssessment:
+    """Scored anomaly evaluation for a single telemetry observation."""
+
+    anomaly_score: float
+    penalty: float
+    reasons: tuple[AnomalyReason, ...]
+    implied_speed_mps: float
+    critical: bool
+
+
+def assess_observation(
+    obs: TelemetryObservation,
+    prev_obs: TelemetryObservation | None,
+    config: QuarantineConfig,
+) -> AnomalyAssessment:
+    """Evaluate signature validity, timestamp monotonicity, and 3D position jump."""
+    reasons: list[AnomalyReason] = []
+    score, penalty, implied_speed, critical = 0.0, 0.0, 0.0, False
+    if not obs.signature_valid:
+        reasons.append(AnomalyReason.INVALID_SIGNATURE)
+        score += 0.60
+        penalty += config.invalid_sig_penalty
+    if prev_obs is not None:
+        dt = obs.timestamp_s - prev_obs.timestamp_s
+        if dt <= 0.0:
+            reasons.append(AnomalyReason.TIMESTAMP_REPLAY)
+            score += 0.35
+            penalty += config.replay_penalty
+        else:
+            dist = math.dist(obs.position, prev_obs.position)
+            implied_speed = dist / dt
+            allowed = config.max_speed_mps * dt + config.position_tolerance_m
+            if dist > allowed:
+                excess = (dist - allowed) / max(allowed, 1.0)
+                reasons.append(AnomalyReason.POSITION_JUMP)
+                score += min(1.0, 0.40 + 0.30 * excess)
+                penalty += config.jump_penalty * (1.0 + min(excess, 2.0))
+                critical = dist > config.critical_jump_factor * allowed
+    return AnomalyAssessment(min(1.0, score), min(1.0, penalty), tuple(reasons), implied_speed, critical)
