@@ -110,3 +110,34 @@ def rotate_vector(rot: Mat3, vec: Vec3) -> Vec3:
         rot[1][0] * vec[0] + rot[1][1] * vec[1] + rot[1][2] * vec[2],
         rot[2][0] * vec[0] + rot[2][1] * vec[1] + rot[2][2] * vec[2],
     )
+
+
+def _jacobi_largest_eigenvector_4x4(mat: list[list[float]]) -> Quat:
+    """Return unit eigenvector for the largest eigenvalue of a 4x4 symmetric matrix."""
+    a = [row[:] for row in mat]
+    v = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]
+    for _ in range(25):
+        for p in range(3):
+            for q in range(p + 1, 4):
+                apq = a[p][q]
+                if abs(apq) < 1e-13:
+                    continue
+                tau = (a[q][q] - a[p][p]) / (2.0 * apq)
+                t = math.copysign(1.0 / (abs(tau) + math.sqrt(1.0 + tau * tau)), tau)
+                c = 1.0 / math.sqrt(1.0 + t * t)
+                s = t * c
+                a[p][p] -= t * apq
+                a[q][q] += t * apq
+                a[p][q] = a[q][p] = 0.0
+                for r in range(4):
+                    if r != p and r != q:
+                        arp, arq = a[r][p], a[r][q]
+                        a[r][p] = a[p][r] = c * arp - s * arq
+                        a[r][q] = a[q][r] = s * arp + c * arq
+                    vrp, vrq = v[r][p], v[r][q]
+                    v[r][p], v[r][q] = c * vrp - s * vrq, s * vrp + c * vrq
+    best = max(range(4), key=lambda i: a[i][i])
+    q_raw = (v[0][best], v[1][best], v[2][best], v[3][best])
+    norm = math.sqrt(sum(x * x for x in q_raw))
+    sign = -1.0 if q_raw[0] < 0.0 else 1.0
+    return (sign * q_raw[0] / norm, sign * q_raw[1] / norm, sign * q_raw[2] / norm, sign * q_raw[3] / norm)
