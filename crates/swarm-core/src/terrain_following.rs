@@ -232,3 +232,46 @@ pub fn compute_climb_rate_cmd(
     };
     Ok(track_cmd.max(ridge_ff).clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
 }
+
+/// Stateful terrain-following controller combining radar lookahead and AGL guarding.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TerrainFollowingController {
+    config: TerrainFollowingConfig,
+    last_valid_agl_m: Option<f64>,
+}
+
+impl TerrainFollowingController {
+    /// Creates a new controller after validating configuration bounds.
+    pub fn new(config: TerrainFollowingConfig) -> Result<Self, TerrainFollowingError> {
+        config.validate()?;
+        Ok(Self { config, last_valid_agl_m: None })
+    }
+
+    /// Evaluates pre-sampled radar AGL and forward lookahead profile.
+    pub fn step_from_radar(
+        &mut self,
+        current_msl_m: f64,
+        radar_agl_m: f64,
+        lookahead_samples: &[RadarSample],
+        horizontal_speed_mps: f64,
+    ) -> Result<TerrainFollowingCommand, TerrainFollowingError> {
+        if !current_msl_m.is_finite() || !radar_agl_m.is_finite() || !horizontal_speed_mps.is_finite() {
+            return Err(TerrainFollowingError::NonFiniteInput);
+        }
+        let analysis = analyze_ridge_profile(lookahead_samples, current_msl_m, &self.config)?;
+        let status = guard_min_agl(radar_agl_m, analysis.min_predicted_agl_m, &self.config)?;
+        let climb_rate_mps = compute_climb_rate_cmd(
+            current_msl_m, radar_agl_m, &analysis, horizontal_speed_mps, &self.config,
+        )?;
+        self.last_valid_agl_m = Some(radar_agl_m);
+        Ok(TerrainFollowingCommand {
+            current_agl_m: radar_agl_m,
+            target_msl_m: analysis.required_msl_m,
+            climb_rate_mps,
+            status,
+            ridge_distance_m: analysis.ridge_distance_m,
+            clearance_ok: radar_agl_m >= self.config.min_agl_m
+                && analysis.min_predicted_agl_m >= self.config.min_agl_m,
+        })
+    }
+}
