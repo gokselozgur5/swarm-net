@@ -116,3 +116,26 @@ def build_airframe_rotors(
         spin = 1 if idx % 2 == 0 else -1
         rotors.append(RotorSpec(idx, arm_length_m * math.cos(angle), arm_length_m * math.sin(angle), spin, max_thrust_n, min_thrust_n))
     return tuple(rotors)
+
+
+def validate_rotor_specs(rotors: tuple[RotorSpec, ...]) -> None:
+    """Validate rotor count, bounds, coordinates, and spin directions."""
+    if len(rotors) < 3:
+        raise ValueError("at least 3 rotors are required")
+    for rotor in rotors:
+        if not (math.isfinite(rotor.x_m) and math.isfinite(rotor.y_m) and math.isfinite(rotor.max_thrust_n) and math.isfinite(rotor.min_thrust_n)):
+            raise ValueError("rotor geometry and thrust limits must be finite")
+        if rotor.spin_dir not in (-1, 1) or rotor.min_thrust_n < 0.0 or rotor.max_thrust_n <= rotor.min_thrust_n:
+            raise ValueError("rotor requires spin_dir in (-1, 1) and 0 <= min_thrust_n < max_thrust_n")
+
+
+def normalize_health_mask(rotors: tuple[RotorSpec, ...], health_mask: tuple[float, ...] | list[float] | None) -> tuple[float, ...]:
+    """Validate and normalize per-rotor health factors in [0.0, 1.0]."""
+    if health_mask is None:
+        return tuple(1.0 for _ in rotors)
+    if len(health_mask) != len(rotors):
+        raise ValueError(f"health_mask length {len(health_mask)} != rotor count {len(rotors)}")
+    out = tuple(float(h) for h in health_mask)
+    if not all(math.isfinite(h) and 0.0 <= h <= 1.0 for h in out):
+        raise ValueError("all health_mask values must be finite and within [0.0, 1.0]")
+    return out
