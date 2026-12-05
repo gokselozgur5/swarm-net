@@ -132,6 +132,12 @@ pub use adsb::{
 pub use aero_drag::{
     drag_force_n, dynamic_pressure_pa, terminal_velocity_mps, AeroDragConfig, AeroDragError,
 };
+pub use airspeed_cal::{
+    cas_to_tas_mps, correct_differential_pressure_pa, dp_to_cas_mps, dp_to_ias_mps,
+    estimate_scale_and_offset, estimate_zero_offset_pa, tas_to_cas_mps, AirspeedCalError,
+    AirspeedCalibrator, AirspeedEstimate, CalibrationFit, PitotCalibration,
+    SEA_LEVEL_SPEED_OF_SOUND_MPS,
+};
 pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
 pub use airspace_notam::{
     NotamError, NotamNotice, NotamRegistry, NotamSeverity, RerouteAdvisory, TfrVolume, TimeWindow,
