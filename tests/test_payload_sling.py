@@ -43,3 +43,30 @@ def test_estimate_cable_tension_hover_slack_and_overload() -> None:
     high_spin = estimate_cable_tension(SlingState(0.0, 0.0, 3.0, 0.0), cfg)
     assert high_spin.overload_risk is True and high_spin.tension_ok is False
     assert compute_total_swing_rad(0.0, 0.0) == 0.0
+
+
+def test_compute_damping_command_polarity_and_radial_saturation() -> None:
+    cfg = SlingConfig(cable_length_m=4.0, max_accel_cmd_mps2=5.0)
+    zero_cmd = compute_damping_command(SlingState(0.0, 0.0, 0.0, 0.0), cfg)
+    assert zero_cmd.accel_x_mps2 == 0.0 and zero_cmd.accel_y_mps2 == 0.0
+    assert zero_cmd.saturated is False and zero_cmd.natural_freq_rad_s > 0.0
+    gentle = compute_damping_command(SlingState(0.1, -0.05, 0.2, -0.1), cfg)
+    assert gentle.accel_x_mps2 > 0.0 and gentle.accel_y_mps2 < 0.0
+    assert gentle.saturated is False and 0.0 < gentle.damping_ratio < 1.0
+    large = compute_damping_command(SlingState(0.6, 0.4, 1.5, 1.0), cfg)
+    assert large.saturated is True
+    assert math.isclose(math.hypot(large.accel_x_mps2, large.accel_y_mps2), 5.0, rel_tol=1e-6)
+
+
+def test_evaluate_sling_envelope_nominal_and_violation_modes() -> None:
+    cfg = SlingConfig(max_swing_deg=15.0, max_rate_deg_s=30.0, min_tension_n=8.0, max_tension_n=60.0)
+    nominal = evaluate_sling_envelope(SlingState(math.radians(5.0), 0.0, math.radians(6.0), 0.0), cfg)
+    assert nominal.safe is True and nominal.violations == ()
+    assert nominal.swing_margin_deg > 9.0
+    wild = evaluate_sling_envelope(SlingState(math.radians(22.0), 0.0, math.radians(50.0), 0.0, -10.2), cfg)
+    assert wild.safe is False
+    assert "swing_angle_exceeded" in wild.violations
+    assert "swing_rate_exceeded" in wild.violations
+    assert "cable_slack_risk" in wild.violations
+    heavy = evaluate_sling_envelope(SlingState(0.0, 0.0, 4.0, 0.0), cfg)
+    assert "cable_overload_risk" in heavy.violations
