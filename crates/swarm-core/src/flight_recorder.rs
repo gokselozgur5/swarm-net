@@ -254,3 +254,21 @@ impl FlightRecorder {
         BlackboxWindow { frames, fault_seq, fault_index, dropped_frames: self.dropped_frames }
     }
 }
+
+impl FlightRecorder {
+    /// Exports a bounded slice around the fault frame, or the latest `pre_count` frames if armed.
+    pub fn export_relative_window(&self, pre_count: usize, post_count: usize) -> BlackboxWindow {
+        let mut window = self.export_window();
+        if let Some(fidx) = window.fault_index {
+            let start = fidx.saturating_sub(pre_count);
+            let end = fidx.saturating_add(1).saturating_add(post_count).min(window.frames.len());
+            window.frames = window.frames[start..end].to_vec();
+            window.fault_index = Some(fidx - start);
+        } else {
+            let keep = pre_count.min(window.frames.len());
+            let start = window.frames.len() - keep;
+            window.frames = window.frames[start..].to_vec();
+        }
+        window
+    }
+}
