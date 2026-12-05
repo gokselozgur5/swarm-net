@@ -173,6 +173,10 @@ pub use los_guidance::{
     cross_track_error, l1_guidance_accel, pn_intercept_accel, LosConfig, LosError,
 };
 pub use mag_cal::{tilt_compensated_heading, MagCalConfig, MagCalibrator};
+pub use mesh_congestion::{
+    ClassStats, CongestionConfig, CongestionError, DropReason, DropStats, EnqueueOutcome,
+    MeshCongestionQueue, MeshPacket, TrafficClass,
+};
 pub use mesh_crypto::{compute_tag, verify_tag, AuthTag, CryptoError, ReplayWindow};
 pub use metrics::{LatencyStats, SwarmMetrics};
 pub use mission_dsl::{parse_mission, validate_mission, DslError, MissionStep};
