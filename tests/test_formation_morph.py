@@ -39,3 +39,34 @@ def test_assign_roles_join_and_drop_minimum_cost() -> None:
     assert dropped == ("a3",)
     with pytest.raises(ValueError):
         assign_formation_roles(agents, [slots[0]])
+
+
+def test_collision_free_crossing_and_smoothstep() -> None:
+    starts = {"u1": Vec3(0.0, 0.0, 10.0), "u2": Vec3(10.0, 0.0, 10.0)}
+    targets = {"u1": Vec3(10.0, 0.0, 10.0), "u2": Vec3(0.0, 0.0, 10.0)}
+    wps_lin, min_dist = plan_transition_waypoints(starts, targets, steps=4, min_separation=3.0, smoothing="linear")
+    assert min_dist >= 3.0 - 1e-6
+    assert wps_lin["u1"][-1] == targets["u1"]
+    wps_sm, _ = plan_transition_waypoints(starts, targets, steps=4, min_separation=0.0, smoothing="smoothstep")
+    assert wps_sm["u1"][0].x < wps_lin["u1"][0].x
+    assert wps_sm["u1"][-1] == targets["u1"]
+    with pytest.raises(ValueError):
+        plan_transition_waypoints(starts, targets, steps=0)
+
+
+def test_morph_formation_end_to_end_and_empty() -> None:
+    agents = [
+        FormationAgent("d1", Vec3(-6.0, 4.0, 15.0)),
+        FormationAgent("d2", Vec3(0.0, -4.0, 15.0)),
+        FormationAgent("d3", Vec3(6.0, 4.0, 15.0)),
+        FormationAgent("d4", Vec3(20.0, 20.0, 15.0), active=False),
+    ]
+    cfg = MorphConfig(min_separation=2.0, max_corridor_width=3.0, transition_steps=5, smoothing="smoothstep")
+    plan = morph_formation(agents, "vee", Vec3(0.0, 0.0, 15.0), spacing=6.0, cfg=cfg)
+    assert set(plan.assignments) == {"d1", "d2", "d3"}
+    assert plan.dropped_ids == ("d4",)
+    assert plan.min_inter_agent_dist >= 2.0 - 1e-6
+    assert plan.max_displacement > 0.0
+    empty = morph_formation([FormationAgent("d4", Vec3(0.0, 0.0, 0.0), active=False)], "line", Vec3(0.0, 0.0, 0.0))
+    assert empty.assignments == {}
+    assert math.isinf(empty.min_inter_agent_dist)
