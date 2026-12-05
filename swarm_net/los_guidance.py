@@ -131,3 +131,37 @@ def l1_los_guidance(
     return GuidanceCommand(v_cmd, _clamp_norm(a_raw, config.max_accel_mps2), cte.error_m, lookahead, False)
 
 
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+
+
+def pn_intercept_guidance(
+    pursuer_pos: Vec3,
+    pursuer_vel: Vec3,
+    target_pos: Vec3,
+    target_vel: Vec3,
+    config: LOSConfig = LOSConfig(),
+) -> InterceptCommand:
+    """Compute 3D True Proportional Navigation intercept guidance command."""
+    r = _sub(target_pos, pursuer_pos)
+    rng = _norm(r)
+    if rng <= _EPS:
+        zero = Vec3(0.0, 0.0, 0.0)
+        return InterceptCommand(zero, zero, 0.0, 0.0, 0.0)
+    r_hat = _scale(r, 1.0 / rng)
+    v_rel = _sub(target_vel, pursuer_vel)
+    closing = -_dot(v_rel, r_hat)
+    omega = _scale(_cross(r, v_rel), 1.0 / (rng * rng))
+    los_rate = _norm(omega)
+    if closing > _EPS:
+        a_raw = _scale(_cross(omega, r_hat), config.nav_gain * closing)
+        steer = _add(pursuer_vel, a_raw)
+        s_norm = _norm(steer)
+        v_cmd = _scale(steer, config.cruise_speed_mps / s_norm) if s_norm > _EPS else _scale(r_hat, config.cruise_speed_mps)
+    else:
+        v_cmd = _scale(r_hat, config.cruise_speed_mps)
+        a_raw = _sub(v_cmd, pursuer_vel)
+    return InterceptCommand(v_cmd, _clamp_norm(a_raw, config.max_accel_mps2), closing, los_rate, rng)
+
+
+
