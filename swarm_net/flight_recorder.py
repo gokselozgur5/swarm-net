@@ -120,3 +120,31 @@ class FlightDump:
     def verify_checksum(self) -> bool:
         """Return True if checksum_sha256 matches the canonical dump body."""
         return self.checksum_sha256 == compute_dump_checksum(self.body_dict())
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return full dictionary payload including checksum_sha256."""
+        data = self.body_dict()
+        data["checksum_sha256"] = self.checksum_sha256
+        return data
+
+    def to_json(self) -> str:
+        """Serialize this checksummed dump to canonical JSON text."""
+        return json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    @classmethod
+    def from_json(cls, raw: str, *, verify: bool = True) -> FlightDump:
+        """Deserialize a FlightDump from JSON and optionally verify checksum."""
+        data = json.loads(raw)
+        dump = cls(
+            vehicle_id=str(data["vehicle_id"]),
+            state=RecorderState(str(data["state"])),
+            capacity=int(data["capacity"]),
+            dropped_frames=int(data["dropped_frames"]),
+            trigger_seq=data["trigger_seq"],
+            fault_reason=data["fault_reason"],
+            frames=tuple(FlightFrame.from_dict(item) for item in data["frames"]),
+            checksum_sha256=str(data.get("checksum_sha256", "")),
+        )
+        if verify and not dump.verify_checksum():
+            raise ValueError("flight dump checksum mismatch")
+        return dump
