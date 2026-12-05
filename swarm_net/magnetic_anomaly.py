@@ -77,3 +77,44 @@ def body_field_norm_and_inclination(
     down_nt = -sp * bx + (cp * math.sin(roll)) * by + (cp * math.cos(roll)) * bz
     horiz = math.sqrt(max(0.0, total * total - down_nt * down_nt))
     return total, math.degrees(math.atan2(down_nt, horiz))
+
+
+@dataclass(frozen=True)
+class MagneticReference:
+    """Expected local geomagnetic reference vector in NED nanotesla."""
+
+    north_nt: float
+    east_nt: float
+    down_nt: float
+
+    def __post_init__(self) -> None:
+        total, _ = field_norm_and_inclination(self.north_nt, self.east_nt, self.down_nt)
+        if total <= 0.0:
+            raise ValueError("reference magnetic vector must be non-zero")
+
+    @property
+    def total_nt(self) -> float:
+        """Total geomagnetic field intensity in nanotesla."""
+        return field_norm_and_inclination(self.north_nt, self.east_nt, self.down_nt)[0]
+
+    @property
+    def inclination_deg(self) -> float:
+        """Geomagnetic dip angle in degrees within [-90, 90]."""
+        return field_norm_and_inclination(self.north_nt, self.east_nt, self.down_nt)[1]
+
+
+@dataclass(frozen=True)
+class MagneticResidual:
+    """Field-norm and inclination residual check against reference."""
+
+    measured_norm_nt: float
+    reference_norm_nt: float
+    norm_residual_nt: float
+    norm_residual_ratio: float
+    measured_inclination_deg: float
+    reference_inclination_deg: float
+    inclination_residual_deg: float
+    enter_triggered: bool
+    exit_clear: bool
+    severe_triggered: bool
+    reason: str
