@@ -371,3 +371,34 @@ impl RaftNode {
         Ok(self.role != RaftRole::Leader && now_s >= self.election_deadline_s)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_validation_and_quorum_math() {
+        let cfg = RaftConfig::default();
+        assert!(cfg.validate().is_ok());
+        assert_eq!(cfg.quorum_size(), 2);
+        assert_eq!(quorum_threshold(1).unwrap(), 1);
+        assert_eq!(quorum_threshold(5).unwrap(), 3);
+        assert_eq!(quorum_threshold(0).unwrap_err(), RaftError::InvalidConfig);
+        let bad = RaftConfig { heartbeat_interval_s: 1.3, ..cfg };
+        assert_eq!(bad.validate().unwrap_err(), RaftError::InvalidConfig);
+        assert!(is_log_up_to_date(2, 1, 1, 99));
+        assert!(!is_log_up_to_date(2, 3, 2, 4));
+    }
+
+    #[test]
+    fn single_node_promotes_immediately_with_valid_lease() {
+        let cfg = RaftConfig { cluster_size: 1, ..RaftConfig::default() };
+        let mut node = RaftNode::new(1, cfg, 0.0).unwrap();
+        let req = node.start_election(0.5).unwrap();
+        assert_eq!(req.term, 1);
+        let snap = node.snapshot(0.6).unwrap();
+        assert_eq!(snap.role, RaftRole::Leader);
+        assert_eq!(snap.leader_id, Some(1));
+        assert!(snap.lease_valid);
+    }
+}
