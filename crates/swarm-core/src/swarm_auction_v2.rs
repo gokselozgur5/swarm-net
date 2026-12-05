@@ -382,3 +382,42 @@ pub fn run_combinatorial_auction(
     }
     solve_winner_determination(&all_bids, tasks)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_agent(id: u32, x: f64, battery_pct: f64) -> AuctionAgent {
+        AuctionAgent { id, position: [x, 0.0, 0.0], battery_pct, energy_per_meter_pct: 0.1, max_bundle_size: 3 }
+    }
+
+    fn make_task(id: u32, x: f64, reward: f64, group: Option<u32>) -> AuctionTask {
+        AuctionTask { id, position: [x, 0.0, 0.0], reward, energy_cost_pct: 5.0, conflict_group: group }
+    }
+
+    #[test]
+    fn config_and_entity_validation_rejects_invalid_inputs() {
+        let bad_cfg = AuctionConfig { low_battery_threshold_pct: 10.0, min_battery_pct: 20.0, ..Default::default() };
+        assert_eq!(bad_cfg.validate(), Err(AuctionError::InvalidConfig));
+        let bad_agent = AuctionAgent { max_bundle_size: 0, ..make_agent(1, 0.0, 80.0) };
+        assert_eq!(bad_agent.validate(), Err(AuctionError::InvalidInput));
+        let bad_task = make_task(1, f64::NAN, 10.0, None);
+        assert_eq!(bad_task.validate(), Err(AuctionError::InvalidInput));
+    }
+
+    #[test]
+    fn bundle_cost_penalizes_travel_and_low_battery_reserve() {
+        let cfg = AuctionConfig::default();
+        let high = make_agent(1, 0.0, 90.0);
+        let low = make_agent(2, 0.0, 35.0);
+        let bundle = [make_task(10, 50.0, 100.0, None), make_task(11, 80.0, 100.0, None)];
+        let eval_high = evaluate_bundle(&high, &bundle, &cfg).expect("high battery feasible");
+        let eval_low = evaluate_bundle(&low, &bundle, &cfg).expect("low battery feasible");
+        assert!((eval_high.total_distance_m - 80.0).abs() < 1e-9);
+        assert!((eval_high.travel_cost - 4.0).abs() < 1e-9);
+        assert!(eval_low.battery_penalty > eval_high.battery_penalty);
+        assert!(eval_high.net_value > eval_low.net_value);
+        let drained = make_agent(3, 0.0, 20.0);
+        assert_eq!(evaluate_bundle(&drained, &bundle, &cfg), Err(AuctionError::InfeasibleBundle));
+    }
+}
