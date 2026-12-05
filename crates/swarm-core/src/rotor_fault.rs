@@ -335,3 +335,49 @@ fn build_result(
         yaw_authority_lost,
     }
 }
+
+/// Evaluates rotor health and reallocates thrust/torques across healthy rotors.
+pub fn evaluate_rotor_fault(
+    config: &RotorConfig,
+    mask: RotorHealthMask,
+    desired: WrenchCommand,
+) -> Result<AllocationResult, RotorFaultError> {
+    config.validate()?;
+    let w = [desired.thrust_n, desired.roll_nm, desired.pitch_nm, desired.yaw_nm];
+    if w.iter().any(|v| !v.is_finite()) || desired.thrust_n < 0.0 {
+        return Err(RotorFaultError::NonFiniteInput);
+    }
+    let count = config.airframe.rotor_count();
+    let healthy = mask.healthy_count();
+    let mixer = build_mixer_matrix(config);
+    let margin = (healthy as f64 * config.max_rotor_thrust_n) / config.hover_thrust_n;
+    if let Some(thrusts) = solve_bounded_allocation(config, &mixer, mask, w, 4) {
+        let ach = compute_achieved_wrench(&mixer, &thrusts, count);
+        let att_res = attitude_residual_nm(desired, ach);
+        let yaw_res = (ach.yaw_nm - desired.yaw_nm).abs();
+        let thrust_ok = (ach.thrust_n - desired.thrust_n).abs() <= 0.5;
+        if margin >= config.min_hover_margin
+            && att_res <= config.max_attitude_residual_nm
+            && yaw_res <= config.max_attitude_residual_nm
+            && thrust_ok
+        {
+            let mode = if healthy == count { FaultRecoveryMode::Nominal } else { FaultRecoveryMode::DegradedHover };
+            return Ok(build_result(mode, healthy, thrusts, ach, desired, margin, 0.0, false));
+        }
+    }
+    if let Some(thrusts) = solve_bounded_allocation(config, &mixer, mask, w, 3) {
+        let ach = compute_achieved_wrench(&mixer, &thrusts, count);
+        let att_res = attitude_residual_nm(desired, ach);
+        if att_res <= config.max_attitude_residual_nm && ach.thrust_n >= 0.5 * config.hover_thrust_n {
+            return Ok(build_result(
+                FaultRecoveryMode::ControlledSpinDescent, healthy, thrusts, ach,
+                desired, margin, config.spin_descent_rate_mps, true,
+            ));
+        }
+    }
+    let zero_ach = WrenchCommand { thrust_n: 0.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+    Ok(build_result(
+        FaultRecoveryMode::Unrecoverable, healthy, [0.0; 6], zero_ach,
+        desired, margin, config.spin_descent_rate_mps, true,
+    ))
+}
