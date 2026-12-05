@@ -45,3 +45,45 @@ class RaftConfig:
             raise ValueError("heartbeat_interval_s must be < lease_duration_s")
         if self.heartbeat_interval_s >= self.election_timeout_s:
             raise ValueError("heartbeat_interval_s must be < election_timeout_s")
+
+
+@dataclass(frozen=True)
+class VoteRequest:
+    """Election vote request sent by a candidate."""
+
+    term: int
+    candidate_id: str
+    last_log_index: int = 0
+    last_log_term: int = 0
+    now_s: float = 0.0
+
+
+@dataclass(frozen=True)
+class VoteResponse:
+    """Election vote reply from a cluster peer."""
+
+    term: int
+    voter_id: str
+    granted: bool
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class HeartbeatRequest:
+    """Leader heartbeat carrying term and commit progress."""
+
+    term: int
+    leader_id: str
+    commit_index: int = 0
+    now_s: float = 0.0
+
+
+@dataclass(frozen=True)
+class HeartbeatResponse:
+    """Follower acknowledgement extending leader lease."""
+
+    term: int
+    follower_id: str
+    accepted: bool
+    lease_until_s: float = 0.0
+
