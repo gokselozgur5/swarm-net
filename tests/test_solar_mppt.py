@@ -46,3 +46,22 @@ def test_wing_attitude_solar_incidence() -> None:
     banked_east = solar_incidence_cos(WingAttitude(30.0, 0.0, 0.0), 90.0, 30.0)
     assert banked_east > level_east
     assert banked_east == pytest.approx(math.cos(math.radians(30.0)))
+
+
+def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
+    clear_noon = SolarIrradiance(850.0, 120.0, 180.0, 90.0, ambient_temp_c=20.0, cloud_factor=1.0)
+    poa_clear = estimate_poa_irradiance_wm2(clear_noon, WingAttitude())
+    assert poa_clear == pytest.approx(970.0)
+    overcast = SolarIrradiance(850.0, 120.0, 180.0, 90.0, ambient_temp_c=20.0, cloud_factor=0.35)
+    assert estimate_poa_irradiance_wm2(overcast, WingAttitude()) == pytest.approx(970.0 * 0.35)
+    assert cell_temperature_c(25.0, 800.0, noct_temp_c=45.0) == pytest.approx(50.0)
+    cool_irr = SolarIrradiance(900.0, 100.0, 180.0, 90.0, ambient_temp_c=5.0)
+    hot_irr = SolarIrradiance(900.0, 100.0, 180.0, 90.0, ambient_temp_c=45.0)
+    p_cool = estimate_solar_power_w(cool_irr)
+    p_hot = estimate_solar_power_w(hot_irr)
+    assert p_cool > p_hot > 0.0
+    assert pv_power_at_voltage(17.5, 180.0, 17.5, 21.6) == pytest.approx(180.0)
+    assert pv_power_at_voltage(0.0, 180.0, 17.5, 21.6) == 0.0
+    assert pv_power_at_voltage(22.0, 180.0, 17.5, 21.6) == 0.0
+    assert pv_power_at_voltage(14.0, 180.0, 17.5, 21.6) < 180.0
+    assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
