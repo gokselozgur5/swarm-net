@@ -230,3 +230,31 @@ pub fn decompress_samples(bytes: &[u8]) -> Result<Vec<QuantizedSample>, Telemetr
     }
     Ok(out)
 }
+
+pub const RAW_SAMPLE_BYTES: usize = 38;
+
+/// Compression ratio and size summary for a telemetry frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CompressionStats {
+    pub sample_count: usize,
+    pub raw_bytes: usize,
+    pub compressed_bytes: usize,
+    pub ratio: f64,
+}
+
+/// Computes raw versus compressed byte statistics for a frame.
+pub fn compression_stats(samples: &[QuantizedSample], encoded: &[u8]) -> CompressionStats {
+    let raw_bytes = samples.len() * RAW_SAMPLE_BYTES;
+    let compressed_bytes = encoded.len();
+    let ratio = if compressed_bytes == 0 {
+        0.0
+    } else {
+        raw_bytes as f64 / compressed_bytes as f64
+    };
+    CompressionStats {
+        sample_count: samples.len(),
+        raw_bytes,
+        compressed_bytes,
+        ratio,
+    }
+}
