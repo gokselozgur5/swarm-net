@@ -87,3 +87,40 @@ pub fn speed_of_sound_from_temp_c(temp_c: f64) -> Result<f64, AcousticBeaconErro
     }
     Ok(331.3 + 0.606 * temp_c)
 }
+
+/// Converts arrival time difference `(arrival_i_s - arrival_j_s)` to range difference (m).
+pub fn tdoa_range_difference_m(
+    arrival_i_s: f64,
+    arrival_j_s: f64,
+    speed_of_sound_mps: f64,
+) -> Result<f64, AcousticBeaconError> {
+    if !arrival_i_s.is_finite() || !arrival_j_s.is_finite() {
+        return Err(AcousticBeaconError::InvalidMeasurement);
+    }
+    if !speed_of_sound_mps.is_finite() || speed_of_sound_mps <= 0.0 {
+        return Err(AcousticBeaconError::InvalidConfig);
+    }
+    Ok((arrival_i_s - arrival_j_s) * speed_of_sound_mps)
+}
+
+/// Computes Euclidean range difference `||source - receiver_i|| - ||source - receiver_ref||`.
+pub fn expected_range_difference_m(source: Vec3, receiver_i: Vec3, receiver_ref: Vec3) -> f64 {
+    source.sub(receiver_i).norm() - source.sub(receiver_ref).norm()
+}
+
+/// Computes normalized localization confidence in `[0.0, 1.0]` from RMS residual and array size.
+pub fn compute_residual_confidence(
+    rms_residual_m: f64,
+    receiver_count: usize,
+    min_required: usize,
+    converged: bool,
+    residual_scale_m: f64,
+) -> f64 {
+    if !rms_residual_m.is_finite() || !residual_scale_m.is_finite() || residual_scale_m <= 0.0 {
+        return 0.0;
+    }
+    let res_score = (-rms_residual_m.max(0.0) / residual_scale_m).exp();
+    let geom_factor = (receiver_count as f64 / (min_required + 1).max(1) as f64).clamp(0.4, 1.0);
+    let conv_factor = if converged { 1.0 } else { 0.5 };
+    (res_score * geom_factor * conv_factor).clamp(0.0, 1.0)
+}
