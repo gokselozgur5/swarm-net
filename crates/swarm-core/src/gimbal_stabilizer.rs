@@ -45,3 +45,52 @@ fn ensure_finite3(a: f64, b: f64, c: f64) -> Result<(), GimbalStabilizerError> {
     }
     Ok(())
 }
+
+/// Mechanical limits, slew rates, and lock thresholds for 3-axis gimbal stabilization.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GimbalStabilizerConfig {
+    pub max_roll_rad: f64,
+    pub min_pitch_rad: f64,
+    pub max_pitch_rad: f64,
+    pub max_yaw_rad: f64,
+    pub max_roll_rate_rad_s: f64,
+    pub max_pitch_rate_rad_s: f64,
+    pub max_yaw_rate_rad_s: f64,
+    pub min_target_range_m: f64,
+    pub lock_tolerance_rad: f64,
+}
+
+impl Default for GimbalStabilizerConfig {
+    fn default() -> Self {
+        Self {
+            max_roll_rad: std::f64::consts::FRAC_PI_4,
+            min_pitch_rad: -std::f64::consts::FRAC_PI_2,
+            max_pitch_rad: std::f64::consts::FRAC_PI_6,
+            max_yaw_rad: PI,
+            max_roll_rate_rad_s: 3.0,
+            max_pitch_rate_rad_s: 3.0,
+            max_yaw_rate_rad_s: 3.0,
+            min_target_range_m: 0.1,
+            lock_tolerance_rad: 0.02,
+        }
+    }
+}
+
+impl GimbalStabilizerConfig {
+    /// Validates mechanical angle limits, positive slew rates, and thresholds.
+    pub fn validate(&self) -> Result<(), GimbalStabilizerError> {
+        let vals = [
+            self.max_roll_rad, self.min_pitch_rad, self.max_pitch_rad, self.max_yaw_rad,
+            self.max_roll_rate_rad_s, self.max_pitch_rate_rad_s, self.max_yaw_rate_rad_s,
+            self.min_target_range_m, self.lock_tolerance_rad,
+        ];
+        if vals.iter().any(|v| !v.is_finite()) { return Err(GimbalStabilizerError::NonFiniteInput); }
+        if self.max_roll_rad <= 0.0 || self.max_yaw_rad <= 0.0 || self.min_pitch_rad >= self.max_pitch_rad {
+            return Err(GimbalStabilizerError::InvalidConfig("invalid mechanical angle bounds"));
+        }
+        let rates = [self.max_roll_rate_rad_s, self.max_pitch_rate_rad_s, self.max_yaw_rate_rad_s];
+        if rates.iter().any(|&r| r <= 0.0) { return Err(GimbalStabilizerError::InvalidConfig("slew rates must be > 0")); }
+        if self.min_target_range_m <= 0.0 || self.lock_tolerance_rad <= 0.0 { return Err(GimbalStabilizerError::InvalidConfig("thresholds must be > 0")); }
+        Ok(())
+    }
+}
