@@ -211,3 +211,32 @@ def dequantize_sample(
         battery_pct=0.0 if bat == 0.0 else bat,
     )
 
+
+def _sample_channels(sample: QuantizedSample) -> tuple[int, ...]:
+    """Flatten a QuantizedSample into an ordered 8-channel integer tuple."""
+    return (
+        sample.timestamp_ms,
+        *sample.pos_q,
+        *sample.vel_q,
+        sample.battery_q,
+    )
+
+
+def compress_frame(samples: Sequence[QuantizedSample]) -> bytes:
+    """Compress quantized telemetry samples into a delta-varint ZigZag frame with CRC-32."""
+    buf = bytearray(FRAME_MAGIC)
+    buf.append(FRAME_VERSION)
+    buf.append(FRAME_FLAGS_NONE)
+    buf.extend(encode_uvarint(len(samples)))
+    prev = (0,) * _CHANNEL_COUNT
+    for sample in samples:
+        if not isinstance(sample, QuantizedSample):
+            raise TypeError("samples must contain QuantizedSample instances")
+        curr = _sample_channels(sample)
+        for cur_val, prev_val in zip(curr, prev):
+            buf.extend(encode_svarint(cur_val - prev_val))
+        prev = curr
+    crc = zlib.crc32(buf) & 0xFFFFFFFF
+    buf.extend(struct.pack(">I", crc))
+    return bytes(buf)
+
