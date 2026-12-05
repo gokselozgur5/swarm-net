@@ -46,6 +46,7 @@ pub mod imu_preint;
 pub mod jammer_loc;
 pub mod jamming;
 pub mod lidar;
+pub mod lora_duty_cycle;
 pub mod los_guidance;
 pub mod mag_cal;
 pub mod magnetic_declination;
@@ -196,6 +197,10 @@ pub use icing_guard::{
 };
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
+pub use lora_duty_cycle::{
+    estimate_airtime, AirtimeEstimate, CodingRate, DutyCycleConfig, DutyCycleError,
+    DutyCycleRegulator, LoRaBandwidth, LoRaFrameParams, SpreadingFactor, TxPermit, TxRecord,
+};
 pub use los_guidance::{
     cross_track_error, l1_guidance_accel, pn_intercept_accel, LosConfig, LosError,
 };
