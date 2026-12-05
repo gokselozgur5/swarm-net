@@ -261,3 +261,46 @@ def compute_weighted_sla_score(breakdown: KpiScoreBreakdown, weights: KpiWeights
         + breakdown.completion_rate * w_comp
     )
     return _clamp_score(total)
+
+
+def classify_sla_tier(score: float, policy: SlaPolicy) -> SlaTier:
+    """Map a 0-100 SLA score onto a compliance tier."""
+    platinum, gold, silver, bronze = policy.tier_cutoffs
+    if score >= platinum:
+        return SlaTier.PLATINUM
+    if score >= gold:
+        return SlaTier.GOLD
+    if score >= silver:
+        return SlaTier.SILVER
+    if score >= bronze:
+        return SlaTier.BRONZE
+    return SlaTier.BREACH
+
+
+def detect_sla_breaches(
+    packet_loss_rate: float,
+    energy_efficiency: float,
+    formation_error_m: float,
+    completion_rate: float,
+    policy: SlaPolicy,
+) -> tuple[str, ...]:
+    """Return sorted breach identifiers for KPI metrics violating hard policy limits."""
+    breaches: list[str] = []
+    if packet_loss_rate > policy.max_packet_loss_rate:
+        breaches.append("packet_loss_exceeded")
+    if energy_efficiency < policy.min_energy_efficiency:
+        breaches.append("energy_efficiency_below_floor")
+    if formation_error_m > policy.max_formation_error_m:
+        breaches.append("formation_error_exceeded")
+    if completion_rate < policy.min_completion_rate:
+        breaches.append("completion_rate_below_floor")
+    return tuple(breaches)
+
+
+def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, float]:
+    total_w = sum(s.weight for s in samples)
+    loss = sum(s.packet_loss_rate * s.weight for s in samples) / total_w
+    energy = sum(s.energy_efficiency * s.weight for s in samples) / total_w
+    form = sum(s.formation_error_m * s.weight for s in samples) / total_w
+    comp = sum(s.completion_rate * s.weight for s in samples) / total_w
+    return (loss, energy, form, comp)
