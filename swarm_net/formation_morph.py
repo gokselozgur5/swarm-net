@@ -40,3 +40,33 @@ class MorphPlan:
     max_displacement: float
     min_inter_agent_dist: float
     dropped_ids: tuple[str, ...]
+
+
+def compute_corridor_slots(
+    kind: str,
+    center: Vec3,
+    count: int,
+    spacing: float = 5.0,
+    heading: float = 0.0,
+    corridor_width: float | None = None,
+) -> list[Vec3]:
+    """Generate formation slots laterally compressed to fit corridor_width if set."""
+    if corridor_width is not None and corridor_width <= 0.0:
+        raise ValueError("corridor_width must be positive")
+    slots = generate_formation(kind, center, count, spacing=spacing, heading=heading)
+    if corridor_width is None or len(slots) <= 1:
+        return slots
+    lat_x, lat_y = -math.sin(heading), math.cos(heading)
+    lats = [(p.x - center.x) * lat_x + (p.y - center.y) * lat_y for p in slots]
+    span = max(lats) - min(lats)
+    if span <= corridor_width or span <= 1e-9:
+        return slots
+    scale = corridor_width / span
+    return [
+        Vec3(
+            p.x + (lat * scale - lat) * lat_x,
+            p.y + (lat * scale - lat) * lat_y,
+            p.z,
+        )
+        for p, lat in zip(slots, lats)
+    ]
