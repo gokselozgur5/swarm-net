@@ -253,3 +253,41 @@ impl GeoCorridorRegistry {
         Err(GeoCorridorError::NoFeasibleShift)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn res(id: &str, y: f64, z: f64, min_z: f64, max_z: f64, t0: f64, t1: f64) -> CorridorReservation {
+        CorridorReservation {
+            id: id.to_string(),
+            corridor: GeoCorridor { start: Vec3::new(0.0, y, z), end: Vec3::new(100.0, y, z), radius_m: 10.0, min_alt_m: min_z, max_alt_m: max_z },
+            slot: TimeSlot::new(t0, t1).expect("valid slot"),
+        }
+    }
+
+    #[test]
+    fn test_segment_distance_and_containment() {
+        let r = res("c1", 0.0, 50.0, 40.0, 60.0, 0.0, 30.0);
+        assert!((point_to_segment_distance_3d(Vec3::new(50.0, 3.0, 54.0), r.corridor.start, r.corridor.end) - 5.0).abs() < 1e-9);
+        assert!(r.corridor.contains_point(Vec3::new(25.0, 6.0, 58.0)).unwrap());
+        assert!(!r.corridor.contains_point(Vec3::new(25.0, 11.0, 50.0)).unwrap());
+        assert!(!r.corridor.contains_point(Vec3::new(25.0, 0.0, 65.0)).unwrap());
+        assert!(matches!(TimeSlot::new(10.0, 10.0), Err(GeoCorridorError::InvalidTimeSlot)));
+    }
+
+    #[test]
+    fn test_time_slot_conflict_detection_and_release() {
+        let mut reg = GeoCorridorRegistry::new();
+        reg.reserve(res("a", 0.0, 50.0, 40.0, 60.0, 0.0, 20.0)).unwrap();
+        let conflicts = reg.detect_conflicts(&res("b", 12.0, 50.0, 40.0, 60.0, 10.0, 30.0)).unwrap();
+        assert_eq!(conflicts.len(), 1);
+        assert_eq!((conflicts[0].overlap_start_s, conflicts[0].overlap_end_s), (10.0, 20.0));
+        assert!(conflicts[0].clearance_gap_m < 0.0);
+        assert!(reg.detect_conflicts(&res("adj", 0.0, 50.0, 40.0, 60.0, 20.0, 40.0)).unwrap().is_empty());
+        assert!(reg.detect_conflicts(&res("high", 0.0, 80.0, 70.0, 90.0, 0.0, 20.0)).unwrap().is_empty());
+        assert!(reg.detect_conflicts(&res("far", 30.0, 50.0, 40.0, 60.0, 0.0, 20.0)).unwrap().is_empty());
+        reg.release("a").unwrap();
+        assert!(reg.detect_conflicts(&res("b", 12.0, 50.0, 40.0, 60.0, 10.0, 30.0)).unwrap().is_empty());
+    }
+}
