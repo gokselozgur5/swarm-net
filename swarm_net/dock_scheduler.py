@@ -156,5 +156,46 @@ class DockScheduler:
             raise ValueError(f"unknown pad_id: {pad_id}")
         self.pads[pad_id].healthy = healthy
 
+    def _build_reservation(
+        self, pad_id: str, req: TurnaroundRequest, start_s: float
+    ) -> PadReservation:
+        est = estimate_turnaround(req, self.config)
+        return PadReservation(
+            pad_id=pad_id,
+            uav_id=req.uav_id,
+            start_s=start_s,
+            ready_at_s=start_s + est.total_turnaround_s,
+            charge_time_s=est.charge_time_s,
+            priority=req.priority,
+            battery_margin_pct=req.battery_margin_pct,
+        )
+
+    def reserve_next(self, now_s: float = 0.0) -> PadReservation | None:
+        """Reserve the earliest healthy idle pad for the highest-priority UAV."""
+        if now_s < 0.0:
+            raise ValueError("now_s must be non-negative")
+        if not self._queue:
+            return None
+        free = [p for p in self.pads.values() if p.healthy and p.reserved_uav_id is None]
+        if not free:
+            return None
+        pad = min(free, key=lambda p: (p.available_at_s, p.pad_id))
+        req = self._queue.pop(0)
+        res = self._build_reservation(pad.pad_id, req, max(now_s, pad.available_at_s))
+        pad.reserved_uav_id = req.uav_id
+        pad.available_at_s = res.ready_at_s
+        return res
+
+    def release_pad(self, pad_id: str, completed_at_s: float | None = None) -> None:
+        """Release a pad reservation and optionally record completion time."""
+        if pad_id not in self.pads:
+            raise ValueError(f"unknown pad_id: {pad_id}")
+        pad = self.pads[pad_id]
+        pad.reserved_uav_id = None
+        if completed_at_s is not None:
+            pad.available_at_s = max(0.0, completed_at_s)
+
+
+
 
 
