@@ -173,3 +173,39 @@ impl AttitudeMatrix {
         ((trace - 1.0) * 0.5).clamp(-1.0, 1.0).acos()
     }
 }
+
+/// Indexed three-star triangle signature sorted by inter-star angular distance.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CatalogTriangle {
+    pub star_indices: [usize; 3],
+    pub sides_rad: [f64; 3],
+}
+
+/// Indexed unit-vector star catalog for lost-in-space triangle matching.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StarCatalog {
+    stars: Vec<CatalogStar>,
+    triangles: Vec<CatalogTriangle>,
+}
+
+fn sorted_sides_rad(a: Vec3, b: Vec3, c: Vec3) -> Result<[f64; 3], StarTrackerError> {
+    let mut sides = [
+        angular_separation_rad(a, b)?,
+        angular_separation_rad(b, c)?,
+        angular_separation_rad(a, c)?,
+    ];
+    sides.sort_by(|x, y| x.total_cmp(y));
+    Ok(sides)
+}
+
+impl StarCatalog {
+    /// Returns the normalized catalog stars.
+    pub fn stars(&self) -> &[CatalogStar] {
+        &self.stars
+    }
+
+    /// Returns the sorted catalog triangle signatures.
+    pub fn triangles(&self) -> &[CatalogTriangle] {
+        &self.triangles
+    }
+}
