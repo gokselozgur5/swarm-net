@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 import math
 
@@ -87,3 +87,45 @@ class HeartbeatResponse:
     accepted: bool
     lease_until_s: float = 0.0
 
+
+
+@dataclass
+class SwarmConsensusRaft:
+    """Raft-inspired leader election node with split-brain term lease guard."""
+
+    node_id: str
+    config: RaftConfig
+    role: RaftRole = RaftRole.FOLLOWER
+    current_term: int = 0
+    voted_for: str | None = None
+    leader_id: str | None = None
+    votes_received: set[str] = field(default_factory=set)
+    last_heartbeat_s: float = 0.0
+    lease_expires_s: float = 0.0
+    commit_index: int = 0
+    last_log_index: int = 0
+    last_log_term: int = 0
+
+    def __post_init__(self) -> None:
+        if not self.node_id or not self.node_id.strip():
+            raise ValueError("node_id must be non-empty")
+
+    def step_down(self, new_term: int) -> None:
+        """Transition to follower at new_term and clear election/lease state."""
+        if new_term > self.current_term:
+            self.current_term = new_term
+            self.voted_for = None
+        self.role = RaftRole.FOLLOWER
+        self.leader_id = None
+        self.votes_received.clear()
+        self.lease_expires_s = 0.0
+
+    def has_valid_lease(self, now_s: float) -> bool:
+        """Return True if a leader term lease is currently active at now_s."""
+        return self.leader_id is not None and now_s < self.lease_expires_s
+
+    def is_election_due(self, now_s: float) -> bool:
+        """Return True if a non-leader exceeded election_timeout_s."""
+        if self.role == RaftRole.LEADER:
+            return False
+        return (now_s - self.last_heartbeat_s) >= self.config.election_timeout_s
