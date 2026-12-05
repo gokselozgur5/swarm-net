@@ -272,3 +272,40 @@ impl FlightRecorder {
         window
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(ts: f64, severity: FrameSeverity, fault_code: u16) -> FlightSample {
+        FlightSample { timestamp_s: ts, agent_id: 7, severity, fault_code, position: [ts, 0.0, 10.0], velocity: [1.0, 0.0, 0.0] }
+    }
+
+    #[test]
+    fn config_validation_rejects_invalid_bounds() {
+        assert_eq!(FlightRecorder::new(RecorderConfig { capacity: 0, post_trigger_frames: 0, enforce_monotonic_ts: true }).unwrap_err(), FlightRecorderError::InvalidCapacity);
+        assert_eq!(FlightRecorder::new(RecorderConfig { capacity: 4, post_trigger_frames: 4, enforce_monotonic_ts: true }).unwrap_err(), FlightRecorderError::InvalidPostTriggerWindow);
+        assert!(FlightRecorder::new(RecorderConfig { capacity: 4, post_trigger_frames: 3, enforce_monotonic_ts: true }).is_ok());
+    }
+
+    #[test]
+    fn ring_buffer_overwrites_oldest_and_counts_drops() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 3, post_trigger_frames: 1, enforce_monotonic_ts: true }).unwrap();
+        for i in 0..5 {
+            assert_eq!(rec.record(sample(i as f64, FrameSeverity::Telemetry, 0)), Ok(RecorderState::Armed));
+        }
+        assert_eq!(rec.len(), 3);
+        assert_eq!(rec.dropped_frames(), 2);
+        let seqs: Vec<u64> = rec.export_window().frames.iter().map(|f| f.seq).collect();
+        assert_eq!(seqs, vec![2, 3, 4]);
+    }
+
+    #[test]
+    fn rejects_invalid_and_backward_timestamps() {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: 4, post_trigger_frames: 1, enforce_monotonic_ts: true }).unwrap();
+        assert_eq!(rec.record(sample(-0.1, FrameSeverity::Telemetry, 0)), Err(FlightRecorderError::InvalidTimestamp));
+        assert_eq!(rec.record(sample(f64::NAN, FrameSeverity::Telemetry, 0)), Err(FlightRecorderError::InvalidTimestamp));
+        assert!(rec.record(sample(2.0, FrameSeverity::Telemetry, 0)).is_ok());
+        assert_eq!(rec.record(sample(1.5, FrameSeverity::Telemetry, 0)), Err(FlightRecorderError::NonMonotonicTimestamp));
+    }
+}
