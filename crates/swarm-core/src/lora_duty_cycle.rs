@@ -88,3 +88,53 @@ impl CodingRate {
         self as u8
     }
 }
+
+/// Physical-layer frame parameters used for Semtech LoRa Time-on-Air calculation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoRaFrameParams {
+    pub sf: SpreadingFactor,
+    pub bw: LoRaBandwidth,
+    pub cr: CodingRate,
+    pub payload_bytes: u16,
+    pub preamble_symbols: u16,
+    pub explicit_header: bool,
+    pub crc_enabled: bool,
+    pub low_data_rate_opt: Option<bool>,
+}
+
+impl Default for LoRaFrameParams {
+    fn default() -> Self {
+        Self {
+            sf: SpreadingFactor::Sf7,
+            bw: LoRaBandwidth::Bw125kHz,
+            cr: CodingRate::Cr4_5,
+            payload_bytes: 32,
+            preamble_symbols: 8,
+            explicit_header: true,
+            crc_enabled: true,
+            low_data_rate_opt: None,
+        }
+    }
+}
+
+impl LoRaFrameParams {
+    /// Validates payload length (`<= 255`) and minimum preamble (`>= 6` symbols).
+    pub fn validate(&self) -> Result<(), DutyCycleError> {
+        if self.payload_bytes > 255 || self.preamble_symbols < 6 {
+            return Err(DutyCycleError::InvalidFrameParams);
+        }
+        Ok(())
+    }
+}
+
+/// Breakdown of Semtech LoRa frame airtime in microseconds and milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AirtimeEstimate {
+    pub symbol_duration_ms: f64,
+    pub preamble_ms: f64,
+    pub payload_ms: f64,
+    pub total_ms: f64,
+    pub total_us: u64,
+    pub payload_symbols: u32,
+    pub low_data_rate_opt: bool,
+}
