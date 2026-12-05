@@ -201,3 +201,32 @@ def evaluate_landing_site(
         safe_to_land=(reason == ""),
         rejection_reason=reason,
     )
+
+
+def estimate_ground_plane(
+    points: Sequence[Vec3],
+    thresholds: LandingThresholds = LandingThresholds(),
+) -> GroundPlaneEstimate:
+    """Estimate dominant ground plane via deterministic RANSAC and score landing safety."""
+    pts = _validate_points(points)
+    rng = random.Random(thresholds.seed)
+    best_plane: Optional[PlaneModel] = None
+    best_score = (-1, -math.inf)
+    for _ in range(thresholds.max_iterations):
+        i, j, k = rng.sample(range(len(pts)), 3)
+        cand = fit_plane_three_points(pts[i], pts[j], pts[k])
+        if cand is None:
+            continue
+        inliers, rms = compute_inlier_metrics(cand, pts, thresholds.inlier_distance_m)
+        score = (len(inliers), -rms)
+        if score > best_score:
+            best_score, best_plane = score, cand
+    if best_plane is None:
+        raise ValueError("failed to fit non-degenerate plane from point cloud")
+    inliers, rms = compute_inlier_metrics(best_plane, pts, thresholds.inlier_distance_m)
+    refined = refine_plane_inliers([pts[idx] for idx in inliers])
+    if refined is not None:
+        r_inliers, r_rms = compute_inlier_metrics(refined, pts, thresholds.inlier_distance_m)
+        if (len(r_inliers), -r_rms) >= (len(inliers), -rms):
+            best_plane, inliers, rms = refined, r_inliers, r_rms
+    return evaluate_landing_site(best_plane, len(inliers), len(pts), rms, thresholds)
