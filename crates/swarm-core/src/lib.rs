@@ -15,6 +15,7 @@ pub mod bench_sim;
 pub mod boustrophedon;
 pub mod cbf_3d;
 pub mod checkpoint;
+pub mod comms_blackout;
 pub mod consensus;
 pub mod coop_ugv;
 pub mod cot;
