@@ -29,3 +29,29 @@ def _require_positive(value: float, name: str) -> float:
     if val <= 0.0:
         raise ValueError(f"{name} must be positive")
     return val
+
+
+@dataclass(frozen=True)
+class PitotCalParams:
+    """Pitot-static sensor calibration parameters."""
+
+    scale_factor: float = 1.0
+    zero_offset_pa: float = 0.0
+    position_scale: float = 1.0
+    position_offset_mps: float = 0.0
+    min_dp_pa: float = 0.0
+
+    def __post_init__(self) -> None:
+        _require_positive(self.scale_factor, "scale_factor")
+        _require_finite(self.zero_offset_pa, "zero_offset_pa")
+        _require_positive(self.position_scale, "position_scale")
+        _require_finite(self.position_offset_mps, "position_offset_mps")
+        _require_finite(self.min_dp_pa, "min_dp_pa")
+        if self.min_dp_pa < 0.0:
+            raise ValueError("min_dp_pa must be non-negative")
+
+    def apply_dp(self, raw_dp_pa: float) -> float:
+        """Apply zero-offset removal, scale correction, and deadband clamp."""
+        raw = _require_finite(raw_dp_pa, "raw_dp_pa")
+        dp = (raw - self.zero_offset_pa) * self.scale_factor
+        return 0.0 if dp <= self.min_dp_pa else dp
