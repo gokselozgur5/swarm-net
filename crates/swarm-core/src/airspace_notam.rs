@@ -295,3 +295,42 @@ impl NotamRegistry {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cylinder_notice(id: &str, start_s: f64, end_s: f64) -> NotamNotice {
+        NotamNotice {
+            id: id.to_string(),
+            severity: NotamSeverity::Restricted,
+            window: TimeWindow::new(start_s, end_s).expect("valid window"),
+            volume: TfrVolume::Cylinder {
+                center: Vec3::new(100.0, 0.0, 0.0),
+                radius_m: 30.0,
+                min_alt_m: 10.0,
+                max_alt_m: 90.0,
+            },
+            reason: "TFR drill".to_string(),
+        }
+    }
+
+    #[test]
+    fn window_filtering_and_registry_validation() {
+        assert_eq!(TimeWindow::new(200.0, 100.0), Err(NotamError::InvalidTimeWindow));
+        let mut reg = NotamRegistry::new();
+        reg.add_notice(cylinder_notice("N1", 100.0, 200.0)).expect("add N1");
+        assert_eq!(
+            reg.add_notice(cylinder_notice("N1", 100.0, 200.0)),
+            Err(NotamError::DuplicateNotice("N1".to_string()))
+        );
+        assert_eq!(reg.active_notices(99.0).len(), 0);
+        assert_eq!(reg.active_notices(150.0).len(), 1);
+        assert_eq!(reg.active_notices(201.0).len(), 0);
+        assert!(!reg.is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0).unwrap());
+        assert!(reg.is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 0.0).unwrap());
+        assert!(!reg.is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 10.0).unwrap());
+        reg.remove_notice("N1").expect("remove N1");
+        assert!(reg.is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0).unwrap());
+    }
+}
