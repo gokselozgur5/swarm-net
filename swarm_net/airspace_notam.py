@@ -47,3 +47,53 @@ class NotamWindow:
     def overlaps(self, t_start: float, t_end: float) -> bool:
         """Return True if [t_start, t_end] intersects this window."""
         return self.start_s < t_end and t_start < self.end_s
+
+
+def _clip_axis(v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float) -> tuple[float, float] | None:
+    if abs(dv) <= 1e-12:
+        return (t_lo, t_hi) if lo <= v0 <= hi else None
+    a, b = (lo - v0) / dv, (hi - v0) / dv
+    n_lo, n_hi = max(t_lo, min(a, b)), min(t_hi, max(a, b))
+    return (n_lo, n_hi) if n_lo <= n_hi else None
+
+
+@dataclass(frozen=True)
+class TfrCylinder:
+    """Vertical 3D cylindrical TFR volume."""
+    center_x: float
+    center_y: float
+    radius_m: float
+    min_z_m: float = 0.0
+    max_z_m: float = float("inf")
+
+    def __post_init__(self) -> None:
+        if not (math.isfinite(self.center_x) and math.isfinite(self.center_y) and math.isfinite(self.radius_m)):
+            raise ValueError("TfrCylinder center and radius must be finite")
+        if self.radius_m <= 0.0 or not math.isfinite(self.min_z_m) or self.max_z_m < self.min_z_m:
+            raise ValueError("TfrCylinder requires radius_m > 0 and min_z_m <= max_z_m")
+
+    def center_xy(self) -> tuple[float, float]:
+        return (self.center_x, self.center_y)
+
+    def top_clearance_z(self, margin_m: float) -> float | None:
+        return self.max_z_m + margin_m if math.isfinite(self.max_z_m) else None
+
+    def contains(self, point: Point3D, margin_m: float = 0.0) -> bool:
+        """Return True if point lies inside cylinder expanded by margin_m."""
+        _validate_point(point, "point")
+        in_z = self.min_z_m - margin_m <= point[2] <= self.max_z_m + margin_m
+        return in_z and math.hypot(point[0] - self.center_x, point[1] - self.center_y) <= self.radius_m + margin_m
+
+    def intersects_segment(self, p0: Point3D, p1: Point3D, margin_m: float = 0.0) -> bool:
+        """Return True if 3D segment [p0, p1] intersects cylinder plus margin_m."""
+        _validate_point(p0, "p0")
+        _validate_point(p1, "p1")
+        clipped = _clip_axis(p0[2], p1[2] - p0[2], self.min_z_m - margin_m, self.max_z_m + margin_m, 0.0, 1.0)
+        if clipped is None:
+            return False
+        t_lo, t_hi = clipped
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        ax, ay, sx, sy = p0[0] + t_lo * dx, p0[1] + t_lo * dy, (t_hi - t_lo) * dx, (t_hi - t_lo) * dy
+        ss = sx * sx + sy * sy
+        u = 0.0 if ss <= 1e-12 else max(0.0, min(1.0, ((self.center_x - ax) * sx + (self.center_y - ay) * sy) / ss))
+        return math.hypot(ax + u * sx - self.center_x, ay + u * sy - self.center_y) <= self.radius_m + margin_m
