@@ -214,3 +214,34 @@ class MagneticAnomalyDetector:
             self._mag_rejected, self._mag_rejected, (not prev and self._mag_rejected),
             source, self._anomaly_count, self._recovery_count, self._reject_dwell_s, residual,
         )
+
+    def set_reference(self, reference: MagneticReference) -> None:
+        """Update local geomagnetic reference vector during flight."""
+        self._ref = reference
+
+    def update_ned(
+        self, north_nt: float, east_nt: float, down_nt: float, dt_s: float = 0.1,
+    ) -> MagneticAnomalyStatus:
+        """Evaluate an Earth-frame NED magnetometer sample and step hysteresis state."""
+        norm_nt, incl_deg = field_norm_and_inclination(north_nt, east_nt, down_nt)
+        residual = evaluate_field_residual(norm_nt, incl_deg, self._ref, self._cfg)
+        return self._step(residual, dt_s)
+
+    def update_body(
+        self, bx_nt: float, by_nt: float, bz_nt: float,
+        roll_rad: float = 0.0, pitch_rad: float = 0.0, dt_s: float = 0.1,
+    ) -> MagneticAnomalyStatus:
+        """Evaluate a body-frame magnetometer sample with roll/pitch tilt compensation."""
+        norm_nt, incl_deg = body_field_norm_and_inclination(bx_nt, by_nt, bz_nt, roll_rad, pitch_rad)
+        residual = evaluate_field_residual(norm_nt, incl_deg, self._ref, self._cfg)
+        return self._step(residual, dt_s)
+
+
+def detect_magnetic_anomaly(
+    measured_ned_nt: tuple[float, float, float],
+    reference: MagneticReference,
+    config: MagneticAnomalyConfig | None = None,
+) -> MagneticResidual:
+    """Run stateless norm and inclination residual check on one NED sample."""
+    norm_nt, incl_deg = field_norm_and_inclination(*measured_ned_nt)
+    return evaluate_field_residual(norm_nt, incl_deg, reference, config)
