@@ -98,3 +98,36 @@ impl ReleaseState {
         Ok(())
     }
 }
+
+/// Computes `(descent_time_s, impact_vertical_speed_mps, hit_during_deploy)`.
+pub fn compute_descent_profile(
+    cfg: &ParachuteConfig,
+    state: &ReleaseState,
+) -> Result<(f64, f64, bool), LandingError> {
+    cfg.validate()?;
+    state.validate()?;
+    let (z0, vz0, g, td) = (state.position.z, state.velocity.z, cfg.gravity_mps2, cfg.deploy_delay_s);
+    let z_deploy = z0 + vz0 * td - 0.5 * g * td * td;
+    if z_deploy <= 0.0 {
+        let v_imp = (vz0 * vz0 + 2.0 * g * z0).sqrt();
+        return Ok(((vz0 + v_imp) / g, v_imp, true));
+    }
+    let t_total = td + z_deploy / cfg.canopy_sink_rate_mps;
+    Ok((t_total, cfg.canopy_sink_rate_mps, false))
+}
+
+/// Predicts mean horizontal landing center `[x, y]` with wind drift and velocity decay.
+pub fn predict_landing_center(
+    cfg: &ParachuteConfig,
+    state: &ReleaseState,
+) -> Result<[f64; 2], LandingError> {
+    let (t_total, _, _) = compute_descent_profile(cfg, state)?;
+    let tau = cfg.ballistic_tau_s;
+    let throw_scale = tau * (1.0 - (-t_total / tau).exp());
+    let dvx = state.velocity.x - state.wind_xy[0];
+    let dvy = state.velocity.y - state.wind_xy[1];
+    Ok([
+        state.position.x + state.wind_xy[0] * t_total + dvx * throw_scale,
+        state.position.y + state.wind_xy[1] * t_total + dvy * throw_scale,
+    ])
+}
