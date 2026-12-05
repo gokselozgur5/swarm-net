@@ -210,3 +210,32 @@ pub fn evaluate_bundle(
         net_value: reward - travel_cost - battery_penalty,
     })
 }
+
+/// Computes the marginal net value gained by appending a candidate task to a bundle.
+pub fn marginal_task_value(
+    agent: &AuctionAgent,
+    current_bundle: &[AuctionTask],
+    candidate: &AuctionTask,
+    config: &AuctionConfig,
+) -> Result<f64, AuctionError> {
+    if current_bundle.is_empty() {
+        return Ok(evaluate_bundle(agent, &[*candidate], config)?.net_value);
+    }
+    let base = evaluate_bundle(agent, current_bundle, config)?.net_value;
+    let mut extended = current_bundle.to_vec();
+    extended.push(*candidate);
+    let updated = evaluate_bundle(agent, &extended, config)?.net_value;
+    Ok(updated - base)
+}
+
+fn to_bundle_bid(agent_id: u32, bundle: &[AuctionTask], eval: BundleEvaluation) -> BundleBid {
+    BundleBid {
+        agent_id,
+        task_ids: bundle.iter().map(|t| t.id).collect(),
+        travel_cost: eval.travel_cost,
+        battery_penalty: eval.battery_penalty,
+        gross_reward: eval.gross_reward,
+        net_value: eval.net_value,
+        remaining_battery_pct: eval.remaining_battery_pct,
+    }
+}
