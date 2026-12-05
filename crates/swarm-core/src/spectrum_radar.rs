@@ -198,3 +198,49 @@ pub struct InterferenceEvent {
     pub peak_power_dbm: f64,
     pub excess_db: f64,
 }
+
+fn build_interference_event(
+    sweep: &SpectrumSweep,
+    floor_dbm: f64,
+    start: usize,
+    end: usize,
+    peak_power_dbm: f64,
+    config: &RadarConfig,
+) -> InterferenceEvent {
+    let bandwidth_mhz = (end - start) as f64 * sweep.bin_width_mhz;
+    let center_freq_mhz = sweep.start_freq_mhz + ((start + end) as f64 * 0.5) * sweep.bin_width_mhz;
+    let class = if bandwidth_mhz >= config.wideband_min_bw_mhz {
+        InterferenceClass::WidebandJammer
+    } else {
+        InterferenceClass::NarrowbandJammer
+    };
+    let excess_db = peak_power_dbm - floor_dbm;
+    InterferenceEvent { class, center_freq_mhz, bandwidth_mhz, peak_power_dbm, excess_db }
+}
+
+/// Classifies contiguous narrowband and wideband interference in a sweep.
+pub fn classify_interference(
+    sweep: &SpectrumSweep,
+    config: &RadarConfig,
+) -> Result<Vec<InterferenceEvent>, SpectrumRadarError> {
+    config.validate()?;
+    let floor_dbm = estimate_noise_floor_dbm(&sweep.powers_dbm, config.noise_percentile)?;
+    let threshold = floor_dbm + config.interference_margin_db;
+    let mut events = Vec::new();
+    let mut active: Option<(usize, f64)> = None;
+    for (idx, &pwr) in sweep.powers_dbm.iter().enumerate() {
+        if pwr >= threshold {
+            active = Some(match active {
+                Some((start, peak)) => (start, peak.max(pwr)),
+                None => (idx, pwr),
+            });
+        } else if let Some((start, peak)) = active.take() {
+            events.push(build_interference_event(sweep, floor_dbm, start, idx, peak, config));
+        }
+    }
+    if let Some((start, peak)) = active {
+        let end = sweep.powers_dbm.len();
+        events.push(build_interference_event(sweep, floor_dbm, start, end, peak, config));
+    }
+    Ok(events)
+}
