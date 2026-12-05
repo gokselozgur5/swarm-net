@@ -201,3 +201,50 @@ class FlightRecorder:
             if slot is not None:
                 ordered.append(copy.deepcopy(slot))
         return tuple(ordered)
+
+    def trigger_fault(self, reason: str, *, timestamp_s: float | None = None) -> FaultMarker:
+        """Latch fault trigger and enter post-fault capture or frozen state."""
+        if self._state != RecorderState.ARMED:
+            raise RuntimeError("recorder already triggered or frozen")
+        if not reason or not reason.strip():
+            raise ValueError("reason must be non-empty")
+        ts = (self._last_timestamp_s if self._last_timestamp_s is not None else 0.0) if timestamp_s is None else timestamp_s
+        if not math.isfinite(ts):
+            raise ValueError("timestamp_s must be finite")
+        trigger_seq = self._next_seq - 1 if self._next_seq > 0 else None
+        post_rem = self.config.post_fault_frames
+        self._fault = FaultMarker(trigger_seq, ts, reason, post_rem)
+        self._state = RecorderState.FROZEN if post_rem == 0 else RecorderState.POST_CAPTURE
+        return self._fault
+
+    def record(
+        self,
+        timestamp_s: float,
+        channel: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        fault_flag: bool = False,
+        fault_reason: str | None = None,
+    ) -> FlightFrame | None:
+        """Record one frame unless frozen; return None when already frozen."""
+        if not math.isfinite(timestamp_s):
+            raise ValueError("timestamp_s must be finite")
+        if self._last_timestamp_s is not None and timestamp_s < self._last_timestamp_s:
+            raise ValueError("timestamp_s must be monotonic")
+        if not channel or not channel.strip():
+            raise ValueError("channel must be non-empty")
+        if self._state == RecorderState.FROZEN:
+            return None
+        data = copy.deepcopy(payload) if payload is not None else {}
+        frame = FlightFrame(self._next_seq, timestamp_s, channel, data, fault_flag)
+        self._next_seq += 1
+        self._last_timestamp_s = timestamp_s
+        self._push_frame(frame)
+        if self._state == RecorderState.ARMED and fault_flag:
+            self.trigger_fault(fault_reason or "frame_fault", timestamp_s=timestamp_s)
+        elif self._state == RecorderState.POST_CAPTURE and self._fault is not None:
+            rem = max(0, self._fault.post_remaining - 1)
+            self._fault = FaultMarker(self._fault.trigger_seq, self._fault.trigger_timestamp_s, self._fault.reason, rem)
+            if rem == 0:
+                self._state = RecorderState.FROZEN
+        return copy.deepcopy(frame)
