@@ -68,6 +68,26 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(holders, ["uav-2"])
         self.assertEqual(tasks["t-1"].assigned_to, "uav-2")
 
+    def test_live_drone_stale_heartbeat_loses_task_on_step(self) -> None:
+        coord = SwarmCoordinator(heartbeat_timeout=0.5)
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(30.0, 0.0, 10.0)),
+        }
+        tasks = {"t1": Task("t1", Vec3(15.0, 0.0, 10.0))}
+        sim = SwarmSimulation(drones, tasks, coordinator=coord, speed_mps=2.0)
+        sim.step(dt=1.0)
+        assignee = tasks["t1"].assigned_to
+        self.assertIsNotNone(assignee)
+        self.assertFalse(tasks["t1"].completed)
+        other = "d2" if assignee == "d1" else "d1"
+        drones[assignee].last_heartbeat = -100.0
+        drones[assignee].alive = True
+        drones[assignee].battery = 5.0
+        sim.step(dt=1.0)
+        self.assertEqual(tasks["t1"].assigned_to, other)
+        self.assertIsNone(drones[assignee].active_task_id)
+
 
 if __name__ == "__main__":
     unittest.main()
