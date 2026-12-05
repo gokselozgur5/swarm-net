@@ -239,3 +239,53 @@ fn to_bundle_bid(agent_id: u32, bundle: &[AuctionTask], eval: BundleEvaluation) 
         remaining_battery_pct: eval.remaining_battery_pct,
     }
 }
+
+/// Generates positive-value singleton and marginal-greedy bundle bids for one agent.
+pub fn build_agent_bids(
+    agent: &AuctionAgent,
+    tasks: &[AuctionTask],
+    config: &AuctionConfig,
+) -> Result<Vec<BundleBid>, AuctionError> {
+    config.validate()?;
+    agent.validate()?;
+    let mut seen_task_ids = HashSet::new();
+    let mut bids = Vec::new();
+    for task in tasks {
+        task.validate()?;
+        if !seen_task_ids.insert(task.id) {
+            return Err(AuctionError::DuplicateId);
+        }
+        if let Ok(eval) = evaluate_bundle(agent, &[*task], config) {
+            if eval.net_value > 0.0 {
+                bids.push(to_bundle_bid(agent.id, &[*task], eval));
+            }
+        }
+    }
+    let cap = agent.max_bundle_size.min(config.max_bundle_size);
+    let mut current: Vec<AuctionTask> = Vec::new();
+    while current.len() < cap {
+        let mut best: Option<(AuctionTask, f64)> = None;
+        for task in tasks {
+            if current.iter().any(|t| t.id == task.id) {
+                continue;
+            }
+            if let Ok(marginal) = marginal_task_value(agent, &current, task, config) {
+                if marginal > 0.0
+                    && best.is_none_or(|(bt, bm)| marginal > bm || (marginal == bm && task.id < bt.id))
+                {
+                    best = Some((*task, marginal));
+                }
+            }
+        }
+        let Some((next_task, _)) = best else { break };
+        current.push(next_task);
+        if current.len() > 1 {
+            if let Ok(eval) = evaluate_bundle(agent, &current, config) {
+                if eval.net_value > 0.0 {
+                    bids.push(to_bundle_bid(agent.id, &current, eval));
+                }
+            }
+        }
+    }
+    Ok(bids)
+}
