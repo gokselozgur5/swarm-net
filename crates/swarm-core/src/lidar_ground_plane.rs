@@ -256,3 +256,51 @@ pub fn assess_landing_site(
     let estimate = estimate_ground_plane(points, ransac)?;
     evaluate_landing_safety(estimate, safety)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn three_point_fit_upward_orientation_and_collinearity_guard() {
+        let p0 = Vec3::new(0.0, 0.0, 1.5);
+        let p1 = Vec3::new(0.0, 1.0, 1.5);
+        let p2 = Vec3::new(1.0, 0.0, 1.5);
+        let plane = fit_plane_from_three_points(p0, p1, p2, 1e-6).unwrap();
+        assert!((plane.normal.z - 1.0).abs() < 1e-12);
+        assert!((plane.d + 1.5).abs() < 1e-12);
+        assert!(plane.tilt_deg.abs() < 1e-9);
+        assert!((plane.height_at(4.0, -2.0).unwrap() - 1.5).abs() < 1e-12);
+
+        let collinear = fit_plane_from_three_points(
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+            Vec3::new(2.0, 2.0, 0.0),
+            1e-6,
+        );
+        assert!(collinear.is_none());
+    }
+
+    #[test]
+    fn tilt_angle_matches_known_ramp_slope() {
+        let slope_rad = 30.0_f64.to_radians();
+        let p0 = Vec3::new(0.0, 0.0, 0.0);
+        let p1 = Vec3::new(1.0, 0.0, slope_rad.tan());
+        let p2 = Vec3::new(0.0, 1.0, 0.0);
+        let plane = fit_plane_from_three_points(p0, p1, p2, 1e-6).unwrap();
+        assert!((plane.tilt_deg - 30.0).abs() < 1e-9);
+        assert!((plane.signed_distance(Vec3::new(0.0, 0.0, 1.0)) - plane.normal.z).abs() < 1e-9);
+    }
+
+    #[test]
+    fn validation_rejects_bad_inputs_and_degenerate_clouds() {
+        let cfg = RansacConfig::default();
+        assert_eq!(estimate_ground_plane(&[Vec3::default(); 2], &cfg), Err(GroundPlaneError::InsufficientPoints));
+        let nan_pts = [Vec3::default(), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, f64::NAN, 0.0)];
+        assert_eq!(estimate_ground_plane(&nan_pts, &cfg), Err(GroundPlaneError::NonFinitePoint));
+        let line = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)];
+        assert_eq!(estimate_ground_plane(&line, &cfg), Err(GroundPlaneError::DegenerateCloud));
+        let bad_cfg = RansacConfig { inlier_threshold_m: 0.0, ..cfg };
+        assert!(matches!(estimate_ground_plane(&line, &bad_cfg), Err(GroundPlaneError::InvalidConfig(_))));
+    }
+}
