@@ -150,3 +150,52 @@ impl MeshCongestionQueue {
         })
     }
 }
+
+impl MeshCongestionQueue {
+    /// Advances the token bucket by `dt_ms` milliseconds up to `burst_bytes`.
+    pub fn refill(&mut self, dt_ms: u64) {
+        let added = (self.config.bandwidth_bytes_per_sec as u128) * (dt_ms as u128);
+        let max_tokens = (self.config.burst_bytes as u128) * 1000;
+        self.token_millibytes = self.token_millibytes.saturating_add(added).min(max_tokens);
+    }
+
+    /// Returns currently available whole-byte transmit budget.
+    pub fn available_budget_bytes(&self) -> usize {
+        (self.token_millibytes / 1000) as usize
+    }
+
+    /// Returns total bytes currently buffered across all traffic classes.
+    pub const fn queued_bytes(&self) -> usize {
+        self.queued_bytes
+    }
+
+    /// Returns the number of queued packets in a single traffic class.
+    pub fn queued_packets(&self, class: TrafficClass) -> usize {
+        self.queues[class.index()].len()
+    }
+
+    /// Returns deterministic per-class admission, dispatch, and drop statistics.
+    pub const fn stats(&self) -> &DropStats {
+        &self.stats
+    }
+
+    fn record_drop(&mut self, class: TrafficClass, bytes: usize, preempted: bool) {
+        let entry = &mut self.stats.per_class[class.index()];
+        entry.dropped_packets += 1;
+        entry.dropped_bytes += bytes as u64;
+        if preempted {
+            entry.preempted_packets += 1;
+        }
+    }
+
+    fn shed_one_lower(&mut self, incoming: TrafficClass) -> bool {
+        for idx in (incoming.index() + 1..TrafficClass::ALL.len()).rev() {
+            if let Some(victim) = self.queues[idx].pop_front() {
+                self.queued_bytes -= victim.bytes;
+                self.record_drop(victim.class, victim.bytes, true);
+                return true;
+            }
+        }
+        false
+    }
+}
