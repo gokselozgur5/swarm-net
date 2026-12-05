@@ -184,3 +184,51 @@ def estimate_declination_inclination(
     if not est.valid:
         raise ValueError(f"Geomagnetic declination unreliable: {est.reason}")
     return est.declination_deg, est.inclination_deg
+
+
+class DeclinationCorrector:
+    """Cached position-aware converter between magnetic and true headings."""
+
+    def __init__(
+        self, model: GeomagneticModel = DEFAULT_DIPOLE_MODEL, min_horizontal_nt: float = 100.0,
+        cache_pos_tol_deg: float = 0.05, cache_alt_tol_km: float = 0.5, cache_year_tol: float = 0.1,
+    ) -> None:
+        if any(not math.isfinite(v) or v < 0.0 for v in (cache_pos_tol_deg, cache_alt_tol_km, cache_year_tol)):
+            raise ValueError("cache tolerances must be finite and non-negative")
+        self._model, self._min_h = model, min_horizontal_nt
+        self._tols = (cache_pos_tol_deg, cache_alt_tol_km, cache_year_tol)
+        self._cached: tuple[float, float, float, float, MagneticFieldEstimate] | None = None
+
+    def invalidate(self) -> None:
+        """Clear any cached geomagnetic field estimate."""
+        self._cached = None
+
+    def field_at(self, lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0) -> MagneticFieldEstimate:
+        """Return cached or freshly estimated geomagnetic field for (lat, lon, alt, year)."""
+        validate_geomagnetic_inputs(lat_deg, lon_deg, alt_km, year, self._model)
+        if self._cached is not None:
+            c_lat, c_lon, c_alt, c_yr, est = self._cached
+            d_lon = abs(wrap_deg_180(lon_deg - c_lon))
+            if abs(lat_deg - c_lat) <= self._tols[0] and d_lon <= self._tols[0] and abs(alt_km - c_alt) <= self._tols[1] and abs(year - c_yr) <= self._tols[2]:
+                return est
+        est = estimate_magnetic_field(lat_deg, lon_deg, alt_km, year, self._model, self._min_h)
+        self._cached = (lat_deg, lon_deg, alt_km, year, est)
+        return est
+
+    def _valid_declination(self, lat_deg: float, lon_deg: float, alt_km: float, year: float) -> float:
+        est = self.field_at(lat_deg, lon_deg, alt_km, year)
+        if not est.valid:
+            raise ValueError(f"Magnetic heading unreliable: {est.reason}")
+        return est.declination_deg
+
+    def to_true_heading(
+        self, magnetic_heading_deg: float, lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
+    ) -> float:
+        """Convert magnetic heading to True North heading at (lat, lon, alt, year)."""
+        return magnetic_to_true_heading(magnetic_heading_deg, self._valid_declination(lat_deg, lon_deg, alt_km, year))
+
+    def to_magnetic_heading(
+        self, true_heading_deg: float, lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
+    ) -> float:
+        """Convert True North heading to magnetic heading at (lat, lon, alt, year)."""
+        return true_to_magnetic_heading(true_heading_deg, self._valid_declination(lat_deg, lon_deg, alt_km, year))
