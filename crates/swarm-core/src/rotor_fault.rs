@@ -152,3 +152,44 @@ pub struct AllocationResult {
     pub recommended_descent_mps: f64,
     pub yaw_authority_lost: bool,
 }
+
+fn rotor_geometry(airframe: AirframeType, idx: usize) -> (f64, f64) {
+    use std::f64::consts::{FRAC_PI_3, FRAC_PI_4, FRAC_PI_6};
+    match airframe {
+        AirframeType::QuadX => match idx {
+            0 => (FRAC_PI_4, -1.0),
+            1 => (-3.0 * FRAC_PI_4, -1.0),
+            2 => (-FRAC_PI_4, 1.0),
+            _ => (3.0 * FRAC_PI_4, 1.0),
+        },
+        AirframeType::HexX => {
+            let angle = FRAC_PI_6 + (idx as f64) * FRAC_PI_3;
+            let spin = if idx % 2 == 0 { 1.0 } else { -1.0 };
+            (angle, spin)
+        }
+    }
+}
+
+/// Builds the 4x6 wrench mixer matrix `[thrust, roll, pitch, yaw]` for the airframe.
+pub fn build_mixer_matrix(config: &RotorConfig) -> [[f64; 6]; 4] {
+    let mut m = [[0.0; 6]; 4];
+    for i in 0..config.airframe.rotor_count() {
+        let (angle, spin) = rotor_geometry(config.airframe, i);
+        m[0][i] = 1.0;
+        m[1][i] = -config.arm_length_m * angle.sin();
+        m[2][i] = config.arm_length_m * angle.cos();
+        m[3][i] = spin * config.yaw_torque_coeff;
+    }
+    m
+}
+
+/// Computes the realized body wrench from a per-rotor thrust vector.
+pub fn compute_achieved_wrench(mixer: &[[f64; 6]; 4], thrusts: &[f64; 6], count: usize) -> WrenchCommand {
+    let mut w = [0.0; 4];
+    for row in 0..4 {
+        for i in 0..count {
+            w[row] += mixer[row][i] * thrusts[i];
+        }
+    }
+    WrenchCommand { thrust_n: w[0], roll_nm: w[1], pitch_nm: w[2], yaw_nm: w[3] }
+}
