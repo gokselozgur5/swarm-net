@@ -322,6 +322,13 @@ pub use sar_sweep::{
     SweepPattern, SweepPlan, SweepWaypoint,
 };
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
+pub use solar_mppt::{
+    compute_incidence_cos, estimate_solar_power_w, estimate_wing_solar_power,
+    forecast_net_balance, panel_normal_enu, simulate_energy_horizon, sun_unit_enu,
+    EnergyBalanceConfig, EnergyBalanceReport, EnergyBalanceStatus, EnergySlot, HorizonForecast,
+    IrradianceSample, MpptAction, MpptCommand, MpptConfig, MpptSample, PerturbObserveTracker,
+    SolarMpptError, SolarPanelConfig, SolarPowerEstimate, WingAttitude,
+};
 pub use spectrum::{SpectrumAllocator, SpectrumChannel, SpectrumError};
 pub use spectrum_radar::{
     classify_interference, estimate_noise_floor_dbm, score_channel, score_channels,
