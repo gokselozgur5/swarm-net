@@ -45,3 +45,36 @@ def test_sample_validation_and_from_counts() -> None:
         KpiSample.from_counts(1.0, "uav-1", 10, 11, 1.0, 2.0, 0.0, 1, 1)
     with pytest.raises(ValueError):
         KpiSample(math.nan, "uav-1", 0.0, 1.0, 0.0, 1.0)
+
+
+def test_component_scoring_tiers_and_breaches() -> None:
+    policy = SlaPolicy(
+        max_packet_loss_rate=0.20,
+        min_energy_efficiency=0.40,
+        target_energy_efficiency=0.90,
+        max_formation_error_m=4.0,
+        min_completion_rate=0.50,
+        target_completion_rate=1.00,
+    )
+    assert score_lower_is_better(0.0, 0.20) == 100.0
+    assert score_lower_is_better(0.10, 0.20) == pytest.approx(50.0)
+    assert score_lower_is_better(0.25, 0.20) == 0.0
+    assert score_higher_is_better(0.30, 0.40, 0.90) == 0.0
+    assert score_higher_is_better(0.65, 0.40, 0.90) == pytest.approx(50.0)
+    assert score_higher_is_better(0.95, 0.40, 0.90) == 100.0
+
+    perfect = compute_score_breakdown(0.0, 0.90, 0.0, 1.0, policy)
+    assert compute_weighted_sla_score(perfect, policy.weights) == pytest.approx(100.0)
+    assert classify_sla_tier(96.0, policy) == SlaTier.PLATINUM
+    assert classify_sla_tier(85.0, policy) == SlaTier.GOLD
+    assert classify_sla_tier(72.0, policy) == SlaTier.SILVER
+    assert classify_sla_tier(55.0, policy) == SlaTier.BRONZE
+    assert classify_sla_tier(49.9, policy) == SlaTier.BREACH
+
+    breaches = detect_sla_breaches(0.25, 0.35, 4.5, 0.45, policy)
+    assert breaches == (
+        "packet_loss_exceeded",
+        "energy_efficiency_below_floor",
+        "formation_error_exceeded",
+        "completion_rate_below_floor",
+    )
