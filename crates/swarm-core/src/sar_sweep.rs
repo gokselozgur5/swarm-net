@@ -428,4 +428,37 @@ mod tests {
         assert!(leg.x.abs() < 1e-6);
         assert!((leg.y - 100.0).abs() < 1e-6);
     }
+
+    #[test]
+    fn wind_crab_maintains_airspeed_and_datum_drift_shifts_waypoints() {
+        let wind = Vec3::new(0.0, 6.0, 0.0);
+        let (gs, air_h, crab) = solve_wind_crab([1.0, 0.0], 10.0, wind).expect("valid crab");
+        assert!((gs - 8.0).abs() < 1e-9);
+        assert!(crab < 0.0);
+        let vx = 10.0 * air_h.cos() + wind.x;
+        let vy = 10.0 * air_h.sin() + wind.y;
+        assert!((vx - gs).abs() < 1e-9);
+        assert!(vy.abs() < 1e-9);
+
+        let cfg = SarSweepConfig {
+            pattern: SweepPattern::ExpandingSquare,
+            track_spacing_m: 30.0,
+            sweep_width_m: 30.0,
+            search_radius_m: 60.0,
+            cruise_airspeed_mps: 15.0,
+            wind_enu_mps: Vec3::new(0.0, 3.0, 0.0),
+            drift_velocity_mps: Vec3::new(1.0, -0.5, 0.0),
+            adaptive_refinement: false,
+            ..SarSweepConfig::default()
+        };
+        let plan = plan_sar_sweep(&cfg).expect("drifted plan");
+        assert!(plan.total_duration_s > 0.0);
+        assert!((plan.total_drift_offset_m.x - plan.total_duration_s).abs() < 1e-6);
+        assert!((plan.total_drift_offset_m.y + 0.5 * plan.total_duration_s).abs() < 1e-6);
+        for pair in plan.waypoints.windows(2) {
+            let dt = pair[1].eta_s - pair[0].eta_s;
+            let dist = pair[1].position_enu_m.sub(pair[0].position_enu_m).norm();
+            assert!((dist - pair[1].groundspeed_mps * dt).abs() < 1e-6);
+        }
+    }
 }
