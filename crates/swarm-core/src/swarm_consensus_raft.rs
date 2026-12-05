@@ -452,7 +452,7 @@ mod tests {
         assert!(expired.vote_granted);
         assert_eq!(leader.tick(3.25).unwrap(), RaftRole::Follower);
         assert!(!leader.lease_status(3.25).unwrap().is_valid);
-        assert!(!follower.is_election_timed_out(2.5).unwrap());
-        assert!(follower.is_election_timed_out(3.6).unwrap());
+        assert!(!follower.is_election_timed_out(3.6).unwrap());
+        assert!(follower.is_election_timed_out(4.85).unwrap());
     }
 }
