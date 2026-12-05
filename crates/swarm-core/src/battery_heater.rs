@@ -66,3 +66,50 @@ impl Default for BatteryHeaterConfig {
         }
     }
 }
+
+impl BatteryHeaterConfig {
+    /// Validates threshold ordering, gains, and positive physical limits.
+    pub fn validate(&self) -> Result<(), BatteryHeaterError> {
+        let fields = [
+            self.target_preheat_c,
+            self.thermal_floor_c,
+            self.hysteresis_c,
+            self.max_temp_cutoff_c,
+            self.min_flight_temp_c,
+            self.derate_start_temp_c,
+            self.derate_floor_temp_c,
+            self.min_derating_factor,
+            self.max_cell_temp_spread_c,
+            self.min_preflight_cell_v,
+            self.kp_duty,
+            self.ki_duty,
+            self.heater_power_w,
+        ];
+        if fields.iter().any(|v| !v.is_finite()) {
+            return Err(BatteryHeaterError::InvalidConfig("config fields must be finite"));
+        }
+        if self.hysteresis_c <= 0.0
+            || self.kp_duty < 0.0
+            || self.ki_duty < 0.0
+            || self.heater_power_w <= 0.0
+        {
+            return Err(BatteryHeaterError::InvalidConfig("invalid hysteresis, gain, or power"));
+        }
+        if self.thermal_floor_c >= self.target_preheat_c
+            || self.target_preheat_c >= self.max_temp_cutoff_c
+            || self.min_flight_temp_c > self.target_preheat_c
+        {
+            return Err(BatteryHeaterError::InvalidConfig("invalid temperature threshold ordering"));
+        }
+        if self.derate_floor_temp_c >= self.derate_start_temp_c
+            || self.min_derating_factor <= 0.0
+            || self.min_derating_factor > 1.0
+        {
+            return Err(BatteryHeaterError::InvalidConfig("invalid derating curve bounds"));
+        }
+        if self.max_cell_temp_spread_c <= 0.0 || self.min_preflight_cell_v <= 0.0 {
+            return Err(BatteryHeaterError::InvalidConfig("spread and min cell voltage must be positive"));
+        }
+        Ok(())
+    }
+}
