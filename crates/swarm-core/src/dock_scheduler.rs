@@ -284,4 +284,42 @@ mod tests {
         let ids: Vec<u32> = sched.queue().iter().map(|r| r.drone_id).collect();
         assert_eq!(ids, vec![13, 12, 11, 10]);
     }
+
+    #[test]
+    fn dispatches_pads_and_tracks_completion_release() {
+        let cfg = DockSchedulerConfig {
+            pad_count: 2,
+            charge_rate_pct_per_sec: 2.0,
+            target_soc_pct: 90.0,
+            landing_overhead_sec: 5.0,
+            takeoff_overhead_sec: 5.0,
+        };
+        let mut sched = DockScheduler::new(cfg).unwrap();
+        sched.enqueue(req(1, DockPriority::Normal, 15.0, 50.0, 0.0)).unwrap();
+        sched.enqueue(req(2, DockPriority::High, 10.0, 70.0, 0.0)).unwrap();
+        sched.enqueue(req(3, DockPriority::Normal, 20.0, 40.0, 1.0)).unwrap();
+        let assigned = sched.dispatch_available(10.0).unwrap();
+        assert_eq!(assigned.len(), 2);
+        assert_eq!(assigned[0].drone_id, 2);
+        assert_eq!(assigned[1].drone_id, 1);
+        assert_eq!(sched.queued_len(), 1);
+        assert!((sched.earliest_pad_free_sec(12.0).unwrap() - 30.0).abs() < 1e-9);
+        let done = sched.release_completed(30.0).unwrap();
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].drone_id, 2);
+        let next = sched.reserve_next(30.0).unwrap().unwrap();
+        assert_eq!((next.pad_id, next.drone_id), (0, 3));
+    }
+
+    #[test]
+    fn rejects_duplicates_and_handles_manual_release_errors() {
+        let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
+        sched.enqueue(req(7, DockPriority::Normal, 10.0, 50.0, 0.0)).unwrap();
+        assert_eq!(sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 1.0)), Err(DockSchedulerError::DuplicateDrone));
+        sched.reserve_next(0.0).unwrap();
+        assert_eq!(sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 2.0)), Err(DockSchedulerError::DuplicateDrone));
+        assert_eq!(sched.release_pad(0), Ok(7));
+        assert_eq!(sched.release_pad(0), Err(DockSchedulerError::PadIdle));
+        assert_eq!(sched.release_pad(9), Err(DockSchedulerError::PadNotFound));
+    }
 }
