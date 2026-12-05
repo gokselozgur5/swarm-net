@@ -267,4 +267,40 @@ impl ClockSyncFilter {
     pub fn model(&self) -> Option<ClockModel> {
         self.model
     }
+
+    /// Returns the number of retained samples in the filter window.
+    pub fn sample_count(&self) -> usize {
+        self.samples.len()
+    }
+
+    /// Clears all retained samples and resets the active model.
+    pub fn reset(&mut self) {
+        self.samples.clear();
+        self.model = None;
+    }
+
+    /// Predicts clock offset at `local_time_s` using the active model.
+    pub fn predict_offset(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
+        self.model.ok_or(ClockSyncError::InsufficientSamples)?.predict_offset(local_time_s)
+    }
+
+    /// Converts a local node timestamp to aligned swarm epoch time.
+    pub fn local_to_swarm(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
+        self.model.ok_or(ClockSyncError::InsufficientSamples)?.local_to_swarm(local_time_s)
+    }
+
+    /// Converts an aligned swarm epoch timestamp back to local node time.
+    pub fn swarm_to_local(&self, swarm_time_s: f64) -> Result<f64, ClockSyncError> {
+        self.model.ok_or(ClockSyncError::InsufficientSamples)?.swarm_to_local(swarm_time_s)
+    }
+}
+
+/// Converts local node time into swarm epoch time using a calibrated `ClockModel`.
+pub fn local_to_swarm_time(local_time_s: f64, model: &ClockModel) -> Result<f64, ClockSyncError> {
+    model.local_to_swarm(local_time_s)
+}
+
+/// Converts swarm epoch time into local node time using a calibrated `ClockModel`.
+pub fn swarm_to_local_time(swarm_time_s: f64, model: &ClockModel) -> Result<f64, ClockSyncError> {
+    model.swarm_to_local(swarm_time_s)
 }
