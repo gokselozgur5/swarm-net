@@ -352,4 +352,24 @@ mod tests {
         let v_aft = induced_tangential_velocity_mps(12.0, 1.6, 60.0, r_c, &cfg).unwrap();
         assert!(v_center == 0.0 && v_core > v_far && v_core > v_aft);
     }
+
+    #[test]
+    fn separation_advisory_and_batch_guard_recommend_clear_offsets() {
+        let cfg = WakeConfig::default();
+        let leader = WakeLeader { circulation_m2s: 25.0, ..sample_leader() };
+        let inside = Vec3::new(-15.0, 0.0, 49.1);
+        let clear = Vec3::new(-15.0, 15.0, 50.0);
+        let ahead = Vec3::new(15.0, 0.0, 50.0);
+        let batch = evaluate_swarm_wake_guard(&leader, &[inside, clear, ahead], &cfg).unwrap();
+        assert_eq!(batch.len(), 3);
+        assert!(batch[0].in_wake_cone && batch[0].severity >= WakeSeverity::Caution);
+        assert!(batch[0].recommended_lateral_shift_m > 0.0 && batch[0].recommended_climb_m > 0.0);
+        assert_eq!(batch[1].severity, WakeSeverity::Clear);
+        assert_eq!(batch[1].recommended_lateral_shift_m, 0.0);
+        assert_eq!(batch[2].severity, WakeSeverity::Clear);
+        assert_eq!(
+            advise_wake_separation(&leader, Vec3::new(f64::NAN, 0.0, 50.0), &cfg),
+            Err(WakeError::NonFiniteInput)
+        );
+    }
 }
