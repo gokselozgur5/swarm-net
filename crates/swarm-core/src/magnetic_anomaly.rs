@@ -1,6 +1,7 @@
 //! In-flight magnetic anomaly detection and heading fallback primitives.
 
 use std::f64::consts::FRAC_PI_2;
+use crate::vec3::Vec3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MagneticAnomalyError {
@@ -86,4 +87,36 @@ impl AnomalyConfig {
         }
         Ok(())
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MagSample {
+    pub mag_body: Vec3,
+    pub roll_rad: f64,
+    pub pitch_rad: f64,
+    pub timestamp_sec: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnomalyResiduals {
+    pub measured_norm: f64,
+    pub norm_residual_rel: f64,
+    pub measured_inclination_rad: f64,
+    pub inclination_residual_rad: f64,
+    pub is_anomalous: bool,
+}
+
+pub fn compute_inclination_rad(mag_body: Vec3, roll_rad: f64, pitch_rad: f64) -> Result<f64, MagneticAnomalyError> {
+    if ![mag_body.x, mag_body.y, mag_body.z, roll_rad, pitch_rad].iter().all(|v| v.is_finite()) {
+        return Err(MagneticAnomalyError::NonFiniteSample);
+    }
+    if mag_body.norm() <= 1e-12 {
+        return Err(MagneticAnomalyError::ZeroFieldVector);
+    }
+    let (sr, cr) = roll_rad.sin_cos();
+    let (sp, cp) = pitch_rad.sin_cos();
+    let xh = mag_body.x * cp + mag_body.y * sr * sp + mag_body.z * cr * sp;
+    let yh = mag_body.y * cr - mag_body.z * sr;
+    let zh = -mag_body.x * sp + mag_body.y * sr * cp + mag_body.z * cr * cp;
+    Ok(zh.atan2(xh.hypot(yh)))
 }
