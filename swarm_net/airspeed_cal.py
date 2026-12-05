@@ -195,3 +195,52 @@ def tas_to_eas(tas_mps: float, air_density_kg_m3: float) -> float:
         raise ValueError("tas_mps must be non-negative")
     rho = _require_positive(air_density_kg_m3, "air_density_kg_m3")
     return tas * math.sqrt(rho / ISA_SEA_LEVEL_DENSITY_KG_M3)
+
+
+def dp_to_tas(
+    dp_pa: float,
+    static_pressure_pa: float = ISA_SEA_LEVEL_PRESSURE_PA,
+    temp_c: float = 15.0,
+) -> float:
+    """Convert impact pressure (Pa) to true airspeed (m/s) via isentropic flow."""
+    dp = _require_finite(dp_pa, "dp_pa")
+    pressure = _require_positive(static_pressure_pa, "static_pressure_pa")
+    a = speed_of_sound(temp_c)
+    if dp <= 0.0:
+        return 0.0
+    exp = (GAMMA_AIR - 1.0) / GAMMA_AIR
+    mach_sq = (2.0 / (GAMMA_AIR - 1.0)) * ((dp / pressure + 1.0) ** exp - 1.0)
+    return a * math.sqrt(mach_sq)
+
+
+def tas_to_dp(
+    tas_mps: float,
+    static_pressure_pa: float = ISA_SEA_LEVEL_PRESSURE_PA,
+    temp_c: float = 15.0,
+) -> float:
+    """Convert true airspeed (m/s) to pitot impact pressure (Pa)."""
+    tas = _require_finite(tas_mps, "tas_mps")
+    if tas < 0.0:
+        raise ValueError("tas_mps must be non-negative")
+    pressure = _require_positive(static_pressure_pa, "static_pressure_pa")
+    mach = tas / speed_of_sound(temp_c)
+    exp = GAMMA_AIR / (GAMMA_AIR - 1.0)
+    return pressure * ((1.0 + 0.5 * (GAMMA_AIR - 1.0) * mach * mach) ** exp - 1.0)
+
+
+def cas_to_tas(
+    cas_mps: float,
+    static_pressure_pa: float = ISA_SEA_LEVEL_PRESSURE_PA,
+    temp_c: float = 15.0,
+) -> float:
+    """Convert calibrated airspeed (m/s) to true airspeed (m/s)."""
+    return dp_to_tas(cas_to_dp(cas_mps), static_pressure_pa, temp_c)
+
+
+def tas_to_cas(
+    tas_mps: float,
+    static_pressure_pa: float = ISA_SEA_LEVEL_PRESSURE_PA,
+    temp_c: float = 15.0,
+) -> float:
+    """Convert true airspeed (m/s) to calibrated airspeed (m/s)."""
+    return dp_to_cas(tas_to_dp(tas_mps, static_pressure_pa, temp_c))
