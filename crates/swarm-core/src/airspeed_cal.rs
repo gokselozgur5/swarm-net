@@ -176,3 +176,42 @@ impl AirspeedCalibrator {
         self.estimate_with_density(raw_dp_pa, rho)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pitot_dp_to_ias_and_cas_low_speed_match() {
+        let dp = 0.5 * SEA_LEVEL_DENSITY_KG_M3 * 25.0_f64.powi(2);
+        let ias = dp_to_ias_mps(dp).unwrap();
+        let cas = dp_to_cas_mps(dp).unwrap();
+        assert!((ias - 25.0).abs() < 1e-6);
+        assert!((cas - 25.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn cas_and_tas_round_trip_and_altitude_scaling() {
+        let rho = isa_air_density_kg_m3(3_000.0, 0.0).unwrap();
+        let tas = cas_to_tas_mps(30.0, rho).unwrap();
+        assert!(tas > 30.0);
+        let back = tas_to_cas_mps(tas, rho).unwrap();
+        assert!((back - 30.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn pressure_correction_clamps_negative_noise_and_guards_bounds() {
+        let cal = PitotCalibration { scale_factor: 1.05, zero_offset_pa: 12.0, max_dp_pa: 5_000.0 };
+        assert_eq!(correct_differential_pressure_pa(8.0, &cal).unwrap(), 0.0);
+        assert!((correct_differential_pressure_pa(112.0, &cal).unwrap() - 105.0).abs() < 1e-9);
+        assert_eq!(correct_differential_pressure_pa(5_500.0, &cal), Err(AirspeedCalError::InvalidPressure));
+    }
+
+    #[test]
+    fn invalid_calibration_and_density_are_rejected() {
+        let bad = PitotCalibration { scale_factor: 0.0, ..PitotCalibration::default() };
+        assert_eq!(bad.validate(), Err(AirspeedCalError::InvalidCalibration));
+        assert_eq!(dp_to_ias_mps(-1.0), Err(AirspeedCalError::InvalidPressure));
+        assert_eq!(cas_to_tas_mps(10.0, 0.0), Err(AirspeedCalError::InvalidDensity));
+    }
+}
