@@ -129,3 +129,44 @@ impl IcingGuardConfig {
         Ok(())
     }
 }
+
+/// Computes the temperature-dewpoint spread (C), clamped at zero for saturated air.
+pub fn compute_dew_point_spread_c(oat_c: f64, dew_point_c: f64) -> Result<f64, IcingGuardError> {
+    if !oat_c.is_finite() || !dew_point_c.is_finite() {
+        return Err(IcingGuardError::NonFiniteInput);
+    }
+    Ok((oat_c - dew_point_c).max(0.0))
+}
+
+/// Classifies atmospheric airframe icing risk from OAT and dew-point spread.
+pub fn classify_icing_risk(
+    oat_c: f64,
+    dew_point_c: f64,
+    cfg: &IcingGuardConfig,
+) -> Result<IcingRiskLevel, IcingGuardError> {
+    let spread = compute_dew_point_spread_c(oat_c, dew_point_c)?;
+    if oat_c > cfg.icing_oat_max_c {
+        return Ok(IcingRiskLevel::None);
+    }
+    if oat_c < cfg.icing_oat_min_c {
+        return Ok(if spread <= cfg.dew_spread_severe_c { IcingRiskLevel::Low } else { IcingRiskLevel::None });
+    }
+    if spread <= cfg.dew_spread_severe_c {
+        Ok(IcingRiskLevel::Severe)
+    } else if spread <= cfg.dew_spread_moderate_c {
+        Ok(IcingRiskLevel::Moderate)
+    } else {
+        Ok(IcingRiskLevel::Low)
+    }
+}
+
+/// Computes fractional thrust-efficiency loss in `[0.0, 1.0]`.
+pub fn compute_thrust_efficiency_drop(expected_thrust_n: f64, measured_thrust_n: f64) -> Result<f64, IcingGuardError> {
+    if !expected_thrust_n.is_finite() || !measured_thrust_n.is_finite() {
+        return Err(IcingGuardError::NonFiniteInput);
+    }
+    if expected_thrust_n <= 0.0 || measured_thrust_n < 0.0 {
+        return Err(IcingGuardError::InvalidThrustInput);
+    }
+    Ok((1.0 - (measured_thrust_n / expected_thrust_n)).clamp(0.0, 1.0))
+}
