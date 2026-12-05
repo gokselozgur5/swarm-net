@@ -29,3 +29,32 @@ class LinkParams:
     rx_sensitivity_dbm: Optional[float] = None
     temperature_k: float = STANDARD_TEMP_K
     extra_loss_db: float = 0.0
+
+
+@dataclass(frozen=True)
+class FresnelResult:
+    """Fresnel zone radius and obstacle clearance check outcome."""
+
+    zone: int
+    radius_m: float
+    min_clearance_m: float
+    clearance_m: float
+    clearance_ratio: float
+    clearance_ok: bool
+
+
+@dataclass(frozen=True)
+class LinkBudgetReport:
+    """End-to-end RF link budget, SNR, fade margin, and Fresnel summary."""
+
+    eirp_dbm: float
+    fspl_db: float
+    rx_power_dbm: float
+    thermal_noise_dbm: float
+    noise_floor_dbm: float
+    snr_db: float
+    snr_margin_db: float
+    sensitivity_margin_db: Optional[float]
+    fade_margin_db: float
+    viable: bool
+    fresnel: Optional[FresnelResult] = None
