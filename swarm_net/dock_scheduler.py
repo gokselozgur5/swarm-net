@@ -195,6 +195,26 @@ class DockScheduler:
         if completed_at_s is not None:
             pad.available_at_s = max(0.0, completed_at_s)
 
+    def plan_turnaround_wave(self, now_s: float = 0.0) -> list[PadReservation]:
+        """Forecast full multi-UAV turnaround schedule across healthy pads."""
+        if now_s < 0.0:
+            raise ValueError("now_s must be non-negative")
+        avail = {
+            pid: max(now_s, p.available_at_s)
+            for pid, p in self.pads.items()
+            if p.healthy
+        }
+        if not avail:
+            return []
+        plan: list[PadReservation] = []
+        for req in self._queue:
+            pid = min(avail, key=lambda k: (avail[k], k))
+            res = self._build_reservation(pid, req, avail[pid])
+            avail[pid] = res.ready_at_s
+            plan.append(res)
+        return plan
+
+
 
 
 
