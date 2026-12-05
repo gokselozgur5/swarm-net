@@ -250,3 +250,37 @@ fn compute_angular_rms(position: Vec3, rays: &[(Vec3, Vec3, f64)]) -> Result<f64
     }
     Ok((sq_err / rays.len() as f64).sqrt())
 }
+
+/// Triangulates a 3D optical beacon position from multi-observer bearing rays.
+pub fn localize_optical_beacon(
+    observations: &[BearingObservation],
+    cfg: &TriangulationConfig,
+) -> Result<TriangulatedBeacon, OpticalBeaconError> {
+    cfg.validate()?;
+    let mut rays: Vec<(Vec3, Vec3, f64)> = Vec::with_capacity(observations.len());
+    for obs in observations {
+        let p = obs.observer_pos;
+        if !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite() || !obs.snr_db.is_finite() {
+            return Err(OpticalBeaconError::InvalidBearing);
+        }
+        let u = bearing_to_unit_dir(obs.azimuth_rad, obs.elevation_rad)?;
+        if obs.snr_db >= cfg.min_snr_db {
+            let w = ((obs.snr_db - cfg.min_snr_db) / 10.0 + 1.0).clamp(0.2, 5.0);
+            rays.push((p, u, w));
+        }
+    }
+    if rays.len() < 2 { return Err(OpticalBeaconError::InsufficientBearings); }
+    let mut max_sep = 0.0_f64;
+    for i in 0..rays.len() {
+        for j in (i + 1)..rays.len() {
+            max_sep = max_sep.max(rays[i].1.dot(rays[j].1).clamp(-1.0, 1.0).acos());
+        }
+    }
+    if max_sep < cfg.min_angular_sep_rad { return Err(OpticalBeaconError::SingularGeometry); }
+    let (a, b) = build_ray_system(&rays, cfg.regularization);
+    let (sol, trace_inv) = solve_3x3_with_trace_inv(a, b)?;
+    let position = Vec3::new(sol[0], sol[1], sol[2]);
+    let rms_angular_error_rad = compute_angular_rms(position, &rays)?;
+    let confidence = ((-rms_angular_error_rad / cfg.max_rms_angle_rad).exp() * (rays.len() as f64 / 4.0).clamp(0.5, 1.0)).clamp(0.0, 1.0);
+    Ok(TriangulatedBeacon { position, rms_angular_error_rad, gdop: trace_inv.sqrt(), confidence, used_observers: rays.len() })
+}
