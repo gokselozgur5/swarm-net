@@ -113,3 +113,32 @@ impl BatteryHeaterConfig {
         Ok(())
     }
 }
+
+/// Input telemetry sample for battery heater and readiness evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BatteryPackSample<'a> {
+    pub cell_temps_c: &'a [f64],
+    pub min_cell_v: f64,
+    pub in_flight: bool,
+    pub dt_s: f64,
+}
+
+/// Output of the pre-flight thermal and voltage readiness gate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PreflightGate {
+    pub status: PreflightStatus,
+    pub arming_allowed: bool,
+    pub min_temp_c: f64,
+    pub temp_spread_c: f64,
+    pub min_cell_v: f64,
+}
+
+/// Output command emitted by a battery heater control step.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeaterCommand {
+    pub mode: HeaterMode,
+    pub duty_cycle: f64,
+    pub heater_power_w: f64,
+    pub derating_factor: f64,
+    pub preflight: PreflightGate,
+}
