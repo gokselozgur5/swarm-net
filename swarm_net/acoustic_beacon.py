@@ -154,13 +154,14 @@ def _solve_linear_system(mat: list[list[float]], rhs: list[float]) -> Optional[l
     return sol
 
 
-def _initial_guess(observations: Sequence[AcousticObservation]) -> Vec3:
+def _candidate_seeds(observations: Sequence[AcousticObservation]) -> list[Vec3]:
     w_sum = sum(o.weight for o in observations)
     cx = sum(o.position.x * o.weight for o in observations) / w_sum
     cy = sum(o.position.y * o.weight for o in observations) / w_sum
     cz = sum(o.position.z * o.weight for o in observations) / w_sum
     earliest = min(observations, key=lambda o: o.arrival_time_s).position
-    return Vec3(cx + 0.1 * (earliest.x - cx), cy + 0.1 * (earliest.y - cy), cz + 0.1 * (earliest.z - cz))
+    dx, dy, dz = earliest.x - cx, earliest.y - cy, earliest.z - cz
+    return [Vec3(cx + s * dx, cy + s * dy, cz + s * dz) for s in (0.1, 1.5, 3.0)]
 
 
 def compute_localization_confidence(
@@ -211,3 +212,32 @@ def _build_normal_equations(
                 h_mat[r][c] += w * jac[r] * jac[c]
     rms_m = math.sqrt(sq_err_sum / w_sum) if w_sum > 0.0 else 0.0
     return cost, h_mat, grad, rms_m
+
+
+def _solve_from_seed(
+    seed: Vec3, ref: AcousticObservation, pairs: Sequence[tuple[AcousticObservation, float]],
+    is_3d: bool, cfg: BeaconConfig,
+) -> tuple[Vec3, float, int, bool]:
+    pos, lam, converged, iterations, rms_m = seed, cfg.damping, False, 0, 0.0
+    for it in range(1, cfg.max_iterations + 1):
+        iterations = it
+        cost, h_mat, grad, rms_m = _build_normal_equations(pos, ref, pairs, is_3d)
+        diag = max(lam, 1e-12)
+        damped = [[v + (diag if r == c else 0.0) for c, v in enumerate(row)] for r, row in enumerate(h_mat)]
+        delta = _solve_linear_system(damped, [-g for g in grad])
+        if delta is None:
+            lam = max(lam * 10.0, 1e-6)
+            continue
+        step = math.sqrt(sum(d * d for d in delta))
+        cand = Vec3(pos.x + delta[0], pos.y + delta[1], pos.z + (delta[2] if is_3d else 0.0))
+        cand_cost, _, _, cand_rms = _build_normal_equations(cand, ref, pairs, is_3d)
+        if cand_cost <= cost:
+            pos, rms_m, lam = cand, cand_rms, max(1e-9, lam * 0.5)
+            if step <= cfg.tolerance_m:
+                converged = True
+                break
+        else:
+            lam = max(lam * 5.0, 1e-6)
+            if lam > 1e12:
+                break
+    return pos, rms_m, iterations, converged
