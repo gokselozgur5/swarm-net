@@ -331,3 +331,17 @@ pub fn estimate_sun_heading(
         confidence,
     })
 }
+
+/// Estimates True North heading directly from a raw FRD body sun vector and attitude.
+pub fn estimate_heading_from_body_vec(
+    loc: GeoLocation,
+    utc: UtcTimestamp,
+    body_vec: Vec3,
+    roll_rad: f64,
+    pitch_rad: f64,
+    cfg: &SunHeadingConfig,
+) -> Result<HeadingEstimate, SunHeadingError> {
+    let leveled = tilt_level_sun_vector(body_vec, roll_rad, pitch_rad)?;
+    let obs = SunObservation::from_body_vector(leveled)?;
+    estimate_sun_heading(loc, utc, obs, cfg)
+}
