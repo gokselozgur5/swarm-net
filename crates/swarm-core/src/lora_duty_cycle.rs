@@ -381,3 +381,46 @@ impl DutyCycleRegulator {
         self.try_transmit_airtime(now_ms, est.total_us)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn semtech_toa_sf7_and_sf12_reference_values() {
+        let sf7 = LoRaFrameParams { payload_bytes: 10, ..Default::default() };
+        let est7 = estimate_airtime(&sf7).unwrap();
+        assert_eq!(est7.payload_symbols, 28);
+        assert!(!est7.low_data_rate_opt);
+        assert!((est7.total_ms - 41.216).abs() < 1e-6);
+        assert_eq!(est7.total_us, 41_216);
+
+        let sf12 = LoRaFrameParams { sf: SpreadingFactor::Sf12, ..sf7 };
+        let est12 = estimate_airtime(&sf12).unwrap();
+        assert_eq!(est12.payload_symbols, 18);
+        assert!(est12.low_data_rate_opt);
+        assert!((est12.total_ms - 991.232).abs() < 1e-6);
+    }
+
+    #[test]
+    fn parameter_variants_and_validation_errors() {
+        assert_eq!(SpreadingFactor::from_u8(6), Err(DutyCycleError::InvalidSpreadingFactor));
+        assert_eq!(LoRaBandwidth::from_hz(62_500), Err(DutyCycleError::InvalidBandwidth));
+        let bad_pl = LoRaFrameParams { payload_bytes: 256, ..Default::default() };
+        assert_eq!(estimate_airtime(&bad_pl), Err(DutyCycleError::InvalidFrameParams));
+        let bad_pre = LoRaFrameParams { preamble_symbols: 5, ..Default::default() };
+        assert_eq!(estimate_airtime(&bad_pre), Err(DutyCycleError::InvalidFrameParams));
+
+        let implicit = LoRaFrameParams {
+            sf: SpreadingFactor::Sf9,
+            bw: LoRaBandwidth::Bw500kHz,
+            cr: CodingRate::Cr4_8,
+            payload_bytes: 4,
+            explicit_header: false,
+            crc_enabled: false,
+            ..Default::default()
+        };
+        let est = estimate_airtime(&implicit).unwrap();
+        assert!(est.total_us > 0 && !est.low_data_rate_opt);
+    }
+}
