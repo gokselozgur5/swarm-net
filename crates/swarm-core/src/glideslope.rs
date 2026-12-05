@@ -297,3 +297,32 @@ impl GlideslopeController {
         Ok(())
     }
 }
+
+impl GlideslopeController {
+    /// Advances approach guidance and returns the bounded 3D velocity command.
+    pub fn step(&mut self, pos: Vec3, approach_speed_mps: f64) -> Result<GlideslopeCommand, GlideslopeError> {
+        if !approach_speed_mps.is_finite() { return Err(GlideslopeError::NonFiniteInput); }
+        if approach_speed_mps < 0.0 { return Err(GlideslopeError::NonPositiveValue); }
+        let metrics = compute_glideslope_error(pos, &self.geom, &self.config)?;
+        let course = self.geom.course_unit_xy()?;
+        self.update_phase(&metrics)?;
+        let velocity_cmd = match self.phase {
+            ApproachPhase::GoAround => {
+                course.scale(approach_speed_mps).add(Vec3::new(0.0, 0.0, self.config.go_around_climb_mps))
+            }
+            ApproachPhase::Touchdown => Vec3::default(),
+            ApproachPhase::Glideslope | ApproachPhase::Flare => {
+                let vz = compute_descent_rate_cmd(&metrics, approach_speed_mps, &self.config)?;
+                let lat = (-self.config.lateral_gain * metrics.cross_track_err_m)
+                    .clamp(-self.config.max_lateral_vel_mps, self.config.max_lateral_vel_mps);
+                course.scale(approach_speed_mps).add(Vec3::new(course.y * lat, -course.x * lat, vz))
+            }
+        };
+        Ok(GlideslopeCommand {
+            phase: self.phase, velocity_cmd,
+            vertical_err_m: metrics.vertical_err_m,
+            cross_track_err_m: metrics.cross_track_err_m,
+            go_around_reason: self.go_around_reason,
+        })
+    }
+}
