@@ -131,3 +131,28 @@ pub fn plan_formation_morph(
     }).collect();
     Ok(MorphPlan { target_kind, effective_spacing, slots, assignments, total_cost: solved.total_cost })
 }
+
+/// Advances `agents` one kinematic step of `dt_s` seconds toward their assigned morph slots.
+pub fn step_morph_transition(
+    agents: &[MorphAgent], plan: &MorphPlan, dt_s: f64, cfg: &MorphConfig,
+) -> Result<(Vec<MorphAgent>, bool), FormationMorphError> {
+    validate_config(cfg)?;
+    validate_agents(agents)?;
+    if !dt_s.is_finite() || dt_s <= 0.0 { return Err(FormationMorphError::InvalidConfig); }
+    if plan.assignments.len() != agents.len() { return Err(FormationMorphError::InvalidState); }
+    let max_step = cfg.transition_speed_mps * dt_s;
+    let mut converged = true;
+    let mut next = Vec::with_capacity(agents.len());
+    for agent in agents {
+        let role = plan.assignments.iter().find(|r| r.agent_id == agent.id)
+            .ok_or(FormationMorphError::InvalidState)?;
+        let delta = role.target.sub(agent.position);
+        let dist = delta.norm();
+        let pos = if dist <= max_step || dist <= 1e-12 { role.target } else { agent.position.add(delta.scale(max_step / dist)) };
+        if pos.sub(role.target).norm() > cfg.arrival_tolerance_m {
+            converged = false;
+        }
+        next.push(MorphAgent { id: agent.id, position: pos });
+    }
+    Ok((next, converged))
+}
