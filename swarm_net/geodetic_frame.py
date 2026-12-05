@@ -48,3 +48,38 @@ class EcefPoint:
         _require_finite(self.x_m, "x_m")
         _require_finite(self.y_m, "y_m")
         _require_finite(self.z_m, "z_m")
+
+
+@dataclass(frozen=True)
+class EnuVector:
+    """Local East-North-Up tangent-plane vector in meters."""
+
+    east_m: float
+    north_m: float
+    up_m: float
+
+    def __post_init__(self) -> None:
+        _require_finite(self.east_m, "east_m")
+        _require_finite(self.north_m, "north_m")
+        _require_finite(self.up_m, "up_m")
+
+    def to_vec3(self) -> Vec3:
+        """Convert this ENU vector into a SwarmNet Vec3 (x=E, y=N, z=U)."""
+        return Vec3(self.east_m, self.north_m, self.up_m)
+
+    @classmethod
+    def from_vec3(cls, vec: Vec3) -> EnuVector:
+        """Create an EnuVector from a SwarmNet Vec3 (x=E, y=N, z=U)."""
+        return cls(vec.x, vec.y, vec.z)
+
+
+def wrap_lon_deg(lon_deg: float) -> float:
+    """Wrap finite longitude in degrees into [-180, 180)."""
+    _require_finite(lon_deg, "lon_deg")
+    return ((lon_deg + 180.0) % 360.0) - 180.0
+
+
+def prime_vertical_radius(lat_rad: float) -> float:
+    """Return WGS84 prime vertical radius of curvature N(phi) in meters."""
+    sin_lat = math.sin(lat_rad)
+    return WGS84_A_M / math.sqrt(1.0 - WGS84_E2 * sin_lat * sin_lat)
