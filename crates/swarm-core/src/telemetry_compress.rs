@@ -300,4 +300,45 @@ mod tests {
         assert_eq!(stats.sample_count, 20);
         assert!(stats.ratio > 2.0, "expected >2x ratio, got {}", stats.ratio);
     }
+
+    #[test]
+    fn handles_single_sample_and_extreme_signed_jumps() {
+        let single = vec![sample(500, -42, 0, 14_800, 10_000, -250)];
+        let enc_single = compress_samples(&single).unwrap();
+        assert_eq!(decompress_samples(&enc_single).unwrap(), single);
+
+        let extreme = vec![
+            QuantizedSample {
+                timestamp_ms: 10_000,
+                pos_mm: [i32::MIN, 0, i32::MAX],
+                vel_mms: [i32::MAX, -500, i32::MIN],
+                battery_mv: 0,
+                battery_soc_bps: 0,
+                battery_temp_deci_c: i16::MIN,
+            },
+            QuantizedSample {
+                timestamp_ms: 9_500,
+                pos_mm: [i32::MAX, -1, i32::MIN],
+                vel_mms: [i32::MIN, 500, i32::MAX],
+                battery_mv: u16::MAX,
+                battery_soc_bps: 10_000,
+                battery_temp_deci_c: i16::MAX,
+            },
+        ];
+        let enc = compress_samples(&extreme).unwrap();
+        assert_eq!(decompress_samples(&enc).unwrap(), extreme);
+    }
+
+    #[test]
+    fn rejects_empty_and_malformed_frames() {
+        assert_eq!(compress_samples(&[]), Err(TelemetryCompressError::EmptyInput));
+        assert_eq!(decompress_samples(b"SWT"), Err(TelemetryCompressError::TruncatedFrame));
+        assert_eq!(decompress_samples(b"BAD!1\x01"), Err(TelemetryCompressError::InvalidHeader));
+        assert_eq!(decompress_samples(b"SWTC\x02\x01"), Err(TelemetryCompressError::UnsupportedVersion(2)));
+        let mut enc = compress_samples(&[sample(1, 2, 3, 4, 5, 6)]).unwrap();
+        enc.push(0x99);
+        assert_eq!(decompress_samples(&enc), Err(TelemetryCompressError::TrailingBytes));
+        let overflow = [0x80u8; 9].into_iter().chain([0x02]).collect::<Vec<u8>>();
+        assert_eq!(decode_varint(&overflow, &mut 0), Err(TelemetryCompressError::VarintOverflow));
+    }
 }
