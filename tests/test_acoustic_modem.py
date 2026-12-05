@@ -43,3 +43,22 @@ def test_config_validation_and_crc16_vector() -> None:
     ):
         with pytest.raises(SymbolDurationGuardError):
             validate_modem_config(bad_timing)
+
+
+def test_frame_build_parse_and_error_paths() -> None:
+    payload = b"swarm-ping-42"
+    frame = build_frame(payload, seq=7)
+    assert frame.wire_bytes.startswith(b"\xaa\xaa\x2d\xd4")
+    assert parse_frame(b"\x00\x11\xff" + frame.wire_bytes + b"\xde\xad") == frame
+    assert parse_frame(build_frame(b"", seq=0).wire_bytes).payload == b""
+
+    corrupted = bytearray(frame.wire_bytes)
+    corrupted[-1] ^= 0x01
+    with pytest.raises(CrcMismatchError):
+        parse_frame(bytes(corrupted))
+    with pytest.raises(SyncWordNotFoundError):
+        parse_frame(b"\xaa\xaa\x00\x00hello")
+    with pytest.raises(AcousticModemError):
+        parse_frame(frame.wire_bytes[:-3])
+    with pytest.raises(AcousticModemError):
+        build_frame(b"x" * 256, seq=1)
