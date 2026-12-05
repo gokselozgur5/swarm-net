@@ -113,6 +113,40 @@ class TestSwarmNet(unittest.TestCase):
             sim.coordinator.heartbeat_timeout,
         )
 
+    def test_rejoined_drone_leaves_reassigned_task_alone(self) -> None:
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(40.0, 0.0, 10.0)),
+        }
+        tasks = {"t1": Task("t1", Vec3(10.0, 0.0, 10.0))}
+        sim = SwarmSimulation(
+            drones,
+            tasks,
+            coordinator=SwarmCoordinator(heartbeat_timeout=1.0),
+            speed_mps=2.0,
+        )
+        sim.step(dt=1.0)
+        owner = tasks["t1"].assigned_to
+        self.assertEqual(owner, "d1")
+        sim.mesh.jam(owner)
+        sim.step(dt=1.0)
+        sim.step(dt=1.0)
+        self.assertEqual(tasks["t1"].assigned_to, "d2")
+        held = {k: (d.position.x, d.position.y, d.position.z) for k, d in drones.items()}
+        sim.mesh.clear_jam(owner)
+        sim.step(dt=1.0)
+        assignee = tasks["t1"].assigned_to
+        self.assertEqual(assignee, "d2")
+        for drone_id, pos in held.items():
+            now = drones[drone_id].position
+            got = (now.x, now.y, now.z)
+            if drone_id == assignee:
+                self.assertNotEqual(got, pos)
+            else:
+                self.assertEqual(got, pos)
+        holders = [d.drone_id for d in drones.values() if d.active_task_id == "t1"]
+        self.assertEqual(holders, [assignee])
+
 
 if __name__ == "__main__":
     unittest.main()
