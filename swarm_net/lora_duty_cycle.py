@@ -224,3 +224,43 @@ def estimate_next_available_s(
             return t_prev + frac * (t_next - t_prev)
         t_prev, u_prev = t_next, u_next
     return t_prev
+
+
+class LoRaDutyCycleRegulator:
+    """Sliding-window LoRa sub-GHz duty-cycle regulator and slot estimator."""
+
+    def __init__(self, config: Optional[DutyCycleConfig] = None) -> None:
+        self.config = config or DutyCycleConfig()
+        validate_duty_config(self.config)
+        self._records: List[TxRecord] = []
+        self._last_now_s: Optional[float] = None
+
+    def _advance_clock(self, now_s: float) -> None:
+        if not (math.isfinite(now_s) and now_s >= 0.0):
+            raise ValueError("now_s must be finite and non-negative")
+        if self._last_now_s is not None and now_s < self._last_now_s:
+            raise ValueError("now_s must be monotonically non-decreasing")
+        self._last_now_s = float(now_s)
+        self._records = prune_expired_records(self._records, now_s, self.config.window_s)
+
+    @property
+    def records(self) -> tuple[TxRecord, ...]:
+        """Return retained sliding-window transmission records."""
+        return tuple(self._records)
+
+    def status(self, now_s: float) -> DutyCycleStatus:
+        """Return current duty-cycle utilization and budget snapshot."""
+        self._advance_clock(now_s)
+        budget_s = self.config.duty_cycle_limit * self.config.window_s
+        used_s = window_used_airtime_s(self._records, now_s, self.config.window_s)
+        last_end = latest_tx_end_s(self._records)
+        active_until = last_end if (last_end is not None and last_end > now_s) else now_s
+        return DutyCycleStatus(
+            now_s=now_s,
+            used_airtime_s=used_s,
+            budget_s=budget_s,
+            remaining_budget_s=max(0.0, budget_s - used_s),
+            duty_cycle_fraction=used_s / self.config.window_s,
+            active_tx_until_s=active_until,
+            record_count=len(self._records),
+        )
