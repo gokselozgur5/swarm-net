@@ -279,3 +279,17 @@ pub fn advise_wake_separation(
         recommended_climb_m: if active { (safe_vert - g.vertical_offset_m).max(0.0) } else { 0.0 },
     })
 }
+
+/// Evaluates wake separation advisories for a slice of trailing follower positions.
+pub fn evaluate_swarm_wake_guard(
+    leader: &WakeLeader,
+    followers: &[Vec3],
+    config: &WakeConfig,
+) -> Result<Vec<SeparationAdvisory>, WakeError> {
+    config.validate()?;
+    leader.validate()?;
+    followers
+        .iter()
+        .map(|&pos| advise_wake_separation(leader, pos, config))
+        .collect()
+}
