@@ -58,7 +58,13 @@ fn days_in_month(year: i32, month: u8) -> u8 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if leap { 29 } else { 28 },
+        2 => {
+            if leap {
+                29
+            } else {
+                28
+            }
+        }
         _ => 0,
     }
 }
@@ -74,7 +80,9 @@ impl UtcTimestamp {
         }
         let max_day = days_in_month(self.year, self.month);
         if self.day < 1 || self.day > max_day {
-            return Err(SunHeadingError::InvalidTimestamp("day out of range for month"));
+            return Err(SunHeadingError::InvalidTimestamp(
+                "day out of range for month",
+            ));
         }
         if self.hour > 23 || self.minute > 59 || self.second < 0.0 || self.second >= 60.0 {
             return Err(SunHeadingError::InvalidTimestamp("time field out of range"));
@@ -166,13 +174,19 @@ impl SunHeadingConfig {
             return Err(SunHeadingError::NonFiniteInput);
         }
         if self.min_elevation_rad <= -FRAC_PI_2 || self.max_elevation_rad >= FRAC_PI_2 {
-            return Err(SunHeadingError::InvalidConfig("elevation bounds must be within (-pi/2, pi/2)"));
+            return Err(SunHeadingError::InvalidConfig(
+                "elevation bounds must be within (-pi/2, pi/2)",
+            ));
         }
         if self.min_elevation_rad >= self.max_elevation_rad {
-            return Err(SunHeadingError::InvalidConfig("min_elevation_rad must be < max_elevation_rad"));
+            return Err(SunHeadingError::InvalidConfig(
+                "min_elevation_rad must be < max_elevation_rad",
+            ));
         }
         if self.max_elevation_residual_rad <= 0.0 || self.nominal_obs_sigma_rad <= 0.0 {
-            return Err(SunHeadingError::InvalidConfig("residual and sigma thresholds must be positive"));
+            return Err(SunHeadingError::InvalidConfig(
+                "residual and sigma thresholds must be positive",
+            ));
         }
         Ok(())
     }
@@ -186,7 +200,11 @@ pub fn wrap_2pi(rad: f64) -> f64 {
 /// Wraps an angle in radians into `(-PI, PI]`.
 pub fn wrap_pi(rad: f64) -> f64 {
     let w = (rad + PI).rem_euclid(TAU) - PI;
-    if w <= -PI { w + TAU } else { w }
+    if w <= -PI {
+        w + TAU
+    } else {
+        w
+    }
 }
 
 fn solar_equatorial_coords(jd: f64) -> (f64, f64) {
@@ -360,7 +378,13 @@ impl SunCompassEstimator {
     /// Creates an empty estimator validated against `config`.
     pub fn new(config: SunHeadingConfig) -> Result<Self, SunHeadingError> {
         config.validate()?;
-        Ok(Self { config, sum_sin: 0.0, sum_cos: 0.0, sum_weight: 0.0, count: 0 })
+        Ok(Self {
+            config,
+            sum_sin: 0.0,
+            sum_cos: 0.0,
+            sum_weight: 0.0,
+            count: 0,
+        })
     }
 
     /// Incorporates one sun observation using inverse-variance weighting.
@@ -394,27 +418,89 @@ mod tests {
 
     #[test]
     fn julian_day_j2000_and_leap_year() {
-        let j2000 = UtcTimestamp { year: 2000, month: 1, day: 1, hour: 12, minute: 0, second: 0.0 };
+        let j2000 = UtcTimestamp {
+            year: 2000,
+            month: 1,
+            day: 1,
+            hour: 12,
+            minute: 0,
+            second: 0.0,
+        };
         assert!((j2000.julian_day().unwrap() - 2451545.0).abs() < 1e-9);
-        let leap = UtcTimestamp { year: 2024, month: 2, day: 29, hour: 0, minute: 0, second: 0.0 };
+        let leap = UtcTimestamp {
+            year: 2024,
+            month: 2,
+            day: 29,
+            hour: 0,
+            minute: 0,
+            second: 0.0,
+        };
         assert!(leap.validate().is_ok());
-        let non_leap = UtcTimestamp { year: 2023, month: 2, day: 29, hour: 0, minute: 0, second: 0.0 };
-        assert!(matches!(non_leap.validate(), Err(SunHeadingError::InvalidTimestamp(_))));
+        let non_leap = UtcTimestamp {
+            year: 2023,
+            month: 2,
+            day: 29,
+            hour: 0,
+            minute: 0,
+            second: 0.0,
+        };
+        assert!(matches!(
+            non_leap.validate(),
+            Err(SunHeadingError::InvalidTimestamp(_))
+        ));
     }
 
     #[test]
     fn validation_rejects_bad_coords_and_config() {
-        assert_eq!(GeoLocation { lat_deg: 91.0, lon_deg: 0.0 }.validate(), Err(SunHeadingError::InvalidLatitude));
-        assert_eq!(GeoLocation { lat_deg: 0.0, lon_deg: -181.0 }.validate(), Err(SunHeadingError::InvalidLongitude));
-        assert_eq!(GeoLocation { lat_deg: f64::NAN, lon_deg: 0.0 }.validate(), Err(SunHeadingError::NonFiniteInput));
-        let bad_cfg = SunHeadingConfig { min_elevation_rad: 1.0, max_elevation_rad: 0.5, ..Default::default() };
-        assert!(matches!(bad_cfg.validate(), Err(SunHeadingError::InvalidConfig(_))));
+        assert_eq!(
+            GeoLocation {
+                lat_deg: 91.0,
+                lon_deg: 0.0
+            }
+            .validate(),
+            Err(SunHeadingError::InvalidLatitude)
+        );
+        assert_eq!(
+            GeoLocation {
+                lat_deg: 0.0,
+                lon_deg: -181.0
+            }
+            .validate(),
+            Err(SunHeadingError::InvalidLongitude)
+        );
+        assert_eq!(
+            GeoLocation {
+                lat_deg: f64::NAN,
+                lon_deg: 0.0
+            }
+            .validate(),
+            Err(SunHeadingError::NonFiniteInput)
+        );
+        let bad_cfg = SunHeadingConfig {
+            min_elevation_rad: 1.0,
+            max_elevation_rad: 0.5,
+            ..Default::default()
+        };
+        assert!(matches!(
+            bad_cfg.validate(),
+            Err(SunHeadingError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn solar_noon_summer_solstice_greenwich() {
-        let loc = GeoLocation { lat_deg: 51.4779, lon_deg: 0.0 };
-        let utc = UtcTimestamp { year: 2025, month: 6, day: 21, hour: 12, minute: 2, second: 0.0 };
+        let loc = GeoLocation {
+            lat_deg: 51.4779,
+            lon_deg: 0.0,
+        };
+        let utc = UtcTimestamp {
+            year: 2025,
+            month: 6,
+            day: 21,
+            hour: 12,
+            minute: 2,
+            second: 0.0,
+        };
         let pos = compute_sun_position(loc, utc).unwrap();
         let az_deg = pos.azimuth_rad.to_degrees();
         let el_deg = pos.elevation_rad.to_degrees();
@@ -424,8 +510,18 @@ mod tests {
 
     #[test]
     fn heading_estimation_and_error_gates() {
-        let loc = GeoLocation { lat_deg: 51.4779, lon_deg: 0.0 };
-        let day = UtcTimestamp { year: 2025, month: 6, day: 21, hour: 12, minute: 2, second: 0.0 };
+        let loc = GeoLocation {
+            lat_deg: 51.4779,
+            lon_deg: 0.0,
+        };
+        let day = UtcTimestamp {
+            year: 2025,
+            month: 6,
+            day: 21,
+            hour: 12,
+            minute: 2,
+            second: 0.0,
+        };
         let sun = compute_sun_position(loc, day).unwrap();
         let cfg = SunHeadingConfig::default();
         let obs = SunObservation {
@@ -435,18 +531,55 @@ mod tests {
         let est = estimate_sun_heading(loc, day, obs, &cfg).unwrap();
         assert!(wrap_pi(est.heading_rad - 350.0_f64.to_radians()).abs() < 1e-9);
         assert!(est.confidence > 0.4);
-        let bad_el = SunObservation { body_elevation_rad: sun.elevation_rad - 0.3, ..obs };
-        assert_eq!(estimate_sun_heading(loc, day, bad_el, &cfg), Err(SunHeadingError::ElevationMismatch));
+        let bad_el = SunObservation {
+            body_elevation_rad: sun.elevation_rad - 0.3,
+            ..obs
+        };
+        assert_eq!(
+            estimate_sun_heading(loc, day, bad_el, &cfg),
+            Err(SunHeadingError::ElevationMismatch)
+        );
         let night = UtcTimestamp { hour: 0, ..day };
-        assert_eq!(estimate_sun_heading(loc, night, obs, &cfg), Err(SunHeadingError::SunTooLow));
-        let eq = UtcTimestamp { year: 2025, month: 3, day: 20, hour: 12, minute: 7, second: 30.0 };
-        assert_eq!(estimate_sun_heading(GeoLocation { lat_deg: 0.0, lon_deg: 0.0 }, eq, obs, &cfg), Err(SunHeadingError::SunNearZenith));
+        assert_eq!(
+            estimate_sun_heading(loc, night, obs, &cfg),
+            Err(SunHeadingError::SunTooLow)
+        );
+        let eq = UtcTimestamp {
+            year: 2025,
+            month: 3,
+            day: 20,
+            hour: 12,
+            minute: 7,
+            second: 30.0,
+        };
+        assert_eq!(
+            estimate_sun_heading(
+                GeoLocation {
+                    lat_deg: 0.0,
+                    lon_deg: 0.0
+                },
+                eq,
+                obs,
+                &cfg
+            ),
+            Err(SunHeadingError::SunNearZenith)
+        );
     }
 
     #[test]
     fn tilt_leveling_and_circular_fusion() {
-        let loc = GeoLocation { lat_deg: 39.93, lon_deg: 32.86 };
-        let utc = UtcTimestamp { year: 2025, month: 5, day: 15, hour: 10, minute: 0, second: 0.0 };
+        let loc = GeoLocation {
+            lat_deg: 39.93,
+            lon_deg: 32.86,
+        };
+        let utc = UtcTimestamp {
+            year: 2025,
+            month: 5,
+            day: 15,
+            hour: 10,
+            minute: 0,
+            second: 0.0,
+        };
         let sun = compute_sun_position(loc, utc).unwrap();
         let true_hdg = 42.0_f64.to_radians();
         let body_az = sun.azimuth_rad - true_hdg;
@@ -457,7 +590,11 @@ mod tests {
         );
         let (roll, pitch) = (12.0_f64.to_radians(), -8.0_f64.to_radians());
         let (sr, cr, sp, cp) = (roll.sin(), roll.cos(), pitch.sin(), pitch.cos());
-        let v_p = Vec3::new(v_lvl.x * cp - v_lvl.z * sp, v_lvl.y, v_lvl.x * sp + v_lvl.z * cp);
+        let v_p = Vec3::new(
+            v_lvl.x * cp - v_lvl.z * sp,
+            v_lvl.y,
+            v_lvl.x * sp + v_lvl.z * cp,
+        );
         let v_body = Vec3::new(v_p.x, v_p.y * cr + v_p.z * sr, -v_p.y * sr + v_p.z * cr);
         let cfg = SunHeadingConfig::default();
         let est = estimate_heading_from_body_vec(loc, utc, v_body, roll, pitch, &cfg).unwrap();
@@ -465,7 +602,10 @@ mod tests {
         let mut comp = SunCompassEstimator::new(cfg).unwrap();
         assert_eq!(comp.fused_heading(), Err(SunHeadingError::NoObservations));
         for hdg_deg in [359.0_f64, 1.0_f64] {
-            let obs = SunObservation { body_azimuth_rad: wrap_2pi(sun.azimuth_rad - hdg_deg.to_radians()), body_elevation_rad: sun.elevation_rad };
+            let obs = SunObservation {
+                body_azimuth_rad: wrap_2pi(sun.azimuth_rad - hdg_deg.to_radians()),
+                body_elevation_rad: sun.elevation_rad,
+            };
             comp.push_observation(loc, utc, obs).unwrap();
         }
         let (fused, count) = comp.fused_heading().unwrap();
