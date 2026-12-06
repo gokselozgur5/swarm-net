@@ -23,6 +23,14 @@ class TestCli(unittest.TestCase):
         self.assertEqual(events[0]["type"], "a-f-A-M-F-Q")
         self.assertIn("point", events[0])
 
+    def test_zero_step_json_shapes(self) -> None:
+        obj = json.loads(run_cli(["--steps", "0", "--format", "json"]))
+        self.assertIsInstance(obj, dict)
+        events = json.loads(
+            run_cli(["--scenario", "grid", "--steps", "0", "--format", "cot"])
+        )
+        self.assertIsInstance(events, list)
+
     def test_negative_steps_raises(self) -> None:
         with self.assertRaises(ValueError):
             run_cli(["--steps", "-1"])
