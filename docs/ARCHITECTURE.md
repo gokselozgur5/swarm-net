@@ -5,7 +5,14 @@
 - **Python layer (`swarm_net/`):** Simulation, prototyping, and test harness.
 - **Rust core (`crates/swarm-core/`):** High-performance coordination engine and `swarm_cli` binary.
 
-> **Audit Log Format Note:** Python (`swarm_net/audit_log.py`) and Rust (`crates/swarm-core/src/audit.rs`) `audit_log` implementations do not share a common wire or storage format yet.
+> **Audit Log Format Note:** Python (`swarm_net/audit_log.py`) and Rust (`crates/swarm-core/src/audit.rs`) `audit_log` implementations do not share a common wire or storage format yet. That note is only about `audit_log`. It does not describe mission checksum roots or proofs.
+
+> **Archive Checksum Compatibility:** Python and Rust each hash their own leaf bytes. A root or inclusion proof from one language is not valid input to the other. This note records the split; it does not define a shared encoding.
+
+| Producer | Canonical leaf | Matching verifier | Named test |
+| --- | --- | --- | --- |
+| Python `canonicalize_leaf` in `swarm_net/mission_checksum.py` | UTF-8 JSON with sorted keys and compact separators (default encoding version 2) | `verify_inclusion_proof` in the same module | `test_canonicalize_leaf_determinism_and_validation` in `tests/test_mission_checksum.py` |
+| Rust `canonical_step_bytes` in `crates/swarm-core/src/mission_checksum.rs` | One record tag, then the step fields as normalized little-endian `f64` values | `verify_step` in the same module | `canonical_encoding_normalizes_zero_and_rejects_non_finite` in that file's unit tests |
 
 ## Module Map
 
