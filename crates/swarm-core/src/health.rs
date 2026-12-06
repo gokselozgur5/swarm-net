@@ -12,6 +12,9 @@ pub enum NodeStatus {
 }
 
 /// Configuration thresholds for health evaluation.
+///
+/// `stale_timeout_ms` must be strictly below `offline_timeout_ms` so Critical
+/// stays reachable. `min_healthy_score` must be finite and in `0.0..=1.0`.
 #[derive(Debug, Clone, Copy)]
 pub struct HealthConfig {
     pub stale_timeout_ms: u64,
@@ -63,17 +66,45 @@ pub enum HealthConfigError {
     ScoreRange,
 }
 
-impl HealthMonitor {
-    /// Create a new monitor with the given configuration.
-    pub fn new(config: HealthConfig) -> Self {
-        Self {
-            config,
-            nodes: HashMap::new(),
+impl std::fmt::Display for HealthConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TimeoutOrder => {
+                write!(f, "stale_timeout_ms must be less than offline_timeout_ms")
+            }
+            Self::ScoreRange => {
+                write!(f, "min_healthy_score must be finite and in 0.0..=1.0")
+            }
         }
     }
+}
 
+impl HealthConfig {
+    /// Accept only an ordering that can reach Critical and a score in range.
+    pub fn validate(&self) -> Result<(), HealthConfigError> {
+        if self.stale_timeout_ms >= self.offline_timeout_ms {
+            return Err(HealthConfigError::TimeoutOrder);
+        }
+        if !self.min_healthy_score.is_finite() || !(0.0..=1.0).contains(&self.min_healthy_score) {
+            return Err(HealthConfigError::ScoreRange);
+        }
+        Ok(())
+    }
+}
+
+impl HealthMonitor {
+    /// Create a monitor. Existing callers keep this path; invalid config panics.
+    pub fn new(config: HealthConfig) -> Self {
+        Self::try_new(config).expect("health configuration rejected")
+    }
+
+    /// Create a monitor from configuration that keeps every status reachable.
     pub fn try_new(config: HealthConfig) -> Result<Self, HealthConfigError> {
-        Ok(Self::new(config))
+        config.validate()?;
+        Ok(Self {
+            config,
+            nodes: HashMap::new(),
+        })
     }
 
     /// Record or update a node health snapshot.
