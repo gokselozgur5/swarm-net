@@ -23,5 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install Rust 1.100 with Clippy
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: clippy
       - name: Run Rust core tests
         run: cargo test --manifest-path crates/swarm-core/Cargo.toml
+      - name: Run Clippy correctness and suspicious
+        run: cargo clippy --manifest-path crates/swarm-core/Cargo.toml --all-targets -- -D clippy::correctness -D clippy::suspicious
