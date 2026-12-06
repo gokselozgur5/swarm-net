@@ -1,5 +1,6 @@
 """Battery thermal runaway and power derating model."""
 
+import math
 from dataclasses import dataclass
 from enum import Enum
 
@@ -75,6 +76,8 @@ def classify_thermal_alert(
     thresholds: ThermalThresholds = ThermalThresholds(),
 ) -> ThermalAlert:
     """Classify battery temperature into a thermal safety alert level."""
+    if not math.isfinite(temp_c):
+        raise ValueError("temp_c must be finite")
     if temp_c >= thresholds.runaway_c:
         return ThermalAlert.RUNAWAY
     if temp_c >= thresholds.critical_c:
