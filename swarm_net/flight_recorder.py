@@ -270,13 +270,20 @@ class FlightRecorder:
         return reason
 
     def trigger_fault(self, reason: str, *, timestamp_s: float | None = None) -> FaultMarker:
-        """Latch fault trigger and enter post-fault capture or frozen state."""
+        """Latch fault trigger and enter post-fault capture or frozen state.
+
+        A timestamp equal to the last frame is the incident boundary.
+        An earlier manual timestamp is an incompatible chronology.
+        A later frame at the marker time is post-fault; a strictly earlier one is not.
+        """
         if self._state != RecorderState.ARMED:
             raise RuntimeError("recorder already triggered or frozen")
         reason = self._checked_fault_reason(reason)
         ts = (self._last_timestamp_s if self._last_timestamp_s is not None else 0.0) if timestamp_s is None else timestamp_s
         if not math.isfinite(ts):
             raise ValueError("timestamp_s must be finite")
+        if self._last_timestamp_s is not None and ts < self._last_timestamp_s:
+            raise ValueError("incompatible chronology")
         trigger_seq = self._next_seq - 1 if self._next_seq > 0 else None
         post_rem = self.config.post_fault_frames
         self._fault = FaultMarker(trigger_seq, ts, reason, post_rem)
@@ -308,6 +315,12 @@ class FlightRecorder:
         _validate_strict_json_payload(data)
         if self._state == RecorderState.ARMED and fault_flag:
             fault_reason = self._checked_fault_reason(fault_reason or "frame_fault")
+        if (
+            self._state == RecorderState.POST_CAPTURE
+            and self._fault is not None
+            and timestamp_s < self._fault.trigger_timestamp_s
+        ):
+            raise ValueError("incompatible chronology")
         frame = FlightFrame(self._next_seq, timestamp_s, channel, data, fault_flag)
         self._next_seq += 1
         self._last_timestamp_s = timestamp_s
