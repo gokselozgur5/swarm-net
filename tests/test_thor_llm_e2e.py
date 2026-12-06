@@ -8,6 +8,7 @@ from urllib import error as urlerror
 from swarm_net.llm_planner import LLMPlanner
 
 THOR_ENDPOINT = "http://192.168.88.55:11434/v1/chat/completions"
+THOR_HTTPS_ENDPOINT = "https://192.168.88.55:11434/v1/chat/completions"
 THOR_MODEL = "qwen3-coder:30b"
 
 
@@ -39,10 +40,13 @@ class TestThorLLME2E(unittest.TestCase):
             "waypoints": [{"x": 50.0, "y": 75.0, "z": 35.0}],
         }
         mock_resp = _mock_openai_response(valid_plan)
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp) as mock_open:
-            self.planner.plan("Deploy 4 drones in grid")
-        req = mock_open.call_args.args[0]
-        self.assertEqual(req.full_url, THOR_ENDPOINT)
+        opener = MagicMock()
+        opener.open.return_value = mock_resp
+        planner = LLMPlanner(endpoint=THOR_HTTPS_ENDPOINT, model=THOR_MODEL, api_key="thor-local-key", timeout_s=2.0)
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
+            planner.plan("Deploy 4 drones in grid")
+        req = opener.open.call_args.args[0]
+        self.assertEqual(req.full_url, THOR_HTTPS_ENDPOINT)
         self.assertEqual(req.get_header("Authorization"), "Bearer thor-local-key")
         sent = json.loads(req.data.decode("utf-8"))
         self.assertEqual(sent["model"], THOR_MODEL)
@@ -60,8 +64,11 @@ class TestThorLLME2E(unittest.TestCase):
             ],
         }
         mock_resp = _mock_openai_response(valid_plan)
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
-            plan = self.planner.plan("Sweep sector in v formation")
+        opener = MagicMock()
+        opener.open.return_value = mock_resp
+        planner = LLMPlanner(endpoint=THOR_HTTPS_ENDPOINT, model=THOR_MODEL, api_key="thor-local-key", timeout_s=2.0)
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
+            plan = planner.plan("Sweep sector in v formation")
         self.assertEqual(plan.mission_name, "thor-v-sweep")
         self.assertEqual(plan.drone_count, 6)
         self.assertEqual(plan.formation, "v_formation")
