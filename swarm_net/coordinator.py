@@ -1,5 +1,6 @@
 """Decentralized auction task allocation and automatic failover."""
 
+import math
 from typing import Dict, Optional
 
 from swarm_net.models import DroneState, Task
@@ -31,7 +32,14 @@ class SwarmCoordinator:
             if task.completed or task.assigned_to is None:
                 continue
             owner = drones.get(task.assigned_to)
-            if owner is None or not owner.alive or (now - owner.last_heartbeat) > self.heartbeat_timeout:
+            beat = owner.last_heartbeat if owner is not None else None
+            aged = (
+                isinstance(beat, (int, float))
+                and not isinstance(beat, bool)
+                and math.isfinite(beat)
+                and (now - beat) > self.heartbeat_timeout
+            )
+            if owner is None or not owner.alive or aged:
                 if owner is not None and owner.active_task_id == task.task_id:
                     owner.active_task_id = None
                 task.assigned_to = None
