@@ -81,8 +81,29 @@ class FaultMarker:
     post_remaining: int
 
 
+def _require_string_mapping_keys(value: Any) -> None:
+    """Reject non-string keys and keys that share one normalized name."""
+    if isinstance(value, dict):
+        seen: set[str] = set()
+        for key, item in value.items():
+            if isinstance(key, str):
+                name = key
+            elif str(key) in seen or str(key) in value:
+                raise ValueError("ambiguous mapping keys")
+            else:
+                raise ValueError("mapping keys must be strings")
+            if name in seen:
+                raise ValueError("ambiguous mapping keys")
+            seen.add(name)
+            _require_string_mapping_keys(item)
+    elif isinstance(value, list):
+        for item in value:
+            _require_string_mapping_keys(item)
+
+
 def _validate_strict_json_payload(payload: dict[str, Any]) -> None:
     """Reject payloads that cannot be encoded with strict JSON (no NaN/Inf)."""
+    _require_string_mapping_keys(payload)
     try:
         json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:
