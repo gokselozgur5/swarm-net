@@ -478,6 +478,28 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d2"].position.x, 3.0)
         self.assertGreater(drones["d2"].position.y, 4.0)
 
+    def test_invalid_heartbeat_timeout_does_not_move_anyone(self) -> None:
+        """A negative or non-finite timeout must not steal an order or move a drone."""
+        for timeout in (-1.0, float("nan")):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(80.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(90.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {},
+                coordinator=SwarmCoordinator(heartbeat_timeout=timeout),
+                speed_mps=10.0,
+            )
+            sim.mesh.pending_mission = {"d1": order}
+            with self.assertRaises(ValueError):
+                sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 0.0)
+            self.assertIsNone(order.assigned_to)
+            self.assertEqual(drones["d1"].position.x, 0.0)
+            self.assertEqual(drones["d2"].position.x, 80.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
