@@ -14,6 +14,9 @@ NODE_PREFIX = b"\x01"
 # Version 1 stays readable only when selected explicitly.
 ENCODING_VERSION_V1 = 1
 ENCODING_VERSION_V2 = 2
+# Version 0 is the bare Merkle hex digest and does not bind leaf count.
+CURRENT_DIGEST_VERSION = 0
+COMMITMENT_VERSION = 1
 _SHA256_HEX_LENGTH = 64
 _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
@@ -43,6 +46,15 @@ class MerkleProof:
     leaf_hash: str
     root: str
     steps: tuple[ProofStep, ...]
+
+
+@dataclass(frozen=True)
+class OrderedCommitment:
+    """Version 1 binds leaf_count to a Merkle digest as ``v1:<count>:<hex>``."""
+
+    version: int
+    leaf_count: int
+    digest: str
 
 
 @dataclass(frozen=True)
@@ -128,6 +140,28 @@ def build_merkle_tree(items: Sequence[Any], *, version: int = ENCODING_VERSION_V
 def compute_merkle_root(items: Sequence[Any], *, version: int = ENCODING_VERSION_V2) -> str:
     """Compute the deterministic SHA-256 Merkle root hex digest for mission items."""
     return build_merkle_tree(items, version=version).root
+
+
+def ordered_commitment(tree: MissionMerkleTree) -> OrderedCommitment:
+    """Commit to the archive size and the version-0 Merkle digest."""
+    return OrderedCommitment(COMMITMENT_VERSION, len(tree.leaf_hashes), tree.root)
+
+
+def encode_ordered_commitment(commitment: OrderedCommitment) -> str:
+    """Encode a commitment so it cannot be read as a bare digest."""
+    return f"v{commitment.version}:{commitment.leaf_count}:{commitment.digest}"
+
+
+def read_current_digest(value: str) -> str | None:
+    """Read version 0, the current stored digest: 64 ASCII hex characters.
+
+    Verification of this format checks the folded Merkle root only. It does
+    not bind leaf count or leaf position, so different archive sizes can share
+    a digest when odd-width pairing duplicates the last node.
+    """
+    if _is_sha256_hex(value):
+        return value
+    return None
 
 
 def generate_inclusion_proof(tree: MissionMerkleTree, index: int) -> MerkleProof:
