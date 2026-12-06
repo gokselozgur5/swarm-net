@@ -204,7 +204,7 @@ class SwarmWatchdog:
         ts = _require_ts(timestamp_s)
         subs = self._nodes.setdefault(node_id, {})
         for policy in self._default_policies if policies is None else policies:
-            subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts, committed_s=ts)
+            self._bind_policy(subs, policy, ts)
 
     def register_subsystem(
         self,
@@ -212,11 +212,24 @@ class SwarmWatchdog:
         policy: SubsystemPolicy,
         timestamp_s: float = 0.0,
     ) -> None:
-        """Register or replace a single subsystem policy on a node."""
+        """Register one subsystem. An identical policy leaves its record unchanged."""
         _require_id(node_id, "node_id")
         ts = _require_ts(timestamp_s)
         subs = self._nodes.setdefault(node_id, {})
-        subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts, committed_s=ts)
+        self._bind_policy(subs, policy, ts)
+
+    def _bind_policy(self, subs: dict[str, _SubsystemRecord], policy: SubsystemPolicy, timestamp_s: float) -> None:
+        """Attach a policy. Identical declarations keep health and alarm history."""
+        existing = subs.get(policy.name)
+        if existing is None:
+            subs[policy.name] = _SubsystemRecord(
+                policy=policy, last_heartbeat_s=timestamp_s, committed_s=timestamp_s,
+            )
+            return
+        if existing.policy != policy:
+            raise ValueError(
+                f"subsystem {policy.name!r} is already registered with a different policy"
+            )
 
     def unregister_node(self, node_id: str) -> bool:
         """Remove a node, its subsystem records, and its retained events."""
