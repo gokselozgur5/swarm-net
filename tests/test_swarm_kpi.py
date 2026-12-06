@@ -80,6 +80,25 @@ def test_component_scoring_tiers_and_breaches() -> None:
     )
 
 
+def test_breach_labels_follow_named_policy_order() -> None:
+    policy = SlaPolicy()
+    pair = detect_sla_breaches(0.25, 0.35, 0.0, 1.0, policy)
+    assert pair == (
+        "packet_loss_exceeded",
+        "energy_efficiency_below_floor",
+    )
+    labels = (
+        "packet_loss_exceeded",
+        "energy_efficiency_below_floor",
+        "formation_error_exceeded",
+        "completion_rate_below_floor",
+    )
+    doc = detect_sla_breaches.__doc__ or ""
+    spots = [doc.find(label) for label in labels]
+    assert all(spot >= 0 for spot in spots)
+    assert spots == sorted(spots)
+
+
 def test_classify_sla_tier_rejects_nonfinite_and_keeps_cutoffs() -> None:
     policy = SlaPolicy()
     assert classify_sla_tier(95.0, policy) == SlaTier.PLATINUM
