@@ -4,7 +4,7 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceManager, NoFlyBox, NoFlyCylinder
+from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
@@ -55,6 +55,8 @@ class SwarmSimulation:
             return self.geofence
         if isinstance(self.geofence, (NoFlyCylinder, NoFlyBox)):
             return GeofenceManager(zones=self.geofence)
+        if isinstance(self.geofence, GeofenceBounds):
+            return GeofenceManager(bounds=self.geofence)
         if isinstance(self.geofence, (list, tuple)):
             return GeofenceManager(zones=self.geofence)
         if isinstance(self.geofence, dict):
