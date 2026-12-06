@@ -2,9 +2,10 @@ services:
   zenoh-router:
     # Index digest keeps linux/amd64 and linux/arm64. Update with Dockerfile.jazzy.
     image: eclipse/zenoh:latest@sha256:1885c59e7df9f38f73cc3ec0ba5b8efccb566b059a9ae3dd9c3095dcf760b86f
+    # Host publishes bind loopback. Share a port by setting its host address explicitly.
     ports:
-      - "7447:7447"
-      - "8000:8000"
+      - "127.0.0.1:7447:7447"
+      - "127.0.0.1:8000:8000"
     restart: unless-stopped
     networks:
       - swarm_net
@@ -15,7 +16,7 @@ services:
       dockerfile: docker/Dockerfile.jazzy
     command: ["MicroXRCEAgent", "udp4", "-p", "8888"]
     ports:
-      - "8888:8888/udp"
+      - "127.0.0.1:8888:8888/udp"
     depends_on:
       - zenoh-router
     restart: unless-stopped
