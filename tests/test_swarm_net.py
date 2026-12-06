@@ -1887,6 +1887,26 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["d1"].position.y, 10.0)
             self.assertFalse(order.completed)
 
+    def test_drone_outside_does_not_walk_away_from_the_order(self) -> None:
+        """A drone already past the box must keep walking toward the order."""
+        fence = GeofenceManager(
+            bounds=GeofenceBounds(Vec3(0.0, 0.0, 0.0), Vec3(50.0, 100.0, 50.0)),
+            safety_margin=0.0,
+        )
+        drones = {
+            "near": DroneState("d1", Vec3(10.0, 10.0, 10.0)),
+            "far": DroneState("d2", Vec3(200.0, 10.0, 10.0)),
+        }
+        order = Task("go", Vec3(500.0, 10.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertEqual(drones["far"].position.x, 210.0)
+        self.assertEqual(drones["far"].position.y, 10.0)
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["near"].position.x, 10.0)
+        self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
