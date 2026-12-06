@@ -341,4 +341,18 @@ mod tests {
         let overflow = [0x80u8; 9].into_iter().chain([0x02]).collect::<Vec<u8>>();
         assert_eq!(decode_varint(&overflow, &mut 0), Err(TelemetryCompressError::VarintOverflow));
     }
+
+    #[test]
+    fn archive_ids_reject_ambiguous_swtc_before_payload() {
+        let legacy = b"SWTC\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+        let decoded = import_samples(legacy, Some("rust")).unwrap();
+        assert_eq!(decoded.len(), 1);
+        assert_eq!(decompress_samples(legacy).unwrap(), decoded);
+        let ambiguous = b"SWTC\x01\xff\xff\xff\xff";
+        assert_eq!(import_samples(ambiguous, None), Err(TelemetryCompressError::FormatMismatch));
+        let python = b"SWTP\x01\xff\xff\xff\xff";
+        assert_eq!(import_samples(python, Some("rust")), Err(TelemetryCompressError::FormatMismatch));
+        let fresh = compress_samples(&[sample(1, 0, 0, 0, 0, 0)]).unwrap();
+        assert_eq!(&fresh[..4], b"SWTR");
+    }
 }
