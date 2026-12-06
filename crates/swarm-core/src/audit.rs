@@ -62,7 +62,9 @@ pub struct AuditLog {
 impl AuditLog {
     /// Creates an empty audit log.
     pub fn new() -> Self {
-        Self { entries: Vec::new() }
+        Self {
+            entries: Vec::new(),
+        }
     }
 
     /// Appends a new event and links it to the previous entry hash.
@@ -77,7 +79,15 @@ impl AuditLog {
         let prev_hash = self.entries.last().map_or(0, |e| e.hash);
         let event = event.into();
         let hash = compute_entry_hash(seq, timestamp_ms, agent_id, severity, &event, prev_hash);
-        self.entries.push(AuditEntry { seq, timestamp_ms, agent_id, severity, event, prev_hash, hash });
+        self.entries.push(AuditEntry {
+            seq,
+            timestamp_ms,
+            agent_id,
+            severity,
+            event,
+            prev_hash,
+            hash,
+        });
         self.entries.last().expect("just pushed")
     }
 
@@ -90,7 +100,14 @@ impl AuditLog {
             if e.seq != idx as u64 || e.prev_hash != expected_prev {
                 return false;
             }
-            let expected = compute_entry_hash(e.seq, e.timestamp_ms, e.agent_id, e.severity, &e.event, e.prev_hash);
+            let expected = compute_entry_hash(
+                e.seq,
+                e.timestamp_ms,
+                e.agent_id,
+                e.severity,
+                &e.event,
+                e.prev_hash,
+            );
             if e.hash != expected {
                 return false;
             }
@@ -100,8 +117,13 @@ impl AuditLog {
     }
 
     /// Borrows entries matching at least the given severity, in insertion order.
-    pub fn iter_at_least(&self, min_severity: AuditSeverity) -> impl Iterator<Item = &AuditEntry> + '_ {
-        self.entries.iter().filter(move |e| e.severity >= min_severity)
+    pub fn iter_at_least(
+        &self,
+        min_severity: AuditSeverity,
+    ) -> impl Iterator<Item = &AuditEntry> + '_ {
+        self.entries
+            .iter()
+            .filter(move |e| e.severity >= min_severity)
     }
 
     /// Returns all entries matching at least the given severity.
@@ -115,10 +137,14 @@ impl AuditLog {
     }
 
     /// Returns the number of recorded entries.
-    pub fn len(&self) -> usize { self.entries.len() }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
 
     /// Returns true if no entries have been recorded.
-    pub fn is_empty(&self) -> bool { self.entries.is_empty() }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
 }
 
 #[cfg(test)]

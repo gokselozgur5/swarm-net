@@ -86,29 +86,39 @@ impl BatteryHeaterConfig {
             self.heater_power_w,
         ];
         if fields.iter().any(|v| !v.is_finite()) {
-            return Err(BatteryHeaterError::InvalidConfig("config fields must be finite"));
+            return Err(BatteryHeaterError::InvalidConfig(
+                "config fields must be finite",
+            ));
         }
         if self.hysteresis_c <= 0.0
             || self.kp_duty < 0.0
             || self.ki_duty < 0.0
             || self.heater_power_w <= 0.0
         {
-            return Err(BatteryHeaterError::InvalidConfig("invalid hysteresis, gain, or power"));
+            return Err(BatteryHeaterError::InvalidConfig(
+                "invalid hysteresis, gain, or power",
+            ));
         }
         if self.thermal_floor_c >= self.target_preheat_c
             || self.target_preheat_c >= self.max_temp_cutoff_c
             || self.min_flight_temp_c > self.target_preheat_c
         {
-            return Err(BatteryHeaterError::InvalidConfig("invalid temperature threshold ordering"));
+            return Err(BatteryHeaterError::InvalidConfig(
+                "invalid temperature threshold ordering",
+            ));
         }
         if self.derate_floor_temp_c >= self.derate_start_temp_c
             || self.min_derating_factor <= 0.0
             || self.min_derating_factor > 1.0
         {
-            return Err(BatteryHeaterError::InvalidConfig("invalid derating curve bounds"));
+            return Err(BatteryHeaterError::InvalidConfig(
+                "invalid derating curve bounds",
+            ));
         }
         if self.max_cell_temp_spread_c <= 0.0 || self.min_preflight_cell_v <= 0.0 {
-            return Err(BatteryHeaterError::InvalidConfig("spread and min cell voltage must be positive"));
+            return Err(BatteryHeaterError::InvalidConfig(
+                "spread and min cell voltage must be positive",
+            ));
         }
         Ok(())
     }
@@ -247,11 +257,15 @@ impl BatteryHeaterController {
 
 impl BatteryHeaterController {
     /// Advances the heater duty controller and thermal floor guard by one step.
-    pub fn step(&mut self, sample: &BatteryPackSample<'_>) -> Result<HeaterCommand, BatteryHeaterError> {
+    pub fn step(
+        &mut self,
+        sample: &BatteryPackSample<'_>,
+    ) -> Result<HeaterCommand, BatteryHeaterError> {
         if !sample.dt_s.is_finite() || sample.dt_s <= 0.0 {
             return Err(BatteryHeaterError::NonPositiveDt);
         }
-        let preflight = evaluate_preflight_gate(sample.cell_temps_c, sample.min_cell_v, &self.config)?;
+        let preflight =
+            evaluate_preflight_gate(sample.cell_temps_c, sample.min_cell_v, &self.config)?;
         let derating_factor = compute_low_temp_derating(preflight.min_temp_c, &self.config)?;
         let max_temp_c = preflight.min_temp_c + preflight.temp_spread_c;
         if max_temp_c >= self.config.max_temp_cutoff_c {
@@ -265,7 +279,11 @@ impl BatteryHeaterController {
                 preflight,
             });
         }
-        let target = if sample.in_flight { self.config.thermal_floor_c } else { self.config.target_preheat_c };
+        let target = if sample.in_flight {
+            self.config.thermal_floor_c
+        } else {
+            self.config.target_preheat_c
+        };
         if preflight.min_temp_c < target - self.config.hysteresis_c {
             self.active = true;
         } else if preflight.min_temp_c >= target {
@@ -275,10 +293,18 @@ impl BatteryHeaterController {
         let duty_cycle = if self.active {
             let err = (target - preflight.min_temp_c).max(0.0);
             self.integral_error = (self.integral_error + err * sample.dt_s).clamp(0.0, 100.0);
-            self.mode = if sample.in_flight { HeaterMode::MaintainFloor } else { HeaterMode::Preheat };
+            self.mode = if sample.in_flight {
+                HeaterMode::MaintainFloor
+            } else {
+                HeaterMode::Preheat
+            };
             (self.config.kp_duty * err + self.config.ki_duty * self.integral_error).clamp(0.0, 1.0)
         } else {
-            self.mode = if preflight.min_temp_c >= self.config.thermal_floor_c { HeaterMode::ThermalHold } else { HeaterMode::Off };
+            self.mode = if preflight.min_temp_c >= self.config.thermal_floor_c {
+                HeaterMode::ThermalHold
+            } else {
+                HeaterMode::Off
+            };
             0.0
         };
         Ok(HeaterCommand {
@@ -301,18 +327,27 @@ mod tests {
         assert!(cfg.validate().is_ok());
 
         cfg.thermal_floor_c = 25.0;
-        assert!(matches!(cfg.validate(), Err(BatteryHeaterError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(BatteryHeaterError::InvalidConfig(_))
+        ));
 
         cfg = BatteryHeaterConfig::default();
         cfg.derate_floor_temp_c = f64::NAN;
-        assert!(matches!(cfg.validate(), Err(BatteryHeaterError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(BatteryHeaterError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn test_low_temp_derating_curve() {
         let cfg = BatteryHeaterConfig::default();
         assert_eq!(compute_low_temp_derating(20.0, &cfg).unwrap(), 1.0);
-        assert_eq!(compute_low_temp_derating(-15.0, &cfg).unwrap(), cfg.min_derating_factor);
+        assert_eq!(
+            compute_low_temp_derating(-15.0, &cfg).unwrap(),
+            cfg.min_derating_factor
+        );
 
         let mid = compute_low_temp_derating(2.5, &cfg).unwrap();
         assert!((mid - 0.625).abs() < 1e-6);
@@ -335,8 +370,14 @@ mod tests {
 
         let spread = evaluate_preflight_gate(&[16.0, 24.0], 3.85, &cfg).unwrap();
         assert_eq!(spread.status, PreflightStatus::BlockedCellSpread);
-        assert_eq!(evaluate_preflight_gate(&[18.0], 3.30, &cfg).unwrap().status, PreflightStatus::BlockedLowVoltage);
-        assert_eq!(evaluate_preflight_gate(&[46.0], 3.90, &cfg).unwrap().status, PreflightStatus::BlockedOverTemp);
+        assert_eq!(
+            evaluate_preflight_gate(&[18.0], 3.30, &cfg).unwrap().status,
+            PreflightStatus::BlockedLowVoltage
+        );
+        assert_eq!(
+            evaluate_preflight_gate(&[46.0], 3.90, &cfg).unwrap().status,
+            PreflightStatus::BlockedOverTemp
+        );
     }
 
     #[test]
@@ -344,15 +385,36 @@ mod tests {
         let cfg = BatteryHeaterConfig::default();
         let mut ctrl = BatteryHeaterController::new(cfg).unwrap();
 
-        let pre = ctrl.step(&BatteryPackSample { cell_temps_c: &[2.0, 3.0], min_cell_v: 3.8, in_flight: false, dt_s: 1.0 }).unwrap();
+        let pre = ctrl
+            .step(&BatteryPackSample {
+                cell_temps_c: &[2.0, 3.0],
+                min_cell_v: 3.8,
+                in_flight: false,
+                dt_s: 1.0,
+            })
+            .unwrap();
         assert_eq!(pre.mode, HeaterMode::Preheat);
         assert!(pre.duty_cycle > 0.0 && pre.heater_power_w > 0.0);
 
-        let flr = ctrl.step(&BatteryPackSample { cell_temps_c: &[8.0, 8.5], min_cell_v: 3.7, in_flight: true, dt_s: 1.0 }).unwrap();
+        let flr = ctrl
+            .step(&BatteryPackSample {
+                cell_temps_c: &[8.0, 8.5],
+                min_cell_v: 3.7,
+                in_flight: true,
+                dt_s: 1.0,
+            })
+            .unwrap();
         assert_eq!(flr.mode, HeaterMode::MaintainFloor);
         assert!(flr.derating_factor < 1.0);
 
-        let cut = ctrl.step(&BatteryPackSample { cell_temps_c: &[45.5, 46.0], min_cell_v: 3.7, in_flight: true, dt_s: 1.0 }).unwrap();
+        let cut = ctrl
+            .step(&BatteryPackSample {
+                cell_temps_c: &[45.5, 46.0],
+                min_cell_v: 3.7,
+                in_flight: true,
+                dt_s: 1.0,
+            })
+            .unwrap();
         assert_eq!(cut.mode, HeaterMode::FaultCutoff);
         assert_eq!(cut.duty_cycle, 0.0);
         ctrl.reset();

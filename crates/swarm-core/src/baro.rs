@@ -70,7 +70,11 @@ pub struct BaroAltimeter {
 
 impl BaroAltimeter {
     pub fn new(config: BaroConfig) -> Self {
-        Self { config, altitude_m: None, vertical_speed_mps: 0.0 }
+        Self {
+            config,
+            altitude_m: None,
+            vertical_speed_mps: 0.0,
+        }
     }
 
     pub fn set_qnh(&mut self, qnh_hpa: f64) -> Result<(), BaroError> {
@@ -89,8 +93,7 @@ impl BaroAltimeter {
         let prev_alt = self.altitude_m.unwrap_or(raw_alt);
         let filtered_alt = prev_alt + self.config.alt_alpha * (raw_alt - prev_alt);
         let raw_vario = (filtered_alt - prev_alt) / dt_s;
-        self.vertical_speed_mps +=
-            self.config.vario_alpha * (raw_vario - self.vertical_speed_mps);
+        self.vertical_speed_mps += self.config.vario_alpha * (raw_vario - self.vertical_speed_mps);
         self.altitude_m = Some(filtered_alt);
         Ok(BaroReading {
             pressure_hpa,
@@ -119,8 +122,14 @@ mod tests {
 
     #[test]
     fn invalid_inputs_return_errors() {
-        assert_eq!(pressure_to_altitude(0.0, 1013.25), Err(BaroError::InvalidPressure));
-        assert_eq!(pressure_to_altitude(1013.25, -1.0), Err(BaroError::InvalidQnh));
+        assert_eq!(
+            pressure_to_altitude(0.0, 1013.25),
+            Err(BaroError::InvalidPressure)
+        );
+        assert_eq!(
+            pressure_to_altitude(1013.25, -1.0),
+            Err(BaroError::InvalidQnh)
+        );
         let mut altimeter = BaroAltimeter::new(BaroConfig::default());
         assert_eq!(altimeter.update(1013.25, 0.0), Err(BaroError::InvalidDt));
     }

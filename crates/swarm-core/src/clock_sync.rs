@@ -40,8 +40,18 @@ fn ensure_finite(values: &[f64]) -> Result<(), ClockSyncError> {
 
 impl TimestampExchange {
     /// Creates and validates a four-timestamp exchange.
-    pub fn new(t1_tx_s: f64, t2_rx_s: f64, t3_tx_s: f64, t4_rx_s: f64) -> Result<Self, ClockSyncError> {
-        let exchange = Self { t1_tx_s, t2_rx_s, t3_tx_s, t4_rx_s };
+    pub fn new(
+        t1_tx_s: f64,
+        t2_rx_s: f64,
+        t3_tx_s: f64,
+        t4_rx_s: f64,
+    ) -> Result<Self, ClockSyncError> {
+        let exchange = Self {
+            t1_tx_s,
+            t2_rx_s,
+            t3_tx_s,
+            t4_rx_s,
+        };
         exchange.validate()?;
         Ok(exchange)
     }
@@ -65,7 +75,8 @@ pub fn compute_exchange_sample(exchange: TimestampExchange) -> Result<ClockSampl
     if rtt_s < 0.0 {
         return Err(ClockSyncError::NegativeRtt);
     }
-    let offset_s = 0.5 * ((exchange.t2_rx_s - exchange.t1_tx_s) + (exchange.t3_tx_s - exchange.t4_rx_s));
+    let offset_s =
+        0.5 * ((exchange.t2_rx_s - exchange.t1_tx_s) + (exchange.t3_tx_s - exchange.t4_rx_s));
     let local_midpoint_s = 0.5 * (exchange.t1_tx_s + exchange.t4_rx_s);
     let remote_midpoint_s = 0.5 * (exchange.t2_rx_s + exchange.t3_tx_s);
     Ok(ClockSample {
@@ -104,12 +115,26 @@ impl Default for ClockSyncConfig {
 impl ClockSyncConfig {
     /// Validates configuration bounds and window parameters.
     pub fn validate(&self) -> Result<(), ClockSyncError> {
-        ensure_finite(&[self.max_rtt_s, self.mad_sigma, self.min_mad_floor_s, self.max_skew_ppm])?;
-        if self.max_rtt_s <= 0.0 || self.mad_sigma <= 0.0 || self.min_mad_floor_s < 0.0 || self.max_skew_ppm <= 0.0 {
+        ensure_finite(&[
+            self.max_rtt_s,
+            self.mad_sigma,
+            self.min_mad_floor_s,
+            self.max_skew_ppm,
+        ])?;
+        if self.max_rtt_s <= 0.0
+            || self.mad_sigma <= 0.0
+            || self.min_mad_floor_s < 0.0
+            || self.max_skew_ppm <= 0.0
+        {
             return Err(ClockSyncError::InvalidConfig("thresholds must be positive"));
         }
-        if self.window_capacity == 0 || self.min_samples_for_drift < 2 || self.min_samples_for_drift > self.window_capacity {
-            return Err(ClockSyncError::InvalidConfig("invalid window or min drift sample count"));
+        if self.window_capacity == 0
+            || self.min_samples_for_drift < 2
+            || self.min_samples_for_drift > self.window_capacity
+        {
+            return Err(ClockSyncError::InvalidConfig(
+                "invalid window or min drift sample count",
+            ));
         }
         Ok(())
     }
@@ -127,11 +152,20 @@ fn median_of(values: &[f64]) -> f64 {
 }
 
 /// Filters out samples exceeding `max_rtt_s` or deviating beyond `mad_sigma` scaled MAD.
-pub fn reject_outliers(samples: &[ClockSample], config: ClockSyncConfig) -> Result<Vec<ClockSample>, ClockSyncError> {
+pub fn reject_outliers(
+    samples: &[ClockSample],
+    config: ClockSyncConfig,
+) -> Result<Vec<ClockSample>, ClockSyncError> {
     config.validate()?;
     let mut valid_rtt = Vec::new();
     for s in samples {
-        ensure_finite(&[s.local_midpoint_s, s.remote_midpoint_s, s.rtt_s, s.one_way_delay_s, s.offset_s])?;
+        ensure_finite(&[
+            s.local_midpoint_s,
+            s.remote_midpoint_s,
+            s.rtt_s,
+            s.one_way_delay_s,
+            s.offset_s,
+        ])?;
         if s.rtt_s >= 0.0 && s.rtt_s <= config.max_rtt_s {
             valid_rtt.push(*s);
         }
@@ -144,7 +178,10 @@ pub fn reject_outliers(samples: &[ClockSample], config: ClockSyncConfig) -> Resu
     let deviations: Vec<f64> = offsets.iter().map(|o| (o - med).abs()).collect();
     let scale = (1.4826 * median_of(&deviations)).max(config.min_mad_floor_s);
     let limit = config.mad_sigma * scale;
-    Ok(valid_rtt.into_iter().filter(|s| (s.offset_s - med).abs() <= limit).collect())
+    Ok(valid_rtt
+        .into_iter()
+        .filter(|s| (s.offset_s - med).abs() <= limit)
+        .collect())
 }
 
 /// Linear clock offset and skew model referenced to `t_ref_s`.
@@ -160,7 +197,12 @@ pub struct ClockModel {
 impl ClockModel {
     /// Predicts clock offset `remote - local` at `local_time_s`.
     pub fn predict_offset(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
-        ensure_finite(&[local_time_s, self.t_ref_s, self.offset_at_ref_s, self.skew_s_per_s])?;
+        ensure_finite(&[
+            local_time_s,
+            self.t_ref_s,
+            self.offset_at_ref_s,
+            self.skew_s_per_s,
+        ])?;
         Ok(self.offset_at_ref_s + self.skew_s_per_s * (local_time_s - self.t_ref_s))
     }
 
@@ -171,7 +213,12 @@ impl ClockModel {
 
     /// Converts an aligned swarm epoch timestamp back into local node time.
     pub fn swarm_to_local(&self, swarm_time_s: f64) -> Result<f64, ClockSyncError> {
-        ensure_finite(&[swarm_time_s, self.t_ref_s, self.offset_at_ref_s, self.skew_s_per_s])?;
+        ensure_finite(&[
+            swarm_time_s,
+            self.t_ref_s,
+            self.offset_at_ref_s,
+            self.skew_s_per_s,
+        ])?;
         let rate = 1.0 + self.skew_s_per_s;
         if rate <= 0.0 {
             return Err(ClockSyncError::InvalidConfig("clock rate must be positive"));
@@ -186,7 +233,10 @@ impl ClockModel {
 }
 
 /// Estimates linear clock offset and skew from filtered samples using least squares.
-pub fn estimate_linear_drift(samples: &[ClockSample], config: ClockSyncConfig) -> Result<ClockModel, ClockSyncError> {
+pub fn estimate_linear_drift(
+    samples: &[ClockSample],
+    config: ClockSyncConfig,
+) -> Result<ClockModel, ClockSyncError> {
     config.validate()?;
     if samples.is_empty() {
         return Err(ClockSyncError::InsufficientSamples);
@@ -240,7 +290,11 @@ impl ClockSyncFilter {
     /// Creates a new filter after validating `config`.
     pub fn new(config: ClockSyncConfig) -> Result<Self, ClockSyncError> {
         config.validate()?;
-        Ok(Self { config, samples: Vec::new(), model: None })
+        Ok(Self {
+            config,
+            samples: Vec::new(),
+            model: None,
+        })
     }
 
     /// Ingests a four-timestamp exchange, rejecting excessive RTT or outlier spikes.
@@ -281,17 +335,23 @@ impl ClockSyncFilter {
 
     /// Predicts clock offset at `local_time_s` using the active model.
     pub fn predict_offset(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
-        self.model.ok_or(ClockSyncError::InsufficientSamples)?.predict_offset(local_time_s)
+        self.model
+            .ok_or(ClockSyncError::InsufficientSamples)?
+            .predict_offset(local_time_s)
     }
 
     /// Converts a local node timestamp to aligned swarm epoch time.
     pub fn local_to_swarm(&self, local_time_s: f64) -> Result<f64, ClockSyncError> {
-        self.model.ok_or(ClockSyncError::InsufficientSamples)?.local_to_swarm(local_time_s)
+        self.model
+            .ok_or(ClockSyncError::InsufficientSamples)?
+            .local_to_swarm(local_time_s)
     }
 
     /// Converts an aligned swarm epoch timestamp back to local node time.
     pub fn swarm_to_local(&self, swarm_time_s: f64) -> Result<f64, ClockSyncError> {
-        self.model.ok_or(ClockSyncError::InsufficientSamples)?.swarm_to_local(swarm_time_s)
+        self.model
+            .ok_or(ClockSyncError::InsufficientSamples)?
+            .swarm_to_local(swarm_time_s)
     }
 }
 
@@ -322,12 +382,27 @@ mod tests {
 
     #[test]
     fn test_exchange_and_config_validation_errors() {
-        assert_eq!(TimestampExchange::new(f64::NAN, 1.0, 1.0, 2.0), Err(ClockSyncError::NonFiniteInput));
-        assert_eq!(TimestampExchange::new(5.0, 6.0, 6.1, 4.9), Err(ClockSyncError::InvalidTimestampOrder));
+        assert_eq!(
+            TimestampExchange::new(f64::NAN, 1.0, 1.0, 2.0),
+            Err(ClockSyncError::NonFiniteInput)
+        );
+        assert_eq!(
+            TimestampExchange::new(5.0, 6.0, 6.1, 4.9),
+            Err(ClockSyncError::InvalidTimestampOrder)
+        );
         let neg = TimestampExchange::new(10.0, 12.0, 12.05, 10.02).unwrap();
-        assert_eq!(compute_exchange_sample(neg), Err(ClockSyncError::NegativeRtt));
-        let bad_cfg = ClockSyncConfig { max_rtt_s: 0.0, ..ClockSyncConfig::default() };
-        assert!(matches!(bad_cfg.validate(), Err(ClockSyncError::InvalidConfig(_))));
+        assert_eq!(
+            compute_exchange_sample(neg),
+            Err(ClockSyncError::NegativeRtt)
+        );
+        let bad_cfg = ClockSyncConfig {
+            max_rtt_s: 0.0,
+            ..ClockSyncConfig::default()
+        };
+        assert!(matches!(
+            bad_cfg.validate(),
+            Err(ClockSyncError::InvalidConfig(_))
+        ));
     }
 
     fn make_exchange(t_local: f64, true_offset: f64, rtt: f64) -> TimestampExchange {
@@ -360,10 +435,18 @@ mod tests {
         let skew = 50e-6;
         for i in 0..6 {
             let t = i as f64 * 10.0;
-            filter.ingest(make_exchange(t, 5.0 + skew * t, 0.01)).unwrap();
+            filter
+                .ingest(make_exchange(t, 5.0 + skew * t, 0.01))
+                .unwrap();
         }
-        assert_eq!(filter.ingest(make_exchange(60.0, 5.0, 0.50)), Err(ClockSyncError::ExcessiveRtt));
-        assert_eq!(filter.ingest(make_exchange(65.0, 8.0, 0.01)), Err(ClockSyncError::OutlierRejected));
+        assert_eq!(
+            filter.ingest(make_exchange(60.0, 5.0, 0.50)),
+            Err(ClockSyncError::ExcessiveRtt)
+        );
+        assert_eq!(
+            filter.ingest(make_exchange(65.0, 8.0, 0.01)),
+            Err(ClockSyncError::OutlierRejected)
+        );
         let model = filter.model().unwrap();
         assert!((model.skew_ppm() - 50.0).abs() < 1e-6);
         assert!(model.rms_residual_s < 1e-12);
@@ -373,6 +456,9 @@ mod tests {
         assert!((t_local - 100.0).abs() < 1e-9);
         filter.reset();
         assert_eq!(filter.sample_count(), 0);
-        assert_eq!(filter.local_to_swarm(10.0), Err(ClockSyncError::InsufficientSamples));
+        assert_eq!(
+            filter.local_to_swarm(10.0),
+            Err(ClockSyncError::InsufficientSamples)
+        );
     }
 }

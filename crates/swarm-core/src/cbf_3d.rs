@@ -87,7 +87,10 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config() {
-        let cfg = CbfConfig { safety_radius: 0.0, ..Default::default() };
+        let cfg = CbfConfig {
+            safety_radius: 0.0,
+            ..Default::default()
+        };
         assert!(matches!(
             filter_velocity(Vec3::default(), Vec3::default(), &[], &cfg),
             Err(CbfError::InvalidConfig(_))
