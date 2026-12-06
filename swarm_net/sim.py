@@ -3,7 +3,7 @@
 import math
 from typing import Dict
 
-from swarm_net.coordinator import SwarmCoordinator
+from swarm_net.coordinator import SwarmCoordinator, storage_key
 from swarm_net.geofence import GeofenceManager
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
@@ -175,9 +175,10 @@ class SwarmSimulation:
             if current is not None and current.assigned_to == winner.drone_id:
                 current.assigned_to = None
             winner.active_task_id = None
-            if winner.battery <= 10.0:
+            key = storage_key(self.tasks, task)
+            if winner.battery <= 10.0 and key is not None:
                 task.assigned_to = winner.drone_id
-                winner.active_task_id = task.task_id
+                winner.active_task_id = key
 
     def _adopt_replaced_orders(self) -> None:
         jammed = self.mesh.jammed_nodes
