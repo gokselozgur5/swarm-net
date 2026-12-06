@@ -90,6 +90,8 @@ def _as_zone(value):
     """Return a zone, reading two corners as a box."""
     if isinstance(value, (NoFlyCylinder, NoFlyBox)):
         return value
+    if isinstance(value, GeofenceBounds):
+        return NoFlyBox(value.min_corner, value.max_corner)
     if isinstance(value, (list, tuple)) and len(value) == 2:
         lo, hi = _point_from(value[0]), _point_from(value[1])
         if lo is not None and hi is not None:
@@ -130,6 +132,8 @@ def _as_zone(value):
 
 def _zone_entries(zones):
     """Return one zone intact, or the values of a map of zones."""
+    if isinstance(zones, GeofenceBounds):
+        return (_as_zone(zones),)
     if isinstance(zones, dict):
         one = _as_zone(zones)
         return (one,) if one is not None else tuple(zones.values())
@@ -308,7 +312,7 @@ class GeofenceManager:
         self.bounds = bounds
         if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
             zones = (zones,)
-        elif isinstance(zones, dict):
+        elif isinstance(zones, (dict, GeofenceBounds)):
             zones = _zone_entries(zones)
         self.zones: List[NoFlyCylinder | NoFlyBox] = list(zones)
         self.safety_margin = safety_margin
