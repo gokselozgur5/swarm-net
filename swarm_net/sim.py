@@ -60,6 +60,7 @@ class SwarmSimulation:
         self._release_spent_orders()
         self._release_blocked_orders(dt)
         self._release_for_higher_priority()
+        self._adopt_replaced_orders()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self.drones.values():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -166,6 +167,24 @@ class SwarmSimulation:
             if winner.battery <= 10.0:
                 task.assigned_to = winner.drone_id
                 winner.active_task_id = task.task_id
+
+    def _adopt_replaced_orders(self) -> None:
+        jammed = self.mesh.jammed_nodes
+        for drone in self.drones.values():
+            if (
+                not drone.alive
+                or drone.battery <= 0.0
+                or not drone.position.is_finite()
+                or drone.drone_id in jammed
+                or drone.active_task_id is None
+            ):
+                continue
+            task = self.tasks.get(drone.active_task_id)
+            if task is None or task.completed or not task.target.is_finite():
+                continue
+            if task.assigned_to not in (None, drone.drone_id):
+                continue
+            task.assigned_to = drone.drone_id
 
     def _release_spent_orders(self) -> None:
         for drone in self.drones.values():
