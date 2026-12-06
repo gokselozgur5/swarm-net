@@ -60,6 +60,10 @@ class SwarmSimulation:
                 continue
             drone = self.drones.get(drone_id)
             if drone is None or not drone.alive:
+                if task.assigned_to in (None, drone_id):
+                    task.assigned_to = None
+                self.tasks[task.task_id] = task
+                del pending[drone_id]
                 continue
             task.assigned_to = drone_id
             if drone_id in self.mesh.jammed_nodes:
