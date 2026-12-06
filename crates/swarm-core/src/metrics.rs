@@ -106,4 +106,32 @@ mod tests {
         };
         assert!((m.drop_rate() - 0.5).abs() < 1e-9);
     }
+
+    #[test]
+    fn invalid_latency_does_not_corrupt_the_mean() {
+        let mut stats = LatencyStats::default();
+        stats.record(4.0);
+        stats.record(f64::NAN);
+        stats.record(8.0);
+        assert_eq!(stats.count, 2);
+        assert!((stats.mean_ms() - 6.0).abs() < 1e-9);
+
+        stats.record(0.0);
+        assert_eq!(stats.count, 3);
+        let before = stats;
+        for sample in [-1.0, f64::INFINITY, f64::NEG_INFINITY] {
+            stats.record(sample);
+        }
+        assert_eq!(stats.count, before.count);
+        assert_eq!(stats.total_ms, before.total_ms);
+        assert_eq!(stats.min_ms, before.min_ms);
+        assert_eq!(stats.max_ms, before.max_ms);
+
+        let mut metrics = SwarmMetrics::new();
+        metrics.record_step(4.0);
+        metrics.record_step(f64::NAN);
+        metrics.record_step(8.0);
+        assert_eq!(metrics.step_latency.count, 2);
+        assert!((metrics.step_latency.mean_ms() - 6.0).abs() < 1e-9);
+    }
 }
