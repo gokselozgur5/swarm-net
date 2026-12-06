@@ -343,13 +343,12 @@ fn compute_rolling_report(window: &[KpiSample], config: &KpiConfig) -> Result<Kp
     if count == 0 {
         return Err(KpiError::EmptyWindow);
     }
-    let n = count as f64;
     let mean_sample = KpiSample {
         timestamp_ms: window.last().map_or(0, |s| s.timestamp_ms),
-        packet_loss: window.iter().map(|s| s.packet_loss).sum::<f64>() / n,
-        energy_efficiency: window.iter().map(|s| s.energy_efficiency).sum::<f64>() / n,
-        formation_error_m: window.iter().map(|s| s.formation_error_m).sum::<f64>() / n,
-        completion_rate: window.iter().map(|s| s.completion_rate).sum::<f64>() / n,
+        packet_loss: finite_mean(window.iter().map(|s| s.packet_loss))?,
+        energy_efficiency: finite_mean(window.iter().map(|s| s.energy_efficiency))?,
+        formation_error_m: finite_mean(window.iter().map(|s| s.formation_error_m))?,
+        completion_rate: finite_mean(window.iter().map(|s| s.completion_rate))?,
     };
     let mut report = evaluate_kpi_sample(&mean_sample, config)?;
     report.sample_count = count;
