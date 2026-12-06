@@ -25,7 +25,11 @@ impl From<FfiVec3> for Vec3 {
 
 impl From<Vec3> for FfiVec3 {
     fn from(v: Vec3) -> Self {
-        Self { x: v.x, y: v.y, z: v.z }
+        Self {
+            x: v.x,
+            y: v.y,
+            z: v.z,
+        }
     }
 }
 
@@ -99,14 +103,21 @@ pub unsafe extern "C" fn swarm_assign_tasks(
     let raw_bids = unsafe { std::slice::from_raw_parts(bids_ptr, bids_len) };
     let bids: Vec<Bid> = raw_bids
         .iter()
-        .map(|b| Bid { agent_id: b.agent_id, task_id: b.task_id, score: b.score })
+        .map(|b| Bid {
+            agent_id: b.agent_id,
+            task_id: b.task_id,
+            score: b.score,
+        })
         .collect();
     let solved = assign_tasks(&bids);
     let count = solved.len().min(out_cap);
     // SAFETY: Caller guarantees `out_ptr` is valid for `out_cap` writes, and `count <= out_cap`.
     let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, count) };
     for (dst, src) in out.iter_mut().zip(solved.into_iter().take(count)) {
-        *dst = FfiTaskAssignment { agent_id: src.agent_id, task_id: src.task_id };
+        *dst = FfiTaskAssignment {
+            agent_id: src.agent_id,
+            task_id: src.task_id,
+        };
     }
     count
 }
@@ -170,7 +181,11 @@ pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
 #[no_mangle]
 pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMetrics {
     if handle.is_null() {
-        return FfiSimMetrics { step_index: 0, assignments: 0, dropped_packets: 0 };
+        return FfiSimMetrics {
+            step_index: 0,
+            assignments: 0,
+            dropped_packets: 0,
+        };
     }
     // SAFETY: Caller guarantees `handle` is a valid pointer returned by `swarm_sim_new`.
     let m = unsafe { &mut (*handle).0 }.step();
@@ -188,29 +203,75 @@ mod tests {
     #[test]
     fn ffi_assign_tasks_solves_highest_bids() {
         let bids = [
-            FfiBid { agent_id: 1, task_id: 10, score: 5.0 },
-            FfiBid { agent_id: 1, task_id: 20, score: 9.0 },
-            FfiBid { agent_id: 2, task_id: 20, score: 8.0 },
+            FfiBid {
+                agent_id: 1,
+                task_id: 10,
+                score: 5.0,
+            },
+            FfiBid {
+                agent_id: 1,
+                task_id: 20,
+                score: 9.0,
+            },
+            FfiBid {
+                agent_id: 2,
+                task_id: 20,
+                score: 8.0,
+            },
         ];
-        let mut out = [FfiTaskAssignment { agent_id: 0, task_id: 0 }; 2];
-        let count = unsafe { swarm_assign_tasks(bids.as_ptr(), bids.len(), out.as_mut_ptr(), out.len()) };
+        let mut out = [FfiTaskAssignment {
+            agent_id: 0,
+            task_id: 0,
+        }; 2];
+        let count =
+            unsafe { swarm_assign_tasks(bids.as_ptr(), bids.len(), out.as_mut_ptr(), out.len()) };
         assert_eq!(count, 1);
-        assert_eq!(out[0], FfiTaskAssignment { agent_id: 1, task_id: 20 });
+        assert_eq!(
+            out[0],
+            FfiTaskAssignment {
+                agent_id: 1,
+                task_id: 20
+            }
+        );
     }
 
     #[test]
     fn ffi_orca_step_deflects_head_on_neighbor() {
         let agent = FfiAgentState {
-            pos: FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
-            vel: FfiVec3 { x: 1.0, y: 0.0, z: 0.0 },
-            pref_vel: FfiVec3 { x: 1.0, y: 0.0, z: 0.0 },
+            pos: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            vel: FfiVec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            pref_vel: FfiVec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
             radius: 0.5,
             max_speed: 2.0,
         };
         let neighbor = FfiAgentState {
-            pos: FfiVec3 { x: 0.8, y: 0.0, z: 0.0 },
-            vel: FfiVec3 { x: -1.0, y: 0.0, z: 0.0 },
-            pref_vel: FfiVec3 { x: -1.0, y: 0.0, z: 0.0 },
+            pos: FfiVec3 {
+                x: 0.8,
+                y: 0.0,
+                z: 0.0,
+            },
+            vel: FfiVec3 {
+                x: -1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            pref_vel: FfiVec3 {
+                x: -1.0,
+                y: 0.0,
+                z: 0.0,
+            },
             radius: 0.5,
             max_speed: 2.0,
         };

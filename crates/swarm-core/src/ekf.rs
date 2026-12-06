@@ -78,9 +78,21 @@ impl Ekf6D {
             for j in 0..6 {
                 let mut sum = 0.0;
                 for k in 0..6 {
-                    let f_ik = if i == k { 1.0 } else if i + 3 == k { dt } else { 0.0 };
+                    let f_ik = if i == k {
+                        1.0
+                    } else if i + 3 == k {
+                        dt
+                    } else {
+                        0.0
+                    };
                     for l in 0..6 {
-                        let f_jl = if j == l { 1.0 } else if j + 3 == l { dt } else { 0.0 };
+                        let f_jl = if j == l {
+                            1.0
+                        } else if j + 3 == l {
+                            dt
+                        } else {
+                            0.0
+                        };
                         sum += f_ik * self.cov[k][l] * f_jl;
                     }
                 }
@@ -138,7 +150,11 @@ mod tests {
 
     #[test]
     fn predict_advances_position_and_grows_covariance() {
-        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(2.0, -1.0, 0.5), EkfConfig::default());
+        let mut ekf = Ekf6D::new(
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(2.0, -1.0, 0.5),
+            EkfConfig::default(),
+        );
         let trace_before = ekf.covariance_trace();
         ekf.predict(0.5);
         assert!((ekf.position().x - 1.0).abs() < 1e-9);
@@ -149,7 +165,11 @@ mod tests {
 
     #[test]
     fn update_tracks_constant_velocity_and_reduces_covariance() {
-        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), EkfConfig::default());
+        let mut ekf = Ekf6D::new(
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            EkfConfig::default(),
+        );
         for step in 1..=25 {
             ekf.predict(0.1);
             let true_pos = Vec3::new(step as f64 * 0.2, 0.0, 0.0);
@@ -161,7 +181,11 @@ mod tests {
 
     #[test]
     fn reset_restores_state_and_covariance() {
-        let mut ekf = Ekf6D::new(Vec3::new(0.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.0), EkfConfig::default());
+        let mut ekf = Ekf6D::new(
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.0),
+            EkfConfig::default(),
+        );
         ekf.predict(1.0);
         ekf.reset(Vec3::new(3.0, 4.0, 5.0), Vec3::new(1.0, 0.0, 0.0));
         assert_eq!(ekf.position(), Vec3::new(3.0, 4.0, 5.0));

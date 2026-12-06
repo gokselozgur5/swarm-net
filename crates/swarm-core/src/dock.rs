@@ -47,12 +47,19 @@ impl DockStation {
                 soc_pct: 0.0,
             })
             .collect();
-        Self { slots, charge_rate_pct_per_sec: charge_rate_pct_per_sec.max(0.0) }
+        Self {
+            slots,
+            charge_rate_pct_per_sec: charge_rate_pct_per_sec.max(0.0),
+        }
     }
 
     /// Reserves the first idle slot for `drone_id` in `Approach` state.
     pub fn request_dock(&mut self, drone_id: u32) -> Result<u8, DockError> {
-        let slot = self.slots.iter_mut().find(|s| s.state == DockState::Idle).ok_or(DockError::SlotOccupied)?;
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|s| s.state == DockState::Idle)
+            .ok_or(DockError::SlotOccupied)?;
         slot.state = DockState::Approach;
         slot.occupant_id = Some(drone_id);
         Ok(slot.slot_id)
@@ -60,7 +67,10 @@ impl DockStation {
 
     /// Transitions an occupied slot to `Charging` with initial battery SoC.
     pub fn start_charging(&mut self, slot_id: u8, initial_soc_pct: f32) -> Result<(), DockError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(DockError::SlotNotFound)?;
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(DockError::SlotNotFound)?;
         if slot.state == DockState::Fault {
             return Err(DockError::StationInFault);
         }
@@ -84,7 +94,10 @@ impl DockStation {
 
     /// Releases a docked drone and resets the slot to `Idle`.
     pub fn release(&mut self, slot_id: u8) -> Result<u32, DockError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(DockError::SlotNotFound)?;
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(DockError::SlotNotFound)?;
         let drone_id = slot.occupant_id.take().ok_or(DockError::SlotEmpty)?;
         slot.state = DockState::Idle;
         slot.soc_pct = 0.0;
@@ -114,6 +127,9 @@ mod tests {
         assert_eq!(station.release(0), Err(DockError::SlotEmpty));
         station.request_dock(1).unwrap();
         assert_eq!(station.request_dock(2), Err(DockError::SlotOccupied));
-        assert_eq!(station.start_charging(9, 50.0), Err(DockError::SlotNotFound));
+        assert_eq!(
+            station.start_charging(9, 50.0),
+            Err(DockError::SlotNotFound)
+        );
     }
 }
