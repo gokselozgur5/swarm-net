@@ -40,6 +40,7 @@ class SwarmSimulation:
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
+        self._release_blocked_orders(dt)
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self.drones.values():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -78,8 +79,38 @@ class SwarmSimulation:
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
 
-    def _move_drones(self, dt: float) -> None:
+    def _release_blocked_orders(self, dt: float) -> None:
+        if self.geofence is None:
+            return
+        for drone in self.drones.values():
+            if not drone.alive or drone.active_task_id is None:
+                continue
+            task = self.tasks.get(drone.active_task_id)
+            if task is None or task.completed or task.assigned_to != drone.drone_id:
+                continue
+            if self.geofence.is_safe(self._aim_step(drone, task, dt)):
+                continue
+            task.assigned_to = None
+            drone.active_task_id = None
+
+    def _aim_step(self, drone: DroneState, task: Task, dt: float) -> Vec3:
         step_dist = self.speed_mps * dt
+        aim = task.target
+        if self.geofence is not None:
+            route = self.geofence.reroute_waypoint(drone.position, task.target)
+            if route:
+                aim = route[0]
+        dist = drone.position.distance_to(aim)
+        if dist <= step_dist:
+            return aim
+        ratio = step_dist / dist
+        return Vec3(
+            drone.position.x + (aim.x - drone.position.x) * ratio,
+            drone.position.y + (aim.y - drone.position.y) * ratio,
+            drone.position.z + (aim.z - drone.position.z) * ratio,
+        )
+
+    def _move_drones(self, dt: float) -> None:
         for drone in self.drones.values():
             if not drone.alive or drone.active_task_id is None:
                 continue
@@ -89,21 +120,7 @@ class SwarmSimulation:
                 continue
             if task.assigned_to != drone.drone_id:
                 continue
-            aim = task.target
-            if self.geofence is not None:
-                route = self.geofence.reroute_waypoint(drone.position, task.target)
-                if route:
-                    aim = route[0]
-            dist = drone.position.distance_to(aim)
-            if dist <= step_dist:
-                nxt = aim
-            else:
-                ratio = step_dist / dist
-                nxt = Vec3(
-                    drone.position.x + (aim.x - drone.position.x) * ratio,
-                    drone.position.y + (aim.y - drone.position.y) * ratio,
-                    drone.position.z + (aim.z - drone.position.z) * ratio,
-                )
+            nxt = self._aim_step(drone, task, dt)
             if self.geofence is not None and not self.geofence.is_safe(nxt):
                 continue
             drone.position = nxt
