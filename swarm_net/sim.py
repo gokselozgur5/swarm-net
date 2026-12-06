@@ -172,15 +172,17 @@ class SwarmSimulation:
                 continue
             eligible = []
             for drone in self._each_drone():
+                charge = drone.charge()
                 if (
                     not drone.alive
                     or not drone.position.is_finite()
                     or drone.drone_id in jammed
-                    or drone.battery <= 0.0
+                    or charge is None
+                    or charge <= 0.0
                 ):
                     continue
                 if drone.active_task_id is None:
-                    if drone.battery > 10.0:
+                    if charge > 10.0:
                         eligible.append(drone)
                     continue
                 current = self.tasks.get(drone.active_task_id)
@@ -211,9 +213,11 @@ class SwarmSimulation:
     def _adopt_replaced_orders(self) -> None:
         jammed = self.mesh.jammed_nodes
         for drone in self._each_drone():
+            charge = drone.charge()
             if (
                 not drone.alive
-                or drone.battery <= 0.0
+                or charge is None
+                or charge <= 0.0
                 or not drone.position.is_finite()
                 or drone.drone_id in jammed
                 or drone.active_task_id is None
@@ -228,7 +232,8 @@ class SwarmSimulation:
 
     def _release_spent_orders(self) -> None:
         for drone in self._each_drone():
-            if not drone.alive or drone.battery > 0.0 or drone.active_task_id is None:
+            charge = drone.charge()
+            if not drone.alive or (charge is not None and charge > 0.0) or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed or task.assigned_to != drone.drone_id:
@@ -274,9 +279,11 @@ class SwarmSimulation:
 
     def _move_drones(self, dt: float) -> None:
         for drone in self._each_drone():
+            charge = drone.charge()
             if (
                 not drone.alive
-                or drone.battery <= 0.0
+                or charge is None
+                or charge <= 0.0
                 or not drone.position.is_finite()
                 or drone.active_task_id is None
             ):
