@@ -77,6 +77,9 @@ pub fn derating_factor(temp_c: f64, cfg: &BatteryThermalConfig) -> f64 {
 
 /// Classifies the current battery temperature into a [`ThermalAlert`] state.
 pub fn classify_alert(temp_c: f64, cfg: &BatteryThermalConfig) -> ThermalAlert {
+    if !temp_c.is_finite() {
+        return ThermalAlert::Invalid;
+    }
     if temp_c >= cfg.critical_temp_c {
         ThermalAlert::Critical
     } else if temp_c >= cfg.warn_temp_c {
