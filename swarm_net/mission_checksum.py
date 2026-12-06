@@ -201,6 +201,10 @@ def locate_diff_indices(
     actual: MissionMerkleTree | Sequence[Any],
 ) -> list[int]:
     """Locate sorted indices where mission leaves differ via Merkle pruning."""
+    exp_count = len(expected.leaf_hashes) if isinstance(expected, MissionMerkleTree) else len(expected)
+    act_count = len(actual.leaf_hashes) if isinstance(actual, MissionMerkleTree) else len(actual)
+    if exp_count == 0 or act_count == 0:
+        return list(range(max(exp_count, act_count)))
     exp_tree = _as_tree(expected)
     act_tree = _as_tree(actual)
     if exp_tree.root == act_tree.root:
