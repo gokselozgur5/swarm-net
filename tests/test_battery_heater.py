@@ -71,6 +71,27 @@ def test_preflight_gate_checks_temp_cells_soc_and_eta() -> None:
     assert gate_ready.eta_to_ready_s == 0.0
 
 
+@pytest.mark.parametrize("pack_temp_c", [35.0, 35.1])
+def test_over_temp_cutout_blocks_readiness(pack_temp_c: float) -> None:
+    cfg = BatteryHeaterConfig()
+    cells = (3.88, 3.89, 3.87, 3.88)
+    hot = BatteryThermalTelemetry(1.0, pack_temp_c, 20.0, cells, soc_pct=90.0)
+    gate = evaluate_preflight_gate(hot, cfg)
+    cmd = BatteryHeaterController(cfg).step(hot)
+    assert gate.ready is False and cmd.preflight.ready is False
+    assert "over_temp_cutout" in gate.reasons
+    assert "over_temp_cutout" in cmd.reasons
+    assert cmd.phase == ThermalPhase.CUTOUT
+    assert cmd.heater_duty == 0.0 and cmd.heater_power_w == 0.0
+    assert gate.eta_to_ready_s != 0.0 and cmd.preflight.eta_to_ready_s != 0.0
+
+    safe = BatteryThermalTelemetry(1.0, 14.0, 20.0, cells, soc_pct=90.0)
+    safe_gate = evaluate_preflight_gate(safe, cfg)
+    safe_cmd = BatteryHeaterController(cfg).step(safe)
+    assert safe_gate.ready is True and safe_cmd.preflight.ready is True
+    assert "over_temp_cutout" not in safe_gate.reasons
+
+
 def test_pid_preflight_warmup_reaches_ready_phase() -> None:
     cfg = BatteryHeaterConfig(preflight_min_temp_c=12.0, preflight_target_c=18.0, max_heater_power_w=120.0, heat_capacity_j_per_k=300.0)
     ctrl = BatteryHeaterController(cfg)
