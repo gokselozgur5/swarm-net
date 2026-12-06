@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -78,6 +79,7 @@ class MissionAuditLog:
 
     def __init__(self) -> None:
         self._entries: list[AuditEntry] = []
+        self._append_lock = threading.Lock()
 
     @property
     def entries(self) -> tuple[AuditEntry, ...]:
@@ -99,22 +101,23 @@ class MissionAuditLog:
         timestamp: str | None = None,
     ) -> AuditEntry:
         """Append a new event linked to the previous entry hash."""
-        seq = len(self._entries)
-        ts = timestamp or datetime.now(timezone.utc).isoformat()
-        data = copy.deepcopy(payload) if payload is not None else {}
-        prev_hash = self._entries[-1].entry_hash if self._entries else GENESIS_HASH
-        entry_hash = compute_entry_hash(seq, ts, event_type, actor, data, prev_hash)
-        entry = AuditEntry(
-            seq=seq,
-            timestamp=ts,
-            event_type=event_type,
-            actor=actor,
-            payload=data,
-            prev_hash=prev_hash,
-            entry_hash=entry_hash,
-        )
-        self._entries.append(entry)
-        return copy.deepcopy(entry)
+        with self._append_lock:
+            seq = len(self._entries)
+            ts = timestamp or datetime.now(timezone.utc).isoformat()
+            data = copy.deepcopy(payload) if payload is not None else {}
+            prev_hash = self._entries[-1].entry_hash if self._entries else GENESIS_HASH
+            entry_hash = compute_entry_hash(seq, ts, event_type, actor, data, prev_hash)
+            entry = AuditEntry(
+                seq=seq,
+                timestamp=ts,
+                event_type=event_type,
+                actor=actor,
+                payload=data,
+                prev_hash=prev_hash,
+                entry_hash=entry_hash,
+            )
+            self._entries.append(entry)
+            return copy.deepcopy(entry)
 
     def verify(self) -> tuple[bool, int | None]:
         """Check links of the entries held now; ``(True, None)`` or ``(False, bad_seq)``.
