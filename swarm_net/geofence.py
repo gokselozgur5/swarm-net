@@ -7,6 +7,15 @@ from typing import Iterable, List
 from swarm_net.models import Vec3
 
 
+def _real_number(value) -> bool:
+    """Return True when value is a finite number."""
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(value)
+    )
+
+
 def _clip_axis(
     v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float
 ) -> tuple[float, float] | None:
@@ -27,8 +36,23 @@ class NoFlyCylinder:
     min_z: float = 0.0
     max_z: float = float("inf")
 
+    def geometry_is_real(self) -> bool:
+        """Return True when the cylinder can be measured."""
+        top = self.max_z
+        return (
+            _real_number(self.center_x)
+            and _real_number(self.center_y)
+            and _real_number(self.radius)
+            and self.radius >= 0.0
+            and _real_number(self.min_z)
+            and (top == float("inf") or _real_number(top))
+            and top >= self.min_z
+        )
+
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the cylinder plus margin."""
+        if not self.geometry_is_real():
+            return False
         if pos.z < self.min_z - margin or pos.z > self.max_z + margin:
             return False
         dx = pos.x - self.center_x
@@ -37,6 +61,8 @@ class NoFlyCylinder:
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the cylinder expanded by margin."""
+        if not self.geometry_is_real():
+            return False
         clipped = _clip_axis(
             start.z,
             end.z - start.z,
