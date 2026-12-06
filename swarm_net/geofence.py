@@ -90,8 +90,8 @@ def _field_corners(value):
     """Return two corners from min and max axis fields."""
     if not isinstance(value, dict):
         return None
-    lo = (value.get("min_x"), value.get("min_y"), value.get("min_z"))
-    hi = (value.get("max_x"), value.get("max_y"), value.get("max_z"))
+    lo = tuple(_opened_number(value.get(name)) for name in ("min_x", "min_y", "min_z"))
+    hi = tuple(_opened_number(value.get(name)) for name in ("max_x", "max_y", "max_z"))
     if not all(_real_number(item) for item in (*lo, *hi)):
         return None
     return Vec3(*lo), Vec3(*hi)
