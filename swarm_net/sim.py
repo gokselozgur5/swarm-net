@@ -76,7 +76,7 @@ class SwarmSimulation:
         if not pending:
             return
         for drone_id, task in list(pending.items()):
-            if task.completed or not task.target.is_finite():
+            if task.completed or not task.target.is_finite() or not task.order_id_is_real():
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
@@ -139,6 +139,7 @@ class SwarmSimulation:
                 or task.assigned_to is not None
                 or not task.target.is_finite()
                 or not task.priority_is_real()
+                or not task.order_id_is_real()
             ):
                 continue
             eligible = []
