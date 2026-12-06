@@ -67,6 +67,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="json",
         help="Output format for telemetry export.",
     )
+    commands = parser.add_subparsers(dest="command")
+    commands.add_parser("demo", help="Run the ASCII radar and telemetry demo.")
     return parser
 
 
@@ -88,10 +90,16 @@ def run_cli(argv: Optional[List[str]] = None) -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """CLI entrypoint printing formatted telemetry or running the demo."""
-    args = sys.argv[1:] if argv is None else argv
-    if args and args[0] == "demo":
+    parser = build_parser()
+    parsed = sys.argv[1:] if argv is None else argv
+    args = parser.parse_args(parsed)
+    if args.command == "demo":
         return run_demo()
-    print(run_cli(args))
+    try:
+        text = run_cli(parsed)
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(text)
     return 0
 
 
