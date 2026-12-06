@@ -1,4 +1,9 @@
-"""Lossless delta-varint and ZigZag telemetry frame compressor and decompressor."""
+"""Lossless delta-varint and ZigZag telemetry frame compressor and decompressor.
+
+SWTP version 1 pairs the Python producer with the Python reader.
+SWTR version 1 pairs the Rust producer with the Rust reader.
+Legacy SWTC version 1 needs an explicit producer before either reader runs.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,9 @@ import struct
 from typing import Sequence
 import zlib
 
-FRAME_MAGIC = b"SWTC"
+FRAME_MAGIC = b"SWTP"
+LEGACY_FRAME_MAGIC = b"SWTC"
+RUST_FRAME_MAGIC = b"SWTR"
 FRAME_VERSION = 1
 FRAME_FLAGS_NONE = 0
 HEADER_SIZE = 6
@@ -16,6 +23,10 @@ CRC_SIZE = 4
 RAW_BYTES_PER_SAMPLE = 64
 MAX_VARINT_BYTES = 11
 _CHANNEL_COUNT = 8
+
+
+class FormatMismatch(ValueError):
+    """Archive magic does not name one producer and reader pair."""
 
 
 def _require_positive_finite(value: float, name: str) -> float:
@@ -251,7 +262,10 @@ def _validate_frame(view: memoryview) -> memoryview:
     """Validate frame header magic, version, flags, and CRC-32 trailer."""
     if len(view) < HEADER_SIZE + 1 + CRC_SIZE:
         raise ValueError("frame too short")
-    if bytes(view[:4]) != FRAME_MAGIC:
+    magic = bytes(view[:4])
+    if magic == RUST_FRAME_MAGIC:
+        raise FormatMismatch("format mismatch")
+    if magic != FRAME_MAGIC and magic != LEGACY_FRAME_MAGIC:
         raise ValueError("invalid frame magic")
     if view[4] != FRAME_VERSION:
         raise ValueError(f"unsupported frame version: {view[4]}")
@@ -262,6 +276,33 @@ def _validate_frame(view: memoryview) -> memoryview:
     if (zlib.crc32(payload) & 0xFFFFFFFF) != expected_crc:
         raise ValueError("frame CRC mismatch")
     return payload
+
+
+def archive_format_id(data: bytes | bytearray | memoryview) -> str:
+    """Read the format id from the envelope without decoding the payload."""
+    view = memoryview(data)
+    if len(view) < 5:
+        raise ValueError("frame too short")
+    magic = bytes(view[:4])
+    if view[4] == FRAME_VERSION and magic in (FRAME_MAGIC, RUST_FRAME_MAGIC):
+        return magic.decode("ascii")
+    raise FormatMismatch("format mismatch")
+
+
+def import_telemetry_archive(
+    data: bytes | bytearray | memoryview,
+    producer: str | None = None,
+) -> tuple[QuantizedSample, ...]:
+    """Import an archive. Legacy SWTC requires producer 'python'."""
+    view = memoryview(data)
+    if len(view) < 5:
+        raise ValueError("frame too short")
+    magic = bytes(view[:4])
+    if magic == LEGACY_FRAME_MAGIC and producer != "python":
+        raise FormatMismatch("format mismatch")
+    if magic == RUST_FRAME_MAGIC or (magic == FRAME_MAGIC and producer not in (None, "python")):
+        raise FormatMismatch("format mismatch")
+    return decompress_frame(data)
 
 
 def decompress_frame(data: bytes | bytearray | memoryview) -> tuple[QuantizedSample, ...]:
