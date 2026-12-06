@@ -228,6 +228,25 @@ mod tests {
             assert_eq!(store.restore(&newest).unwrap(), &[] as &[u8]);
         }
 
+        fn alloc_requests_for_owned_save(cap: usize, owned: String) -> usize {
+            let mut store = CheckpointStore::new(cap).unwrap();
+            fill_unique_empty_payload(&mut store, &fixed_width_ids(cap));
+            let empty = Vec::new();
+            crate::test_alloc::reset();
+            store.save(owned, 0, empty).unwrap();
+            crate::test_alloc::requests()
+        }
+
+        #[test]
+        fn caller_owned_short_and_long_ids_do_not_copy_text() {
+            let short = "s".repeat(12);
+            let long = "L".repeat(1_024);
+            let short_req = alloc_requests_for_owned_save(8, short);
+            let long_req = alloc_requests_for_owned_save(8, long);
+            assert_eq!(short_req, long_req);
+            assert!(long_req < 2, "owned id save allocated {long_req}");
+        }
+
         #[test]
         fn full_store_steady_save_avoids_scanning_retained_history() {
             let cap = 8_192usize;
