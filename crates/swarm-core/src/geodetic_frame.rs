@@ -39,7 +39,11 @@ const MAX_ALT_M: f64 = 100_000_000.0;
 impl LlaPoint {
     /// Creates and validates a WGS84 geodetic point.
     pub fn new(lat_deg: f64, lon_deg: f64, alt_m: f64) -> Result<Self, GeodeticError> {
-        let pt = Self { lat_deg, lon_deg, alt_m };
+        let pt = Self {
+            lat_deg,
+            lon_deg,
+            alt_m,
+        };
         pt.validate()?;
         Ok(pt)
     }
@@ -63,7 +67,11 @@ impl LlaPoint {
 /// Wraps longitude in degrees into `[-180.0, 180.0]`.
 pub fn wrap_lon_deg(lon_deg: f64) -> f64 {
     let wrapped = (lon_deg + 180.0).rem_euclid(360.0) - 180.0;
-    if wrapped == -180.0 && lon_deg > 0.0 { 180.0 } else { wrapped }
+    if wrapped == -180.0 && lon_deg > 0.0 {
+        180.0
+    } else {
+        wrapped
+    }
 }
 
 fn ensure_finite3(a: f64, b: f64, c: f64) -> Result<(), GeodeticError> {
@@ -111,7 +119,11 @@ pub struct EnuPoint {
 impl EnuPoint {
     /// Creates and validates finite local ENU coordinates.
     pub fn new(east_m: f64, north_m: f64, up_m: f64) -> Result<Self, GeodeticError> {
-        let pt = Self { east_m, north_m, up_m };
+        let pt = Self {
+            east_m,
+            north_m,
+            up_m,
+        };
         pt.validate()?;
         Ok(pt)
     }
@@ -147,7 +159,11 @@ pub struct EcefToLlaConfig {
 
 impl Default for EcefToLlaConfig {
     fn default() -> Self {
-        Self { max_iterations: 24, lat_tolerance_rad: 1e-13, alt_tolerance_m: 1e-6 }
+        Self {
+            max_iterations: 24,
+            lat_tolerance_rad: 1e-13,
+            alt_tolerance_m: 1e-6,
+        }
     }
 }
 
@@ -158,7 +174,9 @@ impl EcefToLlaConfig {
             return Err(GeodeticError::InvalidConfig("max_iterations must be > 0"));
         }
         if !self.lat_tolerance_rad.is_finite() || self.lat_tolerance_rad <= 0.0 {
-            return Err(GeodeticError::InvalidConfig("lat_tolerance_rad must be > 0"));
+            return Err(GeodeticError::InvalidConfig(
+                "lat_tolerance_rad must be > 0",
+            ));
         }
         if !self.alt_tolerance_m.is_finite() || self.alt_tolerance_m <= 0.0 {
             return Err(GeodeticError::InvalidConfig("alt_tolerance_m must be > 0"));
@@ -249,7 +267,14 @@ impl LocalTangentFrame {
         let origin_ecef = lla_to_ecef(origin)?;
         let (sin_lat, cos_lat) = origin.lat_deg.to_radians().sin_cos();
         let (sin_lon, cos_lon) = origin.lon_deg.to_radians().sin_cos();
-        Ok(Self { origin, origin_ecef, sin_lat, cos_lat, sin_lon, cos_lon })
+        Ok(Self {
+            origin,
+            origin_ecef,
+            sin_lat,
+            cos_lat,
+            sin_lon,
+            cos_lon,
+        })
     }
 
     /// Returns the geodetic origin of this tangent frame.
@@ -342,12 +367,34 @@ mod tests {
 
     #[test]
     fn validation_rejects_bad_inputs() {
-        assert_eq!(LlaPoint::new(f64::NAN, 0.0, 0.0), Err(GeodeticError::NonFiniteInput));
-        assert_eq!(LlaPoint::new(91.0, 0.0, 0.0), Err(GeodeticError::InvalidLatitude));
-        assert_eq!(LlaPoint::new(0.0, -181.0, 0.0), Err(GeodeticError::InvalidLongitude));
-        assert_eq!(LlaPoint::new(0.0, 0.0, -200_000.0), Err(GeodeticError::InvalidAltitude));
-        assert_eq!(EcefPoint::new(0.0, f64::INFINITY, 0.0), Err(GeodeticError::NonFiniteInput));
-        assert_eq!(ecef_to_lla(EcefPoint { x_m: 0.0, y_m: 0.0, z_m: 0.0 }), Err(GeodeticError::ZeroEcefOrigin));
+        assert_eq!(
+            LlaPoint::new(f64::NAN, 0.0, 0.0),
+            Err(GeodeticError::NonFiniteInput)
+        );
+        assert_eq!(
+            LlaPoint::new(91.0, 0.0, 0.0),
+            Err(GeodeticError::InvalidLatitude)
+        );
+        assert_eq!(
+            LlaPoint::new(0.0, -181.0, 0.0),
+            Err(GeodeticError::InvalidLongitude)
+        );
+        assert_eq!(
+            LlaPoint::new(0.0, 0.0, -200_000.0),
+            Err(GeodeticError::InvalidAltitude)
+        );
+        assert_eq!(
+            EcefPoint::new(0.0, f64::INFINITY, 0.0),
+            Err(GeodeticError::NonFiniteInput)
+        );
+        assert_eq!(
+            ecef_to_lla(EcefPoint {
+                x_m: 0.0,
+                y_m: 0.0,
+                z_m: 0.0
+            }),
+            Err(GeodeticError::ZeroEcefOrigin)
+        );
     }
 
     #[test]
@@ -356,7 +403,12 @@ mod tests {
         assert!((eq0.x_m - WGS84_A).abs() < 1e-9 && eq0.y_m.abs() < 1e-9 && eq0.z_m.abs() < 1e-9);
         let eq90 = lla_to_ecef(LlaPoint::new(0.0, 90.0, 0.0).unwrap()).unwrap();
         assert!(eq90.x_m.abs() < 1e-8 && (eq90.y_m - WGS84_A).abs() < 1e-9);
-        let np = ecef_to_lla(EcefPoint { x_m: 0.0, y_m: 0.0, z_m: WGS84_B + 500.0 }).unwrap();
+        let np = ecef_to_lla(EcefPoint {
+            x_m: 0.0,
+            y_m: 0.0,
+            z_m: WGS84_B + 500.0,
+        })
+        .unwrap();
         assert!((np.lat_deg - 90.0).abs() < 1e-12 && (np.alt_m - 500.0).abs() < 1e-9);
     }
 
@@ -381,7 +433,9 @@ mod tests {
     fn enu_cardinal_axes_and_distances() {
         let origin = LlaPoint::new(0.0, 0.0, 100.0).unwrap();
         let up = lla_to_enu(LlaPoint::new(0.0, 0.0, 250.0).unwrap(), origin).unwrap();
-        assert!(up.east_m.abs() < 1e-9 && up.north_m.abs() < 1e-9 && (up.up_m - 150.0).abs() < 1e-8);
+        assert!(
+            up.east_m.abs() < 1e-9 && up.north_m.abs() < 1e-9 && (up.up_m - 150.0).abs() < 1e-8
+        );
         let east_pt = enu_to_ecef(EnuPoint::new(300.0, 400.0, 0.0).unwrap(), origin).unwrap();
         let recovered = ecef_to_enu(east_pt, origin).unwrap();
         assert!((recovered.horizontal_distance_m() - 500.0).abs() < 1e-9);
@@ -399,7 +453,11 @@ mod tests {
         assert!((back.north_m - enu.north_m).abs() < 1e-5);
         assert!((back.up_m - enu.up_m).abs() < 1e-5);
         assert_eq!(frame.origin(), origin);
-        assert!((frame.origin_ecef().to_vec3().norm() - lla_to_ecef(origin).unwrap().to_vec3().norm()).abs() < 1e-9);
+        assert!(
+            (frame.origin_ecef().to_vec3().norm() - lla_to_ecef(origin).unwrap().to_vec3().norm())
+                .abs()
+                < 1e-9
+        );
     }
 
     #[test]
@@ -407,10 +465,22 @@ mod tests {
         assert_eq!(wrap_lon_deg(181.0), -179.0);
         assert_eq!(wrap_lon_deg(-181.0), 179.0);
         assert_eq!(wrap_lon_deg(180.0), 180.0);
-        let cfg_bad = EcefToLlaConfig { max_iterations: 0, ..EcefToLlaConfig::default() };
-        assert!(matches!(cfg_bad.validate(), Err(GeodeticError::InvalidConfig(_))));
+        let cfg_bad = EcefToLlaConfig {
+            max_iterations: 0,
+            ..EcefToLlaConfig::default()
+        };
+        assert!(matches!(
+            cfg_bad.validate(),
+            Err(GeodeticError::InvalidConfig(_))
+        ));
         let ecef = lla_to_ecef(LlaPoint::new(45.0, 30.0, 1_000.0).unwrap()).unwrap();
-        let cfg_tight = EcefToLlaConfig { max_iterations: 1, ..EcefToLlaConfig::default() };
-        assert_eq!(ecef_to_lla_with_config(ecef, &cfg_tight), Err(GeodeticError::ConvergenceFailed));
+        let cfg_tight = EcefToLlaConfig {
+            max_iterations: 1,
+            ..EcefToLlaConfig::default()
+        };
+        assert_eq!(
+            ecef_to_lla_with_config(ecef, &cfg_tight),
+            Err(GeodeticError::ConvergenceFailed)
+        );
     }
 }
