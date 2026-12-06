@@ -4,7 +4,7 @@ import json
 import unittest
 
 from swarm_net.coordinator import SwarmCoordinator
-from swarm_net.geofence import GeofenceManager, NoFlyCylinder
+from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
@@ -286,6 +286,28 @@ class TestSwarmNet(unittest.TestCase):
         self.assertIsNone(blocked.assigned_to)
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertLess(drones["d1"].position.y, held.y)
+        self.assertTrue(fence.is_safe(drones["d1"].position))
+
+    def test_order_past_the_bounds_yields_from_the_edge(self) -> None:
+        """A drone stuck on the operational edge takes an order inside the box."""
+        bounds = GeofenceBounds(Vec3(0.0, 0.0, 0.0), Vec3(100.0, 100.0, 50.0))
+        fence = GeofenceManager(bounds=bounds, safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(10.0, 10.0, 10.0))}
+        far = Task("far", Vec3(500.0, 10.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"far": far}, speed_mps=10.0, geofence=fence)
+        for _ in range(12):
+            sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 100.0)
+        self.assertFalse(far.completed)
+        held = drones["d1"].position
+        near = Task("near", Vec3(10.0, 40.0, 10.0), priority=5)
+        sim.tasks["near"] = near
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "near")
+        self.assertEqual(near.assigned_to, "d1")
+        self.assertIsNone(far.assigned_to)
+        self.assertLess(drones["d1"].position.x, held.x)
+        self.assertGreater(drones["d1"].position.y, held.y)
         self.assertTrue(fence.is_safe(drones["d1"].position))
 
     def test_invalid_duration_keeps_the_clock(self) -> None:
