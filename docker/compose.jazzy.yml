@@ -1,7 +1,6 @@
 services:
   zenoh-router:
     image: eclipse/zenoh:latest
-    container_name: swarm-zenoh-router
     ports:
       - "7447:7447"
       - "8000:8000"
@@ -13,7 +12,6 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.jazzy
-    container_name: swarm-micro-xrce-agent
     command: ["MicroXRCEAgent", "udp4", "-p", "8888"]
     ports:
       - "8888:8888/udp"
@@ -27,7 +25,6 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile.jazzy
-    container_name: swarm-net-jazzy
     environment:
       - RMW_IMPLEMENTATION=rmw_zenoh_cpp
       - ZENOH_ROUTER_CHECK_ATTEMPTS=5
