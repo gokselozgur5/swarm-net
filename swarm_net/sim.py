@@ -60,8 +60,11 @@ class SwarmSimulation:
         if isinstance(self.geofence, (list, tuple)):
             return GeofenceManager(zones=self.geofence)
         if isinstance(self.geofence, dict):
+            made = GeofenceManager(bounds=self.geofence)
+            if made._real_bounds() is not None:
+                return made
             made = GeofenceManager(zones=self.geofence)
-            if made._real_zones() and GeofenceManager(bounds=self.geofence)._real_bounds() is None:
+            if made._real_zones():
                 return made
         return None
 
