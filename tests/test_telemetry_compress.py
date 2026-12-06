@@ -18,6 +18,9 @@ from swarm_net.telemetry_compress import (
     decompress_frame,
     decompress_telemetry,
     dequantize_sample,
+    open_telemetry_archive,
+    save_telemetry_archive,
+    MissingProfile,
     encode_svarint,
     encode_uvarint,
     measure_compression,
@@ -176,3 +179,16 @@ def test_frame_rejects_trailing_bytes_and_bad_flags() -> None:
     bad_flags[-4:] = struct.pack(">I", zlib.crc32(bad_flags[:-4]) & 0xFFFFFFFF)
     with pytest.raises(ValueError, match="flags"):
         decompress_frame(bad_flags)
+
+
+def test_offline_archive_retains_custom_battery_scale() -> None:
+    cfg = QuantizationConfig(battery_step_pct=1.0)
+    sample = TelemetrySample(0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 50.0)
+    frame, profile_id = save_telemetry_archive((sample,), cfg)
+    restored = open_telemetry_archive(frame, profile_id=profile_id)
+    limit = cfg.battery_step_pct / 2.0 + 1e-12
+    assert abs(restored[0].battery_pct - 50.0) <= limit
+    assert decompress_frame(frame)[0].battery_q == quantize_sample(sample, cfg).battery_q
+    matched = decompress_telemetry(frame, cfg)
+    assert abs(matched[0].battery_pct - 50.0) <= limit
+    assert isinstance(open_telemetry_archive(frame), MissingProfile)
