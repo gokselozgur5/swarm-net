@@ -323,6 +323,8 @@ class GeofenceManager:
         if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
             return [zones]
         zones = _zone_entries(zones)
+        if isinstance(zones, (set, frozenset)):
+            zones = tuple(zones)
         if not isinstance(zones, (list, tuple)):
             return []
         return [zone for item in zones if (zone := _as_zone(item)) is not None]
