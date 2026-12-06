@@ -1,5 +1,7 @@
 //! C ABI (`extern "C"`) FFI bindings for `swarm-core`.
 
+#![deny(unsafe_op_in_unsafe_fn)]
+
 use crate::auction::{assign_tasks, Bid};
 use crate::jamming::JammingFilter;
 use crate::orca::{orca_step, AgentState};
@@ -93,14 +95,16 @@ pub unsafe extern "C" fn swarm_assign_tasks(
     if bids_ptr.is_null() || out_ptr.is_null() || bids_len == 0 || out_cap == 0 {
         return 0;
     }
-    let raw_bids = std::slice::from_raw_parts(bids_ptr, bids_len);
+    // SAFETY: Caller guarantees `bids_ptr` is valid for `bids_len` reads.
+    let raw_bids = unsafe { std::slice::from_raw_parts(bids_ptr, bids_len) };
     let bids: Vec<Bid> = raw_bids
         .iter()
         .map(|b| Bid { agent_id: b.agent_id, task_id: b.task_id, score: b.score })
         .collect();
     let solved = assign_tasks(&bids);
     let count = solved.len().min(out_cap);
-    let out = std::slice::from_raw_parts_mut(out_ptr, count);
+    // SAFETY: Caller guarantees `out_ptr` is valid for `out_cap` writes, and `count <= out_cap`.
+    let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, count) };
     for (dst, src) in out.iter_mut().zip(solved.into_iter().take(count)) {
         *dst = FfiTaskAssignment { agent_id: src.agent_id, task_id: src.task_id };
     }
@@ -121,14 +125,14 @@ pub unsafe extern "C" fn swarm_orca_step(
     if agent.is_null() {
         return FfiVec3::default();
     }
-    let a: AgentState = (*agent).into();
+    // SAFETY: Caller guarantees `agent` is non-null.
+    let a: AgentState = unsafe { *agent }.into();
     let neighbors: Vec<AgentState> = if neighbors_ptr.is_null() || neighbors_len == 0 {
         Vec::new()
     } else {
-        std::slice::from_raw_parts(neighbors_ptr, neighbors_len)
-            .iter()
-            .map(|&n| n.into())
-            .collect()
+        // SAFETY: Caller guarantees a non-null `neighbors_ptr` is valid for `neighbors_len` reads.
+        let raw = unsafe { std::slice::from_raw_parts(neighbors_ptr, neighbors_len) };
+        raw.iter().map(|&n| n.into()).collect()
     };
     orca_step(&a, &neighbors, horizon).into()
 }
@@ -154,7 +158,8 @@ pub extern "C" fn swarm_sim_new(dt: f64, orca_horizon: f64) -> *mut SwarmSimHand
 #[no_mangle]
 pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
     if !handle.is_null() {
-        drop(Box::from_raw(handle));
+        // SAFETY: Caller guarantees a non-null `handle` was returned by `swarm_sim_new`.
+        drop(unsafe { Box::from_raw(handle) });
     }
 }
 
@@ -167,7 +172,8 @@ pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMe
     if handle.is_null() {
         return FfiSimMetrics { step_index: 0, assignments: 0, dropped_packets: 0 };
     }
-    let m = (*handle).0.step();
+    // SAFETY: Caller guarantees `handle` is a valid pointer returned by `swarm_sim_new`.
+    let m = unsafe { &mut (*handle).0 }.step();
     FfiSimMetrics {
         step_index: m.step_index,
         assignments: m.assignments,
