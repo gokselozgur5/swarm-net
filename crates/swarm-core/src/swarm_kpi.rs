@@ -549,6 +549,32 @@ mod tests {
     }
 
     #[test]
+    fn test_offline_archive_identical_extreme_finite_rows() {
+        let cfg = KpiConfig::default();
+        let row = extreme_sample(7);
+        let one = summarize_kpi_archive(std::slice::from_ref(&row), &cfg).unwrap();
+        assert_eq!(one.sample_count, 1);
+        assert!(one.sla_score.is_finite());
+        let pair = [row, extreme_sample(8)];
+        let two = summarize_kpi_archive(&pair, &cfg).unwrap();
+        assert_eq!(two.sample_count, 2);
+        assert_eq!(two.sla_score, one.sla_score);
+        assert_eq!(two.tier, one.tier);
+        assert_eq!(two.packet_loss_score, one.packet_loss_score);
+        assert_eq!(two.energy_efficiency_score, one.energy_efficiency_score);
+        assert_eq!(two.formation_error_score, one.formation_error_score);
+        assert_eq!(two.completion_rate_score, one.completion_rate_score);
+        assert_eq!(two.breaches, one.breaches);
+        let mut agg = SwarmKpiAggregator::new(cfg).unwrap();
+        agg.push(pair[0]).unwrap();
+        agg.push(pair[1]).unwrap();
+        let rolled = agg.report().unwrap();
+        assert_eq!(rolled.sample_count, 2);
+        assert_eq!(rolled.formation_error_score, one.formation_error_score);
+        assert_eq!(rolled.breaches, one.breaches);
+    }
+
+    #[test]
     fn test_offline_archive_empty_and_invalid_config() {
         let cfg = KpiConfig::default();
         assert_eq!(summarize_kpi_archive(&[], &cfg), Err(KpiError::EmptyWindow));
