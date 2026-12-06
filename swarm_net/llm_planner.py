@@ -112,21 +112,22 @@ class LLMPlanner:
         """Convert natural language prompt into a validated MissionPlan."""
         if not prompt or not prompt.strip():
             raise ValueError("prompt must be non-empty")
-        if not self.endpoint:
+        endpoint = self.endpoint
+        if not endpoint:
             return _offline_parse(prompt)
         try:
-            raw = self._query_backend(prompt)
+            raw = self._query_backend(prompt, endpoint)
             return validate_mission_plan(raw)
         except (urlerror.URLError, TimeoutError, json.JSONDecodeError, KeyError, ValueError):
             return _offline_parse(prompt)
 
-    def _query_backend(self, prompt: str) -> dict[str, Any]:
-        is_ollama = self.endpoint.endswith("/api/chat") or self.endpoint.endswith("/api/generate")
+    def _query_backend(self, prompt: str, endpoint: str) -> dict[str, Any]:
+        is_ollama = endpoint.endswith("/api/chat") or endpoint.endswith("/api/generate")
         body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
         headers = {"Content-Type": "application/json"}
         if self.api_key and not is_ollama:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        req = urlrequest.Request(self.endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+        req = urlrequest.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
         with urlrequest.urlopen(req, timeout=self.timeout_s) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["message"]["content"] if "message" in data else data["choices"][0]["message"]["content"]
