@@ -37,14 +37,22 @@ class MissionCheckpoint:
         snapshot = copy.deepcopy(state)
         payload = asdict(CheckpointData(step=step, state=snapshot, checksum=self._compute_checksum(step, snapshot)))
         encoded = json.dumps(payload, sort_keys=True)
-        if self.path.exists():
-            os.replace(self.path, self.backup_path)
-        with NamedTemporaryFile("w", dir=self.path.parent, delete=False, encoding="utf-8") as tmp:
-            tmp.write(encoded)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-            tmp_path = Path(tmp.name)
-        os.replace(tmp_path, self.path)
+        tmp_path: Path | None = None
+        try:
+            with NamedTemporaryFile("w", dir=self.path.parent, delete=False, encoding="utf-8") as tmp:
+                tmp_path = Path(tmp.name)
+                tmp.write(encoded)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            if self._read_valid(tmp_path) is None:
+                raise OSError("unverified checkpoint")
+            if self._read_valid(self.path) is not None:
+                os.replace(self.path, self.backup_path)
+            os.replace(tmp_path, self.path)
+        except OSError:
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            raise
         return self.path
 
     def _read_valid(self, target: Path) -> CheckpointData | None:
