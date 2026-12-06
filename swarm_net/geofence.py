@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 import math
 from typing import Iterable, List
 
-from swarm_net.models import Vec3
+from swarm_net.models import Vec3, _opened_number
 
 
 def _real_number(value) -> bool:
@@ -14,13 +14,6 @@ def _real_number(value) -> bool:
         and isinstance(value, (int, float))
         and math.isfinite(value)
     )
-
-
-def _opened_number(value):
-    """Return a number stored in a one-item sequence, or the value itself."""
-    if isinstance(value, (list, tuple)) and len(value) == 1:
-        return value[0]
-    return value
 
 
 def _point_is_real(pos) -> bool:
