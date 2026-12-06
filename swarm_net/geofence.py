@@ -39,6 +39,8 @@ def _box_is_real(lo, hi) -> bool:
 
 def _point_from(value):
     """Return a point from a Vec3, three numbers, or x/y/z fields."""
+    if isinstance(value, (list, tuple)) and len(value) == 1:
+        value = value[0]
     if _point_is_real(value):
         return value
     coords = None
