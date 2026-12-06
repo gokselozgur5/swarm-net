@@ -384,8 +384,7 @@ class FlightRecorder:
         post_slice = post[: self.config.post_fault_frames] if self.config.post_fault_frames > 0 else []
         return tuple(pre_slice + post_slice)
 
-    def dump(self, *, window_only: bool = True) -> FlightDump:
-        """Build a SHA-256 checksummed FlightDump from the current buffer."""
+    def _unsigned_dump(self, *, window_only: bool) -> FlightDump:
         frames = self.export_window() if window_only else self.snapshot()
         trigger_seq = self._fault.trigger_seq if self._fault else None
         fault_reason = self._fault.reason if self._fault else None
@@ -395,7 +394,7 @@ class FlightRecorder:
             and trigger_seq is not None
             and all(frame.seq != trigger_seq for frame in frames)
         )
-        unsigned = FlightDump(
+        return FlightDump(
             vehicle_id=self.config.vehicle_id,
             state=self._state,
             capacity=self.config.capacity,
@@ -406,20 +405,14 @@ class FlightRecorder:
             trigger_timestamp_s=trigger_timestamp_s,
             marked_frame_excluded=marked_frame_excluded,
         )
-        checksum = compute_dump_checksum(unsigned.body_dict())
-        return FlightDump(
-            vehicle_id=unsigned.vehicle_id,
-            state=unsigned.state,
-            capacity=unsigned.capacity,
-            dropped_frames=unsigned.dropped_frames,
-            trigger_seq=unsigned.trigger_seq,
-            fault_reason=unsigned.fault_reason,
-            frames=unsigned.frames,
-            trigger_timestamp_s=unsigned.trigger_timestamp_s,
-            marked_frame_excluded=unsigned.marked_frame_excluded,
-            checksum_sha256=checksum,
-        )
+
+    def dump(self, *, window_only: bool = True) -> FlightDump:
+        """Build a SHA-256 checksummed FlightDump from the current buffer."""
+        unsigned = self._unsigned_dump(window_only=window_only)
+        return replace(unsigned, checksum_sha256=compute_dump_checksum(unsigned.body_dict()))
 
     def dump_json(self, *, window_only: bool = True) -> str:
         """Serialize a checksummed FlightDump to canonical JSON text."""
-        return self.dump(window_only=window_only).to_json()
+        body = self._unsigned_dump(window_only=window_only).body_dict()
+        body["checksum_sha256"] = compute_dump_checksum(body)
+        return json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
