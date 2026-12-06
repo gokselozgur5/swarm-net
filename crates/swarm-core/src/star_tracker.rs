@@ -56,18 +56,32 @@ impl Default for StarTrackerConfig {
 impl StarTrackerConfig {
     /// Validates tolerances, angular bounds, and minimum star count.
     pub fn validate(&self) -> Result<(), StarTrackerError> {
-        let vals = [self.angle_tol_rad, self.min_separation_rad, self.max_fov_rad, self.residual_tol_rad];
+        let vals = [
+            self.angle_tol_rad,
+            self.min_separation_rad,
+            self.max_fov_rad,
+            self.residual_tol_rad,
+        ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(StarTrackerError::NonFiniteInput);
         }
         if self.angle_tol_rad <= 0.0 || self.residual_tol_rad <= 0.0 {
-            return Err(StarTrackerError::InvalidConfig("tolerances must be positive"));
+            return Err(StarTrackerError::InvalidConfig(
+                "tolerances must be positive",
+            ));
         }
-        if self.min_separation_rad <= 0.0 || self.min_separation_rad >= self.max_fov_rad || self.max_fov_rad > PI {
-            return Err(StarTrackerError::InvalidConfig("invalid separation or fov range"));
+        if self.min_separation_rad <= 0.0
+            || self.min_separation_rad >= self.max_fov_rad
+            || self.max_fov_rad > PI
+        {
+            return Err(StarTrackerError::InvalidConfig(
+                "invalid separation or fov range",
+            ));
         }
         if self.min_matched_stars < 3 {
-            return Err(StarTrackerError::InvalidConfig("min_matched_stars must be >= 3"));
+            return Err(StarTrackerError::InvalidConfig(
+                "min_matched_stars must be >= 3",
+            ));
         }
         Ok(())
     }
@@ -86,7 +100,11 @@ pub fn normalize_vec(v: Vec3) -> Result<Vec3, StarTrackerError> {
 }
 
 fn cross_vec(a: Vec3, b: Vec3) -> Vec3 {
-    Vec3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+    Vec3::new(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
 }
 
 /// Computes numerically accurate angular separation in `[0, PI]` radians.
@@ -102,11 +120,20 @@ impl CatalogStar {
         if !magnitude.is_finite() {
             return Err(StarTrackerError::NonFiniteInput);
         }
-        Ok(Self { id, dir_inertial: normalize_vec(dir_inertial)?, magnitude })
+        Ok(Self {
+            id,
+            dir_inertial: normalize_vec(dir_inertial)?,
+            magnitude,
+        })
     }
 
     /// Creates a catalog star from right ascension and declination in radians.
-    pub fn from_ra_dec(id: u32, ra_rad: f64, dec_rad: f64, magnitude: f64) -> Result<Self, StarTrackerError> {
+    pub fn from_ra_dec(
+        id: u32,
+        ra_rad: f64,
+        dec_rad: f64,
+        magnitude: f64,
+    ) -> Result<Self, StarTrackerError> {
         if !ra_rad.is_finite() || !dec_rad.is_finite() {
             return Err(StarTrackerError::NonFiniteInput);
         }
@@ -123,9 +150,14 @@ impl StarObservation {
             return Err(StarTrackerError::NonFiniteInput);
         }
         if weight <= 0.0 {
-            return Err(StarTrackerError::InvalidConfig("observation weight must be positive"));
+            return Err(StarTrackerError::InvalidConfig(
+                "observation weight must be positive",
+            ));
         }
-        Ok(Self { dir_body: normalize_vec(dir_body)?, weight })
+        Ok(Self {
+            dir_body: normalize_vec(dir_body)?,
+            weight,
+        })
     }
 }
 
@@ -138,7 +170,9 @@ pub struct AttitudeMatrix {
 impl AttitudeMatrix {
     /// Returns the 3x3 identity attitude matrix.
     pub const fn identity() -> Self {
-        Self { rows: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] }
+        Self {
+            rows: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        }
     }
 
     /// Rotates a 3D vector from inertial frame to body frame.
@@ -154,7 +188,13 @@ impl AttitudeMatrix {
     /// Returns the transpose (inverse) attitude matrix.
     pub fn transpose(&self) -> Self {
         let r = &self.rows;
-        Self { rows: [[r[0][0], r[1][0], r[2][0]], [r[0][1], r[1][1], r[2][1]], [r[0][2], r[1][2], r[2][2]]] }
+        Self {
+            rows: [
+                [r[0][0], r[1][0], r[2][0]],
+                [r[0][1], r[1][1], r[2][1]],
+                [r[0][2], r[1][2], r[2][2]],
+            ],
+        }
     }
 
     /// Computes the determinant of the 3x3 matrix.
@@ -169,7 +209,9 @@ impl AttitudeMatrix {
     pub fn angular_distance_rad(&self, other: &Self) -> f64 {
         let a = &self.rows;
         let b = &other.rows;
-        let trace = (0..3).map(|i| a[i][0] * b[i][0] + a[i][1] * b[i][1] + a[i][2] * b[i][2]).sum::<f64>();
+        let trace = (0..3)
+            .map(|i| a[i][0] * b[i][0] + a[i][1] * b[i][1] + a[i][2] * b[i][2])
+            .sum::<f64>();
         ((trace - 1.0) * 0.5).clamp(-1.0, 1.0).acos()
     }
 }
@@ -210,7 +252,11 @@ impl StarCatalog {
     }
 
     /// Builds an indexed star catalog with angular triangle bounds.
-    pub fn build(stars: &[CatalogStar], min_separation_rad: f64, max_fov_rad: f64) -> Result<Self, StarTrackerError> {
+    pub fn build(
+        stars: &[CatalogStar],
+        min_separation_rad: f64,
+        max_fov_rad: f64,
+    ) -> Result<Self, StarTrackerError> {
         if stars.is_empty() {
             return Err(StarTrackerError::EmptyCatalog);
         }
@@ -221,7 +267,9 @@ impl StarCatalog {
             return Err(StarTrackerError::NonFiniteInput);
         }
         if min_separation_rad <= 0.0 || min_separation_rad >= max_fov_rad || max_fov_rad > PI {
-            return Err(StarTrackerError::InvalidConfig("invalid separation or fov range"));
+            return Err(StarTrackerError::InvalidConfig(
+                "invalid separation or fov range",
+            ));
         }
         let mut norm_stars = Vec::with_capacity(stars.len());
         for (idx, s) in stars.iter().enumerate() {
@@ -234,19 +282,29 @@ impl StarCatalog {
         for i in 0..norm_stars.len() {
             for j in (i + 1)..norm_stars.len() {
                 for k in (j + 1)..norm_stars.len() {
-                    let (a, b, c) = (norm_stars[i].dir_inertial, norm_stars[j].dir_inertial, norm_stars[k].dir_inertial);
+                    let (a, b, c) = (
+                        norm_stars[i].dir_inertial,
+                        norm_stars[j].dir_inertial,
+                        norm_stars[k].dir_inertial,
+                    );
                     if cross_vec(a, b).dot(c).abs() < 1e-6 {
                         continue;
                     }
                     let sides = sorted_sides_rad(a, b, c)?;
                     if sides[0] >= min_separation_rad && sides[2] <= max_fov_rad {
-                        triangles.push(CatalogTriangle { star_indices: [i, j, k], sides_rad: sides });
+                        triangles.push(CatalogTriangle {
+                            star_indices: [i, j, k],
+                            sides_rad: sides,
+                        });
                     }
                 }
             }
         }
         triangles.sort_by(|x, y| x.sides_rad[0].total_cmp(&y.sides_rad[0]));
-        Ok(Self { stars: norm_stars, triangles })
+        Ok(Self {
+            stars: norm_stars,
+            triangles,
+        })
     }
 
     /// Builds a star catalog using default minimum separation and full-sky FOV bounds.
@@ -257,8 +315,12 @@ impl StarCatalog {
 
     /// Queries candidate catalog triangles matching sorted side lengths within `tol_rad`.
     pub fn query_triangle(&self, sides_rad: [f64; 3], tol_rad: f64) -> Vec<&CatalogTriangle> {
-        let lo = self.triangles.partition_point(|t| t.sides_rad[0] < sides_rad[0] - tol_rad);
-        let hi = self.triangles.partition_point(|t| t.sides_rad[0] <= sides_rad[0] + tol_rad);
+        let lo = self
+            .triangles
+            .partition_point(|t| t.sides_rad[0] < sides_rad[0] - tol_rad);
+        let hi = self
+            .triangles
+            .partition_point(|t| t.sides_rad[0] <= sides_rad[0] + tol_rad);
         self.triangles[lo..hi]
             .iter()
             .filter(|t| {
@@ -302,7 +364,12 @@ pub fn estimate_triad_attitude(
 }
 
 fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
-    let mut v = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
+    let mut v = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
     for _ in 0..32 {
         let (mut p, mut q, mut max_off) = (0, 1, 0.0);
         for i in 0..4 {
@@ -318,7 +385,11 @@ fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
             break;
         }
         let tau = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
-        let t = if tau >= 0.0 { 1.0 / (tau + (1.0 + tau * tau).sqrt()) } else { -1.0 / (-tau + (1.0 + tau * tau).sqrt()) };
+        let t = if tau >= 0.0 {
+            1.0 / (tau + (1.0 + tau * tau).sqrt())
+        } else {
+            -1.0 / (-tau + (1.0 + tau * tau).sqrt())
+        };
         let c = 1.0 / (1.0 + t * t).sqrt();
         let s = t * c;
         let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
@@ -339,7 +410,9 @@ fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
             v[r][q] = s * vrp + c * vrq;
         }
     }
-    let best = (0..4).max_by(|&i, &j| a[i][i].total_cmp(&a[j][j])).unwrap_or(0);
+    let best = (0..4)
+        .max_by(|&i, &j| a[i][i].total_cmp(&a[j][j]))
+        .unwrap_or(0);
     [v[0][best], v[1][best], v[2][best], v[3][best]]
 }
 
@@ -348,22 +421,38 @@ fn quat_to_attitude(q: [f64; 4]) -> AttitudeMatrix {
     let (w, x, y, z) = (q[0] / n, q[1] / n, q[2] / n, q[3] / n);
     AttitudeMatrix {
         rows: [
-            [w * w + x * x - y * y - z * z, 2.0 * (x * y - w * z), 2.0 * (x * z + w * y)],
-            [2.0 * (x * y + w * z), w * w - x * x + y * y - z * z, 2.0 * (y * z - w * x)],
-            [2.0 * (x * z - w * y), 2.0 * (y * z + w * x), w * w - x * x - y * y + z * z],
+            [
+                w * w + x * x - y * y - z * z,
+                2.0 * (x * y - w * z),
+                2.0 * (x * z + w * y),
+            ],
+            [
+                2.0 * (x * y + w * z),
+                w * w - x * x + y * y - z * z,
+                2.0 * (y * z - w * x),
+            ],
+            [
+                2.0 * (x * z - w * y),
+                2.0 * (y * z + w * x),
+                w * w - x * x - y * y + z * z,
+            ],
         ],
     }
 }
 
 /// Solves Wahba's attitude problem from weighted `(body, inertial, weight)` pairs via Davenport q-method.
-pub fn solve_wahba_attitude(pairs: &[(Vec3, Vec3, f64)]) -> Result<AttitudeMatrix, StarTrackerError> {
+pub fn solve_wahba_attitude(
+    pairs: &[(Vec3, Vec3, f64)],
+) -> Result<AttitudeMatrix, StarTrackerError> {
     if pairs.len() < 2 {
         return Err(StarTrackerError::InsufficientStars);
     }
     let mut b = [[0.0; 3]; 3];
     for &(vb, vr, weight) in pairs {
         if !weight.is_finite() || weight <= 0.0 {
-            return Err(StarTrackerError::InvalidConfig("pair weights must be positive and finite"));
+            return Err(StarTrackerError::InvalidConfig(
+                "pair weights must be positive and finite",
+            ));
         }
         let ub = normalize_vec(vb)?;
         let ur = normalize_vec(vr)?;
@@ -429,14 +518,29 @@ fn match_observations(
             used_cat[ci] = true;
             sq_sum += err * err;
             max_res = max_res.max(err);
-            matches.push(StarMatch { obs_index: oi, catalog_id: catalog.stars()[ci].id, angular_residual_rad: err });
+            matches.push(StarMatch {
+                obs_index: oi,
+                catalog_id: catalog.stars()[ci].id,
+                angular_residual_rad: err,
+            });
         }
     }
-    let rms = if matches.is_empty() { 0.0 } else { (sq_sum / matches.len() as f64).sqrt() };
+    let rms = if matches.is_empty() {
+        0.0
+    } else {
+        (sq_sum / matches.len() as f64).sqrt()
+    };
     Ok((matches, rms, max_res))
 }
 
-const PERMS_3: [[usize; 3]; 6] = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+const PERMS_3: [[usize; 3]; 6] = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0],
+];
 
 fn score_triangle_candidate(
     catalog: &StarCatalog,
@@ -446,7 +550,11 @@ fn score_triangle_candidate(
     cfg: &StarTrackerConfig,
 ) -> Result<Option<AttitudeEstimate>, StarTrackerError> {
     let stars = catalog.stars();
-    let (b0, b1, b2) = (obs[obs_idx[0]].dir_body, obs[obs_idx[1]].dir_body, obs[obs_idx[2]].dir_body);
+    let (b0, b1, b2) = (
+        obs[obs_idx[0]].dir_body,
+        obs[obs_idx[1]].dir_body,
+        obs[obs_idx[2]].dir_body,
+    );
     let (d01, d12, d02) = (
         angular_separation_rad(b0, b1)?,
         angular_separation_rad(b1, b2)?,
@@ -465,17 +573,25 @@ fn score_triangle_candidate(
         {
             continue;
         }
-        let Ok(rot) = estimate_triad_attitude((b0, b1), (r0, r1)) else { continue };
+        let Ok(rot) = estimate_triad_attitude((b0, b1), (r0, r1)) else {
+            continue;
+        };
         if angular_separation_rad(b2, rot.rotate(r2))? > cfg.residual_tol_rad {
             continue;
         }
         let (matches, rms, max_res) = match_observations(catalog, obs, &rot, cfg.residual_tol_rad)?;
         if matches.len() >= cfg.min_matched_stars {
             let replace = best.as_ref().map_or(true, |cur| {
-                matches.len() > cur.matches.len() || (matches.len() == cur.matches.len() && rms < cur.rms_residual_rad)
+                matches.len() > cur.matches.len()
+                    || (matches.len() == cur.matches.len() && rms < cur.rms_residual_rad)
             });
             if replace {
-                best = Some(AttitudeEstimate { rotation: rot, matches, rms_residual_rad: rms, max_residual_rad: max_res });
+                best = Some(AttitudeEstimate {
+                    rotation: rot,
+                    matches,
+                    rms_residual_rad: rms,
+                    max_residual_rad: max_res,
+                });
             }
         }
     }
@@ -491,12 +607,22 @@ fn refine_with_wahba(
     let mut pairs = Vec::with_capacity(est.matches.len());
     for m in &est.matches {
         if let Some(cs) = catalog.stars().iter().find(|s| s.id == m.catalog_id) {
-            pairs.push((obs[m.obs_index].dir_body, cs.dir_inertial, obs[m.obs_index].weight));
+            pairs.push((
+                obs[m.obs_index].dir_body,
+                cs.dir_inertial,
+                obs[m.obs_index].weight,
+            ));
         }
     }
     let rotation = solve_wahba_attitude(&pairs)?;
-    let (matches, rms_residual_rad, max_residual_rad) = match_observations(catalog, obs, &rotation, residual_tol_rad)?;
-    Ok(AttitudeEstimate { rotation, matches, rms_residual_rad, max_residual_rad })
+    let (matches, rms_residual_rad, max_residual_rad) =
+        match_observations(catalog, obs, &rotation, residual_tol_rad)?;
+    Ok(AttitudeEstimate {
+        rotation,
+        matches,
+        rms_residual_rad,
+        max_residual_rad,
+    })
 }
 
 /// Solves lost-in-space attitude from body-frame star observations against a catalog.
@@ -509,7 +635,10 @@ pub fn solve_lost_in_space(
     if observations.len() < cfg.min_matched_stars {
         return Err(StarTrackerError::InsufficientStars);
     }
-    let obs: Vec<StarObservation> = observations.iter().map(|o| StarObservation::new(o.dir_body, o.weight)).collect::<Result<_, _>>()?;
+    let obs: Vec<StarObservation> = observations
+        .iter()
+        .map(|o| StarObservation::new(o.dir_body, o.weight))
+        .collect::<Result<_, _>>()?;
     let mut best: Option<AttitudeEstimate> = None;
     for i in 0..obs.len() {
         for j in (i + 1)..obs.len() {
@@ -523,10 +652,13 @@ pub fn solve_lost_in_space(
                     continue;
                 }
                 for tri in catalog.query_triangle(sides, cfg.angle_tol_rad) {
-                    if let Some(cand) = score_triangle_candidate(catalog, &obs, [i, j, k], tri, cfg)? {
+                    if let Some(cand) =
+                        score_triangle_candidate(catalog, &obs, [i, j, k], tri, cfg)?
+                    {
                         let better = best.as_ref().map_or(true, |cur| {
                             cand.matches.len() > cur.matches.len()
-                                || (cand.matches.len() == cur.matches.len() && cand.rms_residual_rad < cur.rms_residual_rad)
+                                || (cand.matches.len() == cur.matches.len()
+                                    && cand.rms_residual_rad < cur.rms_residual_rad)
                         });
                         if better {
                             best = Some(cand);
@@ -536,7 +668,12 @@ pub fn solve_lost_in_space(
             }
         }
     }
-    refine_with_wahba(catalog, &obs, best.ok_or(StarTrackerError::NoMatchFound)?, cfg.residual_tol_rad)
+    refine_with_wahba(
+        catalog,
+        &obs,
+        best.ok_or(StarTrackerError::NoMatchFound)?,
+        cfg.residual_tol_rad,
+    )
 }
 
 #[cfg(test)]
@@ -566,16 +703,28 @@ mod tests {
         let cat = StarCatalog::from_stars(&stars).unwrap();
         assert_eq!(cat.stars().len(), 6);
         assert_eq!(cat.triangles().len(), 20);
-        let q = sorted_sides_rad(stars[0].dir_inertial, stars[1].dir_inertial, stars[2].dir_inertial).unwrap();
+        let q = sorted_sides_rad(
+            stars[0].dir_inertial,
+            stars[1].dir_inertial,
+            stars[2].dir_inertial,
+        )
+        .unwrap();
         assert!(!cat.query_triangle(q, 1e-4).is_empty());
 
         let r_true = axis_angle_matrix(Vec3::new(0.4, -0.7, 0.5), 1.12);
         let b0 = r_true.rotate(stars[0].dir_inertial);
         let b1 = r_true.rotate(stars[1].dir_inertial);
         let b2 = r_true.rotate(stars[2].dir_inertial);
-        let r_triad = estimate_triad_attitude((b0, b1), (stars[0].dir_inertial, stars[1].dir_inertial)).unwrap();
+        let r_triad =
+            estimate_triad_attitude((b0, b1), (stars[0].dir_inertial, stars[1].dir_inertial))
+                .unwrap();
         assert!(r_triad.angular_distance_rad(&r_true) < 1e-11);
-        let r_wahba = solve_wahba_attitude(&[(b0, stars[0].dir_inertial, 1.0), (b1, stars[1].dir_inertial, 2.0), (b2, stars[2].dir_inertial, 1.5)]).unwrap();
+        let r_wahba = solve_wahba_attitude(&[
+            (b0, stars[0].dir_inertial, 1.0),
+            (b1, stars[1].dir_inertial, 2.0),
+            (b2, stars[2].dir_inertial, 1.5),
+        ])
+        .unwrap();
         assert!((r_wahba.determinant() - 1.0).abs() < 1e-12);
         assert!(r_wahba.angular_distance_rad(&r_true) < 1e-11);
     }
@@ -588,8 +737,20 @@ mod tests {
         let obs = vec![
             StarObservation::new(r_true.rotate(stars[4].dir_inertial), 1.0).unwrap(),
             StarObservation::new(Vec3::new(-0.9, -0.3, -0.2), 0.5).unwrap(),
-            StarObservation::new(r_true.rotate(stars[1].dir_inertial).add(Vec3::new(0.0004, -0.0003, 0.0)), 1.5).unwrap(),
-            StarObservation::new(r_true.rotate(stars[0].dir_inertial).add(Vec3::new(-0.0002, 0.0004, 0.0)), 2.0).unwrap(),
+            StarObservation::new(
+                r_true
+                    .rotate(stars[1].dir_inertial)
+                    .add(Vec3::new(0.0004, -0.0003, 0.0)),
+                1.5,
+            )
+            .unwrap(),
+            StarObservation::new(
+                r_true
+                    .rotate(stars[0].dir_inertial)
+                    .add(Vec3::new(-0.0002, 0.0004, 0.0)),
+                2.0,
+            )
+            .unwrap(),
             StarObservation::new(r_true.rotate(stars[3].dir_inertial), 1.2).unwrap(),
         ];
         let est = solve_lost_in_space(&cat, &obs, &StarTrackerConfig::default()).unwrap();
@@ -602,21 +763,45 @@ mod tests {
 
     #[test]
     fn rejects_invalid_inputs_and_unmatched_constellations() {
-        assert_eq!(StarCatalog::from_stars(&[]), Err(StarTrackerError::EmptyCatalog));
+        assert_eq!(
+            StarCatalog::from_stars(&[]),
+            Err(StarTrackerError::EmptyCatalog)
+        );
         let stars = test_stars();
-        assert_eq!(StarCatalog::from_stars(&stars[..2]), Err(StarTrackerError::InsufficientStars));
+        assert_eq!(
+            StarCatalog::from_stars(&stars[..2]),
+            Err(StarTrackerError::InsufficientStars)
+        );
         let dup = vec![stars[0], stars[0], stars[1]];
-        assert_eq!(StarCatalog::from_stars(&dup), Err(StarTrackerError::DuplicateCatalogId));
-        assert_eq!(normalize_vec(Vec3::new(0.0, 0.0, 0.0)), Err(StarTrackerError::DegenerateVector));
-        assert_eq!(normalize_vec(Vec3::new(f64::NAN, 1.0, 0.0)), Err(StarTrackerError::NonFiniteInput));
-        let bad_cfg = StarTrackerConfig { min_matched_stars: 2, ..StarTrackerConfig::default() };
-        assert!(matches!(bad_cfg.validate(), Err(StarTrackerError::InvalidConfig(_))));
+        assert_eq!(
+            StarCatalog::from_stars(&dup),
+            Err(StarTrackerError::DuplicateCatalogId)
+        );
+        assert_eq!(
+            normalize_vec(Vec3::new(0.0, 0.0, 0.0)),
+            Err(StarTrackerError::DegenerateVector)
+        );
+        assert_eq!(
+            normalize_vec(Vec3::new(f64::NAN, 1.0, 0.0)),
+            Err(StarTrackerError::NonFiniteInput)
+        );
+        let bad_cfg = StarTrackerConfig {
+            min_matched_stars: 2,
+            ..StarTrackerConfig::default()
+        };
+        assert!(matches!(
+            bad_cfg.validate(),
+            Err(StarTrackerError::InvalidConfig(_))
+        ));
         let cat = StarCatalog::from_stars(&stars).unwrap();
         let unmatched = vec![
             StarObservation::new(Vec3::new(1.0, 0.0, 0.0), 1.0).unwrap(),
             StarObservation::new(Vec3::new(0.0, 1.0, 0.0), 1.0).unwrap(),
             StarObservation::new(Vec3::new(0.0, 0.0, 1.0), 1.0).unwrap(),
         ];
-        assert_eq!(solve_lost_in_space(&cat, &unmatched, &StarTrackerConfig::default()), Err(StarTrackerError::NoMatchFound));
+        assert_eq!(
+            solve_lost_in_space(&cat, &unmatched, &StarTrackerConfig::default()),
+            Err(StarTrackerError::NoMatchFound)
+        );
     }
 }

@@ -42,9 +42,13 @@ impl Default for RaftConfig {
 impl RaftConfig {
     /// Validates cluster size, finite positive timings, and lease ordering.
     pub fn validate(&self) -> Result<(), RaftError> {
-        let valid_times = [self.election_timeout_s, self.heartbeat_interval_s, self.lease_duration_s]
-            .iter()
-            .all(|v| v.is_finite() && *v > 0.0);
+        let valid_times = [
+            self.election_timeout_s,
+            self.heartbeat_interval_s,
+            self.lease_duration_s,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && *v > 0.0);
         if self.cluster_size == 0
             || !valid_times
             || self.heartbeat_interval_s >= self.lease_duration_s
@@ -134,7 +138,12 @@ pub fn evaluate_lease_guard(
     validate_time(now_s)?;
     let remaining_s = lease_deadline_s.map_or(0.0, |dl| (dl - now_s).max(0.0));
     let is_valid = leader_id.is_some() && remaining_s > 0.0;
-    Ok(LeaseStatus { is_valid, remaining_s, leader_id, term })
+    Ok(LeaseStatus {
+        is_valid,
+        remaining_s,
+        leader_id,
+        term,
+    })
 }
 
 /// Point-in-time consensus snapshot of a Raft node.
@@ -195,7 +204,12 @@ impl RaftNode {
 
     /// Evaluates the current leader lease status at `now_s`.
     pub fn lease_status(&self, now_s: f64) -> Result<LeaseStatus, RaftError> {
-        evaluate_lease_guard(self.lease_deadline_s, now_s, self.current_term, self.leader_id)
+        evaluate_lease_guard(
+            self.lease_deadline_s,
+            now_s,
+            self.current_term,
+            self.leader_id,
+        )
     }
 
     /// Returns a point-in-time snapshot of node consensus state at `now_s`.
@@ -259,35 +273,61 @@ impl RaftNode {
 
 impl RaftNode {
     /// Evaluates an incoming `VoteRequest` with split-brain lease guard and log freshness check.
-    pub fn handle_vote_request(&mut self, req: VoteRequest, now_s: f64) -> Result<VoteReply, RaftError> {
+    pub fn handle_vote_request(
+        &mut self,
+        req: VoteRequest,
+        now_s: f64,
+    ) -> Result<VoteReply, RaftError> {
         validate_time(now_s)?;
         if self.lease_status(now_s)?.is_valid && self.leader_id != Some(req.candidate_id) {
-            return Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted: false });
+            return Ok(VoteReply {
+                term: self.current_term,
+                voter_id: self.node_id,
+                vote_granted: false,
+            });
         }
         if req.term < self.current_term {
-            return Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted: false });
+            return Ok(VoteReply {
+                term: self.current_term,
+                voter_id: self.node_id,
+                vote_granted: false,
+            });
         }
         if req.term > self.current_term {
             self.step_down(req.term, now_s);
         }
         let can_vote = self.voted_for.is_none() || self.voted_for == Some(req.candidate_id);
-        let log_ok = is_log_up_to_date(req.last_log_term, req.last_log_index, self.last_log_term, self.last_log_index);
+        let log_ok = is_log_up_to_date(
+            req.last_log_term,
+            req.last_log_index,
+            self.last_log_term,
+            self.last_log_index,
+        );
         let vote_granted = can_vote && log_ok;
         if vote_granted {
             self.voted_for = Some(req.candidate_id);
             self.election_deadline_s = now_s + self.config.election_timeout_s;
         }
-        Ok(VoteReply { term: self.current_term, voter_id: self.node_id, vote_granted })
+        Ok(VoteReply {
+            term: self.current_term,
+            voter_id: self.node_id,
+            vote_granted,
+        })
     }
 
     /// Processes a `VoteReply` and promotes the Candidate to Leader once quorum is met.
-    pub fn receive_vote_reply(&mut self, reply: VoteReply, now_s: f64) -> Result<RaftRole, RaftError> {
+    pub fn receive_vote_reply(
+        &mut self,
+        reply: VoteReply,
+        now_s: f64,
+    ) -> Result<RaftRole, RaftError> {
         validate_time(now_s)?;
         if reply.term > self.current_term {
             self.step_down(reply.term, now_s);
             return Ok(self.role);
         }
-        if self.role == RaftRole::Candidate && reply.term == self.current_term && reply.vote_granted {
+        if self.role == RaftRole::Candidate && reply.term == self.current_term && reply.vote_granted
+        {
             self.votes_granted.insert(reply.voter_id);
             if self.votes_granted.len() >= self.config.quorum_size() {
                 self.promote_to_leader(now_s);
@@ -299,7 +339,11 @@ impl RaftNode {
 
 impl RaftNode {
     /// Emits a leader heartbeat frame and records the leader's local lease ack.
-    pub fn emit_heartbeat(&mut self, now_s: f64, commit_index: u64) -> Result<Heartbeat, RaftError> {
+    pub fn emit_heartbeat(
+        &mut self,
+        now_s: f64,
+        commit_index: u64,
+    ) -> Result<Heartbeat, RaftError> {
         validate_time(now_s)?;
         if self.role != RaftRole::Leader {
             return Err(RaftError::NotLeader);
@@ -308,11 +352,20 @@ impl RaftNode {
         if self.config.quorum_size() == 1 {
             self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
         }
-        Ok(Heartbeat { term: self.current_term, leader_id: self.node_id, timestamp_s: now_s, commit_index })
+        Ok(Heartbeat {
+            term: self.current_term,
+            leader_id: self.node_id,
+            timestamp_s: now_s,
+            commit_index,
+        })
     }
 
     /// Processes a leader heartbeat on a Follower or Candidate and renews its lease view.
-    pub fn receive_heartbeat(&mut self, hb: Heartbeat, now_s: f64) -> Result<HeartbeatAck, RaftError> {
+    pub fn receive_heartbeat(
+        &mut self,
+        hb: Heartbeat,
+        now_s: f64,
+    ) -> Result<HeartbeatAck, RaftError> {
         validate_time(now_s)?;
         validate_time(hb.timestamp_s)?;
         if hb.term < self.current_term {
@@ -320,14 +373,26 @@ impl RaftNode {
         }
         if hb.term > self.current_term {
             self.step_down(hb.term, now_s);
-            return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
+            return Ok(HeartbeatAck {
+                term: self.current_term,
+                follower_id: self.node_id,
+                ack_time_s: now_s,
+            });
         }
         if self.role == RaftRole::Leader {
             if hb.leader_id != self.node_id {
-                return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
+                return Ok(HeartbeatAck {
+                    term: self.current_term,
+                    follower_id: self.node_id,
+                    ack_time_s: now_s,
+                });
             }
         } else if self.leader_id.is_some() && self.leader_id != Some(hb.leader_id) {
-            return Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s });
+            return Ok(HeartbeatAck {
+                term: self.current_term,
+                follower_id: self.node_id,
+                ack_time_s: now_s,
+            });
         }
         if self.role == RaftRole::Candidate {
             self.role = RaftRole::Follower;
@@ -338,13 +403,21 @@ impl RaftNode {
         }
         self.election_deadline_s = now_s + self.config.election_timeout_s;
         self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
-        Ok(HeartbeatAck { term: self.current_term, follower_id: self.node_id, ack_time_s: now_s })
+        Ok(HeartbeatAck {
+            term: self.current_term,
+            follower_id: self.node_id,
+            ack_time_s: now_s,
+        })
     }
 }
 
 impl RaftNode {
     /// Records a follower heartbeat ack and extends the leader lease across a quorum.
-    pub fn record_heartbeat_ack(&mut self, ack: HeartbeatAck, now_s: f64) -> Result<LeaseStatus, RaftError> {
+    pub fn record_heartbeat_ack(
+        &mut self,
+        ack: HeartbeatAck,
+        now_s: f64,
+    ) -> Result<LeaseStatus, RaftError> {
         validate_time(now_s)?;
         validate_time(ack.ack_time_s)?;
         if ack.term > self.current_term {
@@ -398,7 +471,10 @@ mod tests {
         assert_eq!(quorum_threshold(1).unwrap(), 1);
         assert_eq!(quorum_threshold(5).unwrap(), 3);
         assert_eq!(quorum_threshold(0).unwrap_err(), RaftError::InvalidConfig);
-        let bad = RaftConfig { heartbeat_interval_s: 1.3, ..cfg };
+        let bad = RaftConfig {
+            heartbeat_interval_s: 1.3,
+            ..cfg
+        };
         assert_eq!(bad.validate().unwrap_err(), RaftError::InvalidConfig);
         assert!(is_log_up_to_date(2, 1, 1, 99));
         assert!(!is_log_up_to_date(2, 3, 2, 4));
@@ -406,7 +482,10 @@ mod tests {
 
     #[test]
     fn single_node_promotes_immediately_with_valid_lease() {
-        let cfg = RaftConfig { cluster_size: 1, ..RaftConfig::default() };
+        let cfg = RaftConfig {
+            cluster_size: 1,
+            ..RaftConfig::default()
+        };
         let mut node = RaftNode::new(1, cfg, 0.0).unwrap();
         let req = node.start_election(0.5).unwrap();
         assert_eq!(req.term, 1);
@@ -425,7 +504,11 @@ mod tests {
         let reply = n2.handle_vote_request(req, 1.65).unwrap();
         assert!(reply.vote_granted);
         assert_eq!(n1.receive_vote_reply(reply, 1.7).unwrap(), RaftRole::Leader);
-        let dup = VoteReply { term: 1, voter_id: 2, vote_granted: true };
+        let dup = VoteReply {
+            term: 1,
+            voter_id: 2,
+            vote_granted: true,
+        };
         assert_eq!(n1.receive_vote_reply(dup, 1.75).unwrap(), RaftRole::Leader);
         assert_eq!(n1.snapshot(1.8).unwrap().votes_received, 2);
     }
@@ -435,24 +518,44 @@ mod tests {
         let cfg = RaftConfig::default();
         let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
         voter.set_log_head(3, 10);
-        let stale_req = VoteRequest { term: 4, candidate_id: 1, last_log_index: 20, last_log_term: 2 };
+        let stale_req = VoteRequest {
+            term: 4,
+            candidate_id: 1,
+            last_log_index: 20,
+            last_log_term: 2,
+        };
         let rep = voter.handle_vote_request(stale_req, 1.0).unwrap();
         assert!(!rep.vote_granted);
         assert_eq!(rep.term, 4);
         let mut cand = RaftNode::new(1, cfg, 0.0).unwrap();
         cand.start_election(1.0).unwrap();
-        let higher = VoteReply { term: 5, voter_id: 3, vote_granted: false };
-        assert_eq!(cand.receive_vote_reply(higher, 1.1).unwrap(), RaftRole::Follower);
+        let higher = VoteReply {
+            term: 5,
+            voter_id: 3,
+            vote_granted: false,
+        };
+        assert_eq!(
+            cand.receive_vote_reply(higher, 1.1).unwrap(),
+            RaftRole::Follower
+        );
         assert_eq!(cand.snapshot(1.1).unwrap().current_term, 5);
     }
 
     #[test]
     fn leader_keeps_identity_on_equal_term_peer_heartbeat() {
-        let cfg = RaftConfig { cluster_size: 1, ..RaftConfig::default() };
+        let cfg = RaftConfig {
+            cluster_size: 1,
+            ..RaftConfig::default()
+        };
         let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
         leader.start_election(0.5).unwrap();
         assert_eq!(leader.snapshot(0.6).unwrap().role, RaftRole::Leader);
-        let rogue = Heartbeat { term: 1, leader_id: 2, timestamp_s: 0.7, commit_index: 99 };
+        let rogue = Heartbeat {
+            term: 1,
+            leader_id: 2,
+            timestamp_s: 0.7,
+            commit_index: 99,
+        };
         leader.receive_heartbeat(rogue, 0.75).unwrap();
         let snap = leader.snapshot(0.75).unwrap();
         assert_eq!(snap.role, RaftRole::Leader);
@@ -466,12 +569,20 @@ mod tests {
         let mut follower = RaftNode::new(2, cfg, 0.0).unwrap();
         let req = leader.start_election(1.5).unwrap();
         let rep = follower.handle_vote_request(req, 1.55).unwrap();
-        assert_eq!(leader.receive_vote_reply(rep, 1.6).unwrap(), RaftRole::Leader);
+        assert_eq!(
+            leader.receive_vote_reply(rep, 1.6).unwrap(),
+            RaftRole::Leader
+        );
         let hb = leader.emit_heartbeat(2.0, 7).unwrap();
         let ack = follower.receive_heartbeat(hb, 2.05).unwrap();
         let lease = leader.record_heartbeat_ack(ack, 2.1).unwrap();
         assert!(lease.is_valid);
-        let hijack = VoteRequest { term: 9, candidate_id: 3, last_log_index: 99, last_log_term: 9 };
+        let hijack = VoteRequest {
+            term: 9,
+            candidate_id: 3,
+            last_log_index: 99,
+            last_log_term: 9,
+        };
         let blocked = follower.handle_vote_request(hijack, 2.5).unwrap();
         assert!(!blocked.vote_granted);
         assert_eq!(blocked.term, 1);

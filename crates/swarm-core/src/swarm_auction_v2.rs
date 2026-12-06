@@ -271,7 +271,8 @@ pub fn build_agent_bids(
             }
             if let Ok(marginal) = marginal_task_value(agent, &current, task, config) {
                 if marginal > 0.0
-                    && best.is_none_or(|(bt, bm)| marginal > bm || (marginal == bm && task.id < bt.id))
+                    && best
+                        .is_none_or(|(bt, bm)| marginal > bm || (marginal == bm && task.id < bt.id))
                 {
                     best = Some((*task, marginal));
                 }
@@ -353,8 +354,11 @@ pub fn solve_winner_determination(
             winners.push(bid.clone());
         }
     }
-    let unassigned_tasks =
-        task_groups.keys().copied().filter(|id| !used_tasks.contains(id)).collect();
+    let unassigned_tasks = task_groups
+        .keys()
+        .copied()
+        .filter(|id| !used_tasks.contains(id))
+        .collect();
     Ok(AuctionOutcome {
         total_net_value: winners.iter().map(|b| b.net_value).sum(),
         total_travel_cost: winners.iter().map(|b| b.travel_cost).sum(),
@@ -388,18 +392,37 @@ mod tests {
     use super::*;
 
     fn make_agent(id: u32, x: f64, battery_pct: f64) -> AuctionAgent {
-        AuctionAgent { id, position: [x, 0.0, 0.0], battery_pct, energy_per_meter_pct: 0.1, max_bundle_size: 3 }
+        AuctionAgent {
+            id,
+            position: [x, 0.0, 0.0],
+            battery_pct,
+            energy_per_meter_pct: 0.1,
+            max_bundle_size: 3,
+        }
     }
 
     fn make_task(id: u32, x: f64, reward: f64, group: Option<u32>) -> AuctionTask {
-        AuctionTask { id, position: [x, 0.0, 0.0], reward, energy_cost_pct: 5.0, conflict_group: group }
+        AuctionTask {
+            id,
+            position: [x, 0.0, 0.0],
+            reward,
+            energy_cost_pct: 5.0,
+            conflict_group: group,
+        }
     }
 
     #[test]
     fn config_and_entity_validation_rejects_invalid_inputs() {
-        let bad_cfg = AuctionConfig { low_battery_threshold_pct: 10.0, min_battery_pct: 20.0, ..Default::default() };
+        let bad_cfg = AuctionConfig {
+            low_battery_threshold_pct: 10.0,
+            min_battery_pct: 20.0,
+            ..Default::default()
+        };
         assert_eq!(bad_cfg.validate(), Err(AuctionError::InvalidConfig));
-        let bad_agent = AuctionAgent { max_bundle_size: 0, ..make_agent(1, 0.0, 80.0) };
+        let bad_agent = AuctionAgent {
+            max_bundle_size: 0,
+            ..make_agent(1, 0.0, 80.0)
+        };
         assert_eq!(bad_agent.validate(), Err(AuctionError::InvalidInput));
         let bad_task = make_task(1, f64::NAN, 10.0, None);
         assert_eq!(bad_task.validate(), Err(AuctionError::InvalidInput));
@@ -410,7 +433,10 @@ mod tests {
         let cfg = AuctionConfig::default();
         let high = make_agent(1, 0.0, 90.0);
         let low = make_agent(2, 0.0, 35.0);
-        let bundle = [make_task(10, 50.0, 100.0, None), make_task(11, 80.0, 100.0, None)];
+        let bundle = [
+            make_task(10, 50.0, 100.0, None),
+            make_task(11, 80.0, 100.0, None),
+        ];
         let eval_high = evaluate_bundle(&high, &bundle, &cfg).expect("high battery feasible");
         let eval_low = evaluate_bundle(&low, &bundle, &cfg).expect("low battery feasible");
         assert!((eval_high.total_distance_m - 80.0).abs() < 1e-9);
@@ -418,7 +444,10 @@ mod tests {
         assert!(eval_low.battery_penalty > eval_high.battery_penalty);
         assert!(eval_high.net_value > eval_low.net_value);
         let drained = make_agent(3, 0.0, 20.0);
-        assert_eq!(evaluate_bundle(&drained, &bundle, &cfg), Err(AuctionError::InfeasibleBundle));
+        assert_eq!(
+            evaluate_bundle(&drained, &bundle, &cfg),
+            Err(AuctionError::InfeasibleBundle)
+        );
     }
 
     #[test]
@@ -431,12 +460,18 @@ mod tests {
         let m1 = marginal_task_value(&agent, &[], &t1, &cfg).expect("singleton");
         let m2 = marginal_task_value(&agent, &[t1], &t2, &cfg).expect("extension");
         assert!(m1 > 0.0 && m2 > 0.0);
-        assert_eq!(marginal_task_value(&agent, &[t1], &t3_conflict, &cfg), Err(AuctionError::InfeasibleBundle));
+        assert_eq!(
+            marginal_task_value(&agent, &[t1], &t3_conflict, &cfg),
+            Err(AuctionError::InfeasibleBundle)
+        );
     }
 
     #[test]
     fn build_agent_bids_respects_bundle_cap_and_conflict_groups() {
-        let cfg = AuctionConfig { max_bundle_size: 2, ..Default::default() };
+        let cfg = AuctionConfig {
+            max_bundle_size: 2,
+            ..Default::default()
+        };
         let agent = make_agent(1, 0.0, 95.0);
         let tasks = [
             make_task(1, 10.0, 50.0, Some(1)),
@@ -445,9 +480,13 @@ mod tests {
             make_task(4, 50.0, 52.0, None),
         ];
         let bids = build_agent_bids(&agent, &tasks, &cfg).expect("bids");
-        assert!(bids.iter().all(|b| b.task_ids.len() <= 2 && b.net_value > 0.0));
+        assert!(bids
+            .iter()
+            .all(|b| b.task_ids.len() <= 2 && b.net_value > 0.0));
         assert!(bids.iter().any(|b| b.task_ids.len() == 2));
-        assert!(!bids.iter().any(|b| b.task_ids.contains(&1) && b.task_ids.contains(&2)));
+        assert!(!bids
+            .iter()
+            .any(|b| b.task_ids.contains(&1) && b.task_ids.contains(&2)));
     }
 
     #[test]
@@ -458,10 +497,42 @@ mod tests {
             make_task(3, 30.0, 50.0, None),
         ];
         let bids = vec![
-            BundleBid { agent_id: 1, task_ids: vec![1, 3], travel_cost: 2.0, battery_penalty: 1.0, gross_reward: 100.0, net_value: 97.0, remaining_battery_pct: 80.0 },
-            BundleBid { agent_id: 2, task_ids: vec![2], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 48.0, remaining_battery_pct: 85.0 },
-            BundleBid { agent_id: 1, task_ids: vec![2], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 45.0, remaining_battery_pct: 85.0 },
-            BundleBid { agent_id: 3, task_ids: vec![3], travel_cost: 1.0, battery_penalty: 1.0, gross_reward: 50.0, net_value: 40.0, remaining_battery_pct: 85.0 },
+            BundleBid {
+                agent_id: 1,
+                task_ids: vec![1, 3],
+                travel_cost: 2.0,
+                battery_penalty: 1.0,
+                gross_reward: 100.0,
+                net_value: 97.0,
+                remaining_battery_pct: 80.0,
+            },
+            BundleBid {
+                agent_id: 2,
+                task_ids: vec![2],
+                travel_cost: 1.0,
+                battery_penalty: 1.0,
+                gross_reward: 50.0,
+                net_value: 48.0,
+                remaining_battery_pct: 85.0,
+            },
+            BundleBid {
+                agent_id: 1,
+                task_ids: vec![2],
+                travel_cost: 1.0,
+                battery_penalty: 1.0,
+                gross_reward: 50.0,
+                net_value: 45.0,
+                remaining_battery_pct: 85.0,
+            },
+            BundleBid {
+                agent_id: 3,
+                task_ids: vec![3],
+                travel_cost: 1.0,
+                battery_penalty: 1.0,
+                gross_reward: 50.0,
+                net_value: 40.0,
+                remaining_battery_pct: 85.0,
+            },
         ];
         let outcome = solve_winner_determination(&bids, &tasks).expect("outcome");
         assert_eq!(outcome.winners.len(), 1);
@@ -472,7 +543,10 @@ mod tests {
 
     #[test]
     fn run_combinatorial_auction_assigns_disjoint_bundles_end_to_end() {
-        let cfg = AuctionConfig { max_bundle_size: 2, ..Default::default() };
+        let cfg = AuctionConfig {
+            max_bundle_size: 2,
+            ..Default::default()
+        };
         let agents = [make_agent(1, 0.0, 95.0), make_agent(2, 100.0, 95.0)];
         let tasks = [
             make_task(10, 5.0, 60.0, None),
@@ -484,6 +558,9 @@ mod tests {
         assert_eq!(outcome.winners.len(), 2);
         assert!(outcome.unassigned_tasks.is_empty());
         assert!(outcome.total_net_value > 0.0);
-        assert_eq!(run_combinatorial_auction(&[agents[0], agents[0]], &tasks, &cfg), Err(AuctionError::DuplicateId));
+        assert_eq!(
+            run_combinatorial_auction(&[agents[0], agents[0]], &tasks, &cfg),
+            Err(AuctionError::DuplicateId)
+        );
     }
 }
