@@ -216,7 +216,7 @@ def test_ordered_verification_rejects_inconsistent_metadata() -> None:
         items[0], proof, commitment, trusted_index=1, trusted_count=3
     )
     assert not verify_ordered_inclusion(
-        items[0], proof, ordered_commitment(long_tree), trusted_index=0, trusted_count=4
+        items[0], proof, ordered_commitment(long_tree), trusted_index=0, trusted_count=3
     )
 
 

@@ -164,6 +164,44 @@ def read_current_digest(value: str) -> str | None:
     return None
 
 
+def _merkle_depth(count: int) -> int:
+    depth = 0
+    span = 1
+    while span < count:
+        span *= 2
+        depth += 1
+    return depth
+
+
+def verify_ordered_inclusion(
+    item: Any,
+    proof: MerkleProof,
+    commitment: OrderedCommitment,
+    *,
+    trusted_index: int,
+    trusted_count: int,
+    version: int = ENCODING_VERSION_V2,
+) -> bool:
+    """Ordered inclusion needs the caller's trusted index, count, and commitment.
+
+    Returns False when the version, count, index, or proof path disagree.
+    """
+    if commitment.version != COMMITMENT_VERSION or commitment.leaf_count != trusted_count:
+        return False
+    if trusted_count < 1 or trusted_index < 0 or trusted_index >= trusted_count:
+        return False
+    if proof.leaf_index != trusted_index or len(proof.steps) != _merkle_depth(trusted_count):
+        return False
+    position = trusted_index
+    for step in proof.steps:
+        if step.is_left != (position % 2 == 1):
+            return False
+        position //= 2
+    if not _is_sha256_hex(commitment.digest):
+        return False
+    return verify_inclusion_proof(item, proof, commitment.digest, version=version)
+
+
 def generate_inclusion_proof(tree: MissionMerkleTree, index: int) -> MerkleProof:
     """Generate a Merkle inclusion proof for the leaf at index."""
     if index < 0 or index >= len(tree.leaf_hashes):
