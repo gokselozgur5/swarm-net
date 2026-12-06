@@ -101,15 +101,33 @@ mod tests {
 
     #[test]
     fn rejects_zero_trials_and_zero_seed() {
-        let cfg0 = MonteCarloConfig { num_trials: 0, seed: 1, failure_threshold: 0.5 };
-        assert_eq!(run_monte_carlo(&cfg0, |_| 0.0), Err(MonteCarloError::ZeroTrials));
-        let cfg_seed = MonteCarloConfig { num_trials: 10, seed: 0, failure_threshold: 0.5 };
-        assert_eq!(run_monte_carlo(&cfg_seed, |_| 0.0), Err(MonteCarloError::InvalidSeed));
+        let cfg0 = MonteCarloConfig {
+            num_trials: 0,
+            seed: 1,
+            failure_threshold: 0.5,
+        };
+        assert_eq!(
+            run_monte_carlo(&cfg0, |_| 0.0),
+            Err(MonteCarloError::ZeroTrials)
+        );
+        let cfg_seed = MonteCarloConfig {
+            num_trials: 10,
+            seed: 0,
+            failure_threshold: 0.5,
+        };
+        assert_eq!(
+            run_monte_carlo(&cfg_seed, |_| 0.0),
+            Err(MonteCarloError::InvalidSeed)
+        );
     }
 
     #[test]
     fn deterministic_summary_and_failure_prob() {
-        let cfg = MonteCarloConfig { num_trials: 1000, seed: 42, failure_threshold: 0.8 };
+        let cfg = MonteCarloConfig {
+            num_trials: 1000,
+            seed: 42,
+            failure_threshold: 0.8,
+        };
         let s1 = run_monte_carlo(&cfg, |rng| rng.next_f64()).unwrap();
         let s2 = run_monte_carlo(&cfg, |rng| rng.next_f64()).unwrap();
         assert_eq!(s1, s2);

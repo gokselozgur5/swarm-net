@@ -8,7 +8,12 @@ pub enum MissionStep {
     /// Ascend to target altitude in meters.
     Takeoff { altitude_m: f64 },
     /// Fly to local NED/ENU coordinates at a given speed.
-    Waypoint { x: f64, y: f64, z: f64, speed_mps: f64 },
+    Waypoint {
+        x: f64,
+        y: f64,
+        z: f64,
+        speed_mps: f64,
+    },
     /// Hold position for a duration in seconds.
     Hover { duration_s: f64 },
     /// Descend and land at current position.

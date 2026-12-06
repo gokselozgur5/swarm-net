@@ -12,7 +12,11 @@ pub struct OtaVersion {
 
 impl OtaVersion {
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 }
 
@@ -119,19 +123,28 @@ impl OtaManager {
     }
 
     pub fn mark_verified(&mut self, node_id: u32) -> Result<(), OtaError> {
-        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        let stage = self
+            .stages
+            .get_mut(&node_id)
+            .ok_or(OtaError::NodeNotFound)?;
         *stage = OtaStage::Verified;
         Ok(())
     }
 
     pub fn apply_node(&mut self, node_id: u32) -> Result<(), OtaError> {
-        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        let stage = self
+            .stages
+            .get_mut(&node_id)
+            .ok_or(OtaError::NodeNotFound)?;
         *stage = OtaStage::Applied;
         Ok(())
     }
 
     pub fn rollback_node(&mut self, node_id: u32) -> Result<(), OtaError> {
-        let stage = self.stages.get_mut(&node_id).ok_or(OtaError::NodeNotFound)?;
+        let stage = self
+            .stages
+            .get_mut(&node_id)
+            .ok_or(OtaError::NodeNotFound)?;
         *stage = OtaStage::RolledBack;
         Ok(())
     }
@@ -179,9 +192,15 @@ mod tests {
             checksum: 0xdead_beef,
         };
         let mut session = OtaSession::new(manifest).unwrap();
-        assert_eq!(session.receive_chunk(1, vec![1]), Err(OtaError::ChunkOutOfRange));
+        assert_eq!(
+            session.receive_chunk(1, vec![1]),
+            Err(OtaError::ChunkOutOfRange)
+        );
         session.receive_chunk(0, vec![1, 2, 3, 4]).unwrap();
-        assert!(matches!(session.verify_image(), Err(OtaError::ChecksumMismatch { .. })));
+        assert!(matches!(
+            session.verify_image(),
+            Err(OtaError::ChecksumMismatch { .. })
+        ));
     }
 
     #[test]

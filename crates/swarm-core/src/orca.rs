@@ -37,8 +37,20 @@ mod tests {
 
     #[test]
     fn head_on_agents_decelerate_or_deflect() {
-        let a = AgentState { pos: Vec3::new(0.0, 0.0, 0.0), vel: Vec3::new(1.0, 0.0, 0.0), pref_vel: Vec3::new(1.0, 0.0, 0.0), radius: 0.5, max_speed: 2.0 };
-        let b = AgentState { pos: Vec3::new(0.8, 0.0, 0.0), vel: Vec3::new(-1.0, 0.0, 0.0), pref_vel: Vec3::new(-1.0, 0.0, 0.0), radius: 0.5, max_speed: 2.0 };
+        let a = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(1.0, 0.0, 0.0),
+            pref_vel: Vec3::new(1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let b = AgentState {
+            pos: Vec3::new(0.8, 0.0, 0.0),
+            vel: Vec3::new(-1.0, 0.0, 0.0),
+            pref_vel: Vec3::new(-1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
         let v = orca_step(&a, &[b], 1.0);
         assert!(v.x < a.pref_vel.x);
     }

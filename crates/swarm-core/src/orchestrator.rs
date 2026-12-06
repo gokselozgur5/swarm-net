@@ -74,7 +74,11 @@ pub struct SwarmOrchestrator {
 impl SwarmOrchestrator {
     /// Creates a new orchestrator with the given configuration.
     pub fn new(config: OrchestratorConfig) -> Self {
-        Self { config, drones: Vec::new(), tick_count: 0 }
+        Self {
+            config,
+            drones: Vec::new(),
+            tick_count: 0,
+        }
     }
 
     /// Registers a new drone at the given initial position.
@@ -171,7 +175,10 @@ mod tests {
 
     #[test]
     fn capacity_limit_is_enforced() {
-        let cfg = OrchestratorConfig { max_drones: 1, low_battery_rtl: 0.2 };
+        let cfg = OrchestratorConfig {
+            max_drones: 1,
+            low_battery_rtl: 0.2,
+        };
         let mut orch = SwarmOrchestrator::new(cfg);
         orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
         assert_eq!(
