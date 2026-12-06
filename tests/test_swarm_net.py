@@ -1476,6 +1476,26 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["near"].active_task_id, "go")
         self.assertIsNone(drones["far"].active_task_id)
 
+    def test_dead_closer_copy_does_not_block_the_live_walk(self) -> None:
+        """A dead closer copy must not keep the live drone from walking."""
+        drones = {
+            "far": DroneState("d1", Vec3(200.0, 0.0, 10.0)),
+            "near": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        drones["near"].alive = False
+        drones["near"].active_task_id = "go"
+        drones["far"].active_task_id = "go"
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        self.assertEqual(drones["far"].position.x, 190.0)
+        self.assertIsNone(drones["near"].active_task_id)
+        self.assertEqual(drones["far"].active_task_id, "go")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
