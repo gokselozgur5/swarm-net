@@ -251,12 +251,16 @@ class FlightRecorder:
                 ordered.append(copy.deepcopy(slot))
         return tuple(ordered)
 
+    def _checked_fault_reason(self, reason: str) -> str:
+        if not reason or not reason.strip():
+            raise ValueError("reason must be non-empty")
+        return reason
+
     def trigger_fault(self, reason: str, *, timestamp_s: float | None = None) -> FaultMarker:
         """Latch fault trigger and enter post-fault capture or frozen state."""
         if self._state != RecorderState.ARMED:
             raise RuntimeError("recorder already triggered or frozen")
-        if not reason or not reason.strip():
-            raise ValueError("reason must be non-empty")
+        reason = self._checked_fault_reason(reason)
         ts = (self._last_timestamp_s if self._last_timestamp_s is not None else 0.0) if timestamp_s is None else timestamp_s
         if not math.isfinite(ts):
             raise ValueError("timestamp_s must be finite")
@@ -289,6 +293,8 @@ class FlightRecorder:
             return None
         data = copy.deepcopy(payload) if payload is not None else {}
         _validate_strict_json_payload(data)
+        if self._state == RecorderState.ARMED and fault_flag:
+            fault_reason = self._checked_fault_reason(fault_reason or "frame_fault")
         frame = FlightFrame(self._next_seq, timestamp_s, channel, data, fault_flag)
         self._next_seq += 1
         self._last_timestamp_s = timestamp_s
