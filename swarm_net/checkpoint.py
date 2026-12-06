@@ -92,7 +92,7 @@ class MissionCheckpoint:
             step = int(data["step"])
             state = dict(data["state"])
             checksum = str(data["checksum"])
-        except (OSError, ValueError, TypeError, KeyError):
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
             return None
         if checksum != self._compute_checksum(step, state):
             return None
