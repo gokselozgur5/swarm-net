@@ -1302,6 +1302,30 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(order.assigned_to, "d1")
         self.assertEqual(drones["beta"].position.x, 200.0)
 
+    def test_order_under_an_integer_key_turns_from_the_current_position(self) -> None:
+        """A higher order filed under an integer key must be walked from here."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        high = Task("near", Vec3(-30.0, 0.0, 10.0), priority=5)
+        sim.tasks[1] = high
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(high.assigned_to, "d1")
+        self.assertEqual(drones["d1"].position.x, 0.0)
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["d2"].position.x, 190.0)
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 3.0)
+        self.assertEqual(drones["d1"].active_task_id, 1)
+        self.assertEqual(drones["d1"].position.x, -10.0)
+        self.assertEqual(drones["d2"].position.x, 180.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
