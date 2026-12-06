@@ -5,6 +5,14 @@ from typing import Dict, Optional
 from swarm_net.models import DroneState, Task
 
 
+def storage_key(tasks: Dict[str, Task], task: Task) -> str | None:
+    """Return the dict key that holds this task object."""
+    for key, value in tasks.items():
+        if value is task and isinstance(key, str) and key:
+            return key
+    return None
+
+
 class SwarmCoordinator:
     """Computes local auction bids and recovers tasks from failed drones."""
 
@@ -50,9 +58,10 @@ class SwarmCoordinator:
             if task.completed or task.assigned_to is not None or not task.target.is_finite():
                 continue
             winner: Optional[DroneState] = self._best_bidder(drones, task, jammed)
-            if winner is not None:
+            key = storage_key(tasks, task)
+            if winner is not None and key is not None:
                 task.assigned_to = winner.drone_id
-                winner.active_task_id = task.task_id
+                winner.active_task_id = key
                 assigned += 1
         return assigned
 
