@@ -1,6 +1,7 @@
 """Unit tests for hash-chained tamper-evident mission audit trail."""
 
 import copy
+import json
 import threading
 from dataclasses import replace
 
@@ -36,6 +37,25 @@ def test_tamper_detection_payload_and_prev_hash():
     log2.append("TAKEOFF", "drone-1", {"alt_m": 10}, timestamp="2026-01-01T00:00:02Z")
     log2._entries[1] = replace(log2._entries[1], prev_hash="f" * 64)
     assert log2.verify() == (False, 1)
+
+
+def test_from_jsonl_keeps_unicode_line_separator_inside_a_string():
+    log = MissionAuditLog()
+    label = "pad\u2028bay"
+    log.append("NOTE", "operator", {"display": label}, timestamp="2026-01-01T00:00:00Z")
+    log.append("NOTE", "operator", {"display": "next"}, timestamp="2026-01-01T00:00:01Z")
+    rows = [
+        json.dumps(entry.to_dict(), sort_keys=True, ensure_ascii=False) for entry in log.entries
+    ]
+    escaped = MissionAuditLog.from_jsonl(log.to_jsonl())
+    assert escaped.entries[0].payload["display"] == label
+    for ending in ("\n", "\r\n"):
+        restored = MissionAuditLog.from_jsonl(ending.join(rows) + ending)
+        assert restored.verify() == (True, None)
+        assert [entry.entry_hash for entry in restored.entries] == [
+            entry.entry_hash for entry in log.entries
+        ]
+        assert restored.entries[0].payload["display"] == label
 
 
 def test_jsonl_roundtrip():
