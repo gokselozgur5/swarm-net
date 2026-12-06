@@ -462,6 +462,22 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["d1"].position.x, 10.0)
             self.assertTrue(math.isfinite(drones["d1"].position.x))
 
+    def test_nonfinite_position_does_not_keep_a_finite_order(self) -> None:
+        """A drone with a non-finite position must not take an order a finite drone can walk."""
+        drones = {
+            "d1": DroneState("d1", Vec3(float("nan"), 4.0, 10.0)),
+            "d2": DroneState("d2", Vec3(3.0, 4.0, 10.0)),
+        }
+        order = Task("go", Vec3(3.0, 30.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertFalse(drones["d1"].position.is_finite())
+        self.assertTrue(drones["d2"].position.is_finite())
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["d2"].active_task_id, "go")
+        self.assertAlmostEqual(drones["d2"].position.x, 3.0)
+        self.assertGreater(drones["d2"].position.y, 4.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
