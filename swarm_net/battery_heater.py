@@ -200,7 +200,10 @@ def evaluate_preflight_gate(
         reasons.append("soc_below_preflight_min")
 
     eta_s: float | None = 0.0
-    if sample.pack_temp_c < cfg.preflight_min_temp_c:
+    if sample.pack_temp_c >= cfg.cutout_max_temp_c:
+        reasons.append("over_temp_cutout")
+        eta_s = None
+    elif sample.pack_temp_c < cfg.preflight_min_temp_c:
         if sample.heater_fault or sample.soc_pct < cfg.min_heater_soc_pct:
             eta_s = None
         else:
