@@ -37,6 +37,20 @@ def _box_is_real(lo, hi) -> bool:
     )
 
 
+def _as_zone(value):
+    """Return a zone, reading two corners as a box."""
+    if isinstance(value, (NoFlyCylinder, NoFlyBox)):
+        return value
+    if (
+        isinstance(value, (list, tuple))
+        and len(value) == 2
+        and _point_is_real(value[0])
+        and _point_is_real(value[1])
+    ):
+        return NoFlyBox(value[0], value[1])
+    return None
+
+
 def _margin(value) -> float:
     """Return a numeric margin, or zero when the reading is not a number."""
     if _real_number(value):
@@ -219,7 +233,7 @@ class GeofenceManager:
             zones = tuple(zones.values())
         elif not isinstance(zones, (list, tuple)):
             return []
-        return [zone for zone in zones if isinstance(zone, (NoFlyCylinder, NoFlyBox))]
+        return [zone for item in zones if (zone := _as_zone(item)) is not None]
 
     def _real_bounds(self) -> GeofenceBounds | None:
         """Return the operational box when it can be measured."""
