@@ -24,10 +24,14 @@ class SwarmAPIState:
         self,
         sim: SwarmSimulation | None = None,
         planner: LLMPlanner | None = None,
+        detection_history_limit: int = MAX_VISION_DETECTIONS,
     ) -> None:
         self.sim = sim or SwarmSimulation(drones={}, tasks={})
         self.planner = planner or LLMPlanner()
+        # Retained vision records. Lifetime submissions are detections_total.
+        self.detection_history_limit = detection_history_limit
         self.detections: list[dict[str, Any]] = []
+        self.detections_total = 0
 
     def get_state(self) -> dict[str, Any]:
         """Return JSON-serializable snapshot of swarm state."""
@@ -48,8 +52,17 @@ class SwarmAPIState:
                 tid: {"completed": t.completed, "priority": t.priority}
                 for tid, t in self.sim.tasks.items()
             },
-            "detections_count": len(self.detections),
+            "detections_count": self.detections_total,
         }
+
+    def record_detection(self, detection: dict[str, Any]) -> int:
+        """Append one detection, drop records past the history limit, return the lifetime total."""
+        self.detections_total += 1
+        self.detections.append(detection)
+        overflow = len(self.detections) - self.detection_history_limit
+        if overflow > 0:
+            del self.detections[:overflow]
+        return self.detections_total
 
 
 class SwarmRequestHandler(BaseHTTPRequestHandler):
@@ -121,14 +134,14 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
                 self.api_state.sim.step(dt=dt)
                 self._send_json(200, self.api_state.get_state())
             elif self.path == "/vision/detect":
-                if len(self.api_state.detections) >= MAX_VISION_DETECTIONS:
+                if self.api_state.detections_total >= MAX_VISION_DETECTIONS:
                     self._send_json(429, {"error": "detection_limit_reached", "max": MAX_VISION_DETECTIONS})
                     return
                 label = str(body.get("label", "unknown"))
                 conf = float(body.get("confidence", 0.0))
                 det = {"label": label, "confidence": conf, "frame_id": body.get("frame_id", 0)}
-                self.api_state.detections.append(det)
-                self._send_json(200, {"accepted": True, "total": len(self.api_state.detections)})
+                total = self.api_state.record_detection(det)
+                self._send_json(200, {"accepted": True, "total": total})
             else:
                 self._send_json(404, {"error": "not_found"})
         except PayloadTooLarge as exc:
