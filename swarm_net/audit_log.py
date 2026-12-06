@@ -42,6 +42,7 @@ def compute_entry_hash(
         },
         sort_keys=True,
         separators=(",", ":"),
+        allow_nan=False,
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -161,7 +162,9 @@ class MissionAuditLog:
 
     def to_jsonl(self) -> str:
         """Serialize the audit log to newline-delimited JSON."""
-        return "\n".join(json.dumps(e.to_dict(), sort_keys=True) for e in self._entries)
+        return "\n".join(
+            json.dumps(e.to_dict(), sort_keys=True, allow_nan=False) for e in self._entries
+        )
 
     @classmethod
     def from_jsonl(cls, raw: str) -> MissionAuditLog:
