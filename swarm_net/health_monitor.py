@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable
@@ -59,7 +60,7 @@ class HealthMonitor:
     """Tracks subsystem heartbeats and resolves the highest-severity failsafe action."""
 
     def __init__(self, clock: Callable[[], float] | None = None) -> None:
-        self._clock: Callable[[], float] = clock or (lambda: 0.0)
+        self._clock: Callable[[], float] = time.monotonic if clock is None else clock
         self._subsystems: dict[str, SubsystemStatus] = {}
 
     def register(self, config: SubsystemConfig) -> None:
