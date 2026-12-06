@@ -1,5 +1,6 @@
 """Unit tests for fixed-capacity blackbox flight recorder."""
 
+import copy
 import math
 
 import pytest
@@ -396,3 +397,33 @@ def test_dump_json_materializes_each_selected_frame_once(monkeypatch: pytest.Mon
     exported.frames[0].payload["reading"]["2"] = 99.0
     assert rec.snapshot()[0].payload["reading"]["2"] == 0.2
     assert rec.dump_json(window_only=False) == _FULL_INCIDENT_DUMP
+
+
+def test_one_frame_export_detaches_only_the_returned_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = copy.deepcopy
+    frame_copies = 0
+
+    def counting(obj: object, memo: dict[int, object] | None = None) -> object:
+        nonlocal frame_copies
+        if isinstance(obj, FlightFrame):
+            frame_copies += 1
+        if memo is None:
+            return original(obj)
+        return original(obj, memo)
+
+    monkeypatch.setattr(copy, "deepcopy", counting)
+    for capacity in (32, 1024):
+        rec = FlightRecorder(
+            FlightRecorderConfig(capacity=capacity, pre_fault_frames=1, post_fault_frames=0),
+        )
+        for index in range(capacity + 5):
+            rec.record(float(index), "archive", {"sample": {"values": [index, index + 1]}})
+        rec.trigger_fault("archive boundary")
+        frame_copies = 0
+        window = rec.export_window()
+        expected = capacity + 4
+        assert [frame.seq for frame in window] == [expected]
+        assert frame_copies == 1
+        window[0].payload["sample"]["values"][0] = -1
+        again = rec.export_window()
+        assert again[0].payload["sample"]["values"][0] == expected
