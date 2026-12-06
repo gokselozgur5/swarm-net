@@ -19,10 +19,23 @@ def named_drone(drones: Dict[str, DroneState], name) -> DroneState | None:
     return None
 
 
-def storage_key(tasks: Dict[str, Task], task: Task) -> str | None:
+def key_is_usable(key) -> bool:
+    """Return True when a task map key can be stored and looked up."""
+    if key is None or isinstance(key, bool):
+        return False
+    if isinstance(key, str):
+        return bool(key)
+    try:
+        hash(key)
+    except TypeError:
+        return False
+    return True
+
+
+def storage_key(tasks: Dict[str, Task], task: Task):
     """Return the dict key that holds this task object."""
     for key, value in tasks.items():
-        if value is task and isinstance(key, str) and key:
+        if value is task and key_is_usable(key):
             return key
     return None
 

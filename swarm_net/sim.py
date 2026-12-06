@@ -3,7 +3,7 @@
 import math
 from typing import Dict
 
-from swarm_net.coordinator import SwarmCoordinator, named_drone, storage_key
+from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
 from swarm_net.geofence import GeofenceManager
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
@@ -180,10 +180,8 @@ class SwarmSimulation:
     def _drop_blank_active(self) -> None:
         for drone in self._each_drone():
             active = drone.active_task_id
-            if not isinstance(active, str):
+            if not key_is_usable(active):
                 drone.active_task_id = None
-                continue
-            if not active:
                 continue
             task = self.tasks.get(active)
             if isinstance(task, Task) and not task.is_done():
