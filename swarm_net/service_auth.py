@@ -10,14 +10,17 @@ DEFAULT_LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_FOXGLOVE_PORT = 8765
 MAX_VISION_DETECTIONS = 4096
 TOKEN_ENV_VAR = "SWARM_SERVICE_TOKEN"
-DEFAULT_SERVICE_TOKEN = "swarm-net-local"
 
 
 def resolve_service_token(explicit: str | None = None) -> str:
-    """Return the configured shared service token."""
-    if explicit is not None:
-        return explicit
-    return os.environ.get(TOKEN_ENV_VAR, DEFAULT_SERVICE_TOKEN)
+    """Return a provisioned shared service token."""
+    raw = explicit if explicit is not None else os.environ.get(TOKEN_ENV_VAR, "")
+    token = raw.strip()
+    if not token:
+        raise ValueError(
+            f"Set {TOKEN_ENV_VAR} or pass an explicit nonempty service token before starting the listener."
+        )
+    return token
 
 
 def authorization_header(token: str) -> dict[str, str]:
