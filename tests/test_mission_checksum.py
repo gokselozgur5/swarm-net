@@ -131,3 +131,20 @@ def test_versioned_binary_distinct_from_mapping() -> None:
     proof = generate_inclusion_proof(build_merkle_tree([nested], version=1), 0)
     assert verify_inclusion_proof(nested, proof, root, version=1)
     assert not verify_inclusion_proof(nested, proof, root)
+
+
+def test_verification_rejects_malformed_digest_text() -> None:
+    from dataclasses import replace
+
+    items = [{"wp": 0}]
+    root = compute_merkle_root(items)
+    proof = generate_inclusion_proof(build_merkle_tree(items), 0)
+    non_ascii = "ö" * 64
+    assert not verify_mission_integrity(items, non_ascii)
+    assert not verify_mission_integrity(items, "")
+    assert not verify_mission_integrity(items, root[:32])
+    assert not verify_inclusion_proof(items[0], proof, expected_root=non_ascii)
+    assert not verify_inclusion_proof(items[0], replace(proof, leaf_hash=non_ascii))
+    assert not verify_inclusion_proof(items[0], replace(proof, root=non_ascii))
+    assert verify_mission_integrity(items, root)
+    assert not verify_mission_integrity(items, "ab" * 32)
