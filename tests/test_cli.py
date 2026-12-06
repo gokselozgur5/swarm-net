@@ -37,6 +37,22 @@ class TestCli(unittest.TestCase):
         )
         self.assertIsInstance(events, list)
 
+    def test_invalid_dt_raises_and_positive_advances(self) -> None:
+        for flag in ("-1", "nan", "inf", "-inf"):
+            with self.assertRaises(ValueError):
+                run_cli(["--steps", "1", "--dt", flag])
+        data = json.loads(run_cli(["--steps", "2", "--dt", "0.5"]))
+        json.dumps(data, allow_nan=False)
+        self.assertEqual(data["sim_time"], 1.0)
+
+    def test_invalid_dt_usage_error(self) -> None:
+        with patch("sys.stderr", new_callable=StringIO) as stderr:
+            with self.assertRaises(SystemExit) as caught:
+                main(["--steps", "1", "--dt", "nan"])
+        self.assertNotEqual(caught.exception.code, 0)
+        self.assertIn("usage:", stderr.getvalue().lower())
+        self.assertNotIn("Traceback", stderr.getvalue())
+
     def test_negative_steps_raises(self) -> None:
         with self.assertRaises(ValueError):
             run_cli(["--steps", "-1"])
