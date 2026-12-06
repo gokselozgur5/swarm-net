@@ -126,7 +126,11 @@ def compute_dump_checksum(payload: dict[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class FlightDump:
-    """Checksummed blackbox export snapshot with fault metadata."""
+    """Checksummed blackbox export snapshot with fault metadata.
+
+    trigger_timestamp_s is the latched incident time. None means the archive
+    omitted that field, as older exports did, or the recording has no trigger.
+    """
 
     vehicle_id: str
     state: RecorderState
@@ -135,11 +139,12 @@ class FlightDump:
     trigger_seq: int | None
     fault_reason: str | None
     frames: tuple[FlightFrame, ...]
+    trigger_timestamp_s: float | None = None
     checksum_sha256: str = ""
 
     def body_dict(self) -> dict[str, Any]:
         """Return dump fields covered by the SHA-256 integrity digest."""
-        return {
+        body: dict[str, Any] = {
             "vehicle_id": self.vehicle_id,
             "state": self.state.value,
             "capacity": self.capacity,
@@ -148,6 +153,9 @@ class FlightDump:
             "fault_reason": self.fault_reason,
             "frames": [frame.to_dict() for frame in self.frames],
         }
+        if self.trigger_timestamp_s is not None:
+            body["trigger_timestamp_s"] = self.trigger_timestamp_s
+        return body
 
     def verify_checksum(self) -> bool:
         """Return True if checksum_sha256 matches the canonical dump body."""
@@ -179,9 +187,13 @@ class FlightDump:
                 "frames",
             )
         }
+        if "trigger_timestamp_s" in data:
+            body["trigger_timestamp_s"] = data["trigger_timestamp_s"]
         checksum = str(data.get("checksum_sha256", ""))
         if verify and checksum != compute_dump_checksum(body):
             raise ValueError("flight dump checksum mismatch")
+        raw_mark = data["trigger_timestamp_s"] if "trigger_timestamp_s" in data else None
+        mark = None if raw_mark is None else float(raw_mark)
         dump = cls(
             vehicle_id=str(data["vehicle_id"]),
             state=RecorderState(str(data["state"])),
@@ -190,6 +202,7 @@ class FlightDump:
             trigger_seq=data["trigger_seq"],
             fault_reason=data["fault_reason"],
             frames=tuple(FlightFrame.from_dict(item) for item in data["frames"]),
+            trigger_timestamp_s=mark,
             checksum_sha256=checksum,
         )
         if verify:
@@ -328,6 +341,7 @@ class FlightRecorder:
         frames = self.export_window() if window_only else self.snapshot()
         trigger_seq = self._fault.trigger_seq if self._fault else None
         fault_reason = self._fault.reason if self._fault else None
+        trigger_timestamp_s = self._fault.trigger_timestamp_s if self._fault else None
         unsigned = FlightDump(
             vehicle_id=self.config.vehicle_id,
             state=self._state,
@@ -336,6 +350,7 @@ class FlightRecorder:
             trigger_seq=trigger_seq,
             fault_reason=fault_reason,
             frames=frames,
+            trigger_timestamp_s=trigger_timestamp_s,
         )
         checksum = compute_dump_checksum(unsigned.body_dict())
         return FlightDump(
@@ -346,6 +361,7 @@ class FlightRecorder:
             trigger_seq=unsigned.trigger_seq,
             fault_reason=unsigned.fault_reason,
             frames=unsigned.frames,
+            trigger_timestamp_s=unsigned.trigger_timestamp_s,
             checksum_sha256=checksum,
         )
 
