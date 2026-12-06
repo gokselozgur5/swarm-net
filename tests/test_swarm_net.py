@@ -1,5 +1,6 @@
 """Unit and failover simulation tests for swarm-net."""
 
+import json
 import unittest
 
 from swarm_net.coordinator import SwarmCoordinator
@@ -164,6 +165,21 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(flown[-1].x, 25.0)
         for pos in flown:
             self.assertTrue(fence.is_safe(pos))
+
+    def test_invalid_duration_keeps_the_clock(self) -> None:
+        sim = SwarmSimulation(drones={}, tasks={})
+        for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
+            with self.assertRaises(ValueError):
+                sim.step(dt=dt)
+            self.assertEqual(sim.sim_time, 0.0)
+        sim.sim_time = 1e308
+        with self.assertRaises(ValueError):
+            sim.step(dt=1e308)
+        self.assertEqual(sim.sim_time, 1e308)
+        sim.sim_time = 0.0
+        sim.step(dt=1.5)
+        self.assertEqual(sim.sim_time, 1.5)
+        json.dumps({"sim_time": sim.sim_time}, allow_nan=False)
 
 
 if __name__ == "__main__":
