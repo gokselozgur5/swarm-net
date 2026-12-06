@@ -83,7 +83,7 @@ class SwarmSimulation:
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
                 bool(drone.neighbors) or drone.active_task_id is not None
             )
-            if drone.alive and heard:
+            if drone.is_alive() and heard:
                 drone.last_heartbeat = self.sim_time
         self._move_drones(dt)
 
@@ -97,7 +97,7 @@ class SwarmSimulation:
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
-            if drone is None or not drone.alive:
+            if drone is None or not drone.is_alive():
                 if task.assigned_to in (None, drone_id):
                     task.assigned_to = None
                 self.tasks[task.task_id] = task
@@ -114,7 +114,7 @@ class SwarmSimulation:
             if (
                 holder is not None
                 and holder.drone_id != drone_id
-                and holder.alive
+                and holder.is_alive()
                 and holder.battery > 0.0
                 and holder.drone_id not in self.mesh.jammed_nodes
                 and holder.active_task_id == task.task_id
@@ -174,7 +174,7 @@ class SwarmSimulation:
             for drone in self._each_drone():
                 charge = drone.charge()
                 if (
-                    not drone.alive
+                    not drone.is_alive()
                     or not drone.position_is_finite()
                     or drone.drone_id in jammed
                     or charge is None
@@ -215,7 +215,7 @@ class SwarmSimulation:
         for drone in self._each_drone():
             charge = drone.charge()
             if (
-                not drone.alive
+                not drone.is_alive()
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()
@@ -233,7 +233,7 @@ class SwarmSimulation:
     def _release_spent_orders(self) -> None:
         for drone in self._each_drone():
             charge = drone.charge()
-            if not drone.alive or (charge is not None and charge > 0.0) or drone.active_task_id is None:
+            if not drone.is_alive() or (charge is not None and charge > 0.0) or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed or task.assigned_to != drone.drone_id:
@@ -246,7 +246,7 @@ class SwarmSimulation:
         if fence is None:
             return
         for drone in self._each_drone():
-            if not drone.alive or drone.active_task_id is None:
+            if not drone.is_alive() or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed or task.assigned_to != drone.drone_id:
@@ -281,7 +281,7 @@ class SwarmSimulation:
         for drone in self._each_drone():
             charge = drone.charge()
             if (
-                not drone.alive
+                not drone.is_alive()
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()

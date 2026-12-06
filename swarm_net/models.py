@@ -67,6 +67,10 @@ class DroneState:
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
 
+    def is_alive(self) -> bool:
+        """Return True only when the alive flag is the boolean True."""
+        return self.alive is True
+
     def position_is_finite(self) -> bool:
         """Return True when position is a finite point."""
         position = self.position
