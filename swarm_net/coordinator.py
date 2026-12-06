@@ -3,7 +3,7 @@
 import math
 from typing import Dict, Optional
 
-from swarm_net.models import DroneState, Task
+from swarm_net.models import DroneState, Task, _opened_number
 
 
 def named_drone(drones: Dict[str, DroneState], name) -> DroneState | None:
@@ -58,7 +58,7 @@ class SwarmCoordinator:
             if not isinstance(task, Task) or task.is_done() or task.assigned_to is None:
                 continue
             owner = named_drone(drones, task.assigned_to)
-            beat = owner.last_heartbeat if owner is not None else None
+            beat = _opened_number(owner.last_heartbeat) if owner is not None else None
             aged = (
                 isinstance(beat, (int, float))
                 and not isinstance(beat, bool)
