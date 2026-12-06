@@ -161,6 +161,40 @@ def test_matches_accepts_equal_streams(monkeypatch) -> None:
     assert left.closed and right.closed
 
 
+def _reject_non_finite(_token: str) -> None:
+    raise ValueError("non-finite JSON number")
+
+
+def test_non_finite_event_does_not_extend_recording(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    with FlightRecorder(log_path) as rec:
+        rec.record(0, {}, events=[{"display": {"reading": 0.0, "note": None}}])
+        rec.flush()
+        previous = log_path.read_bytes()
+        for reading in (float("nan"), float("inf"), float("-inf")):
+            try:
+                rec.record(1, {}, events=[{"display": {"reading": reading, "note": None}}])
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("expected non-finite rejection")
+            rec.flush()
+            assert log_path.read_bytes() == previous
+        finite = [{"display": {"reading": 1.25, "note": None}}]
+        rec.record(2, {}, events=finite)
+        rec.flush()
+    rows = [
+        json.loads(line, parse_constant=_reject_non_finite)
+        for line in log_path.read_text(encoding="utf-8").splitlines()
+        if line
+    ]
+    assert [row["tick"] for row in rows] == [0, 2]
+    assert rows[1]["events"] == finite
+    assert rows[1]["drones"] == {}
+    frames = FlightReplayer(log_path).load()
+    assert frames[1].events == finite
+
+
 def test_omitted_events_stay_empty(tmp_path: Path) -> None:
     log_path = tmp_path / "flight.jsonl"
     log_path.write_text('{"drones":{},"tick":2}\n', encoding="utf-8")
