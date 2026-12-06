@@ -49,14 +49,20 @@ def _require_int(value: int, name: str) -> int:
     return value
 
 
-def _require_vec3(vec: tuple[float, float, float], name: str, as_int: bool) -> None:
-    """Validate a 3-element coordinate or velocity tuple."""
+def _require_int_vec3(vec: tuple[int, int, int], name: str) -> None:
+    """Validate a 3-element integer tuple."""
     if not isinstance(vec, tuple) or len(vec) != 3:
         raise ValueError(f"{name} must be a 3-tuple")
     for idx, item in enumerate(vec):
-        if as_int:
-            _require_int(item, f"{name}[{idx}]")
-        elif isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(float(item)):
+        _require_int(item, f"{name}[{idx}]")
+
+
+def _require_finite_vec3(vec: tuple[float, float, float], name: str) -> None:
+    """Validate a 3-element finite coordinate or velocity tuple."""
+    if not isinstance(vec, tuple) or len(vec) != 3:
+        raise ValueError(f"{name} must be a 3-tuple")
+    for idx, item in enumerate(vec):
+        if isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(float(item)):
             raise ValueError(f"{name}[{idx}] must be finite")
 
 
@@ -72,8 +78,8 @@ class TelemetrySample:
     def __post_init__(self) -> None:
         if _require_int(self.timestamp_ms, "timestamp_ms") < 0:
             raise ValueError("timestamp_ms must be >= 0")
-        _require_vec3(self.position, "position", as_int=False)
-        _require_vec3(self.velocity, "velocity", as_int=False)
+        _require_finite_vec3(self.position, "position")
+        _require_finite_vec3(self.velocity, "velocity")
         if isinstance(self.battery_pct, bool) or not math.isfinite(float(self.battery_pct)):
             raise ValueError("battery_pct must be finite")
         if not 0.0 <= float(self.battery_pct) <= 100.0:
@@ -92,8 +98,8 @@ class QuantizedSample:
     def __post_init__(self) -> None:
         if _require_int(self.timestamp_ms, "timestamp_ms") < 0:
             raise ValueError("timestamp_ms must be >= 0")
-        _require_vec3(self.pos_q, "pos_q", as_int=True)
-        _require_vec3(self.vel_q, "vel_q", as_int=True)
+        _require_int_vec3(self.pos_q, "pos_q")
+        _require_int_vec3(self.vel_q, "vel_q")
         _require_int(self.battery_q, "battery_q")
 
 
