@@ -133,9 +133,9 @@ def _zone_entries(zones):
     if isinstance(zones, dict):
         one = _as_zone(zones)
         return (one,) if one is not None else tuple(zones.values())
-    if isinstance(zones, (list, tuple)) and zones and all(_real_number(item) for item in zones):
+    if isinstance(zones, (list, tuple)) and zones:
         one = _as_zone(zones)
-        if one is not None:
+        if one is not None and all(_as_zone(item) is None for item in zones):
             return (one,)
     return zones
 
