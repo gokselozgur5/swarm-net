@@ -31,6 +31,8 @@ class MeshNetwork:
 
     def discover_neighbors(self, drones: Dict[str, DroneState]) -> None:
         """Update neighbor sets for all alive drones within communication range."""
+        if not isinstance(self.jammed_nodes, set):
+            self.jammed_nodes = set()
         ids: List[str] = list(drones.keys())
         for src_id in ids:
             src = drones[src_id]
