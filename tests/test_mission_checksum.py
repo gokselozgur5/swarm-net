@@ -99,6 +99,14 @@ def test_locate_diff_indices_equal_and_mismatched_lengths() -> None:
     assert locate_diff_indices(base, extended) == [5]
     assert locate_diff_indices(extended, base[:3]) == [3, 4, 5]
 
+    assert locate_diff_indices([], []) == []
+    pair = [{"wp": 0}, {"wp": 1}]
+    assert locate_diff_indices([], pair) == [0, 1]
+    assert locate_diff_indices(pair, []) == [0, 1]
+    pair_tree = build_merkle_tree(pair)
+    assert locate_diff_indices(pair_tree, []) == locate_diff_indices(pair, [])
+    assert locate_diff_indices([], pair_tree) == locate_diff_indices([], pair)
+
 
 # Equivalent across versions: key order, -0.0 and 0.0, bytes and bytearray.
 # Distinct: nested binary versus any mapping, including the version-1 bytes object.
