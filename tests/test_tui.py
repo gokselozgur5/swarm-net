@@ -79,8 +79,19 @@ def test_run_tui_restores_logging_and_keeps_other_loggers(monkeypatch) -> None:
     other.setLevel(logging.DEBUG)
     other.propagate = False
     logging.disable(15)
+    class _Hold:
+        async def __aenter__(self) -> "_Hold":
+            return self
+
+        async def __aexit__(self, *_exc: object) -> bool:
+            return False
+
+        async def add_channel(self, *_a: object, **_k: object) -> int:
+            await asyncio.Event().wait()
+            return 1
+
     monkeypatch.setattr(tui, "require_viewer_extra", lambda: None)
-    monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: object())
+    monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: _Hold())
     before = (logging.root.manager.disable, fox.level)
     try:
         monkeypatch.setattr("builtins.input", lambda _p="": other.info("during-quit") or "quit")
@@ -134,6 +145,7 @@ def test_preview_failure_is_visible_and_quit_stops_worker(monkeypatch, capsys) -
             return 1
 
     monkeypatch.setattr(tui, "require_viewer_extra", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda _p="": "quit")
     monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: Preview(True))
     try:
         tui.run_tui(endpoint=None)
