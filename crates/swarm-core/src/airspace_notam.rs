@@ -34,7 +34,10 @@ impl TimeWindow {
         if !start_epoch_s.is_finite() || !end_epoch_s.is_finite() || start_epoch_s >= end_epoch_s {
             return Err(NotamError::InvalidTimeWindow);
         }
-        Ok(Self { start_epoch_s, end_epoch_s })
+        Ok(Self {
+            start_epoch_s,
+            end_epoch_s,
+        })
     }
 
     pub fn is_active_at(&self, epoch_s: f64) -> bool {
@@ -45,8 +48,16 @@ impl TimeWindow {
 /// 3D Temporary Flight Restriction volume shape.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TfrVolume {
-    Cylinder { center: Vec3, radius_m: f64, min_alt_m: f64, max_alt_m: f64 },
-    Box3d { min: Vec3, max: Vec3 },
+    Cylinder {
+        center: Vec3,
+        radius_m: f64,
+        min_alt_m: f64,
+        max_alt_m: f64,
+    },
+    Box3d {
+        min: Vec3,
+        max: Vec3,
+    },
 }
 
 /// Time-windowed NOTAM / TFR restriction entry.
@@ -73,13 +84,21 @@ fn vec3_finite(v: Vec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
-
 impl TfrVolume {
     /// Validate finite coordinates and positive volume extent.
     pub fn validate(&self) -> Result<(), NotamError> {
         match *self {
-            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
-                if !vec3_finite(center) || !radius_m.is_finite() || !min_alt_m.is_finite() || !max_alt_m.is_finite() {
+            Self::Cylinder {
+                center,
+                radius_m,
+                min_alt_m,
+                max_alt_m,
+            } => {
+                if !vec3_finite(center)
+                    || !radius_m.is_finite()
+                    || !min_alt_m.is_finite()
+                    || !max_alt_m.is_finite()
+                {
                     return Err(NotamError::NonFiniteInput);
                 }
                 if radius_m <= 0.0 || min_alt_m >= max_alt_m {
@@ -103,16 +122,24 @@ impl TfrVolume {
     pub fn contains_point(&self, point: Vec3, margin_m: f64) -> bool {
         let m = margin_m.max(0.0);
         match *self {
-            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
+            Self::Cylinder {
+                center,
+                radius_m,
+                min_alt_m,
+                max_alt_m,
+            } => {
                 let dx = point.x - center.x;
                 let dy = point.y - center.y;
                 let r = radius_m + m;
                 dx * dx + dy * dy <= r * r && point.z >= min_alt_m - m && point.z <= max_alt_m + m
             }
             Self::Box3d { min, max } => {
-                point.x >= min.x - m && point.x <= max.x + m
-                    && point.y >= min.y - m && point.y <= max.y + m
-                    && point.z >= min.z - m && point.z <= max.z + m
+                point.x >= min.x - m
+                    && point.x <= max.x + m
+                    && point.y >= min.y - m
+                    && point.y <= max.y + m
+                    && point.z >= min.z - m
+                    && point.z <= max.z + m
             }
         }
     }
@@ -133,14 +160,24 @@ fn clip_slab(p0: f64, d: f64, lo: f64, hi: f64, t0: &mut f64, t1: &mut f64) -> b
 }
 
 fn segment_intersects_cylinder(
-    a: Vec3, b: Vec3, c: Vec3, r: f64, min_z: f64, max_z: f64, m: f64,
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    r: f64,
+    min_z: f64,
+    max_z: f64,
+    m: f64,
 ) -> Option<f64> {
     let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
     if !clip_slab(a.z, b.z - a.z, min_z - m, max_z + m, &mut t0, &mut t1) {
         return None;
     }
     let (ox, oy, dx, dy) = (a.x - c.x, a.y - c.y, b.x - a.x, b.y - a.y);
-    let (qa, qb, qc) = (dx * dx + dy * dy, 2.0 * (ox * dx + oy * dy), ox * ox + oy * oy - (r + m).powi(2));
+    let (qa, qb, qc) = (
+        dx * dx + dy * dy,
+        2.0 * (ox * dx + oy * dy),
+        ox * ox + oy * oy - (r + m).powi(2),
+    );
     if qa <= 1e-12 {
         return (qc <= 0.0).then_some(t0);
     }
@@ -158,9 +195,12 @@ impl TfrVolume {
     pub fn intersects_segment(&self, a: Vec3, b: Vec3, margin_m: f64) -> Option<f64> {
         let m = margin_m.max(0.0);
         match *self {
-            Self::Cylinder { center, radius_m, min_alt_m, max_alt_m } => {
-                segment_intersects_cylinder(a, b, center, radius_m, min_alt_m, max_alt_m, m)
-            }
+            Self::Cylinder {
+                center,
+                radius_m,
+                min_alt_m,
+                max_alt_m,
+            } => segment_intersects_cylinder(a, b, center, radius_m, min_alt_m, max_alt_m, m),
             Self::Box3d { min, max } => {
                 let (mut t0, mut t1, d) = (0.0_f64, 1.0_f64, b.sub(a));
                 let ok = clip_slab(a.x, d.x, min.x - m, max.x + m, &mut t0, &mut t1)
@@ -217,10 +257,18 @@ impl NotamRegistry {
     }
 
     pub fn active_notices(&self, epoch_s: f64) -> Vec<&NotamNotice> {
-        self.notices.iter().filter(|n| n.window.is_active_at(epoch_s)).collect()
+        self.notices
+            .iter()
+            .filter(|n| n.window.is_active_at(epoch_s))
+            .collect()
     }
 
-    pub fn violated_notices(&self, point: Vec3, epoch_s: f64, margin_m: f64) -> Result<Vec<&NotamNotice>, NotamError> {
+    pub fn violated_notices(
+        &self,
+        point: Vec3,
+        epoch_s: f64,
+        margin_m: f64,
+    ) -> Result<Vec<&NotamNotice>, NotamError> {
         validate_query(epoch_s, margin_m)?;
         if !vec3_finite(point) {
             return Err(NotamError::NonFiniteInput);
@@ -234,12 +282,21 @@ impl NotamRegistry {
 }
 
 impl NotamRegistry {
-    pub fn is_airspace_clear(&self, point: Vec3, epoch_s: f64, margin_m: f64) -> Result<bool, NotamError> {
+    pub fn is_airspace_clear(
+        &self,
+        point: Vec3,
+        epoch_s: f64,
+        margin_m: f64,
+    ) -> Result<bool, NotamError> {
         Ok(self.violated_notices(point, epoch_s, margin_m)?.is_empty())
     }
 
     pub fn check_segment_conflicts(
-        &self, start: Vec3, end: Vec3, epoch_s: f64, margin_m: f64,
+        &self,
+        start: Vec3,
+        end: Vec3,
+        epoch_s: f64,
+        margin_m: f64,
     ) -> Result<Vec<(&NotamNotice, f64)>, NotamError> {
         validate_query(epoch_s, margin_m)?;
         if !vec3_finite(start) || !vec3_finite(end) {
@@ -248,7 +305,11 @@ impl NotamRegistry {
         let mut hits: Vec<(&NotamNotice, f64)> = self
             .active_notices(epoch_s)
             .into_iter()
-            .filter_map(|n| n.volume.intersects_segment(start, end, margin_m).map(|t| (n, t)))
+            .filter_map(|n| {
+                n.volume
+                    .intersects_segment(start, end, margin_m)
+                    .map(|t| (n, t))
+            })
             .collect();
         hits.sort_by(|a, b| a.1.total_cmp(&b.1));
         Ok(hits)
@@ -257,26 +318,49 @@ impl NotamRegistry {
 
 fn lateral_bypass(volume: &TfrVolume, start: Vec3, end: Vec3, clearance_m: f64) -> (Vec3, f64) {
     let (cx, cy, bound_r, max_z) = match *volume {
-        TfrVolume::Cylinder { center, radius_m, max_alt_m, .. } => (center.x, center.y, radius_m, max_alt_m),
+        TfrVolume::Cylinder {
+            center,
+            radius_m,
+            max_alt_m,
+            ..
+        } => (center.x, center.y, radius_m, max_alt_m),
         TfrVolume::Box3d { min, max } => {
             let (hx, hy) = (0.5 * (max.x - min.x), 0.5 * (max.y - min.y));
-            (0.5 * (min.x + max.x), 0.5 * (min.y + max.y), (hx * hx + hy * hy).sqrt(), max.z)
+            (
+                0.5 * (min.x + max.x),
+                0.5 * (min.y + max.y),
+                (hx * hx + hy * hy).sqrt(),
+                max.z,
+            )
         }
     };
     let (dx, dy) = (end.x - start.x, end.y - start.y);
     let len = (dx * dx + dy * dy).sqrt();
-    let (nx, ny) = if len > 1e-9 { (-dy / len, dx / len) } else { (1.0, 0.0) };
+    let (nx, ny) = if len > 1e-9 {
+        (-dy / len, dx / len)
+    } else {
+        (1.0, 0.0)
+    };
     let (mx, my) = (0.5 * (start.x + end.x) - cx, 0.5 * (start.y + end.y) - cy);
     let sign = if mx * nx + my * ny >= 0.0 { 1.0 } else { -1.0 };
     let offset = bound_r + clearance_m;
-    let wp = Vec3::new(cx + sign * nx * offset, cy + sign * ny * offset, 0.5 * (start.z + end.z));
+    let wp = Vec3::new(
+        cx + sign * nx * offset,
+        cy + sign * ny * offset,
+        0.5 * (start.z + end.z),
+    );
     (wp, max_z + clearance_m)
 }
 
 impl NotamRegistry {
     /// Generate a deterministic bypass advisory for the earliest conflicting active TFR.
     pub fn advise_reroute(
-        &self, start: Vec3, end: Vec3, epoch_s: f64, margin_m: f64, buffer_m: f64,
+        &self,
+        start: Vec3,
+        end: Vec3,
+        epoch_s: f64,
+        margin_m: f64,
+        buffer_m: f64,
     ) -> Result<Option<RerouteAdvisory>, NotamError> {
         if !buffer_m.is_finite() || buffer_m <= 0.0 {
             return Err(NotamError::InvalidMargin);
@@ -285,7 +369,8 @@ impl NotamRegistry {
         let Some((notice, entry_t)) = hits.into_iter().next() else {
             return Ok(None);
         };
-        let (waypoint, climb_alt_m) = lateral_bypass(&notice.volume, start, end, margin_m + buffer_m);
+        let (waypoint, climb_alt_m) =
+            lateral_bypass(&notice.volume, start, end, margin_m + buffer_m);
         Ok(Some(RerouteAdvisory {
             notice_id: notice.id.clone(),
             severity: notice.severity,
@@ -317,9 +402,13 @@ mod tests {
 
     #[test]
     fn window_filtering_and_registry_validation() {
-        assert_eq!(TimeWindow::new(200.0, 100.0), Err(NotamError::InvalidTimeWindow));
+        assert_eq!(
+            TimeWindow::new(200.0, 100.0),
+            Err(NotamError::InvalidTimeWindow)
+        );
         let mut reg = NotamRegistry::new();
-        reg.add_notice(cylinder_notice("N1", 100.0, 200.0)).expect("add N1");
+        reg.add_notice(cylinder_notice("N1", 100.0, 200.0))
+            .expect("add N1");
         assert_eq!(
             reg.add_notice(cylinder_notice("N1", 100.0, 200.0)),
             Err(NotamError::DuplicateNotice("N1".to_string()))
@@ -327,11 +416,19 @@ mod tests {
         assert_eq!(reg.active_notices(99.0).len(), 0);
         assert_eq!(reg.active_notices(150.0).len(), 1);
         assert_eq!(reg.active_notices(201.0).len(), 0);
-        assert!(!reg.is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0).unwrap());
-        assert!(reg.is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 0.0).unwrap());
-        assert!(!reg.is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 10.0).unwrap());
+        assert!(!reg
+            .is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0)
+            .unwrap());
+        assert!(reg
+            .is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 0.0)
+            .unwrap());
+        assert!(!reg
+            .is_airspace_clear(Vec3::new(120.0, 0.0, 95.0), 150.0, 10.0)
+            .unwrap());
         reg.remove_notice("N1").expect("remove N1");
-        assert!(reg.is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0).unwrap());
+        assert!(reg
+            .is_airspace_clear(Vec3::new(120.0, 0.0, 50.0), 150.0, 0.0)
+            .unwrap());
     }
 
     #[test]
@@ -347,22 +444,42 @@ mod tests {
                 max: Vec3::new(240.0, 20.0, 80.0),
             },
             reason: "Launch box".to_string(),
-        }).unwrap();
-        let hits = reg.check_segment_conflicts(
-            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 100.0, 0.0,
-        ).unwrap();
+        })
+        .unwrap();
+        let hits = reg
+            .check_segment_conflicts(
+                Vec3::new(0.0, 0.0, 50.0),
+                Vec3::new(300.0, 0.0, 50.0),
+                100.0,
+                0.0,
+            )
+            .unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].0.id, "CYL");
         assert_eq!(hits[1].0.id, "BOX");
         assert!((hits[0].1 - 70.0 / 300.0).abs() < 1e-6);
-        let adv = reg.advise_reroute(
-            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 100.0, 5.0, 10.0,
-        ).unwrap().expect("reroute advisory");
+        let adv = reg
+            .advise_reroute(
+                Vec3::new(0.0, 0.0, 50.0),
+                Vec3::new(300.0, 0.0, 50.0),
+                100.0,
+                5.0,
+                10.0,
+            )
+            .unwrap()
+            .expect("reroute advisory");
         assert_eq!(adv.notice_id, "CYL");
         assert!(reg.is_airspace_clear(adv.waypoint, 100.0, 5.0).unwrap());
         assert!(adv.climb_alt_m.unwrap() > 95.0);
-        assert!(reg.advise_reroute(
-            Vec3::new(0.0, 0.0, 50.0), Vec3::new(300.0, 0.0, 50.0), 600.0, 5.0, 10.0,
-        ).unwrap().is_none());
+        assert!(reg
+            .advise_reroute(
+                Vec3::new(0.0, 0.0, 50.0),
+                Vec3::new(300.0, 0.0, 50.0),
+                600.0,
+                5.0,
+                10.0,
+            )
+            .unwrap()
+            .is_none());
     }
 }

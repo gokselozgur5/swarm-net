@@ -25,7 +25,11 @@ pub struct PitotCalibration {
 
 impl Default for PitotCalibration {
     fn default() -> Self {
-        Self { scale_factor: 1.0, zero_offset_pa: 0.0, max_dp_pa: 50_000.0 }
+        Self {
+            scale_factor: 1.0,
+            zero_offset_pa: 0.0,
+            max_dp_pa: 50_000.0,
+        }
     }
 }
 
@@ -34,7 +38,8 @@ impl PitotCalibration {
         if !self.scale_factor.is_finite() || self.scale_factor <= 0.0 {
             return Err(AirspeedCalError::InvalidCalibration);
         }
-        if !self.zero_offset_pa.is_finite() || !self.max_dp_pa.is_finite() || self.max_dp_pa <= 0.0 {
+        if !self.zero_offset_pa.is_finite() || !self.max_dp_pa.is_finite() || self.max_dp_pa <= 0.0
+        {
             return Err(AirspeedCalError::InvalidCalibration);
         }
         Ok(())
@@ -50,7 +55,10 @@ pub struct AirspeedEstimate {
     pub air_density_kg_m3: f64,
 }
 
-pub fn correct_differential_pressure_pa(raw_dp_pa: f64, cal: &PitotCalibration) -> Result<f64, AirspeedCalError> {
+pub fn correct_differential_pressure_pa(
+    raw_dp_pa: f64,
+    cal: &PitotCalibration,
+) -> Result<f64, AirspeedCalError> {
     cal.validate()?;
     if !raw_dp_pa.is_finite() || raw_dp_pa > cal.max_dp_pa {
         return Err(AirspeedCalError::InvalidPressure);
@@ -73,7 +81,10 @@ pub fn dp_to_cas_mps(corrected_dp_pa: f64) -> Result<f64, AirspeedCalError> {
     Ok(SEA_LEVEL_SPEED_OF_SOUND_MPS * (5.0 * ratio).sqrt())
 }
 
-fn validate_speed_and_density(speed_mps: f64, air_density_kg_m3: f64) -> Result<(), AirspeedCalError> {
+fn validate_speed_and_density(
+    speed_mps: f64,
+    air_density_kg_m3: f64,
+) -> Result<(), AirspeedCalError> {
     if !speed_mps.is_finite() || speed_mps < 0.0 {
         return Err(AirspeedCalError::InvalidSpeed);
     }
@@ -111,18 +122,26 @@ pub fn estimate_zero_offset_pa(static_dp_samples: &[f64]) -> Result<f64, Airspee
     Ok(static_dp_samples.iter().sum::<f64>() / static_dp_samples.len() as f64)
 }
 
-pub fn estimate_scale_and_offset(samples: &[(f64, f64)]) -> Result<CalibrationFit, AirspeedCalError> {
+pub fn estimate_scale_and_offset(
+    samples: &[(f64, f64)],
+) -> Result<CalibrationFit, AirspeedCalError> {
     if samples.len() < 2 {
         return Err(AirspeedCalError::InsufficientSamples);
     }
-    if samples.iter().any(|(raw, ref_dp)| !raw.is_finite() || !ref_dp.is_finite() || *ref_dp < 0.0) {
+    if samples
+        .iter()
+        .any(|(raw, ref_dp)| !raw.is_finite() || !ref_dp.is_finite() || *ref_dp < 0.0)
+    {
         return Err(AirspeedCalError::InvalidPressure);
     }
     let n = samples.len() as f64;
     let mean_x = samples.iter().map(|(x, _)| *x).sum::<f64>() / n;
     let mean_y = samples.iter().map(|(_, y)| *y).sum::<f64>() / n;
     let sxx: f64 = samples.iter().map(|(x, _)| (x - mean_x).powi(2)).sum();
-    let sxy: f64 = samples.iter().map(|(x, y)| (x - mean_x) * (y - mean_y)).sum();
+    let sxy: f64 = samples
+        .iter()
+        .map(|(x, y)| (x - mean_x) * (y - mean_y))
+        .sum();
     if sxx <= 1e-12 {
         return Err(AirspeedCalError::DegenerateFit);
     }
@@ -131,8 +150,17 @@ pub fn estimate_scale_and_offset(samples: &[(f64, f64)]) -> Result<CalibrationFi
         return Err(AirspeedCalError::DegenerateFit);
     }
     let zero_offset_pa = mean_x - mean_y / scale_factor;
-    let mse = samples.iter().map(|(x, y)| (scale_factor * (x - zero_offset_pa) - y).powi(2)).sum::<f64>() / n;
-    Ok(CalibrationFit { scale_factor, zero_offset_pa, rmse_pa: mse.sqrt(), sample_count: samples.len() })
+    let mse = samples
+        .iter()
+        .map(|(x, y)| (scale_factor * (x - zero_offset_pa) - y).powi(2))
+        .sum::<f64>()
+        / n;
+    Ok(CalibrationFit {
+        scale_factor,
+        zero_offset_pa,
+        rmse_pa: mse.sqrt(),
+        sample_count: samples.len(),
+    })
 }
 
 #[derive(Debug, Clone)]
@@ -156,23 +184,42 @@ impl AirspeedCalibrator {
         Ok(offset)
     }
 
-    pub fn apply_fit(&mut self, samples: &[(f64, f64)]) -> Result<CalibrationFit, AirspeedCalError> {
+    pub fn apply_fit(
+        &mut self,
+        samples: &[(f64, f64)],
+    ) -> Result<CalibrationFit, AirspeedCalError> {
         let fit = estimate_scale_and_offset(samples)?;
         self.calibration.scale_factor = fit.scale_factor;
         self.calibration.zero_offset_pa = fit.zero_offset_pa;
         Ok(fit)
     }
 
-    pub fn estimate_with_density(&self, raw_dp_pa: f64, air_density_kg_m3: f64) -> Result<AirspeedEstimate, AirspeedCalError> {
+    pub fn estimate_with_density(
+        &self,
+        raw_dp_pa: f64,
+        air_density_kg_m3: f64,
+    ) -> Result<AirspeedEstimate, AirspeedCalError> {
         let corrected_dp_pa = correct_differential_pressure_pa(raw_dp_pa, &self.calibration)?;
         let ias_mps = dp_to_ias_mps(raw_dp_pa.max(0.0))?;
         let cas_mps = dp_to_cas_mps(corrected_dp_pa)?;
         let tas_mps = cas_to_tas_mps(cas_mps, air_density_kg_m3)?;
-        Ok(AirspeedEstimate { corrected_dp_pa, ias_mps, cas_mps, tas_mps, air_density_kg_m3 })
+        Ok(AirspeedEstimate {
+            corrected_dp_pa,
+            ias_mps,
+            cas_mps,
+            tas_mps,
+            air_density_kg_m3,
+        })
     }
 
-    pub fn estimate_at_altitude(&self, raw_dp_pa: f64, altitude_m: f64, isa_temp_offset_c: f64) -> Result<AirspeedEstimate, AirspeedCalError> {
-        let rho = isa_air_density_kg_m3(altitude_m, isa_temp_offset_c).map_err(|_| AirspeedCalError::InvalidDensity)?;
+    pub fn estimate_at_altitude(
+        &self,
+        raw_dp_pa: f64,
+        altitude_m: f64,
+        isa_temp_offset_c: f64,
+    ) -> Result<AirspeedEstimate, AirspeedCalError> {
+        let rho = isa_air_density_kg_m3(altitude_m, isa_temp_offset_c)
+            .map_err(|_| AirspeedCalError::InvalidDensity)?;
         self.estimate_with_density(raw_dp_pa, rho)
     }
 }
@@ -201,25 +248,41 @@ mod tests {
 
     #[test]
     fn pressure_correction_clamps_negative_noise_and_guards_bounds() {
-        let cal = PitotCalibration { scale_factor: 1.05, zero_offset_pa: 12.0, max_dp_pa: 5_000.0 };
+        let cal = PitotCalibration {
+            scale_factor: 1.05,
+            zero_offset_pa: 12.0,
+            max_dp_pa: 5_000.0,
+        };
         assert_eq!(correct_differential_pressure_pa(8.0, &cal).unwrap(), 0.0);
         assert!((correct_differential_pressure_pa(112.0, &cal).unwrap() - 105.0).abs() < 1e-9);
-        assert_eq!(correct_differential_pressure_pa(5_500.0, &cal), Err(AirspeedCalError::InvalidPressure));
+        assert_eq!(
+            correct_differential_pressure_pa(5_500.0, &cal),
+            Err(AirspeedCalError::InvalidPressure)
+        );
     }
 
     #[test]
     fn invalid_calibration_and_density_are_rejected() {
-        let bad = PitotCalibration { scale_factor: 0.0, ..PitotCalibration::default() };
+        let bad = PitotCalibration {
+            scale_factor: 0.0,
+            ..PitotCalibration::default()
+        };
         assert_eq!(bad.validate(), Err(AirspeedCalError::InvalidCalibration));
         assert_eq!(dp_to_ias_mps(-1.0), Err(AirspeedCalError::InvalidPressure));
-        assert_eq!(cas_to_tas_mps(10.0, 0.0), Err(AirspeedCalError::InvalidDensity));
+        assert_eq!(
+            cas_to_tas_mps(10.0, 0.0),
+            Err(AirspeedCalError::InvalidDensity)
+        );
     }
 
     #[test]
     fn zero_offset_and_least_squares_fit_recover_parameters() {
         let offset = estimate_zero_offset_pa(&[14.5, 15.5, 15.0]).unwrap();
         assert!((offset - 15.0).abs() < 1e-9);
-        assert_eq!(estimate_zero_offset_pa(&[]), Err(AirspeedCalError::InsufficientSamples));
+        assert_eq!(
+            estimate_zero_offset_pa(&[]),
+            Err(AirspeedCalError::InsufficientSamples)
+        );
         let true_scale = 1.08;
         let true_offset = 15.0;
         let samples: Vec<(f64, f64)> = [100.0, 400.0, 900.0, 1600.0]
@@ -230,7 +293,10 @@ mod tests {
         assert!((fit.scale_factor - true_scale).abs() < 1e-9);
         assert!((fit.zero_offset_pa - true_offset).abs() < 1e-9);
         assert!(fit.rmse_pa < 1e-9);
-        assert_eq!(estimate_scale_and_offset(&[(100.0, 50.0), (100.0, 60.0)]), Err(AirspeedCalError::DegenerateFit));
+        assert_eq!(
+            estimate_scale_and_offset(&[(100.0, 50.0), (100.0, 60.0)]),
+            Err(AirspeedCalError::DegenerateFit)
+        );
     }
 
     #[test]
@@ -238,11 +304,16 @@ mod tests {
         let mut cal = AirspeedCalibrator::new(PitotCalibration::default()).unwrap();
         let static_offset = cal.calibrate_zero(&[9.0, 11.0]).unwrap();
         assert!((static_offset - 10.0).abs() < 1e-9);
-        let fit = cal.apply_fit(&[(110.0, 105.0), (510.0, 525.0), (1010.0, 1050.0)]).unwrap();
+        let fit = cal
+            .apply_fit(&[(110.0, 105.0), (510.0, 525.0), (1010.0, 1050.0)])
+            .unwrap();
         assert!((fit.scale_factor - 1.05).abs() < 1e-9);
         let est = cal.estimate_at_altitude(510.0, 2_500.0, 0.0).unwrap();
         assert!((est.corrected_dp_pa - 525.0).abs() < 1e-6);
         assert!(est.tas_mps > est.cas_mps && est.cas_mps > 0.0);
-        assert_eq!(cal.estimate_at_altitude(510.0, 50_000.0, 0.0), Err(AirspeedCalError::InvalidDensity));
+        assert_eq!(
+            cal.estimate_at_altitude(510.0, 50_000.0, 0.0),
+            Err(AirspeedCalError::InvalidDensity)
+        );
     }
 }

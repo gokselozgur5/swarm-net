@@ -38,17 +38,32 @@ pub fn dynamic_pressure_pa(air_density_kg_m3: f64, speed_mps: f64) -> f64 {
     0.5 * air_density_kg_m3 * speed_mps * speed_mps
 }
 
-pub fn drag_force_n(config: &AeroDragConfig, velocity_mps: [f64; 3]) -> Result<[f64; 3], AeroDragError> {
+pub fn drag_force_n(
+    config: &AeroDragConfig,
+    velocity_mps: [f64; 3],
+) -> Result<[f64; 3], AeroDragError> {
     config.validate()?;
-    let speed = (velocity_mps[0].powi(2) + velocity_mps[1].powi(2) + velocity_mps[2].powi(2)).sqrt();
+    let speed =
+        (velocity_mps[0].powi(2) + velocity_mps[1].powi(2) + velocity_mps[2].powi(2)).sqrt();
     if speed == 0.0 {
         return Ok([0.0, 0.0, 0.0]);
     }
-    let scale = -0.5 * config.air_density_kg_m3 * config.drag_coefficient * config.reference_area_m2 * speed;
-    Ok([velocity_mps[0] * scale, velocity_mps[1] * scale, velocity_mps[2] * scale])
+    let scale = -0.5
+        * config.air_density_kg_m3
+        * config.drag_coefficient
+        * config.reference_area_m2
+        * speed;
+    Ok([
+        velocity_mps[0] * scale,
+        velocity_mps[1] * scale,
+        velocity_mps[2] * scale,
+    ])
 }
 
-pub fn terminal_velocity_mps(config: &AeroDragConfig, gravity_mps2: f64) -> Result<f64, AeroDragError> {
+pub fn terminal_velocity_mps(
+    config: &AeroDragConfig,
+    gravity_mps2: f64,
+) -> Result<f64, AeroDragError> {
     config.validate()?;
     let denom = config.air_density_kg_m3 * config.drag_coefficient * config.reference_area_m2;
     if denom <= 0.0 || gravity_mps2 <= 0.0 {
@@ -79,7 +94,10 @@ mod tests {
     #[test]
     fn drag_force_opposes_velocity_and_zero_at_rest() {
         let cfg = sample_config();
-        assert_eq!(drag_force_n(&cfg, [0.0, 0.0, 0.0]).unwrap(), [0.0, 0.0, 0.0]);
+        assert_eq!(
+            drag_force_n(&cfg, [0.0, 0.0, 0.0]).unwrap(),
+            [0.0, 0.0, 0.0]
+        );
         let f = drag_force_n(&cfg, [10.0, 0.0, 0.0]).unwrap();
         assert!((f[0] + 2.87875).abs() < 1e-6);
         assert_eq!(f[1], 0.0);
@@ -91,7 +109,10 @@ mod tests {
         let cfg = sample_config();
         let vt = terminal_velocity_mps(&cfg, 9.81).unwrap();
         assert!((vt - 26.106_432).abs() < 1e-5);
-        let bad = AeroDragConfig { mass_kg: 0.0, ..cfg };
+        let bad = AeroDragConfig {
+            mass_kg: 0.0,
+            ..cfg
+        };
         assert_eq!(bad.validate(), Err(AeroDragError::InvalidMass));
     }
 }
