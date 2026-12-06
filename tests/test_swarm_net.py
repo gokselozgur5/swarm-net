@@ -5,7 +5,7 @@ import math
 import unittest
 
 from swarm_net.coordinator import SwarmCoordinator
-from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyCylinder
+from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.sim import SwarmSimulation
@@ -532,6 +532,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.y, 10.0)
         self.assertEqual(order.assigned_to, "d1")
         self.assertTrue(fence.is_safe(drones["d1"].position))
+
+    def test_long_step_does_not_cross_a_nofly_slab(self) -> None:
+        """One step must not leap a no-fly slab, and a near order is walked instead."""
+        slab = NoFlyBox(Vec3(10.0, -1000.0, -1000.0), Vec3(14.0, 1000.0, 1000.0))
+        fence = GeofenceManager(zones=[slab], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        far = Task("far", Vec3(80.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"far": far}, speed_mps=40.0, geofence=fence)
+        start = drones["d1"].position
+        sim.step(dt=1.0)
+        held = drones["d1"].position
+        self.assertFalse(slab.intersects_segment(start, held, 0.0))
+        self.assertEqual(held.x, 0.0)
+        near = Task("near", Vec3(-30.0, 0.0, 10.0), priority=5)
+        sim.tasks["near"] = near
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "near")
+        self.assertLess(drones["d1"].position.x, 0.0)
+        self.assertFalse(slab.intersects_segment(held, drones["d1"].position, 0.0))
 
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
