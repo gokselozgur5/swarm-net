@@ -391,4 +391,28 @@ mod tests {
         assert_eq!(tiny.slope_c_per_s, 0.0);
         assert_eq!(guard.filtered_slope_c_per_s(), 0.0);
     }
+
+    #[test]
+    fn test_guard_rejects_repeat_inside_min_interval() {
+        let cfg = ThermalRunawayConfig::default();
+        let mut guard = ThermalRunawayGuard::new(cfg).unwrap();
+        let cells = [4.05, 4.04, 4.06];
+        const ROOM_C: f64 = 25.0;
+        let t0 = 1.0;
+        let inside = t0 + cfg.min_dt_s * 0.5;
+        let older = t0 + cfg.min_dt_s * 0.25;
+        assert!(guard.update(t0, ROOM_C, &cells).is_ok());
+        let accepted = guard.update(inside, ROOM_C, &cells).unwrap();
+        assert_eq!(accepted.stage, RunawayStage::Nominal);
+        let slope = guard.filtered_slope_c_per_s();
+        let latched = guard.is_emergency_latched();
+        assert_eq!(guard.update(inside, ROOM_C, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(guard.filtered_slope_c_per_s(), slope);
+        assert_eq!(guard.is_emergency_latched(), latched);
+        assert_eq!(guard.update(older, ROOM_C, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(guard.filtered_slope_c_per_s(), slope);
+        assert_eq!(guard.is_emergency_latched(), latched);
+        guard.reset();
+        assert_eq!(guard.update(t0, ROOM_C, &cells).unwrap().stage, RunawayStage::Nominal);
+    }
 }
