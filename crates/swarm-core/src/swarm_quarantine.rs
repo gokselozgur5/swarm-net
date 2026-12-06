@@ -60,12 +60,18 @@ impl QuarantineConfig {
     /// Validates physical kinematic limits, penalty bounds, and hysteresis ordering.
     pub fn validate(&self) -> Result<(), QuarantineError> {
         let non_neg = [
-            self.jump_margin_m, self.jump_penalty_scale,
-            self.idle_grace_s, self.idle_decay_rate_per_s,
+            self.jump_margin_m,
+            self.jump_penalty_scale,
+            self.idle_grace_s,
+            self.idle_decay_rate_per_s,
         ];
         let unit = [
-            self.signature_penalty, self.max_step_penalty, self.recovery_rate,
-            self.quarantine_threshold, self.suspect_threshold, self.rehab_threshold,
+            self.signature_penalty,
+            self.max_step_penalty,
+            self.recovery_rate,
+            self.quarantine_threshold,
+            self.suspect_threshold,
+            self.rehab_threshold,
         ];
         if !self.max_speed_mps.is_finite()
             || self.max_speed_mps <= 0.0
@@ -114,7 +120,8 @@ pub struct NodeTrustSnapshot {
 
 /// Validates finite timestamps and coordinates on an incoming node observation.
 pub fn validate_observation(obs: &NodeObservation) -> Result<(), QuarantineError> {
-    let valid_pos = obs.position.x.is_finite() && obs.position.y.is_finite() && obs.position.z.is_finite();
+    let valid_pos =
+        obs.position.x.is_finite() && obs.position.y.is_finite() && obs.position.z.is_finite();
     if !obs.timestamp_s.is_finite() || obs.timestamp_s < 0.0 || !valid_pos {
         return Err(QuarantineError::InvalidInput);
     }
@@ -137,7 +144,11 @@ pub fn score_observation_anomaly(
             let allowed = cfg.jump_margin_m + cfg.max_speed_mps * dt;
             let dist = obs.position.sub(prev).norm();
             let excess = (dist - allowed).max(0.0);
-            let ratio = if allowed > 1e-9 { excess / allowed } else { excess };
+            let ratio = if allowed > 1e-9 {
+                excess / allowed
+            } else {
+                excess
+            };
             (dist, allowed, ratio)
         }
         _ => (0.0, cfg.jump_margin_m, 0.0),
@@ -160,7 +171,11 @@ pub fn score_observation_anomaly(
 }
 
 /// Applies exponential trust decay when a node remains silent beyond the grace window.
-pub fn apply_idle_trust_decay(trust: f64, dt_s: f64, cfg: &QuarantineConfig) -> Result<f64, QuarantineError> {
+pub fn apply_idle_trust_decay(
+    trust: f64,
+    dt_s: f64,
+    cfg: &QuarantineConfig,
+) -> Result<f64, QuarantineError> {
     cfg.validate()?;
     if !trust.is_finite() || !(0.0..=1.0).contains(&trust) || !dt_s.is_finite() || dt_s < 0.0 {
         return Err(QuarantineError::InvalidInput);
@@ -173,9 +188,17 @@ pub fn apply_idle_trust_decay(trust: f64, dt_s: f64, cfg: &QuarantineConfig) -> 
 }
 
 /// Updates trust score by penalizing anomalies or recovering toward 1.0 on clean frames.
-pub fn update_trust_score(trust: f64, anomaly_score: f64, cfg: &QuarantineConfig) -> Result<f64, QuarantineError> {
+pub fn update_trust_score(
+    trust: f64,
+    anomaly_score: f64,
+    cfg: &QuarantineConfig,
+) -> Result<f64, QuarantineError> {
     cfg.validate()?;
-    if !trust.is_finite() || !(0.0..=1.0).contains(&trust) || !anomaly_score.is_finite() || anomaly_score < 0.0 {
+    if !trust.is_finite()
+        || !(0.0..=1.0).contains(&trust)
+        || !anomaly_score.is_finite()
+        || anomaly_score < 0.0
+    {
         return Err(QuarantineError::InvalidInput);
     }
     let next = if anomaly_score > 0.0 {
@@ -198,13 +221,27 @@ pub fn evaluate_quarantine_transition(
         return Err(QuarantineError::InvalidInput);
     }
     if trust <= cfg.quarantine_threshold {
-        return Ok((NodeTrustState::Quarantined, prev_state != NodeTrustState::Quarantined));
+        return Ok((
+            NodeTrustState::Quarantined,
+            prev_state != NodeTrustState::Quarantined,
+        ));
     }
     if prev_state == NodeTrustState::Quarantined {
         let rehab_ready = trust >= cfg.rehab_threshold && clean_streak >= cfg.rehab_clean_streak;
-        return Ok((if rehab_ready { NodeTrustState::Trusted } else { NodeTrustState::Quarantined }, false));
+        return Ok((
+            if rehab_ready {
+                NodeTrustState::Trusted
+            } else {
+                NodeTrustState::Quarantined
+            },
+            false,
+        ));
     }
-    let next = if trust < cfg.suspect_threshold { NodeTrustState::Suspect } else { NodeTrustState::Trusted };
+    let next = if trust < cfg.suspect_threshold {
+        NodeTrustState::Suspect
+    } else {
+        NodeTrustState::Trusted
+    };
     Ok((next, false))
 }
 
@@ -220,14 +257,20 @@ struct NodeRecord {
 }
 
 impl NodeRecord {
-    fn advance_idle_to(&mut self, now_s: f64, cfg: &QuarantineConfig) -> Result<(), QuarantineError> {
+    fn advance_idle_to(
+        &mut self,
+        now_s: f64,
+        cfg: &QuarantineConfig,
+    ) -> Result<(), QuarantineError> {
         let grace_end = self.last_seen_s + cfg.idle_grace_s;
         let start = self.last_eval_s.max(grace_end);
         if now_s > start {
-            self.trust = (self.trust * (-cfg.idle_decay_rate_per_s * (now_s - start)).exp()).clamp(0.0, 1.0);
+            self.trust =
+                (self.trust * (-cfg.idle_decay_rate_per_s * (now_s - start)).exp()).clamp(0.0, 1.0);
         }
         self.last_eval_s = self.last_eval_s.max(now_s);
-        let (state, newly_q) = evaluate_quarantine_transition(self.state, self.trust, self.clean_streak, cfg)?;
+        let (state, newly_q) =
+            evaluate_quarantine_transition(self.state, self.trust, self.clean_streak, cfg)?;
         self.state = state;
         if newly_q {
             self.quarantine_count += 1;
@@ -258,13 +301,19 @@ pub struct SwarmQuarantineRegistry {
 impl SwarmQuarantineRegistry {
     /// Creates a registry with default quarantine thresholds.
     pub fn new() -> Self {
-        Self { config: QuarantineConfig::default(), nodes: BTreeMap::new() }
+        Self {
+            config: QuarantineConfig::default(),
+            nodes: BTreeMap::new(),
+        }
     }
 
     /// Creates a registry after validating the supplied configuration.
     pub fn with_config(config: QuarantineConfig) -> Result<Self, QuarantineError> {
         config.validate()?;
-        Ok(Self { config, nodes: BTreeMap::new() })
+        Ok(Self {
+            config,
+            nodes: BTreeMap::new(),
+        })
     }
 }
 
@@ -287,17 +336,28 @@ impl SwarmQuarantineRegistry {
 
     /// Lists node IDs that are currently trusted or suspect.
     pub fn active_nodes(&self) -> Vec<u32> {
-        self.nodes.iter().filter(|(_, r)| r.state != NodeTrustState::Quarantined).map(|(id, _)| *id).collect()
+        self.nodes
+            .iter()
+            .filter(|(_, r)| r.state != NodeTrustState::Quarantined)
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Lists node IDs that are currently quarantined.
     pub fn quarantined_nodes(&self) -> Vec<u32> {
-        self.nodes.iter().filter(|(_, r)| r.state == NodeTrustState::Quarantined).map(|(id, _)| *id).collect()
+        self.nodes
+            .iter()
+            .filter(|(_, r)| r.state == NodeTrustState::Quarantined)
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// Manually latches a known node into quarantine and clears its clean streak.
     pub fn force_quarantine(&mut self, node_id: u32) -> Result<NodeTrustSnapshot, QuarantineError> {
-        let rec = self.nodes.get_mut(&node_id).ok_or(QuarantineError::UnknownNode)?;
+        let rec = self
+            .nodes
+            .get_mut(&node_id)
+            .ok_or(QuarantineError::UnknownNode)?;
         if rec.state != NodeTrustState::Quarantined {
             rec.quarantine_count += 1;
         }
@@ -316,15 +376,36 @@ impl SwarmQuarantineRegistry {
             match self.nodes.get(&obs.node_id).copied() {
                 Some(mut r) => {
                     r.advance_idle_to(obs.timestamp_s, &self.config)?;
-                    (r.last_position, Some(r.last_seen_s), r.trust, r.state, r.clean_streak, r.quarantine_count, r.last_eval_s)
+                    (
+                        r.last_position,
+                        Some(r.last_seen_s),
+                        r.trust,
+                        r.state,
+                        r.clean_streak,
+                        r.quarantine_count,
+                        r.last_eval_s,
+                    )
                 }
-                None => (None, None, 1.0, NodeTrustState::Trusted, 0, 0, obs.timestamp_s),
+                None => (
+                    None,
+                    None,
+                    1.0,
+                    NodeTrustState::Trusted,
+                    0,
+                    0,
+                    obs.timestamp_s,
+                ),
             };
         let report = score_observation_anomaly(prev_pos, prev_ts, &obs, &self.config)?;
         let clean = report.anomaly_score == 0.0;
         let trust = update_trust_score(base_trust, report.anomaly_score, &self.config)?;
-        let clean_streak = if clean { prev_streak.saturating_add(1) } else { 0 };
-        let (state, newly_q) = evaluate_quarantine_transition(prev_state, trust, clean_streak, &self.config)?;
+        let clean_streak = if clean {
+            prev_streak.saturating_add(1)
+        } else {
+            0
+        };
+        let (state, newly_q) =
+            evaluate_quarantine_transition(prev_state, trust, clean_streak, &self.config)?;
         let next_pos = if clean { Some(obs.position) } else { prev_pos };
         let next_ts = if !report.timestamp_regression && obs.signature_valid {
             obs.timestamp_s
@@ -365,7 +446,12 @@ mod tests {
     use super::*;
 
     fn obs(node_id: u32, timestamp_s: f64, x: f64, signature_valid: bool) -> NodeObservation {
-        NodeObservation { node_id, timestamp_s, position: Vec3::new(x, 0.0, 0.0), signature_valid }
+        NodeObservation {
+            node_id,
+            timestamp_s,
+            position: Vec3::new(x, 0.0, 0.0),
+            signature_valid,
+        }
     }
 
     #[test]
@@ -374,34 +460,79 @@ mod tests {
         assert_eq!(cfg.validate(), Ok(()));
         cfg.max_speed_mps = 0.0;
         assert_eq!(cfg.validate(), Err(QuarantineError::InvalidConfig));
-        cfg = QuarantineConfig { quarantine_threshold: 0.8, suspect_threshold: 0.7, ..Default::default() };
+        cfg = QuarantineConfig {
+            quarantine_threshold: 0.8,
+            suspect_threshold: 0.7,
+            ..Default::default()
+        };
         assert_eq!(cfg.validate(), Err(QuarantineError::InvalidConfig));
-        assert_eq!(validate_observation(&obs(1, -0.1, 0.0, true)), Err(QuarantineError::InvalidInput));
-        assert_eq!(validate_observation(&obs(1, 1.0, f64::NAN, true)), Err(QuarantineError::InvalidInput));
+        assert_eq!(
+            validate_observation(&obs(1, -0.1, 0.0, true)),
+            Err(QuarantineError::InvalidInput)
+        );
+        assert_eq!(
+            validate_observation(&obs(1, 1.0, f64::NAN, true)),
+            Err(QuarantineError::InvalidInput)
+        );
     }
 
     #[test]
     fn anomaly_scoring_flags_spoof_jumps_signatures_and_replays() {
         let cfg = QuarantineConfig::default();
-        let clean = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(0.0), &obs(1, 1.0, 20.0, true), &cfg).unwrap();
+        let clean = score_observation_anomaly(
+            Some(Vec3::new(0.0, 0.0, 0.0)),
+            Some(0.0),
+            &obs(1, 1.0, 20.0, true),
+            &cfg,
+        )
+        .unwrap();
         assert_eq!(clean.anomaly_score, 0.0);
-        let jump = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(1.0), &obs(1, 2.0, 120.0, true), &cfg).unwrap();
+        let jump = score_observation_anomaly(
+            Some(Vec3::new(0.0, 0.0, 0.0)),
+            Some(1.0),
+            &obs(1, 2.0, 120.0, true),
+            &cfg,
+        )
+        .unwrap();
         assert!(jump.jump_ratio > 1.0 && jump.anomaly_score > 0.0);
-        let bad_sig = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(1.0), &obs(1, 2.0, 5.0, false), &cfg).unwrap();
+        let bad_sig = score_observation_anomaly(
+            Some(Vec3::new(0.0, 0.0, 0.0)),
+            Some(1.0),
+            &obs(1, 2.0, 5.0, false),
+            &cfg,
+        )
+        .unwrap();
         assert!((bad_sig.anomaly_score - cfg.signature_penalty).abs() < 1e-9);
-        let replay = score_observation_anomaly(Some(Vec3::new(0.0, 0.0, 0.0)), Some(5.0), &obs(1, 4.0, 5.0, true), &cfg).unwrap();
+        let replay = score_observation_anomaly(
+            Some(Vec3::new(0.0, 0.0, 0.0)),
+            Some(5.0),
+            &obs(1, 4.0, 5.0, true),
+            &cfg,
+        )
+        .unwrap();
         assert!(replay.timestamp_regression && replay.anomaly_score >= cfg.signature_penalty);
     }
 
     #[test]
     fn quarantine_latch_blocks_spoof_poisoning_and_requires_hysteresis() {
         let mut reg = SwarmQuarantineRegistry::new();
-        assert_eq!(reg.ingest(obs(7, 0.0, 0.0, true)).unwrap().state, NodeTrustState::Trusted);
-        assert_eq!(reg.ingest(obs(7, 1.0, 5.0, false)).unwrap().state, NodeTrustState::Suspect);
+        assert_eq!(
+            reg.ingest(obs(7, 0.0, 0.0, true)).unwrap().state,
+            NodeTrustState::Trusted
+        );
+        assert_eq!(
+            reg.ingest(obs(7, 1.0, 5.0, false)).unwrap().state,
+            NodeTrustState::Suspect
+        );
         let q = reg.ingest(obs(7, 2.0, 200.0, true)).unwrap();
-        assert_eq!((q.state, q.quarantine_count), (NodeTrustState::Quarantined, 1));
+        assert_eq!(
+            (q.state, q.quarantine_count),
+            (NodeTrustState::Quarantined, 1)
+        );
         for step in 3..=7 {
-            let s = reg.ingest(obs(7, step as f64, (step * 2) as f64, true)).unwrap();
+            let s = reg
+                .ingest(obs(7, step as f64, (step * 2) as f64, true))
+                .unwrap();
             assert_eq!(s.state, NodeTrustState::Quarantined);
         }
         let rehab = reg.ingest(obs(7, 8.0, 16.0, true)).unwrap();
@@ -421,8 +552,14 @@ mod tests {
         assert!((snap_a.trust - snap_b.trust).abs() < 1e-12);
         reg_a.decay_idle(60.0).unwrap();
         assert!(reg_a.is_quarantined(1) && reg_a.quarantined_nodes() == vec![1]);
-        assert_eq!(reg_a.force_quarantine(99), Err(QuarantineError::UnknownNode));
+        assert_eq!(
+            reg_a.force_quarantine(99),
+            Err(QuarantineError::UnknownNode)
+        );
         reg_a.ingest(obs(2, 0.0, 0.0, true)).unwrap();
-        assert_eq!(reg_a.force_quarantine(2).unwrap().state, NodeTrustState::Quarantined);
+        assert_eq!(
+            reg_a.force_quarantine(2).unwrap().state,
+            NodeTrustState::Quarantined
+        );
     }
 }

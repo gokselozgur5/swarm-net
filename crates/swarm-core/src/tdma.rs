@@ -64,7 +64,10 @@ impl TdmaScheduler {
 
     /// Assigns a node ID to the given slot index.
     pub fn assign_slot(&mut self, slot: usize, node_id: u32) -> Result<(), TdmaError> {
-        let entry = self.owners.get_mut(slot).ok_or(TdmaError::SlotOutOfBounds)?;
+        let entry = self
+            .owners
+            .get_mut(slot)
+            .ok_or(TdmaError::SlotOutOfBounds)?;
         *entry = Some(node_id);
         Ok(())
     }
@@ -93,19 +96,35 @@ mod tests {
 
     #[test]
     fn config_validation_rejects_invalid_params() {
-        let zero_slot = TdmaConfig { slot_duration_ms: 0, guard_time_ms: 0, frame_slots: 4 };
+        let zero_slot = TdmaConfig {
+            slot_duration_ms: 0,
+            guard_time_ms: 0,
+            frame_slots: 4,
+        };
         assert_eq!(zero_slot.validate(), Err(TdmaError::InvalidSlotDuration));
 
-        let bad_guard = TdmaConfig { slot_duration_ms: 10, guard_time_ms: 10, frame_slots: 4 };
+        let bad_guard = TdmaConfig {
+            slot_duration_ms: 10,
+            guard_time_ms: 10,
+            frame_slots: 4,
+        };
         assert_eq!(bad_guard.validate(), Err(TdmaError::GuardExceedsSlot));
 
-        let empty = TdmaConfig { slot_duration_ms: 10, guard_time_ms: 2, frame_slots: 0 };
+        let empty = TdmaConfig {
+            slot_duration_ms: 10,
+            guard_time_ms: 2,
+            frame_slots: 0,
+        };
         assert_eq!(empty.validate(), Err(TdmaError::EmptyFrame));
     }
 
     #[test]
     fn scheduler_enforces_slot_ownership_and_guard_window() {
-        let cfg = TdmaConfig { slot_duration_ms: 100, guard_time_ms: 10, frame_slots: 4 };
+        let cfg = TdmaConfig {
+            slot_duration_ms: 100,
+            guard_time_ms: 10,
+            frame_slots: 4,
+        };
         assert_eq!(cfg.frame_duration_ms(), 400);
 
         let mut sched = TdmaScheduler::new(cfg).unwrap();

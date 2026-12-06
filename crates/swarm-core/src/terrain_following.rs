@@ -58,21 +58,35 @@ impl TerrainFollowingConfig {
     /// Validates AGL thresholds, lookahead bounds, and vertical rate limits.
     pub fn validate(&self) -> Result<(), TerrainFollowingError> {
         let pos = [
-            self.target_agl_m, self.min_agl_m, self.critical_agl_m,
-            self.lookahead_distance_m, self.lookahead_step_m, self.max_climb_rate_mps,
-            self.max_descent_rate_mps, self.agl_gain, self.radar_max_range_m,
+            self.target_agl_m,
+            self.min_agl_m,
+            self.critical_agl_m,
+            self.lookahead_distance_m,
+            self.lookahead_step_m,
+            self.max_climb_rate_mps,
+            self.max_descent_rate_mps,
+            self.agl_gain,
+            self.radar_max_range_m,
         ];
         if pos.iter().any(|v| !v.is_finite() || *v <= 0.0) {
-            return Err(TerrainFollowingError::InvalidConfig("parameters must be positive"));
+            return Err(TerrainFollowingError::InvalidConfig(
+                "parameters must be positive",
+            ));
         }
         if !self.ridge_safety_margin_m.is_finite() || self.ridge_safety_margin_m < 0.0 {
-            return Err(TerrainFollowingError::InvalidConfig("margin must be non-negative"));
+            return Err(TerrainFollowingError::InvalidConfig(
+                "margin must be non-negative",
+            ));
         }
         if self.critical_agl_m >= self.min_agl_m || self.min_agl_m > self.target_agl_m {
-            return Err(TerrainFollowingError::InvalidConfig("invalid AGL hierarchy"));
+            return Err(TerrainFollowingError::InvalidConfig(
+                "invalid AGL hierarchy",
+            ));
         }
         if self.lookahead_step_m > self.lookahead_distance_m {
-            return Err(TerrainFollowingError::InvalidConfig("step exceeds lookahead"));
+            return Err(TerrainFollowingError::InvalidConfig(
+                "step exceeds lookahead",
+            ));
         }
         Ok(())
     }
@@ -129,10 +143,17 @@ pub fn sample_lookahead_profile(
     let mut samples = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
         let dist = i as f64 * config.lookahead_step_m;
-        let ground_elevation_m = grid.elevation_at(position.x + dir_x * dist, position.y + dir_y * dist);
+        let ground_elevation_m =
+            grid.elevation_at(position.x + dir_x * dist, position.y + dir_y * dist);
         let measured_agl_m = position.z - ground_elevation_m;
-        let valid = ground_elevation_m.is_finite() && measured_agl_m.abs() <= config.radar_max_range_m;
-        samples.push(RadarSample { distance_ahead_m: dist, ground_elevation_m, measured_agl_m, valid });
+        let valid =
+            ground_elevation_m.is_finite() && measured_agl_m.abs() <= config.radar_max_range_m;
+        samples.push(RadarSample {
+            distance_ahead_m: dist,
+            ground_elevation_m,
+            measured_agl_m,
+            valid,
+        });
     }
     Ok(samples)
 }
@@ -166,7 +187,9 @@ pub fn analyze_ridge_profile(
     }
     let peak = best.ok_or(TerrainFollowingError::InvalidProfile)?;
     let min_predicted_agl_m = current_msl_m - peak.ground_elevation_m;
-    let safe_agl = config.target_agl_m.max(config.min_agl_m + config.ridge_safety_margin_m);
+    let safe_agl = config
+        .target_agl_m
+        .max(config.min_agl_m + config.ridge_safety_margin_m);
     let slope_rad = if peak.distance_ahead_m > 1e-6 {
         (peak.ground_elevation_m - base_elev.unwrap_or(peak.ground_elevation_m))
             .atan2(peak.distance_ahead_m)
@@ -213,24 +236,30 @@ pub fn compute_climb_rate_cmd(
     config: &TerrainFollowingConfig,
 ) -> Result<f64, TerrainFollowingError> {
     config.validate()?;
-    if !current_msl_m.is_finite() || !current_agl_m.is_finite() || !horizontal_speed_mps.is_finite() {
+    if !current_msl_m.is_finite() || !current_agl_m.is_finite() || !horizontal_speed_mps.is_finite()
+    {
         return Err(TerrainFollowingError::NonFiniteInput);
     }
     if horizontal_speed_mps < 0.0 {
         return Err(TerrainFollowingError::OutOfEnvelope);
     }
-    if guard_min_agl(current_agl_m, analysis.min_predicted_agl_m, config)? == ClearanceStatus::CriticalFloor {
+    if guard_min_agl(current_agl_m, analysis.min_predicted_agl_m, config)?
+        == ClearanceStatus::CriticalFloor
+    {
         return Ok(config.max_climb_rate_mps);
     }
     let track_cmd = (analysis.required_msl_m - current_msl_m) * config.agl_gain;
     let ridge_ff = if analysis.ridge_distance_m > 1e-3 && horizontal_speed_mps > 1e-3 {
         let time_to_ridge = analysis.ridge_distance_m / horizontal_speed_mps;
-        let floor_msl = analysis.max_terrain_elevation_m + config.min_agl_m + config.ridge_safety_margin_m;
+        let floor_msl =
+            analysis.max_terrain_elevation_m + config.min_agl_m + config.ridge_safety_margin_m;
         ((floor_msl - current_msl_m) / time_to_ridge).max(0.0)
     } else {
         0.0
     };
-    Ok(track_cmd.max(ridge_ff).clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
+    Ok(track_cmd
+        .max(ridge_ff)
+        .clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
 }
 
 /// Stateful terrain-following controller combining radar lookahead and AGL guarding.
@@ -244,7 +273,10 @@ impl TerrainFollowingController {
     /// Creates a new controller after validating configuration bounds.
     pub fn new(config: TerrainFollowingConfig) -> Result<Self, TerrainFollowingError> {
         config.validate()?;
-        Ok(Self { config, last_valid_agl_m: None })
+        Ok(Self {
+            config,
+            last_valid_agl_m: None,
+        })
     }
 
     pub fn config(&self) -> &TerrainFollowingConfig {
@@ -264,7 +296,10 @@ impl TerrainFollowingController {
         horizontal_speed_mps: f64,
     ) -> Result<TerrainFollowingCommand, TerrainFollowingError> {
         let samples = sample_lookahead_profile(grid, position, heading_rad, &self.config)?;
-        let current_agl_m = samples.first().ok_or(TerrainFollowingError::EmptyProfile)?.measured_agl_m;
+        let current_agl_m = samples
+            .first()
+            .ok_or(TerrainFollowingError::EmptyProfile)?
+            .measured_agl_m;
         self.step_from_radar(position.z, current_agl_m, &samples, horizontal_speed_mps)
     }
 
@@ -276,13 +311,20 @@ impl TerrainFollowingController {
         lookahead_samples: &[RadarSample],
         horizontal_speed_mps: f64,
     ) -> Result<TerrainFollowingCommand, TerrainFollowingError> {
-        if !current_msl_m.is_finite() || !radar_agl_m.is_finite() || !horizontal_speed_mps.is_finite() {
+        if !current_msl_m.is_finite()
+            || !radar_agl_m.is_finite()
+            || !horizontal_speed_mps.is_finite()
+        {
             return Err(TerrainFollowingError::NonFiniteInput);
         }
         let analysis = analyze_ridge_profile(lookahead_samples, current_msl_m, &self.config)?;
         let status = guard_min_agl(radar_agl_m, analysis.min_predicted_agl_m, &self.config)?;
         let climb_rate_mps = compute_climb_rate_cmd(
-            current_msl_m, radar_agl_m, &analysis, horizontal_speed_mps, &self.config,
+            current_msl_m,
+            radar_agl_m,
+            &analysis,
+            horizontal_speed_mps,
+            &self.config,
         )?;
         self.last_valid_agl_m = Some(radar_agl_m);
         Ok(TerrainFollowingCommand {
@@ -305,7 +347,13 @@ mod tests {
         let mut elev = Vec::with_capacity(11 * 3);
         for _y in 0..3 {
             for x in 0..11 {
-                let h = if x == 5 { 40.0 } else if x == 4 || x == 6 { 25.0 } else { 10.0 };
+                let h = if x == 5 {
+                    40.0
+                } else if x == 4 || x == 6 {
+                    25.0
+                } else {
+                    10.0
+                };
                 elev.push(h);
             }
         }
@@ -317,20 +365,29 @@ mod tests {
         let mut cfg = TerrainFollowingConfig::default();
         assert!(cfg.validate().is_ok());
         cfg.critical_agl_m = cfg.min_agl_m;
-        assert!(matches!(cfg.validate(), Err(TerrainFollowingError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(TerrainFollowingError::InvalidConfig(_))
+        ));
         cfg.critical_agl_m = 5.0;
         cfg.lookahead_step_m = cfg.lookahead_distance_m + 1.0;
-        assert!(matches!(cfg.validate(), Err(TerrainFollowingError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(TerrainFollowingError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn samples_lookahead_profile_and_radar_range() {
         let grid = ridge_grid();
         let cfg = TerrainFollowingConfig {
-            lookahead_distance_m: 60.0, lookahead_step_m: 10.0, radar_max_range_m: 100.0,
+            lookahead_distance_m: 60.0,
+            lookahead_step_m: 10.0,
+            radar_max_range_m: 100.0,
             ..Default::default()
         };
-        let samples = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
+        let samples =
+            sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
         assert_eq!(samples.len(), 7);
         assert!((samples[5].ground_elevation_m - 40.0).abs() < 1e-9);
         assert!(samples[5].valid);
@@ -342,29 +399,52 @@ mod tests {
     fn analyzes_ridge_peak_and_clearance_bands() {
         let grid = ridge_grid();
         let cfg = TerrainFollowingConfig::default();
-        let samples = sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
+        let samples =
+            sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
         let analysis = analyze_ridge_profile(&samples, 50.0, &cfg).unwrap();
         assert!((analysis.max_terrain_elevation_m - 40.0).abs() < 1e-9);
         assert!((analysis.ridge_distance_m - 50.0).abs() < 1e-9);
         assert!((analysis.min_predicted_agl_m - 10.0).abs() < 1e-9);
         assert!(analysis.slope_rad > 0.0);
-        assert_eq!(guard_min_agl(40.0, 35.0, &cfg).unwrap(), ClearanceStatus::Nominal);
-        assert_eq!(guard_min_agl(20.0, 20.0, &cfg).unwrap(), ClearanceStatus::ClimbAdvisory);
-        assert_eq!(guard_min_agl(40.0, 10.0, &cfg).unwrap(), ClearanceStatus::RidgeWarning);
-        assert_eq!(guard_min_agl(5.0, 30.0, &cfg).unwrap(), ClearanceStatus::CriticalFloor);
+        assert_eq!(
+            guard_min_agl(40.0, 35.0, &cfg).unwrap(),
+            ClearanceStatus::Nominal
+        );
+        assert_eq!(
+            guard_min_agl(20.0, 20.0, &cfg).unwrap(),
+            ClearanceStatus::ClimbAdvisory
+        );
+        assert_eq!(
+            guard_min_agl(40.0, 10.0, &cfg).unwrap(),
+            ClearanceStatus::RidgeWarning
+        );
+        assert_eq!(
+            guard_min_agl(5.0, 30.0, &cfg).unwrap(),
+            ClearanceStatus::CriticalFloor
+        );
     }
 
     #[test]
     fn computes_ridge_feedforward_and_critical_climb() {
         let cfg = TerrainFollowingConfig::default();
         let analysis = ProfileAnalysis {
-            max_terrain_elevation_m: 40.0, ridge_distance_m: 20.0,
-            min_predicted_agl_m: 8.0, required_msl_m: 70.0, slope_rad: 0.5,
+            max_terrain_elevation_m: 40.0,
+            ridge_distance_m: 20.0,
+            min_predicted_agl_m: 8.0,
+            required_msl_m: 70.0,
+            slope_rad: 0.5,
         };
         let cmd = compute_climb_rate_cmd(48.0, 38.0, &analysis, 10.0, &cfg).unwrap();
         assert!((cmd - cfg.max_climb_rate_mps).abs() < 1e-9);
-        let crit = ProfileAnalysis { min_predicted_agl_m: 4.0, ..analysis };
-        assert!((compute_climb_rate_cmd(44.0, 4.0, &crit, 0.0, &cfg).unwrap() - cfg.max_climb_rate_mps).abs() < 1e-9);
+        let crit = ProfileAnalysis {
+            min_predicted_agl_m: 4.0,
+            ..analysis
+        };
+        assert!(
+            (compute_climb_rate_cmd(44.0, 4.0, &crit, 0.0, &cfg).unwrap() - cfg.max_climb_rate_mps)
+                .abs()
+                < 1e-9
+        );
     }
 
     #[test]
@@ -373,15 +453,34 @@ mod tests {
         let cfg = TerrainFollowingConfig::default();
         let mut ctrl = TerrainFollowingController::new(cfg).unwrap();
         assert_eq!(ctrl.last_valid_agl_m(), None);
-        let cmd = ctrl.step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, 10.0).unwrap();
+        let cmd = ctrl
+            .step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, 10.0)
+            .unwrap();
         assert_eq!(cmd.status, ClearanceStatus::RidgeWarning);
         assert!(!cmd.clearance_ok);
         assert!(cmd.climb_rate_mps > 0.0);
         assert_eq!(ctrl.last_valid_agl_m(), Some(40.0));
-        assert_eq!(analyze_ridge_profile(&[], 50.0, &cfg), Err(TerrainFollowingError::EmptyProfile));
-        let invalid = [RadarSample { distance_ahead_m: 0.0, ground_elevation_m: 10.0, measured_agl_m: 20.0, valid: false }];
-        assert_eq!(analyze_ridge_profile(&invalid, 30.0, &cfg), Err(TerrainFollowingError::InvalidProfile));
-        assert_eq!(ctrl.step(&grid, Vec3::new(f64::NAN, 0.0, 50.0), 0.0, 5.0), Err(TerrainFollowingError::NonFiniteInput));
-        assert_eq!(ctrl.step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, -1.0), Err(TerrainFollowingError::OutOfEnvelope));
+        assert_eq!(
+            analyze_ridge_profile(&[], 50.0, &cfg),
+            Err(TerrainFollowingError::EmptyProfile)
+        );
+        let invalid = [RadarSample {
+            distance_ahead_m: 0.0,
+            ground_elevation_m: 10.0,
+            measured_agl_m: 20.0,
+            valid: false,
+        }];
+        assert_eq!(
+            analyze_ridge_profile(&invalid, 30.0, &cfg),
+            Err(TerrainFollowingError::InvalidProfile)
+        );
+        assert_eq!(
+            ctrl.step(&grid, Vec3::new(f64::NAN, 0.0, 50.0), 0.0, 5.0),
+            Err(TerrainFollowingError::NonFiniteInput)
+        );
+        assert_eq!(
+            ctrl.step(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, -1.0),
+            Err(TerrainFollowingError::OutOfEnvelope)
+        );
     }
 }

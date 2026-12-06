@@ -79,7 +79,10 @@ pub struct WatchdogConfig {
 
 impl Default for WatchdogConfig {
     fn default() -> Self {
-        Self { deadman_timeout_ms: 5_000, max_faulted_subsystems: 2 }
+        Self {
+            deadman_timeout_ms: 5_000,
+            max_faulted_subsystems: 2,
+        }
     }
 }
 
@@ -210,7 +213,10 @@ impl SwarmWatchdog {
 
     /// Removes a subsystem from active watchdog monitoring.
     pub fn unregister_subsystem(&mut self, id: &str) -> Result<(), WatchdogError> {
-        self.subsystems.remove(id).map(|_| ()).ok_or(WatchdogError::UnknownSubsystem)
+        self.subsystems
+            .remove(id)
+            .map(|_| ())
+            .ok_or(WatchdogError::UnknownSubsystem)
     }
 
     /// Records a monotonic heartbeat for `id`, restoring its health to `Healthy`.
@@ -218,7 +224,10 @@ impl SwarmWatchdog {
         if now_ms < self.last_tick_ms {
             return Err(WatchdogError::NonMonotonicTimestamp);
         }
-        let entry = self.subsystems.get_mut(id).ok_or(WatchdogError::UnknownSubsystem)?;
+        let entry = self
+            .subsystems
+            .get_mut(id)
+            .ok_or(WatchdogError::UnknownSubsystem)?;
         self.last_tick_ms = now_ms;
         entry.last_heartbeat_ms = now_ms;
         entry.missed_ticks = 0;
@@ -257,12 +266,20 @@ impl SwarmWatchdog {
     }
 
     /// Returns a live status snapshot for `id` evaluated at `now_ms`.
-    pub fn subsystem_status(&self, id: &str, now_ms: u64) -> Result<SubsystemStatus, WatchdogError> {
+    pub fn subsystem_status(
+        &self,
+        id: &str,
+        now_ms: u64,
+    ) -> Result<SubsystemStatus, WatchdogError> {
         if now_ms < self.last_tick_ms {
             return Err(WatchdogError::NonMonotonicTimestamp);
         }
-        let entry = self.subsystems.get(id).ok_or(WatchdogError::UnknownSubsystem)?;
-        let (missed_ticks, health, action) = evaluate_entry(entry, now_ms, self.config.deadman_timeout_ms);
+        let entry = self
+            .subsystems
+            .get(id)
+            .ok_or(WatchdogError::UnknownSubsystem)?;
+        let (missed_ticks, health, action) =
+            evaluate_entry(entry, now_ms, self.config.deadman_timeout_ms);
         Ok(SubsystemStatus {
             id: id.to_string(),
             health,
@@ -279,7 +296,8 @@ impl SwarmWatchdog {
             return Err(WatchdogError::NonMonotonicTimestamp);
         }
         let (mut healthy, mut degraded, mut failsafe) = (0usize, 0usize, 0usize);
-        let (mut worst, mut critical_failsafe, mut faulted) = (RecoveryAction::None, false, Vec::new());
+        let (mut worst, mut critical_failsafe, mut faulted) =
+            (RecoveryAction::None, false, Vec::new());
         for (id, entry) in &self.subsystems {
             let (_, health, action) = evaluate_entry(entry, now_ms, self.config.deadman_timeout_ms);
             worst = worst.max(action);
@@ -296,7 +314,8 @@ impl SwarmWatchdog {
                 }
             }
         }
-        let deadman_tripped = critical_failsafe || (degraded + failsafe) >= self.config.max_faulted_subsystems;
+        let deadman_tripped =
+            critical_failsafe || (degraded + failsafe) >= self.config.max_faulted_subsystems;
         Ok(FleetHealthSummary {
             total_subsystems: self.subsystems.len(),
             healthy_count: healthy,
@@ -344,7 +363,10 @@ mod tests {
 
     #[test]
     fn rejects_invalid_configs() {
-        let zero_to = SubsystemConfig { timeout_ms: 0, ..Default::default() };
+        let zero_to = SubsystemConfig {
+            timeout_ms: 0,
+            ..Default::default()
+        };
         assert_eq!(zero_to.validate(), Err(WatchdogError::InvalidConfig));
 
         let bad_order = SubsystemConfig {
@@ -354,26 +376,44 @@ mod tests {
         };
         assert_eq!(bad_order.validate(), Err(WatchdogError::InvalidConfig));
 
-        let bad_wd = WatchdogConfig { deadman_timeout_ms: 0, max_faulted_subsystems: 1 };
-        assert_eq!(SwarmWatchdog::new(bad_wd, 0).unwrap_err(), WatchdogError::InvalidConfig);
+        let bad_wd = WatchdogConfig {
+            deadman_timeout_ms: 0,
+            max_faulted_subsystems: 1,
+        };
+        assert_eq!(
+            SwarmWatchdog::new(bad_wd, 0).unwrap_err(),
+            WatchdogError::InvalidConfig
+        );
     }
 
     #[test]
     fn register_unregister_and_duplicate_checks() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 100).unwrap();
         let cfg = SubsystemConfig::default();
-        assert_eq!(wd.register_subsystem(" ", cfg, 100), Err(WatchdogError::InvalidInput));
+        assert_eq!(
+            wd.register_subsystem(" ", cfg, 100),
+            Err(WatchdogError::InvalidInput)
+        );
         wd.register_subsystem("nav", cfg, 100).unwrap();
-        assert_eq!(wd.register_subsystem("nav", cfg, 110), Err(WatchdogError::DuplicateSubsystem));
+        assert_eq!(
+            wd.register_subsystem("nav", cfg, 110),
+            Err(WatchdogError::DuplicateSubsystem)
+        );
         assert_eq!(wd.subsystem_count(), 1);
         wd.unregister_subsystem("nav").unwrap();
-        assert_eq!(wd.unregister_subsystem("nav"), Err(WatchdogError::UnknownSubsystem));
+        assert_eq!(
+            wd.unregister_subsystem("nav"),
+            Err(WatchdogError::UnknownSubsystem)
+        );
     }
 
     #[test]
     fn escalates_across_tiers_without_duplicates_and_recovers() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
-        let cfg = SubsystemConfig { timeout_ms: 100, ..Default::default() };
+        let cfg = SubsystemConfig {
+            timeout_ms: 100,
+            ..Default::default()
+        };
         wd.register_subsystem("comms", cfg, 0).unwrap();
 
         assert!(wd.tick(99).unwrap().is_empty());
@@ -381,7 +421,10 @@ mod tests {
         assert!(wd.tick(150).unwrap().is_empty());
         assert_eq!(wd.tick(200).unwrap()[0].action, RecoveryAction::SoftRestart);
         assert_eq!(wd.tick(300).unwrap()[0].action, RecoveryAction::Quarantine);
-        assert_eq!(wd.tick(500).unwrap()[0].action, RecoveryAction::EmergencyFailsafe);
+        assert_eq!(
+            wd.tick(500).unwrap()[0].action,
+            RecoveryAction::EmergencyFailsafe
+        );
         assert_eq!(wd.total_escalations(), 4);
 
         wd.record_heartbeat("comms", 520).unwrap();
@@ -394,19 +437,37 @@ mod tests {
     #[test]
     fn reset_subsystem_clears_fault_and_unknown_errors() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
-        wd.register_subsystem("imu", SubsystemConfig::default(), 0).unwrap();
-        assert_eq!(wd.tick(2_000).unwrap()[0].action, RecoveryAction::SoftRestart);
+        wd.register_subsystem("imu", SubsystemConfig::default(), 0)
+            .unwrap();
+        assert_eq!(
+            wd.tick(2_000).unwrap()[0].action,
+            RecoveryAction::SoftRestart
+        );
         wd.reset_subsystem("imu", 2_100).unwrap();
         assert_eq!(wd.subsystem_status("imu", 2_100).unwrap().missed_ticks, 0);
-        assert_eq!(wd.record_heartbeat("missing", 2_100), Err(WatchdogError::UnknownSubsystem));
+        assert_eq!(
+            wd.record_heartbeat("missing", 2_100),
+            Err(WatchdogError::UnknownSubsystem)
+        );
     }
 
     #[test]
     fn deadman_and_fleet_summary_aggregate_faults() {
-        let wd_cfg = WatchdogConfig { deadman_timeout_ms: 400, max_faulted_subsystems: 2 };
+        let wd_cfg = WatchdogConfig {
+            deadman_timeout_ms: 400,
+            max_faulted_subsystems: 2,
+        };
         let mut wd = SwarmWatchdog::new(wd_cfg, 0).unwrap();
-        let crit = SubsystemConfig { timeout_ms: 200, critical: true, ..Default::default() };
-        let aux = SubsystemConfig { timeout_ms: 150, critical: false, ..Default::default() };
+        let crit = SubsystemConfig {
+            timeout_ms: 200,
+            critical: true,
+            ..Default::default()
+        };
+        let aux = SubsystemConfig {
+            timeout_ms: 150,
+            critical: false,
+            ..Default::default()
+        };
         wd.register_subsystem("flight_ctrl", crit, 0).unwrap();
         wd.register_subsystem("lidar", aux, 0).unwrap();
 
@@ -427,7 +488,10 @@ mod tests {
     fn duplicate_registration_does_not_advance_clock() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 0).unwrap();
         let cfg = SubsystemConfig::default();
-        let display_cfg = SubsystemConfig { timeout_ms: 500, ..Default::default() };
+        let display_cfg = SubsystemConfig {
+            timeout_ms: 500,
+            ..Default::default()
+        };
 
         wd.register_subsystem("nav", cfg, 1).unwrap();
         assert_eq!(wd.last_tick_ms(), 1);
@@ -448,18 +512,30 @@ mod tests {
 
         wd.record_heartbeat("nav", 2).unwrap();
         assert_eq!(wd.last_tick_ms(), 2);
-        assert_eq!(wd.subsystem_status("display", 2).unwrap().last_heartbeat_ms, 2);
+        assert_eq!(
+            wd.subsystem_status("display", 2).unwrap().last_heartbeat_ms,
+            2
+        );
     }
 
     #[test]
     fn rejects_non_monotonic_timestamps() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 500).unwrap();
         let cfg = SubsystemConfig::default();
-        assert_eq!(wd.register_subsystem("gps", cfg, 400), Err(WatchdogError::NonMonotonicTimestamp));
+        assert_eq!(
+            wd.register_subsystem("gps", cfg, 400),
+            Err(WatchdogError::NonMonotonicTimestamp)
+        );
         wd.register_subsystem("gps", cfg, 500).unwrap();
-        assert_eq!(wd.record_heartbeat("gps", 499), Err(WatchdogError::NonMonotonicTimestamp));
+        assert_eq!(
+            wd.record_heartbeat("gps", 499),
+            Err(WatchdogError::NonMonotonicTimestamp)
+        );
         assert_eq!(wd.tick(450), Err(WatchdogError::NonMonotonicTimestamp));
-        assert_eq!(wd.fleet_health_summary(499).unwrap_err(), WatchdogError::NonMonotonicTimestamp);
+        assert_eq!(
+            wd.fleet_health_summary(499).unwrap_err(),
+            WatchdogError::NonMonotonicTimestamp
+        );
         assert_eq!(wd.last_tick_ms(), 500);
     }
 }
