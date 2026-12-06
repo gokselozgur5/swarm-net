@@ -62,9 +62,13 @@ def test_inclusion_proof_rejects_tampering() -> None:
     assert not verify_inclusion_proof({"seq": 1, "z": 31.0}, proof, tree.root)
     assert not verify_inclusion_proof(items[1], proof, expected_root="0" * 64)
     bad_step = replace(proof.steps[0], is_left=not proof.steps[0].is_left)
-    assert not verify_inclusion_proof(items[1], replace(proof, steps=(bad_step, *proof.steps[1:])))
+    assert not verify_inclusion_proof(
+        items[1], replace(proof, steps=(bad_step, *proof.steps[1:])), tree.root
+    )
     hex_bad = replace(proof.steps[0], sibling_hash="not-hex")
-    assert not verify_inclusion_proof(items[1], replace(proof, steps=(hex_bad, *proof.steps[1:])))
+    assert not verify_inclusion_proof(
+        items[1], replace(proof, steps=(hex_bad, *proof.steps[1:])), tree.root
+    )
 
 
 class _CustomTask:
@@ -155,7 +159,7 @@ def test_verification_rejects_malformed_digest_text() -> None:
     assert not verify_mission_integrity(items, "")
     assert not verify_mission_integrity(items, root[:32])
     assert not verify_inclusion_proof(items[0], proof, expected_root=non_ascii)
-    assert not verify_inclusion_proof(items[0], replace(proof, leaf_hash=non_ascii))
-    assert not verify_inclusion_proof(items[0], replace(proof, root=non_ascii))
+    assert not verify_inclusion_proof(items[0], replace(proof, leaf_hash=non_ascii), root)
+    assert not verify_inclusion_proof(items[0], replace(proof, root=non_ascii), root)
     assert verify_mission_integrity(items, root)
     assert not verify_mission_integrity(items, "ab" * 32)
