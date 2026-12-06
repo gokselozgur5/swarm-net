@@ -302,7 +302,7 @@ def detect_sla_breaches(
     completion_rate: float,
     policy: SlaPolicy,
 ) -> tuple[str, ...]:
-    """Return sorted breach identifiers for KPI metrics violating hard policy limits."""
+    """Return breach identifiers in policy order: packet_loss_exceeded, energy_efficiency_below_floor, formation_error_exceeded, completion_rate_below_floor."""
     _require_unit("packet_loss_rate", packet_loss_rate)
     _require_unit("energy_efficiency", energy_efficiency)
     _require_finite("formation_error_m", formation_error_m)
