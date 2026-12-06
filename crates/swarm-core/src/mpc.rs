@@ -119,9 +119,7 @@ impl MpcController {
             let prev_x = *xs.last().unwrap();
             let prev_v = *vs.last().unwrap();
             let next_v = prev_v.add(ak.scale(dt)).clamp_norm(self.config.max_speed);
-            let next_x = prev_x
-                .add(prev_v.scale(dt))
-                .add(ak.scale(0.5 * dt * dt));
+            let next_x = prev_x.add(prev_v.scale(dt)).add(ak.scale(0.5 * dt * dt));
             vs.push(next_v);
             xs.push(next_x);
         }
@@ -169,18 +167,25 @@ mod tests {
     fn rejects_invalid_config() {
         let mut cfg = MpcConfig::default();
         cfg.horizon = 0;
-        assert_eq!(MpcController::new(cfg).unwrap_err(), MpcError::InvalidHorizon);
+        assert_eq!(
+            MpcController::new(cfg).unwrap_err(),
+            MpcError::InvalidHorizon
+        );
 
         let mut cfg = MpcConfig::default();
         cfg.dt = -0.1;
-        assert_eq!(MpcController::new(cfg).unwrap_err(), MpcError::InvalidTimeStep);
+        assert_eq!(
+            MpcController::new(cfg).unwrap_err(),
+            MpcError::InvalidTimeStep
+        );
     }
 
     #[test]
     fn rejects_empty_reference() {
         let mpc = MpcController::new(MpcConfig::default()).unwrap();
         assert_eq!(
-            mpc.solve(Vec3::default(), Vec3::default(), &[]).unwrap_err(),
+            mpc.solve(Vec3::default(), Vec3::default(), &[])
+                .unwrap_err(),
             MpcError::EmptyReference
         );
     }
@@ -190,7 +195,9 @@ mod tests {
         let cfg = MpcConfig::default();
         let mpc = MpcController::new(cfg.clone()).unwrap();
         let target = Vec3::new(10.0, 0.0, 0.0);
-        let sol = mpc.solve(Vec3::default(), Vec3::default(), &[target]).unwrap();
+        let sol = mpc
+            .solve(Vec3::default(), Vec3::default(), &[target])
+            .unwrap();
         assert!(sol.command_accel.x > 0.0);
         assert!(sol.command_accel.norm() <= cfg.max_accel + 1e-9);
         assert!(sol.predicted_pos.x > 0.0);

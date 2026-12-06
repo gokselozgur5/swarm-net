@@ -37,8 +37,12 @@ impl fmt::Display for OpticalFlowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDimensions => write!(f, "frame dimensions must be at least 3x3"),
-            Self::BufferLengthMismatch => write!(f, "frame buffer length does not match width * height"),
-            Self::NonPositiveParameter => write!(f, "focal length, altitude, and dt must be positive"),
+            Self::BufferLengthMismatch => {
+                write!(f, "frame buffer length does not match width * height")
+            }
+            Self::NonPositiveParameter => {
+                write!(f, "focal length, altitude, and dt must be positive")
+            }
         }
     }
 }
@@ -63,7 +67,8 @@ pub fn estimate_flow_lucas_kanade(
     let r = config.window_radius.max(1);
     for y in 1..height - 1 {
         for x in 1..width - 1 {
-            let (mut sxx, mut syy, mut sxy, mut sxt, mut syt) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+            let (mut sxx, mut syy, mut sxy, mut sxt, mut syt) =
+                (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
             let y0 = y.saturating_sub(r).max(1);
             let y1 = (y + r).min(height - 2);
             let x0 = x.saturating_sub(r).max(1);
@@ -157,7 +162,8 @@ mod tests {
 
     #[test]
     fn ego_velocity_and_validation_work() {
-        let (vx, vy) = estimate_ego_velocity(FlowVector { dx: 2.0, dy: -1.0 }, 10.0, 500.0, 0.1).unwrap();
+        let (vx, vy) =
+            estimate_ego_velocity(FlowVector { dx: 2.0, dy: -1.0 }, 10.0, 500.0, 0.1).unwrap();
         assert!((vx - (-0.4)).abs() < 1e-5);
         assert!((vy - 0.2).abs() < 1e-5);
         assert_eq!(
