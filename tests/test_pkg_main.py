@@ -29,7 +29,8 @@ def test_pyproject_toml_exists() -> None:
 def test_declared_dependencies_match_shipped_imports() -> None:
     """NumPy is a base requirement; the viewer stays an extra."""
     root = Path(__file__).resolve().parent.parent
-    project = tomllib.loads((root / "pyproject.toml").read_bytes())["project"]
+    text = (root / "pyproject.toml").read_text(encoding="utf-8")
+    project = tomllib.loads(text)["project"]
     base = [item.split(">=")[0].split("==")[0].strip().lower() for item in project["dependencies"]]
     viewer = [
         item.split(">=")[0].split("==")[0].strip().lower()
