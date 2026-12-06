@@ -368,14 +368,39 @@ pub fn read_current_digest(value: &str) -> Option<Digest256> {
     Some(Digest256(out))
 }
 
+fn merkle_depth(count: usize) -> usize {
+    let mut depth = 0usize;
+    let mut span = 1usize;
+    while span < count {
+        span *= 2;
+        depth += 1;
+    }
+    depth
+}
+
 pub fn verify_ordered_step(
     step: &MissionStep,
     proof: &InclusionProof,
     commitment: &OrderedCommitment,
     trusted_index: usize,
+    trusted_count: usize,
 ) -> Result<(), MissionChecksumError> {
-    if proof.leaf_index != trusted_index || commitment.version != ORDERED_COMMITMENT_VERSION {
+    let depth_ok = proof.steps.len() == merkle_depth(trusted_count);
+    let metadata_ok = commitment.version == ORDERED_COMMITMENT_VERSION
+        && commitment.leaf_count == trusted_count
+        && trusted_index < trusted_count
+        && proof.leaf_index == trusted_index
+        && depth_ok;
+    if !metadata_ok {
         return Err(MissionChecksumError::InconsistentArchive);
+    }
+    let mut position = trusted_index;
+    for proof_step in &proof.steps {
+        let sibling_is_left = matches!(proof_step.side, HashSide::Left);
+        if sibling_is_left != (position % 2 == 1) {
+            return Err(MissionChecksumError::InconsistentArchive);
+        }
+        position /= 2;
     }
     verify_step(step, proof, commitment.digest)
 }
@@ -572,8 +597,25 @@ mod tests {
             assert_eq!(commitment.leaf_count, steps.len());
             for (idx, step) in steps.iter().enumerate() {
                 let proof = tree.generate_proof(idx).unwrap();
-                assert_eq!(verify_ordered_step(step, &proof, &commitment, idx), Ok(()));
+                assert_eq!(verify_ordered_step(step, &proof, &commitment, idx, steps.len()), Ok(()));
             }
         }
+    }
+
+    #[test]
+    fn ordered_verification_rejects_inconsistent_metadata() {
+        let three = vec![
+            MissionStep::Takeoff { altitude_m: 15.0 },
+            MissionStep::Hover { duration_s: 3.0 },
+            MissionStep::Land,
+        ];
+        let mut four = three.clone();
+        four.push(MissionStep::Land);
+        let short_tree = MissionMerkleTree::from_steps(&three).unwrap();
+        let long_tree = MissionMerkleTree::from_steps(&four).unwrap();
+        assert_eq!(short_tree.root(), long_tree.root());
+        let proof = short_tree.generate_proof(0).unwrap();
+        let err = verify_ordered_step(&three[0], &proof, &long_tree.ordered_commitment(), 0, 3);
+        assert_eq!(err, Err(MissionChecksumError::InconsistentArchive));
     }
 }
