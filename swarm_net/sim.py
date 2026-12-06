@@ -207,7 +207,8 @@ class SwarmSimulation:
                 continue
             nxt = self._aim_step(drone, task, dt)
             stalled = nxt == drone.position and nxt != task.target
-            if self.geofence.is_safe(nxt) and not stalled:
+            crosses = not self.geofence._segment_is_safe(drone.position, nxt)
+            if self.geofence.is_safe(nxt) and not stalled and not crosses:
                 continue
             task.assigned_to = None
             drone.active_task_id = None
@@ -245,15 +246,18 @@ class SwarmSimulation:
             if task.assigned_to != drone.drone_id or not task.target.is_finite():
                 continue
             nxt = self._aim_step(drone, task, dt)
-            if self.geofence is not None and not self.geofence.is_safe(nxt):
+            if self.geofence is not None and (
+                not self.geofence.is_safe(nxt)
+                or not self.geofence._segment_is_safe(drone.position, nxt)
+            ):
                 outside = (
                     self.geofence.bounds is not None
                     and self.geofence.bounds.clamp(drone.position) != drone.position
                 )
-                in_zone = any(
+                blocked = not self.geofence._segment_is_safe(drone.position, nxt) or any(
                     zone.contains(nxt, self.geofence.safety_margin) for zone in self.geofence.zones
                 )
-                if not outside or in_zone:
+                if not outside or blocked:
                     continue
             drone.position = nxt
             if nxt == task.target:
