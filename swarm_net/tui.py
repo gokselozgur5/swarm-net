@@ -88,25 +88,32 @@ def run_tui(
 ) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
     require_viewer_extra()
-    logging.disable(logging.INFO)
-    state = build_mission_state("patrol")
-    planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
-    preview = f"ws://{host}:{DEFAULT_FOXGLOVE_PORT}"
-    threading.Thread(
-        target=lambda: asyncio.run(_serve_ws(state, host, DEFAULT_FOXGLOVE_PORT)),
-        daemon=True,
-    ).start()
-    print(f"SWARM-NET TUI | Foxglove WS: {preview} | Type 'quit' to exit")
-    while True:
-        try:
-            cmd = input("swarm-tui> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            break
-        if not cmd:
-            continue
-        if cmd.lower() in {"quit", "exit", "q"}:
-            break
-        print("Plan:", apply_prompt_to_state(planner, cmd, state))
+    fox_log = logging.getLogger("FoxgloveServer")
+    prior_disable = logging.root.manager.disable
+    prior_level = fox_log.level
+    fox_log.setLevel(max(prior_level, logging.WARNING))
+    try:
+        state = build_mission_state("patrol")
+        planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
+        preview = f"ws://{host}:{DEFAULT_FOXGLOVE_PORT}"
+        threading.Thread(
+            target=lambda: asyncio.run(_serve_ws(state, host, DEFAULT_FOXGLOVE_PORT)),
+            daemon=True,
+        ).start()
+        print(f"SWARM-NET TUI | Foxglove WS: {preview} | Type 'quit' to exit")
+        while True:
+            try:
+                cmd = input("swarm-tui> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                break
+            if not cmd:
+                continue
+            if cmd.lower() in {"quit", "exit", "q"}:
+                break
+            print("Plan:", apply_prompt_to_state(planner, cmd, state))
+    finally:
+        fox_log.setLevel(prior_level)
+        logging.disable(prior_disable)
 
 
 if __name__ == "__main__":
