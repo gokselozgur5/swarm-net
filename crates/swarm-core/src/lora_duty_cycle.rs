@@ -144,10 +144,12 @@ pub fn estimate_airtime(params: &LoRaFrameParams) -> Result<AirtimeEstimate, Dut
     params.validate()?;
     let sf = params.sf.as_u8() as i32;
     let symbol_duration_ms = (1u32 << params.sf.as_u8()) as f64 * 1_000.0 / params.bw.hz() as f64;
-    let ldro = params.low_data_rate_opt.unwrap_or(symbol_duration_ms >= 16.0);
-    let num = 8 * i32::from(params.payload_bytes) - 4 * sf + 28
-        + 16 * i32::from(params.crc_enabled)
-        - 20 * i32::from(!params.explicit_header);
+    let ldro = params
+        .low_data_rate_opt
+        .unwrap_or(symbol_duration_ms >= 16.0);
+    let num =
+        8 * i32::from(params.payload_bytes) - 4 * sf + 28 + 16 * i32::from(params.crc_enabled)
+            - 20 * i32::from(!params.explicit_header);
     let den = 4 * (sf - 2 * i32::from(ldro));
     let ceil_blocks = if num <= 0 { 0 } else { (num + den - 1) / den };
     let payload_symbols = (8 + ceil_blocks * (i32::from(params.cr.cr_param()) + 4)) as u32;
@@ -183,12 +185,20 @@ impl Default for DutyCycleConfig {
 impl DutyCycleConfig {
     /// ETSI EN 300 220 sub-band G1 1% duty-cycle over a 1-hour sliding window.
     pub const fn eu868_one_percent() -> Self {
-        Self { duty_cycle_fraction: 0.01, window_ms: 3_600_000, safety_margin_us: 0 }
+        Self {
+            duty_cycle_fraction: 0.01,
+            window_ms: 3_600_000,
+            safety_margin_us: 0,
+        }
     }
 
     /// ETSI EN 300 220 sub-band G3 10% duty-cycle over a 1-hour sliding window.
     pub const fn eu868_ten_percent() -> Self {
-        Self { duty_cycle_fraction: 0.10, window_ms: 3_600_000, safety_margin_us: 0 }
+        Self {
+            duty_cycle_fraction: 0.10,
+            window_ms: 3_600_000,
+            safety_margin_us: 0,
+        }
     }
 
     /// Returns the effective airtime budget in microseconds within one window.
@@ -247,7 +257,11 @@ impl DutyCycleRegulator {
     /// Creates a validated regulator with an empty transmission history.
     pub fn new(config: DutyCycleConfig) -> Result<Self, DutyCycleError> {
         config.validate()?;
-        Ok(Self { config, history: VecDeque::new(), last_now_ms: 0 })
+        Ok(Self {
+            config,
+            history: VecDeque::new(),
+            last_now_ms: 0,
+        })
     }
 
     /// Returns the active duty-cycle configuration.
@@ -310,7 +324,10 @@ impl DutyCycleRegulator {
     pub fn record_airtime(&mut self, now_ms: u64, airtime_us: u64) -> Result<(), DutyCycleError> {
         self.prune_expired(now_ms)?;
         if airtime_us > 0 {
-            self.history.push_back(TxRecord { start_us: now_ms.saturating_mul(1_000), airtime_us });
+            self.history.push_back(TxRecord {
+                start_us: now_ms.saturating_mul(1_000),
+                airtime_us,
+            });
         }
         Ok(())
     }
@@ -343,7 +360,11 @@ impl DutyCycleRegulator {
     }
 
     /// Evaluates whether a packet with `airtime_us` can transmit at `now_ms`.
-    pub fn evaluate_airtime(&self, now_ms: u64, airtime_us: u64) -> Result<TxPermit, DutyCycleError> {
+    pub fn evaluate_airtime(
+        &self,
+        now_ms: u64,
+        airtime_us: u64,
+    ) -> Result<TxPermit, DutyCycleError> {
         let budget_us = self.config.budget_us();
         if airtime_us > budget_us {
             return Err(DutyCycleError::AirtimeExceedsBudget);
@@ -357,17 +378,33 @@ impl DutyCycleRegulator {
             self.estimate_next_slot_ms(now_ms, airtime_us - remaining_us)
         };
         let wait_ms = next_available_ms.saturating_sub(now_ms);
-        Ok(TxPermit { allowed, airtime_us, used_us, budget_us, remaining_us, next_available_ms, wait_ms })
+        Ok(TxPermit {
+            allowed,
+            airtime_us,
+            used_us,
+            budget_us,
+            remaining_us,
+            next_available_ms,
+            wait_ms,
+        })
     }
 
     /// Evaluates transmit permission for a LoRa frame at `now_ms`.
-    pub fn evaluate_frame(&self, now_ms: u64, frame: &LoRaFrameParams) -> Result<TxPermit, DutyCycleError> {
+    pub fn evaluate_frame(
+        &self,
+        now_ms: u64,
+        frame: &LoRaFrameParams,
+    ) -> Result<TxPermit, DutyCycleError> {
         let est = estimate_airtime(frame)?;
         self.evaluate_airtime(now_ms, est.total_us)
     }
 
     /// Checks airtime permission and records the transmission if allowed.
-    pub fn try_transmit_airtime(&mut self, now_ms: u64, airtime_us: u64) -> Result<TxPermit, DutyCycleError> {
+    pub fn try_transmit_airtime(
+        &mut self,
+        now_ms: u64,
+        airtime_us: u64,
+    ) -> Result<TxPermit, DutyCycleError> {
         let permit = self.evaluate_airtime(now_ms, airtime_us)?;
         if permit.allowed {
             self.record_airtime(now_ms, airtime_us)?;
@@ -376,7 +413,11 @@ impl DutyCycleRegulator {
     }
 
     /// Checks frame permission and records its computed airtime if allowed.
-    pub fn try_transmit_frame(&mut self, now_ms: u64, frame: &LoRaFrameParams) -> Result<TxPermit, DutyCycleError> {
+    pub fn try_transmit_frame(
+        &mut self,
+        now_ms: u64,
+        frame: &LoRaFrameParams,
+    ) -> Result<TxPermit, DutyCycleError> {
         let est = estimate_airtime(frame)?;
         self.try_transmit_airtime(now_ms, est.total_us)
     }
@@ -388,14 +429,20 @@ mod tests {
 
     #[test]
     fn semtech_toa_sf7_and_sf12_reference_values() {
-        let sf7 = LoRaFrameParams { payload_bytes: 10, ..Default::default() };
+        let sf7 = LoRaFrameParams {
+            payload_bytes: 10,
+            ..Default::default()
+        };
         let est7 = estimate_airtime(&sf7).unwrap();
         assert_eq!(est7.payload_symbols, 28);
         assert!(!est7.low_data_rate_opt);
         assert!((est7.total_ms - 41.216).abs() < 1e-6);
         assert_eq!(est7.total_us, 41_216);
 
-        let sf12 = LoRaFrameParams { sf: SpreadingFactor::Sf12, ..sf7 };
+        let sf12 = LoRaFrameParams {
+            sf: SpreadingFactor::Sf12,
+            ..sf7
+        };
         let est12 = estimate_airtime(&sf12).unwrap();
         assert_eq!(est12.payload_symbols, 18);
         assert!(est12.low_data_rate_opt);
@@ -404,12 +451,30 @@ mod tests {
 
     #[test]
     fn parameter_variants_and_validation_errors() {
-        assert_eq!(SpreadingFactor::from_u8(6), Err(DutyCycleError::InvalidSpreadingFactor));
-        assert_eq!(LoRaBandwidth::from_hz(62_500), Err(DutyCycleError::InvalidBandwidth));
-        let bad_pl = LoRaFrameParams { payload_bytes: 256, ..Default::default() };
-        assert_eq!(estimate_airtime(&bad_pl), Err(DutyCycleError::InvalidFrameParams));
-        let bad_pre = LoRaFrameParams { preamble_symbols: 5, ..Default::default() };
-        assert_eq!(estimate_airtime(&bad_pre), Err(DutyCycleError::InvalidFrameParams));
+        assert_eq!(
+            SpreadingFactor::from_u8(6),
+            Err(DutyCycleError::InvalidSpreadingFactor)
+        );
+        assert_eq!(
+            LoRaBandwidth::from_hz(62_500),
+            Err(DutyCycleError::InvalidBandwidth)
+        );
+        let bad_pl = LoRaFrameParams {
+            payload_bytes: 256,
+            ..Default::default()
+        };
+        assert_eq!(
+            estimate_airtime(&bad_pl),
+            Err(DutyCycleError::InvalidFrameParams)
+        );
+        let bad_pre = LoRaFrameParams {
+            preamble_symbols: 5,
+            ..Default::default()
+        };
+        assert_eq!(
+            estimate_airtime(&bad_pre),
+            Err(DutyCycleError::InvalidFrameParams)
+        );
 
         let implicit = LoRaFrameParams {
             sf: SpreadingFactor::Sf9,
@@ -426,7 +491,11 @@ mod tests {
 
     #[test]
     fn sliding_window_budget_and_next_slot_estimator() {
-        let cfg = DutyCycleConfig { duty_cycle_fraction: 0.10, window_ms: 10_000, safety_margin_us: 0 };
+        let cfg = DutyCycleConfig {
+            duty_cycle_fraction: 0.10,
+            window_ms: 10_000,
+            safety_margin_us: 0,
+        };
         let mut reg = DutyCycleRegulator::new(cfg).unwrap();
         assert_eq!(reg.config().budget_us(), 1_000_000);
 
@@ -439,24 +508,46 @@ mod tests {
         assert_eq!(denied.next_available_ms, 11_200);
         assert_eq!(denied.wait_ms, 9_200);
 
-        let at_slot = reg.try_transmit_airtime(denied.next_available_ms, 600_000).unwrap();
+        let at_slot = reg
+            .try_transmit_airtime(denied.next_available_ms, 600_000)
+            .unwrap();
         assert!(at_slot.allowed);
-        assert_eq!(reg.remaining_budget_us(denied.next_available_ms).unwrap(), 0);
+        assert_eq!(
+            reg.remaining_budget_us(denied.next_available_ms).unwrap(),
+            0
+        );
     }
 
     #[test]
     fn clock_regression_oversized_and_frame_transmit() {
-        let cfg = DutyCycleConfig { duty_cycle_fraction: 0.01, window_ms: 1_000, safety_margin_us: 0 };
+        let cfg = DutyCycleConfig {
+            duty_cycle_fraction: 0.01,
+            window_ms: 1_000,
+            safety_margin_us: 0,
+        };
         let reg = DutyCycleRegulator::new(cfg).unwrap();
-        assert_eq!(reg.evaluate_airtime(0, 20_000), Err(DutyCycleError::AirtimeExceedsBudget));
+        assert_eq!(
+            reg.evaluate_airtime(0, 20_000),
+            Err(DutyCycleError::AirtimeExceedsBudget)
+        );
 
-        let frame = LoRaFrameParams { payload_bytes: 0, ..Default::default() };
+        let frame = LoRaFrameParams {
+            payload_bytes: 0,
+            ..Default::default()
+        };
         let est = estimate_airtime(&frame).unwrap();
         let cfg2 = DutyCycleConfig::eu868_one_percent();
         let mut reg2 = DutyCycleRegulator::new(cfg2).unwrap();
         assert!(reg2.try_transmit_frame(5_000, &frame).unwrap().allowed);
         assert!(reg2.utilization_ratio(5_000).unwrap() > 0.0);
-        assert_eq!(reg2.used_airtime_us(4_999), Err(DutyCycleError::ClockRegression));
-        assert_eq!(reg2.prune_expired(5_000 + cfg2.window_ms + est.total_us / 1_000 + 1).unwrap(), 1);
+        assert_eq!(
+            reg2.used_airtime_us(4_999),
+            Err(DutyCycleError::ClockRegression)
+        );
+        assert_eq!(
+            reg2.prune_expired(5_000 + cfg2.window_ms + est.total_us / 1_000 + 1)
+                .unwrap(),
+            1
+        );
     }
 }

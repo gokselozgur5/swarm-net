@@ -32,7 +32,8 @@ impl PlaneModel {
 
     /// Evaluates plane elevation `z` at `(x, y)` if the normal is non-horizontal.
     pub fn height_at(&self, x: f64, y: f64) -> Option<f64> {
-        (self.normal.z > 1e-9).then(|| -(self.normal.x * x + self.normal.y * y + self.d) / self.normal.z)
+        (self.normal.z > 1e-9)
+            .then(|| -(self.normal.x * x + self.normal.y * y + self.d) / self.normal.z)
     }
 }
 
@@ -47,7 +48,12 @@ pub struct RansacConfig {
 
 impl Default for RansacConfig {
     fn default() -> Self {
-        Self { max_iterations: 64, inlier_threshold_m: 0.08, seed: 0x9E37_79B9_7F4A_7C15, min_cross_norm: 1e-4 }
+        Self {
+            max_iterations: 64,
+            inlier_threshold_m: 0.08,
+            seed: 0x9E37_79B9_7F4A_7C15,
+            min_cross_norm: 1e-4,
+        }
     }
 }
 
@@ -55,13 +61,19 @@ impl RansacConfig {
     /// Validates finite positive threshold, non-zero iteration budget, and area guard.
     pub fn validate(&self) -> Result<(), GroundPlaneError> {
         if self.max_iterations == 0 {
-            return Err(GroundPlaneError::InvalidConfig("max_iterations must be positive"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "max_iterations must be positive",
+            ));
         }
         if !self.inlier_threshold_m.is_finite() || self.inlier_threshold_m <= 0.0 {
-            return Err(GroundPlaneError::InvalidConfig("inlier_threshold_m must be positive"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "inlier_threshold_m must be positive",
+            ));
         }
         if !self.min_cross_norm.is_finite() || self.min_cross_norm <= 0.0 {
-            return Err(GroundPlaneError::InvalidConfig("min_cross_norm must be positive"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "min_cross_norm must be positive",
+            ));
         }
         Ok(())
     }
@@ -78,7 +90,12 @@ pub struct LandingSafetyConfig {
 
 impl Default for LandingSafetyConfig {
     fn default() -> Self {
-        Self { max_tilt_deg: 12.0, max_roughness_rms_m: 0.06, min_inlier_ratio: 0.60, min_inliers: 6 }
+        Self {
+            max_tilt_deg: 12.0,
+            max_roughness_rms_m: 0.06,
+            min_inlier_ratio: 0.60,
+            min_inliers: 6,
+        }
     }
 }
 
@@ -86,16 +103,24 @@ impl LandingSafetyConfig {
     /// Validates finite landing slope, roughness, and inlier support bounds.
     pub fn validate(&self) -> Result<(), GroundPlaneError> {
         if !self.max_tilt_deg.is_finite() || !(0.0..90.0).contains(&self.max_tilt_deg) {
-            return Err(GroundPlaneError::InvalidConfig("max_tilt_deg must be in [0, 90)"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "max_tilt_deg must be in [0, 90)",
+            ));
         }
         if !self.max_roughness_rms_m.is_finite() || self.max_roughness_rms_m < 0.0 {
-            return Err(GroundPlaneError::InvalidConfig("max_roughness_rms_m must be non-negative"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "max_roughness_rms_m must be non-negative",
+            ));
         }
         if !self.min_inlier_ratio.is_finite() || !(0.0..=1.0).contains(&self.min_inlier_ratio) {
-            return Err(GroundPlaneError::InvalidConfig("min_inlier_ratio must be in [0, 1]"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "min_inlier_ratio must be in [0, 1]",
+            ));
         }
         if self.min_inliers < 3 {
-            return Err(GroundPlaneError::InvalidConfig("min_inliers must be at least 3"));
+            return Err(GroundPlaneError::InvalidConfig(
+                "min_inliers must be at least 3",
+            ));
         }
         Ok(())
     }
@@ -131,7 +156,11 @@ pub struct LandingAssessment {
 }
 
 fn cross(a: Vec3, b: Vec3) -> Vec3 {
-    Vec3::new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+    Vec3::new(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
 }
 
 /// Fits an upward-oriented plane through three points, returning `None` if collinear.
@@ -151,7 +180,12 @@ pub fn fit_plane_from_three_points(
         normal = normal.scale(-1.0);
     }
     let tilt_rad = normal.z.clamp(-1.0, 1.0).acos();
-    Some(PlaneModel { normal, d: -normal.dot(p0), tilt_rad, tilt_deg: tilt_rad.to_degrees() })
+    Some(PlaneModel {
+        normal,
+        d: -normal.dot(p0),
+        tilt_rad,
+        tilt_deg: tilt_rad.to_degrees(),
+    })
 }
 
 /// Evaluates `(inlier_count, roughness_rms_m, max_inlier_error_m, centroid)` for a plane.
@@ -188,11 +222,17 @@ fn sample_triplet(seed: u64, iter: usize, len: usize) -> (usize, usize, usize) {
     let s = seed ^ (iter as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
     let i0 = (splitmix64(s) as usize) % len;
     let mut i1 = (splitmix64(s.wrapping_add(1)) as usize) % (len - 1);
-    if i1 >= i0 { i1 += 1; }
+    if i1 >= i0 {
+        i1 += 1;
+    }
     let (lo, hi) = if i0 < i1 { (i0, i1) } else { (i1, i0) };
     let mut i2 = (splitmix64(s.wrapping_add(2)) as usize) % (len - 2);
-    if i2 >= lo { i2 += 1; }
-    if i2 >= hi { i2 += 1; }
+    if i2 >= lo {
+        i2 += 1;
+    }
+    if i2 >= hi {
+        i2 += 1;
+    }
     (i0, i1, i2)
 }
 
@@ -202,14 +242,21 @@ pub fn estimate_ground_plane(
     cfg: &RansacConfig,
 ) -> Result<GroundPlaneEstimate, GroundPlaneError> {
     cfg.validate()?;
-    if points.len() < 3 { return Err(GroundPlaneError::InsufficientPoints); }
-    if points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite()) {
+    if points.len() < 3 {
+        return Err(GroundPlaneError::InsufficientPoints);
+    }
+    if points
+        .iter()
+        .any(|p| !p.x.is_finite() || !p.y.is_finite() || !p.z.is_finite())
+    {
         return Err(GroundPlaneError::NonFinitePoint);
     }
     let mut best: Option<GroundPlaneEstimate> = None;
     for iter in 0..cfg.max_iterations {
         let (i0, i1, i2) = sample_triplet(cfg.seed, iter, points.len());
-        let Some(plane) = fit_plane_from_three_points(points[i0], points[i1], points[i2], cfg.min_cross_norm) else {
+        let Some(plane) =
+            fit_plane_from_three_points(points[i0], points[i1], points[i2], cfg.min_cross_norm)
+        else {
             continue;
         };
         let (inlier_count, roughness_rms_m, max_inlier_error_m, centroid) =
@@ -220,7 +267,15 @@ pub fn estimate_ground_plane(
         });
         if better {
             let inlier_ratio = inlier_count as f64 / points.len() as f64;
-            best = Some(GroundPlaneEstimate { plane, inlier_count, total_points: points.len(), inlier_ratio, roughness_rms_m, max_inlier_error_m, centroid });
+            best = Some(GroundPlaneEstimate {
+                plane,
+                inlier_count,
+                total_points: points.len(),
+                inlier_ratio,
+                roughness_rms_m,
+                max_inlier_error_m,
+                centroid,
+            });
         }
     }
     best.ok_or(GroundPlaneError::DegenerateCloud)
@@ -243,7 +298,11 @@ pub fn evaluate_landing_safety(
     } else {
         None
     };
-    Ok(LandingAssessment { safe: rejection.is_none(), estimate, rejection })
+    Ok(LandingAssessment {
+        safe: rejection.is_none(),
+        estimate,
+        rejection,
+    })
 }
 
 /// Runs deterministic RANSAC ground fitting and evaluates landing site safety.
@@ -295,13 +354,36 @@ mod tests {
     #[test]
     fn validation_rejects_bad_inputs_and_degenerate_clouds() {
         let cfg = RansacConfig::default();
-        assert_eq!(estimate_ground_plane(&[Vec3::default(); 2], &cfg), Err(GroundPlaneError::InsufficientPoints));
-        let nan_pts = [Vec3::default(), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, f64::NAN, 0.0)];
-        assert_eq!(estimate_ground_plane(&nan_pts, &cfg), Err(GroundPlaneError::NonFinitePoint));
-        let line = [Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0)];
-        assert_eq!(estimate_ground_plane(&line, &cfg), Err(GroundPlaneError::DegenerateCloud));
-        let bad_cfg = RansacConfig { inlier_threshold_m: 0.0, ..cfg };
-        assert!(matches!(estimate_ground_plane(&line, &bad_cfg), Err(GroundPlaneError::InvalidConfig(_))));
+        assert_eq!(
+            estimate_ground_plane(&[Vec3::default(); 2], &cfg),
+            Err(GroundPlaneError::InsufficientPoints)
+        );
+        let nan_pts = [
+            Vec3::default(),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, f64::NAN, 0.0),
+        ];
+        assert_eq!(
+            estimate_ground_plane(&nan_pts, &cfg),
+            Err(GroundPlaneError::NonFinitePoint)
+        );
+        let line = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(2.0, 0.0, 0.0),
+        ];
+        assert_eq!(
+            estimate_ground_plane(&line, &cfg),
+            Err(GroundPlaneError::DegenerateCloud)
+        );
+        let bad_cfg = RansacConfig {
+            inlier_threshold_m: 0.0,
+            ..cfg
+        };
+        assert!(matches!(
+            estimate_ground_plane(&line, &bad_cfg),
+            Err(GroundPlaneError::InvalidConfig(_))
+        ));
     }
 
     #[test]
@@ -314,7 +396,11 @@ mod tests {
             }
         }
         pts.extend_from_slice(&[Vec3::new(1.0, 1.0, 2.5), Vec3::new(2.0, 2.0, -3.0)]);
-        let cfg = RansacConfig { max_iterations: 96, inlier_threshold_m: 0.05, ..RansacConfig::default() };
+        let cfg = RansacConfig {
+            max_iterations: 96,
+            inlier_threshold_m: 0.05,
+            ..RansacConfig::default()
+        };
         let est1 = estimate_ground_plane(&pts, &cfg).unwrap();
         let est2 = estimate_ground_plane(&pts, &cfg).unwrap();
         assert_eq!(est1, est2);
@@ -329,16 +415,60 @@ mod tests {
         let ransac = RansacConfig::default();
         let safety = LandingSafetyConfig::default();
         let steep = vec![
-            Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.4), Vec3::new(0.0, 1.0, 0.0),
-            Vec3::new(1.0, 1.0, 0.4), Vec3::new(2.0, 0.0, 0.8), Vec3::new(2.0, 1.0, 0.8),
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.4),
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.4),
+            Vec3::new(2.0, 0.0, 0.8),
+            Vec3::new(2.0, 1.0, 0.8),
         ];
-        assert_eq!(assess_landing_site(&steep, &ransac, &safety).unwrap().rejection, Some(LandingRejection::ExcessiveTilt));
-        let sparse = vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 1.0, 0.0)];
-        assert_eq!(assess_landing_site(&sparse, &ransac, &safety).unwrap().rejection, Some(LandingRejection::InsufficientInliers));
+        assert_eq!(
+            assess_landing_site(&steep, &ransac, &safety)
+                .unwrap()
+                .rejection,
+            Some(LandingRejection::ExcessiveTilt)
+        );
+        let sparse = vec![
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+        ];
+        assert_eq!(
+            assess_landing_site(&sparse, &ransac, &safety)
+                .unwrap()
+                .rejection,
+            Some(LandingRejection::InsufficientInliers)
+        );
         let rough_pts: Vec<Vec3> = (0..8)
-            .map(|i| Vec3::new((i / 2) as f64, (i % 2) as f64, if (i / 2 + i % 2) % 2 == 0 { 0.05 } else { -0.05 }))
+            .map(|i| {
+                Vec3::new(
+                    (i / 2) as f64,
+                    (i % 2) as f64,
+                    if (i / 2 + i % 2) % 2 == 0 {
+                        0.05
+                    } else {
+                        -0.05
+                    },
+                )
+            })
             .collect();
-        let rough_ransac = RansacConfig { inlier_threshold_m: 0.12, ..ransac };
-        assert_eq!(assess_landing_site(&rough_pts, &rough_ransac, &LandingSafetyConfig { max_roughness_rms_m: 0.03, ..safety }).unwrap().rejection, Some(LandingRejection::ExcessiveRoughness));
+        let rough_ransac = RansacConfig {
+            inlier_threshold_m: 0.12,
+            ..ransac
+        };
+        assert_eq!(
+            assess_landing_site(
+                &rough_pts,
+                &rough_ransac,
+                &LandingSafetyConfig {
+                    max_roughness_rms_m: 0.03,
+                    ..safety
+                }
+            )
+            .unwrap()
+            .rejection,
+            Some(LandingRejection::ExcessiveRoughness)
+        );
     }
 }

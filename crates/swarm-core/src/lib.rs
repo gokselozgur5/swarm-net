@@ -24,9 +24,9 @@ pub mod acoustic_beacon;
 pub mod acoustic_modem;
 pub mod adsb;
 pub mod aero_drag;
-pub mod airspeed_cal;
 pub mod airspace;
 pub mod airspace_notam;
+pub mod airspeed_cal;
 pub mod apriltag;
 pub mod auction;
 pub mod audit;
@@ -156,15 +156,15 @@ pub use adsb::{
 pub use aero_drag::{
     drag_force_n, dynamic_pressure_pa, terminal_velocity_mps, AeroDragConfig, AeroDragError,
 };
+pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
+pub use airspace_notam::{
+    NotamError, NotamNotice, NotamRegistry, NotamSeverity, RerouteAdvisory, TfrVolume, TimeWindow,
+};
 pub use airspeed_cal::{
     cas_to_tas_mps, correct_differential_pressure_pa, dp_to_cas_mps, dp_to_ias_mps,
     estimate_scale_and_offset, estimate_zero_offset_pa, tas_to_cas_mps, AirspeedCalError,
     AirspeedCalibrator, AirspeedEstimate, CalibrationFit, PitotCalibration,
     SEA_LEVEL_SPEED_OF_SOUND_MPS,
-};
-pub use airspace::{AirspaceCorridor, AirspaceError, AirspaceManager, AltitudeBand};
-pub use airspace_notam::{
-    NotamError, NotamNotice, NotamRegistry, NotamSeverity, RerouteAdvisory, TfrVolume, TimeWindow,
 };
 pub use apriltag::{
     estimate_tag_pose, AprilTagError, CameraIntrinsics, TagDetection, TagFamily, TagPose,
@@ -193,8 +193,8 @@ pub use cbf_3d::{barrier_value, filter_velocity, CbfConfig, CbfError};
 pub use checkpoint::{fnv1a_64, Checkpoint, CheckpointError, CheckpointStore};
 pub use clock_sync::{
     compute_exchange_sample, estimate_linear_drift, local_to_swarm_time, reject_outliers,
-    swarm_to_local_time, ClockModel, ClockSample, ClockSyncConfig, ClockSyncError,
-    ClockSyncFilter, TimestampExchange,
+    swarm_to_local_time, ClockModel, ClockSample, ClockSyncConfig, ClockSyncError, ClockSyncFilter,
+    TimestampExchange,
 };
 pub use comms_blackout::{
     classify_blackout_phase, compute_drift_radius, propagate_dead_reckoning,
@@ -237,7 +237,6 @@ pub use formation_morph::{
     adapt_formation_slots, plan_formation_morph, step_morph_transition, CorridorConstraint,
     FormationMorphError, MorphAgent, MorphConfig, MorphPlan, RoleAssignment,
 };
-pub use imu_preint::{ImuBias, ImuPreintError, ImuPreintegrator};
 pub use geo_corridor::{
     point_to_segment_distance_3d, segment_to_segment_distance_3d, CorridorConflict,
     CorridorReservation, GeoCorridor, GeoCorridorError, GeoCorridorRegistry, ShiftConfig,
@@ -260,23 +259,23 @@ pub use gimbal_stabilizer::{
 };
 pub use glideslope::{
     compute_descent_rate_cmd, compute_glideslope_error, flare_vertical_profile,
-    should_trigger_go_around, ApproachGeometry, ApproachPhase, GlideslopeCommand,
-    GlideslopeConfig, GlideslopeController, GlideslopeError, GlideslopeErrorMetrics,
-    GoAroundReason,
+    should_trigger_go_around, ApproachGeometry, ApproachPhase, GlideslopeCommand, GlideslopeConfig,
+    GlideslopeController, GlideslopeError, GlideslopeErrorMetrics, GoAroundReason,
 };
 pub use gossip::{GossipEntry, GossipNode};
 pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
-pub use icp::{
-    find_correspondences, icp_align_2d, solve_rigid_2d, transform_point, IcpConfig, IcpError,
-    IcpResult, Transform2D,
-};
 pub use icing_guard::{
     classify_icing_risk, classify_pitot_status, compute_dew_point_spread_c,
     compute_pitot_residual_mps, compute_thrust_efficiency_drop, recommend_icing_action,
     IcingAction, IcingAssessment, IcingGuard, IcingGuardConfig, IcingGuardError, IcingRiskLevel,
     IcingSample, PitotStatus,
 };
+pub use icp::{
+    find_correspondences, icp_align_2d, solve_rigid_2d, transform_point, IcpConfig, IcpError,
+    IcpResult, Transform2D,
+};
+pub use imu_preint::{ImuBias, ImuPreintError, ImuPreintegrator};
 pub use jamming::{deterministic_roll, is_packet_dropped, JamZone, JammingFilter};
 pub use lidar::{is_path_clear, nearest_obstacle, simulate_lidar_scan, LidarConfig, LidarScan};
 pub use lidar_ground_plane::{
@@ -358,21 +357,21 @@ pub use propeller_efficiency::{
 };
 pub use relay::{plan_relay_positions, select_best_relay, RelayConfig, RelayError, RelayNode};
 pub use replay::{ReplayFrame, ReplayLog, ReplayPlayer};
-pub use rtk_gps::{
-    estimated_accuracy_m, validate_solution, RtkConfig, RtkError, RtkFixMode, RtkSolution,
-};
 pub use rf_prop::{
     evaluate_link_budget, free_space_path_loss_db, log_distance_path_loss_db, path_loss_db,
     RfLinkBudget, RfLinkConfig, RfModel,
 };
 pub use ros2_bridge::{
-    build_namespaced_topic, validate_topic_name, Durability, HistoryPolicy, Reliability, Ros2Bridge,
-    Ros2Error, Ros2Header, Ros2Message, Ros2Qos,
+    build_namespaced_topic, validate_topic_name, Durability, HistoryPolicy, Reliability,
+    Ros2Bridge, Ros2Error, Ros2Header, Ros2Message, Ros2Qos,
 };
 pub use rotor_fault::{
     build_mixer_matrix, compute_achieved_wrench, evaluate_rotor_fault, AirframeType,
     AllocationResult, FaultRecoveryMode, RotorConfig, RotorFaultError, RotorHealthMask,
     WrenchCommand,
+};
+pub use rtk_gps::{
+    estimated_accuracy_m, validate_solution, RtkConfig, RtkError, RtkFixMode, RtkSolution,
 };
 pub use sar_grid::{SarGridConfig, SarGridError, SarGridPlanner, SarSector};
 pub use sar_sweep::{
@@ -382,11 +381,11 @@ pub use sar_sweep::{
 };
 pub use sim::{SimAgent, SimConfig, SimStepMetrics, SimTask, SwarmSimulator};
 pub use solar_mppt::{
-    compute_incidence_cos, estimate_solar_power_w, estimate_wing_solar_power,
-    forecast_net_balance, panel_normal_enu, simulate_energy_horizon, sun_unit_enu,
-    EnergyBalanceConfig, EnergyBalanceReport, EnergyBalanceStatus, EnergySlot, HorizonForecast,
-    IrradianceSample, MpptAction, MpptCommand, MpptConfig, MpptSample, PerturbObserveTracker,
-    SolarMpptError, SolarPanelConfig, SolarPowerEstimate, WingAttitude,
+    compute_incidence_cos, estimate_solar_power_w, estimate_wing_solar_power, forecast_net_balance,
+    panel_normal_enu, simulate_energy_horizon, sun_unit_enu, EnergyBalanceConfig,
+    EnergyBalanceReport, EnergyBalanceStatus, EnergySlot, HorizonForecast, IrradianceSample,
+    MpptAction, MpptCommand, MpptConfig, MpptSample, PerturbObserveTracker, SolarMpptError,
+    SolarPanelConfig, SolarPowerEstimate, WingAttitude,
 };
 pub use spectrum::{SpectrumAllocator, SpectrumChannel, SpectrumError};
 pub use spectrum_radar::{
@@ -439,8 +438,8 @@ pub use telemetry_compress::{
 pub use terrain::{TerrainGrid, TerrainSample};
 pub use terrain_following::{
     analyze_ridge_profile, compute_climb_rate_cmd, guard_min_agl, sample_lookahead_profile,
-    ClearanceStatus, ProfileAnalysis, RadarSample, TerrainFollowingCommand,
-    TerrainFollowingConfig, TerrainFollowingController, TerrainFollowingError,
+    ClearanceStatus, ProfileAnalysis, RadarSample, TerrainFollowingCommand, TerrainFollowingConfig,
+    TerrainFollowingController, TerrainFollowingError,
 };
 pub use tether_winch::{
     estimate_catenary_sag_m, estimate_tension_n, evaluate_tether_envelope, EnvelopeStatus,
@@ -453,11 +452,15 @@ pub use thermal_runaway::{
     ThermalRunawayError, ThermalRunawayGuard,
 };
 pub use uwb::{trilaterate_2d, UwbAnchor, UwbError, UwbMeasurement};
-pub use uxrce::{ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus};
+pub use uxrce::{
+    ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus,
+};
 pub use vec3::Vec3;
 pub mod vio;
 pub use vio::{ImuSample, VioConfig, VioEstimator, VioState, VisualFeature};
-pub use vision::{batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask};
+pub use vision::{
+    batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask,
+};
 pub use wake_turbulence::{
     advise_wake_separation, classify_wake_severity, compute_wake_geometry,
     estimate_circulation_m2s, evaluate_swarm_wake_guard, induced_tangential_velocity_mps,
@@ -470,7 +473,10 @@ pub use wind_gust_rejector::{
 };
 pub mod wind_shear;
 pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
-pub use zenoh_bus::{build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos, ZenohTopicRouter};
+pub use zenoh_bus::{
+    build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos,
+    ZenohTopicRouter,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;

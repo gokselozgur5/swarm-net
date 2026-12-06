@@ -53,7 +53,11 @@ pub fn simulate_lidar_scan(
 ) -> LidarScan {
     let n = config.num_beams.max(1);
     let angle_min = -0.5 * config.fov_rad;
-    let inc = if n > 1 { config.fov_rad / (n - 1) as f32 } else { 0.0 };
+    let inc = if n > 1 {
+        config.fov_rad / (n - 1) as f32
+    } else {
+        0.0
+    };
     let mut ranges = Vec::with_capacity(n);
     for i in 0..n {
         let angle = heading_rad + angle_min + i as f32 * inc;
@@ -76,7 +80,11 @@ pub fn simulate_lidar_scan(
         }
         ranges.push(best);
     }
-    LidarScan { ranges, angle_min, angle_increment: inc }
+    LidarScan {
+        ranges,
+        angle_min,
+        angle_increment: inc,
+    }
 }
 
 /// Returns the closest `(distance, relative_angle_rad)` within max_range, if any.
@@ -102,7 +110,12 @@ mod tests {
 
     #[test]
     fn scan_detects_front_obstacle() {
-        let cfg = LidarConfig { min_range: 0.2, max_range: 20.0, fov_rad: 1.0, num_beams: 5 };
+        let cfg = LidarConfig {
+            min_range: 0.2,
+            max_range: 20.0,
+            fov_rad: 1.0,
+            num_beams: 5,
+        };
         let obs = [Vec3::new(5.0, 0.0, 0.0)];
         let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 1.0, &cfg);
         assert_eq!(scan.ranges.len(), 5);
@@ -112,7 +125,12 @@ mod tests {
 
     #[test]
     fn nearest_obstacle_returns_closest_beam() {
-        let cfg = LidarConfig { min_range: 0.2, max_range: 20.0, fov_rad: std::f32::consts::PI, num_beams: 9 };
+        let cfg = LidarConfig {
+            min_range: 0.2,
+            max_range: 20.0,
+            fov_rad: std::f32::consts::PI,
+            num_beams: 9,
+        };
         let obs = [Vec3::new(10.0, 0.0, 0.0), Vec3::new(0.0, 3.0, 0.0)];
         let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 0.5, &cfg);
         let (dist, angle) = nearest_obstacle(&scan).unwrap();

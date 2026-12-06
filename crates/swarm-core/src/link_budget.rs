@@ -112,10 +112,19 @@ impl LinkBudgetConfig {
     /// Validates transceiver, thermal noise, and Fresnel clearance thresholds.
     pub fn validate(&self) -> Result<(), LinkBudgetError> {
         let vals = [
-            self.tx_power_dbm, self.tx_antenna_gain_dbi, self.tx_cable_loss_db,
-            self.rx_antenna_gain_dbi, self.rx_cable_loss_db, self.extra_loss_db,
-            self.freq_hz, self.bandwidth_hz, self.temp_k, self.rx_noise_figure_db,
-            self.required_snr_db, self.min_fresnel_ratio, self.marginal_fade_db,
+            self.tx_power_dbm,
+            self.tx_antenna_gain_dbi,
+            self.tx_cable_loss_db,
+            self.rx_antenna_gain_dbi,
+            self.rx_cable_loss_db,
+            self.extra_loss_db,
+            self.freq_hz,
+            self.bandwidth_hz,
+            self.temp_k,
+            self.rx_noise_figure_db,
+            self.required_snr_db,
+            self.min_fresnel_ratio,
+            self.marginal_fade_db,
         ];
         if vals.iter().any(|v| !v.is_finite())
             || self.rx_sensitivity_dbm.is_some_and(|s| !s.is_finite())
@@ -135,10 +144,14 @@ impl LinkBudgetConfig {
             return Err(LinkBudgetError::InvalidConfig("losses must be >= 0"));
         }
         if self.rx_noise_figure_db < 0.0 || self.marginal_fade_db < 0.0 {
-            return Err(LinkBudgetError::InvalidConfig("noise figure and marginal fade must be >= 0"));
+            return Err(LinkBudgetError::InvalidConfig(
+                "noise figure and marginal fade must be >= 0",
+            ));
         }
         if !(0.0 < self.min_fresnel_ratio && self.min_fresnel_ratio <= 1.0) {
-            return Err(LinkBudgetError::InvalidConfig("min_fresnel_ratio must be in (0, 1]"));
+            return Err(LinkBudgetError::InvalidConfig(
+                "min_fresnel_ratio must be in (0, 1]",
+            ));
         }
         Ok(())
     }
@@ -189,7 +202,9 @@ pub fn compute_thermal_noise_dbm(
         return Err(LinkBudgetError::InvalidTemperature);
     }
     if noise_figure_db < 0.0 {
-        return Err(LinkBudgetError::InvalidConfig("noise_figure_db must be >= 0"));
+        return Err(LinkBudgetError::InvalidConfig(
+            "noise_figure_db must be >= 0",
+        ));
     }
     Ok(10.0 * (BOLTZMANN_J_PER_K * temp_k * bandwidth_hz * 1_000.0).log10() + noise_figure_db)
 }
@@ -248,7 +263,9 @@ pub fn evaluate_fresnel_clearance(
         return Err(LinkBudgetError::NonFiniteInput);
     }
     if !(0.0 < min_ratio && min_ratio <= 1.0) {
-        return Err(LinkBudgetError::InvalidConfig("min_ratio must be in (0, 1]"));
+        return Err(LinkBudgetError::InvalidConfig(
+            "min_ratio must be in (0, 1]",
+        ));
     }
     let radius_m = compute_fresnel_radius_m(1, d1_m, d2_m, freq_hz)?;
     let required_clearance_m = radius_m * min_ratio;
@@ -276,18 +293,28 @@ pub fn assess_link_budget(
     if distance_m <= 0.0 {
         return Err(LinkBudgetError::InvalidDistance);
     }
-    let eirp_dbm = compute_eirp_dbm(cfg.tx_power_dbm, cfg.tx_antenna_gain_dbi, cfg.tx_cable_loss_db)?;
+    let eirp_dbm = compute_eirp_dbm(
+        cfg.tx_power_dbm,
+        cfg.tx_antenna_gain_dbi,
+        cfg.tx_cable_loss_db,
+    )?;
     let fspl_db = compute_fspl_db(distance_m, cfg.freq_hz)?;
     let total_path_loss_db = fspl_db + cfg.extra_loss_db;
-    let rx_power_dbm = eirp_dbm - total_path_loss_db + cfg.rx_antenna_gain_dbi - cfg.rx_cable_loss_db;
-    let noise_floor_dbm = compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
+    let rx_power_dbm =
+        eirp_dbm - total_path_loss_db + cfg.rx_antenna_gain_dbi - cfg.rx_cable_loss_db;
+    let noise_floor_dbm =
+        compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
     let snr_db = rx_power_dbm - noise_floor_dbm;
     let snr_margin_db = snr_db - cfg.required_snr_db;
     let sensitivity_margin_db = cfg.rx_sensitivity_dbm.map(|sens| rx_power_dbm - sens);
     let fade_margin_db = sensitivity_margin_db.map_or(snr_margin_db, |sm| snr_margin_db.min(sm));
     let fresnel = match obstacle {
         Some(obs) => Some(evaluate_fresnel_clearance(
-            obs.d1_m, distance_m - obs.d1_m, cfg.freq_hz, obs.clearance_m, cfg.min_fresnel_ratio,
+            obs.d1_m,
+            distance_m - obs.d1_m,
+            cfg.freq_hz,
+            obs.clearance_m,
+            cfg.min_fresnel_ratio,
         )?),
         None => None,
     };
@@ -302,8 +329,17 @@ pub fn assess_link_budget(
         LinkStatus::Nominal
     };
     Ok(LinkBudgetReport {
-        distance_m, eirp_dbm, fspl_db, total_path_loss_db, rx_power_dbm, noise_floor_dbm,
-        snr_db, snr_margin_db, sensitivity_margin_db, fade_margin_db, fresnel,
+        distance_m,
+        eirp_dbm,
+        fspl_db,
+        total_path_loss_db,
+        rx_power_dbm,
+        noise_floor_dbm,
+        snr_db,
+        snr_margin_db,
+        sensitivity_margin_db,
+        fade_margin_db,
+        fresnel,
         viable: fade_margin_db >= 0.0 && fresnel_ok,
         status,
     })
@@ -318,12 +354,17 @@ pub fn max_fspl_range_m(
     if !target_fade_margin_db.is_finite() {
         return Err(LinkBudgetError::NonFiniteInput);
     }
-    let eirp_dbm = compute_eirp_dbm(cfg.tx_power_dbm, cfg.tx_antenna_gain_dbi, cfg.tx_cable_loss_db)?;
-    let noise_floor_dbm = compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
+    let eirp_dbm = compute_eirp_dbm(
+        cfg.tx_power_dbm,
+        cfg.tx_antenna_gain_dbi,
+        cfg.tx_cable_loss_db,
+    )?;
+    let noise_floor_dbm =
+        compute_thermal_noise_dbm(cfg.bandwidth_hz, cfg.temp_k, cfg.rx_noise_figure_db)?;
     let min_rx_snr_dbm = noise_floor_dbm + cfg.required_snr_db + target_fade_margin_db;
-    let min_rx_dbm = cfg
-        .rx_sensitivity_dbm
-        .map_or(min_rx_snr_dbm, |sens| min_rx_snr_dbm.max(sens + target_fade_margin_db));
+    let min_rx_dbm = cfg.rx_sensitivity_dbm.map_or(min_rx_snr_dbm, |sens| {
+        min_rx_snr_dbm.max(sens + target_fade_margin_db)
+    });
     let max_fspl_db =
         eirp_dbm + cfg.rx_antenna_gain_dbi - cfg.rx_cable_loss_db - cfg.extra_loss_db - min_rx_dbm;
     let factor = 10.0_f64.powf(max_fspl_db / 20.0);
@@ -352,14 +393,32 @@ mod tests {
 
     #[test]
     fn validation_rejects_invalid_inputs() {
-        assert_eq!(compute_fspl_db(0.0, 915e6), Err(LinkBudgetError::InvalidDistance));
-        assert_eq!(compute_fspl_db(f64::NAN, 915e6), Err(LinkBudgetError::NonFiniteInput));
-        assert_eq!(compute_thermal_noise_dbm(0.0, 290.0, 5.0), Err(LinkBudgetError::InvalidBandwidth));
-        assert_eq!(compute_thermal_noise_dbm(1e5, -1.0, 5.0), Err(LinkBudgetError::InvalidTemperature));
-        assert_eq!(compute_fresnel_radius_m(0, 500.0, 500.0, 915e6), Err(LinkBudgetError::InvalidFresnelZone));
+        assert_eq!(
+            compute_fspl_db(0.0, 915e6),
+            Err(LinkBudgetError::InvalidDistance)
+        );
+        assert_eq!(
+            compute_fspl_db(f64::NAN, 915e6),
+            Err(LinkBudgetError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_thermal_noise_dbm(0.0, 290.0, 5.0),
+            Err(LinkBudgetError::InvalidBandwidth)
+        );
+        assert_eq!(
+            compute_thermal_noise_dbm(1e5, -1.0, 5.0),
+            Err(LinkBudgetError::InvalidTemperature)
+        );
+        assert_eq!(
+            compute_fresnel_radius_m(0, 500.0, 500.0, 915e6),
+            Err(LinkBudgetError::InvalidFresnelZone)
+        );
         let mut cfg = LinkBudgetConfig::default();
         cfg.min_fresnel_ratio = 1.2;
-        assert!(matches!(cfg.validate(), Err(LinkBudgetError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(LinkBudgetError::InvalidConfig(_))
+        ));
     }
 
     #[test]
@@ -379,10 +438,26 @@ mod tests {
     #[test]
     fn link_assessment_statuses_and_max_range_roundtrip() {
         let cfg = LinkBudgetConfig::default();
-        let ok = assess_link_budget(2_000.0, &cfg, Some(ObstacleGeometry { d1_m: 1_000.0, clearance_m: 10.0 })).unwrap();
+        let ok = assess_link_budget(
+            2_000.0,
+            &cfg,
+            Some(ObstacleGeometry {
+                d1_m: 1_000.0,
+                clearance_m: 10.0,
+            }),
+        )
+        .unwrap();
         assert!(ok.viable);
         assert_eq!(ok.status, LinkStatus::Nominal);
-        let obs = assess_link_budget(2_000.0, &cfg, Some(ObstacleGeometry { d1_m: 1_000.0, clearance_m: 5.0 })).unwrap();
+        let obs = assess_link_budget(
+            2_000.0,
+            &cfg,
+            Some(ObstacleGeometry {
+                d1_m: 1_000.0,
+                clearance_m: 5.0,
+            }),
+        )
+        .unwrap();
         assert!(!obs.viable);
         assert_eq!(obs.status, LinkStatus::Obstructed);
         let max_d = max_fspl_range_m(&cfg, 10.0).unwrap();
