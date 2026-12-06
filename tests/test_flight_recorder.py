@@ -240,3 +240,32 @@ def test_rejected_fault_reason_leaves_ring_and_sequence() -> None:
     flagged = plain.record(1.0, "imu", {"ok": True}, fault_flag=True)
     assert flagged is not None and plain.fault_marker is not None
     assert plain.fault_marker.reason == "frame_fault"
+
+
+def test_manual_trigger_timestamp_survives_verified_export() -> None:
+    """Distinct manual marks stay distinct; a missing archive field stays unknown."""
+    cfg = FlightRecorderConfig(capacity=4, pre_fault_frames=2, post_fault_frames=0)
+    recovered: list[float | None] = []
+    for mark in (2.5, 3.5):
+        rec = FlightRecorder(cfg)
+        rec.record(1.0, "nav", {"i": 1})
+        rec.record(2.0, "nav", {"i": 2})
+        rec.trigger_fault("manual", timestamp_s=mark)
+        restored = FlightDump.from_json(rec.dump_json())
+        assert restored.verify_checksum()
+        recovered.append(restored.trigger_timestamp_s)
+    assert recovered == [2.5, 3.5]
+
+    early = FlightRecorder(cfg)
+    early.trigger_fault("preflight", timestamp_s=0.25)
+    opened = FlightDump.from_json(early.dump_json())
+    assert opened.trigger_seq is None and opened.trigger_timestamp_s == 0.25
+    assert opened.verify_checksum()
+
+    legacy = FlightDump.from_json(_LEGACY_INTEGER_TIMESTAMP_DUMP)
+    assert legacy.verify_checksum() and legacy.trigger_timestamp_s is None
+
+    idle = FlightRecorder(cfg)
+    idle.record(1.0, "nav", {"i": 1})
+    assert idle.dump().trigger_timestamp_s is None
+    assert "trigger_timestamp_s" not in idle.dump_json()
