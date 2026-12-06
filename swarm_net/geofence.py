@@ -327,7 +327,13 @@ class GeofenceManager:
             zones = tuple(zones)
         if not isinstance(zones, (list, tuple)):
             return []
-        return [zone for item in zones if (zone := _as_zone(item)) is not None]
+        flat = []
+        for item in zones:
+            if isinstance(item, (set, frozenset)):
+                flat.extend(item)
+            else:
+                flat.append(item)
+        return [zone for item in flat if (zone := _as_zone(item)) is not None]
 
     def _real_bounds(self) -> GeofenceBounds | None:
         """Return the operational box when it can be measured."""
