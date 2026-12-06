@@ -20,8 +20,11 @@ impl ReplayLog {
         Self::default()
     }
 
-    /// Appends a frame, enforcing non-decreasing timestamps.
+    /// Appends a frame, enforcing finite, non-decreasing timestamps.
     pub fn record(&mut self, frame: ReplayFrame) -> Result<(), &'static str> {
+        if !frame.timestamp_secs.is_finite() {
+            return Err("replay frame timestamp must be finite");
+        }
         if let Some(last) = self.frames.last() {
             if frame.timestamp_secs < last.timestamp_secs {
                 return Err("replay frame timestamp cannot move backward");
