@@ -175,6 +175,7 @@ class SwarmSimulation:
                 charge = drone.charge()
                 if (
                     not drone.is_alive()
+                    or not drone.name_is_real()
                     or not drone.position_is_finite()
                     or drone.drone_id in jammed
                     or charge is None
