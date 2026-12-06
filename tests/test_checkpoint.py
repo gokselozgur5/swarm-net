@@ -1,8 +1,13 @@
 from pathlib import Path
+import json
 import os
 import threading
 
 from swarm_net.checkpoint import MissionCheckpoint
+
+
+def _reject_non_finite(_token: str) -> None:
+    raise ValueError("non-finite JSON number")
 
 
 def test_checkpoint_save_and_load_roundtrip(tmp_path: Path) -> None:
@@ -217,6 +222,30 @@ def test_out_of_range_step_falls_back_to_backup(tmp_path: Path) -> None:
     assert loaded is not None
     assert loaded.step == 4
     assert loaded.state == {"phase": "hold"}
+
+
+def test_non_finite_state_does_not_replace_checkpoint(tmp_path: Path) -> None:
+    ckpt = MissionCheckpoint(tmp_path / "mission.json")
+    ckpt.save({"display": {"reading": 0.0, "note": None}}, step=1)
+    previous = ckpt.path.read_bytes()
+    assert not ckpt.backup_path.exists()
+    for reading in (float("nan"), float("inf"), float("-inf")):
+        try:
+            ckpt.save({"display": {"reading": reading, "note": None}}, step=2)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("expected non-finite rejection")
+        assert ckpt.path.read_bytes() == previous
+        assert not ckpt.backup_path.exists()
+    finite = {"display": {"reading": 1.25, "note": None}}
+    ckpt.save(finite, step=3)
+    loaded = ckpt.load()
+    assert loaded is not None
+    assert loaded.step == 3
+    assert loaded.state == finite
+    parsed = json.loads(ckpt.path.read_text(encoding="utf-8"), parse_constant=_reject_non_finite)
+    assert parsed["state"] == finite
 
 
 def test_out_of_range_step_without_backup_returns_none(tmp_path: Path) -> None:
