@@ -1,4 +1,23 @@
 //! High-performance core primitives for swarm-net.
+//!
+//! Archive entry points:
+//!
+//! - [`audit`]: [`AuditLog`] records what the operator did.
+//! - [`replay`]: [`ReplayLog`] keeps frames; [`ReplayPlayer`] walks them.
+//! - [`checkpoint`]: [`CheckpointStore`] saves a [`Checkpoint`] and restores its bytes, or returns [`CheckpointError`].
+//!
+//! ```
+//! use swarm_core::{CheckpointError, CheckpointStore};
+//!
+//! fn main() -> Result<(), CheckpointError> {
+//!     let mut store = CheckpointStore::new(2)?;
+//!     let payload = b"hold".to_vec();
+//!     store.save("snap", 1_000, payload.clone())?;
+//!     let restored = store.restore("snap")?;
+//!     assert_eq!(restored, payload.as_slice());
+//!     Ok(())
+//! }
+//! ```
 
 pub mod acoustic;
 pub mod acoustic_beacon;
