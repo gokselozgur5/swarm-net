@@ -180,6 +180,9 @@ class SwarmSimulation:
     def _drop_blank_active(self) -> None:
         for drone in self._each_drone():
             active = drone.active_task_id
+            if not isinstance(active, str):
+                drone.active_task_id = None
+                continue
             if not active:
                 continue
             task = self.tasks.get(active)
