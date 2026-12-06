@@ -38,6 +38,25 @@ pub enum CliCommand {
     Help,
 }
 
+fn is_help(token: &str) -> bool {
+    token == "--help" || token == "-h"
+}
+
+fn finish<I>(command: CliCommand, mut rest: I) -> Result<CliCommand, String>
+where
+    I: Iterator<Item = String>,
+{
+    let help_allowed = !matches!(command, CliCommand::Bench { .. });
+    match rest.next() {
+        Some(token) if help_allowed && is_help(&token) => match rest.next() {
+            Some(extra) => Err(format!("unexpected argument: {extra}")),
+            None => Ok(CliCommand::Help),
+        },
+        Some(token) => Err(format!("unexpected argument: {token}")),
+        None => Ok(command),
+    }
+}
+
 /// Parse command-line arguments into a `CliCommand`.
 pub fn parse_args<I>(args: I) -> Result<CliCommand, String>
 where
@@ -45,14 +64,16 @@ where
 {
     let mut iter = args.into_iter().skip(1);
     match iter.next().as_deref() {
-        Some("demo") | None => Ok(CliCommand::Demo),
-        Some("bench") => {
-            let steps = match iter.next() {
-                Some(raw) => raw.parse::<usize>().map_err(|e| format!("invalid steps: {e}"))?,
-                None => 100,
-            };
-            Ok(CliCommand::Bench { steps })
-        }
+        Some(token) if is_help(token) => finish(CliCommand::Help, iter),
+        Some("demo") | None => finish(CliCommand::Demo, iter),
+        Some("bench") => match iter.next() {
+            Some(raw) if is_help(&raw) => finish(CliCommand::Help, iter),
+            Some(raw) => {
+                let steps = raw.parse::<usize>().map_err(|e| format!("invalid steps: {e}"))?;
+                finish(CliCommand::Bench { steps }, iter)
+            }
+            None => Ok(CliCommand::Bench { steps: 100 }),
+        },
         Some(other) => Err(format!("unknown subcommand: {other}")),
     }
 }
@@ -263,7 +284,12 @@ fn main() {
         Ok(CliCommand::Bench { steps }) => {
             run_bench(steps);
         }
-        Ok(CliCommand::Help) => {}
+        Ok(CliCommand::Help) => {
+            println!("usage: swarm_cli [demo | bench [steps]]");
+            println!("       swarm_cli [--help | -h]");
+            println!("       swarm_cli demo [--help | -h]");
+            println!("       swarm_cli bench [--help | -h]");
+        }
         Err(err) => {
             eprintln!("{err}");
             std::process::exit(1);
