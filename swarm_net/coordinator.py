@@ -40,7 +40,7 @@ class SwarmCoordinator:
         assigned = 0
         ordered = sorted(tasks.values(), key=lambda t: (-t.priority, t.task_id))
         for task in ordered:
-            if task.completed or task.assigned_to is not None:
+            if task.completed or task.assigned_to is not None or not task.target.is_finite():
                 continue
             winner: Optional[DroneState] = self._best_bidder(drones, task, jammed)
             if winner is not None:

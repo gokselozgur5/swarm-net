@@ -40,6 +40,7 @@ class SwarmSimulation:
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
+        self._release_nonfinite_orders()
         self._release_spent_orders()
         self._release_blocked_orders(dt)
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
@@ -57,7 +58,7 @@ class SwarmSimulation:
         if not pending:
             return
         for drone_id, task in list(pending.items()):
-            if task.completed:
+            if task.completed or not task.target.is_finite():
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
@@ -80,6 +81,15 @@ class SwarmSimulation:
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
             drone.last_heartbeat = self.sim_time
+
+    def _release_nonfinite_orders(self) -> None:
+        for task in self.tasks.values():
+            if task.completed or task.target.is_finite():
+                continue
+            owner = self.drones.get(task.assigned_to or "")
+            if owner is not None and owner.active_task_id == task.task_id:
+                owner.active_task_id = None
+            task.assigned_to = None
 
     def _release_spent_orders(self) -> None:
         for drone in self.drones.values():
@@ -132,7 +142,7 @@ class SwarmSimulation:
             if task is None or task.completed:
                 drone.active_task_id = None
                 continue
-            if task.assigned_to != drone.drone_id:
+            if task.assigned_to != drone.drone_id or not task.target.is_finite():
                 continue
             nxt = self._aim_step(drone, task, dt)
             if self.geofence is not None and not self.geofence.is_safe(nxt):
