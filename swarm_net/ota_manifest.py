@@ -8,6 +8,8 @@ import hmac
 import json
 from typing import Dict, List
 
+from swarm_net.mission_checksum import _is_sha256_hex
+
 
 @dataclass(frozen=True)
 class ChunkMeta:
@@ -83,6 +85,8 @@ def build_manifest(
 
 def verify_manifest_signature(manifest: FirmwareManifest, secret_key: bytes) -> bool:
     """Verify HMAC-SHA256 signature of a firmware manifest."""
+    if not _is_sha256_hex(manifest.signature):
+        return False
     expected = _sign_payload(manifest.canonical_payload(), secret_key)
     return hmac.compare_digest(expected, manifest.signature)
 
