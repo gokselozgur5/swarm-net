@@ -88,7 +88,8 @@ class SwarmCoordinator:
                 and d.position.is_finite()
                 and d.drone_id not in blocked
                 and d.active_task_id is None
-                and d.battery > 10.0
+                and d.charge() is not None
+                and d.charge() > 10.0
             )
         ]
         if not candidates:

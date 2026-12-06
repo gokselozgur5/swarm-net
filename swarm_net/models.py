@@ -61,3 +61,10 @@ class DroneState:
     last_heartbeat: float = 0.0
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
+
+    def charge(self) -> float | None:
+        """Return the battery reading when it is a finite number."""
+        value = self.battery
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return float(value)
