@@ -40,6 +40,14 @@ class SwarmSimulation:
             or self.speed_mps < 0.0
         ):
             raise ValueError("speed_mps must be a finite, non-negative number")
+        timeout = self.coordinator.heartbeat_timeout
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not math.isfinite(timeout)
+            or timeout < 0.0
+        ):
+            raise ValueError("heartbeat_timeout must be a finite, non-negative number")
         advanced = self.sim_time + dt
         if not math.isfinite(advanced):
             raise ValueError("simulation clock must stay finite")
