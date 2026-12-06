@@ -83,7 +83,8 @@ class SwarmCoordinator:
         candidates = [
             d for d in drones.values()
             if (
-                d.alive
+                isinstance(d, DroneState)
+                and d.alive
                 and d.position.is_finite()
                 and d.drone_id not in blocked
                 and d.active_task_id is None

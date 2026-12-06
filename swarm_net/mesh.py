@@ -36,6 +36,8 @@ class MeshNetwork:
         ids: List[str] = list(drones.keys())
         for src_id in ids:
             src = drones[src_id]
+            if not isinstance(src, DroneState):
+                continue
             if not isinstance(src.neighbors, set):
                 src.neighbors = set()
             src.neighbors.clear()
@@ -45,7 +47,7 @@ class MeshNetwork:
                 if src_id == dst_id or dst_id in self.jammed_nodes:
                     continue
                 dst = drones[dst_id]
-                if not dst.alive:
+                if not isinstance(dst, DroneState) or not dst.alive:
                     continue
                 if src.position.distance_to(dst.position) <= self.comm_range:
                     if self._rng.random() >= self.packet_loss:
