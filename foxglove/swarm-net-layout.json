@@ -2,17 +2,17 @@
   "configById": {
     "3D!swarm": {
       "cameraState": { "distance": 18, "perspective": true },
-      "topics": { "/swarm/markers": { "visible": true } }
+      "topics": { "/swarm/poses": { "visible": true } }
     },
     "Plot!telemetry": {
       "paths": [
-        { "value": "/swarm/telemetry.battery_pct", "enabled": true },
-        { "value": "/swarm/telemetry.link_rssi", "enabled": true }
+        { "value": "/swarm/telemetry.avg_battery", "enabled": true },
+        { "value": "/swarm/telemetry.mesh_connectivity_ratio", "enabled": true }
       ],
       "xAxisVal": "timestamp"
     },
     "RawMessages!state": {
-      "topicPath": "/swarm/state"
+      "topicPath": "/swarm/telemetry"
     }
   },
   "layout": {
