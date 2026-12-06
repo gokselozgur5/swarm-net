@@ -21,8 +21,7 @@ pub struct AuthTag(pub u64);
 pub fn compute_tag(key: &[u8; 32], nonce: u64, payload: &[u8]) -> AuthTag {
     use hmac::{Hmac, Mac};
     use sha2::Sha256;
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
     mac.update(&nonce.to_le_bytes());
     mac.update(payload);
     let digest = mac.finalize().into_bytes();
@@ -38,7 +37,12 @@ pub fn verify_tag(
 ) -> Result<(), CryptoError> {
     let expected = compute_tag(key, nonce, payload);
     let mut diff = 0u64;
-    for (a, b) in expected.0.to_le_bytes().iter().zip(tag.0.to_le_bytes().iter()) {
+    for (a, b) in expected
+        .0
+        .to_le_bytes()
+        .iter()
+        .zip(tag.0.to_le_bytes().iter())
+    {
         diff |= u64::from(a ^ b);
     }
     if diff == 0 {
@@ -101,10 +105,19 @@ mod tests {
         let payload = b"swarm-frame-payload";
         let tag = compute_tag(&key, 7, payload);
         assert_eq!(verify_tag(&key, 7, payload, tag), Ok(()));
-        assert_eq!(verify_tag(&key, 8, payload, tag), Err(CryptoError::InvalidTag));
-        assert_eq!(verify_tag(&key, 7, b"tampered", tag), Err(CryptoError::InvalidTag));
+        assert_eq!(
+            verify_tag(&key, 8, payload, tag),
+            Err(CryptoError::InvalidTag)
+        );
+        assert_eq!(
+            verify_tag(&key, 7, b"tampered", tag),
+            Err(CryptoError::InvalidTag)
+        );
         let bad_key = [0x99u8; 32];
-        assert_eq!(verify_tag(&bad_key, 7, payload, tag), Err(CryptoError::InvalidTag));
+        assert_eq!(
+            verify_tag(&bad_key, 7, payload, tag),
+            Err(CryptoError::InvalidTag)
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! In-flight magnetic anomaly detection and heading fallback primitives.
 
-use std::f64::consts::FRAC_PI_2;
 use crate::vec3::Vec3;
+use std::f64::consts::FRAC_PI_2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MagneticAnomalyError {
@@ -13,10 +13,19 @@ pub enum MagneticAnomalyError {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HeadingSource { Magnetometer, GyroDeadReckoning, GnssCourse, SunCompass }
+pub enum HeadingSource {
+    Magnetometer,
+    GyroDeadReckoning,
+    GnssCourse,
+    SunCompass,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DetectorStatus { Nominal, Suspect, Rejected }
+pub enum DetectorStatus {
+    Nominal,
+    Suspect,
+    Rejected,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MagneticReference {
@@ -31,14 +40,21 @@ impl MagneticReference {
         }
         let horiz = north.hypot(east);
         let norm = horiz.hypot(down);
-        if norm <= 1e-12 { return Err(MagneticAnomalyError::ZeroFieldVector); }
-        Ok(Self { expected_norm: norm, expected_inclination_rad: down.atan2(horiz) })
+        if norm <= 1e-12 {
+            return Err(MagneticAnomalyError::ZeroFieldVector);
+        }
+        Ok(Self {
+            expected_norm: norm,
+            expected_inclination_rad: down.atan2(horiz),
+        })
     }
 
     pub fn validate(&self) -> Result<(), MagneticAnomalyError> {
-        if !self.expected_norm.is_finite() || self.expected_norm <= 0.0
+        if !self.expected_norm.is_finite()
+            || self.expected_norm <= 0.0
             || !self.expected_inclination_rad.is_finite()
-            || !(-FRAC_PI_2..=FRAC_PI_2).contains(&self.expected_inclination_rad) {
+            || !(-FRAC_PI_2..=FRAC_PI_2).contains(&self.expected_inclination_rad)
+        {
             return Err(MagneticAnomalyError::InvalidReference);
         }
         Ok(())
@@ -71,19 +87,30 @@ impl Default for AnomalyConfig {
 impl AnomalyConfig {
     pub fn validate(&self) -> Result<(), MagneticAnomalyError> {
         if !self.norm_rel_tol.is_finite() || self.norm_rel_tol <= 0.0 {
-            return Err(MagneticAnomalyError::InvalidConfig("norm_rel_tol must be > 0"));
+            return Err(MagneticAnomalyError::InvalidConfig(
+                "norm_rel_tol must be > 0",
+            ));
         }
-        if !self.inclination_tol_rad.is_finite() || self.inclination_tol_rad <= 0.0 || self.inclination_tol_rad > FRAC_PI_2 {
-            return Err(MagneticAnomalyError::InvalidConfig("inclination_tol_rad out of range"));
+        if !self.inclination_tol_rad.is_finite()
+            || self.inclination_tol_rad <= 0.0
+            || self.inclination_tol_rad > FRAC_PI_2
+        {
+            return Err(MagneticAnomalyError::InvalidConfig(
+                "inclination_tol_rad out of range",
+            ));
         }
         if self.reject_streak == 0 || self.recover_streak == 0 {
             return Err(MagneticAnomalyError::InvalidConfig("streaks must be >= 1"));
         }
         if !self.min_reject_hold_sec.is_finite() || self.min_reject_hold_sec < 0.0 {
-            return Err(MagneticAnomalyError::InvalidConfig("min_reject_hold_sec must be >= 0"));
+            return Err(MagneticAnomalyError::InvalidConfig(
+                "min_reject_hold_sec must be >= 0",
+            ));
         }
         if self.fallback_source == HeadingSource::Magnetometer {
-            return Err(MagneticAnomalyError::InvalidConfig("fallback_source cannot be Magnetometer"));
+            return Err(MagneticAnomalyError::InvalidConfig(
+                "fallback_source cannot be Magnetometer",
+            ));
         }
         Ok(())
     }
@@ -106,8 +133,15 @@ pub struct AnomalyResiduals {
     pub is_anomalous: bool,
 }
 
-pub fn compute_inclination_rad(mag_body: Vec3, roll_rad: f64, pitch_rad: f64) -> Result<f64, MagneticAnomalyError> {
-    if ![mag_body.x, mag_body.y, mag_body.z, roll_rad, pitch_rad].iter().all(|v| v.is_finite()) {
+pub fn compute_inclination_rad(
+    mag_body: Vec3,
+    roll_rad: f64,
+    pitch_rad: f64,
+) -> Result<f64, MagneticAnomalyError> {
+    if ![mag_body.x, mag_body.y, mag_body.z, roll_rad, pitch_rad]
+        .iter()
+        .all(|v| v.is_finite())
+    {
         return Err(MagneticAnomalyError::NonFiniteSample);
     }
     if mag_body.norm() <= 1e-12 {
@@ -143,11 +177,15 @@ pub fn evaluate_residuals(
     if !sample.timestamp_sec.is_finite() {
         return Err(MagneticAnomalyError::NonFiniteSample);
     }
-    let measured_inclination_rad = compute_inclination_rad(sample.mag_body, sample.roll_rad, sample.pitch_rad)?;
+    let measured_inclination_rad =
+        compute_inclination_rad(sample.mag_body, sample.roll_rad, sample.pitch_rad)?;
     let measured_norm = sample.mag_body.norm();
-    let norm_residual_rel = (measured_norm - reference.expected_norm).abs() / reference.expected_norm;
-    let inclination_residual_rad = (measured_inclination_rad - reference.expected_inclination_rad).abs();
-    let is_anomalous = norm_residual_rel > config.norm_rel_tol || inclination_residual_rad > config.inclination_tol_rad;
+    let norm_residual_rel =
+        (measured_norm - reference.expected_norm).abs() / reference.expected_norm;
+    let inclination_residual_rad =
+        (measured_inclination_rad - reference.expected_inclination_rad).abs();
+    let is_anomalous = norm_residual_rel > config.norm_rel_tol
+        || inclination_residual_rad > config.inclination_tol_rad;
     Ok(AnomalyResiduals {
         measured_norm,
         norm_residual_rel,
@@ -170,25 +208,43 @@ pub struct MagneticAnomalyDetector {
 }
 
 impl MagneticAnomalyDetector {
-    pub fn new(reference: MagneticReference, config: AnomalyConfig) -> Result<Self, MagneticAnomalyError> {
+    pub fn new(
+        reference: MagneticReference,
+        config: AnomalyConfig,
+    ) -> Result<Self, MagneticAnomalyError> {
         reference.validate()?;
         config.validate()?;
         Ok(Self {
-            reference, config, rejected: false, anomaly_streak: 0, clean_streak: 0,
-            rejected_since_sec: None, last_timestamp_sec: None, rejection_events: 0,
+            reference,
+            config,
+            rejected: false,
+            anomaly_streak: 0,
+            clean_streak: 0,
+            rejected_since_sec: None,
+            last_timestamp_sec: None,
+            rejection_events: 0,
         })
     }
 
-    pub fn set_reference(&mut self, reference: MagneticReference) -> Result<(), MagneticAnomalyError> {
+    pub fn set_reference(
+        &mut self,
+        reference: MagneticReference,
+    ) -> Result<(), MagneticAnomalyError> {
         reference.validate()?;
         self.reference = reference;
         Ok(())
     }
 
-    pub fn is_rejected(&self) -> bool { self.rejected }
+    pub fn is_rejected(&self) -> bool {
+        self.rejected
+    }
 
     pub fn heading_source(&self) -> HeadingSource {
-        if self.rejected { self.config.fallback_source } else { HeadingSource::Magnetometer }
+        if self.rejected {
+            self.config.fallback_source
+        } else {
+            HeadingSource::Magnetometer
+        }
     }
 
     pub fn reset(&mut self) {
@@ -199,9 +255,15 @@ impl MagneticAnomalyDetector {
         self.last_timestamp_sec = None;
     }
 
-    pub fn update(&mut self, sample: &MagSample) -> Result<AnomalyAssessment, MagneticAnomalyError> {
+    pub fn update(
+        &mut self,
+        sample: &MagSample,
+    ) -> Result<AnomalyAssessment, MagneticAnomalyError> {
         let residuals = evaluate_residuals(sample, &self.reference, &self.config)?;
-        if self.last_timestamp_sec.is_some_and(|prev| sample.timestamp_sec < prev) {
+        if self
+            .last_timestamp_sec
+            .is_some_and(|prev| sample.timestamp_sec < prev)
+        {
             return Err(MagneticAnomalyError::NonIncreasingTimestamp);
         }
         self.last_timestamp_sec = Some(sample.timestamp_sec);
@@ -216,7 +278,8 @@ impl MagneticAnomalyDetector {
         } else {
             self.anomaly_streak = 0;
             self.clean_streak = self.clean_streak.saturating_add(1);
-            let held = self.rejected_since_sec
+            let held = self
+                .rejected_since_sec
                 .is_some_and(|t0| sample.timestamp_sec - t0 >= self.config.min_reject_hold_sec);
             if self.rejected && held && self.clean_streak >= self.config.recover_streak {
                 self.rejected = false;
@@ -259,10 +322,34 @@ mod tests {
 
     #[test]
     fn reference_and_config_guards_reject_invalid_inputs() {
-        assert_eq!(MagneticReference::from_ned(0.0, 0.0, 0.0), Err(MagneticAnomalyError::ZeroFieldVector));
-        assert_eq!(MagneticReference { expected_norm: -1.0, expected_inclination_rad: 0.5 }.validate(), Err(MagneticAnomalyError::InvalidReference));
-        assert!(matches!(AnomalyConfig { norm_rel_tol: 0.0, ..Default::default() }.validate(), Err(MagneticAnomalyError::InvalidConfig(_))));
-        assert!(matches!(AnomalyConfig { fallback_source: HeadingSource::Magnetometer, ..Default::default() }.validate(), Err(MagneticAnomalyError::InvalidConfig(_))));
+        assert_eq!(
+            MagneticReference::from_ned(0.0, 0.0, 0.0),
+            Err(MagneticAnomalyError::ZeroFieldVector)
+        );
+        assert_eq!(
+            MagneticReference {
+                expected_norm: -1.0,
+                expected_inclination_rad: 0.5
+            }
+            .validate(),
+            Err(MagneticAnomalyError::InvalidReference)
+        );
+        assert!(matches!(
+            AnomalyConfig {
+                norm_rel_tol: 0.0,
+                ..Default::default()
+            }
+            .validate(),
+            Err(MagneticAnomalyError::InvalidConfig(_))
+        ));
+        assert!(matches!(
+            AnomalyConfig {
+                fallback_source: HeadingSource::Magnetometer,
+                ..Default::default()
+            }
+            .validate(),
+            Err(MagneticAnomalyError::InvalidConfig(_))
+        ));
     }
 
     #[test]
@@ -277,24 +364,64 @@ mod tests {
     fn residual_check_flags_norm_and_inclination_anomalies() {
         let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
         let cfg = AnomalyConfig::default();
-        let clean = MagSample { mag_body: Vec3::new(25.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 1.0 };
-        assert!(!evaluate_residuals(&clean, &reference, &cfg).unwrap().is_anomalous);
-        let strong = MagSample { mag_body: Vec3::new(40.0, 0.0, 69.28), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 2.0 };
-        assert!(evaluate_residuals(&strong, &reference, &cfg).unwrap().is_anomalous);
-        let dipped = MagSample { mag_body: Vec3::new(43.3, 0.0, 25.0), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 3.0 };
-        assert!(evaluate_residuals(&dipped, &reference, &cfg).unwrap().is_anomalous);
+        let clean = MagSample {
+            mag_body: Vec3::new(25.0, 0.0, 43.3),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: 1.0,
+        };
+        assert!(
+            !evaluate_residuals(&clean, &reference, &cfg)
+                .unwrap()
+                .is_anomalous
+        );
+        let strong = MagSample {
+            mag_body: Vec3::new(40.0, 0.0, 69.28),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: 2.0,
+        };
+        assert!(
+            evaluate_residuals(&strong, &reference, &cfg)
+                .unwrap()
+                .is_anomalous
+        );
+        let dipped = MagSample {
+            mag_body: Vec3::new(43.3, 0.0, 25.0),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: 3.0,
+        };
+        assert!(
+            evaluate_residuals(&dipped, &reference, &cfg)
+                .unwrap()
+                .is_anomalous
+        );
     }
 
     #[test]
     fn hysteresis_rejection_and_heading_fallback_recovery() {
         let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
         let cfg = AnomalyConfig {
-            reject_streak: 2, recover_streak: 3, min_reject_hold_sec: 2.0,
-            fallback_source: HeadingSource::GnssCourse, ..Default::default()
+            reject_streak: 2,
+            recover_streak: 3,
+            min_reject_hold_sec: 2.0,
+            fallback_source: HeadingSource::GnssCourse,
+            ..Default::default()
         };
         let mut det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
-        let clean = |t| MagSample { mag_body: Vec3::new(25.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: t };
-        let bad = |t| MagSample { mag_body: Vec3::new(60.0, 0.0, 43.3), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: t };
+        let clean = |t| MagSample {
+            mag_body: Vec3::new(25.0, 0.0, 43.3),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: t,
+        };
+        let bad = |t| MagSample {
+            mag_body: Vec3::new(60.0, 0.0, 43.3),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: t,
+        };
 
         let s1 = det.update(&bad(1.0)).unwrap();
         assert_eq!(s1.status, DetectorStatus::Suspect);
@@ -318,12 +445,26 @@ mod tests {
     #[test]
     fn non_increasing_timestamp_returns_error_and_reset_clears_state() {
         let reference = MagneticReference::from_ned(25.0, 0.0, 43.3).unwrap();
-        let cfg = AnomalyConfig { reject_streak: 1, ..Default::default() };
+        let cfg = AnomalyConfig {
+            reject_streak: 1,
+            ..Default::default()
+        };
         let mut det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
-        let bad = MagSample { mag_body: Vec3::new(75.0, 0.0, 0.0), roll_rad: 0.0, pitch_rad: 0.0, timestamp_sec: 5.0 };
+        let bad = MagSample {
+            mag_body: Vec3::new(75.0, 0.0, 0.0),
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            timestamp_sec: 5.0,
+        };
         assert!(det.update(&bad).unwrap().mag_rejected);
-        let stale = MagSample { timestamp_sec: 4.5, ..bad };
-        assert_eq!(det.update(&stale), Err(MagneticAnomalyError::NonIncreasingTimestamp));
+        let stale = MagSample {
+            timestamp_sec: 4.5,
+            ..bad
+        };
+        assert_eq!(
+            det.update(&stale),
+            Err(MagneticAnomalyError::NonIncreasingTimestamp)
+        );
         det.reset();
         assert!(!det.is_rejected());
         assert_eq!(det.heading_source(), HeadingSource::Magnetometer);

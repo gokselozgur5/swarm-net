@@ -145,7 +145,14 @@ mod tests {
             system_status: 4,
             mavlink_version: 3,
         };
-        let raw = encode_v2(7, 1, 1, Heartbeat::MSG_ID, Heartbeat::CRC_EXTRA, &hb.to_bytes());
+        let raw = encode_v2(
+            7,
+            1,
+            1,
+            Heartbeat::MSG_ID,
+            Heartbeat::CRC_EXTRA,
+            &hb.to_bytes(),
+        );
         let (hdr, payload) = decode_v2(&raw, Heartbeat::CRC_EXTRA).unwrap();
         assert_eq!(hdr.seq, 7);
         assert_eq!(hdr.sysid, 1);
@@ -162,7 +169,13 @@ mod tests {
             decode_v2(&raw, Heartbeat::CRC_EXTRA),
             Err(MavlinkError::ChecksumMismatch { .. })
         ));
-        assert_eq!(decode_v2(&[MAVLINK_V2_STX; 4], 0), Err(MavlinkError::BufferTooShort));
-        assert_eq!(decode_v2(&[0xFE; 12], 0), Err(MavlinkError::InvalidStartByte(0xFE)));
+        assert_eq!(
+            decode_v2(&[MAVLINK_V2_STX; 4], 0),
+            Err(MavlinkError::BufferTooShort)
+        );
+        assert_eq!(
+            decode_v2(&[0xFE; 12], 0),
+            Err(MavlinkError::InvalidStartByte(0xFE))
+        );
     }
 }
