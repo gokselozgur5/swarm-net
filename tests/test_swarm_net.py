@@ -910,6 +910,25 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["d1"].position.x, 20.0)
             self.assertEqual(drones["d2"].position.x, 200.0)
 
+    def test_finished_order_turns_to_the_waiting_one(self) -> None:
+        """A finished order must free the closer drone for the next one."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        order.completed = True
+        waiting = Task("near", Vec3(-30.0, 0.0, 10.0), priority=5)
+        sim.tasks["near"] = waiting
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(waiting.assigned_to, "d1")
+        self.assertEqual(drones["d1"].position.x, 0.0)
+        self.assertEqual(drones["d2"].position.x, 200.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
