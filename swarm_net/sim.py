@@ -9,6 +9,22 @@ from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
 
+def _finite_point(value):
+    """Return a finite point from a Vec3, three numbers, or x/y/z fields."""
+    if isinstance(value, Vec3) and value.is_finite():
+        return value
+    coords = None
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        coords = value
+    elif isinstance(value, dict):
+        coords = (value.get("x"), value.get("y"), value.get("z"))
+    if coords is not None and all(
+        not isinstance(item, bool) and isinstance(item, (int, float)) and math.isfinite(item) for item in coords
+    ):
+        return Vec3(coords[0], coords[1], coords[2])
+    return None
+
+
 class SwarmSimulation:
     """Steps kinematics, mesh discovery, and decentralized coordination."""
 
@@ -38,6 +54,14 @@ class SwarmSimulation:
         if isinstance(self.geofence, GeofenceManager):
             return self.geofence
         return None
+
+    def _read_targets(self) -> None:
+        for task in self.tasks.values():
+            if not isinstance(task, Task):
+                continue
+            point = _finite_point(task.target)
+            if point is not None:
+                task.target = point
 
     def _name_is_jammed(self, name) -> bool:
         jammed = self.mesh.jammed_nodes
@@ -72,6 +96,7 @@ class SwarmSimulation:
         if not math.isfinite(advanced):
             raise ValueError("simulation clock must stay finite")
         self.sim_time = advanced
+        self._read_targets()
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
