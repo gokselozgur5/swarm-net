@@ -45,6 +45,8 @@ pub enum MissionChecksumError {
     ProofRootMismatch { expected: Digest256, actual: Digest256 },
     /// Step digest does not match the proof leaf digest.
     ProofLeafMismatch,
+    /// Trusted archive size or position does not match the proof.
+    InconsistentArchive,
     /// Mission step contains non-finite floating-point parameters.
     InvalidStepData(String),
 }
@@ -60,6 +62,7 @@ impl fmt::Display for MissionChecksumError {
                 write!(f, "merkle root mismatch: expected {expected}, got {actual}")
             }
             Self::ProofLeafMismatch => write!(f, "step digest does not match proof leaf"),
+            Self::InconsistentArchive => write!(f, "archive metadata does not match the proof"),
             Self::InvalidStepData(msg) => write!(f, "invalid mission step data: {msg}"),
         }
     }
@@ -90,6 +93,17 @@ pub struct InclusionProof {
     pub leaf_hash: Digest256,
     pub steps: Vec<ProofStep>,
     pub root: Digest256,
+}
+
+/// Version 0 is the bare Merkle digest and does not bind leaf count.
+pub const CURRENT_DIGEST_VERSION: u32 = 0;
+pub const ORDERED_COMMITMENT_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OrderedCommitment {
+    pub version: u32,
+    pub leaf_count: usize,
+    pub digest: Digest256,
 }
 
 const SHA256_INIT: [u32; 8] = [
@@ -269,6 +283,14 @@ impl MissionMerkleTree {
         self.levels.last().expect("levels non-empty")[0]
     }
 
+    pub fn ordered_commitment(&self) -> OrderedCommitment {
+        OrderedCommitment {
+            version: ORDERED_COMMITMENT_VERSION,
+            leaf_count: self.leaf_count(),
+            digest: self.root(),
+        }
+    }
+
     /// Returns the number of leaves in the mission plan.
     pub fn leaf_count(&self) -> usize {
         self.levels[0].len()
@@ -330,6 +352,34 @@ pub fn verify_step(
 }
 
 /// Recomputes the Merkle root of `steps` and checks it against `expected_root`.
+pub fn encode_ordered_commitment(commitment: &OrderedCommitment) -> String {
+    format!("v{}:{}:{}", commitment.version, commitment.leaf_count, commitment.digest)
+}
+
+/// Read version 0 (64 hex). It checks the Merkle root and does not bind leaf count or position.
+pub fn read_current_digest(value: &str) -> Option<Digest256> {
+    if value.len() != 64 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        out[i] = u8::from_str_radix(&value[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(Digest256(out))
+}
+
+pub fn verify_ordered_step(
+    step: &MissionStep,
+    proof: &InclusionProof,
+    commitment: &OrderedCommitment,
+    trusted_index: usize,
+) -> Result<(), MissionChecksumError> {
+    if proof.leaf_index != trusted_index || commitment.version != ORDERED_COMMITMENT_VERSION {
+        return Err(MissionChecksumError::InconsistentArchive);
+    }
+    verify_step(step, proof, commitment.digest)
+}
+
 pub fn verify_mission(steps: &[MissionStep], expected_root: Digest256) -> Result<(), MissionChecksumError> {
     let actual = MissionMerkleTree::from_steps(steps)?.root();
     if actual != expected_root {
