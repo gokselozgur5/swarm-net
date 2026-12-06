@@ -367,6 +367,8 @@ class GeofenceManager:
     def reroute_waypoint(self, start: Vec3, goal: Vec3) -> List[Vec3]:
         """Return safe waypoint list from start to goal, adding detour if blocked."""
         clamped_goal = self.clamp_position(goal)
+        if start.distance_to(goal) < clamped_goal.distance_to(goal):
+            return [goal]
         if self.is_safe(clamped_goal) and self._segment_is_safe(start, clamped_goal):
             return [clamped_goal]
         midpoint = Vec3(
