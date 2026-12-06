@@ -16,6 +16,13 @@ def _real_number(value) -> bool:
     )
 
 
+def _opened_number(value):
+    """Return a number stored in a one-item sequence, or the value itself."""
+    if isinstance(value, (list, tuple)) and len(value) == 1:
+        return value[0]
+    return value
+
+
 def _point_is_real(pos) -> bool:
     """Return True when pos is a point with finite components."""
     return (
@@ -117,8 +124,15 @@ def _as_zone(value):
                 xy = _center_xy(value)
             if xy is not None:
                 cx, cy = xy
+        radius = _opened_number(radius)
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
-            return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
+            return NoFlyCylinder(
+                cx,
+                cy,
+                radius,
+                _opened_number(value.get("min_z", 0.0)),
+                _opened_number(value.get("max_z", float("inf"))),
+            )
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
         if lo is None or hi is None:
             pair = _field_corners(value)
