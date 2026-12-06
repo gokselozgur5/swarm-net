@@ -1,6 +1,7 @@
 """Unit and failover simulation tests for swarm-net."""
 
 import json
+import math
 import unittest
 
 from swarm_net.coordinator import SwarmCoordinator
@@ -352,6 +353,25 @@ class TestSwarmNet(unittest.TestCase):
             (other.x, other.y),
         )
         self.assertNotEqual((drones["d2"].position.x, drones["d2"].position.y), (0.0, 0.0))
+
+    def test_nonfinite_order_keeps_the_current_position(self) -> None:
+        """A non-finite target must not replace a finite position."""
+        drones = {
+            "d1": DroneState("d1", Vec3(12.0, 4.0, 10.0)),
+            "d2": DroneState("d2", Vec3(18.0, 4.0, 10.0)),
+        }
+        bad = Task("bad", Vec3(float("nan"), 4.0, 10.0), priority=9)
+        good = Task("good", Vec3(12.0, 30.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"bad": bad, "good": good}, speed_mps=10.0)
+        held = drones["d1"].position
+        sim.step(dt=1.0)
+        pos = drones["d1"].position
+        self.assertTrue(math.isfinite(pos.x) and math.isfinite(pos.y) and math.isfinite(pos.z))
+        self.assertIsNone(bad.assigned_to)
+        self.assertEqual(good.assigned_to, "d1")
+        self.assertEqual(drones["d1"].active_task_id, "good")
+        self.assertAlmostEqual(pos.x, held.x)
+        self.assertGreater(pos.y, held.y)
 
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
