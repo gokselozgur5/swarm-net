@@ -548,8 +548,9 @@ class TestSwarmNet(unittest.TestCase):
         near = Task("near", Vec3(-30.0, 0.0, 10.0), priority=5)
         sim.tasks["near"] = near
         sim.step(dt=1.0)
-        self.assertEqual(drones["d1"].active_task_id, "near")
-        self.assertLess(drones["d1"].position.x, 0.0)
+        self.assertEqual(near.assigned_to, "d1")
+        self.assertTrue(near.completed)
+        self.assertEqual(drones["d1"].position.x, -30.0)
         self.assertFalse(slab.intersects_segment(held, drones["d1"].position, 0.0))
 
     def test_invalid_duration_keeps_the_clock(self) -> None:
