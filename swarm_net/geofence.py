@@ -203,6 +203,10 @@ class GeofenceManager:
     ) -> None:
         """Initialize manager with optional bounds and no-fly zones."""
         self.bounds = bounds
+        if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
+            zones = (zones,)
+        elif isinstance(zones, dict):
+            zones = tuple(zones.values())
         self.zones: List[NoFlyCylinder | NoFlyBox] = list(zones)
         self.safety_margin = safety_margin
 
