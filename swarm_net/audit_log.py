@@ -1,4 +1,10 @@
-"""Hash-chained, tamper-evident mission audit trail."""
+"""Mission audit log with separate chain and archive checks.
+
+``verify`` checks sequence, previous-hash links, and each SHA-256 entry hash.
+It does not take an expected count or digest, so a shorter consistent log passes.
+Python stores newline-delimited JSON. Rust keeps a separate in-memory log
+whose per-entry checksum is 64-bit FNV-1a, not SHA-256.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 GENESIS_HASH = "0" * 64
+ARCHIVE_RECEIPT_VERSION = 1
 
 
 def compute_entry_hash(
@@ -34,6 +41,20 @@ def compute_entry_hash(
         separators=(",", ":"),
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class ArchiveReceipt:
+    """Version, entry count, and SHA-256 of one complete ordered JSONL archive."""
+
+    version: int
+    entry_count: int
+    digest: str
+
+
+def archive_digest(raw: str) -> str:
+    """SHA-256 hex of ordered JSONL text. The empty archive is the empty string."""
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -88,7 +109,10 @@ class MissionAuditLog:
         return copy.deepcopy(entry)
 
     def verify(self) -> tuple[bool, int | None]:
-        """Verify full chain integrity; return (True, None) or (False, bad_seq)."""
+        """Check links of the entries held now; ``(True, None)`` or ``(False, bad_seq)``.
+
+        This does not prove the log is a selected complete archive.
+        """
         expected_prev = GENESIS_HASH
         for idx, entry in enumerate(self._entries):
             if entry.seq != idx or entry.prev_hash != expected_prev:
@@ -100,6 +124,27 @@ class MissionAuditLog:
                 return False, idx
             expected_prev = entry.entry_hash
         return True, None
+
+    def archive_receipt(self) -> ArchiveReceipt:
+        """Receipt for the current ordered JSONL archive, kept apart from the log."""
+        raw = self.to_jsonl()
+        return ArchiveReceipt(ARCHIVE_RECEIPT_VERSION, len(self._entries), archive_digest(raw))
+
+    def verify_archive(self, receipt: ArchiveReceipt) -> str | None:
+        """Return None when ``receipt`` names this complete intact archive.
+
+        Order: receipt version, internal links, entry count, archive digest.
+        Mismatch codes: ``version``, ``chain``, ``count``, ``digest``.
+        """
+        if receipt.version != ARCHIVE_RECEIPT_VERSION:
+            return "version"
+        if not self.verify()[0]:
+            return "chain"
+        if receipt.entry_count != len(self._entries):
+            return "count"
+        if receipt.digest != archive_digest(self.to_jsonl()):
+            return "digest"
+        return None
 
     def to_jsonl(self) -> str:
         """Serialize the audit log to newline-delimited JSON."""
