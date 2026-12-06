@@ -34,7 +34,7 @@ def _json_object_name(key: Any) -> str:
     if isinstance(key, str):
         return key
     if key is None or isinstance(key, (bool, int, float)):
-        return json.dumps(key)
+        return json.dumps(key, allow_nan=False)
     raise TypeError(f"keys must be str, int, float, bool or None, not {type(key).__name__}")
 
 
@@ -57,7 +57,12 @@ class MissionCheckpoint:
     @staticmethod
     def _compute_checksum(step: int, state: dict[str, Any]) -> str:
         ready = normalize_json_keys(state)
-        raw = json.dumps({"step": step, "state": ready}, sort_keys=True, separators=(",", ":"))
+        raw = json.dumps(
+            {"step": step, "state": ready},
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def save(self, state: dict[str, Any], step: int = 0) -> Path:
@@ -65,7 +70,7 @@ class MissionCheckpoint:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         snapshot = normalize_json_keys(copy.deepcopy(state))
         payload = asdict(CheckpointData(step=step, state=snapshot, checksum=self._compute_checksum(step, snapshot)))
-        encoded = json.dumps(payload, sort_keys=True)
+        encoded = json.dumps(payload, sort_keys=True, allow_nan=False)
         tmp_path: Path | None = None
         try:
             with NamedTemporaryFile("w", dir=self.path.parent, delete=False, encoding="utf-8") as tmp:

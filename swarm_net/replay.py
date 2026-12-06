@@ -92,7 +92,7 @@ class FlightRecorder:
             },
             "events": events or [],
         }
-        self._fp.write(json.dumps(payload, sort_keys=True) + "\n")
+        self._fp.write(json.dumps(payload, sort_keys=True, allow_nan=False) + "\n")
 
     def flush(self) -> None:
         """Flush buffered frames to disk."""
