@@ -253,6 +253,20 @@ class TestSwarmNet(unittest.TestCase):
             (dead.x, dead.y, dead.z),
         )
 
+    def test_order_inside_nofly_holds_outside(self) -> None:
+        """A target inside a no-fly zone must not be reached or entered."""
+        cyl = NoFlyCylinder(center_x=50.0, center_y=0.0, radius=10.0, min_z=0.0, max_z=40.0)
+        fence = GeofenceManager(zones=[cyl], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        tasks = {"t1": Task("t1", Vec3(50.0, 0.0, 10.0))}
+        sim = SwarmSimulation(drones, tasks, speed_mps=10.0, geofence=fence)
+        for _ in range(8):
+            sim.step(dt=1.0)
+            self.assertTrue(fence.is_safe(drones["d1"].position))
+        self.assertFalse(tasks["t1"].completed)
+        self.assertGreater(drones["d1"].position.x, 0.0)
+        self.assertLess(drones["d1"].position.x, 40.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
