@@ -174,10 +174,21 @@ class _SubsystemRecord:
 
 
 class SwarmWatchdog:
-    """Multi-node, multi-subsystem heartbeat and deadman watchdog."""
+    """Multi-node, multi-subsystem heartbeat and deadman watchdog.
 
-    def __init__(self, default_policies: tuple[SubsystemPolicy, ...] = ()) -> None:
+    history_limit bounds retained transition events. None keeps the full
+    ordered history. Unregistering a node drops that node's events.
+    """
+
+    def __init__(
+        self,
+        default_policies: tuple[SubsystemPolicy, ...] = (),
+        history_limit: int | None = None,
+    ) -> None:
+        if history_limit is not None and history_limit < 1:
+            raise ValueError("history_limit must be >= 1")
         self._default_policies: tuple[SubsystemPolicy, ...] = default_policies
+        self._history_limit = history_limit
         self._nodes: dict[str, dict[str, _SubsystemRecord]] = {}
         self._events: list[WatchdogEvent] = []
         self._last_eval_s: float = 0.0
@@ -208,8 +219,11 @@ class SwarmWatchdog:
         subs[policy.name] = _SubsystemRecord(policy=policy, last_heartbeat_s=ts, committed_s=ts)
 
     def unregister_node(self, node_id: str) -> bool:
-        """Remove a node and all of its subsystem records."""
-        return self._nodes.pop(node_id, None) is not None
+        """Remove a node, its subsystem records, and its retained events."""
+        removed = self._nodes.pop(node_id, None) is not None
+        if removed:
+            self._events = [event for event in self._events if event.node_id != node_id]
+        return removed
 
     def _get_record(self, node_id: str, subsystem: str) -> _SubsystemRecord:
         subs = self._nodes.get(node_id)
@@ -239,6 +253,9 @@ class SwarmWatchdog:
             reason=reason,
         )
         self._events.append(event)
+        limit = self._history_limit
+        if limit is not None and len(self._events) > limit:
+            del self._events[:-limit]
         return event
 
     def _recover_record(
