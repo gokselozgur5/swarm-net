@@ -35,6 +35,7 @@ pub struct DemoReport {
 pub enum CliCommand {
     Demo,
     Bench { steps: usize },
+    Help,
 }
 
 /// Parse command-line arguments into a `CliCommand`.
@@ -262,6 +263,7 @@ fn main() {
         Ok(CliCommand::Bench { steps }) => {
             run_bench(steps);
         }
+        Ok(CliCommand::Help) => {}
         Err(err) => {
             eprintln!("{err}");
             std::process::exit(1);
@@ -289,6 +291,32 @@ mod tests {
         .unwrap();
         assert_eq!(bench, CliCommand::Bench { steps: 25 });
         assert!(parse_args(["swarm_cli".to_string(), "bad".to_string()]).is_err());
+    }
+
+    #[test]
+    fn parse_args_help_and_rejects_trailing() {
+        let top = parse_args(["swarm_cli".into(), "--help".into()]).unwrap();
+        assert_eq!(top, CliCommand::Help);
+        let demo_help = parse_args(["swarm_cli".into(), "demo".into(), "--help".into()]).unwrap();
+        assert_eq!(demo_help, CliCommand::Help);
+        let bench_help = parse_args(["swarm_cli".into(), "bench".into(), "-h".into()]).unwrap();
+        assert_eq!(bench_help, CliCommand::Help);
+        assert!(parse_args(["swarm_cli".into(), "demo".into(), "extra".into()]).is_err());
+        assert!(parse_args([
+            "swarm_cli".into(),
+            "bench".into(),
+            "10".into(),
+            "extra".into(),
+        ])
+        .is_err());
+        assert_eq!(
+            parse_args(["swarm_cli".into()]).unwrap(),
+            CliCommand::Demo
+        );
+        assert_eq!(
+            parse_args(["swarm_cli".into(), "bench".into()]).unwrap(),
+            CliCommand::Bench { steps: 100 }
+        );
     }
 
     #[test]
