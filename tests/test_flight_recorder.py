@@ -214,3 +214,29 @@ def test_integer_timestamp_json_round_trip_and_legacy_dump() -> None:
     tampered = _LEGACY_INTEGER_TIMESTAMP_DUMP.replace('"alt":1', '"alt":2', 1)
     with pytest.raises(ValueError, match="checksum mismatch"):
         FlightDump.from_json(tampered)
+
+
+def test_rejected_fault_reason_leaves_ring_and_sequence() -> None:
+    empty = FlightRecorder(FlightRecorderConfig(capacity=2, pre_fault_frames=1, post_fault_frames=0))
+    with pytest.raises(ValueError, match="reason must be non-empty"):
+        empty.record(1.0, "imu", {"ok": True}, fault_flag=True, fault_reason="   ")
+    assert empty.count == 0 and empty.dropped_frames == 0
+    assert empty.state == RecorderState.ARMED and empty.fault_marker is None
+    retry = empty.record(1.0, "imu", {"ok": True}, fault_flag=True, fault_reason="sensor")
+    assert retry is not None and retry.seq == 0
+
+    full = FlightRecorder(FlightRecorderConfig(capacity=1, pre_fault_frames=1, post_fault_frames=0))
+    kept = full.record(1.0, "imu", {"v": 1})
+    assert kept is not None and full.dropped_frames == 0
+    with pytest.raises(ValueError, match="reason must be non-empty"):
+        full.record(2.0, "imu", {"v": 2}, fault_flag=True, fault_reason="  ")
+    assert full.count == 1 and full.dropped_frames == 0 and full.snapshot()[0].seq == kept.seq
+    with pytest.raises(ValueError, match="monotonic"):
+        full.record(0.5, "imu", {"v": 2})
+    again = full.record(2.0, "imu", {"v": 2}, fault_flag=True, fault_reason="real")
+    assert again is not None and again.seq == 1
+
+    plain = FlightRecorder(FlightRecorderConfig(capacity=2, pre_fault_frames=1, post_fault_frames=0))
+    flagged = plain.record(1.0, "imu", {"ok": True}, fault_flag=True)
+    assert flagged is not None and plain.fault_marker is not None
+    assert plain.fault_marker.reason == "frame_fault"
