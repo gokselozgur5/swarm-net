@@ -75,6 +75,17 @@ def _center_xy(center):
     return None
 
 
+def _field_corners(value):
+    """Return two corners from min and max axis fields."""
+    if not isinstance(value, dict):
+        return None
+    lo = (value.get("min_x"), value.get("min_y"), value.get("min_z"))
+    hi = (value.get("max_x"), value.get("max_y"), value.get("max_z"))
+    if not all(_real_number(item) for item in (*lo, *hi)):
+        return None
+    return Vec3(*lo), Vec3(*hi)
+
+
 def _as_zone(value):
     """Return a zone, reading two corners as a box."""
     if isinstance(value, (NoFlyCylinder, NoFlyBox)):
@@ -103,6 +114,10 @@ def _as_zone(value):
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
             return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
+        if lo is None or hi is None:
+            pair = _field_corners(value)
+            if pair is not None:
+                lo, hi = pair
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
         box = _box_from_center(value.get("center"), value.get("size"))
