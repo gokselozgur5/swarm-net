@@ -53,6 +53,8 @@ class SwarmSimulation:
     def _fence(self) -> GeofenceManager | None:
         if isinstance(self.geofence, GeofenceManager):
             return self.geofence
+        if isinstance(self.geofence, (NoFlyCylinder, NoFlyBox)):
+            return GeofenceManager(zones=self.geofence)
         return None
 
     def _read_targets(self) -> None:
