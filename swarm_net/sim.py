@@ -431,13 +431,20 @@ class SwarmSimulation:
         return any(zone.contains(goal, margin) for zone in fence._real_zones())
 
     def _closer_sidestep(self, fence, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
-        """Return the safe sidestep, full length or shorter, that is nearest the order."""
+        """Return the safe sidestep, at the length nearest the order, that gets closer."""
+        span = start.distance_to(goal)
+        cap = step_dist if step_dist < span else span
         best = None
-        length = step_dist
-        for _ in range(4):
-            cand = fence.sidestep(start, goal, length)
-            length *= 0.5
-            if cand is None or not fence.is_safe(cand) or fence._hits_new_zone(start, cand):
+        for deg in range(0, 360, 15):
+            rad = math.radians(deg)
+            ux, uy = math.cos(rad), math.sin(rad)
+            along = (goal.x - start.x) * ux + (goal.y - start.y) * uy
+            if along <= 0.0:
+                continue
+            if along > cap:
+                along = cap
+            cand = Vec3(start.x + ux * along, start.y + uy * along, start.z)
+            if not fence.is_safe(cand) or fence._hits_new_zone(start, cand):
                 continue
             if best is None or cand.distance_to(goal) < best.distance_to(goal):
                 best = cand
