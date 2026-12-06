@@ -163,3 +163,26 @@ def test_verification_rejects_malformed_digest_text() -> None:
     assert not verify_inclusion_proof(items[0], replace(proof, root=non_ascii), root)
     assert verify_mission_integrity(items, root)
     assert not verify_mission_integrity(items, "ab" * 32)
+
+
+# Version 0 is the bare Merkle digest. It does not bind archive size.
+_ONE_ITEM_DIGEST = "a402b0e36f5aae85457360fcf00a2545b87dd47f310553e7b0d32d6d0ac4400d"
+_ONE_ITEM_COMMITMENT = "v1:1:" + _ONE_ITEM_DIGEST
+
+
+def test_current_digest_format_and_commitment_golden() -> None:
+    from swarm_net.mission_checksum import (
+        CURRENT_DIGEST_VERSION,
+        encode_ordered_commitment,
+        ordered_commitment,
+        read_current_digest,
+    )
+
+    assert CURRENT_DIGEST_VERSION == 0
+    assert "count" in (read_current_digest.__doc__ or "")
+    tree = build_merkle_tree([{"seq": 0}])
+    assert tree.root == _ONE_ITEM_DIGEST
+    encoded = encode_ordered_commitment(ordered_commitment(tree))
+    assert encoded == _ONE_ITEM_COMMITMENT
+    assert read_current_digest(tree.root) == _ONE_ITEM_DIGEST
+    assert read_current_digest(encoded) is None
