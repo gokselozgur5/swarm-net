@@ -30,6 +30,38 @@ def test_weights_and_policy_validation() -> None:
         SlaPolicy(min_energy_efficiency=0.8, target_energy_efficiency=0.7)
     with pytest.raises(ValueError):
         SlaPolicy(tier_cutoffs=(90.0, 92.0, 70.0, 50.0))
+    unit = KpiWeights(1.0, 1.0, 1.0, 1.0)
+    huge = KpiWeights(1e308, 1e308, 1e308, 1e308)
+    assert huge.normalized() == pytest.approx(unit.normalized())
+    perfect = compute_score_breakdown(0.0, 0.95, 0.0, 1.0, SlaPolicy())
+    assert compute_weighted_sla_score(perfect, huge) == pytest.approx(
+        compute_weighted_sla_score(perfect, unit)
+    )
+
+
+def test_large_sample_weights_preserve_means() -> None:
+    obs = (0.05, 0.80, 1.5, 0.90)
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    for t in (0.0, 1.0):
+        agg.record(KpiSample(t, "uav-1", *obs, weight=1e308))
+    snap = agg.evaluate()
+    means = (
+        snap.mean_packet_loss_rate,
+        snap.mean_energy_efficiency,
+        snap.mean_formation_error_m,
+        snap.mean_completion_rate,
+    )
+    assert means == pytest.approx(obs)
+    node = agg.node_breakdown()["uav-1"]
+    node_means = (
+        node.mean_packet_loss_rate,
+        node.mean_energy_efficiency,
+        node.mean_formation_error_m,
+        node.mean_completion_rate,
+    )
+    assert node_means == pytest.approx(obs)
+    assert math.isfinite(snap.sla_score)
+    assert snap.sla_score == pytest.approx(node.sla_score)
 
 
 def test_sample_validation_and_from_counts() -> None:
