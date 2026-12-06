@@ -43,6 +43,7 @@ class SwarmSimulation:
         self._release_nonfinite_orders()
         self._release_spent_orders()
         self._release_blocked_orders(dt)
+        self._release_for_higher_priority()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self.drones.values():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -90,6 +91,34 @@ class SwarmSimulation:
             if owner is not None and owner.active_task_id == task.task_id:
                 owner.active_task_id = None
             task.assigned_to = None
+
+    def _release_for_higher_priority(self) -> None:
+        jammed = self.mesh.jammed_nodes
+        for task in self.tasks.values():
+            if task.completed or task.assigned_to is not None or not task.target.is_finite():
+                continue
+            eligible = []
+            for drone in self.drones.values():
+                if not drone.alive or drone.drone_id in jammed or drone.battery <= 10.0:
+                    continue
+                if drone.active_task_id is None:
+                    eligible.append(drone)
+                    continue
+                current = self.tasks.get(drone.active_task_id)
+                if current is not None and not current.completed and current.priority < task.priority:
+                    eligible.append(drone)
+            if not eligible:
+                continue
+            winner = min(
+                eligible,
+                key=lambda d: (d.position.distance_to(task.target) / max(d.battery, 1.0), d.drone_id),
+            )
+            if winner.active_task_id is None:
+                continue
+            current = self.tasks.get(winner.active_task_id)
+            if current is not None and current.assigned_to == winner.drone_id:
+                current.assigned_to = None
+            winner.active_task_id = None
 
     def _release_spent_orders(self) -> None:
         for drone in self.drones.values():
