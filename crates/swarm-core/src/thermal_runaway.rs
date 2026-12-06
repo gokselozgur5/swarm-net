@@ -210,6 +210,7 @@ pub fn action_for_stage(stage: RunawayStage) -> GuardAction {
 pub struct ThermalRunawayGuard {
     config: ThermalRunawayConfig,
     prev_sample: Option<(f64, f64)>,
+    last_accepted_s: Option<f64>,
     filtered_slope_c_per_s: f64,
     warning_streak: u32,
     latched_emergency: bool,
@@ -222,6 +223,7 @@ impl ThermalRunawayGuard {
         Ok(Self {
             config,
             prev_sample: None,
+            last_accepted_s: None,
             filtered_slope_c_per_s: 0.0,
             warning_streak: 0,
             latched_emergency: false,
@@ -231,6 +233,7 @@ impl ThermalRunawayGuard {
     /// Clears sample history, warning streak, and latched emergency state.
     pub fn reset(&mut self) {
         self.prev_sample = None;
+        self.last_accepted_s = None;
         self.filtered_slope_c_per_s = 0.0;
         self.warning_streak = 0;
         self.latched_emergency = false;
@@ -277,7 +280,11 @@ impl ThermalRunawayGuard {
             return Err(ThermalRunawayError::NonFiniteInput);
         }
         let imbalance = compute_cell_imbalance(cell_voltages_v)?;
+        if self.last_accepted_s.is_some_and(|prev| timestamp_s <= prev) {
+            return Err(ThermalRunawayError::NonMonotonicTime);
+        }
         self.update_slope(timestamp_s, temp_c)?;
+        self.last_accepted_s = Some(timestamp_s);
         let mut stage =
             classify_runaway_stage(temp_c, self.filtered_slope_c_per_s, &imbalance, &self.config)?;
         if stage == RunawayStage::EarlyWarning {
