@@ -56,6 +56,13 @@ pub struct HealthMonitor {
     nodes: HashMap<u32, NodeHealth>,
 }
 
+/// Rejected health thresholds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HealthConfigError {
+    TimeoutOrder,
+    ScoreRange,
+}
+
 impl HealthMonitor {
     /// Create a new monitor with the given configuration.
     pub fn new(config: HealthConfig) -> Self {
@@ -63,6 +70,10 @@ impl HealthMonitor {
             config,
             nodes: HashMap::new(),
         }
+    }
+
+    pub fn try_new(config: HealthConfig) -> Result<Self, HealthConfigError> {
+        Ok(Self::new(config))
     }
 
     /// Record or update a node health snapshot.
@@ -143,5 +154,44 @@ mod tests {
         mon.record(sample(5, 1_000, 0.9, 10.0, 0.8));
         mon.record(sample(2, 0, 0.1, 90.0, 0.0));
         assert_eq!(mon.unhealthy_nodes(2_500), vec![2, 5]);
+    }
+
+    fn cfg(stale: u64, offline: u64, score: f64) -> HealthConfig {
+        HealthConfig {
+            stale_timeout_ms: stale,
+            offline_timeout_ms: offline,
+            min_healthy_score: score,
+        }
+    }
+
+    #[test]
+    fn rejects_reversed_or_equal_timeouts() {
+        assert_eq!(
+            HealthMonitor::try_new(cfg(5_000, 2_000, 0.7)).unwrap_err(),
+            HealthConfigError::TimeoutOrder
+        );
+        assert_eq!(
+            HealthMonitor::try_new(cfg(5_000, 5_000, 0.7)).unwrap_err(),
+            HealthConfigError::TimeoutOrder
+        );
+    }
+
+    #[test]
+    fn rejects_non_finite_or_out_of_range_score() {
+        for score in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.1, 1.1] {
+            assert_eq!(
+                HealthMonitor::try_new(cfg(2_000, 5_000, score)).unwrap_err(),
+                HealthConfigError::ScoreRange
+            );
+        }
+    }
+
+    #[test]
+    fn default_config_keeps_documented_statuses_reachable() {
+        let mut mon = HealthMonitor::try_new(HealthConfig::default()).unwrap();
+        mon.record(sample(1, 1_000, 0.1, 90.0, 0.0));
+        assert_eq!(mon.status(1, 1_500), NodeStatus::Healthy);
+        assert_eq!(mon.status(1, 3_500), NodeStatus::Critical);
+        assert_eq!(mon.status(1, 6_500), NodeStatus::Offline);
     }
 }
