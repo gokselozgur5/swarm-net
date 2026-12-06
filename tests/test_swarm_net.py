@@ -585,6 +585,23 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(drones["d1"].position.x, held.x)
         self.assertAlmostEqual(drones["d1"].position.y, held.y)
 
+    def test_order_under_another_key_turns_from_the_current_position(self) -> None:
+        """An order stored under a different key still turns the drone from where it is."""
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        low = Task("low", Vec3(80.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"low": low}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        held = drones["d1"].position
+        self.assertGreater(held.x, 0.0)
+        fresh = Task("low", Vec3(held.x, 40.0, 10.0), priority=5)
+        sim.tasks["other"] = fresh
+        sim.step(dt=1.0)
+        self.assertEqual(fresh.assigned_to, "d1")
+        self.assertEqual(drones["d1"].active_task_id, "other")
+        self.assertIsNone(low.assigned_to)
+        self.assertAlmostEqual(drones["d1"].position.x, held.x)
+        self.assertGreater(drones["d1"].position.y, held.y)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
