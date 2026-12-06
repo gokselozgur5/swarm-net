@@ -602,6 +602,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_missing_heartbeat_does_not_stop_the_walk(self) -> None:
+        """A missing heartbeat must not abort a drone that is already walking."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(80.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d1")
+        held = drones["d1"].position
+        self.assertGreater(held.x, 0.0)
+        drones["d1"].last_heartbeat = None
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertEqual(drones["d1"].active_task_id, "go")
+        self.assertGreater(drones["d1"].position.x, held.x)
+        self.assertEqual(drones["d2"].position.x, 200.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
