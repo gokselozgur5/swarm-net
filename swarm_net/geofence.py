@@ -16,6 +16,16 @@ def _real_number(value) -> bool:
     )
 
 
+def _point_is_real(pos) -> bool:
+    """Return True when pos is a point with finite components."""
+    return (
+        isinstance(pos, Vec3)
+        and _real_number(pos.x)
+        and _real_number(pos.y)
+        and _real_number(pos.z)
+    )
+
+
 def _margin(value) -> float:
     """Return a numeric margin, or zero when the reading is not a number."""
     if _real_number(value):
@@ -110,8 +120,21 @@ class NoFlyBox:
     min_corner: Vec3
     max_corner: Vec3
 
+    def geometry_is_real(self) -> bool:
+        """Return True when both corners are finite and ordered."""
+        lo, hi = self.min_corner, self.max_corner
+        return (
+            _point_is_real(lo)
+            and _point_is_real(hi)
+            and lo.x <= hi.x
+            and lo.y <= hi.y
+            and lo.z <= hi.z
+        )
+
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the box plus margin."""
+        if not self.geometry_is_real():
+            return False
         margin = _margin(margin)
         return (
             self.min_corner.x - margin <= pos.x <= self.max_corner.x + margin
@@ -121,6 +144,8 @@ class NoFlyBox:
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the box expanded by margin."""
+        if not self.geometry_is_real():
+            return False
         margin = _margin(margin)
         t_lo, t_hi = 0.0, 1.0
         for v0, dv, lo, hi in (
