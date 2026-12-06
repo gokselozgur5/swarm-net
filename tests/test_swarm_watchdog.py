@@ -228,3 +228,29 @@ def test_fleet_health_summary_alerts_and_unregister() -> None:
     assert wd.unregister_node("uav-b")
     assert not wd.unregister_node("uav-b")
     assert wd.fleet_summary().total_nodes == 1
+
+
+def test_history_bound_drops_removed_node_events() -> None:
+    policy = SubsystemPolicy("diag", timeout_s=1.0, recover_streak=1)
+    wd = SwarmWatchdog(history_limit=3)
+    wd.register_subsystem("uav-a", policy, timestamp_s=0.0)
+    wd.register_subsystem("uav-b", policy, timestamp_s=0.0)
+    ts = 0.0
+    for _ in range(3):
+        ts += 2.0
+        wd.evaluate(ts)
+        wd.heartbeat("uav-a", "diag", timestamp_s=ts)
+        wd.heartbeat("uav-b", "diag", timestamp_s=ts)
+    retained = wd.events()
+    assert len(retained) == 3
+    assert [event.timestamp_s for event in retained] == sorted(event.timestamp_s for event in retained)
+    assert wd.snapshot("uav-a", "diag").health == SubsystemHealth.HEALTHY
+    assert wd.unregister_node("uav-b")
+    assert wd.events("uav-b") == ()
+    assert wd.events() == tuple(event for event in retained if event.node_id == "uav-a")
+    full = SwarmWatchdog()
+    full.register_subsystem("uav-b", policy, timestamp_s=0.0)
+    full.evaluate(2.0)
+    assert full.events()
+    assert full.unregister_node("uav-b")
+    assert full.events() == ()
