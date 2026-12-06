@@ -188,3 +188,29 @@ def test_integer_and_ambiguous_keys_leave_recorder_matching_control() -> None:
     control.record(1.0, "baro", good, fault_flag=True, fault_reason="flag")
     assert rec.count == control.count and rec.state == control.state and rec.dump() == control.dump()
     FlightDump.from_json(rec.dump_json(), verify=True)
+
+
+_LEGACY_INTEGER_TIMESTAMP_DUMP = (
+    '{"capacity":1,"checksum_sha256":"b92868fe7fa9c77302992b8e405e03314f0a7bb4cf4a0260256afd4ead9f3553",'
+    '"dropped_frames":0,"fault_reason":"flag","frames":[{"channel":"baro","fault_flag":true,'
+    '"payload":{"alt":1},"seq":0,"timestamp_s":1}],"state":"frozen","trigger_seq":0,"vehicle_id":"uav-1"}'
+)
+
+
+def test_integer_timestamp_json_round_trip_and_legacy_dump() -> None:
+    cfg = FlightRecorderConfig(capacity=1, pre_fault_frames=1, post_fault_frames=0, vehicle_id="uav-1")
+    for timestamp in (1, 1.0, 1.5):
+        rec = FlightRecorder(cfg)
+        rec.record(timestamp, "baro", {"alt": 1}, fault_flag=True, fault_reason="flag")
+        restored = FlightDump.from_json(rec.dump_json())
+        assert restored.frames[0].timestamp_s == float(timestamp)
+        again = FlightDump.from_json(restored.to_json())
+        assert again.verify_checksum() and again.frames[0].timestamp_s == float(timestamp)
+
+    legacy = FlightDump.from_json(_LEGACY_INTEGER_TIMESTAMP_DUMP)
+    assert legacy.verify_checksum() and legacy.frames[0].timestamp_s == 1.0
+    reexported = FlightDump.from_json(legacy.to_json())
+    assert reexported.verify_checksum() and reexported.frames[0].timestamp_s == 1.0
+    tampered = _LEGACY_INTEGER_TIMESTAMP_DUMP.replace('"alt":1', '"alt":2', 1)
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        FlightDump.from_json(tampered)
