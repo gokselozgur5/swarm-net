@@ -1,8 +1,9 @@
 """Unit tests for hash-chained tamper-evident mission audit trail."""
 
+import copy
 from dataclasses import replace
 
-from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, MissionAuditLog
+from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, AuditEntry, MissionAuditLog
 
 EMPTY_ARCHIVE_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -113,6 +114,33 @@ def test_empty_receipt_and_version_count_digest_mismatches():
     assert log.verify() == (True, None)
     assert log.verify_archive(replace(good, entry_count=0)) == "count"
     assert log.verify_archive(replace(good, digest="0" * 64)) == "digest"
+
+
+def test_count_and_read_copy_only_the_requested_entry(monkeypatch):
+    log = MissionAuditLog()
+    log.append("ARM", "drone-1", {"nested": {"armed": True}}, timestamp="2026-01-01T00:00:00Z")
+    log.append("TAKEOFF", "drone-1", {"nested": {"alt_m": 10}}, timestamp="2026-01-01T00:00:02Z")
+    stored = log.to_jsonl()
+    copied = []
+    real_deepcopy = copy.deepcopy
+
+    def spy(obj, memo=None):
+        if isinstance(obj, AuditEntry):
+            copied.append(obj.seq)
+        if memo is None:
+            return real_deepcopy(obj)
+        return real_deepcopy(obj, memo)
+
+    monkeypatch.setattr("swarm_net.audit_log.copy.deepcopy", spy)
+    assert log.count() == 2
+    assert copied == []
+    last = log.read(-1)
+    assert copied == [1]
+    assert last.event_type == "TAKEOFF"
+    last.payload["nested"]["alt_m"] = 99
+    assert log.to_jsonl() == stored
+    assert log._entries[1].payload == {"nested": {"alt_m": 10}}
+    assert log._entries[0].payload == {"nested": {"armed": True}}
 
 
 def test_archive_verification_requires_intact_chain():
