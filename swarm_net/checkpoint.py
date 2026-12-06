@@ -10,6 +10,34 @@ from tempfile import NamedTemporaryFile
 from typing import Any
 
 
+def normalize_json_keys(value: Any) -> Any:
+    """Copy value with numeric keys renamed to their JSON object names."""
+    if isinstance(value, list):
+        return [normalize_json_keys(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(normalize_json_keys(item) for item in value)
+    if not isinstance(value, dict):
+        return value
+    normalized: dict[Any, Any] = {}
+    seen: set[str] = set()
+    for key, item in value.items():
+        name = _json_object_name(key)
+        if name in seen:
+            raise ValueError("ambiguous JSON key")
+        seen.add(name)
+        numeric = isinstance(key, float) or isinstance(key, int) and not isinstance(key, bool)
+        normalized[name if numeric else key] = normalize_json_keys(item)
+    return normalized
+
+
+def _json_object_name(key: Any) -> str:
+    if isinstance(key, str):
+        return key
+    if key is None or isinstance(key, (bool, int, float)):
+        return json.dumps(key)
+    raise TypeError(f"keys must be str, int, float, bool or None, not {type(key).__name__}")
+
+
 @dataclass(frozen=True, slots=True)
 class CheckpointData:
     """Immutable mission checkpoint payload."""
@@ -28,13 +56,14 @@ class MissionCheckpoint:
 
     @staticmethod
     def _compute_checksum(step: int, state: dict[str, Any]) -> str:
-        raw = json.dumps({"step": step, "state": state}, sort_keys=True, separators=(",", ":"))
+        ready = normalize_json_keys(state)
+        raw = json.dumps({"step": step, "state": ready}, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def save(self, state: dict[str, Any], step: int = 0) -> Path:
         """Persist state atomically via temp file, fsync, and os.replace."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        snapshot = copy.deepcopy(state)
+        snapshot = normalize_json_keys(copy.deepcopy(state))
         payload = asdict(CheckpointData(step=step, state=snapshot, checksum=self._compute_checksum(step, snapshot)))
         encoded = json.dumps(payload, sort_keys=True)
         tmp_path: Path | None = None
