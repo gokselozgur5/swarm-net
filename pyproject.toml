@@ -8,6 +8,14 @@ version = "0.1.0"
 description = "Autonomous drone swarm networking and simulation toolkit"
 readme = "README.md"
 requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+]
+
+[project.optional-dependencies]
+viewer = [
+    "foxglove-websocket",
+]
 
 [project.scripts]
 swarm-net = "swarm_net.cli:main"
