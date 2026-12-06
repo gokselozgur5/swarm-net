@@ -167,6 +167,35 @@ mod tests {
     }
 
     #[test]
+    fn non_finite_measurement_scores_zero_and_stays_unhealthy() {
+        let mut mon = HealthMonitor::try_new(HealthConfig {
+            stale_timeout_ms: 2_000,
+            offline_timeout_ms: 5_000,
+            min_healthy_score: 0.0,
+        })
+        .unwrap();
+        for node in [
+            sample(1, 0, f64::NAN, 100.0, 0.0),
+            sample(1, 0, 0.0, f64::NAN, 0.0),
+            sample(1, 0, 0.0, 100.0, f64::NAN),
+        ] {
+            let score = node.liveness_score();
+            assert!(score.is_finite());
+            assert!(score.abs() < 1e-9);
+            mon.record(node);
+            assert_ne!(mon.status(1, 0), NodeStatus::Healthy);
+        }
+    }
+
+    #[test]
+    fn finite_measurements_outside_interval_still_clamp() {
+        let high = sample(1, 0, 2.0, 150.0, 2.0);
+        assert!((high.liveness_score() - 0.4).abs() < 1e-9);
+        let low = sample(1, 0, -1.0, -50.0, -1.0);
+        assert!((low.liveness_score() - 0.6).abs() < 1e-9);
+    }
+
+    #[test]
     fn status_transitions_by_age_and_score() {
         let mut mon = HealthMonitor::new(HealthConfig::default());
         mon.record(sample(1, 1_000, 0.1, 90.0, 0.0));
