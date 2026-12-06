@@ -11,6 +11,9 @@ from typing import Any, Sequence
 
 LEAF_PREFIX = b"\x00"
 NODE_PREFIX = b"\x01"
+# Version 1 stays readable only when selected explicitly.
+ENCODING_VERSION_V1 = 1
+ENCODING_VERSION_V2 = 2
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def hash_node(left_hex: str, right_hex: str) -> str:
     return hashlib.sha256(NODE_PREFIX + left_bytes + right_bytes).hexdigest()
 
 
-def _normalize_value(value: Any) -> Any:
+def _normalize_value(value: Any, version: int) -> Any:
     """Convert mission items into deterministic JSON-compatible structures."""
     if value is None or isinstance(value, (bool, int, str)):
         return value
@@ -63,31 +66,36 @@ def _normalize_value(value: Any) -> Any:
             raise ValueError("non-finite float is not deterministic")
         return 0.0 if value == 0.0 else value
     if isinstance(value, (bytes, bytearray)):
-        return {"__bytes__": bytes(value).hex()}
+        encoded = bytes(value).hex()
+        if version == ENCODING_VERSION_V1:
+            return {"__bytes__": encoded}
+        if version == ENCODING_VERSION_V2:
+            return ["__bin__", encoded]
+        raise ValueError(f"unsupported encoding version: {version}")
     if is_dataclass(value) and not isinstance(value, type):
-        return {f.name: _normalize_value(getattr(value, f.name)) for f in fields(value)}
+        return {f.name: _normalize_value(getattr(value, f.name), version) for f in fields(value)}
     if hasattr(value, "to_dict") and callable(value.to_dict):
-        return _normalize_value(value.to_dict())
+        return _normalize_value(value.to_dict(), version)
     if isinstance(value, (list, tuple)):
-        return [_normalize_value(item) for item in value]
+        return [_normalize_value(item, version) for item in value]
     if isinstance(value, dict):
         if not all(isinstance(k, str) for k in value):
             raise TypeError("mapping keys must be strings")
-        return {k: _normalize_value(v) for k, v in value.items()}
+        return {k: _normalize_value(v, version) for k, v in value.items()}
     raise TypeError(f"unsupported mission item type: {type(value).__name__}")
 
 
-def canonicalize_leaf(item: Any) -> bytes:
-    """Serialize a mission item into canonical deterministic UTF-8 JSON bytes."""
-    normalized = _normalize_value(item)
+def canonicalize_leaf(item: Any, *, version: int = ENCODING_VERSION_V2) -> bytes:
+    """Serialize a mission item. version=1 keeps {"__bytes__": hex}; the default uses ["__bin__", hex], never a mapping. Key order, -0.0, and bytearray stay equivalent."""
+    normalized = _normalize_value(item, version)
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
-def build_merkle_tree(items: Sequence[Any]) -> MissionMerkleTree:
+def build_merkle_tree(items: Sequence[Any], *, version: int = ENCODING_VERSION_V2) -> MissionMerkleTree:
     """Build a deterministic SHA-256 Merkle tree from mission items."""
     if not items:
         raise ValueError("cannot build Merkle tree from empty mission sequence")
-    leaves = tuple(canonicalize_leaf(item) for item in items)
+    leaves = tuple(canonicalize_leaf(item, version=version) for item in items)
     current = tuple(hash_leaf(leaf) for leaf in leaves)
     levels: list[tuple[str, ...]] = [current]
     while len(current) > 1:
@@ -106,9 +114,9 @@ def build_merkle_tree(items: Sequence[Any]) -> MissionMerkleTree:
     )
 
 
-def compute_merkle_root(items: Sequence[Any]) -> str:
+def compute_merkle_root(items: Sequence[Any], *, version: int = ENCODING_VERSION_V2) -> str:
     """Compute the deterministic SHA-256 Merkle root hex digest for mission items."""
-    return build_merkle_tree(items).root
+    return build_merkle_tree(items, version=version).root
 
 
 def generate_inclusion_proof(tree: MissionMerkleTree, index: int) -> MerkleProof:
@@ -134,11 +142,13 @@ def verify_inclusion_proof(
     item: Any,
     proof: MerkleProof,
     expected_root: str | None = None,
+    *,
+    version: int = ENCODING_VERSION_V2,
 ) -> bool:
     """Verify a Merkle inclusion proof for item against proof and optional root."""
     if expected_root is not None and not hmac.compare_digest(proof.root, expected_root):
         return False
-    current = hash_leaf(canonicalize_leaf(item))
+    current = hash_leaf(canonicalize_leaf(item, version=version))
     if not hmac.compare_digest(current, proof.leaf_hash):
         return False
     try:
@@ -152,11 +162,16 @@ def verify_inclusion_proof(
     return hmac.compare_digest(current, proof.root)
 
 
-def verify_mission_integrity(items: Sequence[Any], expected_root: str) -> bool:
+def verify_mission_integrity(
+    items: Sequence[Any],
+    expected_root: str,
+    *,
+    version: int = ENCODING_VERSION_V2,
+) -> bool:
     """Verify full mission sequence integrity against an expected Merkle root."""
     if not items:
         return False
-    return hmac.compare_digest(compute_merkle_root(items), expected_root)
+    return hmac.compare_digest(compute_merkle_root(items, version=version), expected_root)
 
 
 def _as_tree(source: MissionMerkleTree | Sequence[Any]) -> MissionMerkleTree:
