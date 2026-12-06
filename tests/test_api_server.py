@@ -94,6 +94,34 @@ class TestAPIServer(unittest.TestCase):
         _, state = self._req("GET", "/swarm/state")
         self.assertEqual(state["detections_count"], MAX_VISION_DETECTIONS)
 
+    def test_detection_history_is_bounded_and_total_is_lifetime(self) -> None:
+        state = SwarmAPIState(detection_history_limit=2)
+        self.assertEqual(state.get_state()["detections_count"], 0)
+        server = create_server(api_state=state, api_token=_TEST_TOKEN)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+
+        def submit(index: int) -> dict:
+            payload = json.dumps({"label": "marker", "confidence": 0.4, "frame_id": index}).encode()
+            headers = {"Content-Type": "application/json", **authorization_header(_TEST_TOKEN)}
+            req = urlrequest.Request(
+                f"http://127.0.0.1:{port}/vision/detect", data=payload, headers=headers, method="POST"
+            )
+            with urlrequest.urlopen(req, timeout=2.0) as resp:
+                self.assertEqual(resp.status, 200)
+                return json.loads(resp.read().decode("utf-8"))
+
+        for index in range(1, 5):
+            body = submit(index)
+            self.assertEqual(body["total"], index)
+            self.assertEqual(state.get_state()["detections_count"], index)
+            self.assertLessEqual(len(state.detections), 2)
+        self.assertEqual(len(state.detections), 2)
+        self.assertEqual(state.get_state()["detections_count"], 4)
+
 
 class _Reader:
     def __init__(self, payload: bytes) -> None:
