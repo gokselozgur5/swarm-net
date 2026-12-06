@@ -1,6 +1,7 @@
 //! Real-time mission KPI and SLA aggregator for swarm telemetry.
 
 use std::collections::VecDeque;
+use std::fmt;
 
 /// Errors returned by KPI configuration, sample validation, or aggregation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,6 +10,18 @@ pub enum KpiError {
     InvalidSample,
     EmptyWindow,
 }
+
+impl fmt::Display for KpiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidConfig => write!(f, "kpi configuration is invalid"),
+            Self::InvalidSample => write!(f, "kpi sample is invalid"),
+            Self::EmptyWindow => write!(f, "kpi report window is empty"),
+        }
+    }
+}
+
+impl std::error::Error for KpiError {}
 
 /// Overall SLA compliance classification derived from the 0-100 SLA score.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
