@@ -39,7 +39,11 @@ class SwarmCoordinator:
         """Assign unassigned tasks to the lowest-cost available drone."""
         assigned = 0
         ordered = sorted(
-            (task for task in tasks.values() if task.priority_is_real()),
+            (
+                task
+                for task in tasks.values()
+                if task.priority_is_real() and task.order_id_is_real()
+            ),
             key=lambda t: (-t.priority, t.task_id),
         )
         for task in ordered:

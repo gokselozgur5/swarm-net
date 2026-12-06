@@ -36,6 +36,10 @@ class Task:
     assigned_to: Optional[str] = None
     completed: bool = False
 
+    def order_id_is_real(self) -> bool:
+        """Return True when the order id is a non-empty string."""
+        return isinstance(self.task_id, str) and bool(self.task_id)
+
     def priority_is_real(self) -> bool:
         """Return True when priority is a finite number."""
         value = self.priority
