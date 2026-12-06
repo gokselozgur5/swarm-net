@@ -326,6 +326,8 @@ class GeofenceManager:
     def _real_bounds(self) -> GeofenceBounds | None:
         """Return the operational box when it can be measured."""
         bounds = self.bounds
+        if isinstance(bounds, NoFlyBox):
+            bounds = GeofenceBounds(bounds.min_corner, bounds.max_corner)
         if isinstance(bounds, dict):
             box = _box_from_center(bounds.get("center"), bounds.get("size"))
             if box is None:
