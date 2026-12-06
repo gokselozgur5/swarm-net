@@ -224,6 +224,8 @@ class GeofenceManager:
     def _real_bounds(self) -> GeofenceBounds | None:
         """Return the operational box when it can be measured."""
         bounds = self.bounds
+        if isinstance(bounds, (list, tuple)) and len(bounds) == 2:
+            bounds = GeofenceBounds(bounds[0], bounds[1])
         if isinstance(bounds, GeofenceBounds) and bounds.geometry_is_real():
             return bounds
         return None
