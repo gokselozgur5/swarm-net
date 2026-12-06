@@ -90,6 +90,28 @@ mod tests {
     }
 
     #[test]
+    fn record_rejects_non_finite_timestamp_without_stalling_playback() {
+        let mut log = ReplayLog::new();
+        assert!(log.record(sample_frame(1, f64::NAN, 1)).is_err());
+        assert_eq!(log.len(), 0);
+
+        assert!(log.record(sample_frame(1, 1.0, 1)).is_ok());
+        assert!(log.record(sample_frame(2, 1.0, 2)).is_ok());
+        let count = log.len();
+        assert!(log.record(sample_frame(3, f64::INFINITY, 3)).is_err());
+        assert_eq!(log.len(), count);
+        assert_eq!(log.frames()[0].drone_id, 1);
+        assert_eq!(log.frames()[1].drone_id, 2);
+
+        assert!(log.record(sample_frame(4, 2.0, 4)).is_ok());
+        let mut player = ReplayPlayer::new(&log);
+        let played = player.step_until(3.0);
+        assert_eq!(played.len(), 3);
+        assert_eq!(played[2].timestamp_secs, 2.0);
+        assert!(player.is_finished());
+    }
+
+    #[test]
     fn record_rejects_backward_timestamps() {
         let mut log = ReplayLog::new();
         assert!(log.is_empty());
