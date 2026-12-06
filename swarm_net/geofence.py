@@ -62,6 +62,19 @@ def _box_from_center(center, size):
     )
 
 
+def _center_xy(center):
+    """Return the horizontal center from a point, numbers, or x/y fields."""
+    if isinstance(center, (list, tuple)) and len(center) in (2, 3) and all(_real_number(n) for n in center):
+        return center[0], center[1]
+    if _point_is_real(center):
+        return center.x, center.y
+    if isinstance(center, dict):
+        x, y, z = center.get("x"), center.get("y"), center.get("z")
+        if _real_number(x) and _real_number(y) and ("z" not in center or _real_number(z)):
+            return x, y
+    return None
+
+
 def _as_zone(value):
     """Return a zone, reading two corners as a box."""
     if isinstance(value, (NoFlyCylinder, NoFlyBox)):
@@ -71,11 +84,9 @@ def _as_zone(value):
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
         center, radius = value
-        if _real_number(radius):
-            if isinstance(center, (list, tuple)) and len(center) in (2, 3) and all(_real_number(n) for n in center):
-                return NoFlyCylinder(center[0], center[1], radius)
-            if _point_is_real(center):
-                return NoFlyCylinder(center.x, center.y, radius)
+        xy = _center_xy(center) if _real_number(radius) else None
+        if xy is not None:
+            return NoFlyCylinder(xy[0], xy[1], radius)
     if isinstance(value, (list, tuple)) and len(value) == 6 and all(_real_number(item) for item in value):
         return NoFlyBox(Vec3(*value[:3]), Vec3(*value[3:]))
     if isinstance(value, (list, tuple)) and len(value) in (3, 5) and all(_real_number(item) for item in value):
@@ -84,14 +95,9 @@ def _as_zone(value):
         cx, cy, radius = value.get("center_x"), value.get("center_y"), value.get("radius")
         center = value.get("center")
         if not (_real_number(cx) and _real_number(cy)):
-            if isinstance(center, (list, tuple)) and len(center) in (2, 3) and all(_real_number(n) for n in center):
-                cx, cy = center[0], center[1]
-            elif _point_is_real(center):
-                cx, cy = center.x, center.y
-            elif isinstance(center, dict):
-                x, y, z = center.get("x"), center.get("y"), center.get("z")
-                if _real_number(x) and _real_number(y) and ("z" not in center or _real_number(z)):
-                    cx, cy = x, y
+            xy = _center_xy(center)
+            if xy is not None:
+                cx, cy = xy
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
             return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
