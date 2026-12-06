@@ -322,8 +322,12 @@ class GeofenceManager:
             if box is not None:
                 bounds = GeofenceBounds(box.min_corner, box.max_corner)
             else:
-                points = [point for value in bounds.values() if (point := _point_from(value)) is not None]
-                bounds = GeofenceBounds(points[0], points[1]) if len(points) == 2 else None
+                pair = _field_corners(bounds)
+                if pair is not None:
+                    bounds = GeofenceBounds(*pair)
+                else:
+                    points = [point for value in bounds.values() if (point := _point_from(value)) is not None]
+                    bounds = GeofenceBounds(points[0], points[1]) if len(points) == 2 else None
         elif isinstance(bounds, (list, tuple)) and len(bounds) == 6 and all(_real_number(item) for item in bounds):
             bounds = GeofenceBounds(Vec3(*bounds[:3]), Vec3(*bounds[3:]))
         elif isinstance(bounds, (list, tuple)) and len(bounds) == 2:
