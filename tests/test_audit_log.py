@@ -1,9 +1,10 @@
 """Unit tests for hash-chained tamper-evident mission audit trail."""
 
 import copy
+import threading
 from dataclasses import replace
 
-from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, AuditEntry, MissionAuditLog
+from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, AuditEntry, MissionAuditLog, compute_entry_hash
 
 EMPTY_ARCHIVE_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -141,6 +142,45 @@ def test_count_and_read_copy_only_the_requested_entry(monkeypatch):
     assert log.to_jsonl() == stored
     assert log._entries[1].payload == {"nested": {"alt_m": 10}}
     assert log._entries[0].payload == {"nested": {"armed": True}}
+
+
+def test_overlapping_appends_assign_distinct_sequences(monkeypatch):
+    log = MissionAuditLog()
+    first_hashing = threading.Event()
+    release_first = threading.Event()
+    gate = threading.Lock()
+    seen = {"n": 0}
+
+    def hashing(seq, timestamp, event_type, actor, payload, prev_hash):
+        with gate:
+            seen["n"] += 1
+            pause = seen["n"] == 1
+        if pause:
+            first_hashing.set()
+            release_first.wait(timeout=2)
+        return compute_entry_hash(seq, timestamp, event_type, actor, payload, prev_hash)
+
+    monkeypatch.setattr("swarm_net.audit_log.compute_entry_hash", hashing)
+    results = [None, None]
+
+    def append_one(index: int, mark: str) -> None:
+        results[index] = log.append(
+            "DISPLAY", "operator", {"mark": mark}, timestamp="2026-01-01T00:00:00Z"
+        )
+
+    first = threading.Thread(target=append_one, args=(0, "a"))
+    second = threading.Thread(target=append_one, args=(1, "b"))
+    first.start()
+    assert first_hashing.wait(timeout=2)
+    second.start()
+    second.join(timeout=0.5)
+    release_first.set()
+    first.join(timeout=2)
+    second.join(timeout=2)
+    assert not first.is_alive() and not second.is_alive()
+    assert {entry.seq for entry in results} == {0, 1}
+    assert {entry.payload["mark"] for entry in results} == {"a", "b"}
+    assert log.verify() == (True, None)
 
 
 def test_archive_verification_requires_intact_chain():
