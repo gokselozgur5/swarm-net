@@ -52,7 +52,7 @@ def _point_from(value):
         return value
     coords = None
     if isinstance(value, (list, tuple)) and len(value) == 3:
-        coords = value
+        coords = tuple(_opened_number(item) for item in value)
     elif isinstance(value, dict):
         coords = (value.get("x"), value.get("y"), value.get("z"))
     if coords is not None and all(_real_number(item) for item in coords):
