@@ -450,6 +450,18 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_invalid_speed_keeps_position_and_clock(self) -> None:
+        """Negative or non-finite speed must not walk the drone or advance time."""
+        for speed in (-10.0, float("nan")):
+            drones = {"d1": DroneState("d1", Vec3(10.0, 0.0, 10.0))}
+            order = Task("t", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"t": order}, speed_mps=speed)
+            with self.assertRaises(ValueError):
+                sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 0.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertTrue(math.isfinite(drones["d1"].position.x))
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
