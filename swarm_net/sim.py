@@ -285,7 +285,7 @@ class SwarmSimulation:
             nxt = self._aim_step(drone, task, dt)
             stalled = nxt == drone.position and nxt != task.target
             crosses = not fence._segment_is_safe(drone.position, nxt)
-            if fence.crawling_out(drone.position, nxt, task.target) or (
+            if fence.skirting(drone.position, nxt) or fence.crawling_out(drone.position, nxt, task.target) or (
                 fence.is_safe(nxt) and not stalled and (not crosses or fence.leaving(drone.position, nxt))
             ):
                 continue
@@ -302,13 +302,19 @@ class SwarmSimulation:
                 aim = route[0]
         dist = drone.position.distance_to(aim)
         if dist <= step_dist:
-            return aim
-        ratio = step_dist / dist
-        return Vec3(
-            drone.position.x + (aim.x - drone.position.x) * ratio,
-            drone.position.y + (aim.y - drone.position.y) * ratio,
-            drone.position.z + (aim.z - drone.position.z) * ratio,
-        )
+            straight = aim
+        else:
+            ratio = step_dist / dist
+            straight = Vec3(
+                drone.position.x + (aim.x - drone.position.x) * ratio,
+                drone.position.y + (aim.y - drone.position.y) * ratio,
+                drone.position.z + (aim.z - drone.position.z) * ratio,
+            )
+        if fence is not None and not fence.is_safe(drone.position) and fence._hits_new_zone(drone.position, straight):
+            side = fence.sidestep(drone.position, task.target, step_dist)
+            if side is not None:
+                return side
+        return straight
 
     def _move_drones(self, dt: float) -> None:
         for drone in self._each_drone():
@@ -333,7 +339,7 @@ class SwarmSimulation:
             if fence is not None and (
                 not fence.is_safe(nxt)
                 or not fence._segment_is_safe(drone.position, nxt)
-            ) and not fence.leaving(drone.position, nxt) and not fence.crawling_out(drone.position, nxt, task.target):
+            ) and not fence.leaving(drone.position, nxt) and not fence.crawling_out(drone.position, nxt, task.target) and not fence.skirting(drone.position, nxt):
                 bounds = fence._real_bounds()
                 outside = bounds is not None and bounds.clamp(drone.position) != drone.position
                 blocked = not fence._segment_is_safe(drone.position, nxt) or any(
