@@ -4,7 +4,7 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceManager, NoFlyBox
+from swarm_net.geofence import GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
@@ -402,10 +402,25 @@ class SwarmSimulation:
         return straight
 
     def _outside_mark(self, fence, goal: Vec3, start: Vec3) -> Vec3 | None:
-        """Return the nearest point just outside a box that holds the order."""
+        """Return the nearest point just outside a zone that holds the order."""
         best, best_key = None, None
         margin, gap = fence.safety_margin, 1.0e-4
+
+        def keep(faces) -> None:
+            nonlocal best, best_key
+            if not faces:
+                return
+            pick = min(faces, key=lambda point: (round(point.distance_to(goal), 9), point.distance_to(start)))
+            key = (round(pick.distance_to(goal), 9), pick.distance_to(start))
+            if best is None or key < best_key:
+                best, best_key = pick, key
+
         for zone in fence._real_zones():
+            if zone.contains(start, margin):
+                continue
+            if isinstance(zone, NoFlyCylinder) and zone.contains(goal, margin):
+                keep(self._cylinder_marks(zone, goal, start, margin, gap))
+                continue
             if not isinstance(zone, NoFlyBox) or not zone.contains(goal, margin):
                 continue
             lx, hx = zone._axis(zone.min_corner.x, zone.max_corner.x)
@@ -419,11 +434,26 @@ class SwarmSimulation:
                 Vec3(goal.x, goal.y, lz - margin - gap),
                 Vec3(goal.x, goal.y, hz + margin + gap),
             )
-            pick = min(faces, key=lambda point: (point.distance_to(goal), point.distance_to(start)))
-            key = (pick.distance_to(goal), pick.distance_to(start))
-            if best is None or key < best_key:
-                best, best_key = pick, key
+            keep(faces)
         return best
+
+    def _cylinder_marks(self, zone: NoFlyCylinder, goal: Vec3, start: Vec3, margin: float, gap: float) -> tuple:
+        """Return points just outside a cylinder that holds the order."""
+        z0, z1 = (zone.min_z, zone.max_z) if zone.min_z <= zone.max_z else (zone.max_z, zone.min_z)
+        reach = zone.radius + margin + gap
+        gx, gy = goal.x - zone.center_x, goal.y - zone.center_y
+        span = math.hypot(gx, gy)
+        if span == 0.0:
+            gx, gy = start.x - zone.center_x, start.y - zone.center_y
+            span = math.hypot(gx, gy)
+        if span == 0.0:
+            gx, gy, span = 0.0, -1.0, 1.0
+        marks = [Vec3(zone.center_x + gx / span * reach, zone.center_y + gy / span * reach, goal.z)]
+        if math.isfinite(z0):
+            marks.append(Vec3(goal.x, goal.y, z0 - margin - gap))
+        if math.isfinite(z1):
+            marks.append(Vec3(goal.x, goal.y, z1 + margin + gap))
+        return tuple(marks)
 
     def _goal_inside_zone(self, fence, goal: Vec3) -> bool:
         """Return True when the order sits inside a no-fly zone."""
