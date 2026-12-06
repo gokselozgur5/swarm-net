@@ -1,7 +1,12 @@
 """Unit tests for signed chunked OTA firmware manifest and SHA-256 verification."""
 
+import hashlib
+import hmac
+from dataclasses import replace
+
 import pytest
 
+import swarm_net.ota_manifest as ota_manifest
 from swarm_net.ota_manifest import (
     assemble_and_verify,
     build_manifest,
@@ -55,3 +60,26 @@ def test_signature_verification_rejects_malformed_text() -> None:
     assert not verify_manifest_signature(replace(manifest, signature=manifest.signature[:8]), KEY)
     assert verify_manifest_signature(manifest, KEY)
     assert not verify_manifest_signature(replace(manifest, signature="ab" * 32), KEY)
+
+
+def test_empty_key_rejected_before_signing_primitive(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[bytes] = []
+    real_sign = ota_manifest._sign_payload
+
+    def spy(payload: bytes, secret_key: bytes) -> str:
+        calls.append(secret_key)
+        return real_sign(payload, secret_key)
+
+    good = build_manifest("1.0.0", b"fw", KEY, chunk_size=8)
+    monkeypatch.setattr(ota_manifest, "_sign_payload", spy)
+    with pytest.raises(ValueError):
+        build_manifest("1.0.0", b"fw", b"", chunk_size=8)
+    assert calls == []
+    forged = replace(
+        good,
+        signature=hmac.new(b"", good.canonical_payload(), hashlib.sha256).hexdigest(),
+    )
+    with pytest.raises(ValueError):
+        verify_manifest_signature(forged, b"")
+    assert calls == []
+    assert verify_manifest_signature(good, KEY)
