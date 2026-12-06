@@ -29,6 +29,11 @@ class SwarmSimulation:
         self.geofence = geofence
         self.sim_time = 0.0
 
+    def _each_drone(self):
+        for drone in self.drones.values():
+            if isinstance(drone, DroneState):
+                yield drone
+
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by a finite, non-negative duration."""
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
@@ -68,7 +73,7 @@ class SwarmSimulation:
         self._release_for_higher_priority()
         self._adopt_replaced_orders()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
                 bool(drone.neighbors) or drone.active_task_id is not None
             )
@@ -129,7 +134,7 @@ class SwarmSimulation:
             task.assigned_to = None
 
     def _release_lost_positions(self) -> None:
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             if drone.position.is_finite() or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
@@ -150,7 +155,7 @@ class SwarmSimulation:
             ):
                 continue
             eligible = []
-            for drone in self.drones.values():
+            for drone in self._each_drone():
                 if (
                     not drone.alive
                     or not drone.position.is_finite()
@@ -189,7 +194,7 @@ class SwarmSimulation:
 
     def _adopt_replaced_orders(self) -> None:
         jammed = self.mesh.jammed_nodes
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             if (
                 not drone.alive
                 or drone.battery <= 0.0
@@ -206,7 +211,7 @@ class SwarmSimulation:
             task.assigned_to = drone.drone_id
 
     def _release_spent_orders(self) -> None:
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             if not drone.alive or drone.battery > 0.0 or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
@@ -218,7 +223,7 @@ class SwarmSimulation:
     def _release_blocked_orders(self, dt: float) -> None:
         if self.geofence is None:
             return
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             if not drone.alive or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
@@ -250,7 +255,7 @@ class SwarmSimulation:
         )
 
     def _move_drones(self, dt: float) -> None:
-        for drone in self.drones.values():
+        for drone in self._each_drone():
             if (
                 not drone.alive
                 or drone.battery <= 0.0
