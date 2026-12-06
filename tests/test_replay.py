@@ -1,9 +1,18 @@
 """Unit tests for blackbox flight recorder and deterministic JSONL replay."""
 
+import json
 from pathlib import Path
 
 from swarm_net.models import DroneState, Vec3
 from swarm_net.replay import FlightRecorder, FlightReplayer
+
+
+def _rejection(path: Path) -> str:
+    try:
+        list(FlightReplayer(path).frames())
+    except ValueError as exc:
+        return str(exc)
+    raise AssertionError("expected invalid field")
 
 
 def _sample_drones() -> dict[str, DroneState]:
@@ -65,3 +74,42 @@ def test_incomplete_final_record_is_left_unchanged(tmp_path: Path) -> None:
     else:
         raise AssertionError("expected recovery error")
     assert log_path.read_bytes() == raw
+
+
+def test_reader_rejects_one_mistyped_field(tmp_path: Path) -> None:
+    cases = (("tick", 1.9), ("events", "ok"))
+    for name, bad in cases:
+        log_path = tmp_path / f"{name}.jsonl"
+        payload = {"tick": 1, "drones": {}, "events": [{"type": "ok"}]}
+        payload[name] = bad
+        log_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+        message = _rejection(log_path)
+        assert name in message and "line 1" in message
+
+
+def test_reader_rejects_non_boolean_alive(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    log_path.write_text(
+        '{"drones":{"d1":{"alive":"yes","battery":1.0,"drone_id":"d1",'
+        '"last_heartbeat":0,"position":[0,0,0]}},"events":[],"tick":1}\n',
+        encoding="utf-8",
+    )
+    message = _rejection(log_path)
+    assert "alive" in message and "line 1" in message
+
+
+def test_false_alive_survives_reload(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 0.0), alive=False)}
+    with FlightRecorder(log_path) as rec:
+        rec.record(1, drones)
+    frame = next(FlightReplayer(log_path).frames())
+    assert frame.drones["d1"].alive is False
+
+
+def test_omitted_events_stay_empty(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    log_path.write_text('{"drones":{},"tick":2}\n', encoding="utf-8")
+    frame = next(FlightReplayer(log_path).frames())
+    assert frame.tick == 2
+    assert frame.events == []
