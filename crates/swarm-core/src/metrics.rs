@@ -11,7 +11,12 @@ pub struct LatencyStats {
 
 impl LatencyStats {
     /// Record a single latency sample in milliseconds.
+    ///
+    /// Non-finite and negative samples are ignored and leave the aggregate unchanged.
     pub fn record(&mut self, ms: f64) {
+        if !ms.is_finite() || ms < 0.0 {
+            return;
+        }
         if self.count == 0 {
             self.min_ms = ms;
             self.max_ms = ms;
@@ -52,6 +57,7 @@ impl SwarmMetrics {
         self.packets_dropped += dropped;
     }
 
+    /// Record one step latency. Non-finite and negative samples are ignored.
     pub fn record_step(&mut self, latency_ms: f64) {
         self.step_latency.record(latency_ms);
     }
