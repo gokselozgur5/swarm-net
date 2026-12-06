@@ -39,6 +39,10 @@ class SwarmSimulation:
             return self.geofence
         return None
 
+    def _name_is_jammed(self, name) -> bool:
+        jammed = self.mesh.jammed_nodes
+        return isinstance(jammed, set) and isinstance(name, str) and bool(name) and name in jammed
+
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by a finite, non-negative duration."""
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
@@ -83,7 +87,7 @@ class SwarmSimulation:
         self._release_dead_walkers()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self._each_drone():
-            heard = drone.drone_id not in self.mesh.jammed_nodes and (
+            heard = not self._name_is_jammed(drone.drone_id) and (
                 bool(drone.neighbors) or drone.active_task_id is not None
             )
             if drone.is_alive() and heard:
@@ -170,7 +174,7 @@ class SwarmSimulation:
         if not isinstance(jammed, set):
             return
         for drone in self._each_drone():
-            if drone.drone_id not in jammed or not drone.active_task_id:
+            if not self._name_is_jammed(drone.drone_id) or not drone.active_task_id:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if (
@@ -246,7 +250,6 @@ class SwarmSimulation:
                 winner.active_task_id = key
 
     def _adopt_replaced_orders(self) -> None:
-        jammed = self.mesh.jammed_nodes
         for drone in self._each_drone():
             charge = drone.charge()
             if (
@@ -254,7 +257,7 @@ class SwarmSimulation:
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()
-                or drone.drone_id in jammed
+                or self._name_is_jammed(drone.drone_id)
                 or drone.active_task_id is None
             ):
                 continue
@@ -382,7 +385,7 @@ class SwarmSimulation:
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()
-                or drone.drone_id in self.mesh.jammed_nodes
+                or self._name_is_jammed(drone.drone_id)
                 or drone.active_task_id is None
             ):
                 continue
