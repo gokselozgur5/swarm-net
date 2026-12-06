@@ -1,8 +1,14 @@
 //! Lossless delta-varint and ZigZag telemetry frame compressor.
+//!
+//! SWTR version 1 pairs the Rust producer with the Rust reader.
+//! SWTP version 1 pairs the Python producer with the Python reader.
+//! Legacy SWTC version 1 needs an explicit producer before either reader runs.
 
 use std::fmt;
 
-pub const FRAME_MAGIC: [u8; 4] = *b"SWTC";
+pub const FRAME_MAGIC: [u8; 4] = *b"SWTR";
+const LEGACY_FRAME_MAGIC: [u8; 4] = *b"SWTC";
+const PYTHON_FRAME_MAGIC: [u8; 4] = *b"SWTP";
 pub const FRAME_VERSION: u8 = 1;
 
 /// Errors returned while compressing or decompressing telemetry frames.
@@ -15,6 +21,7 @@ pub enum TelemetryCompressError {
     VarintOverflow,
     NumericOverflow,
     TrailingBytes,
+    FormatMismatch,
 }
 
 impl fmt::Display for TelemetryCompressError {
@@ -27,6 +34,7 @@ impl fmt::Display for TelemetryCompressError {
             Self::VarintOverflow => f.write_str("varint exceeds 64-bit integer range"),
             Self::NumericOverflow => f.write_str("delta or sample value out of integer range"),
             Self::TrailingBytes => f.write_str("unexpected trailing bytes after decoded frame"),
+            Self::FormatMismatch => f.write_str("format mismatch"),
         }
     }
 }
@@ -142,7 +150,11 @@ fn decode_header(bytes: &[u8]) -> Result<(usize, usize), TelemetryCompressError>
     if bytes.len() < 5 {
         return Err(TelemetryCompressError::TruncatedFrame);
     }
-    if bytes[..4] != FRAME_MAGIC {
+    let magic = &bytes[..4];
+    if magic == PYTHON_FRAME_MAGIC {
+        return Err(TelemetryCompressError::FormatMismatch);
+    }
+    if magic != FRAME_MAGIC && magic != LEGACY_FRAME_MAGIC {
         return Err(TelemetryCompressError::InvalidHeader);
     }
     if bytes[4] != FRAME_VERSION {
@@ -194,6 +206,22 @@ fn add_delta<T: TryFrom<i64>>(
     base.checked_add(delta)
         .and_then(|v| T::try_from(v).ok())
         .ok_or(TelemetryCompressError::NumericOverflow)
+}
+
+/// Imports an archive. Legacy SWTC requires producer `rust` and does not decode first.
+pub fn import_samples(
+    bytes: &[u8],
+    producer: Option<&str>,
+) -> Result<Vec<QuantizedSample>, TelemetryCompressError> {
+    if bytes.len() < 5 {
+        return Err(TelemetryCompressError::TruncatedFrame);
+    }
+    let magic = &bytes[..4];
+    let foreign = magic == PYTHON_FRAME_MAGIC || producer == Some("python");
+    if foreign || (magic == LEGACY_FRAME_MAGIC && producer != Some("rust")) {
+        return Err(TelemetryCompressError::FormatMismatch);
+    }
+    decompress_samples(bytes)
 }
 
 /// Decompresses a telemetry frame back into exact quantized samples.
