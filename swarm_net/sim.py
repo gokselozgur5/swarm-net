@@ -96,15 +96,18 @@ class SwarmSimulation:
                     aim = route[0]
             dist = drone.position.distance_to(aim)
             if dist <= step_dist:
-                drone.position = aim
-                if aim == task.target:
-                    task.completed = True
-                    drone.active_task_id = None
+                nxt = aim
             else:
                 ratio = step_dist / dist
-                drone.position = Vec3(
+                nxt = Vec3(
                     drone.position.x + (aim.x - drone.position.x) * ratio,
                     drone.position.y + (aim.y - drone.position.y) * ratio,
                     drone.position.z + (aim.z - drone.position.z) * ratio,
                 )
+            if self.geofence is not None and not self.geofence.is_safe(nxt):
+                continue
+            drone.position = nxt
+            if nxt == task.target:
+                task.completed = True
+                drone.active_task_id = None
             drone.battery = max(0.0, drone.battery - 0.1 * dt)
