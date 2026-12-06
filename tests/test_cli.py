@@ -1,7 +1,13 @@
 """Unit tests for the swarm_net.cli entrypoint."""
 
 import json
+import os
+import subprocess
+import sys
 import unittest
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
 
 from swarm_net.cli import build_scenario, main, run_cli
 
@@ -44,6 +50,43 @@ class TestCli(unittest.TestCase):
 
     def test_main_demo_returns_zero(self) -> None:
         self.assertEqual(main(["demo"]), 0)
+
+    def test_help_does_not_run_demo(self) -> None:
+        for argv in (["--help"], ["demo", "--help"]):
+            with patch("swarm_net.cli.run_demo") as demo:
+                with patch("sys.stdout", new_callable=StringIO) as stdout:
+                    with self.assertRaises(SystemExit) as caught:
+                        main(argv)
+            self.assertEqual(caught.exception.code, 0)
+            self.assertIn("usage:", stdout.getvalue().lower())
+            self.assertIn("demo", stdout.getvalue().lower())
+            demo.assert_not_called()
+
+    def test_unknown_demo_flag_does_not_run_demo(self) -> None:
+        with patch("swarm_net.cli.run_demo") as demo:
+            with patch("sys.stderr", new_callable=StringIO) as stderr:
+                with self.assertRaises(SystemExit) as caught:
+                    main(["demo", "--typo"])
+        self.assertNotEqual(caught.exception.code, 0)
+        self.assertIn("usage:", stderr.getvalue().lower())
+        self.assertNotIn("Traceback", stderr.getvalue())
+        demo.assert_not_called()
+
+    def test_negative_steps_usage_error(self) -> None:
+        root = Path(__file__).resolve().parent.parent
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(root)
+        proc = subprocess.run(
+            [sys.executable, "-m", "swarm_net", "--steps", "-1"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("usage:", proc.stderr.lower())
+        self.assertNotIn("Traceback", proc.stderr + proc.stdout)
 
 
 if __name__ == "__main__":
