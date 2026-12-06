@@ -1496,6 +1496,26 @@ class TestSwarmNet(unittest.TestCase):
         self.assertIsNone(drones["near"].active_task_id)
         self.assertEqual(drones["far"].active_task_id, "go")
 
+    def test_dead_holder_gives_the_order_to_the_live_namesake(self) -> None:
+        """A dead holder must hand the order to the live drone of the same name."""
+        drones = {
+            "far": DroneState("d1", Vec3(200.0, 0.0, 10.0)),
+            "near": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        self.assertEqual(drones["near"].active_task_id, "go")
+        drones["near"].alive = False
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        self.assertIsNone(drones["near"].active_task_id)
+        self.assertEqual(drones["far"].position.x, 190.0)
+        self.assertEqual(drones["far"].active_task_id, "go")
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
