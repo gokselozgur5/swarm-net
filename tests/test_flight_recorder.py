@@ -12,6 +12,38 @@ from swarm_net.flight_recorder import (
 )
 
 
+@pytest.mark.parametrize(
+    ("field_name", "bad"),
+    [
+        ("capacity", 2.5),
+        ("capacity", True),
+        ("pre_fault_frames", 1.5),
+        ("pre_fault_frames", False),
+        ("post_fault_frames", 0.5),
+        ("post_fault_frames", True),
+    ],
+)
+def test_config_rejects_fractional_and_boolean_counts(field_name: str, bad: object) -> None:
+    kwargs: dict[str, object] = {"capacity": 4, "pre_fault_frames": 1, "post_fault_frames": 0}
+    kwargs[field_name] = bad
+    with pytest.raises(ValueError, match=field_name):
+        FlightRecorderConfig(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("capacity", "pre", "post"),
+    [(1, 0, 0), (4, 4, 0), (4, 0, 4), (8, 3, 5)],
+)
+def test_config_accepts_integer_count_boundaries(capacity: int, pre: int, post: int) -> None:
+    cfg = FlightRecorderConfig(capacity=capacity, pre_fault_frames=pre, post_fault_frames=post)
+    assert (cfg.capacity, cfg.pre_fault_frames, cfg.post_fault_frames) == (capacity, pre, post)
+
+
+def test_config_stores_integral_floats_as_counts() -> None:
+    cfg = FlightRecorderConfig(capacity=4.0, pre_fault_frames=2.0, post_fault_frames=0.0)
+    assert (cfg.capacity, cfg.pre_fault_frames, cfg.post_fault_frames) == (4, 2, 0)
+
+
 def test_config_validation_rejects_invalid_bounds() -> None:
     with pytest.raises(ValueError):
         FlightRecorderConfig(capacity=0, pre_fault_frames=0)
