@@ -186,3 +186,42 @@ def test_current_digest_format_and_commitment_golden() -> None:
     assert encoded == _ONE_ITEM_COMMITMENT
     assert read_current_digest(tree.root) == _ONE_ITEM_DIGEST
     assert read_current_digest(encoded) is None
+
+
+def test_ordered_proofs_bind_trusted_size_and_position() -> None:
+    from swarm_net.mission_checksum import ordered_commitment, verify_ordered_inclusion
+
+    for count in (1, 2, 3):
+        items = [{"seq": idx} for idx in range(count)]
+        tree = build_merkle_tree(items)
+        commitment = ordered_commitment(tree)
+        for idx, item in enumerate(items):
+            proof = generate_inclusion_proof(tree, idx)
+            assert verify_ordered_inclusion(
+                item, proof, commitment, trusted_index=idx, trusted_count=count
+            )
+
+
+def test_ordered_verification_rejects_inconsistent_metadata() -> None:
+    from swarm_net.mission_checksum import ordered_commitment, verify_ordered_inclusion
+
+    items = [{"seq": 0}, {"seq": 1}, {"seq": 1}]
+    longer = [*items, {"seq": 1}]
+    short_tree = build_merkle_tree(items)
+    long_tree = build_merkle_tree(longer)
+    assert short_tree.root == long_tree.root
+    proof = generate_inclusion_proof(short_tree, 0)
+    commitment = ordered_commitment(short_tree)
+    assert not verify_ordered_inclusion(
+        items[0], proof, commitment, trusted_index=1, trusted_count=3
+    )
+    assert not verify_ordered_inclusion(
+        items[0], proof, ordered_commitment(long_tree), trusted_index=0, trusted_count=4
+    )
+
+
+def test_diff_reports_append_and_remove_of_equal_record() -> None:
+    items = [{"seq": 0}, {"seq": 1}, {"seq": 1}]
+    extended = [*items, {"seq": 1}]
+    assert locate_diff_indices(items, extended) == [3]
+    assert locate_diff_indices(extended, items) == [3]
