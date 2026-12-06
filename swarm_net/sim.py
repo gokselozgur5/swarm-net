@@ -93,7 +93,7 @@ class SwarmSimulation:
         if not isinstance(pending, dict) or not pending:
             return
         for drone_id, task in list(pending.items()):
-            if task.completed or not task.target.is_finite() or not task.order_id_is_real():
+            if task.completed or not task.target_is_finite() or not task.order_id_is_real():
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
@@ -132,7 +132,7 @@ class SwarmSimulation:
 
     def _release_nonfinite_orders(self) -> None:
         for task in self.tasks.values():
-            if not isinstance(task, Task) or task.completed or task.target.is_finite():
+            if not isinstance(task, Task) or task.completed or task.target_is_finite():
                 continue
             owner = self.drones.get(task.assigned_to or "")
             if owner is not None and owner.active_task_id == task.task_id:
@@ -165,7 +165,7 @@ class SwarmSimulation:
                 not isinstance(task, Task)
                 or task.completed
                 or task.assigned_to is not None
-                or not task.target.is_finite()
+                or not task.target_is_finite()
                 or not task.priority_is_real()
                 or not task.order_id_is_real()
             ):
@@ -224,7 +224,7 @@ class SwarmSimulation:
             ):
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is None or task.completed or not task.target.is_finite():
+            if task is None or task.completed or not task.target_is_finite():
                 continue
             if task.assigned_to not in (None, drone.drone_id):
                 continue
@@ -292,7 +292,7 @@ class SwarmSimulation:
             if task is None or task.completed:
                 drone.active_task_id = None
                 continue
-            if task.assigned_to != drone.drone_id or not task.target.is_finite():
+            if task.assigned_to != drone.drone_id or not task.target_is_finite():
                 continue
             nxt = self._aim_step(drone, task, dt)
             fence = self._fence()

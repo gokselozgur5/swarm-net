@@ -36,6 +36,11 @@ class Task:
     assigned_to: Optional[str] = None
     completed: bool = False
 
+    def target_is_finite(self) -> bool:
+        """Return True when the target is a finite point."""
+        target = self.target
+        return isinstance(target, Vec3) and target.is_finite()
+
     def order_id_is_real(self) -> bool:
         """Return True when the order id is a non-empty string."""
         return isinstance(self.task_id, str) and bool(self.task_id)
