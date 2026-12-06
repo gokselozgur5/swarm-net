@@ -2,7 +2,9 @@
 
 from dataclasses import replace
 
-from swarm_net.audit_log import GENESIS_HASH, MissionAuditLog
+from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, MissionAuditLog
+
+EMPTY_ARCHIVE_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
 def test_append_and_verify_chain():
@@ -78,3 +80,43 @@ def test_entries_mutation_does_not_affect_log():
 
     assert log.to_jsonl() == before_jsonl
     assert log.verify() == (True, None)
+
+
+def test_matching_archive_receipt_verifies():
+    log = MissionAuditLog()
+    log.append("MISSION_START", "coordinator", {"mission": "alpha"}, timestamp="2026-01-01T00:00:00Z")
+    log.append("WAYPOINT_SET", "drone-1", {"lat": 41.0}, timestamp="2026-01-01T00:00:05Z")
+    assert log.verify_archive(log.archive_receipt()) is None
+
+
+def test_other_revision_receipt_mismatches():
+    first = MissionAuditLog()
+    first.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
+    other = MissionAuditLog()
+    other.append("ARM", "drone-1", {"armed": False}, timestamp="2026-01-01T00:00:00Z")
+    assert first.verify() == (True, None)
+    assert other.verify() == (True, None)
+    assert first.verify_archive(other.archive_receipt()) == "digest"
+
+
+def test_empty_receipt_and_version_count_digest_mismatches():
+    empty = MissionAuditLog()
+    receipt = empty.archive_receipt()
+    assert receipt.version == ARCHIVE_RECEIPT_VERSION
+    assert receipt.entry_count == 0
+    assert receipt.digest == EMPTY_ARCHIVE_DIGEST
+    assert empty.verify_archive(receipt) is None
+    assert empty.verify_archive(replace(receipt, version=2)) == "version"
+    log = MissionAuditLog()
+    log.append("ARM", "drone-1", {}, timestamp="2026-01-01T00:00:00Z")
+    good = log.archive_receipt()
+    assert log.verify() == (True, None)
+    assert log.verify_archive(replace(good, entry_count=0)) == "count"
+    assert log.verify_archive(replace(good, digest="0" * 64)) == "digest"
+
+
+def test_archive_verification_requires_intact_chain():
+    log = MissionAuditLog()
+    log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
+    log._entries[0] = replace(log._entries[0], payload={"armed": False})
+    assert log.verify_archive(log.archive_receipt()) == "chain"
