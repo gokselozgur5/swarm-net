@@ -383,14 +383,15 @@ class SwarmSimulation:
                 return side
         if fence is not None and self._goal_inside_zone(fence, task.target):
             prefix = self._closer_safe_prefix(fence, drone.position, straight, task.target)
-            side = None
-            if fence._hits_new_zone(drone.position, straight):
-                side = fence.sidestep(drone.position, task.target, step_dist)
+            blocked = fence._hits_new_zone(drone.position, straight) or not fence.is_safe(straight)
+            side = fence.sidestep(drone.position, task.target, step_dist) if blocked else None
+            drop = self._height_toward(drone.position, task.target, step_dist) if blocked else None
             choice = prefix
-            if side is not None and fence.is_safe(side) and (
-                choice is None or side.distance_to(task.target) < choice.distance_to(task.target)
-            ):
-                choice = side
+            for cand in (side, drop):
+                if cand is None or not fence.is_safe(cand) or fence._hits_new_zone(drone.position, cand):
+                    continue
+                if choice is None or cand.distance_to(task.target) < choice.distance_to(task.target):
+                    choice = cand
             if choice is not None and choice.distance_to(task.target) < drone.position.distance_to(task.target):
                 return choice
         return straight
@@ -399,6 +400,16 @@ class SwarmSimulation:
         """Return True when the order sits inside a no-fly zone."""
         margin = fence.safety_margin
         return any(zone.contains(goal, margin) for zone in fence._real_zones())
+
+    def _height_toward(self, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
+        """Return a vertical step toward the order's height."""
+        dz = goal.z - start.z
+        span = abs(dz)
+        if span == 0.0:
+            return None
+        if span > step_dist:
+            dz = step_dist if dz > 0.0 else -step_dist
+        return Vec3(start.x, start.y, start.z + dz)
 
     def _closer_safe_prefix(self, fence, start: Vec3, end: Vec3, goal: Vec3) -> Vec3 | None:
         """Return the farthest safe point on the segment that is closer to the goal."""
