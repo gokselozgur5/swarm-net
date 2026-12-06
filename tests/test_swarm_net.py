@@ -3062,6 +3062,31 @@ class TestSwarmNet(unittest.TestCase):
                 self.assertTrue(order.completed)
                 self.assertEqual(order.assigned_to, "d1")
 
+    def test_wrapped_priority_is_walked(self) -> None:
+        """An order priority stored in a one-item sequence must be walked."""
+        for priority in ([1], (1,)):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0), priority=priority)
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        low = Task("low", Vec3(40.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"low": low}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        high = Task("high", Vec3(0.0, 40.0, 10.0), priority=[5])
+        sim.tasks["high"] = high
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertIsNone(low.assigned_to)
+        self.assertEqual(high.assigned_to, "d1")
+        self.assertGreater(drones["d1"].position.y, 0.0)
+        self.assertLess(drones["d1"].position.x, 10.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
