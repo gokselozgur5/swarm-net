@@ -359,6 +359,20 @@ fn compute_rolling_report(window: &[KpiSample], config: &KpiConfig) -> Result<Kp
 mod tests {
     use super::*;
 
+    fn construct_kpi() -> Result<(), Box<dyn std::error::Error>> {
+        let _aggregator = SwarmKpiAggregator::new(KpiConfig::default())?;
+        Ok(())
+    }
+
+    #[test]
+    fn constructor_question_mark_and_empty_window_display() {
+        construct_kpi().unwrap();
+        let err = SwarmKpiAggregator::new(KpiConfig::default()).unwrap().report().unwrap_err();
+        assert_eq!(err, KpiError::EmptyWindow);
+        assert_eq!(err.to_string(), "kpi report window is empty");
+    }
+
+
     fn nominal_sample() -> KpiSample {
         KpiSample {
             timestamp_ms: 1_000,
