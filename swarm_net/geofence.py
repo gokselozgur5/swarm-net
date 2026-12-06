@@ -47,6 +47,8 @@ def _margin(value) -> float:
 def _clip_axis(
     v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float
 ) -> tuple[float, float] | None:
+    if lo > hi:
+        lo, hi = hi, lo
     if abs(dv) <= 1e-12:
         return (t_lo, t_hi) if lo <= v0 <= hi else None
     a, b = (lo - v0) / dv, (hi - v0) / dv
@@ -132,19 +134,21 @@ class NoFlyBox:
     max_corner: Vec3
 
     def geometry_is_real(self) -> bool:
-        """Return True when both corners are finite and ordered."""
-        return _box_is_real(self.min_corner, self.max_corner)
+        """Return True when both corners are finite points."""
+        return _point_is_real(self.min_corner) and _point_is_real(self.max_corner)
+
+    def _axis(self, a: float, b: float) -> tuple[float, float]:
+        return (a, b) if a <= b else (b, a)
 
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the box plus margin."""
         if not self.geometry_is_real():
             return False
         margin = _margin(margin)
-        return (
-            self.min_corner.x - margin <= pos.x <= self.max_corner.x + margin
-            and self.min_corner.y - margin <= pos.y <= self.max_corner.y + margin
-            and self.min_corner.z - margin <= pos.z <= self.max_corner.z + margin
-        )
+        lx, hx = self._axis(self.min_corner.x, self.max_corner.x)
+        ly, hy = self._axis(self.min_corner.y, self.max_corner.y)
+        lz, hz = self._axis(self.min_corner.z, self.max_corner.z)
+        return lx - margin <= pos.x <= hx + margin and ly - margin <= pos.y <= hy + margin and lz - margin <= pos.z <= hz + margin
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the box expanded by margin."""
