@@ -1,6 +1,7 @@
 """Unit tests for lossless delta-varint and ZigZag telemetry compression."""
 
 import struct
+import subprocess
 import zlib
 
 import pytest
@@ -50,6 +51,24 @@ def test_uvarint_errors_and_offsets() -> None:
         decode_uvarint(b"\x80" * 12)
     with pytest.raises(ValueError, match=">= 0"):
         encode_uvarint(-1)
+
+
+def test_integer_vector_branch_does_not_declare_floats() -> None:
+    proc = subprocess.run(
+        [
+            "mypy",
+            "--follow-imports=silent",
+            "--ignore-missing-imports",
+            "--check-untyped-defs",
+            "swarm_net/telemetry_compress.py",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    report = proc.stdout + proc.stderr
+    assert 'Argument 1 to "_require_int" has incompatible type' not in report
+    assert proc.returncode == 0
 
 
 def test_model_validation_rejects_bad_inputs() -> None:
