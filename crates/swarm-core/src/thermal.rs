@@ -159,6 +159,29 @@ mod tests {
     }
 
     #[test]
+    fn holds_shutdown_inside_recovery_band() {
+        let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
+        assert_eq!(mon.update(96.0).unwrap(), ThermalLevel::Shutdown);
+        assert_eq!(mon.throttle_factor(), 0.0);
+        assert_eq!(mon.update(94.5).unwrap(), ThermalLevel::Shutdown);
+        assert_eq!(mon.throttle_factor(), 0.0);
+        assert_eq!(mon.update(91.0).unwrap(), ThermalLevel::Critical);
+        assert_eq!(mon.throttle_factor(), 0.35);
+    }
+
+    #[test]
+    fn holds_critical_inside_recovery_band() {
+        let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
+        assert_eq!(mon.update(86.0).unwrap(), ThermalLevel::Critical);
+        assert_eq!(mon.throttle_factor(), 0.35);
+        assert_eq!(mon.update(84.5).unwrap(), ThermalLevel::Critical);
+        assert_eq!(mon.update(81.0).unwrap(), ThermalLevel::Warning);
+        assert_eq!(mon.throttle_factor(), 0.75);
+        assert_eq!(mon.update(96.0).unwrap(), ThermalLevel::Shutdown);
+        assert_eq!(mon.throttle_factor(), 0.0);
+    }
+
+    #[test]
     fn rejects_non_finite_and_resets_cleanly() {
         let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
         assert_eq!(mon.update(f32::NAN).unwrap_err(), ThermalError::NonFiniteTemperature);
