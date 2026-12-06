@@ -490,4 +490,40 @@ mod tests {
         assert_eq!(two_mib_requests, 0);
         assert_ne!(one_mib, two_mib);
     }
+
+    const LAND_DIGEST: &str = "4f35212d12f9ad2036492c95f1fe79baf4ec7bd9bef3dffa7579f2293ff546a4";
+    const LAND_COMMITMENT: &str = "v1:1:4f35212d12f9ad2036492c95f1fe79baf4ec7bd9bef3dffa7579f2293ff546a4";
+
+    #[test]
+    fn current_digest_format_and_commitment_golden() {
+        assert_eq!(CURRENT_DIGEST_VERSION, 0);
+        let tree = MissionMerkleTree::from_steps(&[MissionStep::Land]).unwrap();
+        let commitment = tree.ordered_commitment();
+        assert_eq!(commitment.leaf_count, 1);
+        assert_eq!(encode_ordered_commitment(&commitment), LAND_COMMITMENT);
+        assert_eq!(read_current_digest(LAND_DIGEST).unwrap(), tree.root());
+        assert!(read_current_digest(LAND_COMMITMENT).is_none());
+    }
+
+    #[test]
+    fn ordered_proofs_bind_trusted_size_and_position() {
+        let archives = [
+            vec![MissionStep::Land],
+            vec![MissionStep::Takeoff { altitude_m: 15.0 }, MissionStep::Land],
+            vec![
+                MissionStep::Takeoff { altitude_m: 15.0 },
+                MissionStep::Hover { duration_s: 3.0 },
+                MissionStep::Land,
+            ],
+        ];
+        for steps in archives {
+            let tree = MissionMerkleTree::from_steps(&steps).unwrap();
+            let commitment = tree.ordered_commitment();
+            assert_eq!(commitment.leaf_count, steps.len());
+            for (idx, step) in steps.iter().enumerate() {
+                let proof = tree.generate_proof(idx).unwrap();
+                assert_eq!(verify_ordered_step(step, &proof, &commitment, idx), Ok(()));
+            }
+        }
+    }
 }
