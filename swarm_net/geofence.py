@@ -232,6 +232,32 @@ class GeofenceManager:
         bounds = self._real_bounds()
         return bounds.clamp(pos) if bounds is not None else pos
 
+    def _hits_new_zone(self, start: Vec3, end: Vec3) -> bool:
+        """Return True when the step enters a zone that does not already hold the start."""
+        margin = self.safety_margin
+        for zone in self._real_zones():
+            if zone.contains(start, margin):
+                continue
+            if zone.contains(end, margin) or zone.intersects_segment(start, end, margin):
+                return True
+        return False
+
+    def sidestep(self, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
+        """Return the step that avoids a new zone and stays nearest the goal."""
+        best, best_dist = None, None
+        for deg in range(0, 360, 15):
+            rad = math.radians(deg)
+            cand = Vec3(start.x + math.cos(rad) * step_dist, start.y + math.sin(rad) * step_dist, start.z)
+            if self._hits_new_zone(start, cand):
+                continue
+            dist = cand.distance_to(goal)
+            if best is None or dist < best_dist:
+                best, best_dist = cand, dist
+        return best
+
+    def skirting(self, start: Vec3, end: Vec3) -> bool:
+        return not self.is_safe(start) and not self._hits_new_zone(start, end)
+
     def crawling_out(self, start: Vec3, end: Vec3, goal: Vec3) -> bool:
         """Return True when a step inside a zone moves closer to the goal."""
         if self.is_safe(start) or start.distance_to(goal) <= end.distance_to(goal):
