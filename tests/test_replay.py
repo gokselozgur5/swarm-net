@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from swarm_net.models import DroneState, Vec3
-from swarm_net.replay import FlightRecorder, FlightReplayer
+from swarm_net.replay import FlightRecorder, FlightReplayer, ReplayFrame
 
 
 def _rejection(path: Path) -> str:
@@ -105,6 +105,60 @@ def test_false_alive_survives_reload(tmp_path: Path) -> None:
         rec.record(1, drones)
     frame = next(FlightReplayer(log_path).frames())
     assert frame.drones["d1"].alive is False
+
+
+class _FrameSource:
+    def __init__(self, frames: list[ReplayFrame]) -> None:
+        self._frames = iter(frames)
+        self.requests = 0
+        self.closed = False
+
+    def __iter__(self) -> "_FrameSource":
+        return self
+
+    def __next__(self) -> ReplayFrame:
+        self.requests += 1
+        return next(self._frames)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _bind_frames(monkeypatch, *groups: list[ReplayFrame]) -> list[_FrameSource]:
+    sources = [_FrameSource(group) for group in groups]
+    pending = list(sources)
+
+    def frames(_self: FlightReplayer) -> _FrameSource:
+        return pending.pop(0)
+
+    monkeypatch.setattr(FlightReplayer, "frames", frames)
+    return sources
+
+
+def test_matches_stops_at_first_differing_frame(monkeypatch) -> None:
+    later = ReplayFrame(1, {})
+    left, right = _bind_frames(
+        monkeypatch, [ReplayFrame(0, {}), later], [ReplayFrame(2, {}), later]
+    )
+    assert FlightReplayer("left").matches("right") is False
+    assert left.requests == 1 and right.requests == 1
+    assert left.closed and right.closed
+
+
+def test_matches_rejects_extra_frame_either_order(monkeypatch) -> None:
+    head = ReplayFrame(0, {})
+    extra = ReplayFrame(1, {})
+    _bind_frames(monkeypatch, [head], [head, extra])
+    assert FlightReplayer("short").matches("long") is False
+    _bind_frames(monkeypatch, [head, extra], [head])
+    assert FlightReplayer("long").matches("short") is False
+
+
+def test_matches_accepts_equal_streams(monkeypatch) -> None:
+    frames = [ReplayFrame(0, {}), ReplayFrame(1, {})]
+    left, right = _bind_frames(monkeypatch, frames, list(frames))
+    assert FlightReplayer("left").matches("right") is True
+    assert left.closed and right.closed
 
 
 def test_omitted_events_stay_empty(tmp_path: Path) -> None:
