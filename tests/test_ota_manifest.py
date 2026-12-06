@@ -43,3 +43,15 @@ def test_assemble_rejects_tampering_and_invalid_chunk_size() -> None:
     bad_chunks[1] = b"X" * len(bad_chunks[1])
     with pytest.raises(ValueError, match="chunk 1"):
         assemble_and_verify(manifest, bad_chunks, KEY)
+
+
+def test_signature_verification_rejects_malformed_text() -> None:
+    from dataclasses import replace
+
+    manifest = build_manifest("1.0.0", b"fw", KEY, chunk_size=8)
+    non_ascii = "ö" * 64
+    assert not verify_manifest_signature(replace(manifest, signature=non_ascii), KEY)
+    assert not verify_manifest_signature(replace(manifest, signature=""), KEY)
+    assert not verify_manifest_signature(replace(manifest, signature=manifest.signature[:8]), KEY)
+    assert verify_manifest_signature(manifest, KEY)
+    assert not verify_manifest_signature(replace(manifest, signature="ab" * 32), KEY)
