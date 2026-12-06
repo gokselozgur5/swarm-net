@@ -1,6 +1,7 @@
 services:
   zenoh-router:
-    image: eclipse/zenoh:latest
+    # Index digest keeps linux/amd64 and linux/arm64. Update with Dockerfile.jazzy.
+    image: eclipse/zenoh:latest@sha256:1885c59e7df9f38f73cc3ec0ba5b8efccb566b059a9ae3dd9c3095dcf760b86f
     ports:
       - "7447:7447"
       - "8000:8000"

@@ -1,4 +1,9 @@
-FROM ros:jazzy-ros-base
+# Pinned inputs: this base index, UXRCE_COMMIT, and zenoh in compose.jazzy.yml.
+# Update the three together, then from the repository root:
+#   docker compose -f docker/compose.jazzy.yml config --images
+#   docker build -f docker/Dockerfile.jazzy .
+# Only these inputs are pinned. OS package repositories still float.
+FROM ros:jazzy-ros-base@sha256:c7f97b40c5f31c00622bad14535a1fda6cc4d650f3c4c1b21e898cb68e68f75c
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV RMW_IMPLEMENTATION=rmw_zenoh_cpp
@@ -11,7 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-rmw-zenoh-cpp \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 https://github.com/eProsima/Micro-XRCE-DDS-Agent.git /tmp/uxrce \
+ARG UXRCE_COMMIT=9aa21cb78c852f028b3b319ca27f5eed7d34a39e
+RUN git init /tmp/uxrce \
+    && git -C /tmp/uxrce remote add origin https://github.com/eProsima/Micro-XRCE-DDS-Agent.git \
+    && git -C /tmp/uxrce fetch --depth 1 origin "$UXRCE_COMMIT" \
+    && git -C /tmp/uxrce checkout --detach FETCH_HEAD \
+    && test "$(git -C /tmp/uxrce rev-parse HEAD)" = "$UXRCE_COMMIT" \
     && cmake -S /tmp/uxrce -B /tmp/uxrce/build -DCMAKE_BUILD_TYPE=Release \
     && cmake --build /tmp/uxrce/build -j"$(nproc)" \
     && cmake --install /tmp/uxrce/build \
