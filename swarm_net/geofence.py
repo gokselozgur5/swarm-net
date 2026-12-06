@@ -384,6 +384,11 @@ class GeofenceManager:
         clamped_goal = self.clamp_position(goal)
         if start.distance_to(goal) < clamped_goal.distance_to(goal):
             return [goal]
+        if clamped_goal != goal:
+            span = start.distance_to(clamped_goal)
+            through = start.distance_to(goal) + goal.distance_to(clamped_goal)
+            if span > 0.0 and abs(through - span) <= 1e-6:
+                return [goal]
         if self.is_safe(clamped_goal) and self._segment_is_safe(start, clamped_goal):
             return [clamped_goal]
         midpoint = Vec3(
