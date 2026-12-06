@@ -26,6 +26,17 @@ def _point_is_real(pos) -> bool:
     )
 
 
+def _box_is_real(lo, hi) -> bool:
+    """Return True when both corners are finite and ordered."""
+    return (
+        _point_is_real(lo)
+        and _point_is_real(hi)
+        and lo.x <= hi.x
+        and lo.y <= hi.y
+        and lo.z <= hi.z
+    )
+
+
 def _margin(value) -> float:
     """Return a numeric margin, or zero when the reading is not a number."""
     if _real_number(value):
@@ -122,14 +133,7 @@ class NoFlyBox:
 
     def geometry_is_real(self) -> bool:
         """Return True when both corners are finite and ordered."""
-        lo, hi = self.min_corner, self.max_corner
-        return (
-            _point_is_real(lo)
-            and _point_is_real(hi)
-            and lo.x <= hi.x
-            and lo.y <= hi.y
-            and lo.z <= hi.z
-        )
+        return _box_is_real(self.min_corner, self.max_corner)
 
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the box plus margin."""
@@ -167,6 +171,10 @@ class GeofenceBounds:
     min_corner: Vec3
     max_corner: Vec3
 
+    def geometry_is_real(self) -> bool:
+        """Return True when both corners are finite and ordered."""
+        return _box_is_real(self.min_corner, self.max_corner)
+
     def clamp(self, pos: Vec3) -> Vec3:
         """Clamp pos to stay within the operational bounds."""
         return Vec3(
@@ -197,15 +205,24 @@ class GeofenceManager:
             return []
         return [zone for zone in zones if isinstance(zone, (NoFlyCylinder, NoFlyBox))]
 
+    def _real_bounds(self) -> GeofenceBounds | None:
+        """Return the operational box when it can be measured."""
+        bounds = self.bounds
+        if isinstance(bounds, GeofenceBounds) and bounds.geometry_is_real():
+            return bounds
+        return None
+
     def is_safe(self, pos: Vec3) -> bool:
         """Return True if pos is inside bounds and outside all no-fly zones."""
-        if self.bounds and self.bounds.clamp(pos) != pos:
+        bounds = self._real_bounds()
+        if bounds is not None and bounds.clamp(pos) != pos:
             return False
         return not any(z.contains(pos, self.safety_margin) for z in self._real_zones())
 
     def clamp_position(self, pos: Vec3) -> Vec3:
         """Clamp pos to operational bounds if configured."""
-        return self.bounds.clamp(pos) if self.bounds else pos
+        bounds = self._real_bounds()
+        return bounds.clamp(pos) if bounds is not None else pos
 
     def _segment_is_safe(self, start: Vec3, end: Vec3) -> bool:
         """Return True if the segment does not intersect any no-fly zone."""

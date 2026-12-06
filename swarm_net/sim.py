@@ -329,10 +329,8 @@ class SwarmSimulation:
                 not fence.is_safe(nxt)
                 or not fence._segment_is_safe(drone.position, nxt)
             ):
-                outside = (
-                    fence.bounds is not None
-                    and fence.bounds.clamp(drone.position) != drone.position
-                )
+                bounds = fence._real_bounds()
+                outside = bounds is not None and bounds.clamp(drone.position) != drone.position
                 blocked = not fence._segment_is_safe(drone.position, nxt) or any(
                     zone.contains(nxt, fence.safety_margin) for zone in fence._real_zones()
                 )
