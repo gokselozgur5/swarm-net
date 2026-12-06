@@ -232,6 +232,18 @@ class GeofenceManager:
         bounds = self._real_bounds()
         return bounds.clamp(pos) if bounds is not None else pos
 
+    def leaving(self, start: Vec3, end: Vec3) -> bool:
+        """Return True when the step exits a zone without cutting through another."""
+        if self.is_safe(start) or not self.is_safe(end):
+            return False
+        margin = self.safety_margin
+        for zone in self._real_zones():
+            if zone.contains(start, margin):
+                continue
+            if zone.intersects_segment(start, end, margin):
+                return False
+        return True
+
     def _segment_is_safe(self, start: Vec3, end: Vec3) -> bool:
         """Return True if the segment does not intersect any no-fly zone."""
         margin = self.safety_margin
