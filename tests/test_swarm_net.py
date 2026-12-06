@@ -965,6 +965,25 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(order.assigned_to, "d1")
             self.assertEqual(drones["d2"].position.x, 200.0)
 
+    def test_bad_packet_loss_does_not_stop_the_current_walk(self) -> None:
+        """A packet loss that is not a number must not abort the walk."""
+        for loss in ("no", None):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(100.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertIn("d2", drones["d1"].neighbors)
+            sim.mesh.packet_loss = loss
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(drones["d1"].position.x, 20.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertIn("d2", drones["d1"].neighbors)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
