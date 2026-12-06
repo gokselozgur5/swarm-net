@@ -90,6 +90,7 @@ class SwarmSimulation:
 
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by a finite, non-negative duration."""
+        dt = _opened_number(dt)
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
             raise ValueError("dt must be a finite, non-negative number")
         speed = _opened_number(self.speed_mps)
