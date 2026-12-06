@@ -14,6 +14,17 @@ NODE_PREFIX = b"\x01"
 # Version 1 stays readable only when selected explicitly.
 ENCODING_VERSION_V1 = 1
 ENCODING_VERSION_V2 = 2
+_SHA256_HEX_LENGTH = 64
+_HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+
+
+def _is_sha256_hex(value: object) -> bool:
+    """True when value is ASCII hex of a SHA-256 digest."""
+    return (
+        isinstance(value, str)
+        and len(value) == _SHA256_HEX_LENGTH
+        and all(char in _HEX_DIGITS for char in value)
+    )
 
 
 @dataclass(frozen=True)
@@ -146,6 +157,10 @@ def verify_inclusion_proof(
     version: int = ENCODING_VERSION_V2,
 ) -> bool:
     """Verify a Merkle inclusion proof for item against proof and optional root."""
+    if not _is_sha256_hex(proof.leaf_hash) or not _is_sha256_hex(proof.root):
+        return False
+    if expected_root is not None and not _is_sha256_hex(expected_root):
+        return False
     if expected_root is not None and not hmac.compare_digest(proof.root, expected_root):
         return False
     current = hash_leaf(canonicalize_leaf(item, version=version))
@@ -169,7 +184,7 @@ def verify_mission_integrity(
     version: int = ENCODING_VERSION_V2,
 ) -> bool:
     """Verify full mission sequence integrity against an expected Merkle root."""
-    if not items:
+    if not items or not _is_sha256_hex(expected_root):
         return False
     return hmac.compare_digest(compute_merkle_root(items, version=version), expected_root)
 
