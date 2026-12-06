@@ -29,7 +29,8 @@ RUN git init /tmp/uxrce \
     && rm -rf /tmp/uxrce
 
 WORKDIR /opt/swarm-net
-COPY . /opt/swarm-net
+COPY pyproject.toml README.md ./
+COPY swarm_net ./swarm_net
 
 RUN pip3 install --no-cache-dir --break-system-packages -e .
 
