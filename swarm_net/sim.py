@@ -34,6 +34,11 @@ class SwarmSimulation:
             if isinstance(drone, DroneState):
                 yield drone
 
+    def _fence(self) -> GeofenceManager | None:
+        if isinstance(self.geofence, GeofenceManager):
+            return self.geofence
+        return None
+
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by a finite, non-negative duration."""
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
@@ -221,7 +226,8 @@ class SwarmSimulation:
             drone.active_task_id = None
 
     def _release_blocked_orders(self, dt: float) -> None:
-        if self.geofence is None:
+        fence = self._fence()
+        if fence is None:
             return
         for drone in self._each_drone():
             if not drone.alive or drone.active_task_id is None:
@@ -231,8 +237,8 @@ class SwarmSimulation:
                 continue
             nxt = self._aim_step(drone, task, dt)
             stalled = nxt == drone.position and nxt != task.target
-            crosses = not self.geofence._segment_is_safe(drone.position, nxt)
-            if self.geofence.is_safe(nxt) and not stalled and not crosses:
+            crosses = not fence._segment_is_safe(drone.position, nxt)
+            if fence.is_safe(nxt) and not stalled and not crosses:
                 continue
             task.assigned_to = None
             drone.active_task_id = None
@@ -240,8 +246,9 @@ class SwarmSimulation:
     def _aim_step(self, drone: DroneState, task: Task, dt: float) -> Vec3:
         step_dist = self.speed_mps * dt
         aim = task.target
-        if self.geofence is not None:
-            route = self.geofence.reroute_waypoint(drone.position, task.target)
+        fence = self._fence()
+        if fence is not None:
+            route = fence.reroute_waypoint(drone.position, task.target)
             if route:
                 aim = route[0]
         dist = drone.position.distance_to(aim)
@@ -270,16 +277,17 @@ class SwarmSimulation:
             if task.assigned_to != drone.drone_id or not task.target.is_finite():
                 continue
             nxt = self._aim_step(drone, task, dt)
-            if self.geofence is not None and (
-                not self.geofence.is_safe(nxt)
-                or not self.geofence._segment_is_safe(drone.position, nxt)
+            fence = self._fence()
+            if fence is not None and (
+                not fence.is_safe(nxt)
+                or not fence._segment_is_safe(drone.position, nxt)
             ):
                 outside = (
-                    self.geofence.bounds is not None
-                    and self.geofence.bounds.clamp(drone.position) != drone.position
+                    fence.bounds is not None
+                    and fence.bounds.clamp(drone.position) != drone.position
                 )
-                blocked = not self.geofence._segment_is_safe(drone.position, nxt) or any(
-                    zone.contains(nxt, self.geofence.safety_margin) for zone in self.geofence.zones
+                blocked = not fence._segment_is_safe(drone.position, nxt) or any(
+                    zone.contains(nxt, fence.safety_margin) for zone in fence.zones
                 )
                 if not outside or blocked:
                     continue
