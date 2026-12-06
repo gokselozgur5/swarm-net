@@ -67,6 +67,10 @@ class DroneState:
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
 
+    def name_is_real(self) -> bool:
+        """Return True when the drone name is a non-empty string."""
+        return isinstance(self.drone_id, str) and bool(self.drone_id)
+
     def is_alive(self) -> bool:
         """Return True only when the alive flag is the boolean True."""
         return self.alive is True
