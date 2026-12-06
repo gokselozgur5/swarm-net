@@ -1534,6 +1534,26 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["far"].position.x, 200.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_lost_name_releases_the_order_where_the_other_stands(self) -> None:
+        """A drone filed under another key must free the order when its name stops being real."""
+        for name in ("", 3, ["d1"]):
+            drones = {
+                "alpha": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(drones["alpha"].position.x, 10.0)
+            self.assertEqual(order.assigned_to, "d1")
+            drones["alpha"].drone_id = name
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(drones["alpha"].position.x, 10.0)
+            self.assertIsNone(drones["alpha"].active_task_id)
+            self.assertEqual(drones["d2"].position.x, 190.0)
+            self.assertEqual(order.assigned_to, "d2")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
