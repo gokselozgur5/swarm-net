@@ -6,6 +6,14 @@ from typing import Dict, Optional
 from swarm_net.models import DroneState, Task
 
 
+def named_drone(drones: Dict[str, DroneState], name) -> DroneState | None:
+    """Return the drone stored under a real name."""
+    if not isinstance(name, str) or not name:
+        return None
+    drone = drones.get(name)
+    return drone if isinstance(drone, DroneState) else None
+
+
 def storage_key(tasks: Dict[str, Task], task: Task) -> str | None:
     """Return the dict key that holds this task object."""
     for key, value in tasks.items():
@@ -31,7 +39,7 @@ class SwarmCoordinator:
         for task in tasks.values():
             if not isinstance(task, Task) or task.completed or task.assigned_to is None:
                 continue
-            owner = drones.get(task.assigned_to)
+            owner = named_drone(drones, task.assigned_to)
             beat = owner.last_heartbeat if owner is not None else None
             aged = (
                 isinstance(beat, (int, float))

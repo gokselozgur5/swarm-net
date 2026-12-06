@@ -3,7 +3,7 @@
 import math
 from typing import Dict
 
-from swarm_net.coordinator import SwarmCoordinator, storage_key
+from swarm_net.coordinator import SwarmCoordinator, named_drone, storage_key
 from swarm_net.geofence import GeofenceManager
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
@@ -112,7 +112,7 @@ class SwarmSimulation:
                     task.assigned_to = None
                 self.tasks.setdefault(task.task_id, task)
                 continue
-            holder = self.drones.get(task.assigned_to or "")
+            holder = named_drone(self.drones, task.assigned_to)
             charge = holder.charge() if holder is not None else None
             if (
                 holder is not None
@@ -138,7 +138,7 @@ class SwarmSimulation:
         for task in self.tasks.values():
             if not isinstance(task, Task) or task.completed or task.target_is_finite():
                 continue
-            owner = self.drones.get(task.assigned_to or "")
+            owner = named_drone(self.drones, task.assigned_to)
             if owner is not None and owner.active_task_id == task.task_id:
                 owner.active_task_id = None
             task.assigned_to = None
@@ -156,7 +156,7 @@ class SwarmSimulation:
         for key, task in self.tasks.items():
             if not isinstance(task, Task) or task.completed or task.assigned_to is None:
                 continue
-            owner = self.drones.get(task.assigned_to)
+            owner = named_drone(self.drones, task.assigned_to)
             if isinstance(owner, DroneState) and owner.active_task_id == key:
                 continue
             task.assigned_to = None
