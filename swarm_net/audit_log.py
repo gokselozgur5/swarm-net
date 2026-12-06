@@ -165,7 +165,9 @@ class MissionAuditLog:
     def from_jsonl(cls, raw: str) -> MissionAuditLog:
         """Deserialize an audit log from newline-delimited JSON."""
         log = cls()
-        for line in raw.splitlines():
+        for line in raw.split("\n"):
+            if line.endswith("\r"):
+                line = line[:-1]
             if line.strip():
                 log._entries.append(AuditEntry(**json.loads(line)))
         return log
