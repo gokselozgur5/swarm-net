@@ -11,6 +11,17 @@ import math
 from typing import Any
 
 
+def _integer_count(name: str, value: object) -> int:
+    """Accept an int or an integral float. Reject bools and fractions by name."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be an integer count")
+    if isinstance(value, float):
+        if not math.isfinite(value) or not value.is_integer():
+            raise ValueError(f"{name} must be an integer count")
+        return int(value)
+    return value
+
+
 class RecorderState(str, Enum):
     """Lifecycle state of the blackbox flight recorder."""
 
@@ -27,6 +38,9 @@ class FlightRecorderConfig:
     marked frame out of the default window. dump(window_only=False) returns
     the ring while it is retained. The default dump sets marked_frame_excluded
     when that frame is left out.
+
+    Counts are integers. An integral float from a configuration loader is
+    stored as int. Booleans and fractional values name the invalid option.
     """
 
     capacity: int
@@ -35,11 +49,17 @@ class FlightRecorderConfig:
     vehicle_id: str = "swarm-node"
 
     def __post_init__(self) -> None:
-        if self.capacity < 1:
+        capacity = _integer_count("capacity", self.capacity)
+        pre_fault_frames = _integer_count("pre_fault_frames", self.pre_fault_frames)
+        post_fault_frames = _integer_count("post_fault_frames", self.post_fault_frames)
+        object.__setattr__(self, "capacity", capacity)
+        object.__setattr__(self, "pre_fault_frames", pre_fault_frames)
+        object.__setattr__(self, "post_fault_frames", post_fault_frames)
+        if capacity < 1:
             raise ValueError("capacity must be >= 1")
-        if self.pre_fault_frames < 0 or self.post_fault_frames < 0:
+        if pre_fault_frames < 0 or post_fault_frames < 0:
             raise ValueError("pre_fault_frames and post_fault_frames must be >= 0")
-        if self.pre_fault_frames + self.post_fault_frames > self.capacity:
+        if pre_fault_frames + post_fault_frames > capacity:
             raise ValueError("pre_fault_frames + post_fault_frames must be <= capacity")
         if not self.vehicle_id or not self.vehicle_id.strip():
             raise ValueError("vehicle_id must be non-empty")
