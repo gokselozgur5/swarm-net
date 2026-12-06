@@ -133,6 +133,10 @@ class SwarmSimulation:
         if not isinstance(pending, dict) or not pending:
             return
         for drone_id, task in list(pending.items()):
+            if isinstance(task, Task):
+                point = _finite_point(task.target)
+                if point is not None:
+                    task.target = point
             if not isinstance(task, Task) or task.is_done() or not task.target_is_finite() or not task.order_id_is_real():
                 del pending[drone_id]
                 continue
