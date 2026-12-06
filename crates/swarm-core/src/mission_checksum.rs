@@ -9,20 +9,28 @@ use crate::mission_dsl::MissionStep;
 pub struct Digest256(pub [u8; 32]);
 
 impl Digest256 {
+    fn write_hex(&self, out: &mut impl fmt::Write) -> fmt::Result {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut buf = [0u8; 64];
+        for (i, byte) in self.0.iter().enumerate() {
+            buf[i * 2] = HEX[(byte >> 4) as usize];
+            buf[i * 2 + 1] = HEX[(byte & 0xf) as usize];
+        }
+        let text = std::str::from_utf8(&buf).expect("hex digits are utf-8");
+        out.write_str(text)
+    }
+
     /// Returns the lowercase hexadecimal representation of the digest.
     pub fn to_hex(&self) -> String {
         let mut out = String::with_capacity(64);
-        for byte in self.0 {
-            use std::fmt::Write as _;
-            let _ = write!(out, "{byte:02x}");
-        }
+        let _ = self.write_hex(&mut out);
         out
     }
 }
 
 impl fmt::Display for Digest256 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_hex())
+        self.write_hex(f)
     }
 }
 
