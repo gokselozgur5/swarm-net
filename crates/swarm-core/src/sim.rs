@@ -64,7 +64,13 @@ impl SwarmSimulator {
         jamming: JammingFilter,
         config: SimConfig,
     ) -> Self {
-        Self { config, agents, tasks, jamming, step_count: 0 }
+        Self {
+            config,
+            agents,
+            tasks,
+            jamming,
+            step_count: 0,
+        }
     }
 
     /// Build inverse-distance bids and solve 1-to-1 task assignments.
@@ -73,7 +79,11 @@ impl SwarmSimulator {
         for a in &self.agents {
             for t in &self.tasks {
                 let dist = t.pos.sub(a.state.pos).norm();
-                bids.push(Bid { agent_id: a.id, task_id: t.id, score: 1.0 / (1.0 + dist) });
+                bids.push(Bid {
+                    agent_id: a.id,
+                    task_id: t.id,
+                    score: 1.0 / (1.0 + dist),
+                });
             }
         }
         assign_tasks(&bids)
@@ -88,18 +98,35 @@ impl SwarmSimulator {
         let mut next_states = snapshot.clone();
 
         for (i, agent) in self.agents.iter().enumerate() {
-            let neighbors: Vec<AgentState> =
-                snapshot.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, s)| *s).collect();
-            let neighbor_pos: Vec<Vec3> =
-                positions.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, p)| *p).collect();
+            let neighbors: Vec<AgentState> = snapshot
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, s)| *s)
+                .collect();
+            let neighbor_pos: Vec<Vec3> = positions
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .map(|(_, p)| *p)
+                .collect();
 
             if let Some(a) = assignments.iter().find(|a| a.agent_id == agent.id) {
-                if self.jamming.should_drop(agent.state.pos, agent.id as u64, a.task_id as u64, self.step_count as u64) {
+                if self.jamming.should_drop(
+                    agent.state.pos,
+                    agent.id as u64,
+                    a.task_id as u64,
+                    self.step_count as u64,
+                ) {
                     dropped_packets += 1;
                 } else if let Some(task) = self.tasks.iter().find(|t| t.id == a.task_id) {
                     let dir = task.pos.sub(agent.state.pos);
                     let dist = dir.norm();
-                    next_states[i].pref_vel = if dist > 1e-6 { dir.scale(agent.state.max_speed / dist) } else { Vec3::default() };
+                    next_states[i].pref_vel = if dist > 1e-6 {
+                        dir.scale(agent.state.max_speed / dist)
+                    } else {
+                        Vec3::default()
+                    };
                 }
             }
             let orca_v = orca_step(&next_states[i], &neighbors, self.config.orca_horizon);
@@ -112,7 +139,11 @@ impl SwarmSimulator {
             agent.state = st;
         }
         self.step_count += 1;
-        SimStepMetrics { step_index: self.step_count, assignments: assignments.len(), dropped_packets }
+        SimStepMetrics {
+            step_index: self.step_count,
+            assignments: assignments.len(),
+            dropped_packets,
+        }
     }
 
     /// Run `steps` simulation iterations and collect per-step metrics.
@@ -129,15 +160,38 @@ mod tests {
     fn mk_agent(id: u32, pos: Vec3) -> SimAgent {
         SimAgent {
             id,
-            state: AgentState { pos, vel: Vec3::default(), pref_vel: Vec3::default(), radius: 0.5, max_speed: 2.0 },
+            state: AgentState {
+                pos,
+                vel: Vec3::default(),
+                pref_vel: Vec3::default(),
+                radius: 0.5,
+                max_speed: 2.0,
+            },
         }
     }
 
     #[test]
     fn agents_advance_toward_assigned_tasks() {
-        let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0)), mk_agent(2, Vec3::new(0.0, 20.0, 0.0))];
-        let tasks = vec![SimTask { id: 10, pos: Vec3::new(10.0, 0.0, 0.0) }, SimTask { id: 20, pos: Vec3::new(10.0, 20.0, 0.0) }];
-        let mut sim = SwarmSimulator::new(agents, tasks, JammingFilter::default(), SimConfig::default());
+        let agents = vec![
+            mk_agent(1, Vec3::new(0.0, 0.0, 0.0)),
+            mk_agent(2, Vec3::new(0.0, 20.0, 0.0)),
+        ];
+        let tasks = vec![
+            SimTask {
+                id: 10,
+                pos: Vec3::new(10.0, 0.0, 0.0),
+            },
+            SimTask {
+                id: 20,
+                pos: Vec3::new(10.0, 20.0, 0.0),
+            },
+        ];
+        let mut sim = SwarmSimulator::new(
+            agents,
+            tasks,
+            JammingFilter::default(),
+            SimConfig::default(),
+        );
         let metrics = sim.run(5);
         assert_eq!(metrics.len(), 5);
         assert_eq!(metrics[0].assignments, 2);
@@ -148,9 +202,17 @@ mod tests {
     #[test]
     fn jamming_zone_drops_packets_inside_radius() {
         let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0))];
-        let tasks = vec![SimTask { id: 10, pos: Vec3::new(10.0, 0.0, 0.0) }];
+        let tasks = vec![SimTask {
+            id: 10,
+            pos: Vec3::new(10.0, 0.0, 0.0),
+        }];
         let zone = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 1.0);
-        let mut sim = SwarmSimulator::new(agents, tasks, JammingFilter::new(vec![zone], 7), SimConfig::default());
+        let mut sim = SwarmSimulator::new(
+            agents,
+            tasks,
+            JammingFilter::new(vec![zone], 7),
+            SimConfig::default(),
+        );
         let m = sim.step();
         assert_eq!(m.dropped_packets, 1);
         assert_eq!(sim.agents[0].state.pos.x, 0.0);

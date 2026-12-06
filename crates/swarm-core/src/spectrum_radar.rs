@@ -115,7 +115,12 @@ impl SpectrumSweep {
         if powers_dbm.iter().any(|p| !p.is_finite()) {
             return Err(SpectrumRadarError::NonFinitePower);
         }
-        Ok(Self { timestamp_s, start_freq_mhz, bin_width_mhz, powers_dbm })
+        Ok(Self {
+            timestamp_s,
+            start_freq_mhz,
+            bin_width_mhz,
+            powers_dbm,
+        })
     }
 
     /// Returns the center frequency in MHz for the given bin index.
@@ -137,7 +142,10 @@ impl SpectrumWaterfall {
         if max_sweeps == 0 {
             return Err(SpectrumRadarError::InvalidConfig);
         }
-        Ok(Self { max_sweeps, sweeps: VecDeque::with_capacity(max_sweeps) })
+        Ok(Self {
+            max_sweeps,
+            sweeps: VecDeque::with_capacity(max_sweeps),
+        })
     }
 
     /// Appends a validated sweep frame if its frequency grid matches.
@@ -181,7 +189,12 @@ impl SpectrumWaterfall {
         for acc in &mut mean_powers {
             *acc /= count;
         }
-        SpectrumSweep::new(last.timestamp_s, last.start_freq_mhz, last.bin_width_mhz, mean_powers)
+        SpectrumSweep::new(
+            last.timestamp_s,
+            last.start_freq_mhz,
+            last.bin_width_mhz,
+            mean_powers,
+        )
     }
 
     /// Estimates the aggregate waterfall noise floor in dBm.
@@ -217,7 +230,13 @@ fn build_interference_event(
         InterferenceClass::NarrowbandJammer
     };
     let excess_db = peak_power_dbm - floor_dbm;
-    InterferenceEvent { class, center_freq_mhz, bandwidth_mhz, peak_power_dbm, excess_db }
+    InterferenceEvent {
+        class,
+        center_freq_mhz,
+        bandwidth_mhz,
+        peak_power_dbm,
+        excess_db,
+    }
 }
 
 /// Classifies contiguous narrowband and wideband interference in a sweep.
@@ -237,12 +256,16 @@ pub fn classify_interference(
                 None => (idx, pwr),
             });
         } else if let Some((start, peak)) = active.take() {
-            events.push(build_interference_event(sweep, floor_dbm, start, idx, peak, config));
+            events.push(build_interference_event(
+                sweep, floor_dbm, start, idx, peak, config,
+            ));
         }
     }
     if let Some((start, peak)) = active {
         let end = sweep.powers_dbm.len();
-        events.push(build_interference_event(sweep, floor_dbm, start, end, peak, config));
+        events.push(build_interference_event(
+            sweep, floor_dbm, start, end, peak, config,
+        ));
     }
     Ok(events)
 }
@@ -327,7 +350,10 @@ mod tests {
 
     #[test]
     fn rejects_invalid_sweeps_and_configs() {
-        assert_eq!(SpectrumSweep::new(0.0, 2400.0, 1.0, vec![]), Err(SpectrumRadarError::EmptySweep));
+        assert_eq!(
+            SpectrumSweep::new(0.0, 2400.0, 1.0, vec![]),
+            Err(SpectrumRadarError::EmptySweep)
+        );
         assert_eq!(
             SpectrumSweep::new(0.0, 0.0, 1.0, vec![-95.0]),
             Err(SpectrumRadarError::InvalidFrequencyRange)
@@ -336,7 +362,10 @@ mod tests {
             SpectrumSweep::new(0.0, 2400.0, 1.0, vec![f64::NAN]),
             Err(SpectrumRadarError::NonFinitePower)
         );
-        let bad_cfg = RadarConfig { noise_percentile: 1.5, ..RadarConfig::default() };
+        let bad_cfg = RadarConfig {
+            noise_percentile: 1.5,
+            ..RadarConfig::default()
+        };
         assert_eq!(bad_cfg.validate(), Err(SpectrumRadarError::InvalidConfig));
     }
 
@@ -345,7 +374,10 @@ mod tests {
         let bins = vec![-96.0, -95.0, -94.0, -95.0, -94.0, -96.0, -40.0, -35.0];
         let floor = estimate_noise_floor_dbm(&bins, 0.25).unwrap();
         assert!((floor - (-95.25)).abs() < 1e-6);
-        assert_eq!(estimate_noise_floor_dbm(&[], 0.25), Err(SpectrumRadarError::EmptySweep));
+        assert_eq!(
+            estimate_noise_floor_dbm(&[], 0.25),
+            Err(SpectrumRadarError::EmptySweep)
+        );
     }
 
     #[test]
@@ -362,7 +394,10 @@ mod tests {
         assert!((mean.powers_dbm[0] - (-92.0)).abs() < 1e-6);
         assert!((mean.powers_dbm[1] - (-55.0)).abs() < 1e-6);
         let bad = SpectrumSweep::new(4.0, 2400.0, 2.0, vec![-90.0, -90.0]).unwrap();
-        assert_eq!(wf.push_sweep(bad), Err(SpectrumRadarError::IncompatibleSweep));
+        assert_eq!(
+            wf.push_sweep(bad),
+            Err(SpectrumRadarError::IncompatibleSweep)
+        );
     }
 
     #[test]
