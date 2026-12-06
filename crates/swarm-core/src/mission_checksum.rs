@@ -134,26 +134,46 @@ fn sha256_compress(state: &mut [u32; 8], block: &[u8; 64]) {
     }
 }
 
-/// Computes the SHA-256 digest of `data`.
-pub fn sha256_digest(data: &[u8]) -> Digest256 {
+fn copy_span(dst: &mut [u8], a: &[u8], b: &[u8], src: usize) {
+    let n_a = if src < a.len() { (a.len() - src).min(dst.len()) } else { 0 };
+    if n_a > 0 { dst[..n_a].copy_from_slice(&a[src..src + n_a]); }
+    if n_a == dst.len() { return; }
+    let off = src.saturating_sub(a.len());
+    let n_b = dst.len() - n_a;
+    dst[n_a..].copy_from_slice(&b[off..off + n_b]);
+}
+
+fn sha256_state(a: &[u8], b: &[u8]) -> [u32; 8] {
+    let total = a.len() + b.len();
     let mut state = SHA256_INIT;
-    let mut buf = Vec::with_capacity(((data.len() + 9 + 63) / 64) * 64);
-    buf.extend_from_slice(data);
-    buf.push(0x80);
-    while buf.len() % 64 != 56 {
-        buf.push(0);
+    let mut block = [0u8; 64];
+    let mut off = 0usize;
+    while off + 64 <= total {
+        copy_span(&mut block, a, b, off);
+        sha256_compress(&mut state, &block);
+        off += 64;
     }
-    let bit_len = (data.len() as u64).wrapping_mul(8);
-    buf.extend_from_slice(&bit_len.to_be_bytes());
-    for chunk in buf.chunks_exact(64) {
-        let block: &[u8; 64] = chunk.try_into().expect("chunk size is 64");
-        sha256_compress(&mut state, block);
-    }
+    block.fill(0);
+    let rem = total - off;
+    if rem > 0 { copy_span(&mut block[..rem], a, b, off); }
+    block[rem] = 0x80;
+    if rem >= 56 { sha256_compress(&mut state, &block); block.fill(0); }
+    block[56..].copy_from_slice(&(total as u64).wrapping_mul(8).to_be_bytes());
+    sha256_compress(&mut state, &block);
+    state
+}
+
+fn digest_from_state(state: [u32; 8]) -> Digest256 {
     let mut out = [0u8; 32];
     for (dst, word) in out.chunks_exact_mut(4).zip(state) {
         dst.copy_from_slice(&word.to_be_bytes());
     }
     Digest256(out)
+}
+
+/// Computes the SHA-256 digest of `data`.
+pub fn sha256_digest(data: &[u8]) -> Digest256 {
+    digest_from_state(sha256_state(data, b""))
 }
 
 /// Computes a domain-separated Merkle leaf digest (`0x00 || payload`).
