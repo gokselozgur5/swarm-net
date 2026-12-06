@@ -318,14 +318,14 @@ class FlightRecorder:
 
         Payload values must be strict-JSON-serializable; use ``None`` for a missing reading.
         """
+        if self._state == RecorderState.FROZEN:
+            return None
         if not math.isfinite(timestamp_s):
             raise ValueError("timestamp_s must be finite")
         if self._last_timestamp_s is not None and timestamp_s < self._last_timestamp_s:
             raise ValueError("timestamp_s must be monotonic")
         if not channel or not channel.strip():
             raise ValueError("channel must be non-empty")
-        if self._state == RecorderState.FROZEN:
-            return None
         data = copy.deepcopy(payload) if payload is not None else {}
         _validate_strict_json_payload(data)
         if self._state == RecorderState.ARMED and fault_flag:
