@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
+use std::rc::Rc;
 
 /// Errors returned by checkpoint operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +33,8 @@ impl std::error::Error for CheckpointError {}
 /// A single checksummed state snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checkpoint {
-    pub id: String,
+    /// Shared with the index key and the FIFO entry.
+    pub id: Rc<str>,
     pub seq: u64,
     pub timestamp_ms: u64,
     pub checksum: u64,
@@ -54,8 +56,8 @@ pub fn fnv1a_64(data: &[u8]) -> u64 {
 pub struct CheckpointStore {
     max_entries: usize,
     next_seq: u64,
-    order: VecDeque<String>,
-    checkpoints: HashMap<String, Checkpoint>,
+    order: VecDeque<Rc<str>>,
+    checkpoints: HashMap<Rc<str>, Checkpoint>,
 }
 
 impl CheckpointStore {
@@ -76,18 +78,19 @@ impl CheckpointStore {
         if id.is_empty() {
             return Err(CheckpointError::EmptyId);
         }
-        if self.checkpoints.contains_key(&id) {
+        if self.checkpoints.contains_key(id.as_str()) {
             return Err(CheckpointError::DuplicateId(id));
         }
         if self.order.len() == self.max_entries {
             let evicted = self.order.pop_front().expect("fifo length matches capacity");
-            self.checkpoints.remove(&evicted);
+            self.checkpoints.remove(evicted.as_ref());
         }
         let seq = self.next_seq;
         self.next_seq += 1;
         let checksum = fnv1a_64(&payload);
-        let checkpoint = Checkpoint { id: id.clone(), seq, timestamp_ms, checksum, payload };
-        self.checkpoints.insert(id.clone(), checkpoint);
+        let id: Rc<str> = Rc::from(id);
+        let checkpoint = Checkpoint { id: Rc::clone(&id), seq, timestamp_ms, checksum, payload };
+        self.checkpoints.insert(Rc::clone(&id), checkpoint);
         self.order.push_back(id);
         Ok(seq)
     }
@@ -102,10 +105,10 @@ impl CheckpointStore {
     }
 
     pub fn rollback_to(&mut self, id: &str) -> Result<usize, CheckpointError> {
-        let keep = self.order.iter().position(|entry_id| entry_id == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
+        let keep = self.order.iter().position(|entry_id| entry_id.as_ref() == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
         let removed = self.order.len() - (keep + 1);
         for dropped in self.order.drain(keep + 1..) {
-            self.checkpoints.remove(&dropped);
+            self.checkpoints.remove(dropped.as_ref());
         }
         Ok(removed)
     }
@@ -118,7 +121,7 @@ impl CheckpointStore {
     pub fn is_empty(&self) -> bool { self.order.is_empty() }
 
     pub fn retained_ids(&self) -> Vec<String> {
-        self.order.iter().cloned().collect()
+        self.order.iter().map(|id| id.to_string()).collect()
     }
 
     #[cfg(test)]
@@ -142,7 +145,7 @@ mod tests {
         assert_eq!(store.restore("cp-1"), Err(CheckpointError::NotFound("cp-1".into())));
         assert_eq!(store.restore("cp-2").unwrap(), b"beta");
         assert_eq!(store.rollback_to("cp-2").unwrap(), 1);
-        assert_eq!(store.latest().unwrap().id, "cp-2");
+        assert_eq!(&*store.latest().unwrap().id, "cp-2");
     }
 
     #[test]
