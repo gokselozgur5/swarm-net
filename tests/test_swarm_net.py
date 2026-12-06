@@ -3184,6 +3184,34 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(sim.sim_time, 0.0)
         self.assertEqual(drones["d1"].position.x, 0.0)
 
+    def test_wrapped_stale_heartbeat_loses_the_order(self) -> None:
+        """A stale heartbeat stored in a one-item sequence must lose the order."""
+        for beat in ([-100.0], (-100.0,)):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(30.0, 0.0, 10.0)),
+            }
+            tasks = {"t1": Task("t1", Vec3(15.0, 0.0, 10.0))}
+            sim = SwarmSimulation(
+                drones,
+                tasks,
+                coordinator=SwarmCoordinator(heartbeat_timeout=0.5),
+                speed_mps=2.0,
+            )
+            sim.step(dt=1.0)
+            assignee = tasks["t1"].assigned_to
+            self.assertIsNotNone(assignee)
+            other = "d2" if assignee == "d1" else "d1"
+            held = drones[assignee].position.x
+            drones[assignee].last_heartbeat = beat
+            drones[assignee].alive = True
+            drones[assignee].battery = 5.0
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(tasks["t1"].assigned_to, other)
+            self.assertIsNone(drones[assignee].active_task_id)
+            self.assertEqual(drones[assignee].position.x, held)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
