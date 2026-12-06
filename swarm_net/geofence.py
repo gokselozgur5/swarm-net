@@ -172,15 +172,19 @@ class GeofenceBounds:
     max_corner: Vec3
 
     def geometry_is_real(self) -> bool:
-        """Return True when both corners are finite and ordered."""
-        return _box_is_real(self.min_corner, self.max_corner)
+        """Return True when both corners are finite points."""
+        return _point_is_real(self.min_corner) and _point_is_real(self.max_corner)
 
     def clamp(self, pos: Vec3) -> Vec3:
         """Clamp pos to stay within the operational bounds."""
+        def axis(value: float, a: float, b: float) -> float:
+            lo, hi = (a, b) if a <= b else (b, a)
+            return min(max(value, lo), hi)
+
         return Vec3(
-            x=min(max(pos.x, self.min_corner.x), self.max_corner.x),
-            y=min(max(pos.y, self.min_corner.y), self.max_corner.y),
-            z=min(max(pos.z, self.min_corner.z), self.max_corner.z),
+            x=axis(pos.x, self.min_corner.x, self.max_corner.x),
+            y=axis(pos.y, self.min_corner.y, self.max_corner.y),
+            z=axis(pos.z, self.min_corner.z, self.max_corner.z),
         )
 
 
