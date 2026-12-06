@@ -78,7 +78,11 @@ pub fn localize_jammer(
     let inv = 1.0 / sum_w;
     let position = Vec3::new(acc.x * inv, acc.y * inv, acc.z * inv);
     let confidence = (observations.len() as f64 / 6.0).clamp(0.1, 1.0);
-    Ok(JammerEstimate { position, uncertainty_m: min_dist * 0.25, confidence })
+    Ok(JammerEstimate {
+        position,
+        uncertainty_m: min_dist * 0.25,
+        confidence,
+    })
 }
 
 #[cfg(test)]
@@ -115,10 +119,26 @@ mod tests {
     #[test]
     fn test_localize_jammer_centroid() {
         let obs = [
-            SensorObservation { sensor_pos: Vec3::new(10.0, 0.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
-            SensorObservation { sensor_pos: Vec3::new(-10.0, 0.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
-            SensorObservation { sensor_pos: Vec3::new(0.0, 10.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
-            SensorObservation { sensor_pos: Vec3::new(0.0, -10.0, 0.0), rssi_dbm: -50.0, snr_db: 15.0 },
+            SensorObservation {
+                sensor_pos: Vec3::new(10.0, 0.0, 0.0),
+                rssi_dbm: -50.0,
+                snr_db: 15.0,
+            },
+            SensorObservation {
+                sensor_pos: Vec3::new(-10.0, 0.0, 0.0),
+                rssi_dbm: -50.0,
+                snr_db: 15.0,
+            },
+            SensorObservation {
+                sensor_pos: Vec3::new(0.0, 10.0, 0.0),
+                rssi_dbm: -50.0,
+                snr_db: 15.0,
+            },
+            SensorObservation {
+                sensor_pos: Vec3::new(0.0, -10.0, 0.0),
+                rssi_dbm: -50.0,
+                snr_db: 15.0,
+            },
         ];
         let est = localize_jammer(&obs, -40.0, 2.0).unwrap();
         assert!(est.position.x.abs() < 1e-6);

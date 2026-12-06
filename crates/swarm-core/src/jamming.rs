@@ -37,7 +37,14 @@ pub fn deterministic_roll(src_id: u64, dst_id: u64, seq: u64, seed: u64) -> f64 
 }
 
 /// Evaluate whether a packet is dropped by a single zone at `pos`.
-pub fn is_packet_dropped(zone: &JamZone, pos: Vec3, src_id: u64, dst_id: u64, seq: u64, seed: u64) -> bool {
+pub fn is_packet_dropped(
+    zone: &JamZone,
+    pos: Vec3,
+    src_id: u64,
+    dst_id: u64,
+    seq: u64,
+    seed: u64,
+) -> bool {
     zone.contains(pos) && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
 }
 

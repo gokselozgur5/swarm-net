@@ -62,10 +62,14 @@ pub fn l1_guidance_accel(
     seg_end: Vec3,
     cfg: &LosConfig,
 ) -> Result<Vec3, LosError> {
-    if !cfg.lookahead_dist.is_finite() || cfg.lookahead_dist <= 0.0
-        || !cfg.max_accel.is_finite() || cfg.max_accel <= 0.0
+    if !cfg.lookahead_dist.is_finite()
+        || cfg.lookahead_dist <= 0.0
+        || !cfg.max_accel.is_finite()
+        || cfg.max_accel <= 0.0
     {
-        return Err(LosError::InvalidConfig("lookahead_dist and max_accel must be positive"));
+        return Err(LosError::InvalidConfig(
+            "lookahead_dist and max_accel must be positive",
+        ));
     }
     let (closest, seg_unit, proj_dist, seg_len) = project_on_segment(pos, seg_start, seg_end)?;
     let cte = pos.sub(closest).norm();
@@ -88,13 +92,19 @@ pub fn l1_guidance_accel(
         if perp_norm > 1e-9 {
             perp = perp.scale(1.0 / perp_norm);
         } else {
-            let axis = if v_unit.x.abs() < 0.9 { Vec3::new(1.0, 0.0, 0.0) } else { Vec3::new(0.0, 1.0, 0.0) };
+            let axis = if v_unit.x.abs() < 0.9 {
+                Vec3::new(1.0, 0.0, 0.0)
+            } else {
+                Vec3::new(0.0, 1.0, 0.0)
+            };
             let ortho = axis.sub(v_unit.scale(v_unit.dot(axis)));
             perp = ortho.scale(1.0 / ortho.norm());
         }
     }
     let denom = los_len.max(cfg.lookahead_dist * 0.25);
-    Ok(perp.scale(2.0 * speed * speed / denom).clamp_norm(cfg.max_accel))
+    Ok(perp
+        .scale(2.0 * speed * speed / denom)
+        .clamp_norm(cfg.max_accel))
 }
 
 fn cross(a: Vec3, b: Vec3) -> Vec3 {
@@ -113,10 +123,14 @@ pub fn pn_intercept_accel(
     target_vel: Vec3,
     cfg: &LosConfig,
 ) -> Result<Vec3, LosError> {
-    if !cfg.nav_gain.is_finite() || cfg.nav_gain <= 0.0
-        || !cfg.max_accel.is_finite() || cfg.max_accel <= 0.0
+    if !cfg.nav_gain.is_finite()
+        || cfg.nav_gain <= 0.0
+        || !cfg.max_accel.is_finite()
+        || cfg.max_accel <= 0.0
     {
-        return Err(LosError::InvalidConfig("nav_gain and max_accel must be positive"));
+        return Err(LosError::InvalidConfig(
+            "nav_gain and max_accel must be positive",
+        ));
     }
     let rel_pos = target_pos.sub(pos);
     let range_sq = rel_pos.dot(rel_pos);
@@ -144,7 +158,10 @@ mod tests {
         assert!((cte - 5.0).abs() < 1e-9);
         let end_cte = cross_track_error(Vec3::new(103.0, 4.0, 0.0), a, b).unwrap();
         assert!((end_cte - 5.0).abs() < 1e-9);
-        assert!(matches!(cross_track_error(a, a, a), Err(LosError::DegenerateSegment)));
+        assert!(matches!(
+            cross_track_error(a, a, a),
+            Err(LosError::DegenerateSegment)
+        ));
     }
 
     #[test]
@@ -164,11 +181,31 @@ mod tests {
         let cfg = LosConfig::default();
         let p0 = Vec3::default();
         let tp = Vec3::new(100.0, 0.0, 0.0);
-        let head_on = pn_intercept_accel(p0, Vec3::new(10.0, 0.0, 0.0), tp, Vec3::new(-5.0, 0.0, 0.0), &cfg).unwrap();
+        let head_on = pn_intercept_accel(
+            p0,
+            Vec3::new(10.0, 0.0, 0.0),
+            tp,
+            Vec3::new(-5.0, 0.0, 0.0),
+            &cfg,
+        )
+        .unwrap();
         assert!(head_on.norm() < 1e-9);
-        let lead = pn_intercept_accel(p0, Vec3::new(10.0, 0.0, 0.0), tp, Vec3::new(0.0, 5.0, 3.0), &cfg).unwrap();
+        let lead = pn_intercept_accel(
+            p0,
+            Vec3::new(10.0, 0.0, 0.0),
+            tp,
+            Vec3::new(0.0, 5.0, 3.0),
+            &cfg,
+        )
+        .unwrap();
         assert!(lead.y > 0.0 && lead.z > 0.0 && lead.norm() <= cfg.max_accel + 1e-9);
-        let bad = LosConfig { nav_gain: 0.0, ..cfg };
-        assert!(matches!(pn_intercept_accel(p0, p0, tp, p0, &bad), Err(LosError::InvalidConfig(_))));
+        let bad = LosConfig {
+            nav_gain: 0.0,
+            ..cfg
+        };
+        assert!(matches!(
+            pn_intercept_accel(p0, p0, tp, p0, &bad),
+            Err(LosError::InvalidConfig(_))
+        ));
     }
 }
