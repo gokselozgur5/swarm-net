@@ -553,6 +553,22 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.x, -30.0)
         self.assertFalse(slab.intersects_segment(held, drones["d1"].position, 0.0))
 
+    def test_missing_priority_does_not_stop_the_current_walk(self) -> None:
+        """An order with no numeric priority must not abort the step."""
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        low = Task("low", Vec3(40.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"low": low}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        held = drones["d1"].position
+        self.assertGreater(held.x, 0.0)
+        sim.tasks["bad"] = Task("bad", Vec3(held.x, 30.0, 10.0), priority=None)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "low")
+        self.assertEqual(low.assigned_to, "d1")
+        self.assertIsNone(sim.tasks["bad"].assigned_to)
+        self.assertGreater(drones["d1"].position.x, held.x)
+        self.assertAlmostEqual(drones["d1"].position.y, held.y)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
