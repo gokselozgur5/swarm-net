@@ -2,10 +2,13 @@
 
 import asyncio
 import inspect
+import io
 import json
 import math
 import unittest
+from contextlib import redirect_stdout
 from http import HTTPStatus
+from unittest.mock import patch
 
 from swarm_net.foxglove_live_server import (
     SCENE_SCHEMA,
@@ -19,7 +22,12 @@ from swarm_net.foxglove_live_server import (
 from swarm_net.llm_planner import LLMPlanner
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Vec3
-from swarm_net.service_auth import DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs, resolve_service_token
+from swarm_net.service_auth import (
+    DEFAULT_FOXGLOVE_PORT,
+    DEFAULT_LOOPBACK_HOST,
+    foxglove_server_kwargs,
+    resolve_service_token,
+)
 from swarm_net.sim import SwarmSimulation
 
 
@@ -179,6 +187,46 @@ class TestFoxgloveLiveServer(unittest.TestCase):
             denied, allowed = asyncio.run(check())
             self.assertEqual(denied[0], HTTPStatus.UNAUTHORIZED)
             self.assertIsNone(allowed)
+
+    def test_standalone_preview_bind_matches_the_listener(self) -> None:
+        recorded: list[tuple[str, int]] = []
+        class Fake:
+            def __init__(self, host: str, port: int) -> None:
+                self.host = host
+                self.port = port
+
+            async def __aenter__(self) -> "Fake":
+                return self
+
+            async def __aexit__(self, *_exc: object) -> bool:
+                return False
+
+            async def add_channel(self, *_args: object, **_kwargs: object) -> int:
+                raise asyncio.CancelledError
+
+        def build(host: str, port: int, _name: str, token: str | None = None) -> Fake:
+            recorded.append((host, port))
+            return Fake(host, port)
+
+        def check(host: str | None) -> None:
+            recorded.clear()
+            buf = io.StringIO()
+            with patch("swarm_net.foxglove_live_server.build_foxglove_server", build):
+                with redirect_stdout(buf):
+                    with self.assertRaises(asyncio.CancelledError):
+                        asyncio.run(main() if host is None else main(host=host))
+            chosen = DEFAULT_LOOPBACK_HOST if host is None else host
+            self.assertEqual(recorded, [(chosen, DEFAULT_FOXGLOVE_PORT)])
+            self.assertIn(f"ws://{chosen}:{DEFAULT_FOXGLOVE_PORT}", buf.getvalue())
+
+        check(None)
+        check("10.2.0.8")
+
+    def test_standalone_cli_bind_is_loopback_unless_set(self) -> None:
+        from swarm_net.foxglove_live_server import parse_args
+
+        self.assertEqual(parse_args([]).host, DEFAULT_LOOPBACK_HOST)
+        self.assertEqual(parse_args(["--host", "10.2.0.8"]).host, "10.2.0.8")
 
 
 if __name__ == "__main__":
