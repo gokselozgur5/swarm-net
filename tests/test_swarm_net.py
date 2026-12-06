@@ -1420,6 +1420,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertFalse(order.completed)
         self.assertEqual(order.assigned_to, "d1")
 
+    def test_drone_inside_skirts_a_second_cylinder(self) -> None:
+        """A drone inside one zone must go around a second zone on the way out."""
+        inner = NoFlyCylinder(0.0, 0.0, 40.0, min_z=0.0, max_z=40.0)
+        block = NoFlyCylinder(25.0, 0.0, 8.0, min_z=0.0, max_z=40.0)
+        fence = GeofenceManager(zones=[inner, block], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("out", Vec3(80.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"out": order}, speed_mps=10.0, geofence=fence)
+        for _ in range(8):
+            sim.step(dt=1.0)
+            self.assertFalse(block.contains(drones["d1"].position, 0.0))
+        self.assertEqual(sim.sim_time, 8.0)
+        self.assertFalse(order.completed)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertNotEqual(
+            (drones["d1"].position.x, drones["d1"].position.y),
+            (10.0, 0.0),
+        )
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
