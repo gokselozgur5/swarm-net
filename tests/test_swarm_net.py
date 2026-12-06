@@ -1326,6 +1326,20 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.x, -10.0)
         self.assertEqual(drones["d2"].position.x, 180.0)
 
+    def test_swapped_bounds_hold_the_drone_on_the_edge(self) -> None:
+        """Swapped operational corners must still hold the drone on the edge."""
+        bounds = GeofenceBounds(Vec3(50.0, 100.0, 50.0), Vec3(0.0, 0.0, 0.0))
+        fence = GeofenceManager(bounds=bounds, safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(10.0, 10.0, 10.0))}
+        order = Task("far", Vec3(500.0, 10.0, 10.0))
+        sim = SwarmSimulation(drones, {"far": order}, speed_mps=10.0, geofence=fence)
+        for _ in range(6):
+            sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 6.0)
+        self.assertEqual(drones["d1"].position.x, 50.0)
+        self.assertEqual(drones["d1"].position.y, 10.0)
+        self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
