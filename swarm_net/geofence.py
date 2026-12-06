@@ -128,11 +128,18 @@ class GeofenceManager:
         self.zones: List[NoFlyCylinder | NoFlyBox] = list(zones)
         self.safety_margin = safety_margin
 
+    def _real_zones(self) -> list:
+        """Return only zone objects the step can ask about."""
+        zones = self.zones
+        if not isinstance(zones, (list, tuple)):
+            return []
+        return [zone for zone in zones if isinstance(zone, (NoFlyCylinder, NoFlyBox))]
+
     def is_safe(self, pos: Vec3) -> bool:
         """Return True if pos is inside bounds and outside all no-fly zones."""
         if self.bounds and self.bounds.clamp(pos) != pos:
             return False
-        return not any(z.contains(pos, self.safety_margin) for z in self.zones)
+        return not any(z.contains(pos, self.safety_margin) for z in self._real_zones())
 
     def clamp_position(self, pos: Vec3) -> Vec3:
         """Clamp pos to operational bounds if configured."""
@@ -141,7 +148,7 @@ class GeofenceManager:
     def _segment_is_safe(self, start: Vec3, end: Vec3) -> bool:
         """Return True if the segment does not intersect any no-fly zone."""
         margin = self.safety_margin
-        return not any(z.intersects_segment(start, end, margin) for z in self.zones)
+        return not any(z.intersects_segment(start, end, margin) for z in self._real_zones())
 
     def reroute_waypoint(self, start: Vec3, goal: Vec3) -> List[Vec3]:
         """Return safe waypoint list from start to goal, adding detour if blocked."""
