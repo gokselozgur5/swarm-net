@@ -33,6 +33,13 @@ class SwarmSimulation:
         """Advance simulation by a finite, non-negative duration."""
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
             raise ValueError("dt must be a finite, non-negative number")
+        if (
+            isinstance(self.speed_mps, bool)
+            or not isinstance(self.speed_mps, (int, float))
+            or not math.isfinite(self.speed_mps)
+            or self.speed_mps < 0.0
+        ):
+            raise ValueError("speed_mps must be a finite, non-negative number")
         advanced = self.sim_time + dt
         if not math.isfinite(advanced):
             raise ValueError("simulation clock must stay finite")
