@@ -203,6 +203,28 @@ def test_overlapping_appends_assign_distinct_sequences(monkeypatch):
     assert log.verify() == (True, None)
 
 
+def test_numeric_keys_survive_jsonl_roundtrip():
+    log = MissionAuditLog()
+    log.append("COUNT", "operator", {"counts": {2: "two", 10: "ten"}}, timestamp="2026-01-01T00:00:00Z")
+    assert log.verify() == (True, None)
+    restored = MissionAuditLog.from_jsonl(log.to_jsonl())
+    assert restored.verify() == (True, None)
+    assert restored.read(0).payload == {"counts": {"2": "two", "10": "ten"}}
+
+
+def test_ambiguous_numeric_keys_are_not_appended():
+    log = MissionAuditLog()
+    log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
+    try:
+        log.append("COUNT", "operator", {"counts": {2: "two", "2": "text"}}, timestamp="2026-01-01T00:00:01Z")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ambiguous keys")
+    assert log.count() == 1
+    assert log.verify() == (True, None)
+
+
 def test_archive_verification_requires_intact_chain():
     log = MissionAuditLog()
     log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
