@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from enum import Enum
@@ -69,6 +70,8 @@ class HealthMonitor:
         A different configuration for the same name is rejected so a recorded
         failure stays until a real heartbeat recovery.
         """
+        if not math.isfinite(config.timeout_s) or config.timeout_s <= 0.0:
+            raise ValueError("timeout_s must be finite and > 0")
         existing = self._subsystems.get(config.name)
         if existing is not None:
             if existing.config != config:
