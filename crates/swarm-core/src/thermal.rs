@@ -3,7 +3,7 @@
 /// Errors returned by thermal configuration or sample validation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ThermalError {
-    /// Threshold ordering or hysteresis configuration is invalid.
+    /// Threshold ordering, hysteresis, `warning_throttle`, or `critical_throttle` is invalid.
     InvalidThresholds,
     /// Temperature reading is NaN or infinite.
     NonFiniteTemperature,
@@ -53,6 +53,8 @@ pub struct ThermalMonitor {
 
 impl ThermalMonitor {
     /// Creates a new monitor after validating threshold ordering.
+    ///
+    /// `warning_throttle` and `critical_throttle` must each be finite and in `[0.0, 1.0]`.
     pub fn new(config: ThermalConfig) -> Result<Self, ThermalError> {
         if !config.warning_c.is_finite()
             || !config.critical_c.is_finite()
@@ -60,6 +62,10 @@ impl ThermalMonitor {
             || !config.hysteresis_c.is_finite()
             || config.hysteresis_c < 0.0
             || !(config.warning_c < config.critical_c && config.critical_c < config.shutdown_c)
+            || !config.warning_throttle.is_finite()
+            || !config.critical_throttle.is_finite()
+            || !(0.0..=1.0).contains(&config.warning_throttle)
+            || !(0.0..=1.0).contains(&config.critical_throttle)
         {
             return Err(ThermalError::InvalidThresholds);
         }
