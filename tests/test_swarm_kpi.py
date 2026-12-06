@@ -169,3 +169,27 @@ def test_node_breakdown_trend_delta_and_empty_window() -> None:
     assert expired.tier == SlaTier.BREACH
     assert expired.breaches == ("no_active_samples",)
     assert expired.sla_met is False
+
+
+def test_historical_query_marks_discarded_interval_incomplete() -> None:
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=6.0))
+    agg.record(KpiSample(0.0, "uav-1", 0.0, 0.95, 0.0, 1.0))
+    agg.record(KpiSample(5.0, "uav-1", 0.0, 0.95, 0.0, 1.0))
+    before = agg.evaluate(5.0)
+    assert (before.window_start_s, before.window_end_s, before.sample_count) == (-1.0, 5.0, 2)
+    assert before.history_complete is True
+    assert agg.node_breakdown(5.0)["uav-1"].sample_count == 2
+    assert agg.node_breakdown(5.0)["uav-1"].history_complete is True
+
+    agg.record(KpiSample(10.0, "uav-1", 0.0, 0.95, 0.0, 1.0))
+    after = agg.evaluate(5.0)
+    assert (after.window_start_s, after.window_end_s) == (-1.0, 5.0)
+    assert after.sample_count == 1
+    assert after.history_complete is False
+    assert after.sla_met is False
+    assert agg.node_breakdown(5.0)["uav-1"].history_complete is False
+
+    latest = agg.evaluate()
+    assert (latest.window_start_s, latest.window_end_s, latest.sample_count) == (4.0, 10.0, 2)
+    assert latest.history_complete is True
+    assert latest.sla_met is True
