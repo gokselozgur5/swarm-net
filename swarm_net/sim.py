@@ -4,7 +4,7 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceManager
+from swarm_net.geofence import GeofenceManager, NoFlyBox
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
@@ -363,10 +363,15 @@ class SwarmSimulation:
         step_dist = self.speed_mps * dt
         aim = task.target
         fence = self._fence()
+        focus = task.target
         if fence is not None:
             route = fence.reroute_waypoint(drone.position, task.target)
             if route:
                 aim = route[0]
+            mark = self._outside_mark(fence, task.target, drone.position)
+            if mark is not None:
+                aim = mark
+                focus = mark
         dist = drone.position.distance_to(aim)
         if dist <= step_dist:
             straight = aim
@@ -382,19 +387,43 @@ class SwarmSimulation:
             if side is not None:
                 return side
         if fence is not None and self._goal_inside_zone(fence, task.target):
-            prefix = self._closer_safe_prefix(fence, drone.position, straight, task.target)
+            prefix = self._closer_safe_prefix(fence, drone.position, straight, focus)
             blocked = fence._hits_new_zone(drone.position, straight) or not fence.is_safe(straight)
-            side = self._closer_sidestep(fence, drone.position, task.target, step_dist) if blocked else None
-            drop = self._height_toward(drone.position, task.target, step_dist) if blocked else None
+            side = self._closer_sidestep(fence, drone.position, focus, step_dist) if blocked else None
+            drop = self._height_toward(drone.position, focus, step_dist) if blocked else None
             choice = prefix
             for cand in (side, drop):
                 if cand is None or not fence.is_safe(cand) or fence._hits_new_zone(drone.position, cand):
                     continue
-                if choice is None or cand.distance_to(task.target) < choice.distance_to(task.target):
+                if choice is None or cand.distance_to(focus) < choice.distance_to(focus):
                     choice = cand
-            if choice is not None and choice.distance_to(task.target) < drone.position.distance_to(task.target):
+            if choice is not None and choice.distance_to(focus) < drone.position.distance_to(focus):
                 return choice
         return straight
+
+    def _outside_mark(self, fence, goal: Vec3, start: Vec3) -> Vec3 | None:
+        """Return the nearest point just outside a box that holds the order."""
+        best, best_key = None, None
+        margin, gap = fence.safety_margin, 1.0e-4
+        for zone in fence._real_zones():
+            if not isinstance(zone, NoFlyBox) or not zone.contains(goal, margin):
+                continue
+            lx, hx = zone._axis(zone.min_corner.x, zone.max_corner.x)
+            ly, hy = zone._axis(zone.min_corner.y, zone.max_corner.y)
+            lz, hz = zone._axis(zone.min_corner.z, zone.max_corner.z)
+            faces = (
+                Vec3(lx - margin - gap, goal.y, goal.z),
+                Vec3(hx + margin + gap, goal.y, goal.z),
+                Vec3(goal.x, ly - margin - gap, goal.z),
+                Vec3(goal.x, hy + margin + gap, goal.z),
+                Vec3(goal.x, goal.y, lz - margin - gap),
+                Vec3(goal.x, goal.y, hz + margin + gap),
+            )
+            pick = min(faces, key=lambda point: (point.distance_to(goal), point.distance_to(start)))
+            key = (pick.distance_to(goal), pick.distance_to(start))
+            if best is None or key < best_key:
+                best, best_key = pick, key
+        return best
 
     def _goal_inside_zone(self, fence, goal: Vec3) -> bool:
         """Return True when the order sits inside a no-fly zone."""
