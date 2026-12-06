@@ -302,6 +302,8 @@ class GeofenceManager:
         bounds = self.bounds
         if isinstance(bounds, dict):
             box = _box_from_center(bounds.get("center"), bounds.get("size"))
+            if box is None:
+                box = _box_from_center(bounds, bounds.get("size"))
             if box is not None:
                 bounds = GeofenceBounds(box.min_corner, box.max_corner)
             else:
