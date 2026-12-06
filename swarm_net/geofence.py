@@ -336,6 +336,9 @@ class GeofenceManager:
 
     def sidestep(self, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
         """Return the step that avoids a new zone and stays nearest the goal."""
+        span = start.distance_to(goal)
+        if span < step_dist:
+            step_dist = span
         best, best_dist = None, None
         for deg in range(0, 360, 15):
             rad = math.radians(deg)
