@@ -383,8 +383,16 @@ class SwarmSimulation:
                 return side
         if fence is not None and self._goal_inside_zone(fence, task.target):
             prefix = self._closer_safe_prefix(fence, drone.position, straight, task.target)
-            if prefix is not None:
-                return prefix
+            side = None
+            if fence._hits_new_zone(drone.position, straight):
+                side = fence.sidestep(drone.position, task.target, step_dist)
+            choice = prefix
+            if side is not None and fence.is_safe(side) and (
+                choice is None or side.distance_to(task.target) < choice.distance_to(task.target)
+            ):
+                choice = side
+            if choice is not None and choice.distance_to(task.target) < drone.position.distance_to(task.target):
+                return choice
         return straight
 
     def _goal_inside_zone(self, fence, goal: Vec3) -> bool:
