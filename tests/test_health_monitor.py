@@ -48,3 +48,32 @@ def test_unknown_subsystem_raises() -> None:
     mon = HealthMonitor()
     with pytest.raises(KeyError):
         mon.heartbeat("imu")
+
+
+def test_identical_reregistration_keeps_failed_state() -> None:
+    now = [0.0]
+    mon = HealthMonitor(clock=lambda: now[0])
+    config = SubsystemConfig("display", timeout_s=1.0, failed_action=FailsafeAction.RTL)
+    mon.register(config)
+    now[0] = 2.0
+    states, action = mon.evaluate()
+    assert states == {"display": HealthState.FAILED}
+    assert action == FailsafeAction.RTL
+
+    mon.register(config)
+    states, action = mon.evaluate()
+    assert states == {"display": HealthState.FAILED}
+    assert action == FailsafeAction.RTL
+
+
+def test_conflicting_reregistration_keeps_failed_state() -> None:
+    now = [0.0]
+    mon = HealthMonitor(clock=lambda: now[0])
+    mon.register(SubsystemConfig("display", timeout_s=1.0, failed_action=FailsafeAction.RTL))
+    now[0] = 2.0
+    mon.evaluate()
+    with pytest.raises(ValueError):
+        mon.register(SubsystemConfig("display", timeout_s=5.0, failed_action=FailsafeAction.LAND))
+    states, action = mon.evaluate()
+    assert states == {"display": HealthState.FAILED}
+    assert action == FailsafeAction.RTL
