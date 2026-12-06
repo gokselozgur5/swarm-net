@@ -477,6 +477,48 @@ mod tests {
         assert_eq!(summarize_kpi_archive(&[bad, ok, ok], &cfg), Err(KpiError::InvalidSample));
     }
 
+    fn extreme_sample(timestamp_ms: u64) -> KpiSample {
+        KpiSample {
+            timestamp_ms,
+            packet_loss: 0.0,
+            energy_efficiency: 1.0,
+            formation_error_m: f64::MAX,
+            completion_rate: 1.0,
+        }
+    }
+
+    #[test]
+    fn test_failed_rolling_update_preserves_window() {
+        let mut cfg = KpiConfig::default();
+        cfg.window_size = 2;
+        let mut partial = SwarmKpiAggregator::new(cfg).unwrap();
+        let first = partial.push(extreme_sample(1)).unwrap();
+        let second = partial.push(extreme_sample(2)).unwrap();
+        assert!(second.sla_score.is_finite());
+        assert_eq!(second.sample_count, 2);
+        assert_eq!(second.formation_error_score, first.formation_error_score);
+
+        let mut full = SwarmKpiAggregator::new(cfg).unwrap();
+        let mut control = SwarmKpiAggregator::new(cfg).unwrap();
+        for sample in [nominal_sample(), extreme_sample(3)] {
+            full.push(sample).unwrap();
+            control.push(sample).unwrap();
+        }
+        let kept = full.report().unwrap();
+        let kept_count = full.sample_count();
+        let mut rejected = nominal_sample();
+        rejected.packet_loss = f64::INFINITY;
+        assert_eq!(full.push(rejected), Err(KpiError::InvalidSample));
+        assert_eq!(full.sample_count(), kept_count);
+        assert_eq!(full.report().unwrap(), kept);
+        let third = full.push(extreme_sample(4)).unwrap();
+        assert!(third.sla_score.is_finite());
+        assert_eq!(third.sample_count, 2);
+        let follow = nominal_sample();
+        control.push(extreme_sample(4)).unwrap();
+        assert_eq!(full.push(follow).unwrap(), control.push(follow).unwrap());
+    }
+
     #[test]
     fn test_offline_archive_empty_and_invalid_config() {
         let cfg = KpiConfig::default();
