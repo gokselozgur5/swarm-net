@@ -209,7 +209,11 @@ class GeofenceManager:
     def _real_zones(self) -> list:
         """Return only zone objects the step can ask about."""
         zones = self.zones
-        if not isinstance(zones, (list, tuple)):
+        if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
+            return [zones]
+        if isinstance(zones, dict):
+            zones = tuple(zones.values())
+        elif not isinstance(zones, (list, tuple)):
             return []
         return [zone for zone in zones if isinstance(zone, (NoFlyCylinder, NoFlyBox))]
 
