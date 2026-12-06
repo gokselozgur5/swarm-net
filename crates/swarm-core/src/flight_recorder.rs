@@ -1,5 +1,7 @@
 //! Fixed-capacity ring-buffer blackbox flight recorder with freeze-on-fault trigger.
 
+use std::fmt;
+
 /// Errors returned by flight recorder configuration, ingestion, and triggering.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlightRecorderError {
@@ -10,6 +12,21 @@ pub enum FlightRecorderError {
     RecorderFrozen,
     NoFramesToFreeze,
 }
+
+impl fmt::Display for FlightRecorderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidCapacity => write!(f, "recorder capacity must be greater than zero"),
+            Self::InvalidPostTriggerWindow => write!(f, "post-trigger window must be smaller than capacity"),
+            Self::InvalidTimestamp => write!(f, "sample timestamp must be finite and non-negative"),
+            Self::NonMonotonicTimestamp => write!(f, "sample timestamp must not move backward"),
+            Self::RecorderFrozen => write!(f, "flight recorder is frozen"),
+            Self::NoFramesToFreeze => write!(f, "flight recorder has no frames to freeze"),
+        }
+    }
+}
+
+impl std::error::Error for FlightRecorderError {}
 
 /// Severity classification attached to each blackbox telemetry frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
