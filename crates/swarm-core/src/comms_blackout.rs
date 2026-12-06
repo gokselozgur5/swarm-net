@@ -87,7 +87,11 @@ fn is_finite_vec3(v: Vec3) -> bool {
 }
 
 /// Propagates dead-reckoned position forward over `dt_s` seconds.
-pub fn propagate_dead_reckoning(origin: Vec3, velocity_mps: Vec3, dt_s: f64) -> Result<Vec3, BlackoutError> {
+pub fn propagate_dead_reckoning(
+    origin: Vec3,
+    velocity_mps: Vec3,
+    dt_s: f64,
+) -> Result<Vec3, BlackoutError> {
     if !is_finite_vec3(origin) || !is_finite_vec3(velocity_mps) || !dt_s.is_finite() || dt_s < 0.0 {
         return Err(BlackoutError::InvalidInput);
     }
@@ -104,7 +108,10 @@ pub fn compute_drift_radius(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<f64,
 }
 
 /// Classifies the current RF link phase from elapsed silence duration.
-pub fn classify_blackout_phase(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<BlackoutPhase, BlackoutError> {
+pub fn classify_blackout_phase(
+    elapsed_s: f64,
+    cfg: &BlackoutConfig,
+) -> Result<BlackoutPhase, BlackoutError> {
     cfg.validate()?;
     if !elapsed_s.is_finite() || elapsed_s < 0.0 {
         return Err(BlackoutError::InvalidInput);
@@ -118,12 +125,23 @@ pub fn classify_blackout_phase(elapsed_s: f64, cfg: &BlackoutConfig) -> Result<B
     }
 }
 
-fn rally_clearance_margin(rally: &RallyPoint, drift_radius_m: f64, jam_zones: &[JamZone], min_clearance: f64) -> Option<f64> {
-    if !is_finite_vec3(rally.position) || !rally.safe_radius_m.is_finite() || rally.safe_radius_m < min_clearance {
+fn rally_clearance_margin(
+    rally: &RallyPoint,
+    drift_radius_m: f64,
+    jam_zones: &[JamZone],
+    min_clearance: f64,
+) -> Option<f64> {
+    if !is_finite_vec3(rally.position)
+        || !rally.safe_radius_m.is_finite()
+        || rally.safe_radius_m < min_clearance
+    {
         return None;
     }
     let mut min_margin = rally.safe_radius_m;
-    for zone in jam_zones.iter().filter(|z| z.loss_prob > 0.0 && is_finite_vec3(z.center) && z.radius.is_finite()) {
+    for zone in jam_zones
+        .iter()
+        .filter(|z| z.loss_prob > 0.0 && is_finite_vec3(z.center) && z.radius.is_finite())
+    {
         let edge_dist = rally.position.sub(zone.center).norm() - zone.radius.max(0.0);
         min_margin = min_margin.min(edge_dist - drift_radius_m);
     }
@@ -144,14 +162,24 @@ pub fn select_nearest_safe_rally(
     }
     let mut best: Option<RallySelection> = None;
     for rally in rallies {
-        let Some(margin) = rally_clearance_margin(rally, drift_radius_m, jam_zones, cfg.min_rally_clearance_m) else {
+        let Some(margin) =
+            rally_clearance_margin(rally, drift_radius_m, jam_zones, cfg.min_rally_clearance_m)
+        else {
             continue;
         };
         let dist = estimated_pos.sub(rally.position).norm();
-        let cand = RallySelection { rally_id: rally.id, position: rally.position, distance_m: dist, clearance_margin_m: margin };
+        let cand = RallySelection {
+            rally_id: rally.id,
+            position: rally.position,
+            distance_m: dist,
+            clearance_margin_m: margin,
+        };
         let better = best.map_or(true, |b| {
             dist < b.distance_m - 1e-9
-                || ((dist - b.distance_m).abs() <= 1e-9 && (margin > b.clearance_margin_m + 1e-9 || ((margin - b.clearance_margin_m).abs() <= 1e-9 && rally.id < b.rally_id)))
+                || ((dist - b.distance_m).abs() <= 1e-9
+                    && (margin > b.clearance_margin_m + 1e-9
+                        || ((margin - b.clearance_margin_m).abs() <= 1e-9
+                            && rally.id < b.rally_id)))
         });
         if better {
             best = Some(cand);
@@ -185,11 +213,20 @@ impl BlackoutTracker {
         if !is_finite_vec3(initial_pos) {
             return Err(BlackoutError::InvalidInput);
         }
-        Ok(Self { config, elapsed_blackout_s: 0.0, estimated_position: initial_pos, last_velocity_mps: Vec3::default() })
+        Ok(Self {
+            config,
+            elapsed_blackout_s: 0.0,
+            estimated_position: initial_pos,
+            last_velocity_mps: Vec3::default(),
+        })
     }
 
     /// Resets blackout timer and refreshes position and velocity from a valid RF fix.
-    pub fn record_link_fix(&mut self, position: Vec3, velocity_mps: Vec3) -> Result<(), BlackoutError> {
+    pub fn record_link_fix(
+        &mut self,
+        position: Vec3,
+        velocity_mps: Vec3,
+    ) -> Result<(), BlackoutError> {
         if !is_finite_vec3(position) || !is_finite_vec3(velocity_mps) {
             return Err(BlackoutError::InvalidInput);
         }
@@ -201,7 +238,8 @@ impl BlackoutTracker {
 
     /// Advances blackout timer by `dt_s`, propagates dead-reckoning, and returns a snapshot.
     pub fn step_blackout(&mut self, dt_s: f64) -> Result<BlackoutSnapshot, BlackoutError> {
-        let next_pos = propagate_dead_reckoning(self.estimated_position, self.last_velocity_mps, dt_s)?;
+        let next_pos =
+            propagate_dead_reckoning(self.estimated_position, self.last_velocity_mps, dt_s)?;
         self.estimated_position = next_pos;
         self.elapsed_blackout_s += dt_s;
         self.snapshot()
@@ -218,9 +256,19 @@ impl BlackoutTracker {
     }
 
     /// Selects the nearest safe rally point from the tracker's current estimate and drift.
-    pub fn select_fallback_rally(&self, rallies: &[RallyPoint], jam_zones: &[JamZone]) -> Result<RallySelection, BlackoutError> {
+    pub fn select_fallback_rally(
+        &self,
+        rallies: &[RallyPoint],
+        jam_zones: &[JamZone],
+    ) -> Result<RallySelection, BlackoutError> {
         let drift = compute_drift_radius(self.elapsed_blackout_s, &self.config)?;
-        select_nearest_safe_rally(self.estimated_position, drift, rallies, jam_zones, &self.config)
+        select_nearest_safe_rally(
+            self.estimated_position,
+            drift,
+            rallies,
+            jam_zones,
+            &self.config,
+        )
     }
 }
 
@@ -231,20 +279,43 @@ mod tests {
     #[test]
     fn config_validation_rejects_invalid_bounds() {
         assert!(BlackoutConfig::default().validate().is_ok());
-        let bad_order = BlackoutConfig { degraded_timeout_s: 12.0, blackout_timeout_s: 10.0, ..Default::default() };
+        let bad_order = BlackoutConfig {
+            degraded_timeout_s: 12.0,
+            blackout_timeout_s: 10.0,
+            ..Default::default()
+        };
         assert_eq!(bad_order.validate(), Err(BlackoutError::InvalidConfig));
-        let bad_cap = BlackoutConfig { base_uncertainty_m: 10.0, max_drift_radius_m: 5.0, ..Default::default() };
+        let bad_cap = BlackoutConfig {
+            base_uncertainty_m: 10.0,
+            max_drift_radius_m: 5.0,
+            ..Default::default()
+        };
         assert_eq!(bad_cap.validate(), Err(BlackoutError::InvalidConfig));
-        let nan_rate = BlackoutConfig { drift_rate_mps: f64::NAN, ..Default::default() };
+        let nan_rate = BlackoutConfig {
+            drift_rate_mps: f64::NAN,
+            ..Default::default()
+        };
         assert_eq!(nan_rate.validate(), Err(BlackoutError::InvalidConfig));
     }
 
     #[test]
     fn tracker_tracks_phases_and_resets_on_link_recovery() {
-        let cfg = BlackoutConfig { degraded_timeout_s: 2.0, blackout_timeout_s: 5.0, base_uncertainty_m: 1.0, drift_rate_mps: 2.0, max_drift_radius_m: 12.0, min_rally_clearance_m: 5.0 };
+        let cfg = BlackoutConfig {
+            degraded_timeout_s: 2.0,
+            blackout_timeout_s: 5.0,
+            base_uncertainty_m: 1.0,
+            drift_rate_mps: 2.0,
+            max_drift_radius_m: 12.0,
+            min_rally_clearance_m: 5.0,
+        };
         let mut tracker = BlackoutTracker::new(cfg, Vec3::new(0.0, 0.0, 10.0)).unwrap();
-        tracker.record_link_fix(Vec3::new(10.0, 0.0, 20.0), Vec3::new(4.0, 0.0, 0.0)).unwrap();
-        assert_eq!(tracker.step_blackout(1.0).unwrap().phase, BlackoutPhase::Nominal);
+        tracker
+            .record_link_fix(Vec3::new(10.0, 0.0, 20.0), Vec3::new(4.0, 0.0, 0.0))
+            .unwrap();
+        assert_eq!(
+            tracker.step_blackout(1.0).unwrap().phase,
+            BlackoutPhase::Nominal
+        );
         let degraded = tracker.step_blackout(1.5).unwrap();
         assert_eq!(degraded.phase, BlackoutPhase::Degraded);
         assert!((degraded.drift_radius_m - 6.0).abs() < 1e-9);
@@ -252,7 +323,9 @@ mod tests {
         assert_eq!(blackout.phase, BlackoutPhase::Blackout);
         assert!((blackout.drift_radius_m - 12.0).abs() < 1e-9);
         assert_eq!(blackout.estimated_position, Vec3::new(36.0, 0.0, 20.0));
-        tracker.record_link_fix(Vec3::new(35.0, 1.0, 20.0), Vec3::default()).unwrap();
+        tracker
+            .record_link_fix(Vec3::new(35.0, 1.0, 20.0), Vec3::default())
+            .unwrap();
         let recovered = tracker.snapshot().unwrap();
         assert_eq!(recovered.phase, BlackoutPhase::Nominal);
         assert!((recovered.drift_radius_m - 1.0).abs() < 1e-9);
@@ -261,22 +334,48 @@ mod tests {
     #[test]
     fn invalid_inputs_return_error() {
         let cfg = BlackoutConfig::default();
-        assert_eq!(propagate_dead_reckoning(Vec3::default(), Vec3::new(1.0, 0.0, 0.0), -0.5), Err(BlackoutError::InvalidInput));
-        assert_eq!(compute_drift_radius(f64::INFINITY, &cfg), Err(BlackoutError::InvalidInput));
-        assert_eq!(BlackoutTracker::new(cfg, Vec3::new(f64::NAN, 0.0, 0.0)), Err(BlackoutError::InvalidInput));
+        assert_eq!(
+            propagate_dead_reckoning(Vec3::default(), Vec3::new(1.0, 0.0, 0.0), -0.5),
+            Err(BlackoutError::InvalidInput)
+        );
+        assert_eq!(
+            compute_drift_radius(f64::INFINITY, &cfg),
+            Err(BlackoutError::InvalidInput)
+        );
+        assert_eq!(
+            BlackoutTracker::new(cfg, Vec3::new(f64::NAN, 0.0, 0.0)),
+            Err(BlackoutError::InvalidInput)
+        );
     }
 
     #[test]
     fn select_nearest_safe_rally_avoids_jam_zones_and_margins() {
-        let cfg = BlackoutConfig { min_rally_clearance_m: 10.0, ..Default::default() };
+        let cfg = BlackoutConfig {
+            min_rally_clearance_m: 10.0,
+            ..Default::default()
+        };
         let mut tracker = BlackoutTracker::new(cfg, Vec3::default()).unwrap();
-        tracker.record_link_fix(Vec3::new(0.0, 0.0, 20.0), Vec3::new(2.0, 0.0, 0.0)).unwrap();
+        tracker
+            .record_link_fix(Vec3::new(0.0, 0.0, 20.0), Vec3::new(2.0, 0.0, 0.0))
+            .unwrap();
         let snap = tracker.step_blackout(5.0).unwrap();
         let jam = JamZone::new(Vec3::new(15.0, 0.0, 20.0), 12.0, 0.8);
         let rallies = [
-            RallyPoint { id: 1, position: Vec3::new(20.0, 0.0, 20.0), safe_radius_m: 30.0 },
-            RallyPoint { id: 2, position: Vec3::new(45.0, 0.0, 20.0), safe_radius_m: 25.0 },
-            RallyPoint { id: 3, position: Vec3::new(90.0, 0.0, 20.0), safe_radius_m: 40.0 },
+            RallyPoint {
+                id: 1,
+                position: Vec3::new(20.0, 0.0, 20.0),
+                safe_radius_m: 30.0,
+            },
+            RallyPoint {
+                id: 2,
+                position: Vec3::new(45.0, 0.0, 20.0),
+                safe_radius_m: 25.0,
+            },
+            RallyPoint {
+                id: 3,
+                position: Vec3::new(90.0, 0.0, 20.0),
+                safe_radius_m: 40.0,
+            },
         ];
         let picked = tracker.select_fallback_rally(&rallies, &[jam]).unwrap();
         assert_eq!(picked.rally_id, 2);
@@ -286,14 +385,28 @@ mod tests {
 
     #[test]
     fn select_rally_breaks_ties_and_handles_no_safe_candidate() {
-        let cfg = BlackoutConfig { min_rally_clearance_m: 5.0, ..Default::default() };
+        let cfg = BlackoutConfig {
+            min_rally_clearance_m: 5.0,
+            ..Default::default()
+        };
         let rallies = [
-            RallyPoint { id: 7, position: Vec3::new(0.0, 50.0, 0.0), safe_radius_m: 12.0 },
-            RallyPoint { id: 4, position: Vec3::new(0.0, -50.0, 0.0), safe_radius_m: 20.0 },
+            RallyPoint {
+                id: 7,
+                position: Vec3::new(0.0, 50.0, 0.0),
+                safe_radius_m: 12.0,
+            },
+            RallyPoint {
+                id: 4,
+                position: Vec3::new(0.0, -50.0, 0.0),
+                safe_radius_m: 20.0,
+            },
         ];
         let picked = select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[], &cfg).unwrap();
         assert_eq!(picked.rally_id, 4);
         let jam_all = JamZone::new(Vec3::default(), 200.0, 1.0);
-        assert_eq!(select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[jam_all], &cfg), Err(BlackoutError::NoSafeRallyPoint));
+        assert_eq!(
+            select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[jam_all], &cfg),
+            Err(BlackoutError::NoSafeRallyPoint)
+        );
     }
 }

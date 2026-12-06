@@ -66,8 +66,18 @@ pub fn generate_boustrophedon_path(cfg: &BoustroConfig) -> Result<BoustroPath, B
         } else {
             (cfg.width + cfg.overshoot, -cfg.overshoot)
         };
-        waypoints.push(rotate_point(Waypoint2D { x: x0, y }, cfg.origin, cos_a, sin_a));
-        waypoints.push(rotate_point(Waypoint2D { x: x1, y }, cfg.origin, cos_a, sin_a));
+        waypoints.push(rotate_point(
+            Waypoint2D { x: x0, y },
+            cfg.origin,
+            cos_a,
+            sin_a,
+        ));
+        waypoints.push(rotate_point(
+            Waypoint2D { x: x1, y },
+            cfg.origin,
+            cos_a,
+            sin_a,
+        ));
     }
     let total_length = waypoints
         .windows(2)
@@ -114,8 +124,18 @@ mod tests {
             angle_rad: 0.0,
             overshoot: 0.0,
         };
-        assert_eq!(generate_boustrophedon_path(&bad_dim), Err(BoustroError::InvalidDimensions));
-        let bad_swath = BoustroConfig { width: 10.0, swath_width: -1.0, ..bad_dim };
-        assert_eq!(generate_boustrophedon_path(&bad_swath), Err(BoustroError::InvalidSwath));
+        assert_eq!(
+            generate_boustrophedon_path(&bad_dim),
+            Err(BoustroError::InvalidDimensions)
+        );
+        let bad_swath = BoustroConfig {
+            width: 10.0,
+            swath_width: -1.0,
+            ..bad_dim
+        };
+        assert_eq!(
+            generate_boustrophedon_path(&bad_swath),
+            Err(BoustroError::InvalidSwath)
+        );
     }
 }

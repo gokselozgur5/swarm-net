@@ -97,7 +97,10 @@ impl BatteryModel {
     }
 
     pub fn needs_rtl(&self) -> bool {
-        matches!(self.status(), BatteryStatus::Critical | BatteryStatus::Depleted)
+        matches!(
+            self.status(),
+            BatteryStatus::Critical | BatteryStatus::Depleted
+        )
     }
 }
 

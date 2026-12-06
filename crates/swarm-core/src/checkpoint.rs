@@ -21,7 +21,10 @@ impl fmt::Display for CheckpointError {
             Self::DuplicateId(id) => write!(f, "duplicate checkpoint id: {id}"),
             Self::NotFound(id) => write!(f, "checkpoint not found: {id}"),
             Self::CorruptChecksum { expected, actual } => {
-                write!(f, "checksum mismatch: expected {expected:#x}, got {actual:#x}")
+                write!(
+                    f,
+                    "checksum mismatch: expected {expected:#x}, got {actual:#x}"
+                )
             }
             Self::InvalidCapacity => write!(f, "capacity must be greater than zero"),
         }
@@ -73,7 +76,12 @@ impl CheckpointStore {
         })
     }
 
-    pub fn save(&mut self, id: impl Into<String>, timestamp_ms: u64, payload: Vec<u8>) -> Result<u64, CheckpointError> {
+    pub fn save(
+        &mut self,
+        id: impl Into<String>,
+        timestamp_ms: u64,
+        payload: Vec<u8>,
+    ) -> Result<u64, CheckpointError> {
         let id = id.into();
         if id.is_empty() {
             return Err(CheckpointError::EmptyId);
@@ -82,30 +90,49 @@ impl CheckpointStore {
             return Err(CheckpointError::DuplicateId(id));
         }
         if self.order.len() == self.max_entries {
-            let evicted = self.order.pop_front().expect("fifo length matches capacity");
+            let evicted = self
+                .order
+                .pop_front()
+                .expect("fifo length matches capacity");
             self.checkpoints.remove(evicted.as_ref());
         }
         let seq = self.next_seq;
         self.next_seq += 1;
         let checksum = fnv1a_64(&payload);
         let id: Rc<str> = Rc::from(id);
-        let checkpoint = Checkpoint { id: Rc::clone(&id), seq, timestamp_ms, checksum, payload };
+        let checkpoint = Checkpoint {
+            id: Rc::clone(&id),
+            seq,
+            timestamp_ms,
+            checksum,
+            payload,
+        };
         self.checkpoints.insert(Rc::clone(&id), checkpoint);
         self.order.push_back(id);
         Ok(seq)
     }
 
     pub fn restore(&self, id: &str) -> Result<&[u8], CheckpointError> {
-        let cp = self.checkpoints.get(id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
+        let cp = self
+            .checkpoints
+            .get(id)
+            .ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
         let actual = fnv1a_64(&cp.payload);
         if actual != cp.checksum {
-            return Err(CheckpointError::CorruptChecksum { expected: cp.checksum, actual });
+            return Err(CheckpointError::CorruptChecksum {
+                expected: cp.checksum,
+                actual,
+            });
         }
         Ok(&cp.payload)
     }
 
     pub fn rollback_to(&mut self, id: &str) -> Result<usize, CheckpointError> {
-        let keep = self.order.iter().position(|entry_id| entry_id.as_ref() == id).ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
+        let keep = self
+            .order
+            .iter()
+            .position(|entry_id| entry_id.as_ref() == id)
+            .ok_or_else(|| CheckpointError::NotFound(id.to_string()))?;
         let removed = self.order.len() - (keep + 1);
         for dropped in self.order.drain(keep + 1..) {
             self.checkpoints.remove(dropped.as_ref());
@@ -117,8 +144,12 @@ impl CheckpointStore {
         self.order.back().and_then(|id| self.checkpoints.get(id))
     }
 
-    pub fn len(&self) -> usize { self.order.len() }
-    pub fn is_empty(&self) -> bool { self.order.is_empty() }
+    pub fn len(&self) -> usize {
+        self.order.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
 
     pub fn retained_ids(&self) -> Vec<String> {
         self.order.iter().map(|id| id.to_string()).collect()
@@ -146,7 +177,10 @@ mod tests {
         assert_eq!(store.save("cp-2", 200, b"beta".to_vec()).unwrap(), 2);
         assert_eq!(store.save("cp-3", 300, b"gamma".to_vec()).unwrap(), 3);
         assert_eq!(store.len(), 2);
-        assert_eq!(store.restore("cp-1"), Err(CheckpointError::NotFound("cp-1".into())));
+        assert_eq!(
+            store.restore("cp-1"),
+            Err(CheckpointError::NotFound("cp-1".into()))
+        );
         assert_eq!(store.restore("cp-2").unwrap(), b"beta");
         assert_eq!(store.rollback_to("cp-2").unwrap(), 1);
         assert_eq!(&*store.latest().unwrap().id, "cp-2");
@@ -154,13 +188,22 @@ mod tests {
 
     #[test]
     fn rejects_invalid_inputs_and_detects_corruption() {
-        assert_eq!(CheckpointStore::new(0).unwrap_err(), CheckpointError::InvalidCapacity);
+        assert_eq!(
+            CheckpointStore::new(0).unwrap_err(),
+            CheckpointError::InvalidCapacity
+        );
         let mut store = CheckpointStore::new(4).unwrap();
         assert_eq!(store.save("", 1, vec![]), Err(CheckpointError::EmptyId));
         store.save("cp-a", 10, b"ok".to_vec()).unwrap();
-        assert_eq!(store.save("cp-a", 20, vec![]), Err(CheckpointError::DuplicateId("cp-a".into())));
+        assert_eq!(
+            store.save("cp-a", 20, vec![]),
+            Err(CheckpointError::DuplicateId("cp-a".into()))
+        );
         store.test_checkpoint_payload_mut("cp-a").unwrap()[0] ^= 0xff;
-        assert!(matches!(store.restore("cp-a"), Err(CheckpointError::CorruptChecksum { .. })));
+        assert!(matches!(
+            store.restore("cp-a"),
+            Err(CheckpointError::CorruptChecksum { .. })
+        ));
     }
 
     fn fixed_width_ids(count: usize) -> Vec<String> {
@@ -199,7 +242,10 @@ mod tests {
             assert_eq!(store.save("aaaaaaaaaaaa", 1, vec![1]).unwrap(), 1);
             assert_eq!(store.save("bbbbbbbbbbbb", 2, vec![2]).unwrap(), 2);
             assert_eq!(store.save("cccccccccccc", 3, vec![3]).unwrap(), 3);
-            assert_eq!(store.restore("aaaaaaaaaaaa"), Err(CheckpointError::NotFound("aaaaaaaaaaaa".into())));
+            assert_eq!(
+                store.restore("aaaaaaaaaaaa"),
+                Err(CheckpointError::NotFound("aaaaaaaaaaaa".into()))
+            );
             let seq = store.save("aaaaaaaaaaaa", 4, vec![4]).unwrap();
             assert_eq!(seq, 4);
             assert!(seq > 3);
@@ -213,8 +259,18 @@ mod tests {
             assert_eq!(store.save("cccccccccccc", 3, b"three".to_vec()).unwrap(), 3);
             assert_eq!(store.rollback_to("aaaaaaaaaaaa").unwrap(), 2);
             assert_eq!(store.len(), 1);
-            assert_eq!(store.save("bbbbbbbbbbbb", 4, b"two-again".to_vec()).unwrap(), 4);
-            assert_eq!(store.save("cccccccccccc", 5, b"three-again".to_vec()).unwrap(), 5);
+            assert_eq!(
+                store
+                    .save("bbbbbbbbbbbb", 4, b"two-again".to_vec())
+                    .unwrap(),
+                4
+            );
+            assert_eq!(
+                store
+                    .save("cccccccccccc", 5, b"three-again".to_vec())
+                    .unwrap(),
+                5
+            );
             assert_eq!(store.restore("bbbbbbbbbbbb").unwrap(), b"two-again");
         }
 
@@ -224,10 +280,14 @@ mod tests {
             let mut store = CheckpointStore::new(cap).unwrap();
             let empty: Vec<u8> = Vec::new();
             for i in 0..cap {
-                store.save(format!("{:012}", i), i as u64, empty.clone()).unwrap();
+                store
+                    .save(format!("{:012}", i), i as u64, empty.clone())
+                    .unwrap();
             }
             for i in cap..cap + 64 {
-                store.save(format!("{:012}", i), i as u64, empty.clone()).unwrap();
+                store
+                    .save(format!("{:012}", i), i as u64, empty.clone())
+                    .unwrap();
             }
             let oldest = format!("{:012}", 64);
             let newest = format!("{:012}", cap + 63);
@@ -262,11 +322,17 @@ mod tests {
             let mut store = CheckpointStore::new(cap).unwrap();
             fill_unique_empty_payload(&mut store, &ids);
             assert_eq!(store.len(), cap);
-            assert_eq!(store.restore(&ids[0]), Err(CheckpointError::NotFound(ids[0].clone())));
+            assert_eq!(
+                store.restore(&ids[0]),
+                Err(CheckpointError::NotFound(ids[0].clone()))
+            );
             assert_eq!(store.restore(&ids[extra]).unwrap(), &[] as &[u8]);
             assert_eq!(store.restore(ids.last().unwrap()).unwrap(), &[] as &[u8]);
             assert_eq!(store.iter_retained_ids().next(), Some(ids[extra].as_str()));
-            assert_eq!(store.iter_retained_ids().next_back(), Some(ids.last().unwrap().as_str()));
+            assert_eq!(
+                store.iter_retained_ids().next_back(),
+                Some(ids.last().unwrap().as_str())
+            );
         }
 
         #[test]
@@ -290,13 +356,23 @@ mod tests {
             store.save("zzzzzzzzzzzz", 1, Vec::new()).unwrap();
             let owned = store.retained_ids();
             let borrowed: Vec<&str> = store.iter_retained_ids().collect();
-            assert_eq!(borrowed, owned.iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(
+                borrowed,
+                owned.iter().map(String::as_str).collect::<Vec<_>>()
+            );
             let snapshot = owned;
             store.rollback_to(&snapshot[0]).unwrap();
             store.save("zzzzzzzzzzzz", 2, Vec::new()).unwrap();
             assert_eq!(snapshot[0], "000000000001");
             let again: Vec<&str> = store.iter_retained_ids().collect();
-            assert_eq!(again, store.retained_ids().iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(
+                again,
+                store
+                    .retained_ids()
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+            );
             assert_eq!(again.len(), 2);
         }
     }
@@ -333,7 +409,11 @@ mod tests {
         #[test]
         #[ignore = "record release timings outside ordinary unit tests"]
         fn record_release_timings_at_fixed_capacities() {
-            let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
+            let profile = if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            };
             for cap in [32usize, 512, 8_192] {
                 let (save_ns, newest_ns, oldest_ns) = measure_full_store(cap);
                 eprintln!(

@@ -68,7 +68,10 @@ impl CoopCoordinator {
         dz_m: f64,
         rel_speed_mps: f64,
     ) -> Result<CoopState, CoopError> {
-        if [dx_m, dy_m, dz_m, rel_speed_mps].iter().any(|v| !v.is_finite()) {
+        if [dx_m, dy_m, dz_m, rel_speed_mps]
+            .iter()
+            .any(|v| !v.is_finite())
+        {
             return Err(CoopError::NonFiniteInput);
         }
         if rel_speed_mps.abs() > self.config.max_relative_speed_mps {
@@ -103,7 +106,10 @@ mod tests {
     #[test]
     fn test_evaluate_approaching_and_aligned() {
         let mut coord = CoopCoordinator::new(CoopConfig::default()).unwrap();
-        assert_eq!(coord.evaluate(3.0, 4.0, 0.2, 1.0), Ok(CoopState::Approaching));
+        assert_eq!(
+            coord.evaluate(3.0, 4.0, 0.2, 1.0),
+            Ok(CoopState::Approaching)
+        );
         assert_eq!(coord.evaluate(0.5, 0.5, 0.3, 0.5), Ok(CoopState::Aligned));
     }
 

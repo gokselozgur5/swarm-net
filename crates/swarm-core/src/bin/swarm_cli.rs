@@ -69,7 +69,9 @@ where
         Some("bench") => match iter.next() {
             Some(raw) if is_help(&raw) => finish(CliCommand::Help, iter),
             Some(raw) => {
-                let steps = raw.parse::<usize>().map_err(|e| format!("invalid steps: {e}"))?;
+                let steps = raw
+                    .parse::<usize>()
+                    .map_err(|e| format!("invalid steps: {e}"))?;
                 finish(CliCommand::Bench { steps }, iter)
             }
             None => Ok(CliCommand::Bench { steps: 100 }),
@@ -141,7 +143,9 @@ pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
 pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize {
     let mut jammed_count = 0;
     for drone in drones.iter_mut() {
-        if jammed_count < 2 && (zone.contains(drone.state.pos) || drone.id == "drone-7" || drone.id == "drone-8") {
+        if jammed_count < 2
+            && (zone.contains(drone.state.pos) || drone.id == "drone-7" || drone.id == "drone-8")
+        {
             drone.jammed = true;
             drone.task = "jammed-failover".to_string();
             jammed_count += 1;
@@ -182,7 +186,10 @@ pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<S
         })
         .collect();
     let tasks = batch_handoff(&detections, &candidates, 0.7);
-    let locked: Vec<String> = tasks.into_iter().map(|t| format!("drone-{}", t.drone_id)).collect();
+    let locked: Vec<String> = tasks
+        .into_iter()
+        .map(|t| format!("drone-{}", t.drone_id))
+        .collect();
     for drone in drones.iter_mut() {
         if locked.contains(&drone.id) {
             drone.task = "target-lock-vehicle".to_string();
@@ -235,7 +242,11 @@ pub fn run_demo_mission() -> DemoReport {
         }
     }
 
-    let point = CotPoint { lat: 41.0082, lon: 28.9784, hae: 120.0 };
+    let point = CotPoint {
+        lat: 41.0082,
+        lon: 28.9784,
+        hae: 120.0,
+    };
     let cot_xml = CotEvent::drone(
         "drone-1",
         "SWARM-1",
@@ -246,7 +257,12 @@ pub fn run_demo_mission() -> DemoReport {
     .to_xml();
     let jammed_drones = drones.iter().filter(|d| d.jammed).count();
     let active_drones = drones.len() - jammed_drones;
-    DemoReport { active_drones, jammed_drones, locked_drones, cot_xml }
+    DemoReport {
+        active_drones,
+        jammed_drones,
+        locked_drones,
+        cot_xml,
+    }
 }
 
 /// Run the 8-drone demonstration and print CoT XML and final telemetry summary.
@@ -267,7 +283,11 @@ pub fn run_bench(steps: usize) -> f64 {
         run_swarm_step(&mut agents, TIME_STEP);
     }
     let elapsed_us = start.elapsed().as_secs_f64() * 1_000_000.0;
-    let avg_us = if steps > 0 { elapsed_us / steps as f64 } else { 0.0 };
+    let avg_us = if steps > 0 {
+        elapsed_us / steps as f64
+    } else {
+        0.0
+    };
     println!(
         "bench complete: drones={} steps={} total_us={:.2} avg_step_us={:.2}",
         agents.len(),
@@ -335,10 +355,7 @@ mod tests {
             "extra".into(),
         ])
         .is_err());
-        assert_eq!(
-            parse_args(["swarm_cli".into()]).unwrap(),
-            CliCommand::Demo
-        );
+        assert_eq!(parse_args(["swarm_cli".into()]).unwrap(), CliCommand::Demo);
         assert_eq!(
             parse_args(["swarm_cli".into(), "bench".into()]).unwrap(),
             CliCommand::Bench { steps: 100 }

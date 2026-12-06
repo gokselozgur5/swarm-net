@@ -49,9 +49,18 @@ fn build_grid_swarm(drone_count: usize, spacing_m: f64) -> (Vec<SimAgent>, Vec<S
         let target = Vec3::new(pos.x + spacing_m * 2.0, pos.y + spacing_m, 30.0);
         agents.push(SimAgent {
             id: i as u32,
-            state: AgentState { pos, vel: Vec3::new(0.0, 0.0, 0.0), pref_vel: Vec3::new(2.0, 1.0, 0.0), radius: 1.0, max_speed: 12.0 },
+            state: AgentState {
+                pos,
+                vel: Vec3::new(0.0, 0.0, 0.0),
+                pref_vel: Vec3::new(2.0, 1.0, 0.0),
+                radius: 1.0,
+                max_speed: 12.0,
+            },
         });
-        tasks.push(SimTask { id: i as u32, pos: target });
+        tasks.push(SimTask {
+            id: i as u32,
+            pos: target,
+        });
     }
     (agents, tasks)
 }
@@ -75,7 +84,11 @@ pub fn run_swarm_benchmark(config: &BenchConfig) -> BenchReport {
         total_dropped_packets += metrics.dropped_packets;
     }
     let total_elapsed_ms = total_start.elapsed().as_secs_f64() * 1000.0;
-    let avg_step_us = if config.steps > 0 { (total_elapsed_ms * 1000.0) / config.steps as f64 } else { 0.0 };
+    let avg_step_us = if config.steps > 0 {
+        (total_elapsed_ms * 1000.0) / config.steps as f64
+    } else {
+        0.0
+    };
     BenchReport {
         drone_count: config.drone_count,
         steps_executed: config.steps,
@@ -105,7 +118,11 @@ mod tests {
 
     #[test]
     fn bench_zero_steps_returns_zero_metrics() {
-        let cfg = BenchConfig { drone_count: 10, steps: 0, ..BenchConfig::default() };
+        let cfg = BenchConfig {
+            drone_count: 10,
+            steps: 0,
+            ..BenchConfig::default()
+        };
         let report = run_swarm_benchmark(&cfg);
         assert_eq!(report.steps_executed, 0);
         assert_eq!(report.total_assignments, 0);
@@ -115,7 +132,11 @@ mod tests {
 
     #[test]
     fn bench_zero_drones_handles_empty_swarm() {
-        let cfg = BenchConfig { drone_count: 0, steps: 5, ..BenchConfig::default() };
+        let cfg = BenchConfig {
+            drone_count: 0,
+            steps: 5,
+            ..BenchConfig::default()
+        };
         let report = run_swarm_benchmark(&cfg);
         assert_eq!(report.drone_count, 0);
         assert_eq!(report.steps_executed, 5);
