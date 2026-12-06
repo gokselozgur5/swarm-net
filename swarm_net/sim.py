@@ -1,5 +1,6 @@
 """Multi-step virtual swarm simulation runner."""
 
+import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator
@@ -29,8 +30,13 @@ class SwarmSimulation:
         self.sim_time = 0.0
 
     def step(self, dt: float = 1.0) -> None:
-        """Advance simulation by dt seconds."""
-        self.sim_time += dt
+        """Advance simulation by a finite, non-negative duration."""
+        if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
+            raise ValueError("dt must be a finite, non-negative number")
+        advanced = self.sim_time + dt
+        if not math.isfinite(advanced):
+            raise ValueError("simulation clock must stay finite")
+        self.sim_time = advanced
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)

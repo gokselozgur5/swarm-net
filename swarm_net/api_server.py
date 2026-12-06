@@ -130,8 +130,7 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
                 plan = self.api_state.planner.plan(prompt)
                 self._send_json(200, plan.to_dict())
             elif self.path == "/swarm/step":
-                dt = float(body.get("dt", 1.0))
-                self.api_state.sim.step(dt=dt)
+                self.api_state.sim.step(dt=body.get("dt", 1.0))
                 self._send_json(200, self.api_state.get_state())
             elif self.path == "/vision/detect":
                 if self.api_state.detections_total >= MAX_VISION_DETECTIONS:
