@@ -384,7 +384,7 @@ class SwarmSimulation:
         if fence is not None and self._goal_inside_zone(fence, task.target):
             prefix = self._closer_safe_prefix(fence, drone.position, straight, task.target)
             blocked = fence._hits_new_zone(drone.position, straight) or not fence.is_safe(straight)
-            side = fence.sidestep(drone.position, task.target, step_dist) if blocked else None
+            side = self._closer_sidestep(fence, drone.position, task.target, step_dist) if blocked else None
             drop = self._height_toward(drone.position, task.target, step_dist) if blocked else None
             choice = prefix
             for cand in (side, drop):
@@ -400,6 +400,19 @@ class SwarmSimulation:
         """Return True when the order sits inside a no-fly zone."""
         margin = fence.safety_margin
         return any(zone.contains(goal, margin) for zone in fence._real_zones())
+
+    def _closer_sidestep(self, fence, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
+        """Return the safe sidestep, full length or shorter, that is nearest the order."""
+        best = None
+        length = step_dist
+        for _ in range(4):
+            cand = fence.sidestep(start, goal, length)
+            length *= 0.5
+            if cand is None or not fence.is_safe(cand) or fence._hits_new_zone(start, cand):
+                continue
+            if best is None or cand.distance_to(goal) < best.distance_to(goal):
+                best = cand
+        return best
 
     def _height_toward(self, start: Vec3, goal: Vec3, step_dist: float) -> Vec3 | None:
         """Return a vertical step toward the order's height."""
