@@ -29,13 +29,23 @@ def _serialize_drone(drone: DroneState) -> dict[str, Any]:
     }
 
 
-def _deserialize_drone(raw: dict[str, Any]) -> DroneState:
+def _require(value: Any, kind: type, name: str, line_no: int) -> None:
+    if kind is int:
+        valid = isinstance(value, int) and not isinstance(value, bool)
+    else:
+        valid = isinstance(value, kind)
+    if not valid:
+        raise ValueError(f"invalid field {name} on line {line_no}")
+
+
+def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
     pos = raw["position"]
+    _require(raw["alive"], bool, "alive", line_no)
     return DroneState(
         drone_id=raw["drone_id"],
         position=Vec3(float(pos[0]), float(pos[1]), float(pos[2])),
         battery=float(raw["battery"]),
-        alive=bool(raw["alive"]),
+        alive=raw["alive"],
         last_heartbeat=float(raw["last_heartbeat"]),
         active_task_id=raw.get("active_task_id"),
         neighbors=set(raw.get("neighbors", [])),
@@ -110,19 +120,24 @@ class FlightReplayer:
     def frames(self) -> Iterator[ReplayFrame]:
         """Yield ReplayFrame objects in recorded tick order."""
         with self.path.open("r", encoding="utf-8") as fp:
-            for line in fp:
+            for line_no, line in enumerate(fp, start=1):
                 stripped = line.strip()
                 if not stripped:
                     continue
                 raw = json.loads(stripped)
+                _require(raw["tick"], int, "tick", line_no)
+                events = raw.get("events", [])
+                _require(events, list, "events", line_no)
+                for event in events:
+                    _require(event, dict, "events", line_no)
                 drones = {
-                    did: _deserialize_drone(d)
+                    did: _deserialize_drone(d, line_no)
                     for did, d in raw["drones"].items()
                 }
                 yield ReplayFrame(
-                    tick=int(raw["tick"]),
+                    tick=raw["tick"],
                     drones=drones,
-                    events=list(raw.get("events", [])),
+                    events=list(events),
                 )
 
     def load(self) -> list[ReplayFrame]:
