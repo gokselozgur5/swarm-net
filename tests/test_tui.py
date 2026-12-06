@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 import time
 
 from swarm_net import tui
@@ -106,3 +107,52 @@ def test_run_tui_restores_logging_and_keeps_other_loggers(monkeypatch) -> None:
         fox.setLevel(saved[1])
         other.setLevel(saved[2])
         other.propagate = saved[3]
+
+
+def test_preview_failure_is_visible_and_quit_stops_worker(monkeypatch, capsys) -> None:
+    """A failed listener is not announced ready, and quit or EOF joins the worker."""
+    live: list[object] = []
+
+    class Preview:
+        def __init__(self, fail: bool) -> None:
+            self.fail, self.ready, self.stopped = fail, threading.Event(), threading.Event()
+
+        async def __aenter__(self) -> "Preview":
+            if self.fail:
+                raise RuntimeError("listener down")
+            live.append(self)
+            self.ready.set()
+            return self
+
+        async def __aexit__(self, *_exc: object) -> bool:
+            live.remove(self) if self in live else None
+            self.stopped.set()
+            return False
+
+        async def add_channel(self, *_a: object, **_k: object) -> int:
+            await asyncio.Event().wait()
+            return 1
+
+    monkeypatch.setattr(tui, "require_viewer_extra", lambda: None)
+    monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: Preview(True))
+    try:
+        tui.run_tui(endpoint=None)
+    except RuntimeError as exc:
+        assert str(exc) == "listener down"
+    else:
+        raise AssertionError("startup failure was hidden")
+    assert "Foxglove WS" not in capsys.readouterr().out
+    opened: list[Preview] = []
+    monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: opened.append(Preview(False)) or opened[-1])
+    seen: list[bool] = []
+    monkeypatch.setattr("builtins.input", lambda _p="": seen.append(opened[-1].ready.is_set()) or "quit")
+    tui.run_tui(endpoint=None)
+    assert seen == [True] and opened[0].stopped.is_set() and live == []
+    assert "Foxglove WS" in capsys.readouterr().out
+
+    def eof(_prompt: str = "") -> str:
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    tui.run_tui(endpoint=None)
+    assert opened[1].stopped.is_set() and live == []
