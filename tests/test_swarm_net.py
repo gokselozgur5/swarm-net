@@ -393,6 +393,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_jammed_drone_order_is_walked_by_a_free_neighbor(self) -> None:
+        """An order named for a jammed drone is walked by a free drone from where it stands."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(10.0, 0.0, 10.0)),
+        }
+        sim = SwarmSimulation(drones, {}, speed_mps=10.0)
+        sim.mesh.jam("d1")
+        order = Task("go", Vec3(10.0, 40.0, 10.0))
+        sim.mesh.pending_mission = {"d1": order}
+        held = drones["d1"].position
+        other = drones["d2"].position
+        sim.step(dt=1.0)
+        self.assertEqual((drones["d1"].position.x, drones["d1"].position.y), (held.x, held.y))
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["d2"].active_task_id, "go")
+        self.assertAlmostEqual(drones["d2"].position.x, other.x)
+        self.assertGreater(drones["d2"].position.y, other.y)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
