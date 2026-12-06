@@ -46,6 +46,11 @@ class FirmwareManifest:
         return json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
+def _require_signing_key(secret_key: bytes) -> None:
+    if not secret_key:
+        raise ValueError("signing key is required")
+
+
 def _sign_payload(payload: bytes, secret_key: bytes) -> str:
     return hmac.new(secret_key, payload, hashlib.sha256).hexdigest()
 
@@ -59,6 +64,7 @@ def build_manifest(
     """Split firmware into chunks, hash each chunk, and sign the manifest."""
     if chunk_size <= 0:
         raise ValueError("chunk_size must be positive")
+    _require_signing_key(secret_key)
     chunks: List[ChunkMeta] = []
     for idx, offset in enumerate(range(0, len(firmware), chunk_size)):
         part = firmware[offset : offset + chunk_size]
@@ -87,6 +93,7 @@ def verify_manifest_signature(manifest: FirmwareManifest, secret_key: bytes) -> 
     """Verify HMAC-SHA256 signature of a firmware manifest."""
     if not _is_sha256_hex(manifest.signature):
         return False
+    _require_signing_key(secret_key)
     expected = _sign_payload(manifest.canonical_payload(), secret_key)
     return hmac.compare_digest(expected, manifest.signature)
 
