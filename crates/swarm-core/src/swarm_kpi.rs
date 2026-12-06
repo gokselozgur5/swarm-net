@@ -277,11 +277,13 @@ impl SwarmKpiAggregator {
     /// Pushes a validated sample into the rolling window and returns the updated report.
     pub fn push(&mut self, sample: KpiSample) -> Result<KpiReport, KpiError> {
         sample.validate()?;
-        if self.window.len() == self.config.window_size {
-            self.window.pop_front();
+        let mut next = self.window.clone();
+        if next.len() == self.config.window_size {
+            next.pop_front();
         }
-        self.window.push_back(sample);
-        self.report()
+        next.push_back(sample);
+        let previous = std::mem::replace(&mut self.window, next);
+        self.report().inspect_err(|_| self.window = previous)
     }
 
     /// Computes the rolling-window mean KPI and SLA report.
@@ -290,18 +292,28 @@ impl SwarmKpiAggregator {
         if count == 0 {
             return Err(KpiError::EmptyWindow);
         }
-        let n = count as f64;
         let mean_sample = KpiSample {
             timestamp_ms: self.window.back().map_or(0, |s| s.timestamp_ms),
-            packet_loss: self.window.iter().map(|s| s.packet_loss).sum::<f64>() / n,
-            energy_efficiency: self.window.iter().map(|s| s.energy_efficiency).sum::<f64>() / n,
-            formation_error_m: self.window.iter().map(|s| s.formation_error_m).sum::<f64>() / n,
-            completion_rate: self.window.iter().map(|s| s.completion_rate).sum::<f64>() / n,
+            packet_loss: finite_mean(self.window.iter().map(|s| s.packet_loss))?,
+            energy_efficiency: finite_mean(self.window.iter().map(|s| s.energy_efficiency))?,
+            formation_error_m: finite_mean(self.window.iter().map(|s| s.formation_error_m))?,
+            completion_rate: finite_mean(self.window.iter().map(|s| s.completion_rate))?,
         };
         let mut report = evaluate_kpi_sample(&mean_sample, &self.config)?;
         report.sample_count = count;
         Ok(report)
     }
+}
+
+fn finite_mean(values: impl Iterator<Item = f64> + Clone) -> Result<f64, KpiError> {
+    let n = values.clone().count();
+    if n == 0 {
+        return Err(KpiError::EmptyWindow);
+    }
+    let width = n as f64;
+    let sum: f64 = values.clone().sum();
+    let mean = if sum.is_finite() { sum / width } else { values.map(|value| value / width).sum() };
+    if mean.is_finite() { Ok(mean) } else { Err(KpiError::InvalidSample) }
 }
 
 /// Returns the final rolling-window KPI report for ordered archived samples.
