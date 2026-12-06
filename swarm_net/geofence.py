@@ -96,6 +96,8 @@ def _as_zone(value):
         center = value.get("center")
         if not (_real_number(cx) and _real_number(cy)):
             xy = _center_xy(center)
+            if xy is None:
+                xy = _center_xy(value)
             if xy is not None:
                 cx, cy = xy
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
