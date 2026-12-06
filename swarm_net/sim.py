@@ -40,6 +40,7 @@ class SwarmSimulation:
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
+        self._release_spent_orders()
         self._release_blocked_orders(dt)
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self.drones.values():
@@ -80,6 +81,16 @@ class SwarmSimulation:
             drone.active_task_id = task.task_id
             drone.last_heartbeat = self.sim_time
 
+    def _release_spent_orders(self) -> None:
+        for drone in self.drones.values():
+            if not drone.alive or drone.battery > 0.0 or drone.active_task_id is None:
+                continue
+            task = self.tasks.get(drone.active_task_id)
+            if task is None or task.completed or task.assigned_to != drone.drone_id:
+                continue
+            task.assigned_to = None
+            drone.active_task_id = None
+
     def _release_blocked_orders(self, dt: float) -> None:
         if self.geofence is None:
             return
@@ -115,7 +126,7 @@ class SwarmSimulation:
 
     def _move_drones(self, dt: float) -> None:
         for drone in self.drones.values():
-            if not drone.alive or drone.active_task_id is None:
+            if not drone.alive or drone.battery <= 0.0 or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed:
