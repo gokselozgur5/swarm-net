@@ -34,6 +34,8 @@ class MeshNetwork:
         ids: List[str] = list(drones.keys())
         for src_id in ids:
             src = drones[src_id]
+            if not isinstance(src.neighbors, set):
+                src.neighbors = set()
             src.neighbors.clear()
             if not src.alive or src_id in self.jammed_nodes:
                 continue
