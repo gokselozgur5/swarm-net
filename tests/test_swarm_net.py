@@ -1516,6 +1516,24 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["far"].active_task_id, "go")
         self.assertEqual(order.assigned_to, "d1")
 
+    def test_unhashable_drone_name_does_not_stop_the_current_walk(self) -> None:
+        """A neighbor with an unusable name must not stop the drone that is walking."""
+        for name in (["d2"], {"id": "d2"}):
+            drones = {
+                "near": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "far": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(drones["near"].position.x, 10.0)
+            drones["far"].drone_id = name
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(drones["near"].position.x, 20.0)
+            self.assertEqual(drones["far"].position.x, 200.0)
+            self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
