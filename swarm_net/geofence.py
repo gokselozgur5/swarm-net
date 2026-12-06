@@ -48,6 +48,12 @@ def _as_zone(value):
         and _point_is_real(value[1])
     ):
         return NoFlyBox(value[0], value[1])
+    if isinstance(value, (list, tuple)) and len(value) in (3, 5) and all(_real_number(item) for item in value):
+        return NoFlyCylinder(*value)
+    if isinstance(value, dict):
+        cx, cy, radius = value.get("center_x"), value.get("center_y"), value.get("radius")
+        if _real_number(cx) and _real_number(cy) and _real_number(radius):
+            return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
     return None
 
 
