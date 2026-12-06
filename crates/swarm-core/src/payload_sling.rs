@@ -63,19 +63,32 @@ impl PayloadSlingConfig {
             self.gravity_mps2,
         ];
         if pos.iter().any(|v| !v.is_finite() || *v <= 0.0) {
-            return Err(PayloadSlingError::InvalidConfig("non-positive or non-finite bound"));
+            return Err(PayloadSlingError::InvalidConfig(
+                "non-positive or non-finite bound",
+            ));
         }
-        if ![self.damping_angle_gain, self.damping_rate_gain, self.min_tension_n]
-            .iter()
-            .all(|v| v.is_finite() && *v >= 0.0)
+        if ![
+            self.damping_angle_gain,
+            self.damping_rate_gain,
+            self.min_tension_n,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && *v >= 0.0)
         {
-            return Err(PayloadSlingError::InvalidConfig("negative or non-finite gain/tension"));
+            return Err(PayloadSlingError::InvalidConfig(
+                "negative or non-finite gain/tension",
+            ));
         }
-        if !self.warning_swing_ratio.is_finite() || !(0.0..=1.0).contains(&self.warning_swing_ratio) {
-            return Err(PayloadSlingError::InvalidConfig("warning_swing_ratio must be in [0, 1]"));
+        if !self.warning_swing_ratio.is_finite() || !(0.0..=1.0).contains(&self.warning_swing_ratio)
+        {
+            return Err(PayloadSlingError::InvalidConfig(
+                "warning_swing_ratio must be in [0, 1]",
+            ));
         }
         if self.min_tension_n >= self.max_tension_n {
-            return Err(PayloadSlingError::InvalidConfig("min_tension_n must be < max_tension_n"));
+            return Err(PayloadSlingError::InvalidConfig(
+                "min_tension_n must be < max_tension_n",
+            ));
         }
         Ok(())
     }
@@ -93,7 +106,12 @@ pub struct SlingState {
 impl SlingState {
     /// Validates that all state components are finite.
     pub fn validate(&self) -> Result<(), PayloadSlingError> {
-        let vals = [self.angle_x_rad, self.angle_y_rad, self.rate_x_rps, self.rate_y_rps];
+        let vals = [
+            self.angle_x_rad,
+            self.angle_y_rad,
+            self.rate_x_rps,
+            self.rate_y_rps,
+        ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(PayloadSlingError::NonFiniteInput);
         }
@@ -142,7 +160,8 @@ pub fn estimate_sling_tension_n(
     let theta = state.total_angle_rad();
     let omega = state.total_rate_rps();
     let eff_g = config.gravity_mps2 + vertical_accel_mps2;
-    let tension = config.payload_mass_kg * (eff_g * theta.cos() + config.cable_length_m * omega * omega);
+    let tension =
+        config.payload_mass_kg * (eff_g * theta.cos() + config.cable_length_m * omega * omega);
     Ok(tension.max(0.0))
 }
 
@@ -153,8 +172,10 @@ pub fn compute_anti_sway_accel(
 ) -> Result<SlingDampingCommand, PayloadSlingError> {
     config.validate()?;
     state.validate()?;
-    let raw_ax = config.damping_angle_gain * state.angle_x_rad + config.damping_rate_gain * state.rate_x_rps;
-    let raw_ay = config.damping_angle_gain * state.angle_y_rad + config.damping_rate_gain * state.rate_y_rps;
+    let raw_ax =
+        config.damping_angle_gain * state.angle_x_rad + config.damping_rate_gain * state.rate_x_rps;
+    let raw_ay =
+        config.damping_angle_gain * state.angle_y_rad + config.damping_rate_gain * state.rate_y_rps;
     let mag = raw_ax.hypot(raw_ay);
     if mag > config.max_accel_cmd_mps2 {
         let scale = config.max_accel_cmd_mps2 / mag;
@@ -164,7 +185,11 @@ pub fn compute_anti_sway_accel(
             saturated: true,
         });
     }
-    Ok(SlingDampingCommand { accel_x_mps2: raw_ax, accel_y_mps2: raw_ay, saturated: false })
+    Ok(SlingDampingCommand {
+        accel_x_mps2: raw_ax,
+        accel_y_mps2: raw_ay,
+        saturated: false,
+    })
 }
 
 /// Evaluates swing angle and cable tension against configured safety limits.
@@ -187,8 +212,16 @@ pub fn evaluate_sling_envelope(
     } else {
         SlingEnvelopeStatus::Safe
     };
-    let is_safe = matches!(status, SlingEnvelopeStatus::Safe | SlingEnvelopeStatus::SwingWarning);
-    Ok(SlingEnvelopeEvaluation { total_angle_rad, tension_n, status, is_safe })
+    let is_safe = matches!(
+        status,
+        SlingEnvelopeStatus::Safe | SlingEnvelopeStatus::SwingWarning
+    );
+    Ok(SlingEnvelopeEvaluation {
+        total_angle_rad,
+        tension_n,
+        status,
+        is_safe,
+    })
 }
 
 /// Stateful anti-sway damping and envelope monitoring controller.
@@ -201,7 +234,10 @@ pub struct PayloadSlingController {
 impl PayloadSlingController {
     pub fn new(config: PayloadSlingConfig) -> Result<Self, PayloadSlingError> {
         config.validate()?;
-        Ok(Self { config, last_eval: None })
+        Ok(Self {
+            config,
+            last_eval: None,
+        })
     }
 
     pub fn config(&self) -> &PayloadSlingConfig {
@@ -235,7 +271,10 @@ pub fn step_pendulum(
 ) -> Result<SlingState, PayloadSlingError> {
     config.validate()?;
     state.validate()?;
-    if ![cmd.accel_x_mps2, cmd.accel_y_mps2, vertical_accel_mps2].iter().all(|v| v.is_finite()) {
+    if ![cmd.accel_x_mps2, cmd.accel_y_mps2, vertical_accel_mps2]
+        .iter()
+        .all(|v| v.is_finite())
+    {
         return Err(PayloadSlingError::NonFiniteInput);
     }
     if !dt_s.is_finite() || dt_s <= 0.0 {
@@ -265,22 +304,47 @@ mod tests {
         let mut cfg = PayloadSlingConfig::default();
         assert!(cfg.validate().is_ok());
         cfg.cable_length_m = 0.0;
-        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
-        cfg = PayloadSlingConfig { min_tension_n: 150.0, ..PayloadSlingConfig::default() };
-        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
-        cfg = PayloadSlingConfig { warning_swing_ratio: 1.2, ..PayloadSlingConfig::default() };
-        assert!(matches!(cfg.validate(), Err(PayloadSlingError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(PayloadSlingError::InvalidConfig(_))
+        ));
+        cfg = PayloadSlingConfig {
+            min_tension_n: 150.0,
+            ..PayloadSlingConfig::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(PayloadSlingError::InvalidConfig(_))
+        ));
+        cfg = PayloadSlingConfig {
+            warning_swing_ratio: 1.2,
+            ..PayloadSlingConfig::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(PayloadSlingError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn damping_command_tracks_angle_rate_and_saturates() {
         let cfg = PayloadSlingConfig::default();
-        let small = SlingState { angle_x_rad: 0.2, angle_y_rad: 0.0, rate_x_rps: 0.1, rate_y_rps: 0.0 };
+        let small = SlingState {
+            angle_x_rad: 0.2,
+            angle_y_rad: 0.0,
+            rate_x_rps: 0.1,
+            rate_y_rps: 0.0,
+        };
         let cmd = compute_anti_sway_accel(&cfg, &small).unwrap();
         assert!(!cmd.saturated);
         assert!((cmd.accel_x_mps2 - 0.45).abs() < 1e-9);
 
-        let large = SlingState { angle_x_rad: 3.0, angle_y_rad: 4.0, rate_x_rps: 0.0, rate_y_rps: 0.0 };
+        let large = SlingState {
+            angle_x_rad: 3.0,
+            angle_y_rad: 4.0,
+            rate_x_rps: 0.0,
+            rate_y_rps: 0.0,
+        };
         let sat = compute_anti_sway_accel(&cfg, &large).unwrap();
         assert!(sat.saturated);
         assert!((sat.accel_x_mps2.hypot(sat.accel_y_mps2) - cfg.max_accel_cmd_mps2).abs() < 1e-9);
@@ -289,10 +353,23 @@ mod tests {
     #[test]
     fn non_finite_inputs_are_rejected() {
         let cfg = PayloadSlingConfig::default();
-        let bad = SlingState { angle_x_rad: f64::NAN, ..SlingState::default() };
-        assert_eq!(compute_anti_sway_accel(&cfg, &bad), Err(PayloadSlingError::NonFiniteInput));
-        let ok_cmd = SlingDampingCommand { accel_x_mps2: 0.0, accel_y_mps2: 0.0, saturated: false };
-        assert_eq!(step_pendulum(&cfg, &SlingState::default(), &ok_cmd, 0.0, 0.0), Err(PayloadSlingError::NonPositiveTimestep));
+        let bad = SlingState {
+            angle_x_rad: f64::NAN,
+            ..SlingState::default()
+        };
+        assert_eq!(
+            compute_anti_sway_accel(&cfg, &bad),
+            Err(PayloadSlingError::NonFiniteInput)
+        );
+        let ok_cmd = SlingDampingCommand {
+            accel_x_mps2: 0.0,
+            accel_y_mps2: 0.0,
+            saturated: false,
+        };
+        assert_eq!(
+            step_pendulum(&cfg, &SlingState::default(), &ok_cmd, 0.0, 0.0),
+            Err(PayloadSlingError::NonPositiveTimestep)
+        );
     }
 
     #[test]
@@ -302,13 +379,22 @@ mod tests {
         assert_eq!(safe.status, SlingEnvelopeStatus::Safe);
         assert!(safe.is_safe);
 
-        let warn_st = SlingState { angle_x_rad: 0.36, ..SlingState::default() };
+        let warn_st = SlingState {
+            angle_x_rad: 0.36,
+            ..SlingState::default()
+        };
         let warn = evaluate_sling_envelope(&cfg, &warn_st, 0.0).unwrap();
         assert_eq!(warn.status, SlingEnvelopeStatus::SwingWarning);
         assert!(warn.is_safe);
 
-        let over_st = SlingState { angle_x_rad: 0.5, ..SlingState::default() };
-        assert_eq!(evaluate_sling_envelope(&cfg, &over_st, 0.0).unwrap().status, SlingEnvelopeStatus::SwingExceeded);
+        let over_st = SlingState {
+            angle_x_rad: 0.5,
+            ..SlingState::default()
+        };
+        assert_eq!(
+            evaluate_sling_envelope(&cfg, &over_st, 0.0).unwrap().status,
+            SlingEnvelopeStatus::SwingExceeded
+        );
 
         let low = evaluate_sling_envelope(&cfg, &SlingState::default(), -9.80665).unwrap();
         assert_eq!(low.status, SlingEnvelopeStatus::TensionLow);
@@ -320,7 +406,12 @@ mod tests {
     fn controller_closed_loop_damps_initial_swing() {
         let cfg = PayloadSlingConfig::default();
         let mut ctrl = PayloadSlingController::new(cfg).unwrap();
-        let mut state = SlingState { angle_x_rad: 0.28, angle_y_rad: -0.15, rate_x_rps: 0.0, rate_y_rps: 0.0 };
+        let mut state = SlingState {
+            angle_x_rad: 0.28,
+            angle_y_rad: -0.15,
+            rate_x_rps: 0.0,
+            rate_y_rps: 0.0,
+        };
         let initial_angle = state.total_angle_rad();
         for _ in 0..800 {
             let (cmd, _) = ctrl.step(&state, 0.0).unwrap();

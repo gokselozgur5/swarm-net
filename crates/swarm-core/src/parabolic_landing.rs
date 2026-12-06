@@ -68,16 +68,27 @@ impl Default for ParachuteConfig {
 impl ParachuteConfig {
     /// Validates physical constants and dispersion parameters.
     pub fn validate(&self) -> Result<(), LandingError> {
-        let pos = [self.gravity_mps2, self.canopy_sink_rate_mps, self.ballistic_tau_s];
+        let pos = [
+            self.gravity_mps2,
+            self.canopy_sink_rate_mps,
+            self.ballistic_tau_s,
+        ];
         if pos.iter().any(|v| !v.is_finite() || *v <= 0.0) {
-            return Err(LandingError::InvalidConfig("gravity, sink rate, and tau must be positive"));
+            return Err(LandingError::InvalidConfig(
+                "gravity, sink rate, and tau must be positive",
+            ));
         }
         let non_neg = [
-            self.deploy_delay_s, self.wind_sigma_along_mps, self.wind_sigma_cross_mps,
-            self.deploy_sigma_s, self.position_sigma_m,
+            self.deploy_delay_s,
+            self.wind_sigma_along_mps,
+            self.wind_sigma_cross_mps,
+            self.deploy_sigma_s,
+            self.position_sigma_m,
         ];
         if non_neg.iter().any(|v| !v.is_finite() || *v < 0.0) {
-            return Err(LandingError::InvalidConfig("delay and sigma values must be non-negative"));
+            return Err(LandingError::InvalidConfig(
+                "delay and sigma values must be non-negative",
+            ));
         }
         Ok(())
     }
@@ -87,8 +98,14 @@ impl ReleaseState {
     /// Validates finite state coordinates and positive release altitude.
     pub fn validate(&self) -> Result<(), LandingError> {
         let vals = [
-            self.position.x, self.position.y, self.position.z, self.velocity.x,
-            self.velocity.y, self.velocity.z, self.wind_xy[0], self.wind_xy[1],
+            self.position.x,
+            self.position.y,
+            self.position.z,
+            self.velocity.x,
+            self.velocity.y,
+            self.velocity.z,
+            self.wind_xy[0],
+            self.wind_xy[1],
         ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(LandingError::NonFiniteInput);
@@ -107,7 +124,12 @@ pub fn compute_descent_profile(
 ) -> Result<(f64, f64, bool), LandingError> {
     cfg.validate()?;
     state.validate()?;
-    let (z0, vz0, g, td) = (state.position.z, state.velocity.z, cfg.gravity_mps2, cfg.deploy_delay_s);
+    let (z0, vz0, g, td) = (
+        state.position.z,
+        state.velocity.z,
+        cfg.gravity_mps2,
+        cfg.deploy_delay_s,
+    );
     let z_deploy = z0 + vz0 * td - 0.5 * g * td * td;
     if z_deploy <= 0.0 {
         let v_imp = (vz0 * vz0 + 2.0 * g * z0).sqrt();
@@ -149,7 +171,11 @@ pub fn predict_footprint(
             + (wind_speed * cfg.deploy_sigma_s).powi(2))
         .sqrt();
     let r_cross = 2.0 * (pos_var + (cfg.wind_sigma_cross_mps * descent_time_s).powi(2)).sqrt();
-    let wind_angle = if wind_speed > 1e-9 { state.wind_xy[1].atan2(state.wind_xy[0]) } else { 0.0 };
+    let wind_angle = if wind_speed > 1e-9 {
+        state.wind_xy[1].atan2(state.wind_xy[0])
+    } else {
+        0.0
+    };
     let (semi_major_m, semi_minor_m, orientation_rad) = if r_along >= r_cross {
         (r_along, r_cross, wind_angle)
     } else {
@@ -159,7 +185,12 @@ pub fn predict_footprint(
         descent_time_s,
         impact_vertical_speed_mps,
         ground_hit_during_deploy,
-        ellipse: DispersionEllipse { center_xy, semi_major_m, semi_minor_m, orientation_rad },
+        ellipse: DispersionEllipse {
+            center_xy,
+            semi_major_m,
+            semi_minor_m,
+            orientation_rad,
+        },
     })
 }
 
@@ -183,8 +214,15 @@ pub fn ellipse_boundary_point(ellipse: &DispersionEllipse, theta_rad: f64) -> [f
 
 fn zone_contains(zone: &SafeZone, xy: [f64; 2]) -> Result<bool, LandingError> {
     match zone {
-        SafeZone::Circle { center_xy, radius_m } => {
-            if !center_xy[0].is_finite() || !center_xy[1].is_finite() || !radius_m.is_finite() || *radius_m <= 0.0 {
+        SafeZone::Circle {
+            center_xy,
+            radius_m,
+        } => {
+            if !center_xy[0].is_finite()
+                || !center_xy[1].is_finite()
+                || !radius_m.is_finite()
+                || *radius_m <= 0.0
+            {
                 return Err(LandingError::InvalidSafeZone);
             }
             Ok((xy[0] - center_xy[0]).hypot(xy[1] - center_xy[1]) <= *radius_m)
@@ -195,7 +233,9 @@ fn zone_contains(zone: &SafeZone, xy: [f64; 2]) -> Result<bool, LandingError> {
             }
             let fence = PolygonFence {
                 vertices: verts.iter().map(|v| Point2D { x: v[0], y: v[1] }).collect(),
-                mode: FenceMode::KeepIn, min_alt: 0.0, max_alt: 0.0,
+                mode: FenceMode::KeepIn,
+                min_alt: 0.0,
+                max_alt: 0.0,
             };
             Ok(fence.contains_2d(xy[0], xy[1]))
         }
@@ -203,7 +243,10 @@ fn zone_contains(zone: &SafeZone, xy: [f64; 2]) -> Result<bool, LandingError> {
 }
 
 /// Checks whether the full 2-sigma landing footprint stays inside `zone`.
-pub fn is_footprint_safe(footprint: &LandingFootprint, zone: &SafeZone) -> Result<bool, LandingError> {
+pub fn is_footprint_safe(
+    footprint: &LandingFootprint,
+    zone: &SafeZone,
+) -> Result<bool, LandingError> {
     if !zone_contains(zone, footprint.ellipse.center_xy)? {
         return Ok(false);
     }
@@ -222,14 +265,21 @@ mod tests {
     use super::*;
 
     fn base_state(alt_m: f64) -> ReleaseState {
-        ReleaseState { position: Vec3::new(10.0, -5.0, alt_m), velocity: Vec3::default(), wind_xy: [4.0, 3.0] }
+        ReleaseState {
+            position: Vec3::new(10.0, -5.0, alt_m),
+            velocity: Vec3::default(),
+            wind_xy: [4.0, 3.0],
+        }
     }
 
     #[test]
     fn canopy_descent_and_wind_drift_match_analytical() {
         let cfg = ParachuteConfig {
-            gravity_mps2: 10.0, deploy_delay_s: 1.0, canopy_sink_rate_mps: 5.0,
-            ballistic_tau_s: 2.0, ..ParachuteConfig::default()
+            gravity_mps2: 10.0,
+            deploy_delay_s: 1.0,
+            canopy_sink_rate_mps: 5.0,
+            ballistic_tau_s: 2.0,
+            ..ParachuteConfig::default()
         };
         let state = base_state(55.0);
         let (t, v_imp, early) = compute_descent_profile(&cfg, &state).unwrap();
@@ -244,7 +294,11 @@ mod tests {
 
     #[test]
     fn low_altitude_hits_ground_during_deploy_delay() {
-        let cfg = ParachuteConfig { gravity_mps2: 10.0, deploy_delay_s: 2.0, ..ParachuteConfig::default() };
+        let cfg = ParachuteConfig {
+            gravity_mps2: 10.0,
+            deploy_delay_s: 2.0,
+            ..ParachuteConfig::default()
+        };
         let (t, v_imp, early) = compute_descent_profile(&cfg, &base_state(5.0)).unwrap();
         assert!(early);
         assert!((t - 1.0).abs() < 1e-9);
@@ -254,10 +308,17 @@ mod tests {
     #[test]
     fn ballistic_horizontal_throw_decays_without_wind() {
         let cfg = ParachuteConfig {
-            gravity_mps2: 10.0, deploy_delay_s: 0.0, canopy_sink_rate_mps: 5.0,
-            ballistic_tau_s: 2.0, ..ParachuteConfig::default()
+            gravity_mps2: 10.0,
+            deploy_delay_s: 0.0,
+            canopy_sink_rate_mps: 5.0,
+            ballistic_tau_s: 2.0,
+            ..ParachuteConfig::default()
         };
-        let state = ReleaseState { position: Vec3::new(0.0, 0.0, 20.0), velocity: Vec3::new(10.0, 0.0, 0.0), wind_xy: [0.0, 0.0] };
+        let state = ReleaseState {
+            position: Vec3::new(0.0, 0.0, 20.0),
+            velocity: Vec3::new(10.0, 0.0, 0.0),
+            wind_xy: [0.0, 0.0],
+        };
         let c = predict_landing_center(&cfg, &state).unwrap();
         assert!((c[0] - 20.0 * (1.0 - (-2.0_f64).exp())).abs() < 1e-9);
         assert!(c[1].abs() < 1e-9);
@@ -266,16 +327,27 @@ mod tests {
     #[test]
     fn dispersion_ellipse_aligns_with_wind_and_scales_2sigma() {
         let cfg = ParachuteConfig {
-            wind_sigma_along_mps: 2.0, wind_sigma_cross_mps: 0.5,
-            deploy_sigma_s: 0.0, position_sigma_m: 0.0, ..ParachuteConfig::default()
+            wind_sigma_along_mps: 2.0,
+            wind_sigma_cross_mps: 0.5,
+            deploy_sigma_s: 0.0,
+            position_sigma_m: 0.0,
+            ..ParachuteConfig::default()
         };
         let fp = predict_footprint(&cfg, &base_state(60.0)).unwrap();
         assert!(fp.ellipse.semi_major_m > fp.ellipse.semi_minor_m);
         assert!((fp.ellipse.semi_major_m - 4.0 * fp.descent_time_s).abs() < 1e-9);
         assert!((fp.ellipse.orientation_rad - 3.0_f64.atan2(4.0)).abs() < 1e-9);
-        let cross_cfg = ParachuteConfig { wind_sigma_along_mps: 0.2, wind_sigma_cross_mps: 1.5, ..cfg };
+        let cross_cfg = ParachuteConfig {
+            wind_sigma_along_mps: 0.2,
+            wind_sigma_cross_mps: 1.5,
+            ..cfg
+        };
         let fp2 = predict_footprint(&cross_cfg, &base_state(60.0)).unwrap();
-        assert!((fp2.ellipse.orientation_rad - (3.0_f64.atan2(4.0) + std::f64::consts::FRAC_PI_2)).abs() < 1e-9);
+        assert!(
+            (fp2.ellipse.orientation_rad - (3.0_f64.atan2(4.0) + std::f64::consts::FRAC_PI_2))
+                .abs()
+                < 1e-9
+        );
     }
 
     #[test]
@@ -283,10 +355,34 @@ mod tests {
         let fp = predict_footprint(&ParachuteConfig::default(), &base_state(50.0)).unwrap();
         let c = fp.ellipse.center_xy;
         let r = fp.ellipse.semi_major_m;
-        assert!(is_footprint_safe(&fp, &SafeZone::Circle { center_xy: c, radius_m: r + 1.0 }).unwrap());
-        assert!(!is_footprint_safe(&fp, &SafeZone::Circle { center_xy: c, radius_m: r - 1.0 }).unwrap());
-        let big_box = SafeZone::Polygon(vec![[c[0] - 100.0, c[1] - 100.0], [c[0] + 100.0, c[1] - 100.0], [c[0] + 100.0, c[1] + 100.0], [c[0] - 100.0, c[1] + 100.0]]);
-        let tight_box = SafeZone::Polygon(vec![[c[0] - 1.0, c[1] - 1.0], [c[0] + 1.0, c[1] - 1.0], [c[0] + 1.0, c[1] + 1.0], [c[0] - 1.0, c[1] + 1.0]]);
+        assert!(is_footprint_safe(
+            &fp,
+            &SafeZone::Circle {
+                center_xy: c,
+                radius_m: r + 1.0
+            }
+        )
+        .unwrap());
+        assert!(!is_footprint_safe(
+            &fp,
+            &SafeZone::Circle {
+                center_xy: c,
+                radius_m: r - 1.0
+            }
+        )
+        .unwrap());
+        let big_box = SafeZone::Polygon(vec![
+            [c[0] - 100.0, c[1] - 100.0],
+            [c[0] + 100.0, c[1] - 100.0],
+            [c[0] + 100.0, c[1] + 100.0],
+            [c[0] - 100.0, c[1] + 100.0],
+        ]);
+        let tight_box = SafeZone::Polygon(vec![
+            [c[0] - 1.0, c[1] - 1.0],
+            [c[0] + 1.0, c[1] - 1.0],
+            [c[0] + 1.0, c[1] + 1.0],
+            [c[0] - 1.0, c[1] + 1.0],
+        ]);
         assert!(is_footprint_safe(&fp, &big_box).unwrap());
         assert!(!is_footprint_safe(&fp, &tight_box).unwrap());
     }
@@ -294,10 +390,36 @@ mod tests {
     #[test]
     fn validation_rejects_invalid_inputs() {
         let cfg = ParachuteConfig::default();
-        assert_eq!(predict_footprint(&cfg, &base_state(0.0)), Err(LandingError::NonPositiveAltitude));
-        assert_eq!(predict_footprint(&ParachuteConfig { canopy_sink_rate_mps: 0.0, ..cfg }, &base_state(20.0)), Err(LandingError::InvalidConfig("gravity, sink rate, and tau must be positive")));
+        assert_eq!(
+            predict_footprint(&cfg, &base_state(0.0)),
+            Err(LandingError::NonPositiveAltitude)
+        );
+        assert_eq!(
+            predict_footprint(
+                &ParachuteConfig {
+                    canopy_sink_rate_mps: 0.0,
+                    ..cfg
+                },
+                &base_state(20.0)
+            ),
+            Err(LandingError::InvalidConfig(
+                "gravity, sink rate, and tau must be positive"
+            ))
+        );
         let fp = predict_footprint(&cfg, &base_state(20.0)).unwrap();
-        assert_eq!(is_footprint_safe(&fp, &SafeZone::Circle { center_xy: [0.0, 0.0], radius_m: 0.0 }), Err(LandingError::InvalidSafeZone));
-        assert_eq!(is_footprint_safe(&fp, &SafeZone::Polygon(vec![[0.0, 0.0], [1.0, 0.0]])), Err(LandingError::InvalidSafeZone));
+        assert_eq!(
+            is_footprint_safe(
+                &fp,
+                &SafeZone::Circle {
+                    center_xy: [0.0, 0.0],
+                    radius_m: 0.0
+                }
+            ),
+            Err(LandingError::InvalidSafeZone)
+        );
+        assert_eq!(
+            is_footprint_safe(&fp, &SafeZone::Polygon(vec![[0.0, 0.0], [1.0, 0.0]])),
+            Err(LandingError::InvalidSafeZone)
+        );
     }
 }

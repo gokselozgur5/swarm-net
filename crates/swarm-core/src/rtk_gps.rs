@@ -117,7 +117,10 @@ mod tests {
         sol.rtcm_age_ms = 2_500;
         assert_eq!(
             validate_solution(&sol, &cfg),
-            Err(RtkError::StaleCorrections { age_ms: 2_500, max_age_ms: 2_000 })
+            Err(RtkError::StaleCorrections {
+                age_ms: 2_500,
+                max_age_ms: 2_000
+            })
         );
     }
 

@@ -59,7 +59,10 @@ struct OpenNode {
 
 impl Ord for OpenNode {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.f_cost.cmp(&self.f_cost).then_with(|| other.g_cost.cmp(&self.g_cost))
+        other
+            .f_cost
+            .cmp(&self.f_cost)
+            .then_with(|| other.g_cost.cmp(&self.g_cost))
     }
 }
 
@@ -94,7 +97,11 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
     let mut open = BinaryHeap::new();
     let mut came_from: HashMap<GridCell, GridCell> = HashMap::new();
     let mut g_score: HashMap<GridCell, i32> = HashMap::from([(start, 0)]);
-    open.push(OpenNode { cell: start, f_cost: octile_heuristic(start, goal), g_cost: 0 });
+    open.push(OpenNode {
+        cell: start,
+        f_cost: octile_heuristic(start, goal),
+        g_cost: 0,
+    });
     while let Some(current) = open.pop() {
         if current.cell == goal {
             return Some(reconstruct_path(&came_from, goal));
@@ -103,8 +110,14 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
             continue;
         }
         for (dx, dy, step_cost) in [
-            (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10),
-            (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14),
+            (1, 0, 10),
+            (-1, 0, 10),
+            (0, 1, 10),
+            (0, -1, 10),
+            (1, 1, 14),
+            (1, -1, 14),
+            (-1, 1, 14),
+            (-1, -1, 14),
         ] {
             let next = GridCell::new(current.cell.x + dx, current.cell.y + dy);
             if !grid.is_walkable(next) {
@@ -115,7 +128,11 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
                 came_from.insert(next, current.cell);
                 g_score.insert(next, tentative_g);
                 let f_cost = tentative_g + octile_heuristic(next, goal);
-                open.push(OpenNode { cell: next, f_cost, g_cost: tentative_g });
+                open.push(OpenNode {
+                    cell: next,
+                    f_cost,
+                    g_cost: tentative_g,
+                });
             }
         }
     }
