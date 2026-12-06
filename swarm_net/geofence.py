@@ -54,7 +54,7 @@ def _point_from(value):
     if isinstance(value, (list, tuple)) and len(value) == 3:
         coords = tuple(_opened_number(item) for item in value)
     elif isinstance(value, dict):
-        coords = (value.get("x"), value.get("y"), value.get("z"))
+        coords = tuple(_opened_number(value.get(name)) for name in ("x", "y", "z"))
     if coords is not None and all(_real_number(item) for item in coords):
         return Vec3(coords[0], coords[1], coords[2])
     return None
