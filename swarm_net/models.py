@@ -46,6 +46,10 @@ class Task:
         target = self.target
         return isinstance(target, Vec3) and target.is_finite()
 
+    def is_done(self) -> bool:
+        """Return True only when the order is finished."""
+        return self.completed is True
+
     def order_id_is_real(self) -> bool:
         """Return True when the order id is a non-empty string."""
         return isinstance(self.task_id, str) and bool(self.task_id)

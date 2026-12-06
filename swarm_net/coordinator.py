@@ -37,7 +37,7 @@ class SwarmCoordinator:
         """Release tasks held by dead or timed-out drones."""
         reclaimed = 0
         for task in tasks.values():
-            if not isinstance(task, Task) or task.completed or task.assigned_to is None:
+            if not isinstance(task, Task) or task.is_done() or task.assigned_to is None:
                 continue
             owner = named_drone(drones, task.assigned_to)
             beat = owner.last_heartbeat if owner is not None else None
@@ -72,7 +72,7 @@ class SwarmCoordinator:
             key=lambda t: (-t.priority, t.task_id),
         )
         for task in ordered:
-            if task.completed or task.assigned_to is not None or not task.target_is_finite():
+            if task.is_done() or task.assigned_to is not None or not task.target_is_finite():
                 continue
             winner: Optional[DroneState] = self._best_bidder(drones, task, jammed)
             key = storage_key(tasks, task)
