@@ -135,7 +135,7 @@ def _zone_entries(zones):
         return (one,) if one is not None else tuple(zones.values())
     if isinstance(zones, (list, tuple)) and zones:
         one = _as_zone(zones)
-        if one is not None and all(_as_zone(item) is None for item in zones):
+        if one is not None and not all(_as_zone(item) is not None for item in zones):
             return (one,)
     return zones
 
