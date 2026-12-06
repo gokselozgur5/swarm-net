@@ -102,7 +102,7 @@ class SwarmSimulation:
         ):
             raise ValueError("speed_mps must be a finite, non-negative number")
         self.speed_mps = speed
-        timeout = self.coordinator.heartbeat_timeout
+        timeout = _opened_number(self.coordinator.heartbeat_timeout)
         if (
             isinstance(timeout, bool)
             or not isinstance(timeout, (int, float))
@@ -110,6 +110,7 @@ class SwarmSimulation:
             or timeout < 0.0
         ):
             raise ValueError("heartbeat_timeout must be a finite, non-negative number")
+        self.coordinator.heartbeat_timeout = timeout
         if not isinstance(self.tasks, dict):
             raise ValueError("tasks must be a map")
         if not isinstance(self.drones, dict):
