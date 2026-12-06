@@ -278,6 +278,19 @@ impl FlightRecorder {
 mod tests {
     use super::*;
 
+    fn construct_recorder() -> Result<(), Box<dyn std::error::Error>> {
+        let _recorder = FlightRecorder::new(RecorderConfig::default())?;
+        Ok(())
+    }
+
+    #[test]
+    fn constructor_question_mark_and_invalid_config_display() {
+        construct_recorder().unwrap();
+        let err = RecorderConfig { capacity: 0, post_trigger_frames: 0, enforce_monotonic_ts: true }.validate().unwrap_err();
+        assert_eq!(err, FlightRecorderError::InvalidCapacity);
+        assert_eq!(err.to_string(), "recorder capacity must be greater than zero");
+    }
+
     fn sample(ts: f64, severity: FrameSeverity, fault_code: u16) -> FlightSample {
         FlightSample { timestamp_s: ts, agent_id: 7, severity, fault_code, position: [ts, 0.0, 10.0], velocity: [1.0, 0.0, 0.0] }
     }
