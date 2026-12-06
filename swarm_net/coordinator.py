@@ -29,7 +29,7 @@ class SwarmCoordinator:
         """Release tasks held by dead or timed-out drones."""
         reclaimed = 0
         for task in tasks.values():
-            if task.completed or task.assigned_to is None:
+            if not isinstance(task, Task) or task.completed or task.assigned_to is None:
                 continue
             owner = drones.get(task.assigned_to)
             beat = owner.last_heartbeat if owner is not None else None
@@ -58,7 +58,7 @@ class SwarmCoordinator:
             (
                 task
                 for task in tasks.values()
-                if task.priority_is_real() and task.order_id_is_real()
+                if isinstance(task, Task) and task.priority_is_real() and task.order_id_is_real()
             ),
             key=lambda t: (-t.priority, t.task_id),
         )

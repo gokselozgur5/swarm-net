@@ -121,7 +121,7 @@ class SwarmSimulation:
 
     def _release_nonfinite_orders(self) -> None:
         for task in self.tasks.values():
-            if task.completed or task.target.is_finite():
+            if not isinstance(task, Task) or task.completed or task.target.is_finite():
                 continue
             owner = self.drones.get(task.assigned_to or "")
             if owner is not None and owner.active_task_id == task.task_id:
@@ -141,7 +141,8 @@ class SwarmSimulation:
         jammed = self.mesh.jammed_nodes
         for task in self.tasks.values():
             if (
-                task.completed
+                not isinstance(task, Task)
+                or task.completed
                 or task.assigned_to is not None
                 or not task.target.is_finite()
                 or not task.priority_is_real()
