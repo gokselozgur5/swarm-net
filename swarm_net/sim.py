@@ -63,6 +63,12 @@ class SwarmSimulation:
             if point is not None:
                 task.target = point
 
+    def _read_positions(self) -> None:
+        for drone in self._each_drone():
+            point = _finite_point(drone.position)
+            if point is not None:
+                drone.position = point
+
     def _name_is_jammed(self, name) -> bool:
         jammed = self.mesh.jammed_nodes
         return isinstance(jammed, set) and isinstance(name, str) and bool(name) and name in jammed
@@ -97,6 +103,7 @@ class SwarmSimulation:
             raise ValueError("simulation clock must stay finite")
         self.sim_time = advanced
         self._read_targets()
+        self._read_positions()
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
