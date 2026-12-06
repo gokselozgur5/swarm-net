@@ -384,4 +384,53 @@ mod tests {
         steps.swap(1, 2);
         assert!(matches!(verify_mission(&steps, tree.root()), Err(MissionChecksumError::ProofRootMismatch { .. })));
     }
+
+    #[test]
+    fn zero_and_high_bytes_share_lowercase_hex() {
+        use std::fmt::Write as _;
+        let zero = Digest256([0; 32]);
+        let zeros = "0".repeat(64);
+        assert_eq!(zero.to_hex(), zeros);
+        let mut dest = String::with_capacity(64);
+        write!(&mut dest, "{zero}").unwrap();
+        assert_eq!(dest, zeros);
+        let mixed = Digest256([
+            0x00, 0x0a, 0x7f, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0xff,
+        ]);
+        let hex = "000a7f80000000000000000000000000000000000000000000000000000000ff";
+        assert_eq!(mixed.to_hex(), hex);
+        dest.clear();
+        write!(&mut dest, "{mixed}").unwrap();
+        assert_eq!(dest, mixed.to_hex());
+    }
+
+    struct RejectWrite;
+
+    impl std::fmt::Write for RejectWrite {
+        fn write_str(&mut self, _: &str) -> std::fmt::Result {
+            Err(std::fmt::Error)
+        }
+    }
+
+    #[test]
+    fn reserved_format_allocates_nothing_and_write_errors_propagate() {
+        use std::fmt::Write as _;
+        let digest = Digest256([
+            0x00, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0,
+        ]);
+        let mut dest = String::with_capacity(64);
+        for _ in 0..8 {
+            dest.clear();
+            write!(&mut dest, "{digest}").unwrap();
+        }
+        crate::test_alloc::reset();
+        for _ in 0..64 {
+            dest.clear();
+            write!(&mut dest, "{digest}").unwrap();
+        }
+        assert_eq!(crate::test_alloc::requests(), 0);
+        assert!(write!(&mut RejectWrite, "{digest}").is_err());
+    }
 }
