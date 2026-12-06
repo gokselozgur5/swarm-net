@@ -2680,6 +2680,32 @@ class TestSwarmNet(unittest.TestCase):
                     self.assertEqual(drones["d1"].position.y, 10.0)
                     self.assertFalse(order.completed)
 
+    def test_point_stored_in_a_sequence_is_walked(self) -> None:
+        """A point stored in a one-item sequence must be walked."""
+        points = (
+            [(40.0, 0.0, 10.0)],
+            ((40.0, 0.0, 10.0),),
+            [[40.0, 0.0, 10.0]],
+            [{"x": 40.0, "y": 0.0, "z": 10.0}],
+        )
+        for target in points:
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", target)
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+        drones = {"d1": DroneState("d1", [(0.0, 0.0, 10.0)])}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertEqual(drones["d1"].position.y, 0.0)
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
