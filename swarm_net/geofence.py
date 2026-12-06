@@ -173,6 +173,7 @@ def _zone_entries(zones):
 
 def _margin(value) -> float:
     """Return a numeric margin, or zero when the reading is not a number."""
+    value = _opened_number(value)
     if _real_number(value):
         return float(value)
     return 0.0
