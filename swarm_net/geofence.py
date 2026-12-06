@@ -128,6 +128,14 @@ def _as_zone(value):
     return None
 
 
+def _zone_entries(zones):
+    """Return one zone dict intact, or the values of a map of zones."""
+    if isinstance(zones, dict):
+        one = _as_zone(zones)
+        return (one,) if one is not None else tuple(zones.values())
+    return zones
+
+
 def _margin(value) -> float:
     """Return a numeric margin, or zero when the reading is not a number."""
     if _real_number(value):
@@ -297,7 +305,7 @@ class GeofenceManager:
         if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
             zones = (zones,)
         elif isinstance(zones, dict):
-            zones = tuple(zones.values())
+            zones = _zone_entries(zones)
         self.zones: List[NoFlyCylinder | NoFlyBox] = list(zones)
         self.safety_margin = safety_margin
 
@@ -306,9 +314,8 @@ class GeofenceManager:
         zones = self.zones
         if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
             return [zones]
-        if isinstance(zones, dict):
-            zones = tuple(zones.values())
-        elif not isinstance(zones, (list, tuple)):
+        zones = _zone_entries(zones)
+        if not isinstance(zones, (list, tuple)):
             return []
         return [zone for item in zones if (zone := _as_zone(item)) is not None]
 
