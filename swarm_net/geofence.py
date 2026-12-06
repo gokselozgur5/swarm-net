@@ -37,23 +37,34 @@ def _box_is_real(lo, hi) -> bool:
     )
 
 
+def _point_from(value):
+    """Return a point from a Vec3 or three numbers."""
+    if _point_is_real(value):
+        return value
+    if isinstance(value, (list, tuple)) and len(value) == 3 and all(_real_number(item) for item in value):
+        return Vec3(value[0], value[1], value[2])
+    return None
+
+
 def _as_zone(value):
     """Return a zone, reading two corners as a box."""
     if isinstance(value, (NoFlyCylinder, NoFlyBox)):
         return value
-    if (
-        isinstance(value, (list, tuple))
-        and len(value) == 2
-        and _point_is_real(value[0])
-        and _point_is_real(value[1])
-    ):
-        return NoFlyBox(value[0], value[1])
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        lo, hi = _point_from(value[0]), _point_from(value[1])
+        if lo is not None and hi is not None:
+            return NoFlyBox(lo, hi)
+    if isinstance(value, (list, tuple)) and len(value) == 6 and all(_real_number(item) for item in value):
+        return NoFlyBox(Vec3(*value[:3]), Vec3(*value[3:]))
     if isinstance(value, (list, tuple)) and len(value) in (3, 5) and all(_real_number(item) for item in value):
         return NoFlyCylinder(*value)
     if isinstance(value, dict):
         cx, cy, radius = value.get("center_x"), value.get("center_y"), value.get("radius")
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
             return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
+        lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
+        if lo is not None and hi is not None:
+            return NoFlyBox(lo, hi)
     return None
 
 
