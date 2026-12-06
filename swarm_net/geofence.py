@@ -54,6 +54,12 @@ def _as_zone(value):
         lo, hi = _point_from(value[0]), _point_from(value[1])
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
+        center, radius = value
+        if _real_number(radius):
+            if isinstance(center, (list, tuple)) and len(center) in (2, 3) and all(_real_number(n) for n in center):
+                return NoFlyCylinder(center[0], center[1], radius)
+            if _point_is_real(center):
+                return NoFlyCylinder(center.x, center.y, radius)
     if isinstance(value, (list, tuple)) and len(value) == 6 and all(_real_number(item) for item in value):
         return NoFlyBox(Vec3(*value[:3]), Vec3(*value[3:]))
     if isinstance(value, (list, tuple)) and len(value) in (3, 5) and all(_real_number(item) for item in value):
