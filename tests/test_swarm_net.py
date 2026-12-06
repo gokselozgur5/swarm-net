@@ -2111,6 +2111,21 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(order.assigned_to, "d1")
         self.assertFalse(order.completed)
 
+    def test_drone_descends_along_a_box_that_holds_the_order(self) -> None:
+        """A drone on a box face must drop toward an order at another height."""
+        box = NoFlyBox(Vec3(10.0, -5.0, 0.0), Vec3(30.0, 5.0, 40.0))
+        fence = GeofenceManager(zones=[box], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 20.0, 30.0))}
+        order = Task("go", Vec3(20.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=10.0)
+        for _ in range(8):
+            sim.step(dt=1.0)
+            self.assertFalse(box.contains(drones["d1"].position, 0.0))
+        self.assertEqual(sim.sim_time, 8.0)
+        self.assertLess(drones["d1"].position.distance_to(order.target), 6.5)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
