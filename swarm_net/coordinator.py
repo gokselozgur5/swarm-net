@@ -39,7 +39,7 @@ class SwarmCoordinator:
                 and math.isfinite(beat)
                 and (now - beat) > self.heartbeat_timeout
             )
-            if owner is None or not owner.alive or aged:
+            if owner is None or not owner.is_alive() or aged:
                 if owner is not None and owner.active_task_id == task.task_id:
                     owner.active_task_id = None
                 task.assigned_to = None
@@ -84,7 +84,7 @@ class SwarmCoordinator:
             d for d in drones.values()
             if (
                 isinstance(d, DroneState)
-                and d.alive
+                and d.is_alive()
                 and d.position_is_finite()
                 and d.drone_id not in blocked
                 and d.active_task_id is None
