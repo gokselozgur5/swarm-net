@@ -33,7 +33,12 @@ impl SpectrumChannel {
         if center_freq_mhz <= 0.0 || bandwidth_mhz <= 0.0 {
             return Err(SpectrumError::InvalidChannel);
         }
-        Ok(Self { id, center_freq_mhz, bandwidth_mhz, noise_floor_dbm })
+        Ok(Self {
+            id,
+            center_freq_mhz,
+            bandwidth_mhz,
+            noise_floor_dbm,
+        })
     }
 
     /// Returns true if two channels overlap in frequency.
@@ -64,10 +69,16 @@ impl SpectrumAllocator {
 
     /// Allocates a non-overlapping channel to a node.
     pub fn allocate(&mut self, node_id: u32, channel_id: u16) -> Result<(), SpectrumError> {
-        let target = self.channels.get(&channel_id).ok_or(SpectrumError::InvalidChannel)?;
+        let target = self
+            .channels
+            .get(&channel_id)
+            .ok_or(SpectrumError::InvalidChannel)?;
         let busy = self.allocations.iter().any(|(&other_node, &other_ch)| {
             other_node != node_id
-                && self.channels.get(&other_ch).is_some_and(|c| c.overlaps(target))
+                && self
+                    .channels
+                    .get(&other_ch)
+                    .is_some_and(|c| c.overlaps(target))
         });
         if busy {
             return Err(SpectrumError::ChannelBusy);
@@ -78,12 +89,17 @@ impl SpectrumAllocator {
 
     /// Releases the channel held by a node.
     pub fn release(&mut self, node_id: u32) -> Result<u16, SpectrumError> {
-        self.allocations.remove(&node_id).ok_or(SpectrumError::NotAllocated)
+        self.allocations
+            .remove(&node_id)
+            .ok_or(SpectrumError::NotAllocated)
     }
 
     /// Computes SNR in dB for a given signal power on a channel.
     pub fn channel_snr_db(&self, channel_id: u16, signal_dbm: f64) -> Result<f64, SpectrumError> {
-        let ch = self.channels.get(&channel_id).ok_or(SpectrumError::InvalidChannel)?;
+        let ch = self
+            .channels
+            .get(&channel_id)
+            .ok_or(SpectrumError::InvalidChannel)?;
         Ok(signal_dbm - ch.noise_floor_dbm)
     }
 }
@@ -94,8 +110,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_channel() {
-        assert_eq!(SpectrumChannel::new(1, 0.0, 20.0, -95.0), Err(SpectrumError::InvalidChannel));
-        assert_eq!(SpectrumChannel::new(1, 2412.0, -5.0, -95.0), Err(SpectrumError::InvalidChannel));
+        assert_eq!(
+            SpectrumChannel::new(1, 0.0, 20.0, -95.0),
+            Err(SpectrumError::InvalidChannel)
+        );
+        assert_eq!(
+            SpectrumChannel::new(1, 2412.0, -5.0, -95.0),
+            Err(SpectrumError::InvalidChannel)
+        );
     }
 
     #[test]

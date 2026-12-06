@@ -56,10 +56,22 @@ impl SarGridPlanner {
                 let id = row * cols + col;
                 let center_x = config.origin_x + (col as f64 + 0.5) * config.cell_size_m;
                 let center_y = config.origin_y + (row as f64 + 0.5) * config.cell_size_m;
-                sectors.push(SarSector { id, row, col, center_x, center_y, visited: false });
+                sectors.push(SarSector {
+                    id,
+                    row,
+                    col,
+                    center_x,
+                    center_y,
+                    visited: false,
+                });
             }
         }
-        Ok(Self { config, rows, cols, sectors })
+        Ok(Self {
+            config,
+            rows,
+            cols,
+            sectors,
+        })
     }
 
     /// Returns the grid dimensions as `(rows, cols)`.
@@ -73,7 +85,10 @@ impl SarGridPlanner {
     }
 
     /// Generates lawnmower (boustrophedon) `[x, y, z]` waypoints partitioned across `agent_count`.
-    pub fn lawnmower_waypoints(&self, agent_count: usize) -> Result<Vec<Vec<[f64; 3]>>, SarGridError> {
+    pub fn lawnmower_waypoints(
+        &self,
+        agent_count: usize,
+    ) -> Result<Vec<Vec<[f64; 3]>>, SarGridError> {
         if agent_count == 0 {
             return Err(SarGridError::InvalidAgentCount);
         }
@@ -144,6 +159,9 @@ mod tests {
         assert!(planner.mark_visited(2));
         assert!(!planner.mark_visited(99));
         assert!((planner.coverage_ratio() - 0.5).abs() < f64::EPSILON);
-        assert_eq!(planner.lawnmower_waypoints(0), Err(SarGridError::InvalidAgentCount));
+        assert_eq!(
+            planner.lawnmower_waypoints(0),
+            Err(SarGridError::InvalidAgentCount)
+        );
     }
 }

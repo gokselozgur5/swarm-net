@@ -118,13 +118,20 @@ impl SarSweepConfig {
             return Err(SarSweepError::NonFiniteInput);
         }
         if self.sweep_width_m <= 0.0 || self.track_spacing_m <= 0.0 {
-            return Err(SarSweepError::InvalidConfig("sweep width and spacing must be > 0"));
+            return Err(SarSweepError::InvalidConfig(
+                "sweep width and spacing must be > 0",
+            ));
         }
         if self.search_radius_m <= 0.0 || self.cross_track_extent_m <= 0.0 {
             return Err(SarSweepError::InvalidConfig("search extents must be > 0"));
         }
-        if self.cruise_airspeed_mps <= 0.0 || !(0.0..1.0).contains(&self.target_pod) || self.target_pod == 0.0 {
-            return Err(SarSweepError::InvalidConfig("invalid airspeed or target POD"));
+        if self.cruise_airspeed_mps <= 0.0
+            || !(0.0..1.0).contains(&self.target_pod)
+            || self.target_pod == 0.0
+        {
+            return Err(SarSweepError::InvalidConfig(
+                "invalid airspeed or target POD",
+            ));
         }
         if self.max_waypoints < 2 {
             return Err(SarSweepError::InvalidConfig("max_waypoints must be >= 2"));
@@ -138,7 +145,11 @@ impl SarSweepConfig {
 
 /// Computes IAMSAR coverage factor `W / S` for sweep width and track spacing.
 pub fn compute_coverage_factor(sweep_width_m: f64, track_spacing_m: f64) -> f64 {
-    if !sweep_width_m.is_finite() || !track_spacing_m.is_finite() || sweep_width_m <= 0.0 || track_spacing_m <= 0.0 {
+    if !sweep_width_m.is_finite()
+        || !track_spacing_m.is_finite()
+        || sweep_width_m <= 0.0
+        || track_spacing_m <= 0.0
+    {
         return 0.0;
     }
     sweep_width_m / track_spacing_m
@@ -156,7 +167,11 @@ pub fn compute_single_pass_pod(sweep_width_m: f64, track_spacing_m: f64) -> f64 
 /// Accumulates independent pass PODs as `1 - prod(1 - pod_i)`.
 pub fn compute_cumulative_pod(pass_pods: &[f64]) -> f64 {
     let miss_prob = pass_pods.iter().fold(1.0_f64, |acc, &p| {
-        let clamped = if p.is_finite() { p.clamp(0.0, 1.0) } else { 0.0 };
+        let clamped = if p.is_finite() {
+            p.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         acc * (1.0 - clamped)
     });
     (1.0 - miss_prob).clamp(0.0, 1.0)
@@ -186,7 +201,9 @@ pub fn solve_wind_crab(
 ) -> Result<(f64, f64, f64), SarSweepError> {
     let norm = track_dir_xy[0].hypot(track_dir_xy[1]);
     if !norm.is_finite() || norm <= 1e-9 || !airspeed_mps.is_finite() || airspeed_mps <= 0.0 {
-        return Err(SarSweepError::InvalidConfig("invalid track direction or airspeed"));
+        return Err(SarSweepError::InvalidConfig(
+            "invalid track direction or airspeed",
+        ));
     }
     let (ux, uy) = (track_dir_xy[0] / norm, track_dir_xy[1] / norm);
     let along_wind = wind_enu_mps.x * ux + wind_enu_mps.y * uy;
@@ -208,7 +225,11 @@ pub fn solve_wind_crab(
     Ok((groundspeed, air_heading, crab_angle))
 }
 
-fn generate_expanding_square_local(spacing_m: f64, max_radius_m: f64, max_waypoints: usize) -> Vec<[f64; 2]> {
+fn generate_expanding_square_local(
+    spacing_m: f64,
+    max_radius_m: f64,
+    max_waypoints: usize,
+) -> Vec<[f64; 2]> {
     const DIRS: [[f64; 2]; 4] = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
     let mut pts = vec![[0.0, 0.0]];
     let (mut x, mut y) = (0.0, 0.0);
@@ -280,21 +301,33 @@ fn solve_drifted_leg(
         if delta.x.hypot(delta.y) <= 1e-6 {
             return Ok((
                 SweepWaypoint {
-                    position_enu_m: target, eta_s: prev_eta_s,
-                    track_heading_rad: cfg.heading_rad, air_heading_rad: cfg.heading_rad,
-                    crab_angle_rad: 0.0, groundspeed_mps: cfg.cruise_airspeed_mps, leg_pod,
+                    position_enu_m: target,
+                    eta_s: prev_eta_s,
+                    track_heading_rad: cfg.heading_rad,
+                    air_heading_rad: cfg.heading_rad,
+                    crab_angle_rad: 0.0,
+                    groundspeed_mps: cfg.cruise_airspeed_mps,
+                    leg_pod,
                 },
                 0.0,
             ));
         }
-        (gs, air_h, crab) = solve_wind_crab([delta.x, delta.y], cfg.cruise_airspeed_mps, cfg.wind_enu_mps)?;
+        (gs, air_h, crab) = solve_wind_crab(
+            [delta.x, delta.y],
+            cfg.cruise_airspeed_mps,
+            cfg.wind_enu_mps,
+        )?;
         dt = delta.norm() / gs;
     }
     let delta = target.sub(prev_pos);
     let wp = SweepWaypoint {
-        position_enu_m: target, eta_s: prev_eta_s + dt,
-        track_heading_rad: delta.y.atan2(delta.x), air_heading_rad: air_h,
-        crab_angle_rad: crab, groundspeed_mps: gs, leg_pod,
+        position_enu_m: target,
+        eta_s: prev_eta_s + dt,
+        track_heading_rad: delta.y.atan2(delta.x),
+        air_heading_rad: air_h,
+        crab_angle_rad: crab,
+        groundspeed_mps: gs,
+        leg_pod,
     };
     Ok((wp, delta.norm()))
 }
@@ -331,7 +364,13 @@ pub fn plan_sar_sweep(cfg: &SarSweepConfig) -> Result<SweepPlan, SarSweepError> 
     for pt in local.iter().skip(1) {
         let prev = *waypoints.last().expect("at least one waypoint");
         let base_target = rotate_local_to_enu(cfg.datum_enu_m, *pt, cos_h, sin_h);
-        let (wp, dist) = solve_drifted_leg(prev.position_enu_m, prev.eta_s, base_target, cfg, single_pass_pod)?;
+        let (wp, dist) = solve_drifted_leg(
+            prev.position_enu_m,
+            prev.eta_s,
+            base_target,
+            cfg,
+            single_pass_pod,
+        )?;
         total_distance_m += dist;
         waypoints.push(wp);
     }
@@ -362,7 +401,10 @@ mod tests {
 
         cfg = SarSweepConfig::default();
         cfg.target_pod = 1.0;
-        assert!(matches!(cfg.validate(), Err(SarSweepError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(SarSweepError::InvalidConfig(_))
+        ));
 
         cfg = SarSweepConfig::default();
         cfg.wind_enu_mps = Vec3::new(15.0, 0.0, 0.0);
@@ -402,9 +444,18 @@ mod tests {
         let plan = plan_sar_sweep(&cfg).expect("valid plan");
         assert!(plan.waypoints.len() <= 8);
         assert_eq!(plan.waypoints[0].position_enu_m, cfg.datum_enu_m);
-        let d01 = plan.waypoints[1].position_enu_m.sub(plan.waypoints[0].position_enu_m).norm();
-        let d12 = plan.waypoints[2].position_enu_m.sub(plan.waypoints[1].position_enu_m).norm();
-        let d23 = plan.waypoints[3].position_enu_m.sub(plan.waypoints[2].position_enu_m).norm();
+        let d01 = plan.waypoints[1]
+            .position_enu_m
+            .sub(plan.waypoints[0].position_enu_m)
+            .norm();
+        let d12 = plan.waypoints[2]
+            .position_enu_m
+            .sub(plan.waypoints[1].position_enu_m)
+            .norm();
+        let d23 = plan.waypoints[3]
+            .position_enu_m
+            .sub(plan.waypoints[2].position_enu_m)
+            .norm();
         assert!((d01 - 20.0).abs() < 1e-6);
         assert!((d12 - 20.0).abs() < 1e-6);
         assert!((d23 - 40.0).abs() < 1e-6);
@@ -424,7 +475,9 @@ mod tests {
         };
         let plan = plan_sar_sweep(&cfg).expect("valid parallel plan");
         assert_eq!(plan.waypoints.len(), 4);
-        let leg = plan.waypoints[1].position_enu_m.sub(plan.waypoints[0].position_enu_m);
+        let leg = plan.waypoints[1]
+            .position_enu_m
+            .sub(plan.waypoints[0].position_enu_m);
         assert!(leg.x.abs() < 1e-6);
         assert!((leg.y - 100.0).abs() < 1e-6);
     }
