@@ -66,6 +66,12 @@ class SwarmSimulation:
                 if drone.active_task_id == task.task_id:
                     drone.active_task_id = None
                 continue
+            previous_id = drone.active_task_id
+            if previous_id and previous_id != task.task_id:
+                previous = self.tasks.get(previous_id)
+                if previous is not None and not previous.completed and previous.assigned_to == drone_id:
+                    previous.assigned_to = None
+            self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
 
     def _has_live_link(self, drone: DroneState) -> bool:
