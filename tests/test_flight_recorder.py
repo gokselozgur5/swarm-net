@@ -160,3 +160,31 @@ def test_valid_fault_after_strict_json_rejection_freezes_and_exports() -> None:
     rec.record(4.0, "imu", {"v": 4})
     assert rec.state == RecorderState.FROZEN
     FlightDump.from_json(rec.dump_json(), verify=True)
+
+
+def _one_frame_recorder() -> FlightRecorder:
+    return FlightRecorder(FlightRecorderConfig(capacity=1, pre_fault_frames=1, post_fault_frames=0))
+
+
+def test_nested_string_keys_round_trip_with_float_timestamp() -> None:
+    rec = _one_frame_recorder()
+    payload = {"reading": {"2": 0.2, "10": 1.0}}
+    rec.record(1.0, "baro", payload, fault_flag=True, fault_reason="flag")
+    restored = FlightDump.from_json(rec.dump_json(), verify=True)
+    frame = restored.frames[0]
+    assert frame.timestamp_s == 1.0 and frame.payload["reading"] == payload["reading"]
+
+
+def test_integer_and_ambiguous_keys_leave_recorder_matching_control() -> None:
+    control = _one_frame_recorder()
+    rec = _one_frame_recorder()
+    with pytest.raises(ValueError, match="mapping keys"):
+        rec.record(1.0, "baro", {"reading": {2: "a", 10: "b"}}, fault_flag=True, fault_reason="flag")
+    assert rec.count == control.count and rec.state == control.state and rec.dump() == control.dump()
+    with pytest.raises(ValueError, match="ambiguous"):
+        rec.record(1.0, "baro", {"reading": {2: "a", "2": "b"}}, fault_flag=True, fault_reason="flag")
+    good = {"reading": {"2": 0.2, "10": 1.0}}
+    rec.record(1.0, "baro", good, fault_flag=True, fault_reason="flag")
+    control.record(1.0, "baro", good, fault_flag=True, fault_reason="flag")
+    assert rec.count == control.count and rec.state == control.state and rec.dump() == control.dump()
+    FlightDump.from_json(rec.dump_json(), verify=True)
