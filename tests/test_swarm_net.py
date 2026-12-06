@@ -1340,6 +1340,20 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.y, 10.0)
         self.assertFalse(order.completed)
 
+    def test_swapped_nofly_box_is_not_flown_through(self) -> None:
+        """A no-fly box with swapped corners must still be avoided."""
+        box = NoFlyBox(Vec3(20.0, 5.0, 0.0), Vec3(10.0, -5.0, 40.0))
+        fence = GeofenceManager(zones=[box], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0, geofence=fence)
+        for _ in range(4):
+            sim.step(dt=1.0)
+            self.assertTrue(fence.is_safe(drones["d1"].position))
+        self.assertFalse(order.completed)
+        self.assertGreater(drones["d1"].position.y, 0.0)
+        self.assertLess(drones["d1"].position.x, 40.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
