@@ -13,6 +13,10 @@ class Vec3:
     y: float
     z: float
 
+    def is_finite(self) -> bool:
+        """Return True when every component is a finite number."""
+        return math.isfinite(self.x) and math.isfinite(self.y) and math.isfinite(self.z)
+
     def distance_to(self, other: "Vec3") -> float:
         """Return Euclidean distance to another 3D point."""
         return math.sqrt(
