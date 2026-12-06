@@ -101,7 +101,8 @@ class DroneState:
 
     def charge(self) -> float | None:
         """Return the battery reading when it is a finite number."""
-        value = self.battery
+        value = _opened_number(self.battery)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             return None
+        self.battery = value
         return float(value)
