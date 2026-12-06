@@ -1,11 +1,12 @@
 """Unit tests for stdlib REST API server."""
 
+import io
 import json
 import threading
 import unittest
 from urllib import error as urlerror, request as urlrequest
 
-from swarm_net.api_server import SwarmAPIState, create_server
+from swarm_net.api_server import SwarmAPIState, SwarmRequestHandler, create_server
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.service_auth import MAX_VISION_DETECTIONS, authorization_header
 from swarm_net.sim import SwarmSimulation
@@ -92,3 +93,48 @@ class TestAPIServer(unittest.TestCase):
         self.assertEqual(code, 429)
         _, state = self._req("GET", "/swarm/state")
         self.assertEqual(state["detections_count"], MAX_VISION_DETECTIONS)
+
+
+class _Reader:
+    def __init__(self, payload: bytes) -> None:
+        self._buf, self.calls = io.BytesIO(payload), 0
+
+    def read(self, n: int) -> bytes:
+        self.calls += 1
+        return self._buf.read(n)
+
+
+def _framed_post(length: str, payload: bytes) -> object:
+    sim = SwarmSimulation(drones={"d1": DroneState("d1", Vec3(0.0, 0.0, 1.0))}, tasks={})
+    post = SwarmRequestHandler.__new__(SwarmRequestHandler)
+    post.api_state = SwarmAPIState(sim=sim)
+    post.api_token = _TEST_TOKEN
+    post.path = "/swarm/step"
+    post.headers = {"Content-Length": length, **authorization_header(_TEST_TOKEN)}
+    post.rfile = _Reader(payload)
+    post.wfile = io.BytesIO()
+    post.status = None
+    post.json_body_limit = 4
+    post.send_response = lambda code, message=None: setattr(post, "status", code)
+    post.send_header = lambda *_a: None
+    post.end_headers = lambda: None
+    return post
+
+
+class TestJsonRequestReader(unittest.TestCase):
+    def test_exact_object_decodes(self) -> None:
+        self.assertEqual(SwarmRequestHandler._read_json(_framed_post("2", b"{}")), {})
+
+    def test_short_or_invalid_length_is_client_error(self) -> None:
+        for length, payload in (("3", b"{}"), ("-1", b"")):
+            post = _framed_post(length, payload)
+            SwarmRequestHandler.do_POST(post)
+            self.assertEqual(post.status, 400)
+            self.assertEqual(post.api_state.sim.sim_time, 0.0)
+
+    def test_one_byte_over_limit_is_too_large_before_read(self) -> None:
+        post = _framed_post("5", b"{}")
+        SwarmRequestHandler.do_POST(post)
+        self.assertEqual(post.status, 413)
+        self.assertEqual(post.rfile.calls, 0)
+        self.assertEqual(post.api_state.sim.sim_time, 0.0)
