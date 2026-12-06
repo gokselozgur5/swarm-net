@@ -56,7 +56,10 @@ pub struct VioEstimator {
 impl VioEstimator {
     /// Creates a new VIO estimator with the given configuration.
     pub fn new(config: VioConfig) -> Self {
-        Self { config, state: VioState::default() }
+        Self {
+            config,
+            state: VioState::default(),
+        }
     }
 
     /// Returns the current estimated state.
@@ -122,13 +125,21 @@ mod tests {
     fn visual_update_fuses_velocity_and_rejects_low_features() {
         let mut vio = VioEstimator::new(VioConfig::default());
         vio.update_visual(
-            VisualFeature { delta_pos_m: Vec3::new(1.0, 0.0, 0.0), quality: 1.0, tracked_count: 3 },
+            VisualFeature {
+                delta_pos_m: Vec3::new(1.0, 0.0, 0.0),
+                quality: 1.0,
+                tracked_count: 3,
+            },
             0.1,
         );
         assert_eq!(vio.state().position_m.x, 0.0);
 
         vio.update_visual(
-            VisualFeature { delta_pos_m: Vec3::new(1.0, 0.0, 0.0), quality: 1.0, tracked_count: 20 },
+            VisualFeature {
+                delta_pos_m: Vec3::new(1.0, 0.0, 0.0),
+                quality: 1.0,
+                tracked_count: 20,
+            },
             0.1,
         );
         assert!(vio.state().velocity_mps.x > 3.0);

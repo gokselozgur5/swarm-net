@@ -33,7 +33,11 @@ impl Vec3 {
 
     pub fn clamp_norm(self, max_norm: f64) -> Self {
         let n = self.norm();
-        if n > max_norm && n > 1e-12 { self.scale(max_norm / n) } else { self }
+        if n > max_norm && n > 1e-12 {
+            self.scale(max_norm / n)
+        } else {
+            self
+        }
     }
 }
 

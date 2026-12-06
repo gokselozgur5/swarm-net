@@ -36,10 +36,7 @@ fn euclidean_distance(a: &Vec3, b: &Vec3) -> f64 {
 }
 
 /// Select the nearest available drone to `target`.
-pub fn select_nearest_drone(
-    target: &Vec3,
-    candidates: &[DroneCandidate],
-) -> Option<(u32, f64)> {
+pub fn select_nearest_drone(target: &Vec3, candidates: &[DroneCandidate]) -> Option<(u32, f64)> {
     candidates
         .iter()
         .filter(|c| c.available)
@@ -95,16 +92,29 @@ mod tests {
     use super::*;
 
     fn drone(id: u32, x: f64, y: f64, available: bool) -> DroneCandidate {
-        DroneCandidate { drone_id: id, position: Vec3::new(x, y, 0.0), available }
+        DroneCandidate {
+            drone_id: id,
+            position: Vec3::new(x, y, 0.0),
+            available,
+        }
     }
 
     fn det(id: u64, conf: f64, x: f64, y: f64) -> Detection {
-        Detection { id, label: "target".to_string(), confidence: conf, position: Vec3::new(x, y, 0.0) }
+        Detection {
+            id,
+            label: "target".to_string(),
+            confidence: conf,
+            position: Vec3::new(x, y, 0.0),
+        }
     }
 
     #[test]
     fn selects_nearest_available_drone() {
-        let candidates = vec![drone(1, 0.0, 0.0, false), drone(2, 10.0, 0.0, true), drone(3, 3.0, 4.0, true)];
+        let candidates = vec![
+            drone(1, 0.0, 0.0, false),
+            drone(2, 10.0, 0.0, true),
+            drone(3, 3.0, 4.0, true),
+        ];
         let task = handoff_detection(&det(10, 0.9, 0.0, 0.0), &candidates, 0.5).unwrap();
         assert_eq!(task.drone_id, 3);
         assert!((task.distance - 5.0).abs() < 1e-9);

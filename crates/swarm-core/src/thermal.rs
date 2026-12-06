@@ -69,7 +69,12 @@ impl ThermalMonitor {
         {
             return Err(ThermalError::InvalidThresholds);
         }
-        Ok(Self { config, level: ThermalLevel::Normal, last_temp_c: None, max_temp_c: None })
+        Ok(Self {
+            config,
+            level: ThermalLevel::Normal,
+            last_temp_c: None,
+            max_temp_c: None,
+        })
     }
 
     /// Updates the monitor with a new temperature reading in Celsius.
@@ -145,15 +150,24 @@ mod tests {
     fn rejects_invalid_thresholds() {
         let mut cfg = ThermalConfig::default();
         cfg.critical_c = cfg.warning_c;
-        assert_eq!(ThermalMonitor::new(cfg).unwrap_err(), ThermalError::InvalidThresholds);
+        assert_eq!(
+            ThermalMonitor::new(cfg).unwrap_err(),
+            ThermalError::InvalidThresholds
+        );
 
         for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.01, 1.01] {
             let mut warn = ThermalConfig::default();
             warn.warning_throttle = bad;
-            assert_eq!(ThermalMonitor::new(warn).unwrap_err(), ThermalError::InvalidThresholds);
+            assert_eq!(
+                ThermalMonitor::new(warn).unwrap_err(),
+                ThermalError::InvalidThresholds
+            );
             let mut crit = ThermalConfig::default();
             crit.critical_throttle = bad;
-            assert_eq!(ThermalMonitor::new(crit).unwrap_err(), ThermalError::InvalidThresholds);
+            assert_eq!(
+                ThermalMonitor::new(crit).unwrap_err(),
+                ThermalError::InvalidThresholds
+            );
         }
 
         for edge in [0.0_f32, 1.0] {
@@ -213,7 +227,10 @@ mod tests {
     #[test]
     fn rejects_non_finite_and_resets_cleanly() {
         let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
-        assert_eq!(mon.update(f32::NAN).unwrap_err(), ThermalError::NonFiniteTemperature);
+        assert_eq!(
+            mon.update(f32::NAN).unwrap_err(),
+            ThermalError::NonFiniteTemperature
+        );
         mon.update(80.0).unwrap();
         mon.reset();
         assert_eq!(mon.level(), ThermalLevel::Normal);

@@ -77,13 +77,19 @@ impl TetherWinchConfig {
             || !self.min_ground_clearance_m.is_finite()
             || self.min_ground_clearance_m < 0.0
         {
-            return Err(TetherWinchError::InvalidConfig("non-finite or non-positive bound"));
+            return Err(TetherWinchError::InvalidConfig(
+                "non-finite or non-positive bound",
+            ));
         }
         if self.min_altitude_m >= self.max_altitude_m {
-            return Err(TetherWinchError::InvalidConfig("min_altitude_m must be < max_altitude_m"));
+            return Err(TetherWinchError::InvalidConfig(
+                "min_altitude_m must be < max_altitude_m",
+            ));
         }
         if self.max_altitude_m > self.max_length_m {
-            return Err(TetherWinchError::InvalidConfig("max_altitude_m exceeds max_length_m"));
+            return Err(TetherWinchError::InvalidConfig(
+                "max_altitude_m exceeds max_length_m",
+            ));
         }
         Ok(())
     }
@@ -94,7 +100,11 @@ const AIR_DENSITY_KG_M3: f64 = 1.225;
 const CABLE_DRAG_COEFF: f64 = 1.1;
 
 fn cable_wind_load_per_m(config: &TetherWinchConfig, wind_speed_mps: f64) -> f64 {
-    0.5 * AIR_DENSITY_KG_M3 * wind_speed_mps * wind_speed_mps * CABLE_DRAG_COEFF * config.cable_diameter_m
+    0.5 * AIR_DENSITY_KG_M3
+        * wind_speed_mps
+        * wind_speed_mps
+        * CABLE_DRAG_COEFF
+        * config.cable_diameter_m
 }
 
 /// Estimates winch cable tension (N) from base pull, cable weight, and wind drag.
@@ -105,7 +115,10 @@ pub fn estimate_tension_n(
     wind_speed_mps: f64,
 ) -> Result<f64, TetherWinchError> {
     config.validate()?;
-    if [deployed_m, base_pull_n, wind_speed_mps].iter().any(|v| !v.is_finite()) {
+    if [deployed_m, base_pull_n, wind_speed_mps]
+        .iter()
+        .any(|v| !v.is_finite())
+    {
         return Err(TetherWinchError::NonFiniteInput);
     }
     if deployed_m < 0.0 || base_pull_n < 0.0 || wind_speed_mps < 0.0 {
@@ -125,7 +138,10 @@ pub fn estimate_catenary_sag_m(
     wind_speed_mps: f64,
 ) -> Result<f64, TetherWinchError> {
     config.validate()?;
-    if [span_m, deployed_m, tension_n, wind_speed_mps].iter().any(|v| !v.is_finite()) {
+    if [span_m, deployed_m, tension_n, wind_speed_mps]
+        .iter()
+        .any(|v| !v.is_finite())
+    {
         return Err(TetherWinchError::NonFiniteInput);
     }
     if span_m < 0.0 || deployed_m < 0.0 || tension_n < 0.0 || wind_speed_mps < 0.0 {
@@ -133,8 +149,16 @@ pub fn estimate_catenary_sag_m(
     }
     let w_eff = (config.cable_linear_mass_kg_per_m * GRAVITY_MPS2)
         .hypot(cable_wind_load_per_m(config, wind_speed_mps));
-    let load_sag = if tension_n > 1e-6 { (w_eff * span_m * span_m) / (8.0 * tension_n) } else { 0.5 * deployed_m };
-    let excess_sag = if deployed_m > span_m { (0.375 * span_m * (deployed_m - span_m)).sqrt() } else { 0.0 };
+    let load_sag = if tension_n > 1e-6 {
+        (w_eff * span_m * span_m) / (8.0 * tension_n)
+    } else {
+        0.5 * deployed_m
+    };
+    let excess_sag = if deployed_m > span_m {
+        (0.375 * span_m * (deployed_m - span_m)).sqrt()
+    } else {
+        0.0
+    };
     Ok(load_sag + excess_sag)
 }
 
@@ -150,14 +174,18 @@ pub fn evaluate_tether_envelope(
     base_pull_n: f64,
     wind_speed_mps: f64,
 ) -> Result<TetherEvaluation, TetherWinchError> {
-    if [anchor_z_m, vehicle_dx_m, vehicle_dy_m, vehicle_z_m].iter().any(|v| !v.is_finite()) {
+    if [anchor_z_m, vehicle_dx_m, vehicle_dy_m, vehicle_z_m]
+        .iter()
+        .any(|v| !v.is_finite())
+    {
         return Err(TetherWinchError::NonFiniteInput);
     }
     let horiz_m = vehicle_dx_m.hypot(vehicle_dy_m);
     let dz_m = vehicle_z_m - anchor_z_m;
     let span_m = horiz_m.hypot(dz_m);
     let tension_n = estimate_tension_n(config, deployed_m, base_pull_n, wind_speed_mps)?;
-    let catenary_sag_m = estimate_catenary_sag_m(config, span_m, deployed_m, tension_n, wind_speed_mps)?;
+    let catenary_sag_m =
+        estimate_catenary_sag_m(config, span_m, deployed_m, tension_n, wind_speed_mps)?;
     let lowest_cable_z_m = 0.5 * (anchor_z_m + vehicle_z_m) - catenary_sag_m;
     let status = if dz_m < config.min_altitude_m {
         EnvelopeStatus::BelowMinAltitude
@@ -195,7 +223,10 @@ impl TetherWinchController {
     /// Creates a new winch controller after validating configuration bounds.
     pub fn new(config: TetherWinchConfig) -> Result<Self, TetherWinchError> {
         config.validate()?;
-        Ok(Self { config, deployed_m: 0.0 })
+        Ok(Self {
+            config,
+            deployed_m: 0.0,
+        })
     }
 
     pub fn deployed_m(&self) -> f64 {
@@ -207,7 +238,12 @@ impl TetherWinchController {
     }
 
     /// Adjusts deployed cable length while enforcing length and tension caps.
-    pub fn set_deployed_length(&mut self, target_m: f64, base_pull_n: f64, wind_speed_mps: f64) -> Result<f64, TetherWinchError> {
+    pub fn set_deployed_length(
+        &mut self,
+        target_m: f64,
+        base_pull_n: f64,
+        wind_speed_mps: f64,
+    ) -> Result<f64, TetherWinchError> {
         if !target_m.is_finite() {
             return Err(TetherWinchError::NonFiniteInput);
         }
@@ -215,19 +251,42 @@ impl TetherWinchController {
             return Err(TetherWinchError::NegativeValue);
         }
         if target_m > self.config.max_length_m {
-            return Err(TetherWinchError::MaxLengthExceeded { requested_m: target_m, max_m: self.config.max_length_m });
+            return Err(TetherWinchError::MaxLengthExceeded {
+                requested_m: target_m,
+                max_m: self.config.max_length_m,
+            });
         }
         let tension_n = estimate_tension_n(&self.config, target_m, base_pull_n, wind_speed_mps)?;
         if tension_n > self.config.max_tension_n {
-            return Err(TetherWinchError::TensionLimitExceeded { tension_n, max_n: self.config.max_tension_n });
+            return Err(TetherWinchError::TensionLimitExceeded {
+                tension_n,
+                max_n: self.config.max_tension_n,
+            });
         }
         self.deployed_m = target_m;
         Ok(tension_n)
     }
 
     /// Evaluates the current deployed cable against a vehicle position.
-    pub fn evaluate_vehicle(&self, anchor_z_m: f64, dx_m: f64, dy_m: f64, z_m: f64, base_pull_n: f64, wind_speed_mps: f64) -> Result<TetherEvaluation, TetherWinchError> {
-        evaluate_tether_envelope(&self.config, anchor_z_m, dx_m, dy_m, z_m, self.deployed_m, base_pull_n, wind_speed_mps)
+    pub fn evaluate_vehicle(
+        &self,
+        anchor_z_m: f64,
+        dx_m: f64,
+        dy_m: f64,
+        z_m: f64,
+        base_pull_n: f64,
+        wind_speed_mps: f64,
+    ) -> Result<TetherEvaluation, TetherWinchError> {
+        evaluate_tether_envelope(
+            &self.config,
+            anchor_z_m,
+            dx_m,
+            dy_m,
+            z_m,
+            self.deployed_m,
+            base_pull_n,
+            wind_speed_mps,
+        )
     }
 }
 
@@ -240,11 +299,26 @@ mod tests {
         let mut cfg = TetherWinchConfig::default();
         assert!(cfg.validate().is_ok());
         cfg.min_altitude_m = cfg.max_altitude_m;
-        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
-        cfg = TetherWinchConfig { max_altitude_m: 150.0, ..TetherWinchConfig::default() };
-        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
-        cfg = TetherWinchConfig { cable_diameter_m: 0.0, ..TetherWinchConfig::default() };
-        assert!(matches!(cfg.validate(), Err(TetherWinchError::InvalidConfig(_))));
+        assert!(matches!(
+            cfg.validate(),
+            Err(TetherWinchError::InvalidConfig(_))
+        ));
+        cfg = TetherWinchConfig {
+            max_altitude_m: 150.0,
+            ..TetherWinchConfig::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(TetherWinchError::InvalidConfig(_))
+        ));
+        cfg = TetherWinchConfig {
+            cable_diameter_m: 0.0,
+            ..TetherWinchConfig::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(TetherWinchError::InvalidConfig(_))
+        ));
     }
 
     #[test]
@@ -253,8 +327,14 @@ mod tests {
         let calm = estimate_tension_n(&cfg, 50.0, 20.0, 0.0).unwrap();
         let windy = estimate_tension_n(&cfg, 50.0, 20.0, 15.0).unwrap();
         assert!(windy > calm);
-        assert_eq!(estimate_tension_n(&cfg, -1.0, 10.0, 0.0), Err(TetherWinchError::NegativeValue));
-        assert_eq!(estimate_tension_n(&cfg, 10.0, f64::NAN, 0.0), Err(TetherWinchError::NonFiniteInput));
+        assert_eq!(
+            estimate_tension_n(&cfg, -1.0, 10.0, 0.0),
+            Err(TetherWinchError::NegativeValue)
+        );
+        assert_eq!(
+            estimate_tension_n(&cfg, 10.0, f64::NAN, 0.0),
+            Err(TetherWinchError::NonFiniteInput)
+        );
     }
 
     #[test]
@@ -296,7 +376,9 @@ mod tests {
         let mut ctrl = TetherWinchController::new(cfg).unwrap();
         assert!(ctrl.set_deployed_length(30.0, 25.0, 6.0).is_ok());
         assert_eq!(ctrl.deployed_m(), 30.0);
-        let eval = ctrl.evaluate_vehicle(0.5, 10.0, 0.0, 20.5, 25.0, 6.0).unwrap();
+        let eval = ctrl
+            .evaluate_vehicle(0.5, 10.0, 0.0, 20.5, 25.0, 6.0)
+            .unwrap();
         assert!(eval.is_safe);
 
         assert!(matches!(

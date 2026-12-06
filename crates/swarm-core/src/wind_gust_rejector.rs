@@ -57,27 +57,44 @@ impl WindRejectorConfig {
     /// Validates physical constants, observer gains, and actuation limits.
     pub fn validate(&self) -> Result<(), WindGustError> {
         let vals = [
-            self.mass_kg, self.drag_coeff_n_per_mps, self.gravity_mps2,
-            self.observer_cutoff_hz, self.baseline_cutoff_hz, self.airspeed_blend_gain,
-            self.feedforward_gain, self.gust_threshold_mps, self.gust_accel_threshold_mps2,
-            self.max_ff_accel_mps2, self.max_tilt_rad, self.max_tilt_rate_rad_s,
+            self.mass_kg,
+            self.drag_coeff_n_per_mps,
+            self.gravity_mps2,
+            self.observer_cutoff_hz,
+            self.baseline_cutoff_hz,
+            self.airspeed_blend_gain,
+            self.feedforward_gain,
+            self.gust_threshold_mps,
+            self.gust_accel_threshold_mps2,
+            self.max_ff_accel_mps2,
+            self.max_tilt_rad,
+            self.max_tilt_rate_rad_s,
         ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(WindGustError::NonFiniteInput);
         }
         if self.mass_kg <= 0.0 || self.gravity_mps2 <= 0.0 || self.drag_coeff_n_per_mps < 0.0 {
-            return Err(WindGustError::InvalidConfig("invalid mass, gravity, or drag"));
+            return Err(WindGustError::InvalidConfig(
+                "invalid mass, gravity, or drag",
+            ));
         }
         if self.observer_cutoff_hz <= 0.0 || self.baseline_cutoff_hz <= 0.0 {
-            return Err(WindGustError::InvalidConfig("cutoff frequencies must be > 0"));
+            return Err(WindGustError::InvalidConfig(
+                "cutoff frequencies must be > 0",
+            ));
         }
         if !(0.0..=1.0).contains(&self.airspeed_blend_gain) || self.feedforward_gain < 0.0 {
-            return Err(WindGustError::InvalidConfig("invalid observer or feedforward gain"));
+            return Err(WindGustError::InvalidConfig(
+                "invalid observer or feedforward gain",
+            ));
         }
         if self.gust_threshold_mps <= 0.0 || self.gust_accel_threshold_mps2 <= 0.0 {
             return Err(WindGustError::InvalidConfig("gust thresholds must be > 0"));
         }
-        if self.max_ff_accel_mps2 <= 0.0 || self.max_tilt_rad <= 0.0 || self.max_tilt_rate_rad_s <= 0.0 {
+        if self.max_ff_accel_mps2 <= 0.0
+            || self.max_tilt_rad <= 0.0
+            || self.max_tilt_rate_rad_s <= 0.0
+        {
             return Err(WindGustError::InvalidConfig("actuation limits must be > 0"));
         }
         Ok(())
@@ -192,16 +209,24 @@ impl WindGustRejector {
     }
 
     /// Returns the active rejector configuration.
-    pub fn config(&self) -> &WindRejectorConfig { &self.config }
+    pub fn config(&self) -> &WindRejectorConfig {
+        &self.config
+    }
 
     /// Returns the current estimated ENU wind velocity (m/s).
-    pub fn estimated_wind_enu(&self) -> Vec3 { self.estimated_wind_enu }
+    pub fn estimated_wind_enu(&self) -> Vec3 {
+        self.estimated_wind_enu
+    }
 
     /// Returns the current filtered ENU disturbance acceleration (m/s^2).
-    pub fn disturbance_accel_enu(&self) -> Vec3 { self.disturbance_accel_enu }
+    pub fn disturbance_accel_enu(&self) -> Vec3 {
+        self.disturbance_accel_enu
+    }
 
     /// Returns the current slew-limited `(roll_comp_rad, pitch_comp_rad)` offsets.
-    pub fn tilt_offsets_rad(&self) -> (f64, f64) { (self.roll_comp_rad, self.pitch_comp_rad) }
+    pub fn tilt_offsets_rad(&self) -> (f64, f64) {
+        (self.roll_comp_rad, self.pitch_comp_rad)
+    }
 }
 
 impl WindGustRejector {
@@ -210,9 +235,12 @@ impl WindGustRejector {
         let alpha_base = lpf_alpha(self.config.baseline_cutoff_hz, dt_s);
         let k_drag_over_m = self.config.drag_coeff_n_per_mps / self.config.mass_kg;
 
-        let raw_imu_dist = meas.imu_accel_enu_mps2.sub(meas.nominal_thrust_accel_enu_mps2);
+        let raw_imu_dist = meas
+            .imu_accel_enu_mps2
+            .sub(meas.nominal_thrust_accel_enu_mps2);
         let w_dob = if k_drag_over_m > 1e-9 {
-            meas.ground_vel_enu_mps.add(raw_imu_dist.scale(1.0 / k_drag_over_m))
+            meas.ground_vel_enu_mps
+                .add(raw_imu_dist.scale(1.0 / k_drag_over_m))
         } else {
             Vec3::default()
         };
@@ -238,9 +266,17 @@ impl WindGustRejector {
         }
 
         self.estimated_wind_enu = blend_vec3(self.estimated_wind_enu, w_fused, alpha_obs);
-        self.wind_baseline_enu = blend_vec3(self.wind_baseline_enu, self.estimated_wind_enu, alpha_base);
-        let gust_drag = self.estimated_wind_enu.sub(self.wind_baseline_enu).scale(k_drag_over_m);
-        let dist_target = if raw_imu_dist.norm() > 1e-6 { raw_imu_dist } else { gust_drag };
+        self.wind_baseline_enu =
+            blend_vec3(self.wind_baseline_enu, self.estimated_wind_enu, alpha_base);
+        let gust_drag = self
+            .estimated_wind_enu
+            .sub(self.wind_baseline_enu)
+            .scale(k_drag_over_m);
+        let dist_target = if raw_imu_dist.norm() > 1e-6 {
+            raw_imu_dist
+        } else {
+            gust_drag
+        };
         self.disturbance_accel_enu = blend_vec3(self.disturbance_accel_enu, dist_target, alpha_obs);
     }
 }
@@ -262,7 +298,11 @@ impl WindGustRejector {
         let gust_detected = gust_delta.norm() >= self.config.gust_threshold_mps
             || self.disturbance_accel_enu.norm() >= self.config.gust_accel_threshold_mps2;
 
-        let horiz_dist = Vec3::new(self.disturbance_accel_enu.x, self.disturbance_accel_enu.y, 0.0);
+        let horiz_dist = Vec3::new(
+            self.disturbance_accel_enu.x,
+            self.disturbance_accel_enu.y,
+            0.0,
+        );
         let ff_accel = horiz_dist
             .scale(-self.config.feedforward_gain)
             .clamp_norm(self.config.max_ff_accel_mps2);
@@ -273,8 +313,18 @@ impl WindGustRejector {
             self.config.gravity_mps2,
             self.config.max_tilt_rad,
         );
-        self.roll_comp_rad = slew_limit(self.roll_comp_rad, target_roll, self.config.max_tilt_rate_rad_s, dt_s);
-        self.pitch_comp_rad = slew_limit(self.pitch_comp_rad, target_pitch, self.config.max_tilt_rate_rad_s, dt_s);
+        self.roll_comp_rad = slew_limit(
+            self.roll_comp_rad,
+            target_roll,
+            self.config.max_tilt_rate_rad_s,
+            dt_s,
+        );
+        self.pitch_comp_rad = slew_limit(
+            self.pitch_comp_rad,
+            target_pitch,
+            self.config.max_tilt_rate_rad_s,
+            dt_s,
+        );
 
         Ok(GustRejectionOutput {
             estimated_wind_enu_mps: self.estimated_wind_enu,
@@ -295,21 +345,40 @@ mod tests {
 
     #[test]
     fn validation_rejects_invalid_config_dt_and_non_finite_inputs() {
-        let bad_cfg = WindRejectorConfig { mass_kg: 0.0, ..Default::default() };
-        assert_eq!(WindGustRejector::new(bad_cfg), Err(WindGustError::InvalidConfig("invalid mass, gravity, or drag")));
+        let bad_cfg = WindRejectorConfig {
+            mass_kg: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            WindGustRejector::new(bad_cfg),
+            Err(WindGustError::InvalidConfig(
+                "invalid mass, gravity, or drag"
+            ))
+        );
         let mut rej = WindGustRejector::new(WindRejectorConfig::default()).unwrap();
         let meas = WindMeasurement::default();
         assert_eq!(rej.step(&meas, 0.0), Err(WindGustError::InvalidDt));
         assert_eq!(rej.step(&meas, f64::NAN), Err(WindGustError::InvalidDt));
-        let nan_meas = WindMeasurement { yaw_rad: f64::INFINITY, ..meas };
-        assert_eq!(rej.step(&nan_meas, 0.02), Err(WindGustError::NonFiniteInput));
+        let nan_meas = WindMeasurement {
+            yaw_rad: f64::INFINITY,
+            ..meas
+        };
+        assert_eq!(
+            rej.step(&nan_meas, 0.02),
+            Err(WindGustError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn enu_accel_to_tilt_rotates_with_yaw_and_clamps() {
         let (r0, p0) = accel_enu_to_tilt_rad(Vec3::new(2.0, 0.0, 0.0), 0.0, 9.80665, 0.45);
         assert!(r0.abs() < 1e-12 && p0 < -0.15);
-        let (r90, p90) = accel_enu_to_tilt_rad(Vec3::new(2.0, 0.0, 0.0), std::f64::consts::FRAC_PI_2, 9.80665, 0.45);
+        let (r90, p90) = accel_enu_to_tilt_rad(
+            Vec3::new(2.0, 0.0, 0.0),
+            std::f64::consts::FRAC_PI_2,
+            9.80665,
+            0.45,
+        );
         assert!(r90 > 0.15 && p90.abs() < 1e-12);
         let (_, p_clamp) = accel_enu_to_tilt_rad(Vec3::new(50.0, 0.0, 0.0), 0.0, 9.80665, 0.3);
         assert!((p_clamp + 0.3).abs() < 1e-12);
@@ -345,7 +414,11 @@ mod tests {
 
     #[test]
     fn slew_rate_limits_tilt_step_and_reset_clears_state() {
-        let cfg = WindRejectorConfig { max_tilt_rate_rad_s: 1.0, observer_cutoff_hz: 20.0, ..Default::default() };
+        let cfg = WindRejectorConfig {
+            max_tilt_rate_rad_s: 1.0,
+            observer_cutoff_hz: 20.0,
+            ..Default::default()
+        };
         let mut rej = WindGustRejector::new(cfg).unwrap();
         let big_gust = WindMeasurement {
             imu_accel_enu_mps2: Vec3::new(8.0, 0.0, 0.0),
@@ -376,9 +449,15 @@ mod tests {
 
     #[test]
     fn airspeed_only_gust_triggers_roll_compensation_with_north_yaw() {
-        let cfg = WindRejectorConfig { airspeed_blend_gain: 1.0, ..Default::default() };
+        let cfg = WindRejectorConfig {
+            airspeed_blend_gain: 1.0,
+            ..Default::default()
+        };
         let mut rej = WindGustRejector::new(cfg).unwrap();
-        let calm = WindMeasurement { yaw_rad: std::f64::consts::FRAC_PI_2, ..Default::default() };
+        let calm = WindMeasurement {
+            yaw_rad: std::f64::consts::FRAC_PI_2,
+            ..Default::default()
+        };
         for _ in 0..10 {
             rej.step(&calm, 0.02).unwrap();
         }

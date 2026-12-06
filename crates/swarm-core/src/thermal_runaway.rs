@@ -97,24 +97,37 @@ impl ThermalRunawayConfig {
             self.slope_ema_alpha,
         ];
         if fields.iter().any(|v| !v.is_finite()) {
-            return Err(ThermalRunawayError::InvalidConfig("config fields must be finite"));
+            return Err(ThermalRunawayError::InvalidConfig(
+                "config fields must be finite",
+            ));
         }
         if self.warn_cell_imbalance_v <= 0.0
             || self.critical_cell_imbalance_v <= self.warn_cell_imbalance_v
         {
-            return Err(ThermalRunawayError::InvalidConfig("invalid cell imbalance thresholds"));
+            return Err(ThermalRunawayError::InvalidConfig(
+                "invalid cell imbalance thresholds",
+            ));
         }
         if self.min_cell_voltage_v <= 0.0 || self.min_dt_s <= 0.0 {
-            return Err(ThermalRunawayError::InvalidConfig("voltage and min_dt_s must be positive"));
+            return Err(ThermalRunawayError::InvalidConfig(
+                "voltage and min_dt_s must be positive",
+            ));
         }
         if self.warn_slope_c_per_s <= 0.0
             || self.critical_slope_c_per_s <= self.warn_slope_c_per_s
             || self.critical_temp_c <= self.warn_temp_c
         {
-            return Err(ThermalRunawayError::InvalidConfig("critical thresholds must exceed warn"));
+            return Err(ThermalRunawayError::InvalidConfig(
+                "critical thresholds must exceed warn",
+            ));
         }
-        if self.slope_ema_alpha <= 0.0 || self.slope_ema_alpha > 1.0 || self.sustained_warning_samples == 0 {
-            return Err(ThermalRunawayError::InvalidConfig("invalid EMA alpha or sample count"));
+        if self.slope_ema_alpha <= 0.0
+            || self.slope_ema_alpha > 1.0
+            || self.sustained_warning_samples == 0
+        {
+            return Err(ThermalRunawayError::InvalidConfig(
+                "invalid EMA alpha or sample count",
+            ));
         }
         Ok(())
     }
@@ -148,7 +161,13 @@ pub fn compute_cell_imbalance(
         sum_v += v;
     }
     let count = cell_voltages_v.len() as f64;
-    Ok(CellImbalanceReport { min_v, max_v, spread_v: max_v - min_v, mean_v: sum_v / count, weakest_cell })
+    Ok(CellImbalanceReport {
+        min_v,
+        max_v,
+        spread_v: max_v - min_v,
+        mean_v: sum_v / count,
+        weakest_cell,
+    })
 }
 
 /// Computes instantaneous thermal slope dT/dt in Celsius per second.
@@ -189,7 +208,8 @@ pub fn classify_runaway_stage(
     if temp_c >= cfg.warn_temp_c || slope_c_per_s >= cfg.warn_slope_c_per_s {
         return Ok(RunawayStage::EarlyWarning);
     }
-    if imbalance.spread_v >= cfg.warn_cell_imbalance_v || imbalance.min_v <= cfg.min_cell_voltage_v {
+    if imbalance.spread_v >= cfg.warn_cell_imbalance_v || imbalance.min_v <= cfg.min_cell_voltage_v
+    {
         return Ok(RunawayStage::Watch);
     }
     Ok(RunawayStage::Nominal)
@@ -285,8 +305,12 @@ impl ThermalRunawayGuard {
         }
         self.update_slope(timestamp_s, temp_c)?;
         self.last_accepted_s = Some(timestamp_s);
-        let mut stage =
-            classify_runaway_stage(temp_c, self.filtered_slope_c_per_s, &imbalance, &self.config)?;
+        let mut stage = classify_runaway_stage(
+            temp_c,
+            self.filtered_slope_c_per_s,
+            &imbalance,
+            &self.config,
+        )?;
         if stage == RunawayStage::EarlyWarning {
             self.warning_streak = self.warning_streak.saturating_add(1);
             if self.warning_streak >= self.config.sustained_warning_samples {
@@ -318,21 +342,54 @@ mod tests {
     #[test]
     fn test_config_validation_rejects_invalid_bounds() {
         assert!(ThermalRunawayConfig::default().validate().is_ok());
-        let mut cfg = ThermalRunawayConfig { warn_temp_c: 75.0, ..Default::default() };
-        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
-        cfg = ThermalRunawayConfig { slope_ema_alpha: 0.0, ..Default::default() };
-        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
-        cfg = ThermalRunawayConfig { sustained_warning_samples: 0, ..Default::default() };
-        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
-        cfg = ThermalRunawayConfig { warn_slope_c_per_s: f64::NAN, ..Default::default() };
-        assert!(matches!(cfg.validate(), Err(ThermalRunawayError::InvalidConfig(_))));
+        let mut cfg = ThermalRunawayConfig {
+            warn_temp_c: 75.0,
+            ..Default::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(ThermalRunawayError::InvalidConfig(_))
+        ));
+        cfg = ThermalRunawayConfig {
+            slope_ema_alpha: 0.0,
+            ..Default::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(ThermalRunawayError::InvalidConfig(_))
+        ));
+        cfg = ThermalRunawayConfig {
+            sustained_warning_samples: 0,
+            ..Default::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(ThermalRunawayError::InvalidConfig(_))
+        ));
+        cfg = ThermalRunawayConfig {
+            warn_slope_c_per_s: f64::NAN,
+            ..Default::default()
+        };
+        assert!(matches!(
+            cfg.validate(),
+            Err(ThermalRunawayError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn test_cell_imbalance_report_and_errors() {
-        assert_eq!(compute_cell_imbalance(&[]), Err(ThermalRunawayError::EmptyCells));
-        assert_eq!(compute_cell_imbalance(&[3.8, f64::NAN]), Err(ThermalRunawayError::NonFiniteInput));
-        assert_eq!(compute_cell_imbalance(&[3.8, 0.0]), Err(ThermalRunawayError::InvalidCellVoltage));
+        assert_eq!(
+            compute_cell_imbalance(&[]),
+            Err(ThermalRunawayError::EmptyCells)
+        );
+        assert_eq!(
+            compute_cell_imbalance(&[3.8, f64::NAN]),
+            Err(ThermalRunawayError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_cell_imbalance(&[3.8, 0.0]),
+            Err(ThermalRunawayError::InvalidCellVoltage)
+        );
         let report = compute_cell_imbalance(&[4.12, 3.98, 4.10, 4.05]).unwrap();
         assert_eq!(report.weakest_cell, 1);
         assert!((report.min_v - 3.98).abs() < 1e-9);
@@ -342,8 +399,14 @@ mod tests {
 
     #[test]
     fn test_thermal_slope_computation_and_errors() {
-        assert_eq!(compute_thermal_slope(30.0, 32.0, 0.0), Err(ThermalRunawayError::NonPositiveDt));
-        assert_eq!(compute_thermal_slope(f64::INFINITY, 32.0, 1.0), Err(ThermalRunawayError::NonFiniteInput));
+        assert_eq!(
+            compute_thermal_slope(30.0, 32.0, 0.0),
+            Err(ThermalRunawayError::NonPositiveDt)
+        );
+        assert_eq!(
+            compute_thermal_slope(f64::INFINITY, 32.0, 1.0),
+            Err(ThermalRunawayError::NonFiniteInput)
+        );
         let slope = compute_thermal_slope(35.0, 38.0, 2.0).unwrap();
         assert!((slope - 1.5).abs() < 1e-9);
     }
@@ -355,21 +418,55 @@ mod tests {
         let mild = compute_cell_imbalance(&[4.05, 3.95]).unwrap();
         let crit = compute_cell_imbalance(&[4.05, 3.80]).unwrap();
         let low = compute_cell_imbalance(&[3.15, 3.16]).unwrap();
-        assert_eq!(classify_runaway_stage(35.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::Nominal);
-        assert_eq!(classify_runaway_stage(35.0, 0.01, &mild, &cfg).unwrap(), RunawayStage::Watch);
-        assert_eq!(classify_runaway_stage(56.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::EarlyWarning);
-        assert_eq!(classify_runaway_stage(35.0, 0.20, &nom, &cfg).unwrap(), RunawayStage::EarlyWarning);
-        assert_eq!(classify_runaway_stage(70.0, 0.01, &nom, &cfg).unwrap(), RunawayStage::EmergencyLand);
-        assert_eq!(classify_runaway_stage(35.0, 0.50, &nom, &cfg).unwrap(), RunawayStage::EmergencyLand);
-        assert_eq!(classify_runaway_stage(35.0, 0.01, &crit, &cfg).unwrap(), RunawayStage::EmergencyLand);
-        assert_eq!(classify_runaway_stage(40.0, 0.16, &low, &cfg).unwrap(), RunawayStage::EmergencyLand);
-        assert_eq!(action_for_stage(RunawayStage::EarlyWarning), GuardAction::ReturnToHome);
-        assert_eq!(action_for_stage(RunawayStage::EmergencyLand), GuardAction::EmergencyLandNow);
+        assert_eq!(
+            classify_runaway_stage(35.0, 0.01, &nom, &cfg).unwrap(),
+            RunawayStage::Nominal
+        );
+        assert_eq!(
+            classify_runaway_stage(35.0, 0.01, &mild, &cfg).unwrap(),
+            RunawayStage::Watch
+        );
+        assert_eq!(
+            classify_runaway_stage(56.0, 0.01, &nom, &cfg).unwrap(),
+            RunawayStage::EarlyWarning
+        );
+        assert_eq!(
+            classify_runaway_stage(35.0, 0.20, &nom, &cfg).unwrap(),
+            RunawayStage::EarlyWarning
+        );
+        assert_eq!(
+            classify_runaway_stage(70.0, 0.01, &nom, &cfg).unwrap(),
+            RunawayStage::EmergencyLand
+        );
+        assert_eq!(
+            classify_runaway_stage(35.0, 0.50, &nom, &cfg).unwrap(),
+            RunawayStage::EmergencyLand
+        );
+        assert_eq!(
+            classify_runaway_stage(35.0, 0.01, &crit, &cfg).unwrap(),
+            RunawayStage::EmergencyLand
+        );
+        assert_eq!(
+            classify_runaway_stage(40.0, 0.16, &low, &cfg).unwrap(),
+            RunawayStage::EmergencyLand
+        );
+        assert_eq!(
+            action_for_stage(RunawayStage::EarlyWarning),
+            GuardAction::ReturnToHome
+        );
+        assert_eq!(
+            action_for_stage(RunawayStage::EmergencyLand),
+            GuardAction::EmergencyLandNow
+        );
     }
 
     #[test]
     fn test_guard_sustained_warning_escalates_and_latches() {
-        let cfg = ThermalRunawayConfig { slope_ema_alpha: 1.0, sustained_warning_samples: 2, ..Default::default() };
+        let cfg = ThermalRunawayConfig {
+            slope_ema_alpha: 1.0,
+            sustained_warning_samples: 2,
+            ..Default::default()
+        };
         let mut guard = ThermalRunawayGuard::new(cfg).unwrap();
         let ok_cells = [4.05, 4.04, 4.06];
         let a0 = guard.update(0.0, 35.0, &ok_cells).unwrap();
@@ -384,7 +481,10 @@ mod tests {
         assert_eq!(cooled.stage, RunawayStage::EmergencyLand);
         guard.reset();
         assert!(!guard.is_emergency_latched());
-        assert_eq!(guard.update(4.0, 30.0, &ok_cells).unwrap().stage, RunawayStage::Nominal);
+        assert_eq!(
+            guard.update(4.0, 30.0, &ok_cells).unwrap().stage,
+            RunawayStage::Nominal
+        );
     }
 
     #[test]
@@ -392,8 +492,14 @@ mod tests {
         let mut guard = ThermalRunawayGuard::new(ThermalRunawayConfig::default()).unwrap();
         let cells = [4.0, 4.0];
         guard.update(1.0, 30.0, &cells).unwrap();
-        assert_eq!(guard.update(1.0, 30.0, &cells), Err(ThermalRunawayError::NonMonotonicTime));
-        assert_eq!(guard.update(0.5, 30.0, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(
+            guard.update(1.0, 30.0, &cells),
+            Err(ThermalRunawayError::NonMonotonicTime)
+        );
+        assert_eq!(
+            guard.update(0.5, 30.0, &cells),
+            Err(ThermalRunawayError::NonMonotonicTime)
+        );
         let tiny = guard.update(1.01, 45.0, &cells).unwrap();
         assert_eq!(tiny.slope_c_per_s, 0.0);
         assert_eq!(guard.filtered_slope_c_per_s(), 0.0);
@@ -413,13 +519,22 @@ mod tests {
         assert_eq!(accepted.stage, RunawayStage::Nominal);
         let slope = guard.filtered_slope_c_per_s();
         let latched = guard.is_emergency_latched();
-        assert_eq!(guard.update(inside, ROOM_C, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(
+            guard.update(inside, ROOM_C, &cells),
+            Err(ThermalRunawayError::NonMonotonicTime)
+        );
         assert_eq!(guard.filtered_slope_c_per_s(), slope);
         assert_eq!(guard.is_emergency_latched(), latched);
-        assert_eq!(guard.update(older, ROOM_C, &cells), Err(ThermalRunawayError::NonMonotonicTime));
+        assert_eq!(
+            guard.update(older, ROOM_C, &cells),
+            Err(ThermalRunawayError::NonMonotonicTime)
+        );
         assert_eq!(guard.filtered_slope_c_per_s(), slope);
         assert_eq!(guard.is_emergency_latched(), latched);
         guard.reset();
-        assert_eq!(guard.update(t0, ROOM_C, &cells).unwrap().stage, RunawayStage::Nominal);
+        assert_eq!(
+            guard.update(t0, ROOM_C, &cells).unwrap().stage,
+            RunawayStage::Nominal
+        );
     }
 }

@@ -28,7 +28,12 @@ pub struct BoundingBox {
 
 impl BoundingBox {
     pub fn new(min_x: f64, max_x: f64, min_y: f64, max_y: f64) -> Self {
-        Self { min_x, max_x, min_y, max_y }
+        Self {
+            min_x,
+            max_x,
+            min_y,
+            max_y,
+        }
     }
 
     pub fn clamp(self, p: Point2D) -> Point2D {
@@ -43,9 +48,7 @@ pub fn nearest_site(point: Point2D, sites: &[Point2D]) -> Option<usize> {
     sites
         .iter()
         .enumerate()
-        .min_by(|(_, a), (_, b)| {
-            point.dist_sq(**a).total_cmp(&point.dist_sq(**b))
-        })
+        .min_by(|(_, a), (_, b)| point.dist_sq(**a).total_cmp(&point.dist_sq(**b)))
         .map(|(idx, _)| idx)
 }
 
