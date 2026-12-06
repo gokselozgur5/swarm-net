@@ -21,7 +21,13 @@ class RecorderState(str, Enum):
 
 @dataclass(frozen=True)
 class FlightRecorderConfig:
-    """Capacity and pre/post-fault window limits for FlightRecorder."""
+    """Capacity and pre/post-fault window limits for FlightRecorder.
+
+    pre_fault_frames counts records at or before the trigger. Zero leaves the
+    marked frame out of the default window. dump(window_only=False) returns
+    the ring while it is retained. The default dump sets marked_frame_excluded
+    when that frame is left out.
+    """
 
     capacity: int
     pre_fault_frames: int
@@ -130,6 +136,9 @@ class FlightDump:
 
     trigger_timestamp_s is the latched incident time. None means the archive
     omitted that field, as older exports did, or the recording has no trigger.
+    marked_frame_excluded is true only when a latched trigger sequence is
+    absent from this dump. Retrieve it with dump(window_only=False) while the
+    ring still holds it. An untriggered recording leaves the flag false.
     """
 
     vehicle_id: str
@@ -140,6 +149,7 @@ class FlightDump:
     fault_reason: str | None
     frames: tuple[FlightFrame, ...]
     trigger_timestamp_s: float | None = None
+    marked_frame_excluded: bool = False
     checksum_sha256: str = ""
 
     def body_dict(self) -> dict[str, Any]:
@@ -155,6 +165,8 @@ class FlightDump:
         }
         if self.trigger_timestamp_s is not None:
             body["trigger_timestamp_s"] = self.trigger_timestamp_s
+        if self.marked_frame_excluded:
+            body["marked_frame_excluded"] = True
         return body
 
     def verify_checksum(self) -> bool:
@@ -189,6 +201,8 @@ class FlightDump:
         }
         if "trigger_timestamp_s" in data:
             body["trigger_timestamp_s"] = data["trigger_timestamp_s"]
+        if data.get("marked_frame_excluded"):
+            body["marked_frame_excluded"] = True
         checksum = str(data.get("checksum_sha256", ""))
         if verify and checksum != compute_dump_checksum(body):
             raise ValueError("flight dump checksum mismatch")
@@ -203,6 +217,7 @@ class FlightDump:
             fault_reason=data["fault_reason"],
             frames=tuple(FlightFrame.from_dict(item) for item in data["frames"]),
             trigger_timestamp_s=mark,
+            marked_frame_excluded=bool(data.get("marked_frame_excluded", False)),
             checksum_sha256=checksum,
         )
         if verify:
@@ -355,6 +370,11 @@ class FlightRecorder:
         trigger_seq = self._fault.trigger_seq if self._fault else None
         fault_reason = self._fault.reason if self._fault else None
         trigger_timestamp_s = self._fault.trigger_timestamp_s if self._fault else None
+        marked_frame_excluded = (
+            window_only
+            and trigger_seq is not None
+            and all(frame.seq != trigger_seq for frame in frames)
+        )
         unsigned = FlightDump(
             vehicle_id=self.config.vehicle_id,
             state=self._state,
@@ -364,6 +384,7 @@ class FlightRecorder:
             fault_reason=fault_reason,
             frames=frames,
             trigger_timestamp_s=trigger_timestamp_s,
+            marked_frame_excluded=marked_frame_excluded,
         )
         checksum = compute_dump_checksum(unsigned.body_dict())
         return FlightDump(
@@ -375,6 +396,7 @@ class FlightRecorder:
             fault_reason=unsigned.fault_reason,
             frames=unsigned.frames,
             trigger_timestamp_s=unsigned.trigger_timestamp_s,
+            marked_frame_excluded=unsigned.marked_frame_excluded,
             checksum_sha256=checksum,
         )
 
