@@ -166,6 +166,27 @@ class TestSwarmNet(unittest.TestCase):
         for pos in flown:
             self.assertTrue(fence.is_safe(pos))
 
+    def test_finished_pending_order_frees_the_drone_for_the_next(self) -> None:
+        """A reached pending order must not keep the drone off the next task."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(10.0, 0.0, 10.0), battery=5.0),
+        }
+        first = Task("t1", Vec3(5.0, 0.0, 10.0))
+        tasks = {"t1": first}
+        sim = SwarmSimulation(drones, tasks, speed_mps=10.0)
+        sim.mesh.pending_mission = {"d1": first}
+        sim.step(dt=1.0)
+        self.assertTrue(first.completed)
+        self.assertEqual(drones["d1"].position.x, 5.0)
+        nxt = Task("t2", Vec3(40.0, 0.0, 10.0))
+        tasks["t2"] = nxt
+        held = drones["d1"].position
+        sim.step(dt=1.0)
+        self.assertEqual(nxt.assigned_to, "d1")
+        self.assertEqual(drones["d1"].active_task_id, "t2")
+        self.assertGreater(drones["d1"].position.x, held.x)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
