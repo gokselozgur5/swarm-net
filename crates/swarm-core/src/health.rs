@@ -44,11 +44,21 @@ pub struct NodeHealth {
 
 impl NodeHealth {
     /// Compute normalized liveness score in `[0.0, 1.0]`.
+    ///
+    /// A non-finite measurement is missing data and scores `0.0`. Finite values
+    /// outside the normal interval are clamped before weighting.
     pub fn liveness_score(&self) -> f64 {
+        if !self.measurements_are_finite() {
+            return 0.0;
+        }
         let cpu_ok = (1.0 - self.cpu_load.clamp(0.0, 1.0)) * 0.3;
         let bat_ok = (self.battery_pct.clamp(0.0, 100.0) / 100.0) * 0.4;
         let net_ok = (1.0 - self.packet_loss.clamp(0.0, 1.0)) * 0.3;
         (cpu_ok + bat_ok + net_ok).clamp(0.0, 1.0)
+    }
+
+    fn measurements_are_finite(&self) -> bool {
+        self.cpu_load.is_finite() && self.battery_pct.is_finite() && self.packet_loss.is_finite()
     }
 }
 
@@ -113,6 +123,9 @@ impl HealthMonitor {
     }
 
     /// Evaluate the current status of a node at `now_ms`.
+    ///
+    /// A non-finite measurement is not `Healthy`, including when
+    /// `min_healthy_score` is zero.
     pub fn status(&self, node_id: u32, now_ms: u64) -> NodeStatus {
         let Some(node) = self.nodes.get(&node_id) else {
             return NodeStatus::Offline;
@@ -123,6 +136,9 @@ impl HealthMonitor {
         }
         if age >= self.config.stale_timeout_ms {
             return NodeStatus::Critical;
+        }
+        if !node.measurements_are_finite() {
+            return NodeStatus::Degraded;
         }
         if node.liveness_score() >= self.config.min_healthy_score {
             NodeStatus::Healthy
