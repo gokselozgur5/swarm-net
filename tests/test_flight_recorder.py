@@ -61,7 +61,13 @@ def test_freeze_on_fault_and_pre_post_window_export() -> None:
     assert rec.state == RecorderState.POST_CAPTURE
     rec.record(7.0, "imu", {"v": 7})
     assert rec.state == RecorderState.FROZEN
+    frozen = rec.export_window()
+    marker = rec.fault_marker
+    dropped = rec.dropped_frames
+    assert rec.record(0.0, "imu", {"late": True}) is None
     assert rec.record(8.0, "imu", {"v": 8}) is None
+    assert rec.fault_marker == marker and rec.dropped_frames == dropped
+    assert rec.export_window() == frozen
 
     window = rec.export_window()
     assert [f.seq for f in window] == [3, 4, 5, 6, 7]
