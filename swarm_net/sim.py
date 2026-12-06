@@ -95,7 +95,7 @@ class SwarmSimulation:
         if not isinstance(pending, dict) or not pending:
             return
         for drone_id, task in list(pending.items()):
-            if not isinstance(task, Task) or task.completed or not task.target_is_finite() or not task.order_id_is_real():
+            if not isinstance(task, Task) or task.is_done() or not task.target_is_finite() or not task.order_id_is_real():
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
@@ -128,7 +128,7 @@ class SwarmSimulation:
             previous_id = drone.active_task_id
             if isinstance(previous_id, str) and previous_id and previous_id != task.task_id:
                 previous = self.tasks.get(previous_id)
-                if previous is not None and not previous.completed and previous.assigned_to == drone_id:
+                if previous is not None and not previous.is_done() and previous.assigned_to == drone_id:
                     previous.assigned_to = None
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
@@ -136,7 +136,7 @@ class SwarmSimulation:
 
     def _release_nonfinite_orders(self) -> None:
         for task in self.tasks.values():
-            if not isinstance(task, Task) or task.completed or task.target_is_finite():
+            if not isinstance(task, Task) or task.is_done() or task.target_is_finite():
                 continue
             owner = named_drone(self.drones, task.assigned_to)
             if owner is not None and owner.active_task_id == task.task_id:
@@ -148,13 +148,13 @@ class SwarmSimulation:
             if drone.position_is_finite() or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is not None and not task.completed and task.assigned_to == drone.drone_id:
+            if task is not None and not task.is_done() and task.assigned_to == drone.drone_id:
                 task.assigned_to = None
             drone.active_task_id = None
 
     def _release_unwalked_orders(self) -> None:
         for key, task in self.tasks.items():
-            if not isinstance(task, Task) or task.completed or task.assigned_to is None:
+            if not isinstance(task, Task) or task.is_done() or task.assigned_to is None:
                 continue
             owner = named_drone(self.drones, task.assigned_to)
             if isinstance(owner, DroneState) and owner.active_task_id == key:
@@ -171,7 +171,7 @@ class SwarmSimulation:
             task = self.tasks.get(drone.active_task_id)
             if (
                 isinstance(task, Task)
-                and not task.completed
+                and not task.is_done()
                 and task.assigned_to == drone.drone_id
             ):
                 task.assigned_to = None
@@ -186,7 +186,7 @@ class SwarmSimulation:
             if not active:
                 continue
             task = self.tasks.get(active)
-            if isinstance(task, Task) and not task.completed:
+            if isinstance(task, Task) and not task.is_done():
                 continue
             drone.active_task_id = None
 
@@ -195,7 +195,7 @@ class SwarmSimulation:
         for task in self.tasks.values():
             if (
                 not isinstance(task, Task)
-                or task.completed
+                or task.is_done()
                 or task.assigned_to is not None
                 or not task.target_is_finite()
                 or not task.priority_is_real()
@@ -221,7 +221,7 @@ class SwarmSimulation:
                 current = self.tasks.get(drone.active_task_id)
                 if (
                     current is not None
-                    and not current.completed
+                    and not current.is_done()
                     and current.priority_is_real()
                     and current.priority < task.priority
                 ):
@@ -257,7 +257,7 @@ class SwarmSimulation:
             ):
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is None or task.completed or not task.target_is_finite():
+            if task is None or task.is_done() or not task.target_is_finite():
                 continue
             if task.assigned_to not in (None, drone.drone_id):
                 continue
@@ -269,7 +269,7 @@ class SwarmSimulation:
             if not drone.is_alive() or (charge is not None and charge > 0.0) or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is None or task.completed or task.assigned_to != drone.drone_id:
+            if task is None or task.is_done() or task.assigned_to != drone.drone_id:
                 continue
             task.assigned_to = None
             drone.active_task_id = None
@@ -282,7 +282,7 @@ class SwarmSimulation:
             if not drone.is_alive() or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is None or task.completed or task.assigned_to != drone.drone_id:
+            if task is None or task.is_done() or task.assigned_to != drone.drone_id:
                 continue
             nxt = self._aim_step(drone, task, dt)
             stalled = nxt == drone.position and nxt != task.target
@@ -323,7 +323,7 @@ class SwarmSimulation:
             ):
                 continue
             task = self.tasks.get(drone.active_task_id)
-            if task is None or task.completed:
+            if task is None or task.is_done():
                 drone.active_task_id = None
                 continue
             if task.assigned_to != drone.drone_id or not task.target_is_finite():
