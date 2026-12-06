@@ -41,13 +41,13 @@ class MeshNetwork:
             if not isinstance(src.neighbors, set):
                 src.neighbors = set()
             src.neighbors.clear()
-            if not src.alive or src_id in self.jammed_nodes:
+            if not src.alive or src_id in self.jammed_nodes or not src.position_is_finite():
                 continue
             for dst_id in ids:
                 if src_id == dst_id or dst_id in self.jammed_nodes:
                     continue
                 dst = drones[dst_id]
-                if not isinstance(dst, DroneState) or not dst.alive:
+                if not isinstance(dst, DroneState) or not dst.alive or not dst.position_is_finite():
                     continue
                 if src.position.distance_to(dst.position) <= self.comm_range:
                     if self._rng.random() >= self.packet_loss:
