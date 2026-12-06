@@ -57,7 +57,7 @@ impl SwarmMetrics {
     }
 
     pub fn drop_rate(&self) -> f64 {
-        let total = self.packets_sent + self.packets_dropped;
+        let total = u128::from(self.packets_sent) + u128::from(self.packets_dropped);
         if total == 0 { 0.0 } else { self.packets_dropped as f64 / total as f64 }
     }
 
