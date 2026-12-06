@@ -38,11 +38,16 @@ def _box_is_real(lo, hi) -> bool:
 
 
 def _point_from(value):
-    """Return a point from a Vec3 or three numbers."""
+    """Return a point from a Vec3, three numbers, or x/y/z fields."""
     if _point_is_real(value):
         return value
-    if isinstance(value, (list, tuple)) and len(value) == 3 and all(_real_number(item) for item in value):
-        return Vec3(value[0], value[1], value[2])
+    coords = None
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        coords = value
+    elif isinstance(value, dict):
+        coords = (value.get("x"), value.get("y"), value.get("z"))
+    if coords is not None and all(_real_number(item) for item in coords):
+        return Vec3(coords[0], coords[1], coords[2])
     return None
 
 
