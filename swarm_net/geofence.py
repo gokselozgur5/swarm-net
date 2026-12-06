@@ -129,10 +129,14 @@ def _as_zone(value):
 
 
 def _zone_entries(zones):
-    """Return one zone dict intact, or the values of a map of zones."""
+    """Return one zone intact, or the values of a map of zones."""
     if isinstance(zones, dict):
         one = _as_zone(zones)
         return (one,) if one is not None else tuple(zones.values())
+    if isinstance(zones, (list, tuple)) and zones and all(_real_number(item) for item in zones):
+        one = _as_zone(zones)
+        if one is not None:
+            return (one,)
     return zones
 
 
