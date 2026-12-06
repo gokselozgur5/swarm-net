@@ -49,7 +49,11 @@ impl Default for BeaconSolverConfig {
 impl BeaconSolverConfig {
     /// Validates speed of sound, iteration cap, and damping bounds.
     pub fn validate(&self) -> Result<(), AcousticBeaconError> {
-        let pos = [self.speed_of_sound_mps, self.convergence_tol_m, self.residual_scale_m];
+        let pos = [
+            self.speed_of_sound_mps,
+            self.convergence_tol_m,
+            self.residual_scale_m,
+        ];
         if self.max_iterations == 0
             || !self.damping.is_finite()
             || self.damping < 0.0
@@ -198,14 +202,20 @@ fn initial_position(
         return Ok(g);
     }
     let n = observations.len() as f64;
-    let sum = observations.iter().fold(Vec3::default(), |acc, o| acc.add(o.position));
+    let sum = observations
+        .iter()
+        .fold(Vec3::default(), |acc, o| acc.add(o.position));
     Ok(sum.scale(1.0 / n))
 }
 
 fn unit_ray(pos: Vec3, rx: Vec3) -> (f64, Vec3) {
     let diff = pos.sub(rx);
     let d = diff.norm();
-    if d < 1e-9 { (0.0, Vec3::default()) } else { (d, diff.scale(1.0 / d)) }
+    if d < 1e-9 {
+        (0.0, Vec3::default())
+    } else {
+        (d, diff.scale(1.0 / d))
+    }
 }
 
 fn compute_rms_residual(
@@ -227,7 +237,11 @@ fn compute_rms_residual(
         sum_sq += r * r;
         count += 1;
     }
-    if count == 0 { 0.0 } else { (sum_sq / count as f64).sqrt() }
+    if count == 0 {
+        0.0
+    } else {
+        (sum_sq / count as f64).sqrt()
+    }
 }
 
 fn accumulate_normal_system(
@@ -268,7 +282,10 @@ fn solve_normal_step(
         SolverMode::Plan2D => {
             let raw = [[mat[0][0], mat[0][1]], [mat[1][0], mat[1][1]]];
             let _ = solve_linear_2x2(raw, [rhs[0], rhs[1]])?;
-            let damped = [[mat[0][0] + damping, mat[0][1]], [mat[1][0], mat[1][1] + damping]];
+            let damped = [
+                [mat[0][0] + damping, mat[0][1]],
+                [mat[1][0], mat[1][1] + damping],
+            ];
             let d = solve_linear_2x2(damped, [rhs[0], rhs[1]])?;
             Ok(Vec3::new(d[0], d[1], 0.0))
         }
@@ -319,14 +336,25 @@ pub fn localize_acoustic_beacon(
         converged,
         config.residual_scale_m,
     );
-    Ok(BeaconEstimate { position: pos, rms_residual_m, confidence, iterations, converged })
+    Ok(BeaconEstimate {
+        position: pos,
+        rms_residual_m,
+        confidence,
+        iterations,
+        converged,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn synth_obs(coords: &[(u32, Vec3)], src: Vec3, t0: f64, speed: f64) -> Vec<ReceiverObservation> {
+    fn synth_obs(
+        coords: &[(u32, Vec3)],
+        src: Vec3,
+        t0: f64,
+        speed: f64,
+    ) -> Vec<ReceiverObservation> {
         coords
             .iter()
             .map(|&(id, pos)| ReceiverObservation {
@@ -340,11 +368,17 @@ mod tests {
 
     #[test]
     fn validates_config_and_temp_speed() {
-        let bad = BeaconSolverConfig { speed_of_sound_mps: 0.0, ..Default::default() };
+        let bad = BeaconSolverConfig {
+            speed_of_sound_mps: 0.0,
+            ..Default::default()
+        };
         assert_eq!(bad.validate(), Err(AcousticBeaconError::InvalidConfig));
         let c20 = speed_of_sound_from_temp_c(20.0).unwrap();
         assert!((c20 - 343.42).abs() < 1e-6);
-        assert_eq!(speed_of_sound_from_temp_c(120.0), Err(AcousticBeaconError::InvalidConfig));
+        assert_eq!(
+            speed_of_sound_from_temp_c(120.0),
+            Err(AcousticBeaconError::InvalidConfig)
+        );
     }
 
     #[test]
@@ -370,7 +404,10 @@ mod tests {
         ];
         let src_2d = Vec3::new(32.0, 68.0, 10.0);
         let obs_2d = synth_obs(&rx_2d, src_2d, 10.0, DEFAULT_SPEED_OF_SOUND_MPS);
-        let cfg_2d = BeaconSolverConfig { mode: SolverMode::Plan2D, ..Default::default() };
+        let cfg_2d = BeaconSolverConfig {
+            mode: SolverMode::Plan2D,
+            ..Default::default()
+        };
         let est_2d = localize_acoustic_beacon(&obs_2d, None, &cfg_2d).unwrap();
         assert!(est_2d.converged && est_2d.position.sub(src_2d).norm() < 0.05);
 
@@ -383,7 +420,8 @@ mod tests {
         ];
         let src_3d = Vec3::new(45.0, 75.0, 38.0);
         let obs_3d = synth_obs(&rx_3d, src_3d, 2.5, DEFAULT_SPEED_OF_SOUND_MPS);
-        let est_3d = localize_acoustic_beacon(&obs_3d, None, &BeaconSolverConfig::default()).unwrap();
+        let est_3d =
+            localize_acoustic_beacon(&obs_3d, None, &BeaconSolverConfig::default()).unwrap();
         assert!(est_3d.converged && est_3d.position.sub(src_3d).norm() < 0.05);
         assert!(est_3d.confidence > 0.95 && est_3d.rms_residual_m < 0.02);
     }
@@ -396,7 +434,10 @@ mod tests {
             (3, Vec3::new(80.0, 0.0, 0.0)),
         ];
         let obs_col = synth_obs(&colinear, Vec3::new(30.0, 25.0, 0.0), 0.0, 343.0);
-        let cfg_2d = BeaconSolverConfig { mode: SolverMode::Plan2D, ..Default::default() };
+        let cfg_2d = BeaconSolverConfig {
+            mode: SolverMode::Plan2D,
+            ..Default::default()
+        };
         assert_eq!(
             localize_acoustic_beacon(&obs_col[..2], None, &cfg_2d),
             Err(AcousticBeaconError::InsufficientReceivers)

@@ -82,15 +82,24 @@ pub fn decode_df17_frame(frame: &[u8]) -> Result<AdsbFrame, AdsbError> {
     if crc24(frame) != expected_crc {
         return Err(AdsbError::BadCrc);
     }
-    let icao = IcaoAddress(((frame[1] as u32) << 16) | ((frame[2] as u32) << 8) | (frame[3] as u32));
+    let icao =
+        IcaoAddress(((frame[1] as u32) << 16) | ((frame[2] as u32) << 8) | (frame[3] as u32));
     let tc = frame[4] >> 3;
     let payload = match tc {
-        1..=4 => AdsbPayload::Identification { callsign: decode_callsign(&frame[5..11]) },
-        9..=18 => AdsbPayload::AirbornePosition { altitude_ft: decode_altitude_ft(&frame[5..7]) },
+        1..=4 => AdsbPayload::Identification {
+            callsign: decode_callsign(&frame[5..11]),
+        },
+        9..=18 => AdsbPayload::AirbornePosition {
+            altitude_ft: decode_altitude_ft(&frame[5..7]),
+        },
         19 => decode_velocity(&frame[5..11]),
         _ => AdsbPayload::Other { type_code: tc },
     };
-    Ok(AdsbFrame { icao, type_code: tc, payload })
+    Ok(AdsbFrame {
+        icao,
+        type_code: tc,
+        payload,
+    })
 }
 
 fn decode_callsign(bytes: &[u8]) -> String {
@@ -107,7 +116,11 @@ fn decode_altitude_ft(bytes: &[u8]) -> i32 {
     let raw = ((bytes[0] as u16) << 8) | (bytes[1] as u16);
     let q_bit = (raw & 0x0010) != 0;
     let n = (((raw & 0x0FE0) >> 1) | (raw & 0x000F)) as i32;
-    if q_bit { n * 25 - 1000 } else { n * 100 - 1000 }
+    if q_bit {
+        n * 25 - 1000
+    } else {
+        n * 100 - 1000
+    }
 }
 
 fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
@@ -119,7 +132,10 @@ fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
     let vy = ns_sign * ns_vel.max(0.0);
     let speed_kts = (vx * vx + vy * vy).sqrt();
     let heading_deg = vx.atan2(vy).to_degrees().rem_euclid(360.0);
-    AdsbPayload::AirborneVelocity { speed_kts, heading_deg }
+    AdsbPayload::AirborneVelocity {
+        speed_kts,
+        heading_deg,
+    }
 }
 
 /// Tracks active aircraft states from decoded ADS-B frames.
@@ -136,19 +152,25 @@ impl AdsbTracker {
 
     /// Update or insert aircraft state from a decoded frame.
     pub fn update(&mut self, frame: &AdsbFrame, timestamp_ms: u64) {
-        let entry = self.aircraft.entry(frame.icao).or_insert_with(|| AircraftState {
-            icao: frame.icao,
-            callsign: None,
-            altitude_ft: None,
-            speed_kts: None,
-            heading_deg: None,
-            last_seen_ms: timestamp_ms,
-        });
+        let entry = self
+            .aircraft
+            .entry(frame.icao)
+            .or_insert_with(|| AircraftState {
+                icao: frame.icao,
+                callsign: None,
+                altitude_ft: None,
+                speed_kts: None,
+                heading_deg: None,
+                last_seen_ms: timestamp_ms,
+            });
         entry.last_seen_ms = timestamp_ms;
         match &frame.payload {
             AdsbPayload::Identification { callsign } => entry.callsign = Some(callsign.clone()),
             AdsbPayload::AirbornePosition { altitude_ft } => entry.altitude_ft = Some(*altitude_ft),
-            AdsbPayload::AirborneVelocity { speed_kts, heading_deg } => {
+            AdsbPayload::AirborneVelocity {
+                speed_kts,
+                heading_deg,
+            } => {
                 entry.speed_kts = Some(*speed_kts);
                 entry.heading_deg = Some(*heading_deg);
             }
@@ -164,7 +186,8 @@ impl AdsbTracker {
     /// Remove aircraft not seen within `max_age_ms` relative to `now_ms`.
     pub fn prune_stale(&mut self, now_ms: u64, max_age_ms: u64) -> usize {
         let before = self.aircraft.len();
-        self.aircraft.retain(|_, s| now_ms.saturating_sub(s.last_seen_ms) <= max_age_ms);
+        self.aircraft
+            .retain(|_, s| now_ms.saturating_sub(s.last_seen_ms) <= max_age_ms);
         before - self.aircraft.len()
     }
 
@@ -199,10 +222,16 @@ mod tests {
 
     #[test]
     fn decode_rejects_invalid_length_df_and_crc() {
-        assert_eq!(decode_df17_frame(&[0u8; 7]), Err(AdsbError::InvalidLength(7)));
+        assert_eq!(
+            decode_df17_frame(&[0u8; 7]),
+            Err(AdsbError::InvalidLength(7))
+        );
         let mut bad_df = build_df17(0x4CA123, [0x20, 0, 0, 0, 0, 0, 0]);
         bad_df[0] = 11 << 3;
-        assert_eq!(decode_df17_frame(&bad_df), Err(AdsbError::UnsupportedDf(11)));
+        assert_eq!(
+            decode_df17_frame(&bad_df),
+            Err(AdsbError::UnsupportedDf(11))
+        );
         let mut bad_crc = build_df17(0x4CA123, [0x20, 0, 0, 0, 0, 0, 0]);
         bad_crc[13] ^= 0x01;
         assert_eq!(decode_df17_frame(&bad_crc), Err(AdsbError::BadCrc));
@@ -213,28 +242,45 @@ mod tests {
         let mut id_me = [0u8; 7];
         id_me[0] = 4 << 3;
         // "A1      " -> indices: A=1, 1=49, space=32
-        let packed: u64 = (1 << 42) | (49 << 36) | (32 << 30) | (32 << 24)
-            | (32 << 18) | (32 << 12) | (32 << 6) | 32;
+        let packed: u64 = (1 << 42)
+            | (49 << 36)
+            | (32 << 30)
+            | (32 << 24)
+            | (32 << 18)
+            | (32 << 12)
+            | (32 << 6)
+            | 32;
         id_me[1..7].copy_from_slice(&packed.to_be_bytes()[2..8]);
         let id_frame = decode_df17_frame(&build_df17(0xABCDEF, id_me)).unwrap();
         assert_eq!(id_frame.icao, IcaoAddress(0xABCDEF));
-        assert_eq!(id_frame.payload, AdsbPayload::Identification { callsign: "A1".into() });
+        assert_eq!(
+            id_frame.payload,
+            AdsbPayload::Identification {
+                callsign: "A1".into()
+            }
+        );
 
         let alt_me = [11 << 3, 0x05, 0x10, 0, 0, 0, 0];
         let alt_frame = decode_df17_frame(&build_df17(0xABCDEF, alt_me)).unwrap();
-        assert!(matches!(alt_frame.payload, AdsbPayload::AirbornePosition { altitude_ft } if altitude_ft > 0));
+        assert!(
+            matches!(alt_frame.payload, AdsbPayload::AirbornePosition { altitude_ft } if altitude_ft > 0)
+        );
 
         let vel_me = [19 << 3 | 1, 0, 101, 0, 0, 0, 0];
         let vel_frame = decode_df17_frame(&build_df17(0xABCDEF, vel_me)).unwrap();
-        assert!(matches!(vel_frame.payload, AdsbPayload::AirborneVelocity { speed_kts, .. } if speed_kts > 90.0));
+        assert!(
+            matches!(vel_frame.payload, AdsbPayload::AirborneVelocity { speed_kts, .. } if speed_kts > 90.0)
+        );
     }
 
     #[test]
     fn tracker_updates_and_prunes_stale_aircraft() {
         let mut tracker = AdsbTracker::new();
         assert!(tracker.is_empty());
-        let f1 = decode_df17_frame(&build_df17(0x111111, [11 << 3, 0x05, 0x10, 0, 0, 0, 0])).unwrap();
-        let f2 = decode_df17_frame(&build_df17(0x222222, [11 << 3, 0x05, 0x10, 0, 0, 0, 0])).unwrap();
+        let f1 =
+            decode_df17_frame(&build_df17(0x111111, [11 << 3, 0x05, 0x10, 0, 0, 0, 0])).unwrap();
+        let f2 =
+            decode_df17_frame(&build_df17(0x222222, [11 << 3, 0x05, 0x10, 0, 0, 0, 0])).unwrap();
         tracker.update(&f1, 1_000);
         tracker.update(&f2, 5_000);
         assert_eq!(tracker.len(), 2);

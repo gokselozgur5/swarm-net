@@ -85,7 +85,12 @@ mod tests {
     use super::*;
 
     fn sample_intrinsics() -> CameraIntrinsics {
-        CameraIntrinsics { fx: 600.0, fy: 600.0, cx: 320.0, cy: 240.0 }
+        CameraIntrinsics {
+            fx: 600.0,
+            fy: 600.0,
+            cx: 320.0,
+            cy: 240.0,
+        }
     }
 
     #[test]
@@ -94,7 +99,12 @@ mod tests {
             id: 7,
             family: TagFamily::Tag36h11,
             hamming: 0,
-            corners: [[290.0, 210.0], [350.0, 210.0], [350.0, 270.0], [290.0, 270.0]],
+            corners: [
+                [290.0, 210.0],
+                [350.0, 210.0],
+                [350.0, 270.0],
+                [290.0, 270.0],
+            ],
         };
         let pose = estimate_tag_pose(&det, 0.2, sample_intrinsics(), 1).unwrap();
         assert!((pose.translation[0]).abs() < 1e-6);

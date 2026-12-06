@@ -70,7 +70,8 @@ impl MicArray {
                 );
                 let norm = (vx * vx + vy * vy + vz * vz).sqrt();
                 if norm > 1e-9 {
-                    let w = ((arrival_times[i] - arrival_times[j]) * self.config.speed_of_sound) / (norm * norm);
+                    let w = ((arrival_times[i] - arrival_times[j]) * self.config.speed_of_sound)
+                        / (norm * norm);
                     dx += vx * w;
                     dy += vy * w;
                     dz += vz * w;

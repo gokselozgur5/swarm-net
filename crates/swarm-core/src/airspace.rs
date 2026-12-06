@@ -20,7 +20,10 @@ impl AltitudeBand {
         if !min_alt_m.is_finite() || !max_alt_m.is_finite() || min_alt_m >= max_alt_m {
             return Err(AirspaceError::InvalidAltitudeBand);
         }
-        Ok(Self { min_alt_m, max_alt_m })
+        Ok(Self {
+            min_alt_m,
+            max_alt_m,
+        })
     }
 
     pub fn contains(&self, alt_m: f64) -> bool {
@@ -71,7 +74,10 @@ impl AirspaceManager {
     pub fn conflicting_corridors(&self, point: Vec3) -> Vec<&str> {
         self.corridors
             .iter()
-            .filter(|c| c.band.contains(point.z) && point_to_segment_dist_2d(point, c.start, c.end) <= c.radius_m)
+            .filter(|c| {
+                c.band.contains(point.z)
+                    && point_to_segment_dist_2d(point, c.start, c.end) <= c.radius_m
+            })
             .map(|c| c.id.as_str())
             .collect()
     }
@@ -106,7 +112,10 @@ mod tests {
 
     #[test]
     fn altitude_band_validation_and_bounds() {
-        assert_eq!(AltitudeBand::new(80.0, 40.0), Err(AirspaceError::InvalidAltitudeBand));
+        assert_eq!(
+            AltitudeBand::new(80.0, 40.0),
+            Err(AirspaceError::InvalidAltitudeBand)
+        );
         let band = AltitudeBand::new(20.0, 60.0).expect("valid band");
         assert!(band.contains(20.0));
         assert!(band.contains(60.0));

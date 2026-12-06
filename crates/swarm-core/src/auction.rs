@@ -26,7 +26,10 @@ pub fn assign_tasks(bids: &[Bid]) -> Vec<TaskAssignment> {
         if !used_agents.contains(&b.agent_id) && !used_tasks.contains(&b.task_id) {
             used_agents.insert(b.agent_id);
             used_tasks.insert(b.task_id);
-            out.push(TaskAssignment { agent_id: b.agent_id, task_id: b.task_id });
+            out.push(TaskAssignment {
+                agent_id: b.agent_id,
+                task_id: b.task_id,
+            });
         }
     }
     out
@@ -39,15 +42,40 @@ mod tests {
     #[test]
     fn greedy_auction_picks_disjoint_max_bids() {
         let bids = [
-            Bid { agent_id: 1, task_id: 10, score: 0.9 },
-            Bid { agent_id: 1, task_id: 20, score: 0.5 },
-            Bid { agent_id: 2, task_id: 10, score: 0.8 },
-            Bid { agent_id: 2, task_id: 20, score: 0.7 },
+            Bid {
+                agent_id: 1,
+                task_id: 10,
+                score: 0.9,
+            },
+            Bid {
+                agent_id: 1,
+                task_id: 20,
+                score: 0.5,
+            },
+            Bid {
+                agent_id: 2,
+                task_id: 10,
+                score: 0.8,
+            },
+            Bid {
+                agent_id: 2,
+                task_id: 20,
+                score: 0.7,
+            },
         ];
         let res = assign_tasks(&bids);
-        assert_eq!(res, vec![
-            TaskAssignment { agent_id: 1, task_id: 10 },
-            TaskAssignment { agent_id: 2, task_id: 20 },
-        ]);
+        assert_eq!(
+            res,
+            vec![
+                TaskAssignment {
+                    agent_id: 1,
+                    task_id: 10
+                },
+                TaskAssignment {
+                    agent_id: 2,
+                    task_id: 20
+                },
+            ]
+        );
     }
 }
