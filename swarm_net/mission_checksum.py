@@ -152,16 +152,21 @@ def generate_inclusion_proof(tree: MissionMerkleTree, index: int) -> MerkleProof
 def verify_inclusion_proof(
     item: Any,
     proof: MerkleProof,
-    expected_root: str | None = None,
+    expected_root: str,
     *,
     version: int = ENCODING_VERSION_V2,
 ) -> bool:
-    """Verify a Merkle inclusion proof for item against proof and optional root."""
+    """Verify item inclusion against a caller-supplied trusted root.
+
+    expected_root is required. Callers that omitted it only checked the proof
+    against itself; pass the independently trusted root instead.
+    A digest that is not ASCII SHA-256 hex, or that does not match, returns False.
+    """
     if not _is_sha256_hex(proof.leaf_hash) or not _is_sha256_hex(proof.root):
         return False
-    if expected_root is not None and not _is_sha256_hex(expected_root):
+    if not _is_sha256_hex(expected_root):
         return False
-    if expected_root is not None and not hmac.compare_digest(proof.root, expected_root):
+    if not hmac.compare_digest(proof.root, expected_root):
         return False
     current = hash_leaf(canonicalize_leaf(item, version=version))
     if not hmac.compare_digest(current, proof.leaf_hash):
