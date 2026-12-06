@@ -5,6 +5,7 @@ edition = "2021"
 rust-version = "1.85"
 description = "High-performance Rust core for swarm-net kinematics, ORCA, and task auction"
 license = "MIT"
+license-file = "../../LICENSE"
 
 [dependencies]
 hmac = "0.12"
