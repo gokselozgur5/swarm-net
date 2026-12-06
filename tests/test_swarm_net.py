@@ -2008,6 +2008,22 @@ class TestSwarmNet(unittest.TestCase):
             self.assertLess(drones["d1"].position.x, 40.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_long_step_does_not_walk_past_an_outside_order(self) -> None:
+        """A long step must stop on an outside order instead of passing it toward the box."""
+        fence = GeofenceManager(
+            bounds=GeofenceBounds(Vec3(0.0, 0.0, 0.0), Vec3(50.0, 100.0, 50.0)),
+            safety_margin=0.0,
+        )
+        drones = {"d1": DroneState("d1", Vec3(110.0, 10.0, 10.0))}
+        order = Task("go", Vec3(80.0, 10.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=40.0)
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertEqual(drones["d1"].position.x, 80.0)
+        self.assertEqual(drones["d1"].position.y, 10.0)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
