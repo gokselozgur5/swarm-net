@@ -58,7 +58,13 @@ class SwarmCoordinator:
         blocked = jammed or set()
         candidates = [
             d for d in drones.values()
-            if d.alive and d.drone_id not in blocked and d.active_task_id is None and d.battery > 10.0
+            if (
+                d.alive
+                and d.position.is_finite()
+                and d.drone_id not in blocked
+                and d.active_task_id is None
+                and d.battery > 10.0
+            )
         ]
         if not candidates:
             return None
