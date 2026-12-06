@@ -63,7 +63,18 @@ class HealthMonitor:
         self._subsystems: dict[str, SubsystemStatus] = {}
 
     def register(self, config: SubsystemConfig) -> None:
-        """Register a subsystem with its watchdog configuration."""
+        """Register a subsystem. An identical configuration leaves status unchanged.
+
+        A different configuration for the same name is rejected so a recorded
+        failure stays until a real heartbeat recovery.
+        """
+        existing = self._subsystems.get(config.name)
+        if existing is not None:
+            if existing.config != config:
+                raise ValueError(
+                    f"subsystem {config.name!r} is already registered with a different configuration"
+                )
+            return
         now = self._clock()
         self._subsystems[config.name] = SubsystemStatus(config=config, last_heartbeat=now)
 
