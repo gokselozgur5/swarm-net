@@ -50,7 +50,7 @@ class SwarmSimulation:
         self._move_drones(dt)
 
     def _deliver_pending_mission(self) -> None:
-        """Hand the one pending mission to drones with a live link this step."""
+        """Hand a pending order to the named drone unless that drone is jammed."""
         pending = self.mesh.pending_mission
         if not pending:
             return
@@ -62,7 +62,7 @@ class SwarmSimulation:
             if drone is None or not drone.alive:
                 continue
             task.assigned_to = drone_id
-            if drone_id in self.mesh.jammed_nodes or not self._has_live_link(drone):
+            if drone_id in self.mesh.jammed_nodes:
                 if drone.active_task_id == task.task_id:
                     drone.active_task_id = None
                 continue
@@ -73,13 +73,6 @@ class SwarmSimulation:
                     previous.assigned_to = None
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
-
-    def _has_live_link(self, drone: DroneState) -> bool:
-        return any(
-            other.alive and other.drone_id != drone.drone_id
-            and drone.position.distance_to(other.position) <= self.mesh.comm_range
-            for other in self.drones.values()
-        )
 
     def _move_drones(self, dt: float) -> None:
         step_dist = self.speed_mps * dt
