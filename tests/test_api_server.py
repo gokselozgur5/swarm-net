@@ -132,7 +132,7 @@ class _Reader:
         return self._buf.read(n)
 
 
-def _framed_post(length: str, payload: bytes) -> object:
+def _framed_post(length: str, payload: bytes, *, limit: int = 4) -> object:
     sim = SwarmSimulation(drones={"d1": DroneState("d1", Vec3(0.0, 0.0, 1.0))}, tasks={})
     post = SwarmRequestHandler.__new__(SwarmRequestHandler)
     post.api_state = SwarmAPIState(sim=sim)
@@ -142,7 +142,7 @@ def _framed_post(length: str, payload: bytes) -> object:
     post.rfile = _Reader(payload)
     post.wfile = io.BytesIO()
     post.status = None
-    post.json_body_limit = 4
+    post.json_body_limit = limit
     post.send_response = lambda code, message=None: setattr(post, "status", code)
     post.send_header = lambda *_a: None
     post.end_headers = lambda: None
@@ -166,3 +166,19 @@ class TestJsonRequestReader(unittest.TestCase):
         self.assertEqual(post.status, 413)
         self.assertEqual(post.rfile.calls, 0)
         self.assertEqual(post.api_state.sim.sim_time, 0.0)
+
+    def test_invalid_step_duration_is_client_error(self) -> None:
+        bad = (b'{"dt":null}', b'{"dt":-1}', b'{"dt":NaN}', b'{"dt":Infinity}', b'{"dt":true}')
+        for payload in bad:
+            post = _framed_post(str(len(payload)), payload, limit=64)
+            SwarmRequestHandler.do_POST(post)
+            self.assertEqual(post.status, 400)
+            self.assertEqual(post.api_state.sim.sim_time, 0.0)
+            self.assertIn("error", json.loads(post.wfile.getvalue().decode()))
+        ok = b'{"dt":1.5}'
+        post = _framed_post(str(len(ok)), ok, limit=64)
+        SwarmRequestHandler.do_POST(post)
+        self.assertEqual(post.status, 200)
+        state = json.loads(post.wfile.getvalue().decode())
+        json.dumps(state, allow_nan=False)
+        self.assertEqual(state["sim_time"], 1.5)
