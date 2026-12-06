@@ -292,3 +292,23 @@ def test_backdated_manual_marker_is_rejected() -> None:
     assert rec.state == RecorderState.ARMED and rec.fault_marker is None
     marker = rec.trigger_fault("manual", timestamp_s=10)
     assert marker.trigger_timestamp_s == 10.0 and rec.state == RecorderState.POST_CAPTURE
+
+
+def test_zero_pre_fault_budget_names_excluded_marked_frame() -> None:
+    """A zero pre-fault window may omit the trigger, but the dump must say so."""
+    rec = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=0, post_fault_frames=1))
+    rec.record(1.0, "fault", {"code": "esc"}, fault_flag=True, fault_reason="esc_overcurrent")
+    rec.record(2.0, "note", {"text": "later"})
+    window = rec.dump()
+    full = rec.dump(window_only=False)
+    assert window.trigger_seq == 0 and [frame.seq for frame in window.frames] == [1]
+    assert [frame.seq for frame in full.frames] == [0, 1]
+    assert window.marked_frame_excluded is True
+    restored = FlightDump.from_json(window.to_json())
+    assert restored.marked_frame_excluded is True and restored.verify_checksum()
+    idle = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=0, post_fault_frames=1))
+    idle.record(1.0, "nav", {"i": 1})
+    assert idle.dump().trigger_seq is None and idle.dump().marked_frame_excluded is False
+    kept = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=1, post_fault_frames=0))
+    kept.record(1.0, "fault", {"code": "esc"}, fault_flag=True, fault_reason="esc")
+    assert kept.dump().frames[0].seq == 0 and kept.dump().marked_frame_excluded is False
