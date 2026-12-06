@@ -2972,6 +2972,24 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(order.assigned_to, "d1")
             self.assertFalse(order.completed)
 
+    def test_wrapped_target_field_is_walked(self) -> None:
+        """A target field stored in a one-item sequence must be walked."""
+        points = (
+            {"x": [40.0], "y": 0.0, "z": 10.0},
+            {"x": (40.0,), "y": 0.0, "z": 10.0},
+            {"x": 40.0, "y": [0.0], "z": 10.0},
+        )
+        for target in points:
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", target)
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
