@@ -124,6 +124,10 @@ impl CheckpointStore {
         self.order.iter().map(|id| id.to_string()).collect()
     }
 
+    pub fn iter_retained_ids(&self) -> impl DoubleEndedIterator<Item = &str> + '_ {
+        self.order.iter().map(|id| id.as_ref())
+    }
+
     #[cfg(test)]
     fn test_checkpoint_payload_mut(&mut self, id: &str) -> Option<&mut Vec<u8>> {
         self.checkpoints.get_mut(id).map(|cp| &mut cp.payload)
@@ -312,8 +316,8 @@ mod tests {
                 store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
             }
             let save_ns = save_start.elapsed().as_nanos() / 32;
-            let newest = store.retained_ids().last().unwrap().clone();
-            let oldest = store.retained_ids().first().unwrap().clone();
+            let newest = store.iter_retained_ids().next_back().unwrap();
+            let oldest = store.iter_retained_ids().next().unwrap();
             let newest_start = Instant::now();
             for _ in 0..32 {
                 let _ = store.restore(&newest).unwrap();
