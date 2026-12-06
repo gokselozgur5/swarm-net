@@ -33,7 +33,7 @@ class MeshNetwork:
         """Update neighbor sets for all alive drones within communication range."""
         if not isinstance(self.jammed_nodes, set):
             nodes = self.jammed_nodes
-            if isinstance(nodes, (list, tuple)):
+            if isinstance(nodes, (list, tuple, frozenset)):
                 self.jammed_nodes = {name for name in nodes if isinstance(name, str) and name}
             elif isinstance(nodes, str) and nodes:
                 self.jammed_nodes = {nodes}
