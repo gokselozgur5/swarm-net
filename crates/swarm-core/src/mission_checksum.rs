@@ -351,7 +351,7 @@ pub fn verify_step(
     verify_proof(proof)
 }
 
-/// Recomputes the Merkle root of `steps` and checks it against `expected_root`.
+/// Encode a commitment as `v<version>:<count>:<hex>` so it is not a bare digest.
 pub fn encode_ordered_commitment(commitment: &OrderedCommitment) -> String {
     format!("v{}:{}:{}", commitment.version, commitment.leaf_count, commitment.digest)
 }
@@ -405,6 +405,7 @@ pub fn verify_ordered_step(
     verify_step(step, proof, commitment.digest)
 }
 
+/// Recomputes the Merkle root of `steps` and checks it against `expected_root`.
 pub fn verify_mission(steps: &[MissionStep], expected_root: Digest256) -> Result<(), MissionChecksumError> {
     let actual = MissionMerkleTree::from_steps(steps)?.root();
     if actual != expected_root {
