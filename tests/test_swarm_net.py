@@ -1717,6 +1717,26 @@ class TestSwarmNet(unittest.TestCase):
             self.assertLess(drones["d1"].position.x, 40.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_bounds_numbers_hold_the_drone_on_the_edge(self) -> None:
+        """Operational corners given as numbers must still hold the drone on the edge."""
+        specs = (
+            (50.0, 100.0, 50.0, 0.0, 0.0, 0.0),
+            ((50.0, 100.0, 50.0), (0.0, 0.0, 0.0)),
+            [[0.0, 0.0, 0.0], [50.0, 100.0, 50.0]],
+            {"min": (0.0, 0.0, 0.0), "max": (50.0, 100.0, 50.0)},
+        )
+        for bounds in specs:
+            drones = {"d1": DroneState("d1", Vec3(10.0, 10.0, 10.0))}
+            order = Task("far", Vec3(500.0, 10.0, 10.0))
+            fence = GeofenceManager(bounds=bounds, safety_margin=0.0)
+            sim = SwarmSimulation(drones, {"far": order}, speed_mps=10.0, geofence=fence)
+            for _ in range(6):
+                sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 6.0)
+            self.assertEqual(drones["d1"].position.x, 50.0)
+            self.assertEqual(drones["d1"].position.y, 10.0)
+            self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
