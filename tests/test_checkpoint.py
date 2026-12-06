@@ -194,3 +194,32 @@ def test_ambiguous_numeric_keys_do_not_replace_checkpoint(tmp_path: Path) -> Non
     assert loaded is not None
     assert loaded.step == 1
     assert loaded.state == {"phase": "hold"}
+
+
+def test_out_of_range_step_falls_back_to_backup(tmp_path: Path) -> None:
+    path = tmp_path / "mission.json"
+    ckpt = MissionCheckpoint(path)
+    ckpt.save({"phase": "takeoff"}, step=1)
+    ckpt.save({"phase": "cruise"}, step=2)
+    path.write_text(
+        path.read_text(encoding="utf-8").replace('"step": 2', '"step": 1e309', 1),
+        encoding="utf-8",
+    )
+
+    recovered = MissionCheckpoint(path).load()
+    assert recovered is not None
+    assert recovered.step == 1
+    assert recovered.state == {"phase": "takeoff"}
+
+    ordinary = MissionCheckpoint(tmp_path / "ordinary.json")
+    ordinary.save({"phase": "hold"}, step=4)
+    loaded = ordinary.load()
+    assert loaded is not None
+    assert loaded.step == 4
+    assert loaded.state == {"phase": "hold"}
+
+
+def test_out_of_range_step_without_backup_returns_none(tmp_path: Path) -> None:
+    path = tmp_path / "mission.json"
+    path.write_text('{"checksum": "x", "state": {}, "step": 1e309}', encoding="utf-8")
+    assert MissionCheckpoint(path).load() is None
