@@ -16,6 +16,13 @@ def _real_number(value) -> bool:
     )
 
 
+def _margin(value) -> float:
+    """Return a numeric margin, or zero when the reading is not a number."""
+    if _real_number(value):
+        return float(value)
+    return 0.0
+
+
 def _clip_axis(
     v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float
 ) -> tuple[float, float] | None:
@@ -53,6 +60,7 @@ class NoFlyCylinder:
         """Return True if pos lies inside the cylinder plus margin."""
         if not self.geometry_is_real():
             return False
+        margin = _margin(margin)
         if pos.z < self.min_z - margin or pos.z > self.max_z + margin:
             return False
         dx = pos.x - self.center_x
@@ -63,6 +71,7 @@ class NoFlyCylinder:
         """Return True if the segment intersects the cylinder expanded by margin."""
         if not self.geometry_is_real():
             return False
+        margin = _margin(margin)
         clipped = _clip_axis(
             start.z,
             end.z - start.z,
@@ -103,6 +112,7 @@ class NoFlyBox:
 
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the box plus margin."""
+        margin = _margin(margin)
         return (
             self.min_corner.x - margin <= pos.x <= self.max_corner.x + margin
             and self.min_corner.y - margin <= pos.y <= self.max_corner.y + margin
@@ -111,6 +121,7 @@ class NoFlyBox:
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the box expanded by margin."""
+        margin = _margin(margin)
         t_lo, t_hi = 0.0, 1.0
         for v0, dv, lo, hi in (
             (start.x, end.x - start.x, self.min_corner.x - margin, self.max_corner.x + margin),
@@ -194,7 +205,7 @@ class GeofenceManager:
 
     def _find_detour(self, start: Vec3, anchor: Vec3, fallback: Vec3) -> Vec3:
         """Probe offsets from anchor for a point with safe legs to start and goal."""
-        step = max(self.safety_margin * 2.0, 5.0)
+        step = max(_margin(self.safety_margin) * 2.0, 5.0)
         offsets = ((step, 0.0, 0.0), (-step, 0.0, 0.0), (0.0, step, 0.0), (0.0, -step, 0.0), (0.0, 0.0, step))
         for mult in range(1, 40):
             scale = float(mult)
