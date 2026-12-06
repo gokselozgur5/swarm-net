@@ -141,7 +141,7 @@ class SwarmSimulation:
 
     def _release_lost_positions(self) -> None:
         for drone in self._each_drone():
-            if drone.position.is_finite() or drone.active_task_id is None:
+            if drone.position_is_finite() or drone.active_task_id is None:
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is not None and not task.completed and task.assigned_to == drone.drone_id:
@@ -175,7 +175,7 @@ class SwarmSimulation:
                 charge = drone.charge()
                 if (
                     not drone.alive
-                    or not drone.position.is_finite()
+                    or not drone.position_is_finite()
                     or drone.drone_id in jammed
                     or charge is None
                     or charge <= 0.0
@@ -218,7 +218,7 @@ class SwarmSimulation:
                 not drone.alive
                 or charge is None
                 or charge <= 0.0
-                or not drone.position.is_finite()
+                or not drone.position_is_finite()
                 or drone.drone_id in jammed
                 or drone.active_task_id is None
             ):
@@ -284,7 +284,7 @@ class SwarmSimulation:
                 not drone.alive
                 or charge is None
                 or charge <= 0.0
-                or not drone.position.is_finite()
+                or not drone.position_is_finite()
                 or drone.active_task_id is None
             ):
                 continue

@@ -85,7 +85,7 @@ class SwarmCoordinator:
             if (
                 isinstance(d, DroneState)
                 and d.alive
-                and d.position.is_finite()
+                and d.position_is_finite()
                 and d.drone_id not in blocked
                 and d.active_task_id is None
                 and d.charge() is not None

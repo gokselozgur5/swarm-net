@@ -62,6 +62,11 @@ class DroneState:
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
 
+    def position_is_finite(self) -> bool:
+        """Return True when position is a finite point."""
+        position = self.position
+        return isinstance(position, Vec3) and position.is_finite()
+
     def charge(self) -> float | None:
         """Return the battery reading when it is a finite number."""
         value = self.battery
