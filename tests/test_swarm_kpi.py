@@ -233,3 +233,31 @@ def test_all_history_window_starts_at_or_before_its_end() -> None:
     finite.evaluate(5.0)
     for snap in (*agg.history, *finite.history):
         assert snap.window_start_s <= snap.window_end_s
+
+
+def test_history_retention_bounds_empty_and_populated_snapshots() -> None:
+    sample = lambda ts: KpiSample(ts, "uav-1", 0.0, 0.95, 0.0, 1.0)
+    bounded = SwarmKpiAggregator(SlaPolicy(window_s=1.0, history_limit=2))
+    bounded.record(sample(0.0))
+    first = bounded.evaluate(0.0)
+    second = bounded.evaluate(0.5)
+    empty = bounded.evaluate(10.0)
+    bounded.record(sample(11.0))
+    latest = bounded.evaluate(11.0)
+    assert len(bounded.history) == 2
+    assert bounded.history[0].timestamp_s == empty.timestamp_s
+    assert bounded.history[1].timestamp_s == latest.timestamp_s
+    assert bounded.history[0].sample_count == 0
+    assert bounded.trend_delta() == pytest.approx(latest.sla_score - empty.sla_score)
+    assert first.timestamp_s < second.timestamp_s < empty.timestamp_s
+
+    compat = SwarmKpiAggregator(SlaPolicy(window_s=1.0))
+    compat.record(sample(0.0))
+    compat.evaluate(0.0)
+    compat.evaluate(5.0)
+    assert len(compat.history) == 2
+
+    bounded.reset()
+    assert bounded.sample_count == 0
+    assert bounded.history == ()
+    assert bounded.trend_delta() is None
