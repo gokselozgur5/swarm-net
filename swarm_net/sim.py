@@ -48,6 +48,8 @@ class SwarmSimulation:
             or timeout < 0.0
         ):
             raise ValueError("heartbeat_timeout must be a finite, non-negative number")
+        if not isinstance(self.tasks, dict):
+            raise ValueError("tasks must be a map")
         advanced = self.sim_time + dt
         if not math.isfinite(advanced):
             raise ValueError("simulation clock must stay finite")
