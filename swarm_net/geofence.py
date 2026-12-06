@@ -112,8 +112,10 @@ def _as_zone(value):
         xy = _center_xy(center) if _real_number(radius) else None
         if xy is not None:
             return NoFlyCylinder(xy[0], xy[1], radius)
-    if isinstance(value, (list, tuple)) and len(value) == 6 and all(_real_number(item) for item in value):
-        return NoFlyBox(Vec3(*value[:3]), Vec3(*value[3:]))
+    if isinstance(value, (list, tuple)) and len(value) == 6:
+        opened = tuple(_opened_number(item) for item in value)
+        if all(_real_number(item) for item in opened):
+            return NoFlyBox(Vec3(*opened[:3]), Vec3(*opened[3:]))
     if isinstance(value, (list, tuple)) and len(value) in (3, 4, 5):
         opened = tuple(_opened_number(item) for item in value)
         if all(_real_number(item) for item in opened):
