@@ -134,7 +134,12 @@ class SwarmSimulation:
     def _release_for_higher_priority(self) -> None:
         jammed = self.mesh.jammed_nodes
         for task in self.tasks.values():
-            if task.completed or task.assigned_to is not None or not task.target.is_finite():
+            if (
+                task.completed
+                or task.assigned_to is not None
+                or not task.target.is_finite()
+                or not task.priority_is_real()
+            ):
                 continue
             eligible = []
             for drone in self.drones.values():
@@ -150,7 +155,12 @@ class SwarmSimulation:
                         eligible.append(drone)
                     continue
                 current = self.tasks.get(drone.active_task_id)
-                if current is not None and not current.completed and current.priority < task.priority:
+                if (
+                    current is not None
+                    and not current.completed
+                    and current.priority_is_real()
+                    and current.priority < task.priority
+                ):
                     eligible.append(drone)
             if not eligible:
                 continue

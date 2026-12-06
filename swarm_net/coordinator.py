@@ -38,7 +38,10 @@ class SwarmCoordinator:
     ) -> int:
         """Assign unassigned tasks to the lowest-cost available drone."""
         assigned = 0
-        ordered = sorted(tasks.values(), key=lambda t: (-t.priority, t.task_id))
+        ordered = sorted(
+            (task for task in tasks.values() if task.priority_is_real()),
+            key=lambda t: (-t.priority, t.task_id),
+        )
         for task in ordered:
             if task.completed or task.assigned_to is not None or not task.target.is_finite():
                 continue

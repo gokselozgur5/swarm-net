@@ -36,6 +36,15 @@ class Task:
     assigned_to: Optional[str] = None
     completed: bool = False
 
+    def priority_is_real(self) -> bool:
+        """Return True when priority is a finite number."""
+        value = self.priority
+        return (
+            not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and math.isfinite(value)
+        )
+
 
 @dataclass
 class DroneState:
