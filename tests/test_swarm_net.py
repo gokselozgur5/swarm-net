@@ -2223,6 +2223,27 @@ class TestSwarmNet(unittest.TestCase):
             self.assertLess(drones["d1"].position.x, 40.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_box_flat_center_is_not_flown_through(self) -> None:
+        """A no-fly box written with x, y, z, and size must not be flown through."""
+        box = NoFlyBox(Vec3(10.0, -5.0, 0.0), Vec3(20.0, 5.0, 40.0))
+        specs = (
+            {"x": 15.0, "y": 0.0, "z": 20.0, "size": [10.0, 10.0, 40.0]},
+            {"x": 15.0, "y": 0.0, "z": 20.0, "size": {"x": 10.0, "y": 10.0, "z": 40.0}},
+        )
+        for spec in specs:
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            fence = GeofenceManager(zones=[spec], safety_margin=0.0)
+            sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=10.0)
+            for _ in range(4):
+                sim.step(dt=1.0)
+                self.assertFalse(box.contains(drones["d1"].position, 0.0))
+            self.assertEqual(sim.sim_time, 4.0)
+            self.assertFalse(order.completed)
+            self.assertGreater(drones["d1"].position.y, 0.0)
+            self.assertLess(drones["d1"].position.x, 40.0)
+            self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
