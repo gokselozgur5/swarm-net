@@ -70,8 +70,20 @@ def resolve_endpoint(endpoint: str | None = None) -> str | None:
     return os.environ.get("SWARM_LLM_ENDPOINT") or DEFAULT_ENDPOINT
 
 
+def require_viewer_extra() -> None:
+    """Fail clearly when the Foxglove viewer extra is not installed."""
+    try:
+        import foxglove_websocket  # noqa: F401
+    except ImportError as exc:
+        raise RuntimeError(
+            "swarm-net viewer extra is not installed; "
+            "install it with: pip install 'swarm-net[viewer]'"
+        ) from exc
+
+
 def run_tui(endpoint: str | None = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
+    require_viewer_extra()
     logging.disable(logging.INFO)
     state = build_mission_state("patrol")
     planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
