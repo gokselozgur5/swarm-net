@@ -1458,6 +1458,24 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["near"].active_task_id, "go")
         self.assertIsNone(drones["far"].active_task_id)
 
+    def test_two_active_copies_only_the_closer_walks(self) -> None:
+        """Only the closer drone may walk when two share an active order."""
+        drones = {
+            "far": DroneState("d1", Vec3(200.0, 0.0, 10.0)),
+            "near": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        drones["far"].active_task_id = "go"
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["near"].position.x, 20.0)
+        self.assertEqual(drones["far"].position.x, 200.0)
+        self.assertEqual(drones["near"].active_task_id, "go")
+        self.assertIsNone(drones["far"].active_task_id)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
