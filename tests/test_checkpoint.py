@@ -74,3 +74,24 @@ def test_save_keeps_nested_snapshot_if_caller_mutates_during_checksum(tmp_path: 
     assert loaded is not None
     assert loaded.step == 4
     assert loaded.state == {"display": {"label": "alpha"}}
+
+
+def test_snapshot_failure_leaves_prior_checkpoint(tmp_path: Path) -> None:
+    ckpt = MissionCheckpoint(tmp_path / "mission.json")
+    ckpt.save({"phase": "hold"}, step=1)
+
+    class Frozen(dict):
+        def __deepcopy__(self, memo: dict) -> dict:
+            raise RuntimeError("snapshot failed")
+
+    try:
+        ckpt.save(Frozen({"phase": "next"}), step=2)
+    except RuntimeError as exc:
+        assert str(exc) == "snapshot failed"
+    else:
+        raise AssertionError("expected snapshot failure")
+
+    loaded = ckpt.load()
+    assert loaded is not None
+    assert loaded.step == 1
+    assert loaded.state == {"phase": "hold"}
