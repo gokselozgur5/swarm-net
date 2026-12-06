@@ -381,7 +381,38 @@ class SwarmSimulation:
             side = fence.sidestep(drone.position, task.target, step_dist)
             if side is not None:
                 return side
+        if fence is not None and self._goal_inside_zone(fence, task.target):
+            prefix = self._closer_safe_prefix(fence, drone.position, straight, task.target)
+            if prefix is not None:
+                return prefix
         return straight
+
+    def _goal_inside_zone(self, fence, goal: Vec3) -> bool:
+        """Return True when the order sits inside a no-fly zone."""
+        margin = fence.safety_margin
+        return any(zone.contains(goal, margin) for zone in fence._real_zones())
+
+    def _closer_safe_prefix(self, fence, start: Vec3, end: Vec3, goal: Vec3) -> Vec3 | None:
+        """Return the farthest safe point on the segment that is closer to the goal."""
+        if fence.is_safe(end) and fence._segment_is_safe(start, end):
+            return None
+        lo, hi = 0.0, 1.0
+        best = None
+        for _ in range(24):
+            mid = (lo + hi) * 0.5
+            cand = Vec3(
+                start.x + (end.x - start.x) * mid,
+                start.y + (end.y - start.y) * mid,
+                start.z + (end.z - start.z) * mid,
+            )
+            if fence.is_safe(cand) and fence._segment_is_safe(start, cand):
+                best = cand
+                lo = mid
+            else:
+                hi = mid
+        if best is not None and best.distance_to(goal) < start.distance_to(goal):
+            return best
+        return None
 
     def _release_dead_walkers(self) -> None:
         """A dead drone drops an order unless a live namesake is already walking it."""
