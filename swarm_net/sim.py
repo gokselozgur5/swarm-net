@@ -141,16 +141,19 @@ class SwarmSimulation:
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
+            if not isinstance(drone, DroneState):
+                drone = named_drone(self.drones, drone_id)
             if drone is None or not drone.is_alive():
                 if task.assigned_to in (None, drone_id):
                     task.assigned_to = None
                 self.tasks[task.task_id] = task
                 del pending[drone_id]
                 continue
-            if drone_id in self.mesh.jammed_nodes:
+            name = drone.drone_id if drone.name_is_real() else drone_id
+            if self._name_is_jammed(name):
                 if drone.active_task_id == task.task_id:
                     drone.active_task_id = None
-                if task.assigned_to == drone_id:
+                if task.assigned_to == name:
                     task.assigned_to = None
                 self.tasks.setdefault(task.task_id, task)
                 continue
@@ -158,7 +161,7 @@ class SwarmSimulation:
             charge = holder.charge() if holder is not None else None
             if (
                 holder is not None
-                and holder.drone_id != drone_id
+                and holder.drone_id != name
                 and holder.is_alive()
                 and charge is not None
                 and charge > 0.0
@@ -166,11 +169,11 @@ class SwarmSimulation:
                 and holder.active_task_id == task.task_id
             ):
                 continue
-            task.assigned_to = drone_id
+            task.assigned_to = name
             previous_id = drone.active_task_id
             if isinstance(previous_id, str) and previous_id and previous_id != task.task_id:
                 previous = self.tasks.get(previous_id)
-                if previous is not None and not previous.is_done() and previous.assigned_to == drone_id:
+                if previous is not None and not previous.is_done() and previous.assigned_to == name:
                     previous.assigned_to = None
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
