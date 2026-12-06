@@ -677,6 +677,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(drones["d1"].position.x, held.x)
         self.assertEqual(drones["d2"].position.x, 200.0)
 
+    def test_missing_task_map_does_not_advance_or_move(self) -> None:
+        """A missing task map must not advance time or move the drone."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d1")
+        held = drones["d1"].position
+        clock = sim.sim_time
+        sim.tasks = None
+        with self.assertRaises(ValueError):
+            sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, clock)
+        self.assertEqual(drones["d1"].position.x, held.x)
+        self.assertEqual(drones["d2"].position.x, 200.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
