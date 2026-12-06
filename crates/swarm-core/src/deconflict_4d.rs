@@ -67,7 +67,11 @@ impl Trajectory4D {
         for w in self.waypoints.windows(2) {
             if time_s <= w[1].time_s {
                 let dt = w[1].time_s - w[0].time_s;
-                let alpha = if dt <= 0.0 { 0.0 } else { (time_s - w[0].time_s) / dt };
+                let alpha = if dt <= 0.0 {
+                    0.0
+                } else {
+                    (time_s - w[0].time_s) / dt
+                };
                 return Some(w[0].pos.add(w[1].pos.sub(w[0].pos).scale(alpha)));
             }
         }
@@ -81,7 +85,9 @@ pub fn detect_conflicts(
     cfg: DeconflictConfig,
 ) -> Result<Vec<Conflict4D>, DeconflictError> {
     if cfg.min_separation_m <= 0.0 || cfg.sample_dt_s <= 0.0 {
-        return Err(DeconflictError::InvalidConfig("separation and sample_dt must be positive"));
+        return Err(DeconflictError::InvalidConfig(
+            "separation and sample_dt must be positive",
+        ));
     }
     for t in trajectories {
         t.validate()?;
@@ -109,7 +115,12 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
         if let (Some(pa), Some(pb)) = (a.position_at(t), b.position_at(t)) {
             let d = pa.sub(pb).norm();
             if d < cfg.min_separation_m && best.as_ref().is_none_or(|c| d < c.distance_m) {
-                best = Some(Conflict4D { traj_a: a.id.clone(), traj_b: b.id.clone(), time_s: t, distance_m: d });
+                best = Some(Conflict4D {
+                    traj_a: a.id.clone(),
+                    traj_b: b.id.clone(),
+                    time_s: t,
+                    distance_m: d,
+                });
             }
         }
         t += cfg.sample_dt_s;
@@ -123,7 +134,9 @@ pub fn deconflict_trajectories(
     cfg: DeconflictConfig,
 ) -> Result<Vec<Trajectory4D>, DeconflictError> {
     if cfg.shift_step_s <= 0.0 || cfg.max_shifts == 0 {
-        return Err(DeconflictError::InvalidConfig("shift_step_s and max_shifts must be positive"));
+        return Err(DeconflictError::InvalidConfig(
+            "shift_step_s and max_shifts must be positive",
+        ));
     }
     let mut resolved = trajectories.to_vec();
     for t in &resolved {
@@ -131,7 +144,10 @@ pub fn deconflict_trajectories(
     }
     for i in 1..resolved.len() {
         let mut shifts = 0;
-        while resolved[..i].iter().any(|prev| pair_conflict(prev, &resolved[i], cfg).is_some()) {
+        while resolved[..i]
+            .iter()
+            .any(|prev| pair_conflict(prev, &resolved[i], cfg).is_some())
+        {
             if shifts >= cfg.max_shifts {
                 return Err(DeconflictError::UnresolvableConflict(
                     resolved[i - 1].id.clone(),
@@ -152,14 +168,28 @@ mod tests {
     use super::*;
 
     fn wp(x: f64, y: f64, z: f64, t: f64) -> Waypoint4D {
-        Waypoint4D { pos: Vec3::new(x, y, z), time_s: t }
+        Waypoint4D {
+            pos: Vec3::new(x, y, z),
+            time_s: t,
+        }
     }
 
     #[test]
     fn detects_and_resolves_crossing_trajectories() {
-        let cfg = DeconflictConfig { min_separation_m: 5.0, sample_dt_s: 0.5, shift_step_s: 2.0, max_shifts: 10 };
-        let t1 = Trajectory4D { id: "uav-1".into(), waypoints: vec![wp(0.0, 0.0, 10.0, 0.0), wp(10.0, 0.0, 10.0, 10.0)] };
-        let t2 = Trajectory4D { id: "uav-2".into(), waypoints: vec![wp(5.0, -5.0, 10.0, 0.0), wp(5.0, 5.0, 10.0, 10.0)] };
+        let cfg = DeconflictConfig {
+            min_separation_m: 5.0,
+            sample_dt_s: 0.5,
+            shift_step_s: 2.0,
+            max_shifts: 10,
+        };
+        let t1 = Trajectory4D {
+            id: "uav-1".into(),
+            waypoints: vec![wp(0.0, 0.0, 10.0, 0.0), wp(10.0, 0.0, 10.0, 10.0)],
+        };
+        let t2 = Trajectory4D {
+            id: "uav-2".into(),
+            waypoints: vec![wp(5.0, -5.0, 10.0, 0.0), wp(5.0, 5.0, 10.0, 10.0)],
+        };
         let conflicts = detect_conflicts(&[t1.clone(), t2.clone()], cfg).unwrap();
         assert_eq!(conflicts.len(), 1);
         assert!(conflicts[0].distance_m < 5.0);
@@ -169,10 +199,27 @@ mod tests {
 
     #[test]
     fn rejects_empty_and_unsorted_trajectories() {
-        let cfg = DeconflictConfig { min_separation_m: 5.0, sample_dt_s: 0.5, shift_step_s: 1.0, max_shifts: 5 };
-        let empty = Trajectory4D { id: "e".into(), waypoints: vec![] };
-        assert_eq!(detect_conflicts(&[empty], cfg), Err(DeconflictError::EmptyTrajectory("e".into())));
-        let unsorted = Trajectory4D { id: "u".into(), waypoints: vec![wp(0.0, 0.0, 0.0, 5.0), wp(1.0, 0.0, 0.0, 2.0)] };
-        assert_eq!(detect_conflicts(&[unsorted], cfg), Err(DeconflictError::UnsortedTimestamps("u".into())));
+        let cfg = DeconflictConfig {
+            min_separation_m: 5.0,
+            sample_dt_s: 0.5,
+            shift_step_s: 1.0,
+            max_shifts: 5,
+        };
+        let empty = Trajectory4D {
+            id: "e".into(),
+            waypoints: vec![],
+        };
+        assert_eq!(
+            detect_conflicts(&[empty], cfg),
+            Err(DeconflictError::EmptyTrajectory("e".into()))
+        );
+        let unsorted = Trajectory4D {
+            id: "u".into(),
+            waypoints: vec![wp(0.0, 0.0, 0.0, 5.0), wp(1.0, 0.0, 0.0, 2.0)],
+        };
+        assert_eq!(
+            detect_conflicts(&[unsorted], cfg),
+            Err(DeconflictError::UnsortedTimestamps("u".into()))
+        );
     }
 }

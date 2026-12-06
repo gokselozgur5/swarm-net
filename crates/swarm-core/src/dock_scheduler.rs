@@ -138,16 +138,26 @@ impl DockScheduler {
     pub fn new(config: DockSchedulerConfig) -> Result<Self, DockSchedulerError> {
         config.validate()?;
         let pads = (0..config.pad_count)
-            .map(|pad_id| PadSlotState { pad_id, occupant: None })
+            .map(|pad_id| PadSlotState {
+                pad_id,
+                occupant: None,
+            })
             .collect();
-        Ok(Self { config, pads, queue: Vec::new() })
+        Ok(Self {
+            config,
+            pads,
+            queue: Vec::new(),
+        })
     }
 
     /// Enqueues a validated request and keeps the waiting queue sorted by urgency.
     pub fn enqueue(&mut self, req: DockRequest) -> Result<(), DockSchedulerError> {
         req.validate()?;
         let in_queue = self.queue.iter().any(|r| r.drone_id == req.drone_id);
-        let on_pad = self.pads.iter().any(|p| p.occupant.is_some_and(|o| o.drone_id == req.drone_id));
+        let on_pad = self
+            .pads
+            .iter()
+            .any(|p| p.occupant.is_some_and(|o| o.drone_id == req.drone_id));
         if in_queue || on_pad {
             return Err(DockSchedulerError::DuplicateDrone);
         }
@@ -174,7 +184,10 @@ impl DockScheduler {
 
 impl DockScheduler {
     /// Reserves the first idle pad for the highest-urgency queued UAV at `now_sec`.
-    pub fn reserve_next(&mut self, now_sec: f64) -> Result<Option<PadReservation>, DockSchedulerError> {
+    pub fn reserve_next(
+        &mut self,
+        now_sec: f64,
+    ) -> Result<Option<PadReservation>, DockSchedulerError> {
         if !now_sec.is_finite() || now_sec < 0.0 {
             return Err(DockSchedulerError::InvalidTime);
         }
@@ -197,7 +210,10 @@ impl DockScheduler {
     }
 
     /// Assigns all currently idle pads to queued UAVs in urgency order.
-    pub fn dispatch_available(&mut self, now_sec: f64) -> Result<Vec<PadReservation>, DockSchedulerError> {
+    pub fn dispatch_available(
+        &mut self,
+        now_sec: f64,
+    ) -> Result<Vec<PadReservation>, DockSchedulerError> {
         let mut assigned = Vec::new();
         while let Some(res) = self.reserve_next(now_sec)? {
             assigned.push(res);
@@ -209,19 +225,28 @@ impl DockScheduler {
 impl DockScheduler {
     /// Releases a specific pad slot immediately and returns the departed drone ID.
     pub fn release_pad(&mut self, pad_id: usize) -> Result<u32, DockSchedulerError> {
-        let pad = self.pads.get_mut(pad_id).ok_or(DockSchedulerError::PadNotFound)?;
+        let pad = self
+            .pads
+            .get_mut(pad_id)
+            .ok_or(DockSchedulerError::PadNotFound)?;
         let res = pad.occupant.take().ok_or(DockSchedulerError::PadIdle)?;
         Ok(res.drone_id)
     }
 
     /// Releases all pads whose reservation ended at or before `now_sec`.
-    pub fn release_completed(&mut self, now_sec: f64) -> Result<Vec<PadReservation>, DockSchedulerError> {
+    pub fn release_completed(
+        &mut self,
+        now_sec: f64,
+    ) -> Result<Vec<PadReservation>, DockSchedulerError> {
         if !now_sec.is_finite() || now_sec < 0.0 {
             return Err(DockSchedulerError::InvalidTime);
         }
         let mut completed = Vec::new();
         for pad in &mut self.pads {
-            if pad.occupant.is_some_and(|r| r.reserved_until_sec <= now_sec) {
+            if pad
+                .occupant
+                .is_some_and(|r| r.reserved_until_sec <= now_sec)
+            {
                 if let Some(res) = pad.occupant.take() {
                     completed.push(res);
                 }
@@ -238,7 +263,11 @@ impl DockScheduler {
         if self.pads.iter().any(|p| p.occupant.is_none()) {
             return Ok(now_sec);
         }
-        Ok(self.pads.iter().filter_map(|p| p.occupant.map(|r| r.reserved_until_sec)).fold(f64::INFINITY, f64::min))
+        Ok(self
+            .pads
+            .iter()
+            .filter_map(|p| p.occupant.map(|r| r.reserved_until_sec))
+            .fold(f64::INFINITY, f64::min))
     }
 }
 
@@ -246,19 +275,43 @@ impl DockScheduler {
 mod tests {
     use super::*;
 
-    fn req(drone_id: u32, priority: DockPriority, margin: f64, soc: f64, arrival: f64) -> DockRequest {
-        DockRequest { drone_id, soc_pct: soc, battery_margin_pct: margin, priority, arrival_sec: arrival }
+    fn req(
+        drone_id: u32,
+        priority: DockPriority,
+        margin: f64,
+        soc: f64,
+        arrival: f64,
+    ) -> DockRequest {
+        DockRequest {
+            drone_id,
+            soc_pct: soc,
+            battery_margin_pct: margin,
+            priority,
+            arrival_sec: arrival,
+        }
     }
 
     #[test]
     fn rejects_invalid_config_and_requests() {
         let mut bad_cfg = DockSchedulerConfig::default();
         bad_cfg.pad_count = 0;
-        assert_eq!(DockScheduler::new(bad_cfg).unwrap_err(), DockSchedulerError::InvalidConfig);
+        assert_eq!(
+            DockScheduler::new(bad_cfg).unwrap_err(),
+            DockSchedulerError::InvalidConfig
+        );
         let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
-        assert_eq!(sched.enqueue(req(1, DockPriority::Normal, 10.0, 105.0, 0.0)), Err(DockSchedulerError::InvalidRequest));
-        assert_eq!(sched.enqueue(req(2, DockPriority::Normal, f64::NAN, 30.0, 0.0)), Err(DockSchedulerError::InvalidRequest));
-        assert_eq!(sched.enqueue(req(3, DockPriority::Normal, 10.0, 30.0, -1.0)), Err(DockSchedulerError::InvalidRequest));
+        assert_eq!(
+            sched.enqueue(req(1, DockPriority::Normal, 10.0, 105.0, 0.0)),
+            Err(DockSchedulerError::InvalidRequest)
+        );
+        assert_eq!(
+            sched.enqueue(req(2, DockPriority::Normal, f64::NAN, 30.0, 0.0)),
+            Err(DockSchedulerError::InvalidRequest)
+        );
+        assert_eq!(
+            sched.enqueue(req(3, DockPriority::Normal, 10.0, 30.0, -1.0)),
+            Err(DockSchedulerError::InvalidRequest)
+        );
     }
 
     #[test]
@@ -277,10 +330,18 @@ mod tests {
     #[test]
     fn orders_queue_by_priority_then_battery_margin() {
         let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
-        sched.enqueue(req(10, DockPriority::Normal, 18.0, 40.0, 1.0)).unwrap();
-        sched.enqueue(req(11, DockPriority::Normal, 6.0, 35.0, 2.0)).unwrap();
-        sched.enqueue(req(12, DockPriority::High, 20.0, 50.0, 3.0)).unwrap();
-        sched.enqueue(req(13, DockPriority::Emergency, 25.0, 60.0, 4.0)).unwrap();
+        sched
+            .enqueue(req(10, DockPriority::Normal, 18.0, 40.0, 1.0))
+            .unwrap();
+        sched
+            .enqueue(req(11, DockPriority::Normal, 6.0, 35.0, 2.0))
+            .unwrap();
+        sched
+            .enqueue(req(12, DockPriority::High, 20.0, 50.0, 3.0))
+            .unwrap();
+        sched
+            .enqueue(req(13, DockPriority::Emergency, 25.0, 60.0, 4.0))
+            .unwrap();
         let ids: Vec<u32> = sched.queue().iter().map(|r| r.drone_id).collect();
         assert_eq!(ids, vec![13, 12, 11, 10]);
     }
@@ -295,9 +356,15 @@ mod tests {
             takeoff_overhead_sec: 5.0,
         };
         let mut sched = DockScheduler::new(cfg).unwrap();
-        sched.enqueue(req(1, DockPriority::Normal, 15.0, 50.0, 0.0)).unwrap();
-        sched.enqueue(req(2, DockPriority::High, 10.0, 70.0, 0.0)).unwrap();
-        sched.enqueue(req(3, DockPriority::Normal, 20.0, 40.0, 1.0)).unwrap();
+        sched
+            .enqueue(req(1, DockPriority::Normal, 15.0, 50.0, 0.0))
+            .unwrap();
+        sched
+            .enqueue(req(2, DockPriority::High, 10.0, 70.0, 0.0))
+            .unwrap();
+        sched
+            .enqueue(req(3, DockPriority::Normal, 20.0, 40.0, 1.0))
+            .unwrap();
         let assigned = sched.dispatch_available(10.0).unwrap();
         assert_eq!(assigned.len(), 2);
         assert_eq!(assigned[0].drone_id, 2);
@@ -314,10 +381,18 @@ mod tests {
     #[test]
     fn rejects_duplicates_and_handles_manual_release_errors() {
         let mut sched = DockScheduler::new(DockSchedulerConfig::default()).unwrap();
-        sched.enqueue(req(7, DockPriority::Normal, 10.0, 50.0, 0.0)).unwrap();
-        assert_eq!(sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 1.0)), Err(DockSchedulerError::DuplicateDrone));
+        sched
+            .enqueue(req(7, DockPriority::Normal, 10.0, 50.0, 0.0))
+            .unwrap();
+        assert_eq!(
+            sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 1.0)),
+            Err(DockSchedulerError::DuplicateDrone)
+        );
         sched.reserve_next(0.0).unwrap();
-        assert_eq!(sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 2.0)), Err(DockSchedulerError::DuplicateDrone));
+        assert_eq!(
+            sched.enqueue(req(7, DockPriority::High, 5.0, 20.0, 2.0)),
+            Err(DockSchedulerError::DuplicateDrone)
+        );
         assert_eq!(sched.release_pad(0), Ok(7));
         assert_eq!(sched.release_pad(0), Err(DockSchedulerError::PadIdle));
         assert_eq!(sched.release_pad(9), Err(DockSchedulerError::PadNotFound));

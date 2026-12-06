@@ -90,13 +90,19 @@ where
     if count < 2.0 {
         return 0.0;
     }
-    let (sum_x, sum_y) = points.clone().fold((0.0, 0.0), |(ax, ay), (x, y)| (ax + x, ay + y));
+    let (sum_x, sum_y) = points
+        .clone()
+        .fold((0.0, 0.0), |(ax, ay), (x, y)| (ax + x, ay + y));
     let (mean_x, mean_y) = (sum_x / count, sum_y / count);
     let (num, den) = points.fold((0.0, 0.0), |(n, d), (x, y)| {
         let dx = x - mean_x;
         (n + dx * (y - mean_y), d + dx * dx)
     });
-    if den.abs() < 1e-9 { 0.0 } else { num / den }
+    if den.abs() < 1e-9 {
+        0.0
+    } else {
+        num / den
+    }
 }
 
 impl PredictiveFailover {
@@ -113,7 +119,11 @@ impl PredictiveFailover {
         };
         let bat_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.battery_pct)));
         let rssi_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.rssi_dbm)));
-        let loss_slope = linear_slope(self.samples.iter().map(|s| (s.timestamp_s, s.packet_loss_pct)));
+        let loss_slope = linear_slope(
+            self.samples
+                .iter()
+                .map(|s| (s.timestamp_s, s.packet_loss_pct)),
+        );
 
         let immediate_breach = latest.battery_pct <= self.config.min_battery_pct
             || latest.rssi_dbm <= self.config.min_rssi_dbm
@@ -147,7 +157,12 @@ mod tests {
     use super::*;
 
     fn sample(t: f64, bat: f64, rssi: f64, loss: f64) -> HealthSample {
-        HealthSample { timestamp_s: t, battery_pct: bat, rssi_dbm: rssi, packet_loss_pct: loss }
+        HealthSample {
+            timestamp_s: t,
+            battery_pct: bat,
+            rssi_dbm: rssi,
+            packet_loss_pct: loss,
+        }
     }
 
     #[test]

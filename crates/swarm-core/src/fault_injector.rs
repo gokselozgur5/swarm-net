@@ -55,7 +55,11 @@ impl ChaosFaultInjector {
     /// Creates a new injector with the given configuration.
     pub fn new(config: FaultConfig) -> Self {
         let state = if config.seed == 0 { 1 } else { config.seed };
-        Self { config, state, stats: FaultStats::default() }
+        Self {
+            config,
+            state,
+            stats: FaultStats::default(),
+        }
     }
 
     /// Evaluates the next event and returns the fault decision.
@@ -84,7 +88,9 @@ impl ChaosFaultInjector {
         }
     }
 
-    pub fn stats(&self) -> FaultStats { self.stats }
+    pub fn stats(&self) -> FaultStats {
+        self.stats
+    }
 
     fn next_f64(&mut self) -> f64 {
         self.state ^= self.state << 13;
@@ -100,7 +106,10 @@ mod tests {
 
     #[test]
     fn disabled_injector_always_passes() {
-        let mut inj = ChaosFaultInjector::new(FaultConfig { drop_rate: 1.0, ..Default::default() });
+        let mut inj = ChaosFaultInjector::new(FaultConfig {
+            drop_rate: 1.0,
+            ..Default::default()
+        });
         for _ in 0..20 {
             assert_eq!(inj.next_decision(), FaultDecision::Pass);
         }
@@ -110,7 +119,14 @@ mod tests {
 
     #[test]
     fn deterministic_replay_matches_sequence() {
-        let cfg = FaultConfig { enabled: true, drop_rate: 0.3, corrupt_rate: 0.2, delay_rate: 0.2, delay_ms: 45, seed: 42 };
+        let cfg = FaultConfig {
+            enabled: true,
+            drop_rate: 0.3,
+            corrupt_rate: 0.2,
+            delay_rate: 0.2,
+            delay_ms: 45,
+            seed: 42,
+        };
         let mut a = ChaosFaultInjector::new(cfg.clone());
         let mut b = ChaosFaultInjector::new(cfg);
         let seq_a: Vec<_> = (0..50).map(|_| a.next_decision()).collect();
@@ -120,7 +136,12 @@ mod tests {
 
     #[test]
     fn full_drop_rate_drops_all() {
-        let mut inj = ChaosFaultInjector::new(FaultConfig { enabled: true, drop_rate: 1.0, seed: 99, ..Default::default() });
+        let mut inj = ChaosFaultInjector::new(FaultConfig {
+            enabled: true,
+            drop_rate: 1.0,
+            seed: 99,
+            ..Default::default()
+        });
         for _ in 0..10 {
             assert_eq!(inj.next_decision(), FaultDecision::Drop);
         }
