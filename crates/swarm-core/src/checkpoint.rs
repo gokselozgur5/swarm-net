@@ -265,6 +265,37 @@ mod tests {
             let us = start.elapsed().as_micros();
             assert!(us < 5_000, "steady-state full-store saves took {us}us");
         }
+
+        #[test]
+        fn borrowed_listing_reads_one_id_without_cloning_the_rest() {
+            let empty = CheckpointStore::new(1).unwrap();
+            assert!(empty.iter_retained_ids().next().is_none());
+            assert!(empty.iter_retained_ids().next_back().is_none());
+
+            let cap = 8_192usize;
+            let mut store = CheckpointStore::new(cap).unwrap();
+            fill_unique_empty_payload(&mut store, &fixed_width_ids(cap));
+            crate::test_alloc::reset();
+            let oldest = store.iter_retained_ids().next().unwrap();
+            assert_eq!(oldest, "000000000000");
+            assert_eq!(crate::test_alloc::requests(), 0);
+            crate::test_alloc::reset();
+            let newest = store.iter_retained_ids().next_back().unwrap();
+            assert_eq!(newest, "000000008191");
+            assert_eq!(crate::test_alloc::requests(), 0);
+
+            store.save("zzzzzzzzzzzz", 1, Vec::new()).unwrap();
+            let owned = store.retained_ids();
+            let borrowed: Vec<&str> = store.iter_retained_ids().collect();
+            assert_eq!(borrowed, owned.iter().map(String::as_str).collect::<Vec<_>>());
+            let snapshot = owned;
+            store.rollback_to(&snapshot[0]).unwrap();
+            store.save("zzzzzzzzzzzz", 2, Vec::new()).unwrap();
+            assert_eq!(snapshot[0], "000000000001");
+            let again: Vec<&str> = store.iter_retained_ids().collect();
+            assert_eq!(again, store.retained_ids().iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(again.len(), 2);
+        }
     }
 
     mod full_store_fixture {
