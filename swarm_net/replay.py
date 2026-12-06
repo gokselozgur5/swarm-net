@@ -153,4 +153,21 @@ class FlightReplayer:
 
     def matches(self, other_path: str | Path) -> bool:
         """Return True if another recording has identical frame sequence."""
-        return self.load() == FlightReplayer(other_path).load()
+        end = object()
+        left = self.frames()
+        right = FlightReplayer(other_path).frames()
+
+        def marked(stream: Iterator[ReplayFrame]) -> Iterator[object]:
+            yield from stream
+            yield end
+
+        try:
+            for ours, theirs in zip(marked(left), marked(right)):
+                if ours is end and theirs is end:
+                    return True
+                if ours is end or theirs is end or ours != theirs:
+                    return False
+        finally:
+            left.close()
+            right.close()
+        return False
