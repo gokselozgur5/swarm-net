@@ -1153,6 +1153,27 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(order.assigned_to, "d1")
             self.assertEqual(drones["d2"].position.x, 200.0)
 
+    def test_bad_holder_battery_does_not_stop_the_other_walk(self) -> None:
+        """A holder battery that is not a number must not abort the other drone."""
+        for reading in ("full", None):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            drones["d1"].battery = reading
+            side = Task("side", Vec3(160.0, 0.0, 10.0))
+            side.assigned_to = "d1"
+            sim.mesh.pending_mission = {"d2": side}
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(side.assigned_to, "d2")
+            self.assertEqual(drones["d2"].position.x, 190.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
