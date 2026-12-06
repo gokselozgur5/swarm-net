@@ -140,6 +140,29 @@ mod tests {
         let mut cfg = ThermalConfig::default();
         cfg.critical_c = cfg.warning_c;
         assert_eq!(ThermalMonitor::new(cfg).unwrap_err(), ThermalError::InvalidThresholds);
+
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, -0.01, 1.01] {
+            let mut warn = ThermalConfig::default();
+            warn.warning_throttle = bad;
+            assert_eq!(ThermalMonitor::new(warn).unwrap_err(), ThermalError::InvalidThresholds);
+            let mut crit = ThermalConfig::default();
+            crit.critical_throttle = bad;
+            assert_eq!(ThermalMonitor::new(crit).unwrap_err(), ThermalError::InvalidThresholds);
+        }
+
+        for edge in [0.0_f32, 1.0] {
+            let mut warn = ThermalConfig::default();
+            warn.warning_throttle = edge;
+            let mut mon = ThermalMonitor::new(warn).unwrap();
+            assert_eq!(mon.update(72.0).unwrap(), ThermalLevel::Warning);
+            assert_eq!(mon.throttle_factor(), edge);
+
+            let mut crit = ThermalConfig::default();
+            crit.critical_throttle = edge;
+            let mut mon = ThermalMonitor::new(crit).unwrap();
+            assert_eq!(mon.update(86.0).unwrap(), ThermalLevel::Critical);
+            assert_eq!(mon.throttle_factor(), edge);
+        }
     }
 
     #[test]
