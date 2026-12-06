@@ -79,6 +79,7 @@ class SwarmSimulation:
         self._release_for_higher_priority()
         self._adopt_replaced_orders()
         self._release_unwalked_orders()
+        self._release_jammed_orders()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self._each_drone():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -157,6 +158,22 @@ class SwarmSimulation:
             if isinstance(owner, DroneState) and owner.active_task_id == key:
                 continue
             task.assigned_to = None
+
+    def _release_jammed_orders(self) -> None:
+        jammed = self.mesh.jammed_nodes
+        if not isinstance(jammed, set):
+            return
+        for drone in self._each_drone():
+            if drone.drone_id not in jammed or not drone.active_task_id:
+                continue
+            task = self.tasks.get(drone.active_task_id)
+            if (
+                isinstance(task, Task)
+                and not task.completed
+                and task.assigned_to == drone.drone_id
+            ):
+                task.assigned_to = None
+            drone.active_task_id = None
 
     def _drop_blank_active(self) -> None:
         for drone in self._each_drone():
@@ -296,6 +313,7 @@ class SwarmSimulation:
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()
+                or drone.drone_id in self.mesh.jammed_nodes
                 or drone.active_task_id is None
             ):
                 continue
