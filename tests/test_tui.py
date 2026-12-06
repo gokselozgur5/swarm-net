@@ -77,7 +77,7 @@ def test_run_tui_restores_logging_and_keeps_other_loggers(monkeypatch) -> None:
     other.addHandler(handler)
     other.setLevel(logging.DEBUG)
     other.propagate = False
-    logging.disable(35)
+    logging.disable(15)
     monkeypatch.setattr(tui, "require_viewer_extra", lambda: None)
     monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: object())
     before = (logging.root.manager.disable, fox.level)
