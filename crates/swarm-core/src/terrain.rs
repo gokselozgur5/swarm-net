@@ -67,7 +67,11 @@ impl TerrainGrid {
 
     /// Checks whether the straight segment between `a` and `b` clears the terrain.
     pub fn has_line_of_sight(&self, a: Vec3, b: Vec3, step_size: f64) -> bool {
-        let step = if step_size > 0.0 { step_size } else { self.cell_size * 0.5 };
+        let step = if step_size > 0.0 {
+            step_size
+        } else {
+            self.cell_size * 0.5
+        };
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let dz = b.z - a.z;
@@ -109,15 +113,7 @@ mod tests {
 
     #[test]
     fn line_of_sight_detects_ridge_occlusion() {
-        let grid = TerrainGrid::new(
-            0.0,
-            0.0,
-            10.0,
-            3,
-            1,
-            vec![0.0, 50.0, 0.0],
-        )
-        .unwrap();
+        let grid = TerrainGrid::new(0.0, 0.0, 10.0, 3, 1, vec![0.0, 50.0, 0.0]).unwrap();
         let a = Vec3::new(0.0, 0.0, 10.0);
         let b = Vec3::new(20.0, 0.0, 10.0);
         assert!(!grid.has_line_of_sight(a, b, 2.0));

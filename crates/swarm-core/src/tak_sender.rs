@@ -80,7 +80,11 @@ impl TakSender {
     }
 
     fn send_udp(&self, payload: &[u8]) -> Result<usize, TakSenderError> {
-        let bind_addr = if self.target.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" };
+        let bind_addr = if self.target.is_ipv4() {
+            "0.0.0.0:0"
+        } else {
+            "[::]:0"
+        };
         let socket = UdpSocket::bind(bind_addr)?;
         let sent = socket.send_to(payload, self.target)?;
         Ok(sent)
@@ -109,15 +113,28 @@ mod tests {
     fn reject_empty_payload() {
         let addr: SocketAddr = "127.0.0.1:8087".parse().unwrap();
         let sender = TakSender::new(addr, TakTransport::Udp);
-        assert!(matches!(sender.send_xml("   "), Err(TakSenderError::EmptyPayload)));
+        assert!(matches!(
+            sender.send_xml("   "),
+            Err(TakSenderError::EmptyPayload)
+        ));
     }
 
     #[test]
     fn send_cot_over_udp_loopback() {
         let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
         let sender = TakSender::new(rx.local_addr().unwrap(), TakTransport::Udp);
-        let pt = CotPoint { lat: 39.9, lon: 32.8, hae: 120.0 };
-        let ev = CotEvent::drone("uav-1", "UAV-1", pt, "2026-01-01T00:00:00Z", "2026-01-01T00:01:00Z");
+        let pt = CotPoint {
+            lat: 39.9,
+            lon: 32.8,
+            hae: 120.0,
+        };
+        let ev = CotEvent::drone(
+            "uav-1",
+            "UAV-1",
+            pt,
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T00:01:00Z",
+        );
         let n = sender.send_event(&ev).unwrap();
         let mut buf = [0u8; 1024];
         let (got, _) = rx.recv_from(&mut buf).unwrap();

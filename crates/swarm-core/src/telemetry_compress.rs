@@ -128,12 +128,21 @@ pub fn compress_samples(samples: &[QuantizedSample]) -> Result<Vec<u8>, Telemetr
             .map_err(|_| TelemetryCompressError::NumericOverflow)?;
         encode_signed_varint(dt, &mut out);
         for i in 0..3 {
-            encode_signed_varint(i64::from(curr.pos_mm[i]) - i64::from(prev.pos_mm[i]), &mut out);
+            encode_signed_varint(
+                i64::from(curr.pos_mm[i]) - i64::from(prev.pos_mm[i]),
+                &mut out,
+            );
         }
         for i in 0..3 {
-            encode_signed_varint(i64::from(curr.vel_mms[i]) - i64::from(prev.vel_mms[i]), &mut out);
+            encode_signed_varint(
+                i64::from(curr.vel_mms[i]) - i64::from(prev.vel_mms[i]),
+                &mut out,
+            );
         }
-        encode_signed_varint(i64::from(curr.battery_mv) - i64::from(prev.battery_mv), &mut out);
+        encode_signed_varint(
+            i64::from(curr.battery_mv) - i64::from(prev.battery_mv),
+            &mut out,
+        );
         encode_signed_varint(
             i64::from(curr.battery_soc_bps) - i64::from(prev.battery_soc_bps),
             &mut out,
@@ -169,7 +178,10 @@ fn decode_header(bytes: &[u8]) -> Result<(usize, usize), TelemetryCompressError>
     Ok((count, cursor))
 }
 
-fn decode_anchor(bytes: &[u8], cursor: &mut usize) -> Result<QuantizedSample, TelemetryCompressError> {
+fn decode_anchor(
+    bytes: &[u8],
+    cursor: &mut usize,
+) -> Result<QuantizedSample, TelemetryCompressError> {
     let timestamp_ms = decode_varint(bytes, cursor)?;
     let mut pos_mm = [0i32; 3];
     for slot in &mut pos_mm {
@@ -234,7 +246,8 @@ pub fn decompress_samples(bytes: &[u8]) -> Result<Vec<QuantizedSample>, Telemetr
     for _ in 1..count {
         let dt = decode_signed_varint(bytes, &mut cursor)?;
         let ts = i128::from(prev.timestamp_ms) + i128::from(dt);
-        let timestamp_ms = u64::try_from(ts).map_err(|_| TelemetryCompressError::NumericOverflow)?;
+        let timestamp_ms =
+            u64::try_from(ts).map_err(|_| TelemetryCompressError::NumericOverflow)?;
         let mut pos_mm = [0i32; 3];
         for (i, slot) in pos_mm.iter_mut().enumerate() {
             *slot = add_delta(i64::from(prev.pos_mm[i]), bytes, &mut cursor)?;
@@ -249,7 +262,11 @@ pub fn decompress_samples(bytes: &[u8]) -> Result<Vec<QuantizedSample>, Telemetr
             vel_mms,
             battery_mv: add_delta(i64::from(prev.battery_mv), bytes, &mut cursor)?,
             battery_soc_bps: add_delta(i64::from(prev.battery_soc_bps), bytes, &mut cursor)?,
-            battery_temp_deci_c: add_delta(i64::from(prev.battery_temp_deci_c), bytes, &mut cursor)?,
+            battery_temp_deci_c: add_delta(
+                i64::from(prev.battery_temp_deci_c),
+                bytes,
+                &mut cursor,
+            )?,
         };
         out.push(prev);
     }
@@ -319,7 +336,16 @@ mod tests {
     #[test]
     fn round_trip_flight_trace_is_lossless_and_compact() {
         let trace: Vec<QuantizedSample> = (0..20)
-            .map(|i| sample(1_700_000_000_000 + i * 100, 10_000 + (i as i32) * 150, 1500, 22_800 - (i as u16) * 5, 9_500 - (i as u16) * 4, 245))
+            .map(|i| {
+                sample(
+                    1_700_000_000_000 + i * 100,
+                    10_000 + (i as i32) * 150,
+                    1500,
+                    22_800 - (i as u16) * 5,
+                    9_500 - (i as u16) * 4,
+                    245,
+                )
+            })
             .collect();
         let encoded = compress_samples(&trace).expect("compress should succeed");
         let decoded = decompress_samples(&encoded).expect("decompress should succeed");
@@ -359,15 +385,33 @@ mod tests {
 
     #[test]
     fn rejects_empty_and_malformed_frames() {
-        assert_eq!(compress_samples(&[]), Err(TelemetryCompressError::EmptyInput));
-        assert_eq!(decompress_samples(b"SWT"), Err(TelemetryCompressError::TruncatedFrame));
-        assert_eq!(decompress_samples(b"BAD!1\x01"), Err(TelemetryCompressError::InvalidHeader));
-        assert_eq!(decompress_samples(b"SWTC\x02\x01"), Err(TelemetryCompressError::UnsupportedVersion(2)));
+        assert_eq!(
+            compress_samples(&[]),
+            Err(TelemetryCompressError::EmptyInput)
+        );
+        assert_eq!(
+            decompress_samples(b"SWT"),
+            Err(TelemetryCompressError::TruncatedFrame)
+        );
+        assert_eq!(
+            decompress_samples(b"BAD!1\x01"),
+            Err(TelemetryCompressError::InvalidHeader)
+        );
+        assert_eq!(
+            decompress_samples(b"SWTC\x02\x01"),
+            Err(TelemetryCompressError::UnsupportedVersion(2))
+        );
         let mut enc = compress_samples(&[sample(1, 2, 3, 4, 5, 6)]).unwrap();
         enc.push(0x99);
-        assert_eq!(decompress_samples(&enc), Err(TelemetryCompressError::TrailingBytes));
+        assert_eq!(
+            decompress_samples(&enc),
+            Err(TelemetryCompressError::TrailingBytes)
+        );
         let overflow = [0x80u8; 9].into_iter().chain([0x02]).collect::<Vec<u8>>();
-        assert_eq!(decode_varint(&overflow, &mut 0), Err(TelemetryCompressError::VarintOverflow));
+        assert_eq!(
+            decode_varint(&overflow, &mut 0),
+            Err(TelemetryCompressError::VarintOverflow)
+        );
     }
 
     #[test]
@@ -377,9 +421,15 @@ mod tests {
         assert_eq!(decoded.len(), 1);
         assert_eq!(decompress_samples(legacy).unwrap(), decoded);
         let ambiguous = b"SWTC\x01\xff\xff\xff\xff";
-        assert_eq!(import_samples(ambiguous, None), Err(TelemetryCompressError::FormatMismatch));
+        assert_eq!(
+            import_samples(ambiguous, None),
+            Err(TelemetryCompressError::FormatMismatch)
+        );
         let python = b"SWTP\x01\xff\xff\xff\xff";
-        assert_eq!(import_samples(python, Some("rust")), Err(TelemetryCompressError::FormatMismatch));
+        assert_eq!(
+            import_samples(python, Some("rust")),
+            Err(TelemetryCompressError::FormatMismatch)
+        );
         let fresh = compress_samples(&[sample(1, 0, 0, 0, 0, 0)]).unwrap();
         assert_eq!(&fresh[..4], b"SWTR");
     }

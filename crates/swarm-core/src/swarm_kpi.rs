@@ -110,9 +110,13 @@ impl KpiConfig {
     /// Validates weights, threshold bounds, and rolling window capacity.
     pub fn validate(&self) -> Result<(), KpiError> {
         self.weights.validate()?;
-        let unit_ok = [self.max_packet_loss, self.min_energy_efficiency, self.min_completion_rate]
-            .iter()
-            .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
+        let unit_ok = [
+            self.max_packet_loss,
+            self.min_energy_efficiency,
+            self.min_completion_rate,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
         let scales_ok = self.formation_error_scale_m.is_finite()
             && self.formation_error_scale_m > 0.0
             && self.max_formation_error_m.is_finite()
@@ -139,16 +143,19 @@ pub struct KpiSample {
 impl KpiSample {
     /// Validates that all metrics are finite and within physical bounds.
     pub fn validate(&self) -> Result<(), KpiError> {
-        let unit_ok = [self.packet_loss, self.energy_efficiency, self.completion_rate]
-            .iter()
-            .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
+        let unit_ok = [
+            self.packet_loss,
+            self.energy_efficiency,
+            self.completion_rate,
+        ]
+        .iter()
+        .all(|v| v.is_finite() && (0.0..=1.0).contains(v));
         if !unit_ok || !self.formation_error_m.is_finite() || self.formation_error_m < 0.0 {
             return Err(KpiError::InvalidSample);
         }
         Ok(())
     }
 }
-
 
 /// Aggregated mission SLA assessment with component scores and breaches.
 #[derive(Debug, Clone, PartialEq)]
@@ -211,7 +218,11 @@ pub fn compute_sla_score(components: [f64; 4], weights: &KpiWeights) -> Result<f
     let max_w = w.iter().copied().fold(0.0, f64::max);
     let scaled = [w[0] / max_w, w[1] / max_w, w[2] / max_w, w[3] / max_w];
     let total_w: f64 = scaled.iter().sum();
-    let weighted = components.iter().zip(scaled.iter()).map(|(s, wt)| s * wt).sum::<f64>();
+    let weighted = components
+        .iter()
+        .zip(scaled.iter())
+        .map(|(s, wt)| s * wt)
+        .sum::<f64>();
     let score = weighted / total_w;
     if !score.is_finite() {
         return Err(KpiError::InvalidConfig);
@@ -246,7 +257,8 @@ pub fn evaluate_kpi_sample(sample: &KpiSample, cfg: &KpiConfig) -> Result<KpiRep
     sample.validate()?;
     let packet_loss_score = score_packet_loss(sample.packet_loss);
     let energy_efficiency_score = score_energy_efficiency(sample.energy_efficiency);
-    let formation_error_score = score_formation_error(sample.formation_error_m, cfg.formation_error_scale_m);
+    let formation_error_score =
+        score_formation_error(sample.formation_error_m, cfg.formation_error_scale_m);
     let completion_rate_score = score_completion_rate(sample.completion_rate);
     let components = [
         packet_loss_score,
@@ -280,7 +292,10 @@ impl SwarmKpiAggregator {
     /// Creates a new rolling KPI aggregator after validating `config`.
     pub fn new(config: KpiConfig) -> Result<Self, KpiError> {
         config.validate()?;
-        Ok(Self { config, window: VecDeque::with_capacity(config.window_size) })
+        Ok(Self {
+            config,
+            window: VecDeque::with_capacity(config.window_size),
+        })
     }
 
     /// Returns the number of samples currently buffered in the window.
@@ -331,8 +346,16 @@ fn finite_mean(values: impl Iterator<Item = f64> + Clone) -> Result<f64, KpiErro
     }
     let width = n as f64;
     let sum: f64 = values.clone().sum();
-    let mean = if sum.is_finite() { sum / width } else { values.map(|value| value / width).sum() };
-    if mean.is_finite() { Ok(mean) } else { Err(KpiError::InvalidSample) }
+    let mean = if sum.is_finite() {
+        sum / width
+    } else {
+        values.map(|value| value / width).sum()
+    };
+    if mean.is_finite() {
+        Ok(mean)
+    } else {
+        Err(KpiError::InvalidSample)
+    }
 }
 
 /// Returns the final rolling-window KPI report for ordered archived samples.
@@ -380,11 +403,13 @@ mod tests {
     #[test]
     fn constructor_question_mark_and_empty_window_display() {
         construct_kpi().unwrap();
-        let err = SwarmKpiAggregator::new(KpiConfig::default()).unwrap().report().unwrap_err();
+        let err = SwarmKpiAggregator::new(KpiConfig::default())
+            .unwrap()
+            .report()
+            .unwrap_err();
         assert_eq!(err, KpiError::EmptyWindow);
         assert_eq!(err.to_string(), "kpi report window is empty");
     }
-
 
     fn nominal_sample() -> KpiSample {
         KpiSample {
@@ -400,7 +425,12 @@ mod tests {
     fn test_config_and_weights_validation() {
         assert!(KpiConfig::default().validate().is_ok());
 
-        let zero_weights = KpiWeights { packet_loss: 0.0, energy_efficiency: 0.0, formation_error: 0.0, completion_rate: 0.0 };
+        let zero_weights = KpiWeights {
+            packet_loss: 0.0,
+            energy_efficiency: 0.0,
+            formation_error: 0.0,
+            completion_rate: 0.0,
+        };
         assert_eq!(zero_weights.validate(), Err(KpiError::InvalidConfig));
 
         let mut bad_cfg = KpiConfig::default();
@@ -448,8 +478,18 @@ mod tests {
     #[test]
     fn test_equal_weights_agree_across_scales() {
         let perfect = [100.0; 4];
-        let unit = KpiWeights { packet_loss: 1.0, energy_efficiency: 1.0, formation_error: 1.0, completion_rate: 1.0 };
-        let huge = KpiWeights { packet_loss: 1e308, energy_efficiency: 1e308, formation_error: 1e308, completion_rate: 1e308 };
+        let unit = KpiWeights {
+            packet_loss: 1.0,
+            energy_efficiency: 1.0,
+            formation_error: 1.0,
+            completion_rate: 1.0,
+        };
+        let huge = KpiWeights {
+            packet_loss: 1e308,
+            energy_efficiency: 1e308,
+            formation_error: 1e308,
+            completion_rate: 1e308,
+        };
         let a = compute_sla_score(perfect, &unit).unwrap();
         let b = compute_sla_score(perfect, &huge).unwrap();
         assert!(a.is_finite() && b.is_finite());
@@ -483,7 +523,13 @@ mod tests {
         let mut agg = SwarmKpiAggregator::new(cfg).unwrap();
         assert_eq!(agg.report().unwrap_err(), KpiError::EmptyWindow);
 
-        let low = KpiSample { timestamp_ms: 1, packet_loss: 0.40, energy_efficiency: 0.40, formation_error_m: 8.0, completion_rate: 0.40 };
+        let low = KpiSample {
+            timestamp_ms: 1,
+            packet_loss: 0.40,
+            energy_efficiency: 0.40,
+            formation_error_m: 8.0,
+            completion_rate: 0.40,
+        };
         agg.push(low).unwrap();
         agg.push(nominal_sample()).unwrap();
         let mid = agg.push(nominal_sample()).unwrap();
@@ -498,7 +544,12 @@ mod tests {
 
     #[test]
     fn test_custom_weights_normalization() {
-        let weights = KpiWeights { packet_loss: 3.0, energy_efficiency: 1.0, formation_error: 0.0, completion_rate: 0.0 };
+        let weights = KpiWeights {
+            packet_loss: 3.0,
+            energy_efficiency: 1.0,
+            formation_error: 0.0,
+            completion_rate: 0.0,
+        };
         let score = compute_sla_score([80.0, 100.0, 0.0, 0.0], &weights).unwrap();
         assert!((score - 85.0).abs() < 1e-9);
     }
@@ -516,9 +567,27 @@ mod tests {
     fn test_offline_archive_matches_push_final_report() {
         let mut cfg = KpiConfig::default();
         cfg.window_size = 3;
-        let dropped = KpiSample { timestamp_ms: 1, packet_loss: 0.40, energy_efficiency: 0.40, formation_error_m: 8.0, completion_rate: 0.40 };
-        let first = KpiSample { timestamp_ms: 2, packet_loss: 0.10, energy_efficiency: 0.80, formation_error_m: 1.0, completion_rate: 0.90 };
-        let last = KpiSample { timestamp_ms: 4, packet_loss: 0.01, energy_efficiency: 0.99, formation_error_m: 0.1, completion_rate: 0.99 };
+        let dropped = KpiSample {
+            timestamp_ms: 1,
+            packet_loss: 0.40,
+            energy_efficiency: 0.40,
+            formation_error_m: 8.0,
+            completion_rate: 0.40,
+        };
+        let first = KpiSample {
+            timestamp_ms: 2,
+            packet_loss: 0.10,
+            energy_efficiency: 0.80,
+            formation_error_m: 1.0,
+            completion_rate: 0.90,
+        };
+        let last = KpiSample {
+            timestamp_ms: 4,
+            packet_loss: 0.01,
+            energy_efficiency: 0.99,
+            formation_error_m: 0.1,
+            completion_rate: 0.99,
+        };
         let archive = [dropped, first, nominal_sample(), last];
         let offline = summarize_kpi_archive(&archive, &cfg).unwrap();
         assert_eq!(offline.sample_count, 3);
@@ -529,9 +598,18 @@ mod tests {
     fn test_offline_archive_validates_rows_outside_final_window() {
         let mut cfg = KpiConfig::default();
         cfg.window_size = 2;
-        let bad = KpiSample { timestamp_ms: 1, packet_loss: 2.0, energy_efficiency: 0.5, formation_error_m: 0.1, completion_rate: 0.5 };
+        let bad = KpiSample {
+            timestamp_ms: 1,
+            packet_loss: 2.0,
+            energy_efficiency: 0.5,
+            formation_error_m: 0.1,
+            completion_rate: 0.5,
+        };
         let ok = nominal_sample();
-        assert_eq!(summarize_kpi_archive(&[bad, ok, ok], &cfg), Err(KpiError::InvalidSample));
+        assert_eq!(
+            summarize_kpi_archive(&[bad, ok, ok], &cfg),
+            Err(KpiError::InvalidSample)
+        );
     }
 
     fn extreme_sample(timestamp_ms: u64) -> KpiSample {
@@ -608,7 +686,10 @@ mod tests {
         assert_eq!(summarize_kpi_archive(&[], &cfg), Err(KpiError::EmptyWindow));
         let mut bad_cfg = cfg;
         bad_cfg.window_size = 0;
-        assert_eq!(summarize_kpi_archive(&[nominal_sample()], &bad_cfg), Err(KpiError::InvalidConfig));
+        assert_eq!(
+            summarize_kpi_archive(&[nominal_sample()], &bad_cfg),
+            Err(KpiError::InvalidConfig)
+        );
     }
 
     #[test]
@@ -641,9 +722,18 @@ mod tests {
             assert_eq!(offline.sample_count, window_size);
             assert_eq!(offline.sla_score, expected.sla_score);
             assert_eq!(offline.packet_loss_score, expected.packet_loss_score);
-            assert_eq!(offline.energy_efficiency_score, expected.energy_efficiency_score);
-            assert_eq!(offline.formation_error_score, expected.formation_error_score);
-            assert_eq!(offline.completion_rate_score, expected.completion_rate_score);
+            assert_eq!(
+                offline.energy_efficiency_score,
+                expected.energy_efficiency_score
+            );
+            assert_eq!(
+                offline.formation_error_score,
+                expected.formation_error_score
+            );
+            assert_eq!(
+                offline.completion_rate_score,
+                expected.completion_rate_score
+            );
         }
     }
 }
