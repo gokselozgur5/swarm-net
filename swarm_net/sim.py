@@ -78,6 +78,7 @@ class SwarmSimulation:
         self._drop_blank_active()
         self._release_for_higher_priority()
         self._adopt_replaced_orders()
+        self._release_unwalked_orders()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self._each_drone():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -147,6 +148,15 @@ class SwarmSimulation:
             if task is not None and not task.completed and task.assigned_to == drone.drone_id:
                 task.assigned_to = None
             drone.active_task_id = None
+
+    def _release_unwalked_orders(self) -> None:
+        for key, task in self.tasks.items():
+            if not isinstance(task, Task) or task.completed or task.assigned_to is None:
+                continue
+            owner = self.drones.get(task.assigned_to)
+            if isinstance(owner, DroneState) and owner.active_task_id == key:
+                continue
+            task.assigned_to = None
 
     def _drop_blank_active(self) -> None:
         for drone in self._each_drone():
