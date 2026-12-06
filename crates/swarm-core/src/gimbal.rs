@@ -41,7 +41,10 @@ pub struct GimbalController {
 
 impl GimbalController {
     pub fn new(config: GimbalConfig) -> Self {
-        Self { config, current: GimbalAngles::default() }
+        Self {
+            config,
+            current: GimbalAngles::default(),
+        }
     }
 
     pub fn angles(&self) -> GimbalAngles {
@@ -51,9 +54,15 @@ impl GimbalController {
     /// Clamps angles to mechanical limits.
     pub fn clamp_angles(&self, a: GimbalAngles) -> GimbalAngles {
         GimbalAngles {
-            roll_rad: a.roll_rad.clamp(-self.config.max_roll_rad, self.config.max_roll_rad),
-            pitch_rad: a.pitch_rad.clamp(self.config.min_pitch_rad, self.config.max_pitch_rad),
-            yaw_rad: a.yaw_rad.clamp(-self.config.max_yaw_rad, self.config.max_yaw_rad),
+            roll_rad: a
+                .roll_rad
+                .clamp(-self.config.max_roll_rad, self.config.max_roll_rad),
+            pitch_rad: a
+                .pitch_rad
+                .clamp(self.config.min_pitch_rad, self.config.max_pitch_rad),
+            yaw_rad: a
+                .yaw_rad
+                .clamp(-self.config.max_yaw_rad, self.config.max_yaw_rad),
         }
     }
 
@@ -118,7 +127,14 @@ mod tests {
     #[test]
     fn test_gimbal_slew_rate_step() {
         let mut ctrl = GimbalController::new(GimbalConfig::default());
-        let out = ctrl.step(GimbalAngles { roll_rad: 0.0, pitch_rad: 0.5, yaw_rad: 1.0 }, 0.1);
+        let out = ctrl.step(
+            GimbalAngles {
+                roll_rad: 0.0,
+                pitch_rad: 0.5,
+                yaw_rad: 1.0,
+            },
+            0.1,
+        );
         assert!((out.pitch_rad - 0.2).abs() < 1e-9);
         assert!((out.yaw_rad - 0.2).abs() < 1e-9);
         let unchanged = ctrl.step(GimbalAngles::default(), 0.0);
