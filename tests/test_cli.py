@@ -38,9 +38,15 @@ class TestCli(unittest.TestCase):
         self.assertIsInstance(events, list)
 
     def test_invalid_dt_raises_and_positive_advances(self) -> None:
-        for flag in ("-1", "nan", "inf", "-inf"):
+        cases = (
+            ["--steps", "1", "--dt", "-1"],
+            ["--steps", "1", "--dt", "nan"],
+            ["--steps", "1", "--dt", "inf"],
+            ["--steps", "1", "--dt=-inf"],
+        )
+        for argv in cases:
             with self.assertRaises(ValueError):
-                run_cli(["--steps", "1", "--dt", flag])
+                run_cli(argv)
         data = json.loads(run_cli(["--steps", "2", "--dt", "0.5"]))
         json.dumps(data, allow_nan=False)
         self.assertEqual(data["sim_time"], 1.0)
