@@ -60,6 +60,12 @@ def _as_zone(value):
         return NoFlyCylinder(*value)
     if isinstance(value, dict):
         cx, cy, radius = value.get("center_x"), value.get("center_y"), value.get("radius")
+        center = value.get("center")
+        if not (_real_number(cx) and _real_number(cy)):
+            if isinstance(center, (list, tuple)) and len(center) in (2, 3) and all(_real_number(n) for n in center):
+                cx, cy = center[0], center[1]
+            elif _point_is_real(center):
+                cx, cy = center.x, center.y
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
             return NoFlyCylinder(cx, cy, radius, value.get("min_z", 0.0), value.get("max_z", float("inf")))
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
