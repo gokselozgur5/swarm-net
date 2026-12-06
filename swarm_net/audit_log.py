@@ -83,6 +83,14 @@ class MissionAuditLog:
     def entries(self) -> tuple[AuditEntry, ...]:
         return tuple(copy.deepcopy(entry) for entry in self._entries)
 
+    def count(self) -> int:
+        """Return how many events are stored without copying them."""
+        return len(self._entries)
+
+    def read(self, index: int) -> AuditEntry:
+        """Return an independent copy of one stored event."""
+        return copy.deepcopy(self._entries[index])
+
     def append(
         self,
         event_type: str,
