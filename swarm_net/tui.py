@@ -51,8 +51,11 @@ async def _serve_ws(
     host: str = DEFAULT_LOOPBACK_HOST,
     port: int = DEFAULT_FOXGLOVE_PORT,
     token: str | None = None,
+    ready: threading.Event | None = None,
 ) -> None:
     async with build_foxglove_server(host, port, "swarm-net-tui", token) as server:
+        if ready is not None:
+            ready.set()
         tf_id = await server.add_channel({"topic": "/tf", "encoding": "json", "schemaName": "foxglove.FrameTransforms", "schema": '{"type":"object"}'})
         sc_id = await server.add_channel({"topic": "/swarm/scene", "encoding": "json", "schemaName": "foxglove.SceneUpdate", "schema": '{"type":"object"}'})
         t = 0.0
@@ -61,6 +64,30 @@ async def _serve_ws(
             await server.send_message(sc_id, int(t * 1e9), _scene_payload(t, state))
             await asyncio.sleep(0.1)
             t += 0.1
+
+
+def _own_preview(state, host, port, ready, failed, stop, errors) -> None:
+    """Run the preview until stop and record a startup failure."""
+
+    async def _run() -> None:
+        task = asyncio.create_task(_serve_ws(state, host, port, ready=ready))
+        while not stop.is_set() and not task.done():
+            await asyncio.sleep(0.02)
+        if not task.done():
+            task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            return
+        except Exception as exc:
+            if not ready.is_set():
+                errors.append(exc)
+
+    try:
+        asyncio.run(_run())
+    finally:
+        if not ready.is_set():
+            failed.set()
 
 
 def resolve_endpoint(endpoint: str | None = None) -> str | None:
@@ -92,14 +119,22 @@ def run_tui(
     prior_disable = logging.root.manager.disable
     prior_level = fox_log.level
     fox_log.setLevel(max(prior_level, logging.WARNING))
+    worker, stop = None, threading.Event()
     try:
         state = build_mission_state("patrol")
         planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
         preview = f"ws://{host}:{DEFAULT_FOXGLOVE_PORT}"
-        threading.Thread(
-            target=lambda: asyncio.run(_serve_ws(state, host, DEFAULT_FOXGLOVE_PORT)),
+        ready, failed, errors = threading.Event(), threading.Event(), []
+        worker = threading.Thread(
+            target=_own_preview,
+            args=(state, host, DEFAULT_FOXGLOVE_PORT, ready, failed, stop, errors),
             daemon=True,
-        ).start()
+        )
+        worker.start()
+        while not ready.wait(0.02) and not failed.is_set():
+            pass
+        if not ready.is_set():
+            raise errors[0] if errors else RuntimeError("preview failed")
         print(f"SWARM-NET TUI | Foxglove WS: {preview} | Type 'quit' to exit")
         while True:
             try:
@@ -112,6 +147,9 @@ def run_tui(
                 break
             print("Plan:", apply_prompt_to_state(planner, cmd, state))
     finally:
+        stop.set()
+        if worker is not None:
+            worker.join(timeout=3)
         fox_log.setLevel(prior_level)
         logging.disable(prior_disable)
 
