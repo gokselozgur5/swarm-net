@@ -2,8 +2,13 @@
 
 import json
 import unittest
+from pathlib import Path
 
-from swarm_net.foxglove_bridge import FoxgloveBridge, FoxgloveTopicConfig
+from swarm_net.foxglove_bridge import (
+    FoxgloveBridge,
+    FoxgloveTopicConfig,
+    serialize_telemetry,
+)
 from swarm_net.jamming import JamZone
 from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.telemetry import TelemetrySnapshot
@@ -40,6 +45,29 @@ class TestFoxgloveBridge(unittest.TestCase):
     def test_publish_frame_without_telemetry(self) -> None:
         msgs = self.bridge.publish_frame(self.drones)
         self.assertEqual(len(msgs), 3)
+
+    def test_sample_layout_matches_bridge_schema(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        layout = json.loads((root / "foxglove/swarm-net-layout.json").read_text())
+        readme = (root / "foxglove/extension/README.md").read_text()
+        topics = {item["topic"] for item in FoxgloveBridge().advertise_all()}
+        sample = serialize_telemetry(self.telemetry)
+        numeric = {
+            key
+            for key, value in sample.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        }
+        configs = layout["configById"]
+        self.assertTrue(set(configs["3D!swarm"]["topics"]) <= topics)
+        self.assertIn(configs["RawMessages!state"]["topicPath"], topics)
+        for plot in configs["Plot!telemetry"]["paths"]:
+            if not plot.get("enabled", True):
+                continue
+            topic, _, field = plot["value"].partition(".")
+            self.assertIn(topic, topics)
+            self.assertIn(field, numeric)
+        self.assertIn("reference sample: FoxgloveBridge", readme)
+        self.assertIn("serialize_telemetry", readme)
 
 
 if __name__ == "__main__":
