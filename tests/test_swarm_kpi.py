@@ -193,3 +193,24 @@ def test_historical_query_marks_discarded_interval_incomplete() -> None:
     assert (latest.window_start_s, latest.window_end_s, latest.sample_count) == (4.0, 10.0, 2)
     assert latest.history_complete is True
     assert latest.sla_met is True
+
+
+def test_all_history_window_starts_at_or_before_its_end() -> None:
+    sample = lambda ts: KpiSample(ts, "uav-1", 0.0, 0.95, 0.0, 1.0)
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    agg.record(sample(10.0))
+    early = agg.evaluate(5.0)
+    assert (early.window_start_s, early.window_end_s, early.sample_count) == (5.0, 5.0, 0)
+    assert early.breaches == ("no_active_samples",)
+
+    agg.record(sample(20.0))
+    between = agg.evaluate(15.0)
+    assert (between.window_start_s, between.window_end_s, between.sample_count) == (10.0, 15.0, 1)
+    at_first = agg.evaluate(10.0)
+    assert (at_first.window_start_s, at_first.window_end_s, at_first.sample_count) == (10.0, 10.0, 1)
+
+    finite = SwarmKpiAggregator(SlaPolicy(window_s=10.0))
+    finite.record(sample(10.0))
+    finite.evaluate(5.0)
+    for snap in (*agg.history, *finite.history):
+        assert snap.window_start_s <= snap.window_end_s
