@@ -164,7 +164,7 @@ class SwarmSimulation:
             if not active:
                 continue
             task = self.tasks.get(active)
-            if isinstance(task, Task):
+            if isinstance(task, Task) and not task.completed:
                 continue
             drone.active_task_id = None
 
