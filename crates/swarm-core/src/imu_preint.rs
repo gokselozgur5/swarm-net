@@ -54,7 +54,11 @@ impl ImuPreintegrator {
     /// Integrate a single IMU sample into the pre-integrated delta state.
     pub fn integrate(&mut self, sample: ImuSample) -> Result<(), ImuPreintError> {
         if !sample.dt.is_finite()
-            || sample.accel.iter().chain(sample.gyro.iter()).any(|v| !v.is_finite())
+            || sample
+                .accel
+                .iter()
+                .chain(sample.gyro.iter())
+                .any(|v| !v.is_finite())
         {
             return Err(ImuPreintError::NonFiniteInput);
         }
@@ -85,7 +89,11 @@ mod tests {
             accel: [0.1, 0.0, 0.0],
             gyro: [0.0, 0.0, 0.05],
         });
-        let sample = ImuSample { dt: 0.5, accel: [2.1, 0.0, 0.0], gyro: [0.0, 0.0, 0.25] };
+        let sample = ImuSample {
+            dt: 0.5,
+            accel: [2.1, 0.0, 0.0],
+            gyro: [0.0, 0.0, 0.25],
+        };
         pre.integrate(sample).unwrap();
         pre.integrate(sample).unwrap();
         assert!((pre.dt_total - 1.0).abs() < 1e-12);
@@ -99,11 +107,19 @@ mod tests {
     fn rejects_invalid_dt_and_non_finite() {
         let mut pre = ImuPreintegrator::new(ImuBias::default());
         assert_eq!(
-            pre.integrate(ImuSample { dt: 0.0, accel: [0.0; 3], gyro: [0.0; 3] }),
+            pre.integrate(ImuSample {
+                dt: 0.0,
+                accel: [0.0; 3],
+                gyro: [0.0; 3]
+            }),
             Err(ImuPreintError::NonPositiveDt)
         );
         assert_eq!(
-            pre.integrate(ImuSample { dt: 0.1, accel: [f64::NAN, 0.0, 0.0], gyro: [0.0; 3] }),
+            pre.integrate(ImuSample {
+                dt: 0.1,
+                accel: [f64::NAN, 0.0, 0.0],
+                gyro: [0.0; 3]
+            }),
             Err(ImuPreintError::NonFiniteInput)
         );
     }

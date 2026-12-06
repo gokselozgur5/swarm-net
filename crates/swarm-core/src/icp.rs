@@ -136,15 +136,18 @@ pub fn icp_align_2d(
     if source.is_empty() || target.is_empty() {
         return Err(IcpError::EmptyScan);
     }
-    let mut total = Transform2D { theta_rad: 0.0, tx: 0.0, ty: 0.0 };
+    let mut total = Transform2D {
+        theta_rad: 0.0,
+        tx: 0.0,
+        ty: 0.0,
+    };
     let mut prev_mse = f64::INFINITY;
     let mut converged = false;
     let mut iterations = 0;
 
     for iter in 0..config.max_iterations {
         iterations = iter + 1;
-        let transformed: Vec<Point2D> =
-            source.iter().map(|&p| transform_point(p, total)).collect();
+        let transformed: Vec<Point2D> = source.iter().map(|&p| transform_point(p, total)).collect();
         let pairs = find_correspondences(&transformed, target, config.max_correspondence_dist);
         let step = solve_rigid_2d(&pairs)?;
         total = compose_transform(step, total);
@@ -165,7 +168,12 @@ pub fn icp_align_2d(
         prev_mse = mse;
     }
 
-    Ok(IcpResult { transform: total, mean_squared_error: prev_mse, iterations, converged })
+    Ok(IcpResult {
+        transform: total,
+        mean_squared_error: prev_mse,
+        iterations,
+        converged,
+    })
 }
 
 #[cfg(test)]
@@ -180,7 +188,11 @@ mod tests {
             Point2D { x: 1.0, y: 1.0 },
             Point2D { x: 0.0, y: 1.0 },
         ];
-        let gt = Transform2D { theta_rad: 0.15, tx: 0.3, ty: -0.2 };
+        let gt = Transform2D {
+            theta_rad: 0.15,
+            tx: 0.3,
+            ty: -0.2,
+        };
         let inv = Transform2D {
             theta_rad: -gt.theta_rad,
             tx: -(gt.theta_rad.cos() * gt.tx + gt.theta_rad.sin() * gt.ty),
@@ -196,7 +208,13 @@ mod tests {
     #[test]
     fn icp_rejects_empty_scan() {
         let p = vec![Point2D { x: 0.0, y: 0.0 }];
-        assert_eq!(icp_align_2d(&[], &p, IcpConfig::default()), Err(IcpError::EmptyScan));
-        assert_eq!(icp_align_2d(&p, &[], IcpConfig::default()), Err(IcpError::EmptyScan));
+        assert_eq!(
+            icp_align_2d(&[], &p, IcpConfig::default()),
+            Err(IcpError::EmptyScan)
+        );
+        assert_eq!(
+            icp_align_2d(&p, &[], IcpConfig::default()),
+            Err(IcpError::EmptyScan)
+        );
     }
 }

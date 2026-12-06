@@ -105,26 +105,42 @@ impl IcingGuardConfig {
     /// Validates threshold ordering, positivity, and EMA filter bounds.
     pub fn validate(&self) -> Result<(), IcingGuardError> {
         let f = [
-            self.icing_oat_max_c, self.icing_oat_min_c, self.dew_spread_moderate_c,
-            self.dew_spread_severe_c, self.warn_thrust_drop_ratio, self.severe_thrust_drop_ratio,
-            self.min_flight_speed_mps, self.pitot_degraded_residual_mps,
-            self.pitot_blocked_residual_mps, self.pitot_stuck_zero_mps,
-            self.min_dt_s, self.thrust_ema_alpha,
+            self.icing_oat_max_c,
+            self.icing_oat_min_c,
+            self.dew_spread_moderate_c,
+            self.dew_spread_severe_c,
+            self.warn_thrust_drop_ratio,
+            self.severe_thrust_drop_ratio,
+            self.min_flight_speed_mps,
+            self.pitot_degraded_residual_mps,
+            self.pitot_blocked_residual_mps,
+            self.pitot_stuck_zero_mps,
+            self.min_dt_s,
+            self.thrust_ema_alpha,
         ];
         if f.iter().any(|v| !v.is_finite()) {
-            return Err(IcingGuardError::InvalidConfig("config fields must be finite"));
+            return Err(IcingGuardError::InvalidConfig(
+                "config fields must be finite",
+            ));
         }
         if self.icing_oat_min_c >= self.icing_oat_max_c
-            || self.dew_spread_severe_c <= 0.0 || self.dew_spread_moderate_c <= self.dew_spread_severe_c
-            || self.warn_thrust_drop_ratio <= 0.0 || self.severe_thrust_drop_ratio <= self.warn_thrust_drop_ratio
-            || self.severe_thrust_drop_ratio > 1.0 || self.min_flight_speed_mps <= 0.0
+            || self.dew_spread_severe_c <= 0.0
+            || self.dew_spread_moderate_c <= self.dew_spread_severe_c
+            || self.warn_thrust_drop_ratio <= 0.0
+            || self.severe_thrust_drop_ratio <= self.warn_thrust_drop_ratio
+            || self.severe_thrust_drop_ratio > 1.0
+            || self.min_flight_speed_mps <= 0.0
             || self.pitot_degraded_residual_mps <= 0.0
             || self.pitot_blocked_residual_mps <= self.pitot_degraded_residual_mps
-            || self.pitot_stuck_zero_mps < 0.0 || self.min_dt_s <= 0.0
-            || self.thrust_ema_alpha <= 0.0 || self.thrust_ema_alpha > 1.0
+            || self.pitot_stuck_zero_mps < 0.0
+            || self.min_dt_s <= 0.0
+            || self.thrust_ema_alpha <= 0.0
+            || self.thrust_ema_alpha > 1.0
             || self.sustained_samples == 0
         {
-            return Err(IcingGuardError::InvalidConfig("invalid icing guard threshold"));
+            return Err(IcingGuardError::InvalidConfig(
+                "invalid icing guard threshold",
+            ));
         }
         Ok(())
     }
@@ -149,7 +165,11 @@ pub fn classify_icing_risk(
         return Ok(IcingRiskLevel::None);
     }
     if oat_c < cfg.icing_oat_min_c {
-        return Ok(if spread <= cfg.dew_spread_severe_c { IcingRiskLevel::Low } else { IcingRiskLevel::None });
+        return Ok(if spread <= cfg.dew_spread_severe_c {
+            IcingRiskLevel::Low
+        } else {
+            IcingRiskLevel::None
+        });
     }
     if spread <= cfg.dew_spread_severe_c {
         Ok(IcingRiskLevel::Severe)
@@ -161,7 +181,10 @@ pub fn classify_icing_risk(
 }
 
 /// Computes fractional thrust-efficiency loss in `[0.0, 1.0]`.
-pub fn compute_thrust_efficiency_drop(expected_thrust_n: f64, measured_thrust_n: f64) -> Result<f64, IcingGuardError> {
+pub fn compute_thrust_efficiency_drop(
+    expected_thrust_n: f64,
+    measured_thrust_n: f64,
+) -> Result<f64, IcingGuardError> {
     if !expected_thrust_n.is_finite() || !measured_thrust_n.is_finite() {
         return Err(IcingGuardError::NonFiniteInput);
     }
@@ -177,7 +200,8 @@ pub fn compute_pitot_residual_mps(
     groundspeed_mps: f64,
     headwind_mps: f64,
 ) -> Result<f64, IcingGuardError> {
-    if !pitot_airspeed_mps.is_finite() || !groundspeed_mps.is_finite() || !headwind_mps.is_finite() {
+    if !pitot_airspeed_mps.is_finite() || !groundspeed_mps.is_finite() || !headwind_mps.is_finite()
+    {
         return Err(IcingGuardError::NonFiniteInput);
     }
     if pitot_airspeed_mps < 0.0 || groundspeed_mps < 0.0 {
@@ -227,10 +251,16 @@ pub fn recommend_icing_action(
     if risk == IcingRiskLevel::Severe && severe_thrust && sustained_icing {
         return IcingAction::EmergencyDescendAndRth;
     }
-    if (risk >= IcingRiskLevel::Moderate && warn_thrust) || (risk == IcingRiskLevel::Severe && sustained_icing) {
+    if (risk >= IcingRiskLevel::Moderate && warn_thrust)
+        || (risk == IcingRiskLevel::Severe && sustained_icing)
+    {
         return IcingAction::DescendToWarmerAir;
     }
-    if pitot == PitotStatus::Degraded || pitot == PitotStatus::Blocked || risk >= IcingRiskLevel::Moderate || warn_thrust {
+    if pitot == PitotStatus::Degraded
+        || pitot == PitotStatus::Blocked
+        || risk >= IcingRiskLevel::Moderate
+        || warn_thrust
+    {
         return IcingAction::AntiIceAndMonitor;
     }
     IcingAction::Continue
@@ -250,12 +280,24 @@ impl IcingGuard {
     /// Creates a new icing guard after validating `config`.
     pub fn new(config: IcingGuardConfig) -> Result<Self, IcingGuardError> {
         config.validate()?;
-        Ok(Self { config, last_timestamp_s: None, ema_thrust_drop: None, sustained_icing_count: 0, sustained_pitot_count: 0 })
+        Ok(Self {
+            config,
+            last_timestamp_s: None,
+            ema_thrust_drop: None,
+            sustained_icing_count: 0,
+            sustained_pitot_count: 0,
+        })
     }
 
     /// Resets filtered state and sustained fault counters.
     pub fn reset(&mut self) {
-        *self = Self { config: self.config, last_timestamp_s: None, ema_thrust_drop: None, sustained_icing_count: 0, sustained_pitot_count: 0 };
+        *self = Self {
+            config: self.config,
+            last_timestamp_s: None,
+            ema_thrust_drop: None,
+            sustained_icing_count: 0,
+            sustained_pitot_count: 0,
+        };
     }
 
     /// Evaluates one telemetry snapshot and updates icing/pitot fault state.
@@ -263,24 +305,65 @@ impl IcingGuard {
         if !s.timestamp_s.is_finite() {
             return Err(IcingGuardError::NonFiniteInput);
         }
-        if self.last_timestamp_s.is_some_and(|prev| s.timestamp_s <= prev) {
+        if self
+            .last_timestamp_s
+            .is_some_and(|prev| s.timestamp_s <= prev)
+        {
             return Err(IcingGuardError::NonMonotonicTime);
         }
         let dew_point_spread_c = compute_dew_point_spread_c(s.oat_c, s.dew_point_c)?;
         let risk = classify_icing_risk(s.oat_c, s.dew_point_c, &self.config)?;
         let raw_drop = compute_thrust_efficiency_drop(s.expected_thrust_n, s.measured_thrust_n)?;
-        let pitot_residual_mps = compute_pitot_residual_mps(s.pitot_airspeed_mps, s.groundspeed_mps, s.headwind_mps)?;
-        let pitot_status = classify_pitot_status(s.pitot_airspeed_mps, s.groundspeed_mps, s.headwind_mps, &self.config)?;
+        let pitot_residual_mps =
+            compute_pitot_residual_mps(s.pitot_airspeed_mps, s.groundspeed_mps, s.headwind_mps)?;
+        let pitot_status = classify_pitot_status(
+            s.pitot_airspeed_mps,
+            s.groundspeed_mps,
+            s.headwind_mps,
+            &self.config,
+        )?;
         let a = self.config.thrust_ema_alpha;
-        let thrust_drop_ratio = self.ema_thrust_drop.map_or(raw_drop, |p| a * raw_drop + (1.0 - a) * p);
+        let thrust_drop_ratio = self
+            .ema_thrust_drop
+            .map_or(raw_drop, |p| a * raw_drop + (1.0 - a) * p);
         self.ema_thrust_drop = Some(thrust_drop_ratio);
-        self.sustained_icing_count = if risk >= IcingRiskLevel::Moderate { self.sustained_icing_count.saturating_add(1) } else { 0 };
-        self.sustained_pitot_count = if pitot_status == PitotStatus::Blocked { self.sustained_pitot_count.saturating_add(1) } else { 0 };
-        let action = recommend_icing_action(risk, pitot_status, thrust_drop_ratio, self.sustained_icing_count >= self.config.sustained_samples, self.sustained_pitot_count >= self.config.sustained_samples, &self.config);
+        self.sustained_icing_count = if risk >= IcingRiskLevel::Moderate {
+            self.sustained_icing_count.saturating_add(1)
+        } else {
+            0
+        };
+        self.sustained_pitot_count = if pitot_status == PitotStatus::Blocked {
+            self.sustained_pitot_count.saturating_add(1)
+        } else {
+            0
+        };
+        let action = recommend_icing_action(
+            risk,
+            pitot_status,
+            thrust_drop_ratio,
+            self.sustained_icing_count >= self.config.sustained_samples,
+            self.sustained_pitot_count >= self.config.sustained_samples,
+            &self.config,
+        );
         self.last_timestamp_s = Some(s.timestamp_s);
-        let should_descend = matches!(action, IcingAction::DescendToWarmerAir | IcingAction::EmergencyDescendAndRth);
-        let should_rth = matches!(action, IcingAction::ReturnToHome | IcingAction::EmergencyDescendAndRth);
-        Ok(IcingAssessment { risk, pitot_status, action, dew_point_spread_c, thrust_drop_ratio, pitot_residual_mps, should_descend, should_rth })
+        let should_descend = matches!(
+            action,
+            IcingAction::DescendToWarmerAir | IcingAction::EmergencyDescendAndRth
+        );
+        let should_rth = matches!(
+            action,
+            IcingAction::ReturnToHome | IcingAction::EmergencyDescendAndRth
+        );
+        Ok(IcingAssessment {
+            risk,
+            pitot_status,
+            action,
+            dew_point_spread_c,
+            thrust_drop_ratio,
+            pitot_residual_mps,
+            should_descend,
+            should_rth,
+        })
     }
 }
 
@@ -290,29 +373,61 @@ mod tests {
 
     fn nominal_sample(t: f64) -> IcingSample {
         IcingSample {
-            timestamp_s: t, oat_c: 12.0, dew_point_c: 2.0,
-            expected_thrust_n: 20.0, measured_thrust_n: 20.0,
-            pitot_airspeed_mps: 18.0, groundspeed_mps: 15.0, headwind_mps: 3.0,
+            timestamp_s: t,
+            oat_c: 12.0,
+            dew_point_c: 2.0,
+            expected_thrust_n: 20.0,
+            measured_thrust_n: 20.0,
+            pitot_airspeed_mps: 18.0,
+            groundspeed_mps: 15.0,
+            headwind_mps: 3.0,
         }
     }
 
     #[test]
     fn test_config_validation_rejects_invalid_thresholds() {
         assert!(IcingGuardConfig::default().validate().is_ok());
-        let bad_oat = IcingGuardConfig { icing_oat_min_c: 5.0, ..Default::default() };
-        assert!(matches!(bad_oat.validate(), Err(IcingGuardError::InvalidConfig(_))));
-        let bad_alpha = IcingGuardConfig { thrust_ema_alpha: 0.0, ..Default::default() };
-        assert!(matches!(bad_alpha.validate(), Err(IcingGuardError::InvalidConfig(_))));
+        let bad_oat = IcingGuardConfig {
+            icing_oat_min_c: 5.0,
+            ..Default::default()
+        };
+        assert!(matches!(
+            bad_oat.validate(),
+            Err(IcingGuardError::InvalidConfig(_))
+        ));
+        let bad_alpha = IcingGuardConfig {
+            thrust_ema_alpha: 0.0,
+            ..Default::default()
+        };
+        assert!(matches!(
+            bad_alpha.validate(),
+            Err(IcingGuardError::InvalidConfig(_))
+        ));
     }
 
     #[test]
     fn test_oat_dew_point_icing_risk_classification() {
         let cfg = IcingGuardConfig::default();
-        assert_eq!(classify_icing_risk(8.0, 7.5, &cfg).unwrap(), IcingRiskLevel::None);
-        assert_eq!(classify_icing_risk(-2.0, -10.0, &cfg).unwrap(), IcingRiskLevel::Low);
-        assert_eq!(classify_icing_risk(-2.0, -5.0, &cfg).unwrap(), IcingRiskLevel::Moderate);
-        assert_eq!(classify_icing_risk(-3.0, -3.8, &cfg).unwrap(), IcingRiskLevel::Severe);
-        assert_eq!(classify_icing_risk(-30.0, -30.5, &cfg).unwrap(), IcingRiskLevel::Low);
+        assert_eq!(
+            classify_icing_risk(8.0, 7.5, &cfg).unwrap(),
+            IcingRiskLevel::None
+        );
+        assert_eq!(
+            classify_icing_risk(-2.0, -10.0, &cfg).unwrap(),
+            IcingRiskLevel::Low
+        );
+        assert_eq!(
+            classify_icing_risk(-2.0, -5.0, &cfg).unwrap(),
+            IcingRiskLevel::Moderate
+        );
+        assert_eq!(
+            classify_icing_risk(-3.0, -3.8, &cfg).unwrap(),
+            IcingRiskLevel::Severe
+        );
+        assert_eq!(
+            classify_icing_risk(-30.0, -30.5, &cfg).unwrap(),
+            IcingRiskLevel::Low
+        );
     }
 
     #[test]
@@ -320,18 +435,39 @@ mod tests {
         let drop = compute_thrust_efficiency_drop(20.0, 14.0).unwrap();
         assert!((drop - 0.30).abs() < 1e-9);
         assert_eq!(compute_thrust_efficiency_drop(20.0, 22.0).unwrap(), 0.0);
-        assert_eq!(compute_thrust_efficiency_drop(0.0, 10.0), Err(IcingGuardError::InvalidThrustInput));
-        assert_eq!(compute_thrust_efficiency_drop(f64::NAN, 10.0), Err(IcingGuardError::NonFiniteInput));
+        assert_eq!(
+            compute_thrust_efficiency_drop(0.0, 10.0),
+            Err(IcingGuardError::InvalidThrustInput)
+        );
+        assert_eq!(
+            compute_thrust_efficiency_drop(f64::NAN, 10.0),
+            Err(IcingGuardError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn test_pitot_residual_and_stuck_zero_blockage() {
         let cfg = IcingGuardConfig::default();
-        assert_eq!(classify_pitot_status(17.5, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Nominal);
-        assert_eq!(classify_pitot_status(12.5, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Degraded);
-        assert_eq!(classify_pitot_status(8.0, 15.0, 2.0, &cfg).unwrap(), PitotStatus::Blocked);
-        assert_eq!(classify_pitot_status(0.4, 10.0, 0.0, &cfg).unwrap(), PitotStatus::Blocked);
-        assert_eq!(compute_pitot_residual_mps(-1.0, 10.0, 0.0), Err(IcingGuardError::InvalidAirspeedInput));
+        assert_eq!(
+            classify_pitot_status(17.5, 15.0, 2.0, &cfg).unwrap(),
+            PitotStatus::Nominal
+        );
+        assert_eq!(
+            classify_pitot_status(12.5, 15.0, 2.0, &cfg).unwrap(),
+            PitotStatus::Degraded
+        );
+        assert_eq!(
+            classify_pitot_status(8.0, 15.0, 2.0, &cfg).unwrap(),
+            PitotStatus::Blocked
+        );
+        assert_eq!(
+            classify_pitot_status(0.4, 10.0, 0.0, &cfg).unwrap(),
+            PitotStatus::Blocked
+        );
+        assert_eq!(
+            compute_pitot_residual_mps(-1.0, 10.0, 0.0),
+            Err(IcingGuardError::InvalidAirspeedInput)
+        );
     }
 
     #[test]
