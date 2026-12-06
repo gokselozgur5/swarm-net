@@ -35,6 +35,8 @@ class MeshNetwork:
             nodes = self.jammed_nodes
             if isinstance(nodes, (list, tuple)):
                 self.jammed_nodes = {name for name in nodes if isinstance(name, str) and name}
+            elif isinstance(nodes, str) and nodes:
+                self.jammed_nodes = {nodes}
             else:
                 self.jammed_nodes = set()
         ids: List[str] = list(drones.keys())
