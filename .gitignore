@@ -1,6 +1,10 @@
 .cursor/
 __pycache__/
+*.pyc
 *.egg-info/
+.pytest_cache/
 .venv/
+build/
+dist/
 uv.lock
 crates/swarm-core/target/
