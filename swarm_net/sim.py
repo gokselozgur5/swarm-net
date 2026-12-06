@@ -80,6 +80,7 @@ class SwarmSimulation:
         self._adopt_replaced_orders()
         self._release_unwalked_orders()
         self._release_jammed_orders()
+        self._release_dead_walkers()
         self.coordinator.allocate_tasks(self.drones, self.tasks, self.mesh.jammed_nodes)
         for drone in self._each_drone():
             heard = drone.drone_id not in self.mesh.jammed_nodes and (
@@ -318,6 +319,25 @@ class SwarmSimulation:
             if side is not None:
                 return side
         return straight
+
+    def _release_dead_walkers(self) -> None:
+        """A dead drone drops an order unless a live namesake is already walking it."""
+        for drone in self._each_drone():
+            if drone.is_alive():
+                continue
+            active = drone.active_task_id
+            drone.active_task_id = None
+            if not key_is_usable(active):
+                continue
+            task = self.tasks.get(active)
+            if not isinstance(task, Task) or task.is_done() or task.assigned_to != drone.drone_id:
+                continue
+            if any(
+                other.is_alive() and other.drone_id == drone.drone_id and other.active_task_id == active
+                for other in self._each_drone()
+            ):
+                continue
+            task.assigned_to = None
 
     def _keep_closer_walker(self) -> None:
         """One order has one walker: the drone closest to its target."""
