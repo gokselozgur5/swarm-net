@@ -286,7 +286,7 @@ def compress_telemetry(
     samples: Sequence[TelemetrySample],
     config: QuantizationConfig = QuantizationConfig(),
 ) -> bytes:
-    """Quantize floating-point telemetry samples and compress them into a frame."""
+    """Quantize with config. Frames store integers; save the profile id with them."""
     quantized = [quantize_sample(sample, config) for sample in samples]
     return compress_frame(quantized)
 
@@ -295,8 +295,46 @@ def decompress_telemetry(
     data: bytes | bytearray | memoryview,
     config: QuantizationConfig = QuantizationConfig(),
 ) -> tuple[TelemetrySample, ...]:
-    """Decompress a frame and dequantize samples back to floating-point units."""
+    """Scale integers with config. Missing provenance is MissingProfile on open."""
     return tuple(dequantize_sample(q, config) for q in decompress_frame(data))
+
+
+@dataclass(frozen=True)
+class MissingProfile:
+    """No stored scale and no explicit config was supplied."""
+
+
+def quantization_profile_id(config: QuantizationConfig) -> str:
+    """Id encoding position, velocity, and battery steps."""
+    return f"{config.pos_step_m:.12g},{config.vel_step_mps:.12g},{config.battery_step_pct:.12g}"
+
+
+def _config_from_profile_id(profile_id: str) -> QuantizationConfig:
+    parts = profile_id.split(",")
+    if len(parts) != 3:
+        raise ValueError("invalid quantization profile id")
+    return QuantizationConfig(*(float(part) for part in parts))
+
+
+def save_telemetry_archive(
+    samples: Sequence[TelemetrySample],
+    config: QuantizationConfig = QuantizationConfig(),
+) -> tuple[bytes, str]:
+    """Return the compressed frame and the profile id to keep beside it."""
+    return compress_telemetry(samples, config), quantization_profile_id(config)
+
+
+def open_telemetry_archive(
+    data: bytes | bytearray | memoryview,
+    profile_id: str | None = None,
+    config: QuantizationConfig | None = None,
+) -> tuple[TelemetrySample, ...] | MissingProfile:
+    """Use a saved profile id or an explicit config; else MissingProfile."""
+    if profile_id is not None:
+        return decompress_telemetry(data, _config_from_profile_id(profile_id))
+    if config is not None:
+        return decompress_telemetry(data, config)
+    return MissingProfile()
 
 
 def measure_compression(samples: Sequence[QuantizedSample]) -> CompressionStats:
