@@ -195,9 +195,15 @@ pub fn compute_sla_score(components: [f64; 4], weights: &KpiWeights) -> Result<f
         weights.formation_error,
         weights.completion_rate,
     ];
-    let total_w: f64 = w.iter().sum();
-    let weighted = components.iter().zip(w.iter()).map(|(s, wt)| s * wt).sum::<f64>();
-    Ok((weighted / total_w).clamp(0.0, 100.0))
+    let max_w = w.iter().copied().fold(0.0, f64::max);
+    let scaled = [w[0] / max_w, w[1] / max_w, w[2] / max_w, w[3] / max_w];
+    let total_w: f64 = scaled.iter().sum();
+    let weighted = components.iter().zip(scaled.iter()).map(|(s, wt)| s * wt).sum::<f64>();
+    let score = weighted / total_w;
+    if !score.is_finite() {
+        return Err(KpiError::InvalidConfig);
+    }
+    Ok(score.clamp(0.0, 100.0))
 }
 
 /// Identifies which individual metrics or overall SLA score violate `cfg`.

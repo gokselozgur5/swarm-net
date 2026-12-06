@@ -53,18 +53,16 @@ class KpiWeights:
 
     def normalized(self) -> tuple[float, float, float, float]:
         """Return weights scaled so their sum equals 1.0."""
-        total = (
-            self.packet_loss
-            + self.energy_efficiency
-            + self.formation_error
-            + self.completion_rate
+        raw = (
+            self.packet_loss,
+            self.energy_efficiency,
+            self.formation_error,
+            self.completion_rate,
         )
-        return (
-            self.packet_loss / total,
-            self.energy_efficiency / total,
-            self.formation_error / total,
-            self.completion_rate / total,
-        )
+        peak = max(raw)
+        scaled = tuple(val / peak for val in raw)
+        total = sum(scaled)
+        return tuple(val / total for val in scaled)
 
 
 @dataclass(frozen=True)
@@ -286,6 +284,7 @@ def compute_weighted_sla_score(breakdown: KpiScoreBreakdown, weights: KpiWeights
         + breakdown.formation_error * w_form
         + breakdown.completion_rate * w_comp
     )
+    _require_finite("sla score", total)
     return _clamp_score(total)
 
 
@@ -331,11 +330,17 @@ def detect_sla_breaches(
 
 
 def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, float]:
-    total_w = sum(s.weight for s in samples)
-    loss = sum(s.packet_loss_rate * s.weight for s in samples) / total_w
-    energy = sum(s.energy_efficiency * s.weight for s in samples) / total_w
-    form = sum(s.formation_error_m * s.weight for s in samples) / total_w
-    comp = sum(s.completion_rate * s.weight for s in samples) / total_w
+    peak = max(s.weight for s in samples)
+    scaled = [s.weight / peak for s in samples]
+    total_w = sum(scaled)
+    pairs = zip(samples, scaled, strict=True)
+    loss = sum(s.packet_loss_rate * w for s, w in pairs) / total_w
+    pairs = zip(samples, scaled, strict=True)
+    energy = sum(s.energy_efficiency * w for s, w in pairs) / total_w
+    pairs = zip(samples, scaled, strict=True)
+    form = sum(s.formation_error_m * w for s, w in pairs) / total_w
+    pairs = zip(samples, scaled, strict=True)
+    comp = sum(s.completion_rate * w for s, w in pairs) / total_w
     return (loss, energy, form, comp)
 
 
