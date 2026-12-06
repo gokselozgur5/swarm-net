@@ -441,4 +441,36 @@ mod tests {
         assert_eq!(crate::test_alloc::requests(), 0);
         assert!(write!(&mut RejectWrite, "{digest}").is_err());
     }
+
+    #[test]
+    fn padding_edges_and_prefixed_leaf_keep_reference_digests() {
+        let edges = [
+            (55usize, "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59"),
+            (56, "da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562"),
+            (63, "29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488"),
+            (64, "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108"),
+            (65, "4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781"),
+        ];
+        for (len, hex) in edges {
+            let data: Vec<u8> = (0..len).map(|i| i as u8).collect();
+            assert_eq!(sha256_digest(&data).to_hex(), hex);
+        }
+        let multi: Vec<u8> = (0..128).map(|i| i as u8).collect();
+        assert_eq!(sha256_digest(&multi).to_hex(), "471fb943aa23c511f6f72f8d1652d9c880cfa392ad80503120547703e56a2be5");
+        assert_eq!(hash_leaf_bytes(&[0u8; 64]).to_hex(), "98ce42deef51d40269d542f5314bef2c7468d401ad5d85168bfab4c0108f75f7");
+    }
+
+    #[test]
+    fn preallocated_leaf_hash_storage_does_not_scale_with_payload() {
+        let payload = vec![0x5au8; 2 * 1024 * 1024];
+        crate::test_alloc::reset();
+        let one_mib = hash_leaf_bytes(&payload[..1024 * 1024]);
+        let one_mib_requests = crate::test_alloc::requests();
+        crate::test_alloc::reset();
+        let two_mib = hash_leaf_bytes(&payload);
+        let two_mib_requests = crate::test_alloc::requests();
+        assert_eq!(one_mib_requests, 0);
+        assert_eq!(two_mib_requests, 0);
+        assert_ne!(one_mib, two_mib);
+    }
 }
