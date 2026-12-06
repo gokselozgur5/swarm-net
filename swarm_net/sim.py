@@ -342,7 +342,7 @@ class SwarmSimulation:
                 if not outside or blocked:
                     continue
             drone.position = nxt
-            if nxt == task.target:
+            if nxt == task.target and (fence is None or fence.is_safe(nxt)):
                 task.completed = True
                 drone.active_task_id = None
             drone.battery = max(0.0, drone.battery - 0.1 * dt)
