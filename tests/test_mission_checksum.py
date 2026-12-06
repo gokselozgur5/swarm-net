@@ -98,3 +98,28 @@ def test_locate_diff_indices_equal_and_mismatched_lengths() -> None:
     extended = [*base, {"wp": 5, "alt": 100.0}]
     assert locate_diff_indices(base, extended) == [5]
     assert locate_diff_indices(extended, base[:3]) == [3, 4, 5]
+
+
+# Equivalent across versions: key order, -0.0 and 0.0, bytes and bytearray.
+# Distinct: nested binary versus any mapping, including the version-1 bytes object.
+_V1_NESTED_BYTES = b'{"nest":{"raw":{"__bytes__":"abcd"}}}'
+
+
+def test_versioned_binary_distinct_from_mapping() -> None:
+    nested = {"nest": {"raw": b"\xab\xcd"}}
+    assert canonicalize_leaf(nested) != canonicalize_leaf(
+        {"nest": {"raw": {"__bytes__": "abcd"}}}
+    )
+    assert canonicalize_leaf({"b": b"\x01", "a": [-0.0]}) == canonicalize_leaf(
+        {"a": [0.0], "b": bytearray(b"\x01")}
+    )
+    assert canonicalize_leaf({"items": [b"\xff", {"k": "v"}]}) != canonicalize_leaf(
+        {"items": [{"__bytes__": "ff"}, {"k": "v"}]}
+    )
+    assert canonicalize_leaf(nested, version=1) == _V1_NESTED_BYTES
+    root = compute_merkle_root([nested], version=1)
+    assert verify_mission_integrity([nested], root, version=1)
+    assert not verify_mission_integrity([nested], root)
+    proof = generate_inclusion_proof(build_merkle_tree([nested], version=1), 0)
+    assert verify_inclusion_proof(nested, proof, root, version=1)
+    assert not verify_inclusion_proof(nested, proof, root)
