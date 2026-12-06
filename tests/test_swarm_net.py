@@ -1022,6 +1022,30 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["d1"].position.x, 20.0)
             self.assertEqual(drones["d2"].position.x, 200.0)
 
+    def test_unmeasurable_cylinder_does_not_stop_the_walk(self) -> None:
+        """A cylinder that cannot be measured must not keep the drone from walking."""
+        zones = (
+            NoFlyCylinder(80.0, 80.0, "wide"),
+            NoFlyCylinder(80.0, 80.0, None),
+            NoFlyCylinder(None, 80.0, 5.0),
+        )
+        for zone in zones:
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            fence = GeofenceManager(zones=[zone], safety_margin=0.0)
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0, geofence=fence)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(order.assigned_to, "d1")
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 2.0)
+            self.assertEqual(drones["d1"].position.x, 20.0)
+            self.assertEqual(drones["d2"].position.x, 200.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
