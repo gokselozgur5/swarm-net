@@ -225,6 +225,39 @@ def test_ambiguous_numeric_keys_are_not_appended():
     assert log.verify() == (True, None)
 
 
+def _reject_non_finite(_token: str) -> None:
+    raise ValueError("non-finite JSON number")
+
+
+def test_non_finite_payload_is_rejected_before_append():
+    log = MissionAuditLog()
+    prior = {"display": {"reading": 0.0, "note": None}}
+    log.append("NOTE", "operator", prior, timestamp="2026-01-01T00:00:00Z")
+    stored = log.to_jsonl()
+    for reading in (float("nan"), float("inf"), float("-inf")):
+        payload = {"display": {"reading": reading, "note": None}}
+        try:
+            log.append("NOTE", "operator", payload, timestamp="2026-01-01T00:00:01Z")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("expected non-finite rejection")
+        assert log.count() == 1
+        assert log.to_jsonl() == stored
+    finite = {"display": {"reading": 1.25, "note": None}}
+    log.append("NOTE", "operator", finite, timestamp="2026-01-01T00:00:02Z")
+    raw = log.to_jsonl()
+    rows = [
+        json.loads(line, parse_constant=_reject_non_finite)
+        for line in raw.split("\n")
+        if line
+    ]
+    assert rows[1]["payload"] == finite
+    restored = MissionAuditLog.from_jsonl(raw)
+    assert restored.verify() == (True, None)
+    assert restored.read(1).payload == finite
+
+
 def test_archive_verification_requires_intact_chain():
     log = MissionAuditLog()
     log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
