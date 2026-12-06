@@ -4,7 +4,7 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
+from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder, _opened_number
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3
 
@@ -17,7 +17,7 @@ def _finite_point(value):
         return value
     coords = None
     if isinstance(value, (list, tuple)) and len(value) == 3:
-        coords = value
+        coords = tuple(_opened_number(item) for item in value)
     elif isinstance(value, dict):
         coords = (value.get("x"), value.get("y"), value.get("z"))
     if coords is not None and all(
