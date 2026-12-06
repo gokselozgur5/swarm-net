@@ -42,12 +42,30 @@ def _deserialize_drone(raw: dict[str, Any]) -> DroneState:
     )
 
 
+def _separate_complete_record(path: Path) -> None:
+    """Keep a prior record on its own line before the next frame."""
+    if not path.is_file():
+        return
+    data = path.read_bytes()
+    if not data or data.endswith(b"\n"):
+        return
+    try:
+        json.loads(data.rsplit(b"\n", 1)[-1])
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            "incomplete final JSON record requires recovery"
+        ) from exc
+    with path.open("ab") as handle:
+        handle.write(b"\n")
+
+
 class FlightRecorder:
     """Append-only JSONL blackbox flight recorder."""
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        _separate_complete_record(self.path)
         self._fp = self.path.open("a", encoding="utf-8")
 
     def record(
