@@ -395,6 +395,56 @@ mod tests {
         assert_eq!(rel.post_fault().len(), 1);
     }
 
+    fn one_frame_requests(cap: usize) -> usize {
+        let mut rec = FlightRecorder::new(RecorderConfig { capacity: cap, post_trigger_frames: 1, enforce_monotonic_ts: false }).unwrap();
+        for i in 0..(cap + 3) {
+            rec.record(sample(i as f64, FrameSeverity::Telemetry, 0)).unwrap();
+        }
+        crate::test_alloc::reset();
+        let win = rec.export_relative_window(1, 0);
+        assert_eq!((win.len(), rec.dropped_frames() > 0), (1, true));
+        crate::test_alloc::requests()
+    }
+
+    fn assert_matches_full(rec: &FlightRecorder, pre: usize, post: usize) {
+        let full = rec.export_window();
+        let rel = rec.export_relative_window(pre, post);
+        let fidx = full.fault_index.expect("marker");
+        let start = fidx.saturating_sub(pre);
+        let end = fidx.saturating_add(1).saturating_add(post).min(full.frames.len());
+        assert!(!rel.pre_fault().is_empty() && !rel.post_fault().is_empty());
+        assert_eq!(rel.frames, full.frames[start..end]);
+        assert_eq!((rel.fault_index, rel.fault_seq, rel.dropped_frames), (Some(fidx - start), full.fault_seq, full.dropped_frames));
+    }
+
+    #[test]
+    fn relative_one_frame_read_does_not_copy_history() {
+        let small = one_frame_requests(128);
+        let large = one_frame_requests(4096);
+        assert!(large <= small.saturating_add(2), "history copy {small} vs {large}");
+        let mut near_start = FlightRecorder::new(RecorderConfig { capacity: 8, post_trigger_frames: 6, enforce_monotonic_ts: false }).unwrap();
+        for i in 0..3 {
+            near_start.record(sample(i as f64, FrameSeverity::Telemetry, 0)).unwrap();
+        }
+        near_start.record(sample(3.0, FrameSeverity::Fault, 1)).unwrap();
+        for i in 0..6 {
+            near_start.record(sample(4.0 + i as f64, FrameSeverity::Telemetry, 0)).unwrap();
+        }
+        assert_matches_full(&near_start, 1, 2);
+        let mut near_end = FlightRecorder::new(RecorderConfig { capacity: 8, post_trigger_frames: 1, enforce_monotonic_ts: false }).unwrap();
+        for i in 0..10 {
+            near_end.record(sample(i as f64, FrameSeverity::Telemetry, 0)).unwrap();
+        }
+        near_end.record(sample(10.0, FrameSeverity::Fault, 2)).unwrap();
+        near_end.record(sample(11.0, FrameSeverity::Telemetry, 0)).unwrap();
+        assert_matches_full(&near_end, 2, 1);
+        let mut armed = FlightRecorder::new(RecorderConfig { capacity: 4, post_trigger_frames: 1, enforce_monotonic_ts: false }).unwrap();
+        armed.record(sample(1.0, FrameSeverity::Telemetry, 0)).unwrap();
+        let empty = armed.export_relative_window(0, 3);
+        assert!(empty.is_empty());
+        assert_eq!((empty.fault_seq, empty.fault_index, empty.dropped_frames), (None, None, 0));
+    }
+
     #[test]
     fn stale_fault_index_on_empty_partial_window() {
         let window = BlackboxWindow { frames: vec![], fault_seq: Some(99), fault_index: Some(3), dropped_frames: 0 };
