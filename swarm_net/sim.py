@@ -73,7 +73,7 @@ class SwarmSimulation:
     def _deliver_pending_mission(self) -> None:
         """Hand a pending order to the named drone unless that drone is jammed."""
         pending = self.mesh.pending_mission
-        if not pending:
+        if not isinstance(pending, dict) or not pending:
             return
         for drone_id, task in list(pending.items()):
             if task.completed or not task.target.is_finite() or not task.order_id_is_real():
