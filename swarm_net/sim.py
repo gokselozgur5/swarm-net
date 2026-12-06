@@ -54,7 +54,10 @@ class SwarmSimulation:
         pending = self.mesh.pending_mission
         if not pending:
             return
-        for drone_id, task in pending.items():
+        for drone_id, task in list(pending.items()):
+            if task.completed:
+                del pending[drone_id]
+                continue
             drone = self.drones.get(drone_id)
             if drone is None or not drone.alive:
                 continue
