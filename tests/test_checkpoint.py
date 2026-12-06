@@ -169,3 +169,28 @@ def test_publish_failure_keeps_committed_checkpoint(tmp_path: Path) -> None:
     assert loaded.step == 1
     assert loaded.state == {"phase": "hold"}
     assert _temps(tmp_path) == []
+
+
+def test_nested_numeric_keys_reload(tmp_path: Path) -> None:
+    ckpt = MissionCheckpoint(tmp_path / "mission.json")
+    ckpt.save({"counts": {2: "two", 10: "ten"}}, step=5)
+    loaded = ckpt.load()
+    assert loaded is not None
+    assert loaded.state == {"counts": {"2": "two", "10": "ten"}}
+
+
+def test_ambiguous_numeric_keys_do_not_replace_checkpoint(tmp_path: Path) -> None:
+    ckpt = MissionCheckpoint(tmp_path / "mission.json")
+    ckpt.save({"phase": "hold"}, step=1)
+    previous = ckpt.path.read_bytes()
+    try:
+        ckpt.save({"counts": {2: "two", "2": "text"}}, step=2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ambiguous keys")
+    assert ckpt.path.read_bytes() == previous
+    loaded = ckpt.load()
+    assert loaded is not None
+    assert loaded.step == 1
+    assert loaded.state == {"phase": "hold"}
