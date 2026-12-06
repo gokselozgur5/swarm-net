@@ -23,10 +23,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
-      - name: Install Rust 1.100 with Clippy
+      - name: Install Rust 1.100 with Clippy and rustfmt
         uses: dtolnay/rust-toolchain@1.100.0
         with:
-          components: clippy
+          components: clippy, rustfmt
+      # rustfmt 1.11.0-stable (0ef1bc3860 2026-11-09) from Rust 1.100.0
+      - name: Check formatting
+        run: cargo fmt --all --manifest-path crates/swarm-core/Cargo.toml -- --check
       - name: Run Rust core tests
         run: cargo test --locked --manifest-path crates/swarm-core/Cargo.toml
       - name: Run Clippy correctness and suspicious
