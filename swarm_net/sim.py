@@ -95,7 +95,7 @@ class SwarmSimulation:
         if not isinstance(pending, dict) or not pending:
             return
         for drone_id, task in list(pending.items()):
-            if task.completed or not task.target_is_finite() or not task.order_id_is_real():
+            if not isinstance(task, Task) or task.completed or not task.target_is_finite() or not task.order_id_is_real():
                 del pending[drone_id]
                 continue
             drone = self.drones.get(drone_id)
