@@ -9,6 +9,13 @@ from swarm_net.models import DroneState, Task, Vec3
 from swarm_net.service_auth import MAX_VISION_DETECTIONS, credentials_valid, resolve_service_token
 from swarm_net.sim import SwarmSimulation
 
+# Documented maximum JSON request body, in bytes.
+MAX_JSON_BODY_BYTES = 65536
+
+
+class PayloadTooLarge(Exception):
+    """Declared body size is above the configured maximum."""
+
 
 class SwarmAPIState:
     """Holds active simulation, planner, and vision detections."""
@@ -62,12 +69,22 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _body_limit(self) -> int:
+        return int(getattr(self, "json_body_limit", MAX_JSON_BODY_BYTES))
+
     def _read_json(self) -> dict[str, Any]:
-        length = int(self.headers.get("Content-Length", "0"))
-        if length <= 0:
+        declared = self.headers.get("Content-Length", "0")
+        if not isinstance(declared, str) or not declared.isdecimal():
+            raise ValueError("invalid content length")
+        length = int(declared)
+        if length > self._body_limit():
+            raise PayloadTooLarge("payload too large")
+        if length == 0:
             return {}
-        raw = self.rfile.read(length).decode("utf-8")
-        data = json.loads(raw)
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            raise ValueError("incomplete body")
+        data = json.loads(raw.decode("utf-8"))
         if not isinstance(data, dict):
             raise ValueError("JSON body must be an object")
         return data
@@ -114,6 +131,8 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"accepted": True, "total": len(self.api_state.detections)})
             else:
                 self._send_json(404, {"error": "not_found"})
+        except PayloadTooLarge as exc:
+            self._send_json(413, {"error": str(exc)})
         except (ValueError, json.JSONDecodeError) as exc:
             self._send_json(400, {"error": str(exc)})
 
