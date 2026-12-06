@@ -89,7 +89,12 @@ mod tests {
     use super::*;
 
     fn sample_frame(tick: u64, ts: f64, drone_id: u32) -> ReplayFrame {
-        ReplayFrame { tick, timestamp_secs: ts, drone_id, payload: vec![drone_id as u8] }
+        ReplayFrame {
+            tick,
+            timestamp_secs: ts,
+            drone_id,
+            payload: vec![drone_id as u8],
+        }
     }
 
     #[test]

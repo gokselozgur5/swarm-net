@@ -76,23 +76,38 @@ impl RotorConfig {
     /// Validates physical rotor bounds, hover weight, and safety margins.
     pub fn validate(&self) -> Result<(), RotorFaultError> {
         let vals = [
-            self.arm_length_m, self.yaw_torque_coeff, self.max_rotor_thrust_n,
-            self.min_rotor_thrust_n, self.hover_thrust_n, self.min_hover_margin,
-            self.max_attitude_residual_nm, self.spin_descent_rate_mps,
+            self.arm_length_m,
+            self.yaw_torque_coeff,
+            self.max_rotor_thrust_n,
+            self.min_rotor_thrust_n,
+            self.hover_thrust_n,
+            self.min_hover_margin,
+            self.max_attitude_residual_nm,
+            self.spin_descent_rate_mps,
         ];
         if vals.iter().any(|v| !v.is_finite()) {
-            return Err(RotorFaultError::InvalidConfig("config fields must be finite"));
+            return Err(RotorFaultError::InvalidConfig(
+                "config fields must be finite",
+            ));
         }
-        if self.arm_length_m <= 0.0 || self.yaw_torque_coeff <= 0.0
-            || self.max_rotor_thrust_n <= 0.0 || self.min_rotor_thrust_n < 0.0
+        if self.arm_length_m <= 0.0
+            || self.yaw_torque_coeff <= 0.0
+            || self.max_rotor_thrust_n <= 0.0
+            || self.min_rotor_thrust_n < 0.0
             || self.min_rotor_thrust_n >= self.max_rotor_thrust_n
         {
-            return Err(RotorFaultError::InvalidConfig("invalid thrust or geometry limits"));
+            return Err(RotorFaultError::InvalidConfig(
+                "invalid thrust or geometry limits",
+            ));
         }
-        if self.hover_thrust_n <= 0.0 || self.min_hover_margin < 1.0
-            || self.max_attitude_residual_nm < 0.0 || self.spin_descent_rate_mps <= 0.0
+        if self.hover_thrust_n <= 0.0
+            || self.min_hover_margin < 1.0
+            || self.max_attitude_residual_nm < 0.0
+            || self.spin_descent_rate_mps <= 0.0
         {
-            return Err(RotorFaultError::InvalidConfig("invalid hover or safety thresholds"));
+            return Err(RotorFaultError::InvalidConfig(
+                "invalid hover or safety thresholds",
+            ));
         }
         Ok(())
     }
@@ -119,9 +134,14 @@ impl RotorHealthMask {
     pub fn from_mask(airframe: AirframeType, mask: u8) -> Result<Self, RotorFaultError> {
         let full = airframe.full_mask();
         if mask & !full != 0 {
-            return Err(RotorFaultError::InvalidMask("mask sets bits outside airframe"));
+            return Err(RotorFaultError::InvalidMask(
+                "mask sets bits outside airframe",
+            ));
         }
-        Ok(Self { mask, rotor_count: airframe.rotor_count() })
+        Ok(Self {
+            mask,
+            rotor_count: airframe.rotor_count(),
+        })
     }
 
     /// Returns true if the indexed rotor is healthy.
@@ -184,14 +204,23 @@ pub fn build_mixer_matrix(config: &RotorConfig) -> [[f64; 6]; 4] {
 }
 
 /// Computes the realized body wrench from a per-rotor thrust vector.
-pub fn compute_achieved_wrench(mixer: &[[f64; 6]; 4], thrusts: &[f64; 6], count: usize) -> WrenchCommand {
+pub fn compute_achieved_wrench(
+    mixer: &[[f64; 6]; 4],
+    thrusts: &[f64; 6],
+    count: usize,
+) -> WrenchCommand {
     let mut w = [0.0; 4];
     for row in 0..4 {
         for i in 0..count {
             w[row] += mixer[row][i] * thrusts[i];
         }
     }
-    WrenchCommand { thrust_n: w[0], roll_nm: w[1], pitch_nm: w[2], yaw_nm: w[3] }
+    WrenchCommand {
+        thrust_n: w[0],
+        roll_nm: w[1],
+        pitch_nm: w[2],
+        yaw_nm: w[3],
+    }
 }
 
 fn solve_linear_system(mut a: [[f64; 4]; 4], mut b: [f64; 4], dim: usize) -> Option<[f64; 4]> {
@@ -352,7 +381,12 @@ pub fn evaluate_rotor_fault(
     desired: WrenchCommand,
 ) -> Result<AllocationResult, RotorFaultError> {
     config.validate()?;
-    let w = [desired.thrust_n, desired.roll_nm, desired.pitch_nm, desired.yaw_nm];
+    let w = [
+        desired.thrust_n,
+        desired.roll_nm,
+        desired.pitch_nm,
+        desired.yaw_nm,
+    ];
     if w.iter().any(|v| !v.is_finite()) || desired.thrust_n < 0.0 {
         return Err(RotorFaultError::NonFiniteInput);
     }
@@ -370,24 +404,48 @@ pub fn evaluate_rotor_fault(
             && yaw_res <= config.max_attitude_residual_nm
             && thrust_ok
         {
-            let mode = if healthy == count { FaultRecoveryMode::Nominal } else { FaultRecoveryMode::DegradedHover };
-            return Ok(build_result(mode, healthy, thrusts, ach, desired, margin, 0.0, false));
+            let mode = if healthy == count {
+                FaultRecoveryMode::Nominal
+            } else {
+                FaultRecoveryMode::DegradedHover
+            };
+            return Ok(build_result(
+                mode, healthy, thrusts, ach, desired, margin, 0.0, false,
+            ));
         }
     }
     if let Some(thrusts) = solve_bounded_allocation(config, &mixer, mask, w, 3) {
         let ach = compute_achieved_wrench(&mixer, &thrusts, count);
         let att_res = attitude_residual_nm(desired, ach);
-        if att_res <= config.max_attitude_residual_nm && ach.thrust_n >= 0.5 * config.hover_thrust_n {
+        if att_res <= config.max_attitude_residual_nm && ach.thrust_n >= 0.5 * config.hover_thrust_n
+        {
             return Ok(build_result(
-                FaultRecoveryMode::ControlledSpinDescent, healthy, thrusts, ach,
-                desired, margin, config.spin_descent_rate_mps, true,
+                FaultRecoveryMode::ControlledSpinDescent,
+                healthy,
+                thrusts,
+                ach,
+                desired,
+                margin,
+                config.spin_descent_rate_mps,
+                true,
             ));
         }
     }
-    let zero_ach = WrenchCommand { thrust_n: 0.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+    let zero_ach = WrenchCommand {
+        thrust_n: 0.0,
+        roll_nm: 0.0,
+        pitch_nm: 0.0,
+        yaw_nm: 0.0,
+    };
     Ok(build_result(
-        FaultRecoveryMode::Unrecoverable, healthy, [0.0; 6], zero_ach,
-        desired, margin, config.spin_descent_rate_mps, true,
+        FaultRecoveryMode::Unrecoverable,
+        healthy,
+        [0.0; 6],
+        zero_ach,
+        desired,
+        margin,
+        config.spin_descent_rate_mps,
+        true,
     ))
 }
 
@@ -400,10 +458,20 @@ mod tests {
         let mut cfg = RotorConfig::default();
         assert!(cfg.validate().is_ok());
         cfg.arm_length_m = 0.0;
-        assert_eq!(cfg.validate(), Err(RotorFaultError::InvalidConfig("invalid thrust or geometry limits")));
+        assert_eq!(
+            cfg.validate(),
+            Err(RotorFaultError::InvalidConfig(
+                "invalid thrust or geometry limits"
+            ))
+        );
 
         let bad_quad = RotorHealthMask::from_mask(AirframeType::QuadX, 0b01_0000);
-        assert_eq!(bad_quad, Err(RotorFaultError::InvalidMask("mask sets bits outside airframe")));
+        assert_eq!(
+            bad_quad,
+            Err(RotorFaultError::InvalidMask(
+                "mask sets bits outside airframe"
+            ))
+        );
 
         let hex_mask = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1010).unwrap();
         assert_eq!(hex_mask.healthy_count(), 4);
@@ -414,17 +482,39 @@ mod tests {
     #[test]
     fn rejects_non_finite_or_negative_thrust() {
         let cfg = RotorConfig::default();
-        let mask = RotorHealthMask::from_mask(AirframeType::HexX, AirframeType::HexX.full_mask()).unwrap();
-        let bad = WrenchCommand { thrust_n: -1.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
-        assert_eq!(evaluate_rotor_fault(&cfg, mask, bad), Err(RotorFaultError::NonFiniteInput));
-        let nan_w = WrenchCommand { thrust_n: f64::NAN, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
-        assert_eq!(evaluate_rotor_fault(&cfg, mask, nan_w), Err(RotorFaultError::NonFiniteInput));
+        let mask =
+            RotorHealthMask::from_mask(AirframeType::HexX, AirframeType::HexX.full_mask()).unwrap();
+        let bad = WrenchCommand {
+            thrust_n: -1.0,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
+        assert_eq!(
+            evaluate_rotor_fault(&cfg, mask, bad),
+            Err(RotorFaultError::NonFiniteInput)
+        );
+        let nan_w = WrenchCommand {
+            thrust_n: f64::NAN,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
+        assert_eq!(
+            evaluate_rotor_fault(&cfg, mask, nan_w),
+            Err(RotorFaultError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn hex_recovers_degraded_hover_under_single_and_opposed_faults() {
         let cfg = RotorConfig::default();
-        let hover = WrenchCommand { thrust_n: cfg.hover_thrust_n, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+        let hover = WrenchCommand {
+            thrust_n: cfg.hover_thrust_n,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
 
         let full = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1111).unwrap();
         let nom = evaluate_rotor_fault(&cfg, full, hover).unwrap();
@@ -437,7 +527,10 @@ mod tests {
         assert_eq!(deg1.rotor_thrusts_n[0], 0.0);
         assert!(deg1.attitude_residual_nm <= cfg.max_attitude_residual_nm);
 
-        let zero_idle = RotorConfig { min_rotor_thrust_n: 0.0, ..cfg };
+        let zero_idle = RotorConfig {
+            min_rotor_thrust_n: 0.0,
+            ..cfg
+        };
         let exact = evaluate_rotor_fault(&zero_idle, single_fault, hover).unwrap();
         assert!(exact.attitude_residual_nm < 1e-6);
 
@@ -460,7 +553,12 @@ mod tests {
             min_rotor_thrust_n: 0.2,
             ..RotorConfig::default()
         };
-        let cmd = WrenchCommand { thrust_n: 20.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 };
+        let cmd = WrenchCommand {
+            thrust_n: 20.0,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
 
         let one_lost = RotorHealthMask::from_mask(AirframeType::QuadX, 0b1110).unwrap();
         let spin = evaluate_rotor_fault(&cfg, one_lost, cmd).unwrap();

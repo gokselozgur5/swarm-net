@@ -55,9 +55,10 @@ pub fn log_distance_path_loss_db(
 pub fn path_loss_db(distance_m: f64, cfg: &RfLinkConfig) -> f64 {
     match cfg.model {
         RfModel::FreeSpace => free_space_path_loss_db(distance_m, cfg.freq_mhz),
-        RfModel::LogDistance { ref_dist_m, exponent } => {
-            log_distance_path_loss_db(distance_m, cfg.freq_mhz, ref_dist_m, exponent)
-        }
+        RfModel::LogDistance {
+            ref_dist_m,
+            exponent,
+        } => log_distance_path_loss_db(distance_m, cfg.freq_mhz, ref_dist_m, exponent),
     }
 }
 
