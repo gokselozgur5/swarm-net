@@ -7,7 +7,7 @@ name = "swarm-net"
 version = "0.1.0"
 description = "Autonomous drone swarm networking and simulation toolkit"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [project.scripts]
 swarm-net = "swarm_net.cli:main"
