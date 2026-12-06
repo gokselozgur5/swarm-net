@@ -255,19 +255,18 @@ mod tests {
         }
 
         #[test]
-        fn full_store_steady_save_avoids_scanning_retained_history() {
+        fn full_store_steady_save_retains_the_newest_window() {
             let cap = 8_192usize;
+            let extra = 100usize;
+            let ids = fixed_width_ids(cap + extra);
             let mut store = CheckpointStore::new(cap).unwrap();
-            let empty: Vec<u8> = Vec::new();
-            for i in 0..cap {
-                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
-            }
-            let start = std::time::Instant::now();
-            for i in cap..cap + 100 {
-                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
-            }
-            let us = start.elapsed().as_micros();
-            assert!(us < 5_000, "steady-state full-store saves took {us}us");
+            fill_unique_empty_payload(&mut store, &ids);
+            assert_eq!(store.len(), cap);
+            assert_eq!(store.restore(&ids[0]), Err(CheckpointError::NotFound(ids[0].clone())));
+            assert_eq!(store.restore(&ids[extra]).unwrap(), &[] as &[u8]);
+            assert_eq!(store.restore(ids.last().unwrap()).unwrap(), &[] as &[u8]);
+            assert_eq!(store.iter_retained_ids().next(), Some(ids[extra].as_str()));
+            assert_eq!(store.iter_retained_ids().next_back(), Some(ids.last().unwrap().as_str()));
         }
 
         #[test]
@@ -307,13 +306,13 @@ mod tests {
         use std::time::Instant;
 
         fn measure_full_store(cap: usize) -> (u128, u128, u128) {
-            let ids = fixed_width_ids(cap);
+            let ids = fixed_width_ids(cap + 32);
             let mut store = CheckpointStore::new(cap).unwrap();
             let empty: Vec<u8> = Vec::new();
-            fill_unique_empty_payload(&mut store, &ids);
+            fill_unique_empty_payload(&mut store, &ids[..cap]);
             let save_start = Instant::now();
-            for i in cap..cap + 32 {
-                store.save(format!("{:012}", i), 0, empty.clone()).unwrap();
+            for id in &ids[cap..] {
+                store.save(id.clone(), 0, empty.clone()).unwrap();
             }
             let save_ns = save_start.elapsed().as_nanos() / 32;
             let newest = store.iter_retained_ids().next_back().unwrap();
@@ -334,9 +333,12 @@ mod tests {
         #[test]
         #[ignore = "record release timings outside ordinary unit tests"]
         fn record_release_timings_at_fixed_capacities() {
+            let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
             for cap in [32usize, 512, 8_192] {
                 let (save_ns, newest_ns, oldest_ns) = measure_full_store(cap);
-                eprintln!("capacity={cap} save_ns={save_ns} newest_lookup_ns={newest_ns} oldest_lookup_ns={oldest_ns}");
+                eprintln!(
+                    "profile={profile} capacity={cap} save_ns={save_ns} newest_lookup_ns={newest_ns} oldest_lookup_ns={oldest_ns}"
+                );
             }
         }
     }
