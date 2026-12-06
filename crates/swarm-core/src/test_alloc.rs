@@ -1,17 +1,25 @@
-//! Test-global allocator that tracks allocation requests and bytes.
+//! Test allocator that counts requests on the measuring thread.
 
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::cell::Cell;
 
-static ALLOC_REQUESTS: AtomicUsize = AtomicUsize::new(0);
-static ALLOC_BYTES: AtomicUsize = AtomicUsize::new(0);
+thread_local! {
+    static LOCAL_REQUESTS: Cell<Option<usize>> = const { Cell::new(None) };
+}
 
 struct Counter;
 
+fn record_request() {
+    let _ = LOCAL_REQUESTS.try_with(|slot| {
+        if let Some(count) = slot.get() {
+            slot.set(Some(count.saturating_add(1)));
+        }
+    });
+}
+
 unsafe impl GlobalAlloc for Counter {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        ALLOC_REQUESTS.fetch_add(1, Ordering::SeqCst);
-        ALLOC_BYTES.fetch_add(layout.size(), Ordering::SeqCst);
+        record_request();
         unsafe { System.alloc(layout) }
     }
 
@@ -23,15 +31,14 @@ unsafe impl GlobalAlloc for Counter {
 #[global_allocator]
 static GLOBAL: Counter = Counter;
 
-/// Resets allocation counters to zero.
+/// Arms this thread and zeroes its allocation count.
 pub fn reset() {
-    ALLOC_REQUESTS.store(0, Ordering::SeqCst);
-    ALLOC_BYTES.store(0, Ordering::SeqCst);
+    LOCAL_REQUESTS.with(|slot| slot.set(Some(0)));
 }
 
-/// Returns the number of allocation requests since the last reset.
+/// Returns this thread's allocation requests since the last reset.
 pub fn requests() -> usize {
-    ALLOC_REQUESTS.load(Ordering::SeqCst)
+    LOCAL_REQUESTS.with(|slot| slot.get().unwrap_or(0))
 }
 
 #[cfg(test)]
