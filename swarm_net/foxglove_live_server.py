@@ -1,5 +1,6 @@
 """Live Foxglove WebSocket server (foxglove.websocket.v1) streaming 8-drone SceneUpdate."""
 
+import argparse
 import asyncio
 import json
 import math
@@ -237,6 +238,8 @@ async def main(
 
     mission_state = build_mission_state()
     async with build_foxglove_server(host, port, "swarm-net", token) as server:
+        bound = f"ws://{server.host}:{server.port}"
+        print(f"Foxglove WebSocket listening on {bound}", flush=True)
         chan_id: ChannelId = await server.add_channel({
             "topic": "/swarm/scene", "encoding": "json",
             "schemaName": "foxglove.SceneUpdate", "schema": SCENE_SCHEMA, "schemaEncoding": "jsonschema",
@@ -245,7 +248,6 @@ async def main(
             "topic": "/tf", "encoding": "json",
             "schemaName": "foxglove.FrameTransforms", "schema": TF_SCHEMA, "schemaEncoding": "jsonschema",
         })
-        print(f"Foxglove WebSocket listening on ws://{host}:{port}", flush=True)
         print(f"Prompt POST http://127.0.0.1:{_PROMPT_PORT}/prompt", flush=True)
         threading.Thread(target=_serve_prompts, args=(mission_state,), daemon=True).start()
         t0 = time.monotonic()
@@ -256,5 +258,12 @@ async def main(
             await asyncio.sleep(0.1)
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Select a preview bind address. The default is loopback."""
+    parser = argparse.ArgumentParser(description="Live Foxglove preview")
+    parser.add_argument("--host", default=DEFAULT_LOOPBACK_HOST, help="Bind address; loopback unless set")
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(host=parse_args().host))

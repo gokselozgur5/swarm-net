@@ -81,15 +81,22 @@ def require_viewer_extra() -> None:
         ) from exc
 
 
-def run_tui(endpoint: str | None = DEFAULT_ENDPOINT, model: str = DEFAULT_MODEL) -> None:
+def run_tui(
+    endpoint: str | None = DEFAULT_ENDPOINT,
+    model: str = DEFAULT_MODEL,
+    host: str = DEFAULT_LOOPBACK_HOST,
+) -> None:
     """Start Foxglove WS server in background and read mission commands from stdin."""
     require_viewer_extra()
     logging.disable(logging.INFO)
     state = build_mission_state("patrol")
     planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
-    threading.Thread(target=lambda: asyncio.run(_serve_ws(state)), daemon=True).start()
-    ws_addr = f"ws://{DEFAULT_LOOPBACK_HOST}:{DEFAULT_FOXGLOVE_PORT}"
-    print(f"SWARM-NET TUI | Foxglove WS: {ws_addr} | Type 'quit' to exit")
+    preview = f"ws://{host}:{DEFAULT_FOXGLOVE_PORT}"
+    threading.Thread(
+        target=lambda: asyncio.run(_serve_ws(state, host, DEFAULT_FOXGLOVE_PORT)),
+        daemon=True,
+    ).start()
+    print(f"SWARM-NET TUI | Foxglove WS: {preview} | Type 'quit' to exit")
     while True:
         try:
             cmd = input("swarm-tui> ").strip()
@@ -106,5 +113,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Interactive Swarm-Net Mission TUI")
     parser.add_argument("--endpoint", default=None, help="LLM endpoint URL (or set SWARM_LLM_ENDPOINT)")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="LLM model name")
+    parser.add_argument("--host", default=DEFAULT_LOOPBACK_HOST, help="Preview bind address; loopback unless set")
     args = parser.parse_args()
-    run_tui(endpoint=args.endpoint, model=args.model)
+    run_tui(endpoint=args.endpoint, model=args.model, host=args.host)
