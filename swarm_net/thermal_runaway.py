@@ -136,6 +136,8 @@ def compute_thermal_slope(
 ) -> ThermalSlopeEstimate:
     """Compute instantaneous and EMA-smoothed dT/dt thermal slope in C/s."""
     validate_thermal_runaway_config(cfg)
+    if prev_ema_slope is not None and not math.isfinite(prev_ema_slope):
+        raise ValueError("prev_ema_slope must be finite")
     if not (math.isfinite(prev_temp_c) and math.isfinite(curr_temp_c) and math.isfinite(dt_s)):
         raise ValueError("temperatures and dt_s must be finite")
     if dt_s <= 0.0:
@@ -157,6 +159,12 @@ def estimate_time_to_runaway_s(
     temp_c: float, slope_c_per_s: float, runaway_temp_c: float
 ) -> float | None:
     """Estimate seconds remaining until runaway_temp_c at the current positive slope."""
+    if not math.isfinite(temp_c):
+        raise ValueError("temp_c must be finite")
+    if not math.isfinite(slope_c_per_s):
+        raise ValueError("slope_c_per_s must be finite")
+    if not math.isfinite(runaway_temp_c):
+        raise ValueError("runaway_temp_c must be finite")
     if temp_c >= runaway_temp_c:
         return 0.0
     if slope_c_per_s <= 1e-6:
@@ -200,6 +208,9 @@ def classify_runaway_risk(
     cfg: ThermalRunawayConfig = ThermalRunawayConfig(),
 ) -> tuple[RunawaySeverity, LandGuardAction, tuple[str, ...]]:
     """Classify composite thermal runaway risk from temperature, dT/dt, and cells."""
+    validate_thermal_runaway_config(cfg)
+    if not math.isfinite(pack_temp_c):
+        raise ValueError("pack_temp_c must be finite")
     reasons = _collect_reasons(pack_temp_c, slope, imbalance, cfg)
     cell_crit = imbalance.imbalance_critical or imbalance.under_voltage
     if pack_temp_c >= cfg.runaway_temp_c or (slope.slope_critical and (pack_temp_c >= cfg.critical_temp_c or cell_crit)):
