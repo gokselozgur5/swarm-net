@@ -73,6 +73,7 @@ class TestLLMPlanner(unittest.TestCase):
                     self.headers["Location"] = location
             info = lambda self: self.headers
             read = lambda self: body
+            close = lambda self: None
             __enter__ = lambda self: self
             def __exit__(self, *_a):
                 return False

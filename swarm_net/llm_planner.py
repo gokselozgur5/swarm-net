@@ -5,6 +5,7 @@ import json
 import re
 from typing import Any, Optional
 from urllib import error as urlerror, request as urlrequest
+from urllib.parse import urljoin, urlsplit
 
 MAX_DRONES = 100
 MAX_ALTITUDE_M = 500.0
@@ -74,6 +75,29 @@ def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
     return MissionPlan(mission_name=name, drone_count=count, formation=formation, waypoints=tuple(waypoints))
 
 
+def _is_loopback(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
+def _origin(url: str) -> tuple[str, str]:
+    parts = urlsplit(url)
+    return parts.scheme.lower(), parts.netloc.lower()
+
+
+class _SameOriginRedirect(urlrequest.HTTPRedirectHandler):
+    """Fail closed when a redirect would leave the configured origin."""
+
+    def __init__(self, origin: tuple[str, str]) -> None:
+        self._origin = origin
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urljoin(req.full_url, newurl)
+        if _origin(target) != self._origin:
+            raise urlerror.HTTPError(target, code, "cross-origin redirect rejected", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _offline_parse(prompt: str) -> MissionPlan:
     """Deterministic offline natural-language fallback parser."""
     text = prompt.lower()
@@ -125,10 +149,15 @@ class LLMPlanner:
         is_ollama = endpoint.endswith("/api/chat") or endpoint.endswith("/api/generate")
         body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
         headers = {"Content-Type": "application/json"}
-        if self.api_key and not is_ollama:
-            headers["Authorization"] = f"Bearer {self.api_key}"
         req = urlrequest.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-        with urlrequest.urlopen(req, timeout=self.timeout_s) as resp:
+        if self.api_key and not is_ollama:
+            if urlsplit(endpoint).scheme.lower() != "https" and not _is_loopback(endpoint):
+                raise urlerror.URLError("refusing credential on a cleartext non-loopback endpoint")
+            req.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
+            sent = urlrequest.build_opener(_SameOriginRedirect(_origin(endpoint))).open(req, timeout=self.timeout_s)
+        else:
+            sent = urlrequest.urlopen(req, timeout=self.timeout_s)
+        with sent as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["message"]["content"] if "message" in data else data["choices"][0]["message"]["content"]
         return json.loads(content)
