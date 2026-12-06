@@ -297,17 +297,17 @@ def locate_diff_indices(
     act_count = len(actual.leaf_hashes) if isinstance(actual, MissionMerkleTree) else len(actual)
     if exp_count == 0 or act_count == 0:
         return list(range(max(exp_count, act_count)))
+    if exp_count != act_count:
+        exp_tree = _as_tree(expected)
+        act_tree = _as_tree(actual)
+        common = min(exp_count, act_count)
+        diffs = [i for i in range(common) if exp_tree.leaf_hashes[i] != act_tree.leaf_hashes[i]]
+        diffs.extend(range(common, max(exp_count, act_count)))
+        return diffs
     exp_tree = _as_tree(expected)
     act_tree = _as_tree(actual)
     if exp_tree.root == act_tree.root:
         return []
-    exp_len = len(exp_tree.leaf_hashes)
-    act_len = len(act_tree.leaf_hashes)
-    if exp_len == act_len:
-        diffs: list[int] = []
-        _walk_diff_levels(exp_tree, act_tree, len(exp_tree.levels) - 1, 0, diffs)
-        return diffs
-    common = min(exp_len, act_len)
-    diffs = [i for i in range(common) if exp_tree.leaf_hashes[i] != act_tree.leaf_hashes[i]]
-    diffs.extend(range(common, max(exp_len, act_len)))
+    diffs: list[int] = []
+    _walk_diff_levels(exp_tree, act_tree, len(exp_tree.levels) - 1, 0, diffs)
     return diffs
