@@ -16,6 +16,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from swarm_net.checkpoint import normalize_json_keys
+
 GENESIS_HASH = "0" * 64
 ARCHIVE_RECEIPT_VERSION = 1
 
@@ -35,7 +37,7 @@ def compute_entry_hash(
             "timestamp": timestamp,
             "event_type": event_type,
             "actor": actor,
-            "payload": payload,
+            "payload": normalize_json_keys(payload),
             "prev_hash": prev_hash,
         },
         sort_keys=True,
@@ -104,7 +106,7 @@ class MissionAuditLog:
         with self._append_lock:
             seq = len(self._entries)
             ts = timestamp or datetime.now(timezone.utc).isoformat()
-            data = copy.deepcopy(payload) if payload is not None else {}
+            data = normalize_json_keys(copy.deepcopy(payload) if payload is not None else {})
             prev_hash = self._entries[-1].entry_hash if self._entries else GENESIS_HASH
             entry_hash = compute_entry_hash(seq, ts, event_type, actor, data, prev_hash)
             entry = AuditEntry(
