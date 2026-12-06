@@ -8,11 +8,14 @@ import pytest
 
 from swarm_net.telemetry_compress import (
     FRAME_MAGIC,
+    FormatMismatch,
     QuantizationConfig,
     QuantizedSample,
     TelemetrySample,
+    archive_format_id,
     compress_frame,
     compress_telemetry,
+    import_telemetry_archive,
     decode_svarint,
     decode_uvarint,
     decompress_frame,
@@ -192,3 +195,18 @@ def test_offline_archive_retains_custom_battery_scale() -> None:
     matched = decompress_telemetry(frame, cfg)
     assert abs(matched[0].battery_pct - 50.0) <= limit
     assert isinstance(open_telemetry_archive(frame), MissingProfile)
+
+
+def test_archive_ids_differ_before_payload_decode() -> None:
+    legacy_python = bytes.fromhex("53575443010000db2ae0f4")
+    assert decompress_frame(legacy_python) == ()
+    shared = b"SWTC\x01" + b"\xff" * 32
+    rust_file = b"SWTR\x01" + b"\xff" * 32
+    with pytest.raises(FormatMismatch, match="format mismatch"):
+        import_telemetry_archive(shared, producer=None)
+    with pytest.raises(FormatMismatch, match="format mismatch"):
+        import_telemetry_archive(rust_file, producer="python")
+    assert import_telemetry_archive(legacy_python, producer="python") == ()
+    assert archive_format_id(b"SWTP\x01") == "SWTP"
+    assert archive_format_id(b"SWTR\x01") == "SWTR"
+    assert compress_frame([])[:4] == b"SWTP"
