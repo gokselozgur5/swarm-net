@@ -6,6 +6,7 @@ import pytest
 
 from swarm_net.flight_recorder import (
     FlightDump,
+    FlightFrame,
     FlightRecorder,
     FlightRecorderConfig,
     RecorderState,
@@ -351,3 +352,47 @@ def test_zero_pre_fault_budget_names_excluded_marked_frame() -> None:
     kept = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=1, post_fault_frames=0))
     kept.record(1.0, "fault", {"code": "esc"}, fault_flag=True, fault_reason="esc")
     assert kept.dump().frames[0].seq == 0 and kept.dump().marked_frame_excluded is False
+
+
+_FULL_INCIDENT_DUMP = (
+    '{"capacity":4,"checksum_sha256":"5e3b3b2d8bb4944bc5c4808ed9ed113f55a5010d060631a8ea787088e59ab1d2",'
+    '"dropped_frames":0,"fault_reason":"esc_trip","frames":[{"channel":"imu","fault_flag":false,'
+    '"payload":{"reading":{"10":1.0,"2":0.2}},"seq":0,"timestamp_s":1.25},{"channel":"esc",'
+    '"fault_flag":true,"payload":{"code":"trip"},"seq":1,"timestamp_s":2.5},{"channel":"imu",'
+    '"fault_flag":false,"payload":{"reading":{"2":0.4}},"seq":2,"timestamp_s":3.75}],"state":"frozen",'
+    '"trigger_seq":1,"trigger_timestamp_s":2.5,"vehicle_id":"uav-1"}'
+)
+
+
+def _incident_recorder() -> FlightRecorder:
+    rec = FlightRecorder(
+        FlightRecorderConfig(capacity=4, pre_fault_frames=1, post_fault_frames=1, vehicle_id="uav-1"),
+    )
+    rec.record(1.25, "imu", {"reading": {"2": 0.2, "10": 1.0}})
+    rec.record(2.5, "esc", {"code": "trip"}, fault_flag=True, fault_reason="esc_trip")
+    rec.record(3.75, "imu", {"reading": {"2": 0.4}})
+    return rec
+
+
+def test_dump_json_materializes_each_selected_frame_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    rec = _incident_recorder()
+    calls = 0
+    original = FlightFrame.to_dict
+
+    def counting(self: FlightFrame) -> dict[str, object]:
+        nonlocal calls
+        calls += 1
+        return original(self)
+
+    monkeypatch.setattr(FlightFrame, "to_dict", counting)
+    full = rec.dump_json(window_only=False)
+    assert calls == 3 and full == _FULL_INCIDENT_DUMP
+    assert FlightDump.from_json(full).verify_checksum()
+    calls = 0
+    window = rec.dump_json()
+    assert calls == 2
+    FlightDump.from_json(window, verify=True)
+    exported = rec.dump(window_only=False)
+    exported.frames[0].payload["reading"]["2"] = 99.0
+    assert rec.snapshot()[0].payload["reading"]["2"] == 0.2
+    assert rec.dump_json(window_only=False) == _FULL_INCIDENT_DUMP
