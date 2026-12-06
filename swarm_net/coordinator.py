@@ -11,7 +11,12 @@ def named_drone(drones: Dict[str, DroneState], name) -> DroneState | None:
     if not isinstance(name, str) or not name:
         return None
     drone = drones.get(name)
-    return drone if isinstance(drone, DroneState) else None
+    if isinstance(drone, DroneState):
+        return drone
+    for drone in drones.values():
+        if isinstance(drone, DroneState) and drone.drone_id == name:
+            return drone
+    return None
 
 
 def storage_key(tasks: Dict[str, Task], task: Task) -> str | None:
