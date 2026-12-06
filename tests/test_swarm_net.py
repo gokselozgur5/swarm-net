@@ -2858,6 +2858,29 @@ class TestSwarmNet(unittest.TestCase):
                 self.assertLess(drones["d1"].position.x, 40.0)
                 self.assertEqual(order.assigned_to, "d1")
 
+    def test_wrapped_bounds_sequence_holds_the_edge(self) -> None:
+        """A bounds sequence with a wrapped number must hold the drone on the edge."""
+        sequences = (
+            (0.0, 0.0, 0.0, 50.0, [100.0], 50.0),
+            (0.0, 0.0, 0.0, 50.0, (100.0,), 50.0),
+            ([0.0], 0.0, 0.0, 50.0, 100.0, 50.0),
+            (50.0, [100.0], 50.0, 0.0, 0.0, 0.0),
+        )
+        for bounds in sequences:
+            handed = GeofenceManager(safety_margin=0.0)
+            handed.bounds = bounds
+            fences = (GeofenceManager(bounds=bounds, safety_margin=0.0), handed)
+            for fence in fences:
+                drones = {"d1": DroneState("d1", Vec3(10.0, 10.0, 10.0))}
+                order = Task("far", Vec3(500.0, 10.0, 10.0))
+                sim = SwarmSimulation(drones, {"far": order}, geofence=fence, speed_mps=10.0)
+                for _ in range(6):
+                    sim.step(dt=1.0)
+                self.assertEqual(sim.sim_time, 6.0)
+                self.assertEqual(drones["d1"].position.x, 50.0)
+                self.assertEqual(drones["d1"].position.y, 10.0)
+                self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
