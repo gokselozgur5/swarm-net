@@ -68,12 +68,20 @@ impl DeclinationConfig {
     /// Validates estimator configuration thresholds and epoch bounds.
     pub fn validate(&self) -> Result<(), DeclinationError> {
         if !self.min_horizontal_nt.is_finite() || self.min_horizontal_nt <= 0.0 {
-            return Err(DeclinationError::InvalidConfig("min_horizontal_nt must be > 0"));
+            return Err(DeclinationError::InvalidConfig(
+                "min_horizontal_nt must be > 0",
+            ));
         }
-        if !self.local_anomaly_deg.is_finite() || !(-45.0..=45.0).contains(&self.local_anomaly_deg) {
-            return Err(DeclinationError::InvalidConfig("local_anomaly_deg out of range"));
+        if !self.local_anomaly_deg.is_finite() || !(-45.0..=45.0).contains(&self.local_anomaly_deg)
+        {
+            return Err(DeclinationError::InvalidConfig(
+                "local_anomaly_deg out of range",
+            ));
         }
-        if !self.min_year.is_finite() || !self.max_year.is_finite() || self.min_year >= self.max_year {
+        if !self.min_year.is_finite()
+            || !self.max_year.is_finite()
+            || self.min_year >= self.max_year
+        {
             return Err(DeclinationError::InvalidConfig("invalid year range"));
         }
         Ok(())
@@ -118,11 +126,46 @@ struct GaussCoeff {
 
 // Low-order WMM2025 Schmidt quasi-normalized Gauss coefficients (nT, nT/yr).
 const GAUSS_TERMS: [GaussCoeff; 5] = [
-    GaussCoeff { n: 1, m: 0, g: -29_351.8, h: 0.0, dg: 12.0, dh: 0.0 },
-    GaussCoeff { n: 1, m: 1, g: -1_410.8, h: 4_545.4, dg: 9.7, dh: -21.5 },
-    GaussCoeff { n: 2, m: 0, g: -2_556.6, h: 0.0, dg: -11.6, dh: 0.0 },
-    GaussCoeff { n: 2, m: 1, g: 2_951.1, h: -3_133.6, dg: -5.2, dh: -27.7 },
-    GaussCoeff { n: 2, m: 2, g: 1_649.3, h: -815.1, dg: -8.0, dh: -25.3 },
+    GaussCoeff {
+        n: 1,
+        m: 0,
+        g: -29_351.8,
+        h: 0.0,
+        dg: 12.0,
+        dh: 0.0,
+    },
+    GaussCoeff {
+        n: 1,
+        m: 1,
+        g: -1_410.8,
+        h: 4_545.4,
+        dg: 9.7,
+        dh: -21.5,
+    },
+    GaussCoeff {
+        n: 2,
+        m: 0,
+        g: -2_556.6,
+        h: 0.0,
+        dg: -11.6,
+        dh: 0.0,
+    },
+    GaussCoeff {
+        n: 2,
+        m: 1,
+        g: 2_951.1,
+        h: -3_133.6,
+        dg: -5.2,
+        dh: -27.7,
+    },
+    GaussCoeff {
+        n: 2,
+        m: 2,
+        g: 1_649.3,
+        h: -815.1,
+        dg: -8.0,
+        dh: -25.3,
+    },
 ];
 
 fn schmidt_basis(n: u8, m: u8, mu: f64, nu: f64) -> (f64, f64, f64) {
@@ -214,8 +257,14 @@ pub fn estimate_declination_with_config(
     let raw_decl = field.east_nt.atan2(field.north_nt);
     let declination_rad = wrap_signed_rad(raw_decl + cfg.local_anomaly_deg.to_radians());
     let inclination_rad = field.down_nt.atan2(field.horizontal_nt);
-    let f_prev = compute_ned_field(GeoMagneticQuery { decimal_year: query.decimal_year - 0.5, ..query });
-    let f_next = compute_ned_field(GeoMagneticQuery { decimal_year: query.decimal_year + 0.5, ..query });
+    let f_prev = compute_ned_field(GeoMagneticQuery {
+        decimal_year: query.decimal_year - 0.5,
+        ..query
+    });
+    let f_next = compute_ned_field(GeoMagneticQuery {
+        decimal_year: query.decimal_year + 0.5,
+        ..query
+    });
     let d_prev = f_prev.east_nt.atan2(f_prev.north_nt);
     let d_next = f_next.east_nt.atan2(f_next.north_nt);
     let secular_variation_deg_per_yr = wrap_signed_rad(d_next - d_prev).to_degrees();
@@ -230,7 +279,9 @@ pub fn estimate_declination_with_config(
 }
 
 /// Estimates geomagnetic declination and inclination using default configuration.
-pub fn estimate_declination(query: GeoMagneticQuery) -> Result<DeclinationEstimate, DeclinationError> {
+pub fn estimate_declination(
+    query: GeoMagneticQuery,
+) -> Result<DeclinationEstimate, DeclinationError> {
     estimate_declination_with_config(query, &DeclinationConfig::default())
 }
 
@@ -248,7 +299,10 @@ impl MagneticDeclinationEstimator {
     }
 
     /// Estimates geomagnetic parameters at the given query point and epoch.
-    pub fn estimate(&self, query: GeoMagneticQuery) -> Result<DeclinationEstimate, DeclinationError> {
+    pub fn estimate(
+        &self,
+        query: GeoMagneticQuery,
+    ) -> Result<DeclinationEstimate, DeclinationError> {
         estimate_declination_with_config(query, &self.config)
     }
 
@@ -284,26 +338,66 @@ mod tests {
     use super::*;
 
     fn sample_query(lat_deg: f64, lon_deg: f64) -> GeoMagneticQuery {
-        GeoMagneticQuery { lat_deg, lon_deg, alt_m: 100.0, decimal_year: 2025.0 }
+        GeoMagneticQuery {
+            lat_deg,
+            lon_deg,
+            alt_m: 100.0,
+            decimal_year: 2025.0,
+        }
     }
 
     #[test]
     fn rejects_invalid_config_and_coordinates() {
-        let bad_cfg = DeclinationConfig { min_horizontal_nt: 0.0, ..Default::default() };
-        assert_eq!(bad_cfg.validate(), Err(DeclinationError::InvalidConfig("min_horizontal_nt must be > 0")));
-        let nan_q = GeoMagneticQuery { lat_deg: f64::NAN, ..sample_query(0.0, 0.0) };
-        assert_eq!(estimate_declination(nan_q), Err(DeclinationError::NonFiniteInput));
-        assert_eq!(estimate_declination(sample_query(91.0, 0.0)), Err(DeclinationError::InvalidLatitude));
-        assert_eq!(estimate_declination(sample_query(0.0, -181.0)), Err(DeclinationError::InvalidLongitude));
-        let bad_alt = GeoMagneticQuery { alt_m: 300_000.0, ..sample_query(0.0, 0.0) };
-        assert_eq!(estimate_declination(bad_alt), Err(DeclinationError::InvalidAltitude));
-        let bad_yr = GeoMagneticQuery { decimal_year: 2100.0, ..sample_query(0.0, 0.0) };
-        assert_eq!(estimate_declination(bad_yr), Err(DeclinationError::InvalidYear));
+        let bad_cfg = DeclinationConfig {
+            min_horizontal_nt: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            bad_cfg.validate(),
+            Err(DeclinationError::InvalidConfig(
+                "min_horizontal_nt must be > 0"
+            ))
+        );
+        let nan_q = GeoMagneticQuery {
+            lat_deg: f64::NAN,
+            ..sample_query(0.0, 0.0)
+        };
+        assert_eq!(
+            estimate_declination(nan_q),
+            Err(DeclinationError::NonFiniteInput)
+        );
+        assert_eq!(
+            estimate_declination(sample_query(91.0, 0.0)),
+            Err(DeclinationError::InvalidLatitude)
+        );
+        assert_eq!(
+            estimate_declination(sample_query(0.0, -181.0)),
+            Err(DeclinationError::InvalidLongitude)
+        );
+        let bad_alt = GeoMagneticQuery {
+            alt_m: 300_000.0,
+            ..sample_query(0.0, 0.0)
+        };
+        assert_eq!(
+            estimate_declination(bad_alt),
+            Err(DeclinationError::InvalidAltitude)
+        );
+        let bad_yr = GeoMagneticQuery {
+            decimal_year: 2100.0,
+            ..sample_query(0.0, 0.0)
+        };
+        assert_eq!(
+            estimate_declination(bad_yr),
+            Err(DeclinationError::InvalidYear)
+        );
     }
 
     #[test]
     fn guards_near_magnetic_pole_when_horizontal_too_weak() {
-        let cfg = DeclinationConfig { min_horizontal_nt: 50_000.0, ..Default::default() };
+        let cfg = DeclinationConfig {
+            min_horizontal_nt: 50_000.0,
+            ..Default::default()
+        };
         let res = estimate_declination_with_config(sample_query(82.0, -160.0), &cfg);
         assert_eq!(res, Err(DeclinationError::NearMagneticPole));
     }
@@ -321,9 +415,17 @@ mod tests {
     #[test]
     fn altitude_attenuates_field_and_secular_drift_matches_rate() {
         let surface = estimate_declination(sample_query(40.0, -105.0)).unwrap();
-        let high_alt = estimate_declination(GeoMagneticQuery { alt_m: 50_000.0, ..sample_query(40.0, -105.0) }).unwrap();
+        let high_alt = estimate_declination(GeoMagneticQuery {
+            alt_m: 50_000.0,
+            ..sample_query(40.0, -105.0)
+        })
+        .unwrap();
         assert!(high_alt.field_nt.total_nt < surface.field_nt.total_nt);
-        let future = estimate_declination(GeoMagneticQuery { decimal_year: 2030.0, ..sample_query(40.0, -105.0) }).unwrap();
+        let future = estimate_declination(GeoMagneticQuery {
+            decimal_year: 2030.0,
+            ..sample_query(40.0, -105.0)
+        })
+        .unwrap();
         let delta = future.declination_deg - surface.declination_deg;
         assert!((delta - 5.0 * surface.secular_variation_deg_per_yr).abs() < 0.25);
     }
@@ -335,20 +437,32 @@ mod tests {
         let decl_rad = (-12.5_f64).to_radians();
         let mag_rad = 0.25;
         let true_rad = magnetic_to_true_rad(mag_rad, decl_rad);
-        assert!((wrap_signed_rad(true_to_magnetic_rad(true_rad, decl_rad) - mag_rad)).abs() < 1e-12);
+        assert!(
+            (wrap_signed_rad(true_to_magnetic_rad(true_rad, decl_rad) - mag_rad)).abs() < 1e-12
+        );
     }
 
     #[test]
     fn estimator_applies_local_anomaly_and_round_trips() {
-        let cfg = DeclinationConfig { local_anomaly_deg: 2.5, ..Default::default() };
+        let cfg = DeclinationConfig {
+            local_anomaly_deg: 2.5,
+            ..Default::default()
+        };
         let est = MagneticDeclinationEstimator::new(cfg).unwrap();
         let q = sample_query(37.77, -122.42);
         let base = estimate_declination(q).unwrap();
         let biased = est.estimate(q).unwrap();
-        assert!((wrap_signed_rad(biased.declination_rad - base.declination_rad).to_degrees() - 2.5).abs() < 1e-9);
+        assert!(
+            (wrap_signed_rad(biased.declination_rad - base.declination_rad).to_degrees() - 2.5)
+                .abs()
+                < 1e-9
+        );
         let t = est.magnetic_to_true_deg_at(350.0, q).unwrap();
         let m = est.true_to_magnetic_deg_at(t, q).unwrap();
         assert!((m - 350.0).abs() < 1e-9);
-        assert_eq!(est.magnetic_to_true_deg_at(f64::INFINITY, q), Err(DeclinationError::NonFiniteInput));
+        assert_eq!(
+            est.magnetic_to_true_deg_at(f64::INFINITY, q),
+            Err(DeclinationError::NonFiniteInput)
+        );
     }
 }

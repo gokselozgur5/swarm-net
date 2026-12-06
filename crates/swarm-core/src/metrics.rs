@@ -30,7 +30,11 @@ impl LatencyStats {
 
     /// Return the arithmetic mean latency in milliseconds.
     pub fn mean_ms(&self) -> f64 {
-        if self.count == 0 { 0.0 } else { self.total_ms / self.count as f64 }
+        if self.count == 0 {
+            0.0
+        } else {
+            self.total_ms / self.count as f64
+        }
     }
 }
 
@@ -64,7 +68,11 @@ impl SwarmMetrics {
 
     pub fn drop_rate(&self) -> f64 {
         let total = u128::from(self.packets_sent) + u128::from(self.packets_dropped);
-        if total == 0 { 0.0 } else { self.packets_dropped as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.packets_dropped as f64 / total as f64
+        }
     }
 
     pub fn reset(&mut self) {
