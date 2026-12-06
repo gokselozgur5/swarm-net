@@ -246,7 +246,15 @@ class SwarmSimulation:
                 continue
             nxt = self._aim_step(drone, task, dt)
             if self.geofence is not None and not self.geofence.is_safe(nxt):
-                continue
+                outside = (
+                    self.geofence.bounds is not None
+                    and self.geofence.bounds.clamp(drone.position) != drone.position
+                )
+                in_zone = any(
+                    zone.contains(nxt, self.geofence.safety_margin) for zone in self.geofence.zones
+                )
+                if not outside or in_zone:
+                    continue
             drone.position = nxt
             if nxt == task.target:
                 task.completed = True
