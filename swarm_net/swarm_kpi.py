@@ -69,7 +69,12 @@ class KpiWeights:
 
 @dataclass(frozen=True)
 class SlaPolicy:
-    """Thresholds, sliding window, and weights governing SLA evaluation."""
+    """Thresholds, window, weights, and snapshot retention for SLA evaluation.
+
+    history_limit is the maximum number of evaluation snapshots kept in order.
+    None retains every snapshot. Callers that need a complete series leave the
+    limit unset or store each snapshot returned by evaluate themselves.
+    """
 
     max_packet_loss_rate: float = 0.20
     min_energy_efficiency: float = 0.40
@@ -80,6 +85,7 @@ class SlaPolicy:
     window_s: float | None = 60.0
     tier_cutoffs: tuple[float, float, float, float] = (95.0, 85.0, 70.0, 50.0)
     weights: KpiWeights = field(default_factory=KpiWeights)
+    history_limit: int | None = None
 
     def __post_init__(self) -> None:
         _require_unit("max_packet_loss_rate", self.max_packet_loss_rate)
@@ -103,6 +109,9 @@ class SlaPolicy:
         p, g, s, b = self.tier_cutoffs
         if not (100.0 >= p > g > s > b >= 0.0):
             raise ValueError("tier_cutoffs must strictly descend in [0, 100]")
+        limit = self.history_limit
+        if isinstance(limit, bool) or (limit is not None and (not isinstance(limit, int) or limit < 1)):
+            raise ValueError("history_limit must be a positive integer or None")
 
 
 @dataclass(frozen=True)
@@ -394,6 +403,13 @@ class SwarmKpiAggregator:
         start = ref - self._policy.window_s
         return (start, ref, [s for s in self._samples if start <= s.timestamp_s <= ref])
 
+    def _retain(self, snap: MissionSlaSnapshot) -> None:
+        """Append one snapshot, dropping the oldest past history_limit."""
+        self._history.append(snap)
+        limit = self._policy.history_limit
+        if limit is not None and len(self._history) > limit:
+            del self._history[:-limit]
+
     def _history_complete(self, start: float) -> bool:
         boundary = self._retained_from_s
         return boundary is None or start >= boundary
@@ -409,7 +425,7 @@ class SwarmKpiAggregator:
                 KpiScoreBreakdown(0.0, 0.0, 0.0, 0.0),
                 0.0, SlaTier.BREACH, breaches, False, complete,
             )
-            self._history.append(snap)
+            self._retain(snap)
             return snap
         loss, energy, form, comp = _weighted_means(active)
         breakdown = compute_score_breakdown(loss, energy, form, comp, self._policy)
@@ -425,7 +441,7 @@ class SwarmKpiAggregator:
             complete and tier != SlaTier.BREACH and not metric_breaches,
             complete,
         )
-        self._history.append(snap)
+        self._retain(snap)
         return snap
 
     def node_breakdown(self, timestamp_s: float | None = None) -> dict[str, NodeKpiSummary]:
