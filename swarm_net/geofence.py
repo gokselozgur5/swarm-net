@@ -382,8 +382,10 @@ class GeofenceManager:
                 else:
                     points = [point for value in bounds.values() if (point := _point_from(value)) is not None]
                     bounds = GeofenceBounds(points[0], points[1]) if len(points) == 2 else None
-        elif isinstance(bounds, (list, tuple)) and len(bounds) == 6 and all(_real_number(item) for item in bounds):
-            bounds = GeofenceBounds(Vec3(*bounds[:3]), Vec3(*bounds[3:]))
+        elif isinstance(bounds, (list, tuple)) and len(bounds) == 6:
+            opened = tuple(_opened_number(item) for item in bounds)
+            if all(_real_number(item) for item in opened):
+                bounds = GeofenceBounds(Vec3(*opened[:3]), Vec3(*opened[3:]))
         elif isinstance(bounds, (list, tuple, set, frozenset)) and len(bounds) == 2:
             pair = tuple(bounds)
             lo, hi = _point_from(pair[0]), _point_from(pair[1])
