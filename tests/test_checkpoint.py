@@ -1,4 +1,5 @@
 from pathlib import Path
+import threading
 
 from swarm_net.checkpoint import MissionCheckpoint
 
@@ -34,3 +35,42 @@ def test_checkpoint_rejects_checksum_mismatch_and_clears(tmp_path: Path) -> None
     ckpt.clear()
     assert not ckpt.path.exists()
     assert not ckpt.backup_path.exists()
+
+
+def test_save_keeps_nested_snapshot_if_caller_mutates_during_checksum(tmp_path: Path) -> None:
+    ckpt = MissionCheckpoint(tmp_path / "mission.json")
+    state = {"display": {"label": "alpha"}}
+    entered = threading.Event()
+    release = threading.Event()
+    original = MissionCheckpoint._compute_checksum
+
+    def paused(step: int, value: dict) -> str:
+        digest = original(step, value)
+        entered.set()
+        release.wait(timeout=5)
+        return digest
+
+    MissionCheckpoint._compute_checksum = staticmethod(paused)
+    errors: list[BaseException] = []
+
+    def writer() -> None:
+        try:
+            ckpt.save(state, step=4)
+        except BaseException as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=writer)
+    try:
+        worker.start()
+        assert entered.wait(timeout=5)
+        state["display"]["label"] = "beta"
+    finally:
+        release.set()
+        worker.join(timeout=5)
+        MissionCheckpoint._compute_checksum = staticmethod(original)
+
+    assert errors == []
+    loaded = ckpt.load()
+    assert loaded is not None
+    assert loaded.step == 4
+    assert loaded.state == {"display": {"label": "alpha"}}
