@@ -156,8 +156,10 @@ class SwarmSimulation:
         for key, task in self.tasks.items():
             if not isinstance(task, Task) or task.is_done() or task.assigned_to is None:
                 continue
-            owner = named_drone(self.drones, task.assigned_to)
-            if isinstance(owner, DroneState) and owner.active_task_id == key:
+            if any(
+                drone.drone_id == task.assigned_to and drone.active_task_id == key
+                for drone in self._each_drone()
+            ):
                 continue
             task.assigned_to = None
 
