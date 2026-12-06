@@ -267,6 +267,27 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(drones["d1"].position.x, 0.0)
         self.assertLess(drones["d1"].position.x, 40.0)
 
+    def test_blocked_order_yields_to_a_reachable_one(self) -> None:
+        """A drone held outside a no-fly zone takes a later reachable order."""
+        cyl = NoFlyCylinder(center_x=50.0, center_y=0.0, radius=10.0, min_z=0.0, max_z=40.0)
+        fence = GeofenceManager(zones=[cyl], safety_margin=0.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        blocked = Task("bad", Vec3(50.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"bad": blocked}, speed_mps=10.0, geofence=fence)
+        for _ in range(6):
+            sim.step(dt=1.0)
+        self.assertTrue(fence.is_safe(drones["d1"].position))
+        held = drones["d1"].position
+        reachable = Task("good", Vec3(held.x, -40.0, 10.0), priority=5)
+        sim.tasks["good"] = reachable
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "good")
+        self.assertEqual(reachable.assigned_to, "d1")
+        self.assertIsNone(blocked.assigned_to)
+        self.assertAlmostEqual(drones["d1"].position.x, held.x)
+        self.assertLess(drones["d1"].position.y, held.y)
+        self.assertTrue(fence.is_safe(drones["d1"].position))
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
