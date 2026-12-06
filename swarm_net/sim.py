@@ -285,7 +285,7 @@ class SwarmSimulation:
             nxt = self._aim_step(drone, task, dt)
             stalled = nxt == drone.position and nxt != task.target
             crosses = not fence._segment_is_safe(drone.position, nxt)
-            if fence.is_safe(nxt) and not stalled and not crosses:
+            if fence.is_safe(nxt) and not stalled and (not crosses or fence.leaving(drone.position, nxt)):
                 continue
             task.assigned_to = None
             drone.active_task_id = None
@@ -331,7 +331,7 @@ class SwarmSimulation:
             if fence is not None and (
                 not fence.is_safe(nxt)
                 or not fence._segment_is_safe(drone.position, nxt)
-            ):
+            ) and not fence.leaving(drone.position, nxt):
                 bounds = fence._real_bounds()
                 outside = bounds is not None and bounds.clamp(drone.position) != drone.position
                 blocked = not fence._segment_is_safe(drone.position, nxt) or any(
