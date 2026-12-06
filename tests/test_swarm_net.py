@@ -433,6 +433,23 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.x, 0.0)
         self.assertIsNone(drones["d1"].active_task_id)
 
+    def test_low_battery_drone_turns_for_a_higher_order(self) -> None:
+        """A drone below the bid threshold still turns for a higher order while it can fly."""
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0), battery=20.0)}
+        low = Task("low", Vec3(100.0, 0.0, 10.0), priority=1)
+        sim = SwarmSimulation(drones, {"low": low}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        drones["d1"].battery = 8.0
+        held = drones["d1"].position
+        high = Task("high", Vec3(held.x, 40.0, 10.0), priority=5)
+        sim.tasks["high"] = high
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "high")
+        self.assertEqual(high.assigned_to, "d1")
+        self.assertIsNone(low.assigned_to)
+        self.assertAlmostEqual(drones["d1"].position.x, held.x)
+        self.assertGreater(drones["d1"].position.y, held.y)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
