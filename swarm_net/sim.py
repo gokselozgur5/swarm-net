@@ -69,11 +69,14 @@ class SwarmSimulation:
                 self.tasks[task.task_id] = task
                 del pending[drone_id]
                 continue
-            task.assigned_to = drone_id
             if drone_id in self.mesh.jammed_nodes:
                 if drone.active_task_id == task.task_id:
                     drone.active_task_id = None
+                if task.assigned_to == drone_id:
+                    task.assigned_to = None
+                self.tasks.setdefault(task.task_id, task)
                 continue
+            task.assigned_to = drone_id
             previous_id = drone.active_task_id
             if previous_id and previous_id != task.task_id:
                 previous = self.tasks.get(previous_id)
