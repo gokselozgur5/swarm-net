@@ -1945,6 +1945,26 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(order.assigned_to, "d1")
         self.assertFalse(order.completed)
 
+    def test_cylinder_center_fields_are_not_flown_through(self) -> None:
+        """A cylinder center given as x and y fields must not be flown through."""
+        cylinder = NoFlyCylinder(15.0, 0.0, radius=5.0, min_z=0.0, max_z=40.0)
+        specs = (
+            {"center": {"x": 15.0, "y": 0.0}, "radius": 5.0},
+            {"center": {"x": 15.0, "y": 0.0, "z": 10.0}, "radius": 5.0},
+        )
+        for spec in specs:
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            fence = GeofenceManager(zones=[spec], safety_margin=0.0)
+            sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=10.0)
+            for _ in range(4):
+                sim.step(dt=1.0)
+                self.assertFalse(cylinder.contains(drones["d1"].position, 0.0))
+            self.assertFalse(order.completed)
+            self.assertGreater(drones["d1"].position.y, 0.0)
+            self.assertLess(drones["d1"].position.x, 40.0)
+            self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
