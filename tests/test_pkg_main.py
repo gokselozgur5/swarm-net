@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -23,3 +24,17 @@ def test_pyproject_toml_exists() -> None:
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
     assert 'name = "swarm-net"' in pyproject
     assert 'swarm_net.cli:main' in pyproject
+
+
+def test_declared_dependencies_match_shipped_imports() -> None:
+    """NumPy is a base requirement; the viewer stays an extra."""
+    root = Path(__file__).resolve().parent.parent
+    project = tomllib.loads((root / "pyproject.toml").read_bytes())["project"]
+    base = [item.split(">=")[0].split("==")[0].strip().lower() for item in project["dependencies"]]
+    viewer = [
+        item.split(">=")[0].split("==")[0].strip().lower()
+        for item in project["optional-dependencies"]["viewer"]
+    ]
+    assert "numpy" in base
+    assert "foxglove-websocket" not in base
+    assert viewer == ["foxglove-websocket"]
