@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 
 from swarm_net import tui
@@ -63,3 +64,45 @@ def test_tui_preview_bind_matches_the_listener(monkeypatch, capsys) -> None:
 
     check(DEFAULT_LOOPBACK_HOST)
     check("10.2.0.8")
+
+
+def test_run_tui_restores_logging_and_keeps_other_loggers(monkeypatch) -> None:
+    """Quit and a startup error restore logging and still deliver unrelated logs."""
+    fox = logging.getLogger("FoxgloveServer")
+    other = logging.getLogger("swarm_net.tui_unrelated")
+    saved = (logging.root.manager.disable, fox.level, other.level, other.propagate)
+    delivered: list[str] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: delivered.append(record.getMessage())  # type: ignore[method-assign]
+    other.addHandler(handler)
+    other.setLevel(logging.DEBUG)
+    other.propagate = False
+    logging.disable(35)
+    monkeypatch.setattr(tui, "require_viewer_extra", lambda: None)
+    monkeypatch.setattr(tui, "build_foxglove_server", lambda *_a, **_k: object())
+    before = (logging.root.manager.disable, fox.level)
+    try:
+        monkeypatch.setattr("builtins.input", lambda _p="": other.info("during-quit") or "quit")
+        tui.run_tui(endpoint=None)
+        assert (logging.root.manager.disable, fox.level) == before
+        assert delivered == ["during-quit"]
+
+        def fail_startup(_name: str) -> dict:
+            other.info("during-startup-error")
+            raise RuntimeError("startup")
+
+        monkeypatch.setattr(tui, "build_mission_state", fail_startup)
+        try:
+            tui.run_tui(endpoint=None)
+        except RuntimeError as exc:
+            assert str(exc) == "startup"
+        else:
+            raise AssertionError("startup error was swallowed")
+        assert (logging.root.manager.disable, fox.level) == before
+        assert delivered == ["during-quit", "during-startup-error"]
+    finally:
+        other.removeHandler(handler)
+        logging.disable(saved[0])
+        fox.setLevel(saved[1])
+        other.setLevel(saved[2])
+        other.propagate = saved[3]
