@@ -112,10 +112,11 @@ class SwarmSimulation:
                 continue
             eligible = []
             for drone in self.drones.values():
-                if not drone.alive or drone.drone_id in jammed or drone.battery <= 10.0:
+                if not drone.alive or drone.drone_id in jammed or drone.battery <= 0.0:
                     continue
                 if drone.active_task_id is None:
-                    eligible.append(drone)
+                    if drone.battery > 10.0:
+                        eligible.append(drone)
                     continue
                 current = self.tasks.get(drone.active_task_id)
                 if current is not None and not current.completed and current.priority < task.priority:
@@ -132,6 +133,9 @@ class SwarmSimulation:
             if current is not None and current.assigned_to == winner.drone_id:
                 current.assigned_to = None
             winner.active_task_id = None
+            if winner.battery <= 10.0:
+                task.assigned_to = winner.drone_id
+                winner.active_task_id = task.task_id
 
     def _release_spent_orders(self) -> None:
         for drone in self.drones.values():
