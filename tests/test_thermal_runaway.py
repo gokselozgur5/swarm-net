@@ -1,5 +1,7 @@
 """Unit tests for LiPo thermal runaway early warning and emergency land guard."""
 
+import math
+
 import pytest
 
 from swarm_net.thermal_runaway import (
@@ -8,7 +10,9 @@ from swarm_net.thermal_runaway import (
     ThermalRunawayConfig,
     ThermalRunawayGuard,
     ThermalSample,
+    ThermalSlopeEstimate,
     analyze_cell_imbalance,
+    classify_runaway_risk,
     compute_thermal_slope,
     estimate_time_to_runaway_s,
     validate_thermal_runaway_config,
@@ -90,3 +94,36 @@ def test_guard_immediate_runaway_and_non_monotonic_time() -> None:
     assert out.time_to_runaway_s == 0.0
     with pytest.raises(ValueError):
         guard.evaluate(ThermalSample(5.0, 80.0, (3.60, 3.61, 3.59, 3.60)))
+
+
+def _quiet_slope() -> ThermalSlopeEstimate:
+    return ThermalSlopeEstimate(1.0, 0.0, 0.0, 0.0, False, False)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_classify_rejects_missing_pack_temperature(bad: float) -> None:
+    imbalance = analyze_cell_imbalance((3.90, 3.91, 3.90, 3.89))
+    with pytest.raises(ValueError, match="pack_temp_c"):
+        classify_runaway_risk(bad, _quiet_slope(), imbalance)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_slope_rejects_missing_previous_filter(bad: float) -> None:
+    with pytest.raises(ValueError, match="prev_ema_slope"):
+        compute_thermal_slope(30.0, 30.0, 1.0, prev_ema_slope=bad)
+
+
+def test_flat_trend_without_previous_slope_stays_finite() -> None:
+    slope = compute_thermal_slope(30.0, 30.0, 1.0, prev_ema_slope=None)
+    assert slope.slope_c_per_s == pytest.approx(0.0)
+    assert slope.slope_warn is False and slope.slope_critical is False
+    assert estimate_time_to_runaway_s(30.0, slope.ema_slope_c_per_s, 85.0) is None
+
+
+@pytest.mark.parametrize("field", ["temp_c", "slope_c_per_s", "runaway_temp_c"])
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_time_estimator_rejects_missing_input(field: str, bad: float) -> None:
+    values = {"temp_c": 40.0, "slope_c_per_s": 0.2, "runaway_temp_c": 85.0}
+    values[field] = bad
+    with pytest.raises(ValueError, match=field):
+        estimate_time_to_runaway_s(**values)
