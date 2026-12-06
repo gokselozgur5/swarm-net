@@ -230,6 +230,43 @@ def test_fleet_health_summary_alerts_and_unregister() -> None:
     assert wd.fleet_summary().total_nodes == 1
 
 
+def test_identical_node_registration_keeps_prior_health() -> None:
+    policy = SubsystemPolicy("placeholder", timeout_s=1.0, deadman_timeout_s=2.0)
+    extra = SubsystemPolicy("radio", timeout_s=5.0)
+    wd = SwarmWatchdog()
+    wd.register_node("uav-1", timestamp_s=0.0, policies=(policy,))
+    assert wd.evaluate(1.5)
+    before = wd.snapshot("uav-1", "placeholder", 1.5)
+    history = wd.events("uav-1")
+    assert before.health != SubsystemHealth.HEALTHY
+    assert history
+
+    wd.register_node("uav-1", timestamp_s=10.0, policies=(policy,))
+    after = wd.snapshot("uav-1", "placeholder", 1.5)
+    assert after.health == before.health
+    assert after.last_heartbeat_s == before.last_heartbeat_s
+    assert after.timeout_count == before.timeout_count
+    assert wd.events("uav-1") == history
+
+    wd.register_node("uav-1", timestamp_s=10.0, policies=(policy, extra))
+    kept = wd.snapshot("uav-1", "placeholder", 1.5)
+    assert kept.health == before.health
+    assert kept.last_heartbeat_s == before.last_heartbeat_s
+    added = wd.snapshot("uav-1", "radio", 10.0)
+    assert added.health == SubsystemHealth.HEALTHY
+    assert added.last_heartbeat_s == 10.0
+
+    with pytest.raises(ValueError):
+        wd.register_node(
+            "uav-1",
+            timestamp_s=10.0,
+            policies=(SubsystemPolicy("placeholder", timeout_s=9.0),),
+        )
+    still = wd.snapshot("uav-1", "placeholder", 1.5)
+    assert still.health == before.health
+    assert wd.events("uav-1") == history
+
+
 def test_history_bound_drops_removed_node_events() -> None:
     policy = SubsystemPolicy("diag", timeout_s=1.0, recover_streak=1)
     wd = SwarmWatchdog(history_limit=3)
