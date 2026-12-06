@@ -1,4 +1,9 @@
-//! Tamper-evident hash-chained audit log for swarm events.
+//! In-memory audit log. This is not the Python JSONL archive.
+//!
+//! `verify_chain` checks sequence order and 64-bit FNV-1a links
+//! (offset basis `0xcbf29ce484222325`, prime `0x100000001b3`).
+//! FNV-1a is not a cryptographic digest and does not prove that these
+//! entries are a selected complete archive.
 
 /// Severity level for an audit event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -76,7 +81,9 @@ impl AuditLog {
         self.entries.last().expect("just pushed")
     }
 
-    /// Verifies that all entries form an unbroken hash chain from genesis.
+    /// Checks sequence order and FNV-1a links of the entries held now.
+    ///
+    /// A shorter consistent log still passes. This is not complete-archive verification.
     pub fn verify_chain(&self) -> bool {
         let mut expected_prev = 0u64;
         for (idx, e) in self.entries.iter().enumerate() {
