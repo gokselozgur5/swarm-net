@@ -126,7 +126,7 @@ class SwarmSimulation:
                 continue
             task.assigned_to = drone_id
             previous_id = drone.active_task_id
-            if previous_id and previous_id != task.task_id:
+            if isinstance(previous_id, str) and previous_id and previous_id != task.task_id:
                 previous = self.tasks.get(previous_id)
                 if previous is not None and not previous.completed and previous.assigned_to == drone_id:
                     previous.assigned_to = None
