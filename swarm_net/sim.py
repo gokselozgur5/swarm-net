@@ -127,6 +127,24 @@ class SwarmSimulation:
         self._keep_closer_walker()
         self._move_drones(dt)
 
+    def _closest_named(self, name, target):
+        """Return the closest live drone of this name."""
+        found = []
+        for drone in self._each_drone():
+            charge = drone.charge()
+            if (
+                drone.drone_id == name
+                and drone.is_alive()
+                and drone.position_is_finite()
+                and charge is not None
+                and charge > 0.0
+                and not self._name_is_jammed(drone.drone_id)
+            ):
+                found.append(drone)
+        if not found or not isinstance(target, Vec3) or not target.is_finite():
+            return named_drone(self.drones, name)
+        return min(found, key=lambda drone: (drone.position.distance_to(target), drone.drone_id))
+
     def _deliver_pending_mission(self) -> None:
         """Hand a pending order to the named drone unless that drone is jammed."""
         pending = self.mesh.pending_mission
@@ -142,7 +160,7 @@ class SwarmSimulation:
                 continue
             drone = self.drones.get(drone_id)
             if not isinstance(drone, DroneState):
-                drone = named_drone(self.drones, drone_id)
+                drone = self._closest_named(drone_id, task.target)
             if drone is None or not drone.is_alive():
                 if task.assigned_to in (None, drone_id):
                     task.assigned_to = None
