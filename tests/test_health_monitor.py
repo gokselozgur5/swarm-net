@@ -83,6 +83,46 @@ def test_identical_reregistration_keeps_failed_state() -> None:
     assert action == FailsafeAction.RTL
 
 
+@pytest.mark.parametrize(
+    "timeout_s",
+    [float("nan"), float("inf"), float("-inf"), -1.0, 0.0],
+)
+def test_register_rejects_non_positive_or_non_finite_timeout(timeout_s: float) -> None:
+    now = [0.0]
+    mon = HealthMonitor(clock=lambda: now[0])
+    with pytest.raises(ValueError, match="timeout_s"):
+        mon.register(
+            SubsystemConfig("display", timeout_s=timeout_s, failed_action=FailsafeAction.NONE)
+        )
+    now[0] = 100.0
+    states, action = mon.evaluate()
+    assert states == {}
+    assert action == FailsafeAction.NONE
+
+
+@pytest.mark.parametrize(
+    "timeout_s",
+    [float("nan"), float("inf"), float("-inf"), -1.0, 0.0],
+)
+def test_invalid_timeout_leaves_previous_registration(timeout_s: float) -> None:
+    now = [0.0]
+    mon = HealthMonitor(clock=lambda: now[0])
+    mon.register(SubsystemConfig("display", timeout_s=1.0, failed_action=FailsafeAction.WARN))
+    with pytest.raises(ValueError, match="timeout_s"):
+        mon.register(
+            SubsystemConfig("display", timeout_s=timeout_s, failed_action=FailsafeAction.LAND)
+        )
+    now[0] = 0.4
+    mon.heartbeat("display")
+    states, action = mon.evaluate()
+    assert states["display"] == HealthState.NOMINAL
+    assert action == FailsafeAction.NONE
+    now[0] = 1.5
+    states, action = mon.evaluate()
+    assert states["display"] == HealthState.FAILED
+    assert action == FailsafeAction.WARN
+
+
 def test_conflicting_reregistration_keeps_failed_state() -> None:
     now = [0.0]
     mon = HealthMonitor(clock=lambda: now[0])
