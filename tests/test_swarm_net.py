@@ -3148,6 +3148,42 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(sim.sim_time, 0.0)
         self.assertEqual(drones["d1"].position.x, 0.0)
 
+    def test_wrapped_heartbeat_is_walked(self) -> None:
+        """A heartbeat timeout stored in a one-item sequence must still walk the order."""
+        for timeout in ([3.0], (3.0,)):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {"go": order},
+                speed_mps=10.0,
+                coordinator=SwarmCoordinator(heartbeat_timeout=timeout),
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.coordinator.heartbeat_timeout = [3.0]
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertEqual(order.assigned_to, "d1")
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        sim = SwarmSimulation(
+            drones,
+            {},
+            coordinator=SwarmCoordinator(heartbeat_timeout=[-1.0]),
+        )
+        with self.assertRaises(ValueError):
+            sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 0.0)
+        self.assertEqual(drones["d1"].position.x, 0.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
