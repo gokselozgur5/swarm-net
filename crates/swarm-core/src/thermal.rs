@@ -79,17 +79,17 @@ impl ThermalMonitor {
 
     fn next_level(&self, temp_c: f32) -> ThermalLevel {
         let h = self.config.hysteresis_c;
-        if temp_c >= self.config.shutdown_c {
+        if temp_c >= self.config.shutdown_c
+            || (self.level == ThermalLevel::Shutdown && temp_c >= self.config.shutdown_c - h)
+        {
             ThermalLevel::Shutdown
         } else if temp_c >= self.config.critical_c
-            || (self.level == ThermalLevel::Shutdown && temp_c >= self.config.shutdown_c - h)
+            || (self.level == ThermalLevel::Critical && temp_c >= self.config.critical_c - h)
         {
             ThermalLevel::Critical
         } else if temp_c >= self.config.warning_c
-            || (self.level >= ThermalLevel::Critical && temp_c >= self.config.critical_c - h)
+            || (self.level == ThermalLevel::Warning && temp_c >= self.config.warning_c - h)
         {
-            ThermalLevel::Warning
-        } else if self.level >= ThermalLevel::Warning && temp_c >= self.config.warning_c - h {
             ThermalLevel::Warning
         } else {
             ThermalLevel::Normal
