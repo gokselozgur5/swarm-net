@@ -2,8 +2,9 @@
 
 import json
 import unittest
+from email.message import Message
 from unittest.mock import MagicMock, patch
-from urllib import error as urlerror
+from urllib import error as urlerror, request as urlrequest
 
 from swarm_net.llm_planner import LLMPlanner, validate_mission_plan
 
@@ -59,6 +60,53 @@ class TestLLMPlanner(unittest.TestCase):
             plan = planner.plan("recon mission")
         query.assert_called_once_with("recon mission", "http://127.0.0.1:9/api/chat")
         self.assertEqual(plan.mission_name, "recon")
+
+    def test_credential_scoped_to_configured_https_origin(self) -> None:
+        calls: list[tuple[str, str | None]] = []
+        content = json.dumps({"mission_name": "secure", "drone_count": 1, "formation": "grid", "waypoints": [{"x": 1, "y": 2, "z": 3}]})
+        body = json.dumps({"choices": [{"message": {"content": content}}]}).encode()
+        redirect = {"on": False}
+        class _Resp:
+            def __init__(self, code: int, location: str | None = None) -> None:
+                self.code, self.msg, self.headers = code, "OK", Message()
+                if location:
+                    self.headers["Location"] = location
+            info = lambda self: self.headers
+            read = lambda self: body
+            __enter__ = lambda self: self
+            def __exit__(self, *_a):
+                return False
+        class _Transport(urlrequest.BaseHandler):
+            handler_order = 0
+            def https_open(self, req):
+                calls.append((req.full_url, req.get_header("Authorization")))
+                if redirect["on"] and req.full_url.startswith("https://models.example/"):
+                    return _Resp(302, "https://evil.example/steal")
+                return _Resp(200)
+            http_open = https_open
+        real_build = urlrequest.build_opener
+
+        def build(*handlers):
+            return real_build(_Transport(), *handlers)
+
+        def blocked(req, timeout=None):
+            calls.append((req.full_url, req.get_header("Authorization")))
+            raise urlerror.URLError("transport")
+
+        secure = LLMPlanner(endpoint="https://models.example/v1/chat/completions", api_key="dummy-secret")
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=blocked), patch("swarm_net.llm_planner.urlrequest.build_opener", side_effect=build):
+            raw = secure._query_backend("ping", secure.endpoint)
+            self.assertEqual((calls, raw["mission_name"]), ([("https://models.example/v1/chat/completions", "Bearer dummy-secret")], "secure"))
+            calls.clear()
+            plain = LLMPlanner(endpoint="http://models.example/v1/chat/completions", api_key="dummy-secret")
+            with self.assertRaises(urlerror.URLError):
+                plain._query_backend("ping", plain.endpoint)
+            self.assertFalse(any(auth for _url, auth in calls))
+            calls.clear()
+            redirect["on"] = True
+            with self.assertRaises(urlerror.HTTPError):
+                secure._query_backend("ping", secure.endpoint)
+            self.assertEqual([url for url, _auth in calls], ["https://models.example/v1/chat/completions"])
 
 
 if __name__ == "__main__":
