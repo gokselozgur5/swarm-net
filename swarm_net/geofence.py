@@ -82,7 +82,9 @@ def _center_xy(center):
     if _point_is_real(center):
         return center.x, center.y
     if isinstance(center, dict):
-        x, y, z = center.get("x"), center.get("y"), center.get("z")
+        x = _opened_number(center.get("x"))
+        y = _opened_number(center.get("y"))
+        z = _opened_number(center.get("z"))
         if _real_number(x) and _real_number(y) and ("z" not in center or _real_number(z)):
             return x, y
     return None
