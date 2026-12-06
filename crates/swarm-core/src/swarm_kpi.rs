@@ -516,10 +516,12 @@ mod tests {
     fn test_offline_archive_matches_push_final_report() {
         let mut cfg = KpiConfig::default();
         cfg.window_size = 3;
-        let s1 = KpiSample { timestamp_ms: 1, packet_loss: 0.10, energy_efficiency: 0.80, formation_error_m: 1.0, completion_rate: 0.90 };
-        let s2 = nominal_sample();
-        let archive = [s1, s2, nominal_sample(), nominal_sample()];
+        let dropped = KpiSample { timestamp_ms: 1, packet_loss: 0.40, energy_efficiency: 0.40, formation_error_m: 8.0, completion_rate: 0.40 };
+        let first = KpiSample { timestamp_ms: 2, packet_loss: 0.10, energy_efficiency: 0.80, formation_error_m: 1.0, completion_rate: 0.90 };
+        let last = KpiSample { timestamp_ms: 4, packet_loss: 0.01, energy_efficiency: 0.99, formation_error_m: 0.1, completion_rate: 0.99 };
+        let archive = [dropped, first, nominal_sample(), last];
         let offline = summarize_kpi_archive(&archive, &cfg).unwrap();
+        assert_eq!(offline.sample_count, 3);
         assert_eq!(offline, push_final_report(&cfg, &archive));
     }
 
@@ -624,7 +626,24 @@ mod tests {
                     completion_rate: 0.95,
                 })
                 .collect();
-            assert_eq!(summarize_kpi_archive(&archive, &cfg).unwrap(), push_final_report(&cfg, &archive));
+            let tail = &archive[archive.len() - window_size..];
+            let n = window_size as f64;
+            let mean = KpiSample {
+                timestamp_ms: tail[window_size - 1].timestamp_ms,
+                packet_loss: tail.iter().map(|s| s.packet_loss).sum::<f64>() / n,
+                energy_efficiency: tail.iter().map(|s| s.energy_efficiency).sum::<f64>() / n,
+                formation_error_m: tail.iter().map(|s| s.formation_error_m).sum::<f64>() / n,
+                completion_rate: tail.iter().map(|s| s.completion_rate).sum::<f64>() / n,
+            };
+            let mut expected = evaluate_kpi_sample(&mean, &cfg).unwrap();
+            expected.sample_count = window_size;
+            let offline = summarize_kpi_archive(&archive, &cfg).unwrap();
+            assert_eq!(offline.sample_count, window_size);
+            assert_eq!(offline.sla_score, expected.sla_score);
+            assert_eq!(offline.packet_loss_score, expected.packet_loss_score);
+            assert_eq!(offline.energy_efficiency_score, expected.energy_efficiency_score);
+            assert_eq!(offline.formation_error_score, expected.formation_error_score);
+            assert_eq!(offline.completion_rate_score, expected.completion_rate_score);
         }
     }
 }
