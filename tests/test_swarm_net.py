@@ -329,6 +329,30 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(drones["d1"].position.x, held.x)
         self.assertEqual(drones["d2"].position.x, other.x)
 
+    def test_spent_drone_releases_the_order_where_the_other_stands(self) -> None:
+        """A drone with no battery stops, and another walks the order from its own position."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0), battery=50.0),
+            "d2": DroneState("d2", Vec3(0.0, 30.0, 10.0), battery=5.0),
+        }
+        order = Task("t1", Vec3(80.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"t1": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d1")
+        drones["d1"].battery = 0.0
+        drones["d2"].battery = 100.0
+        held = drones["d1"].position
+        other = drones["d2"].position
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["d1"].position.x, held.x)
+        self.assertEqual(drones["d2"].active_task_id, "t1")
+        self.assertNotEqual(
+            (drones["d2"].position.x, drones["d2"].position.y),
+            (other.x, other.y),
+        )
+        self.assertNotEqual((drones["d2"].position.x, drones["d2"].position.y), (0.0, 0.0))
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
