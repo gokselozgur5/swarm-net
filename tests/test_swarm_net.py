@@ -207,6 +207,31 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_isolated_order_walks_from_the_current_position(self) -> None:
+        """An order named for a drone walks even when no neighbor is in range."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(500.0, 0.0, 10.0)),
+        }
+        order = Task("t1", Vec3(0.0, 30.0, 10.0))
+        sim = SwarmSimulation(drones, {}, speed_mps=10.0)
+        self.assertGreater(
+            drones["d1"].position.distance_to(drones["d2"].position),
+            sim.mesh.comm_range,
+        )
+        sim.mesh.pending_mission = {"d1": order}
+        held = drones["d1"].position
+        other = drones["d2"].position
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "t1")
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertAlmostEqual(drones["d1"].position.x, held.x)
+        self.assertGreater(drones["d1"].position.y, held.y)
+        self.assertEqual(
+            (drones["d2"].position.x, drones["d2"].position.y, drones["d2"].position.z),
+            (other.x, other.y, other.z),
+        )
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
