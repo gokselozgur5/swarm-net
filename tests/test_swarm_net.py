@@ -1926,6 +1926,25 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["alpha"].active_task_id, "go")
             self.assertFalse(order.completed)
 
+    def test_addressed_order_goes_to_the_closer_namesake(self) -> None:
+        """An order for a shared name must be walked by the closer drone of that name."""
+        drones = {
+            "far": DroneState("d1", Vec3(200.0, 0.0, 10.0)),
+            "near": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        mesh = MeshNetwork()
+        sim = SwarmSimulation(drones, {}, mesh=mesh, speed_mps=10.0)
+        mesh.pending_mission = {"d1": order}
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertEqual(drones["near"].position.x, 10.0)
+        self.assertEqual(drones["near"].active_task_id, "go")
+        self.assertEqual(drones["far"].position.x, 200.0)
+        self.assertIsNone(drones["far"].active_task_id)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
