@@ -5,6 +5,13 @@ import math
 from typing import Optional
 
 
+def _opened_number(value):
+    """Return a number stored in a one-item sequence, or the value itself."""
+    if isinstance(value, (list, tuple)) and len(value) == 1:
+        return value[0]
+    return value
+
+
 @dataclass(frozen=True)
 class Vec3:
     """3D Cartesian coordinate in meters."""
@@ -56,12 +63,15 @@ class Task:
 
     def priority_is_real(self) -> bool:
         """Return True when priority is a finite number."""
-        value = self.priority
-        return (
-            not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and math.isfinite(value)
-        )
+        value = _opened_number(self.priority)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            return False
+        self.priority = value
+        return True
 
 
 @dataclass
