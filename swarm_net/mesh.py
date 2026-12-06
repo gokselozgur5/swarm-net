@@ -49,6 +49,9 @@ class MeshNetwork:
                 dst = drones[dst_id]
                 if not isinstance(dst, DroneState) or not dst.is_alive() or not dst.position_is_finite():
                     continue
-                if src.position.distance_to(dst.position) <= self.comm_range:
+                span = self.comm_range
+                if isinstance(span, bool) or not isinstance(span, (int, float)):
+                    continue
+                if src.position.distance_to(dst.position) <= span:
                     if self._rng.random() >= self.packet_loss:
                         src.neighbors.add(dst_id)
