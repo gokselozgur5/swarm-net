@@ -42,3 +42,26 @@ def test_deterministic_bytes_and_seek(tmp_path: Path) -> None:
     assert replayer.matches(p2)
     assert replayer.seek(20) is not None
     assert replayer.seek(99) is None
+
+
+def test_append_after_record_without_trailing_newline(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    log_path.write_text('{"drones":{},"events":[],"tick":0}', encoding="utf-8")
+    with FlightRecorder(log_path) as rec:
+        rec.record(1, {})
+
+    frames = FlightReplayer(log_path).load()
+    assert [frame.tick for frame in frames] == [0, 1]
+
+
+def test_incomplete_final_record_is_left_unchanged(tmp_path: Path) -> None:
+    log_path = tmp_path / "flight.jsonl"
+    raw = b'{"tick":'
+    log_path.write_bytes(raw)
+    try:
+        FlightRecorder(log_path)
+    except ValueError as exc:
+        assert "recovery" in str(exc).lower()
+    else:
+        raise AssertionError("expected recovery error")
+    assert log_path.read_bytes() == raw
