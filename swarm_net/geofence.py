@@ -256,10 +256,13 @@ class GeofenceManager:
         """Return the operational box when it can be measured."""
         bounds = self.bounds
         if isinstance(bounds, dict):
-            points = [value for value in bounds.values() if _point_is_real(value)]
+            points = [point for value in bounds.values() if (point := _point_from(value)) is not None]
             bounds = GeofenceBounds(points[0], points[1]) if len(points) == 2 else None
+        elif isinstance(bounds, (list, tuple)) and len(bounds) == 6 and all(_real_number(item) for item in bounds):
+            bounds = GeofenceBounds(Vec3(*bounds[:3]), Vec3(*bounds[3:]))
         elif isinstance(bounds, (list, tuple)) and len(bounds) == 2:
-            bounds = GeofenceBounds(bounds[0], bounds[1])
+            lo, hi = _point_from(bounds[0]), _point_from(bounds[1])
+            bounds = GeofenceBounds(lo, hi) if lo is not None and hi is not None else None
         if isinstance(bounds, GeofenceBounds) and bounds.geometry_is_real():
             return bounds
         return None
