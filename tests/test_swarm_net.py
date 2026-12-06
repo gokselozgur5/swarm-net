@@ -428,8 +428,8 @@ class TestSwarmNet(unittest.TestCase):
         sim.mesh.clear_jam("d1")
         sim.step(dt=1.0)
         self.assertEqual(order.assigned_to, "d2")
-        self.assertEqual(drones["d2"].active_task_id, "go")
-        self.assertGreater(drones["d2"].position.x, 90.0)
+        self.assertTrue(order.completed)
+        self.assertEqual(drones["d2"].position.x, 100.0)
         self.assertEqual(drones["d1"].position.x, 0.0)
         self.assertIsNone(drones["d1"].active_task_id)
 
