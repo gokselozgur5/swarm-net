@@ -3041,6 +3041,27 @@ class TestSwarmNet(unittest.TestCase):
                 self.assertLess(drones["d1"].position.x, 40.0)
                 self.assertEqual(order.assigned_to, "d1")
 
+    def test_wrapped_safety_margin_is_not_crossed(self) -> None:
+        """A safety margin stored in a one-item sequence must not be crossed."""
+        cylinder = NoFlyCylinder(15.0, 0.0, radius=5.0, min_z=0.0, max_z=40.0)
+        for margin in ([2.0], (2.0,)):
+            handed = GeofenceManager(zones=[cylinder], safety_margin=0.0)
+            handed.safety_margin = margin
+            fences = (GeofenceManager(zones=[cylinder], safety_margin=margin), handed)
+            for fence in fences:
+                drones = {"d1": DroneState("d1", Vec3(0.0, 6.0, 10.0))}
+                order = Task("go", Vec3(30.0, 6.0, 10.0))
+                sim = SwarmSimulation(drones, {"go": order}, geofence=fence, speed_mps=10.0)
+                previous = Vec3(0.0, 6.0, 10.0)
+                for _ in range(4):
+                    sim.step(dt=1.0)
+                    position = drones["d1"].position
+                    self.assertFalse(cylinder.intersects_segment(previous, position, 2.0))
+                    previous = Vec3(position.x, position.y, position.z)
+                self.assertEqual(sim.sim_time, 4.0)
+                self.assertTrue(order.completed)
+                self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
