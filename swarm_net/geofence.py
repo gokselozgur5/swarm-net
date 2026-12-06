@@ -108,6 +108,7 @@ def _as_zone(value):
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
         center, radius = value
+        radius = _opened_number(radius)
         xy = _center_xy(center) if _real_number(radius) else None
         if xy is not None:
             return NoFlyCylinder(xy[0], xy[1], radius)
