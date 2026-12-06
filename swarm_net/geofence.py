@@ -46,6 +46,17 @@ def _point_from(value):
     return None
 
 
+def _box_from_center(center, size):
+    """Return a box around a center with the given full size."""
+    middle, span = _point_from(center), _point_from(size)
+    if middle is None or span is None:
+        return None
+    return NoFlyBox(
+        Vec3(middle.x - span.x / 2.0, middle.y - span.y / 2.0, middle.z - span.z / 2.0),
+        Vec3(middle.x + span.x / 2.0, middle.y + span.y / 2.0, middle.z + span.z / 2.0),
+    )
+
+
 def _as_zone(value):
     """Return a zone, reading two corners as a box."""
     if isinstance(value, (NoFlyCylinder, NoFlyBox)):
@@ -77,6 +88,9 @@ def _as_zone(value):
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
+        box = _box_from_center(value.get("center"), value.get("size"))
+        if box is not None:
+            return box
     return None
 
 
