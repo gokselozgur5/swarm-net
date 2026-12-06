@@ -48,6 +48,7 @@ class SwarmSimulation:
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
         self._release_nonfinite_orders()
+        self._release_lost_positions()
         self._release_spent_orders()
         self._release_blocked_orders(dt)
         self._release_for_higher_priority()
@@ -112,6 +113,15 @@ class SwarmSimulation:
                 owner.active_task_id = None
             task.assigned_to = None
 
+    def _release_lost_positions(self) -> None:
+        for drone in self.drones.values():
+            if drone.position.is_finite() or drone.active_task_id is None:
+                continue
+            task = self.tasks.get(drone.active_task_id)
+            if task is not None and not task.completed and task.assigned_to == drone.drone_id:
+                task.assigned_to = None
+            drone.active_task_id = None
+
     def _release_for_higher_priority(self) -> None:
         jammed = self.mesh.jammed_nodes
         for task in self.tasks.values():
@@ -119,7 +129,12 @@ class SwarmSimulation:
                 continue
             eligible = []
             for drone in self.drones.values():
-                if not drone.alive or drone.drone_id in jammed or drone.battery <= 0.0:
+                if (
+                    not drone.alive
+                    or not drone.position.is_finite()
+                    or drone.drone_id in jammed
+                    or drone.battery <= 0.0
+                ):
                     continue
                 if drone.active_task_id is None:
                     if drone.battery > 10.0:
@@ -189,7 +204,12 @@ class SwarmSimulation:
 
     def _move_drones(self, dt: float) -> None:
         for drone in self.drones.values():
-            if not drone.alive or drone.battery <= 0.0 or drone.active_task_id is None:
+            if (
+                not drone.alive
+                or drone.battery <= 0.0
+                or not drone.position.is_finite()
+                or drone.active_task_id is None
+            ):
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed:
