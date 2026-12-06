@@ -43,6 +43,23 @@ class TestLLMPlanner(unittest.TestCase):
             fallback = planner.plan("Deploy 5 drones in grid")
         self.assertEqual(fallback.drone_count, 5)
 
+    def test_plan_passes_definite_endpoint_and_skips_when_unset(self) -> None:
+        offline = LLMPlanner()
+        with patch.object(offline, "_query_backend") as skipped:
+            offline.plan("Deploy 4 drones in grid")
+        skipped.assert_not_called()
+        body = {
+            "mission_name": "recon",
+            "drone_count": 3,
+            "formation": "line",
+            "waypoints": [{"x": 10, "y": 20, "z": 50}],
+        }
+        planner = LLMPlanner(endpoint="http://127.0.0.1:9/api/chat/")
+        with patch.object(planner, "_query_backend", return_value=body) as query:
+            plan = planner.plan("recon mission")
+        query.assert_called_once_with("recon mission", "http://127.0.0.1:9/api/chat")
+        self.assertEqual(plan.mission_name, "recon")
+
 
 if __name__ == "__main__":
     unittest.main()
