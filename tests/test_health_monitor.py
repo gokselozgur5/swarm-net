@@ -44,6 +44,23 @@ def test_timeout_escalates_to_highest_severity_and_recovers() -> None:
     assert action == FailsafeAction.NONE
 
 
+def test_default_clock_times_out_silent_subsystem_then_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr("swarm_net.health_monitor.time.monotonic", lambda: now[0])
+    mon = HealthMonitor()
+    mon.register(SubsystemConfig("display", timeout_s=1.0, failed_action=FailsafeAction.WARN))
+
+    now[0] = 5.0
+    states, action = mon.evaluate()
+    assert states == {"display": HealthState.FAILED}
+    assert action == FailsafeAction.WARN
+
+    mon.heartbeat("display")
+    states, action = mon.evaluate()
+    assert states == {"display": HealthState.NOMINAL}
+    assert action == FailsafeAction.NONE
+
+
 def test_unknown_subsystem_raises() -> None:
     mon = HealthMonitor()
     with pytest.raises(KeyError):
