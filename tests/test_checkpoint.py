@@ -140,3 +140,32 @@ def test_prepare_failure_keeps_backup_when_primary_is_damaged(tmp_path: Path) ->
     assert backup is not None
     assert backup.step == 1
     assert backup.state == {"phase": "takeoff"}
+
+
+def test_publish_failure_keeps_committed_checkpoint(tmp_path: Path) -> None:
+    path = tmp_path / "mission.json"
+    ckpt = MissionCheckpoint(path)
+    ckpt.save({"phase": "hold"}, step=1)
+    original = os.replace
+
+    def fail_publish(src: str | Path, dst: str | Path) -> None:
+        if Path(dst) == path:
+            raise OSError("publish failed")
+        original(src, dst)
+
+    os.replace = fail_publish
+    try:
+        try:
+            ckpt.save({"phase": "next"}, step=2)
+        except OSError as exc:
+            assert str(exc) == "publish failed"
+        else:
+            raise AssertionError("expected publish failure")
+    finally:
+        os.replace = original
+
+    loaded = MissionCheckpoint(path).load()
+    assert loaded is not None
+    assert loaded.step == 1
+    assert loaded.state == {"phase": "hold"}
+    assert _temps(tmp_path) == []
