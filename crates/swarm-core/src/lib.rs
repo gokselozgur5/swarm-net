@@ -267,6 +267,10 @@ pub use glideslope::{
 pub use gossip::{GossipEntry, GossipNode};
 pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
+pub use icp::{
+    find_correspondences, icp_align_2d, solve_rigid_2d, transform_point, IcpConfig, IcpError,
+    IcpResult, Transform2D,
+};
 pub use icing_guard::{
     classify_icing_risk, classify_pitot_status, compute_dew_point_spread_c,
     compute_pitot_residual_mps, compute_thrust_efficiency_drop, recommend_icing_action,
