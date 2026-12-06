@@ -117,8 +117,16 @@ impl HealthMonitor {
         })
     }
 
-    /// Record or update a node health snapshot.
+    /// Record a snapshot only when its heartbeat is newer than the stored one.
+    ///
+    /// An older import is ignored. An equal timestamp keeps the stored snapshot,
+    /// so repeating the same record leaves the visible status unchanged.
     pub fn record(&mut self, snapshot: NodeHealth) {
+        if let Some(stored) = self.nodes.get(&snapshot.node_id) {
+            if snapshot.last_heartbeat_ms <= stored.last_heartbeat_ms {
+                return;
+            }
+        }
         self.nodes.insert(snapshot.node_id, snapshot);
     }
 
