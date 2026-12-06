@@ -263,6 +263,23 @@ mod tests {
     }
 
     #[test]
+    fn late_record_keeps_status_at_a_fixed_query_time() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record(sample(1, 10_000, 0.1, 90.0, 0.0));
+        let before = mon.status(1, 10_001);
+        assert_eq!(before, NodeStatus::Healthy);
+        mon.record(sample(1, 1, 0.1, 90.0, 0.0));
+        assert_eq!(mon.status(1, 10_001), before);
+        mon.record(sample(1, 10_000, 0.1, 90.0, 0.0));
+        assert_eq!(mon.status(1, 10_001), before);
+        mon.record(sample(1, 10_500, 0.9, 10.0, 0.8));
+        assert_eq!(mon.status(1, 10_501), NodeStatus::Degraded);
+        mon.record(sample(2, 10_500, 0.1, 90.0, 0.0));
+        assert_eq!(mon.status(2, 10_501), NodeStatus::Healthy);
+        assert_eq!(mon.status(1, 10_501), NodeStatus::Degraded);
+    }
+
+    #[test]
     fn default_config_keeps_documented_statuses_reachable() {
         let mut mon = HealthMonitor::try_new(HealthConfig::default()).unwrap();
         mon.record(sample(1, 1_000, 0.1, 90.0, 0.0));
