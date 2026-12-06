@@ -133,6 +133,17 @@ def test_versioned_binary_distinct_from_mapping() -> None:
     assert not verify_inclusion_proof(nested, proof, root)
 
 
+def test_inclusion_verification_requires_trusted_root() -> None:
+    record = {"display": "north-marker"}
+    tree = build_merkle_tree([record])
+    proof = generate_inclusion_proof(tree, 0)
+    trusted_root = tree.root
+    assert verify_inclusion_proof(record, proof, trusted_root)
+    with pytest.raises(TypeError):
+        verify_inclusion_proof(record, proof)
+    assert not verify_inclusion_proof(record, proof, "0" * 64)
+
+
 def test_verification_rejects_malformed_digest_text() -> None:
     from dataclasses import replace
 
