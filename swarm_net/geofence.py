@@ -106,6 +106,8 @@ def _as_zone(value):
         if lo is not None and hi is not None:
             return NoFlyBox(lo, hi)
         box = _box_from_center(value.get("center"), value.get("size"))
+        if box is None:
+            box = _box_from_center(value, value.get("size"))
         if box is not None:
             return box
     return None
