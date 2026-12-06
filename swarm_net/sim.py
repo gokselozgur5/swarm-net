@@ -87,6 +87,7 @@ class SwarmSimulation:
             )
             if drone.is_alive() and heard:
                 drone.last_heartbeat = self.sim_time
+        self._keep_closer_walker()
         self._move_drones(dt)
 
     def _deliver_pending_mission(self) -> None:
@@ -317,6 +318,31 @@ class SwarmSimulation:
             if side is not None:
                 return side
         return straight
+
+    def _keep_closer_walker(self) -> None:
+        """One order has one walker: the drone closest to its target."""
+        groups: dict = {}
+        for drone in self._each_drone():
+            active = drone.active_task_id
+            if not key_is_usable(active):
+                continue
+            task = self.tasks.get(active)
+            if not isinstance(task, Task) or task.is_done() or not task.target_is_finite():
+                continue
+            if drone.drone_id != task.assigned_to:
+                continue
+            groups.setdefault(active, []).append(drone)
+        for active, group in groups.items():
+            if len(group) < 2:
+                continue
+            task = self.tasks.get(active)
+            def rank(drone: DroneState) -> tuple:
+                dist = drone.position.distance_to(task.target) if drone.position_is_finite() else float("inf")
+                return (dist, drone.drone_id)
+            keeper = min(group, key=rank)
+            for drone in group:
+                if drone is not keeper:
+                    drone.active_task_id = None
 
     def _move_drones(self, dt: float) -> None:
         for drone in self._each_drone():
