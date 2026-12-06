@@ -78,6 +78,7 @@ class SwarmSimulation:
                     previous.assigned_to = None
             self.tasks[task.task_id] = task
             drone.active_task_id = task.task_id
+            drone.last_heartbeat = self.sim_time
 
     def _release_blocked_orders(self, dt: float) -> None:
         if self.geofence is None:
