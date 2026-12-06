@@ -41,6 +41,7 @@ def test_config_accepts_integer_count_boundaries(capacity: int, pre: int, post: 
 
 def test_config_stores_integral_floats_as_counts() -> None:
     cfg = FlightRecorderConfig(capacity=4.0, pre_fault_frames=2.0, post_fault_frames=0.0)
+    assert (type(cfg.capacity), type(cfg.pre_fault_frames), type(cfg.post_fault_frames)) == (int, int, int)
     assert (cfg.capacity, cfg.pre_fault_frames, cfg.post_fault_frames) == (4, 2, 0)
 
 
