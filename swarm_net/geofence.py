@@ -76,7 +76,6 @@ class NoFlyCylinder:
             and self.radius >= 0.0
             and _real_number(self.min_z)
             and (top == float("inf") or _real_number(top))
-            and top >= self.min_z
         )
 
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
@@ -84,7 +83,8 @@ class NoFlyCylinder:
         if not self.geometry_is_real():
             return False
         margin = _margin(margin)
-        if pos.z < self.min_z - margin or pos.z > self.max_z + margin:
+        z0, z1 = (self.min_z, self.max_z) if self.min_z <= self.max_z else (self.max_z, self.min_z)
+        if pos.z < z0 - margin or pos.z > z1 + margin:
             return False
         dx = pos.x - self.center_x
         dy = pos.y - self.center_y
