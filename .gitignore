@@ -4,4 +4,3 @@ __pycache__/
 .venv/
 uv.lock
 crates/swarm-core/target/
-crates/swarm-core/Cargo.lock
