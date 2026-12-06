@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import threading
 
 from swarm_net.checkpoint import MissionCheckpoint
@@ -95,3 +96,47 @@ def test_snapshot_failure_leaves_prior_checkpoint(tmp_path: Path) -> None:
     assert loaded is not None
     assert loaded.step == 1
     assert loaded.state == {"phase": "hold"}
+
+
+def _temps(directory: Path) -> list[Path]:
+    return [item for item in directory.iterdir() if item.name.startswith("tmp")]
+
+
+def test_prepare_failure_keeps_backup_when_primary_is_damaged(tmp_path: Path) -> None:
+    path = tmp_path / "mission.json"
+    ckpt = MissionCheckpoint(path)
+    ckpt.save({"phase": "takeoff"}, step=1)
+    ckpt.save({"phase": "cruise"}, step=2)
+    path.write_text("{corrupted-json", encoding="utf-8")
+    original = os.fsync
+
+    def fail_prepare(_fd: int) -> None:
+        raise OSError("prepare failed")
+
+    os.fsync = fail_prepare
+    try:
+        try:
+            ckpt.save({"phase": "next"}, step=3)
+        except OSError as exc:
+            assert str(exc) == "prepare failed"
+        else:
+            raise AssertionError("expected prepare failure")
+    finally:
+        os.fsync = original
+
+    loaded = MissionCheckpoint(path).load()
+    assert loaded is not None
+    assert loaded.step == 1
+    assert loaded.state == {"phase": "takeoff"}
+    assert _temps(tmp_path) == []
+
+    restored = MissionCheckpoint(path)
+    restored.save({"phase": "next"}, step=3)
+    current = restored.load()
+    assert current is not None
+    assert current.step == 3
+    path.write_text("{corrupted-json", encoding="utf-8")
+    backup = MissionCheckpoint(path).load()
+    assert backup is not None
+    assert backup.step == 1
+    assert backup.state == {"phase": "takeoff"}
