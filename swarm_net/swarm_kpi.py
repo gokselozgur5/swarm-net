@@ -388,8 +388,9 @@ class SwarmKpiAggregator:
             raise ValueError("cannot evaluate SLA without samples or explicit timestamp")
         _require_finite("timestamp_s", ref)
         if self._policy.window_s is None:
-            start = min((s.timestamp_s for s in self._samples), default=ref)
-            return (start, ref, [s for s in self._samples if s.timestamp_s <= ref])
+            eligible = [s for s in self._samples if s.timestamp_s <= ref]
+            start = min((s.timestamp_s for s in eligible), default=ref)
+            return (start, ref, eligible)
         start = ref - self._policy.window_s
         return (start, ref, [s for s in self._samples if start <= s.timestamp_s <= ref])
 
