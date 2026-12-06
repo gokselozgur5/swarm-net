@@ -269,3 +269,26 @@ def test_manual_trigger_timestamp_survives_verified_export() -> None:
     idle.record(1.0, "nav", {"i": 1})
     assert idle.dump().trigger_timestamp_s is None
     assert "trigger_timestamp_s" not in idle.dump_json()
+
+
+def test_pre_incident_frame_does_not_fill_post_fault_window() -> None:
+    """A timestamp equal to the marker is the incident, not an earlier frame."""
+    rec = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=1, post_fault_frames=1))
+    rec.trigger_fault("manual", timestamp_s=10)
+    with pytest.raises(ValueError, match="chronology"):
+        rec.record(9, "imu", {"v": 9})
+    assert rec.count == 0 and rec.state == RecorderState.POST_CAPTURE
+    assert rec.fault_marker is not None and rec.fault_marker.post_remaining == 1
+    later = rec.record(11, "imu", {"v": 11})
+    assert later is not None and rec.state == RecorderState.FROZEN
+    assert [frame.timestamp_s for frame in rec.export_window()] == [11.0]
+
+
+def test_backdated_manual_marker_is_rejected() -> None:
+    rec = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=1, post_fault_frames=1))
+    rec.record(10, "nav", {"v": 10})
+    with pytest.raises(ValueError, match="chronology"):
+        rec.trigger_fault("manual", timestamp_s=9)
+    assert rec.state == RecorderState.ARMED and rec.fault_marker is None
+    marker = rec.trigger_fault("manual", timestamp_s=10)
+    assert marker.trigger_timestamp_s == 10.0 and rec.state == RecorderState.POST_CAPTURE
