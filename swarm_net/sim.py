@@ -332,14 +332,24 @@ class SwarmSimulation:
             if drone.drone_id != task.assigned_to:
                 continue
             groups.setdefault(active, []).append(drone)
+        jammed = self.mesh.jammed_nodes if isinstance(self.mesh.jammed_nodes, set) else set()
         for active, group in groups.items():
             if len(group) < 2:
                 continue
             task = self.tasks.get(active)
-            def rank(drone: DroneState) -> tuple:
-                dist = drone.position.distance_to(task.target) if drone.position_is_finite() else float("inf")
-                return (dist, drone.drone_id)
-            keeper = min(group, key=rank)
+            def flyable(drone: DroneState) -> bool:
+                charge = drone.charge()
+                return (
+                    drone.is_alive()
+                    and drone.position_is_finite()
+                    and charge is not None
+                    and charge > 0.0
+                    and drone.drone_id not in jammed
+                )
+            flying = [drone for drone in group if flyable(drone)]
+            if not flying:
+                continue
+            keeper = min(flying, key=lambda drone: (drone.position.distance_to(task.target), drone.drone_id))
             for drone in group:
                 if drone is not keeper:
                     drone.active_task_id = None
