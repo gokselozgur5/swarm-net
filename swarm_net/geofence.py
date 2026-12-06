@@ -232,6 +232,18 @@ class GeofenceManager:
         bounds = self._real_bounds()
         return bounds.clamp(pos) if bounds is not None else pos
 
+    def crawling_out(self, start: Vec3, end: Vec3, goal: Vec3) -> bool:
+        """Return True when a step inside a zone moves closer to the goal."""
+        if self.is_safe(start) or start.distance_to(goal) <= end.distance_to(goal):
+            return False
+        margin = self.safety_margin
+        for zone in self._real_zones():
+            if zone.contains(start, margin):
+                continue
+            if zone.contains(end, margin) or zone.intersects_segment(start, end, margin):
+                return False
+        return True
+
     def leaving(self, start: Vec3, end: Vec3) -> bool:
         """Return True when the step exits a zone without cutting through another."""
         if self.is_safe(start) or not self.is_safe(end):

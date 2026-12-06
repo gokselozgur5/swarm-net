@@ -1393,7 +1393,7 @@ class TestSwarmNet(unittest.TestCase):
         fence = GeofenceManager(zones=[cyl], safety_margin=0.0)
         drones = {
             "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
-            "d2": DroneState("d2", Vec3(100.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(300.0, 0.0, 10.0)),
         }
         order = Task("out", Vec3(80.0, 0.0, 10.0))
         sim = SwarmSimulation(drones, {"out": order}, speed_mps=10.0, geofence=fence)
@@ -1403,7 +1403,7 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.y, 0.0)
         self.assertEqual(order.assigned_to, "d1")
         self.assertFalse(fence.is_safe(drones["d1"].position))
-        self.assertEqual(drones["d2"].position.x, 100.0)
+        self.assertEqual(drones["d2"].position.x, 300.0)
         self.assertFalse(order.completed)
 
     def test_invalid_duration_keeps_the_clock(self) -> None:
