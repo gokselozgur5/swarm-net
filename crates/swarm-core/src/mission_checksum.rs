@@ -178,10 +178,7 @@ pub fn sha256_digest(data: &[u8]) -> Digest256 {
 
 /// Computes a domain-separated Merkle leaf digest (`0x00 || payload`).
 pub fn hash_leaf_bytes(payload: &[u8]) -> Digest256 {
-    let mut buf = Vec::with_capacity(1 + payload.len());
-    buf.push(0x00);
-    buf.extend_from_slice(payload);
-    sha256_digest(&buf)
+    digest_from_state(sha256_state(&[0x00], payload))
 }
 
 /// Computes a domain-separated internal Merkle node digest (`0x01 || left || right`).
