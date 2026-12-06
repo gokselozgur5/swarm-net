@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 import hashlib
 import json
@@ -48,6 +48,9 @@ class FlightFrame:
     channel: str
     payload: dict[str, Any] = field(default_factory=dict)
     fault_flag: bool = False
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "timestamp_s", float(self.timestamp_s))
 
     def to_dict(self) -> dict[str, Any]:
         """Return a deep-copied dictionary representation of this frame."""
@@ -164,6 +167,21 @@ class FlightDump:
     def from_json(cls, raw: str, *, verify: bool = True) -> FlightDump:
         """Deserialize a FlightDump from JSON and optionally verify checksum."""
         data = json.loads(raw)
+        body = {
+            key: data[key]
+            for key in (
+                "vehicle_id",
+                "state",
+                "capacity",
+                "dropped_frames",
+                "trigger_seq",
+                "fault_reason",
+                "frames",
+            )
+        }
+        checksum = str(data.get("checksum_sha256", ""))
+        if verify and checksum != compute_dump_checksum(body):
+            raise ValueError("flight dump checksum mismatch")
         dump = cls(
             vehicle_id=str(data["vehicle_id"]),
             state=RecorderState(str(data["state"])),
@@ -172,10 +190,12 @@ class FlightDump:
             trigger_seq=data["trigger_seq"],
             fault_reason=data["fault_reason"],
             frames=tuple(FlightFrame.from_dict(item) for item in data["frames"]),
-            checksum_sha256=str(data.get("checksum_sha256", "")),
+            checksum_sha256=checksum,
         )
-        if verify and not dump.verify_checksum():
-            raise ValueError("flight dump checksum mismatch")
+        if verify:
+            normalized = compute_dump_checksum(dump.body_dict())
+            if normalized != checksum:
+                dump = replace(dump, checksum_sha256=normalized)
         return dump
 
 
