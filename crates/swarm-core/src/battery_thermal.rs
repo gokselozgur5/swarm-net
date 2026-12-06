@@ -9,6 +9,8 @@ pub enum ThermalAlert {
     Warning,
     /// Temperature exceeds critical threshold; immediate landing required.
     Critical,
+    /// Temperature reading is missing or not finite.
+    Invalid,
 }
 
 /// Configuration parameters for the RC battery thermal model.
@@ -108,5 +110,12 @@ mod tests {
         assert_eq!(classify_alert(49.9, &cfg), ThermalAlert::Nominal);
         assert_eq!(classify_alert(50.0, &cfg), ThermalAlert::Warning);
         assert_eq!(classify_alert(65.0, &cfg), ThermalAlert::Critical);
+    }
+
+    #[test]
+    fn test_classify_alert_missing_reading() {
+        let cfg = BatteryThermalConfig::default();
+        assert_eq!(classify_alert(49.9, &cfg), ThermalAlert::Nominal);
+        assert_eq!(classify_alert(f64::NAN, &cfg), ThermalAlert::Invalid);
     }
 }
