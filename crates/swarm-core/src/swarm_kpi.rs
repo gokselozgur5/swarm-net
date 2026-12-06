@@ -414,6 +414,17 @@ mod tests {
     }
 
     #[test]
+    fn test_equal_weights_agree_across_scales() {
+        let perfect = [100.0; 4];
+        let unit = KpiWeights { packet_loss: 1.0, energy_efficiency: 1.0, formation_error: 1.0, completion_rate: 1.0 };
+        let huge = KpiWeights { packet_loss: 1e308, energy_efficiency: 1e308, formation_error: 1e308, completion_rate: 1e308 };
+        let a = compute_sla_score(perfect, &unit).unwrap();
+        let b = compute_sla_score(perfect, &huge).unwrap();
+        assert!(a.is_finite() && b.is_finite());
+        assert!((a - b).abs() < 1e-9 && (b - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn test_evaluate_sample_and_breach_detection() {
         let cfg = KpiConfig::default();
         let ok_report = evaluate_kpi_sample(&nominal_sample(), &cfg).unwrap();
