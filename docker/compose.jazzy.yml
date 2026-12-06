@@ -22,7 +22,10 @@ services:
     networks:
       - swarm_net
 
+  # tools profile: one-shot CLI. Help exits; do not relaunch it.
+  #   docker compose -f docker/compose.jazzy.yml --profile tools run --rm swarm-net-jazzy
   swarm-net-jazzy:
+    profiles: ["tools"]
     build:
       context: ..
       dockerfile: docker/Dockerfile.jazzy
@@ -32,7 +35,7 @@ services:
     depends_on:
       - zenoh-router
       - micro-xrce-agent
-    restart: unless-stopped
+    restart: "no"
     networks:
       - swarm_net
 
