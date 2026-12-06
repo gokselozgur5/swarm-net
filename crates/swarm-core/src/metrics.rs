@@ -96,4 +96,14 @@ mod tests {
         m.reset();
         assert_eq!(m, SwarmMetrics::default());
     }
+
+    #[test]
+    fn drop_rate_equal_max_counters_is_one_half() {
+        let m = SwarmMetrics {
+            packets_sent: u64::MAX,
+            packets_dropped: u64::MAX,
+            ..SwarmMetrics::default()
+        };
+        assert!((m.drop_rate() - 0.5).abs() < 1e-9);
+    }
 }
