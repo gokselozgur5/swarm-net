@@ -187,6 +187,7 @@ class NodeKpiSummary:
     mean_completion_rate: float
     sla_score: float
     tier: SlaTier
+    history_complete: bool = True
 
 
 @dataclass(frozen=True)
@@ -207,6 +208,7 @@ class MissionSlaSnapshot:
     tier: SlaTier
     breaches: tuple[str, ...]
     sla_met: bool
+    history_complete: bool = True
 
 
 def _clamp_score(value: float) -> float:
@@ -336,6 +338,7 @@ class SwarmKpiAggregator:
         self._samples: list[KpiSample] = []
         self._history: list[MissionSlaSnapshot] = []
         self._latest_ts: float | None = None
+        self._retained_from_s: float | None = None
 
     @property
     def policy(self) -> SlaPolicy:
@@ -367,6 +370,8 @@ class SwarmKpiAggregator:
         _require_finite("min_timestamp_s", min_timestamp_s)
         kept = [s for s in self._samples if s.timestamp_s >= min_timestamp_s]
         removed = len(self._samples) - len(kept)
+        if removed and (self._retained_from_s is None or min_timestamp_s > self._retained_from_s):
+            self._retained_from_s = min_timestamp_s
         self._samples = kept
         return removed
 
@@ -375,6 +380,7 @@ class SwarmKpiAggregator:
         self._samples.clear()
         self._history.clear()
         self._latest_ts = None
+        self._retained_from_s = None
 
     def _active_window(self, timestamp_s: float | None) -> tuple[float, float, list[KpiSample]]:
         ref = timestamp_s if timestamp_s is not None else self._latest_ts
@@ -387,14 +393,20 @@ class SwarmKpiAggregator:
         start = ref - self._policy.window_s
         return (start, ref, [s for s in self._samples if start <= s.timestamp_s <= ref])
 
+    def _history_complete(self, start: float) -> bool:
+        boundary = self._retained_from_s
+        return boundary is None or start >= boundary
+
     def evaluate(self, timestamp_s: float | None = None) -> MissionSlaSnapshot:
         """Compute an SLA snapshot across the active window and append to history."""
         start, end, active = self._active_window(timestamp_s)
+        complete = self._history_complete(start)
         if not active:
+            breaches = ("no_active_samples",) if complete else ("insufficient_history",)
             snap = MissionSlaSnapshot(
                 end, start, end, 0, 0, 0.0, 0.0, 0.0, 0.0,
                 KpiScoreBreakdown(0.0, 0.0, 0.0, 0.0),
-                0.0, SlaTier.BREACH, ("no_active_samples",), False,
+                0.0, SlaTier.BREACH, breaches, False, complete,
             )
             self._history.append(snap)
             return snap
@@ -402,20 +414,23 @@ class SwarmKpiAggregator:
         breakdown = compute_score_breakdown(loss, energy, form, comp, self._policy)
         sla = compute_weighted_sla_score(breakdown, self._policy.weights)
         tier = classify_sla_tier(sla, self._policy)
-        breaches = detect_sla_breaches(loss, energy, form, comp, self._policy)
+        metric_breaches = detect_sla_breaches(loss, energy, form, comp, self._policy)
+        breaches = metric_breaches if complete else ("insufficient_history",) + metric_breaches
         nodes = len({s.node_id for s in active})
         snap = MissionSlaSnapshot(
             end, start, end, len(active), nodes,
             loss, energy, form, comp,
             breakdown, sla, tier, breaches,
-            tier != SlaTier.BREACH and not breaches,
+            complete and tier != SlaTier.BREACH and not metric_breaches,
+            complete,
         )
         self._history.append(snap)
         return snap
 
     def node_breakdown(self, timestamp_s: float | None = None) -> dict[str, NodeKpiSummary]:
         """Return per-node KPI summaries and SLA tiers inside the active window."""
-        _, _, active = self._active_window(timestamp_s)
+        start, _, active = self._active_window(timestamp_s)
+        complete = self._history_complete(start)
         grouped: dict[str, list[KpiSample]] = {}
         for sample in active:
             grouped.setdefault(sample.node_id, []).append(sample)
@@ -434,6 +449,7 @@ class SwarmKpiAggregator:
                 mean_completion_rate=comp,
                 sla_score=sla,
                 tier=classify_sla_tier(sla, self._policy),
+                history_complete=complete,
             )
         return result
 
