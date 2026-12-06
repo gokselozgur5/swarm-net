@@ -310,6 +310,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertGreater(drones["d1"].position.y, held.y)
         self.assertTrue(fence.is_safe(drones["d1"].position))
 
+    def test_named_order_survives_an_idle_heartbeat(self) -> None:
+        """An order named for an idle drone is not handed to a nearer stranger."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(500.0, 0.0, 10.0)),
+        }
+        sim = SwarmSimulation(drones, {}, speed_mps=10.0)
+        for _ in range(5):
+            sim.step(dt=1.0)
+        order = Task("go", Vec3(490.0, 0.0, 10.0))
+        sim.mesh.pending_mission = {"d1": order}
+        held = drones["d1"].position
+        other = drones["d2"].position
+        sim.step(dt=1.0)
+        self.assertEqual(order.assigned_to, "d1")
+        self.assertEqual(drones["d1"].active_task_id, "go")
+        self.assertGreater(drones["d1"].position.x, held.x)
+        self.assertEqual(drones["d2"].position.x, other.x)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
