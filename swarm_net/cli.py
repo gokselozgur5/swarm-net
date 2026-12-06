@@ -4,7 +4,7 @@ import argparse
 from dataclasses import asdict
 import json
 import sys
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from swarm_net.demo import run_demo
 from swarm_net.models import DroneState, Task, Vec3
@@ -78,6 +78,7 @@ def run_cli(argv: Optional[List[str]] = None) -> str:
     sim = build_scenario(args.scenario)
     for _ in range(args.steps):
         sim.step(dt=args.dt)
+    payload: Union[Dict[str, Any], List[Dict[str, Any]]]
     if args.format == "cot":
         payload = export_cot_events(sim)
     else:
