@@ -88,7 +88,9 @@ class SwarmSimulation:
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.completed or task.assigned_to != drone.drone_id:
                 continue
-            if self.geofence.is_safe(self._aim_step(drone, task, dt)):
+            nxt = self._aim_step(drone, task, dt)
+            stalled = nxt == drone.position and nxt != task.target
+            if self.geofence.is_safe(nxt) and not stalled:
                 continue
             task.assigned_to = None
             drone.active_task_id = None
