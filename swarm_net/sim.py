@@ -126,7 +126,7 @@ class SwarmSimulation:
                 and holder.is_alive()
                 and charge is not None
                 and charge > 0.0
-                and holder.drone_id not in self.mesh.jammed_nodes
+                and not self._name_is_jammed(holder.drone_id)
                 and holder.active_task_id == task.task_id
             ):
                 continue
