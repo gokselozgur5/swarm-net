@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import copy
 import hashlib
 import json
 import os
@@ -33,11 +34,13 @@ class MissionCheckpoint:
     def save(self, state: dict[str, Any], step: int = 0) -> Path:
         """Persist state atomically via temp file, fsync, and os.replace."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = asdict(CheckpointData(step=step, state=state, checksum=self._compute_checksum(step, state)))
+        snapshot = copy.deepcopy(state)
+        payload = asdict(CheckpointData(step=step, state=snapshot, checksum=self._compute_checksum(step, snapshot)))
+        encoded = json.dumps(payload, sort_keys=True)
         if self.path.exists():
             os.replace(self.path, self.backup_path)
         with NamedTemporaryFile("w", dir=self.path.parent, delete=False, encoding="utf-8") as tmp:
-            json.dump(payload, tmp, sort_keys=True)
+            tmp.write(encoded)
             tmp.flush()
             os.fsync(tmp.fileno())
             tmp_path = Path(tmp.name)
