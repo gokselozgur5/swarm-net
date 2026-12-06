@@ -113,11 +113,13 @@ class SwarmSimulation:
                 self.tasks.setdefault(task.task_id, task)
                 continue
             holder = self.drones.get(task.assigned_to or "")
+            charge = holder.charge() if holder is not None else None
             if (
                 holder is not None
                 and holder.drone_id != drone_id
                 and holder.is_alive()
-                and holder.battery > 0.0
+                and charge is not None
+                and charge > 0.0
                 and holder.drone_id not in self.mesh.jammed_nodes
                 and holder.active_task_id == task.task_id
             ):
