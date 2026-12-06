@@ -134,8 +134,14 @@ mod tests {
     #[test]
     fn keyexpr_validation_rejects_empty_and_bad_wildcards() {
         assert_eq!(validate_keyexpr(""), Err(ZenohError::EmptyKeyExpr));
-        assert!(matches!(validate_keyexpr("swarm//telemetry"), Err(ZenohError::InvalidWildcard(_))));
-        assert!(matches!(validate_keyexpr("swarm/a*b/pos"), Err(ZenohError::InvalidWildcard(_))));
+        assert!(matches!(
+            validate_keyexpr("swarm//telemetry"),
+            Err(ZenohError::InvalidWildcard(_))
+        ));
+        assert!(matches!(
+            validate_keyexpr("swarm/a*b/pos"),
+            Err(ZenohError::InvalidWildcard(_))
+        ));
         assert!(validate_keyexpr("swarm/*/pos").is_ok());
         assert!(validate_keyexpr("swarm/**").is_ok());
     }
@@ -156,16 +162,24 @@ mod tests {
         };
         router.register("swarm/alpha/uav-01/cmd", qos).unwrap();
         assert_eq!(router.qos_for("swarm/alpha/uav-01/cmd"), Some(qos));
-        router.publish("swarm/alpha/uav-01/cmd", vec![1, 2, 3]).unwrap();
+        router
+            .publish("swarm/alpha/uav-01/cmd", vec![1, 2, 3])
+            .unwrap();
         let drained = router.drain_topic("swarm/alpha/uav-01/cmd").unwrap();
         assert_eq!(drained, vec![vec![1, 2, 3]]);
-        assert!(router.drain_topic("swarm/alpha/uav-01/cmd").unwrap().is_empty());
+        assert!(router
+            .drain_topic("swarm/alpha/uav-01/cmd")
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
     fn publish_unregistered_topic_returns_route_not_found() {
         let mut router = ZenohTopicRouter::new();
         let err = router.publish("swarm/alpha/missing", vec![9]).unwrap_err();
-        assert_eq!(err, ZenohError::RouteNotFound("swarm/alpha/missing".to_string()));
+        assert_eq!(
+            err,
+            ZenohError::RouteNotFound("swarm/alpha/missing".to_string())
+        );
     }
 }

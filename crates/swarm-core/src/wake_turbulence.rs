@@ -55,18 +55,28 @@ impl WakeConfig {
     /// Validates geometry angles, decay scales, and velocity thresholds.
     pub fn validate(&self) -> Result<(), WakeError> {
         let vals = [
-            self.cone_half_angle_rad, self.max_wake_length_m, self.downwash_sink_ratio,
-            self.core_radius_ratio, self.decay_distance_m, self.caution_velocity_mps,
-            self.hazard_velocity_mps, self.severe_velocity_mps,
-            self.lateral_margin_m, self.vertical_margin_m,
+            self.cone_half_angle_rad,
+            self.max_wake_length_m,
+            self.downwash_sink_ratio,
+            self.core_radius_ratio,
+            self.decay_distance_m,
+            self.caution_velocity_mps,
+            self.hazard_velocity_mps,
+            self.severe_velocity_mps,
+            self.lateral_margin_m,
+            self.vertical_margin_m,
         ];
         if vals.iter().any(|v| !v.is_finite()) {
             return Err(WakeError::InvalidConfig("config fields must be finite"));
         }
-        if self.cone_half_angle_rad <= 0.0 || self.cone_half_angle_rad >= std::f64::consts::FRAC_PI_2
-            || self.max_wake_length_m <= 0.0 || self.decay_distance_m <= 0.0
-            || self.core_radius_ratio <= 0.0 || self.downwash_sink_ratio < 0.0
-            || self.lateral_margin_m < 0.0 || self.vertical_margin_m < 0.0
+        if self.cone_half_angle_rad <= 0.0
+            || self.cone_half_angle_rad >= std::f64::consts::FRAC_PI_2
+            || self.max_wake_length_m <= 0.0
+            || self.decay_distance_m <= 0.0
+            || self.core_radius_ratio <= 0.0
+            || self.downwash_sink_ratio < 0.0
+            || self.lateral_margin_m < 0.0
+            || self.vertical_margin_m < 0.0
         {
             return Err(WakeError::InvalidConfig("invalid wake geometry parameter"));
         }
@@ -154,7 +164,9 @@ pub fn estimate_circulation_m2s(
         return Err(WakeError::NonFiniteInput);
     }
     if mass_kg <= 0.0 || airspeed_mps < 0.0 || span_m <= 0.0 || air_density_kgm3 <= 0.0 {
-        return Err(WakeError::InvalidGeometry("physical wake inputs must be positive"));
+        return Err(WakeError::InvalidGeometry(
+            "physical wake inputs must be positive",
+        ));
     }
     let effective_speed = airspeed_mps.max(MIN_WAKE_AIRSPEED_MPS);
     Ok((mass_kg * GRAVITY_MPS2) / (air_density_kgm3 * effective_speed * span_m))
@@ -185,17 +197,27 @@ pub fn compute_wake_geometry(
     let axial_dist_m = rel.dot(axis);
     let clamped_axial = axial_dist_m.max(0.0);
     let sink_z = -clamped_axial * config.downwash_sink_ratio * horiz_frac;
-    let center = leader.position_m.add(axis.scale(clamped_axial)).add(Vec3::new(0.0, 0.0, sink_z));
+    let center = leader
+        .position_m
+        .add(axis.scale(clamped_axial))
+        .add(Vec3::new(0.0, 0.0, sink_z));
     let offset = follower_pos.sub(center);
     let perp = offset.sub(axis.scale(offset.dot(axis)));
     let radial_dist_m = perp.norm();
     let lateral_offset_m = (perp.x * perp.x + perp.y * perp.y).sqrt();
     let vertical_offset_m = follower_pos.z - center.z;
-    let cone_radius_m = 0.5 * leader.rotor_span_m + clamped_axial * config.cone_half_angle_rad.tan();
-    let in_wake_cone =
-        axial_dist_m > 0.0 && axial_dist_m <= config.max_wake_length_m && radial_dist_m <= cone_radius_m;
+    let cone_radius_m =
+        0.5 * leader.rotor_span_m + clamped_axial * config.cone_half_angle_rad.tan();
+    let in_wake_cone = axial_dist_m > 0.0
+        && axial_dist_m <= config.max_wake_length_m
+        && radial_dist_m <= cone_radius_m;
     Ok(WakeGeometry {
-        axial_dist_m, radial_dist_m, lateral_offset_m, vertical_offset_m, cone_radius_m, in_wake_cone,
+        axial_dist_m,
+        radial_dist_m,
+        lateral_offset_m,
+        vertical_offset_m,
+        cone_radius_m,
+        in_wake_cone,
     })
 }
 
@@ -224,7 +246,9 @@ pub fn induced_tangential_velocity_mps(
         return Err(WakeError::NonFiniteInput);
     }
     if circulation_m2s < 0.0 || span_m <= 0.0 || radial_dist_m < 0.0 {
-        return Err(WakeError::InvalidGeometry("invalid vortex velocity query parameter"));
+        return Err(WakeError::InvalidGeometry(
+            "invalid vortex velocity query parameter",
+        ));
     }
     if axial_dist_m <= 0.0 || axial_dist_m > config.max_wake_length_m {
         return Ok(0.0);
@@ -236,7 +260,11 @@ pub fn induced_tangential_velocity_mps(
 }
 
 /// Classifies encounter severity from induced velocity and cone membership.
-pub fn classify_wake_severity(velocity_mps: f64, in_wake_cone: bool, config: &WakeConfig) -> WakeSeverity {
+pub fn classify_wake_severity(
+    velocity_mps: f64,
+    in_wake_cone: bool,
+    config: &WakeConfig,
+) -> WakeSeverity {
     if velocity_mps >= config.severe_velocity_mps {
         WakeSeverity::Severe
     } else if velocity_mps >= config.hazard_velocity_mps {
@@ -256,12 +284,20 @@ pub fn advise_wake_separation(
 ) -> Result<SeparationAdvisory, WakeError> {
     let g = compute_wake_geometry(leader, follower_pos, config)?;
     let v_tan = induced_tangential_velocity_mps(
-        leader.circulation_m2s, leader.rotor_span_m, g.axial_dist_m, g.radial_dist_m, config,
+        leader.circulation_m2s,
+        leader.rotor_span_m,
+        g.axial_dist_m,
+        g.radial_dist_m,
+        config,
     )?;
     let r_c = vortex_core_radius_m(leader.rotor_span_m, g.axial_dist_m, config);
     let core_peak = decayed_circulation_m2s(leader.circulation_m2s, g.axial_dist_m, config)
         / (4.0 * std::f64::consts::PI * r_c);
-    let v_eff = if g.in_wake_cone { v_tan.max(core_peak) } else { v_tan };
+    let v_eff = if g.in_wake_cone {
+        v_tan.max(core_peak)
+    } else {
+        v_tan
+    };
     let severity = classify_wake_severity(v_eff, g.in_wake_cone, config);
     let safe_lat = g.cone_radius_m + config.lateral_margin_m;
     let safe_vert = g.cone_radius_m + config.vertical_margin_m;
@@ -275,8 +311,16 @@ pub fn advise_wake_separation(
         induced_velocity_mps: v_eff,
         safe_lateral_sep_m: safe_lat,
         safe_vertical_sep_m: safe_vert,
-        recommended_lateral_shift_m: if active { (safe_lat - g.lateral_offset_m).max(0.0) } else { 0.0 },
-        recommended_climb_m: if active { (safe_vert - g.vertical_offset_m).max(0.0) } else { 0.0 },
+        recommended_lateral_shift_m: if active {
+            (safe_lat - g.lateral_offset_m).max(0.0)
+        } else {
+            0.0
+        },
+        recommended_climb_m: if active {
+            (safe_vert - g.vertical_offset_m).max(0.0)
+        } else {
+            0.0
+        },
     })
 }
 
@@ -326,7 +370,10 @@ mod tests {
             estimate_circulation_m2s(-1.0, 10.0, 1.6, 1.225),
             Err(WakeError::InvalidGeometry(_))
         ));
-        assert_eq!(estimate_circulation_m2s(8.0, f64::INFINITY, 1.6, 1.225), Err(WakeError::NonFiniteInput));
+        assert_eq!(
+            estimate_circulation_m2s(8.0, f64::INFINITY, 1.6, 1.225),
+            Err(WakeError::NonFiniteInput)
+        );
     }
 
     #[test]
@@ -337,7 +384,10 @@ mod tests {
         assert!(trail.in_wake_cone && (trail.axial_dist_m - 20.0).abs() < 1e-9);
         let ahead = compute_wake_geometry(&leader, Vec3::new(10.0, 0.0, 50.0), &cfg).unwrap();
         assert!(!ahead.in_wake_cone && ahead.axial_dist_m < 0.0);
-        let hover = WakeLeader { velocity_mps: Vec3::default(), ..leader };
+        let hover = WakeLeader {
+            velocity_mps: Vec3::default(),
+            ..leader
+        };
         let below = compute_wake_geometry(&hover, Vec3::new(0.0, 0.2, 42.0), &cfg).unwrap();
         assert!(below.in_wake_cone && (below.axial_dist_m - 8.0).abs() < 1e-9);
     }
@@ -356,7 +406,10 @@ mod tests {
     #[test]
     fn separation_advisory_and_batch_guard_recommend_clear_offsets() {
         let cfg = WakeConfig::default();
-        let leader = WakeLeader { circulation_m2s: 25.0, ..sample_leader() };
+        let leader = WakeLeader {
+            circulation_m2s: 25.0,
+            ..sample_leader()
+        };
         let inside = Vec3::new(-15.0, 0.0, 49.1);
         let clear = Vec3::new(-15.0, 15.0, 50.0);
         let ahead = Vec3::new(15.0, 0.0, 50.0);

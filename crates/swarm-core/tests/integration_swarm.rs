@@ -2,8 +2,8 @@ use std::net::UdpSocket;
 
 use swarm_core::{
     assign_tasks, generate_formation, orca_step, separation_vector, AgentState, AvoidanceConfig,
-    BeaconAdapter, Bid, CotEvent, CotPoint, FailoverReason, FormationKind, JamZone,
-    JammingFilter, TakSender, TakTransport, TelemetryRecorder, Vec3, WireFrame,
+    BeaconAdapter, Bid, CotEvent, CotPoint, FailoverReason, FormationKind, JamZone, JammingFilter,
+    TakSender, TakTransport, TelemetryRecorder, Vec3, WireFrame,
 };
 
 fn build_fleet_positions(count: usize, spacing: f64) -> Vec<Vec3> {

@@ -171,6 +171,9 @@ mod tests {
         let gust = estimate_gust(&samples);
         assert!((gust.mean_speed_mps - 11.0).abs() < 1e-6);
         assert!((gust.gust_spread_mps - 7.0).abs() < 1e-6);
-        assert_eq!(evaluate_wind_shear(&samples, &cfg), WindShearAlert::Critical);
+        assert_eq!(
+            evaluate_wind_shear(&samples, &cfg),
+            WindShearAlert::Critical
+        );
     }
 }

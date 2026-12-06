@@ -72,9 +72,18 @@ mod tests {
 
     fn sample_anchors() -> Vec<UwbAnchor> {
         vec![
-            UwbAnchor { id: 1, position: Vec3::new(0.0, 0.0, 2.0) },
-            UwbAnchor { id: 2, position: Vec3::new(10.0, 0.0, 2.0) },
-            UwbAnchor { id: 3, position: Vec3::new(0.0, 10.0, 2.0) },
+            UwbAnchor {
+                id: 1,
+                position: Vec3::new(0.0, 0.0, 2.0),
+            },
+            UwbAnchor {
+                id: 2,
+                position: Vec3::new(10.0, 0.0, 2.0),
+            },
+            UwbAnchor {
+                id: 3,
+                position: Vec3::new(0.0, 10.0, 2.0),
+            },
         ]
     }
 
@@ -86,7 +95,8 @@ mod tests {
             .iter()
             .map(|a| UwbMeasurement {
                 anchor_id: a.id,
-                distance_m: ((target.x - a.position.x).powi(2) + (target.y - a.position.y).powi(2)).sqrt(),
+                distance_m: ((target.x - a.position.x).powi(2) + (target.y - a.position.y).powi(2))
+                    .sqrt(),
                 rssi_dbm: -60.0,
             })
             .collect();
@@ -98,10 +108,24 @@ mod tests {
     #[test]
     fn test_trilaterate_2d_errors() {
         let anchors = sample_anchors();
-        let short = vec![UwbMeasurement { anchor_id: 1, distance_m: 5.0, rssi_dbm: -60.0 }];
-        assert_eq!(trilaterate_2d(&anchors, &short), Err(UwbError::InsufficientAnchors));
+        let short = vec![UwbMeasurement {
+            anchor_id: 1,
+            distance_m: 5.0,
+            rssi_dbm: -60.0,
+        }];
+        assert_eq!(
+            trilaterate_2d(&anchors, &short),
+            Err(UwbError::InsufficientAnchors)
+        );
 
-        let neg = vec![UwbMeasurement { anchor_id: 1, distance_m: -1.0, rssi_dbm: -60.0 }];
-        assert_eq!(trilaterate_2d(&anchors, &neg), Err(UwbError::InvalidDistance));
+        let neg = vec![UwbMeasurement {
+            anchor_id: 1,
+            distance_m: -1.0,
+            rssi_dbm: -60.0,
+        }];
+        assert_eq!(
+            trilaterate_2d(&anchors, &neg),
+            Err(UwbError::InvalidDistance)
+        );
     }
 }
