@@ -251,6 +251,9 @@ class SwarmSimulation:
 
     def _adopt_replaced_orders(self) -> None:
         for drone in self._each_drone():
+            if not drone.name_is_real():
+                drone.active_task_id = None
+                continue
             charge = drone.charge()
             if (
                 not drone.is_alive()
