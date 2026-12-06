@@ -7,6 +7,7 @@ Lightweight Foxglove Studio panel extension for monitoring `/swarm/state` and di
 ```bash
 npm install
 npm run build
+npm run package
 npm run local-install
 ```
 
