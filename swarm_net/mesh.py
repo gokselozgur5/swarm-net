@@ -53,5 +53,10 @@ class MeshNetwork:
                 if isinstance(span, bool) or not isinstance(span, (int, float)):
                     continue
                 if src.position.distance_to(dst.position) <= span:
-                    if self._rng.random() >= self.packet_loss:
+                    loss = self.packet_loss
+                    if (
+                        isinstance(loss, bool)
+                        or not isinstance(loss, (int, float))
+                        or self._rng.random() >= loss
+                    ):
                         src.neighbors.add(dst_id)
