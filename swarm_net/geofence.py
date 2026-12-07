@@ -26,6 +26,18 @@ def _point_is_real(pos) -> bool:
     )
 
 
+def _finite_corner(corner):
+    """Return a finite corner, opening a one-item component."""
+    if _point_is_real(corner):
+        return corner
+    if not isinstance(corner, Vec3):
+        return None
+    coords = tuple(_opened_number(value) for value in (corner.x, corner.y, corner.z))
+    if all(_real_number(value) for value in coords):
+        return Vec3(*coords)
+    return None
+
+
 def _box_is_real(lo, hi) -> bool:
     """Return True when both corners are finite and ordered."""
     return (
@@ -272,14 +284,7 @@ class NoFlyBox:
 
     def _corner(self, corner: Vec3) -> Vec3 | None:
         """Return a finite corner, opening a one-item component."""
-        if _point_is_real(corner):
-            return corner
-        if not isinstance(corner, Vec3):
-            return None
-        coords = tuple(_opened_number(value) for value in (corner.x, corner.y, corner.z))
-        if all(_real_number(value) for value in coords):
-            return Vec3(*coords)
-        return None
+        return _finite_corner(corner)
 
     def geometry_is_real(self) -> bool:
         """Return True when both corners are finite points."""
@@ -327,18 +332,22 @@ class GeofenceBounds:
 
     def geometry_is_real(self) -> bool:
         """Return True when both corners are finite points."""
-        return _point_is_real(self.min_corner) and _point_is_real(self.max_corner)
+        return _finite_corner(self.min_corner) is not None and _finite_corner(self.max_corner) is not None
 
     def clamp(self, pos: Vec3) -> Vec3:
         """Clamp pos to stay within the operational bounds."""
+        lo, hi = _finite_corner(self.min_corner), _finite_corner(self.max_corner)
+        if lo is None or hi is None:
+            return pos
+
         def axis(value: float, a: float, b: float) -> float:
-            lo, hi = (a, b) if a <= b else (b, a)
-            return min(max(value, lo), hi)
+            low, high = (a, b) if a <= b else (b, a)
+            return min(max(value, low), high)
 
         return Vec3(
-            x=axis(pos.x, self.min_corner.x, self.max_corner.x),
-            y=axis(pos.y, self.min_corner.y, self.max_corner.y),
-            z=axis(pos.z, self.min_corner.z, self.max_corner.z),
+            x=axis(pos.x, lo.x, hi.x),
+            y=axis(pos.y, lo.y, hi.y),
+            z=axis(pos.z, lo.z, hi.z),
         )
 
 
