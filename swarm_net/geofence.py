@@ -270,9 +270,20 @@ class NoFlyBox:
     min_corner: Vec3
     max_corner: Vec3
 
+    def _corner(self, corner: Vec3) -> Vec3 | None:
+        """Return a finite corner, opening a one-item component."""
+        if _point_is_real(corner):
+            return corner
+        if not isinstance(corner, Vec3):
+            return None
+        coords = tuple(_opened_number(value) for value in (corner.x, corner.y, corner.z))
+        if all(_real_number(value) for value in coords):
+            return Vec3(*coords)
+        return None
+
     def geometry_is_real(self) -> bool:
         """Return True when both corners are finite points."""
-        return _point_is_real(self.min_corner) and _point_is_real(self.max_corner)
+        return self._corner(self.min_corner) is not None and self._corner(self.max_corner) is not None
 
     def _axis(self, a: float, b: float) -> tuple[float, float]:
         return (a, b) if a <= b else (b, a)
@@ -282,9 +293,10 @@ class NoFlyBox:
         if not self.geometry_is_real():
             return False
         margin = _margin(margin)
-        lx, hx = self._axis(self.min_corner.x, self.max_corner.x)
-        ly, hy = self._axis(self.min_corner.y, self.max_corner.y)
-        lz, hz = self._axis(self.min_corner.z, self.max_corner.z)
+        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
+        lx, hx = self._axis(lo.x, hi.x)
+        ly, hy = self._axis(lo.y, hi.y)
+        lz, hz = self._axis(lo.z, hi.z)
         return lx - margin <= pos.x <= hx + margin and ly - margin <= pos.y <= hy + margin and lz - margin <= pos.z <= hz + margin
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
@@ -292,13 +304,14 @@ class NoFlyBox:
         if not self.geometry_is_real():
             return False
         margin = _margin(margin)
+        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
         t_lo, t_hi = 0.0, 1.0
-        for v0, dv, lo, hi in (
-            (start.x, end.x - start.x, self.min_corner.x - margin, self.max_corner.x + margin),
-            (start.y, end.y - start.y, self.min_corner.y - margin, self.max_corner.y + margin),
-            (start.z, end.z - start.z, self.min_corner.z - margin, self.max_corner.z + margin),
+        for v0, dv, a, b in (
+            (start.x, end.x - start.x, lo.x, hi.x),
+            (start.y, end.y - start.y, lo.y, hi.y),
+            (start.z, end.z - start.z, lo.z, hi.z),
         ):
-            clipped = _clip_axis(v0, dv, lo, hi, t_lo, t_hi)
+            clipped = _clip_axis(v0, dv, a - margin, b + margin, t_lo, t_hi)
             if clipped is None:
                 return False
             t_lo, t_hi = clipped
