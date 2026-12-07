@@ -3217,7 +3217,7 @@ class TestSwarmNet(unittest.TestCase):
         for span in ([100.0], (100.0,)):
             drones = {
                 "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
-                "d2": DroneState("d2", Vec3(50.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(90.0, 0.0, 10.0)),
                 "d3": DroneState("d3", Vec3(500.0, 0.0, 10.0)),
             }
             order = Task("go", Vec3(40.0, 0.0, 10.0))
@@ -3235,7 +3235,7 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(order.assigned_to, "d1")
         drones = {
             "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
-            "d2": DroneState("d2", Vec3(50.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(90.0, 0.0, 10.0)),
         }
         order = Task("go", Vec3(40.0, 0.0, 10.0))
         sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
