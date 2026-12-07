@@ -218,7 +218,9 @@ class SwarmSimulation:
         if not isinstance(pending, dict) or not pending:
             return
         for stored_id, task in list(pending.items()):
-            drone_id = stored_id[0] if isinstance(stored_id, tuple) and len(stored_id) == 1 else stored_id
+            drone_id = stored_id
+            while isinstance(drone_id, tuple) and len(drone_id) == 1:
+                drone_id = drone_id[0]
             opened = task
             while isinstance(opened, (list, tuple)) and len(opened) == 1:
                 opened = opened[0]
