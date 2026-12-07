@@ -119,7 +119,10 @@ class SwarmSimulation:
             raise ValueError("drones must be a map")
         if not isinstance(self.mesh, MeshNetwork):
             raise ValueError("mesh must be a network")
-        advanced = self.sim_time + dt
+        clock = _opened_number(self.sim_time)
+        if isinstance(clock, bool) or not isinstance(clock, (int, float)) or not math.isfinite(clock):
+            raise ValueError("simulation clock must stay finite")
+        advanced = clock + dt
         if not math.isfinite(advanced):
             raise ValueError("simulation clock must stay finite")
         self.sim_time = advanced
