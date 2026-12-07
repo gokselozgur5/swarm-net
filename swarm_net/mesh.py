@@ -41,7 +41,7 @@ class MeshNetwork:
         if isinstance(nodes, (list, tuple, frozenset, set)):
             names = set()
             for name in nodes:
-                if isinstance(name, (list, tuple)) and len(name) == 1:
+                while isinstance(name, (list, tuple)) and len(name) == 1:
                     name = name[0]
                 if isinstance(name, str) and name:
                     names.add(name)
