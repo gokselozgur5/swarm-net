@@ -17,7 +17,7 @@ class MeshNetwork:
     ) -> None:
         self.comm_range = comm_range
         self.packet_loss = packet_loss
-        self._rng = random.Random(seed)
+        self._rng = random.Random(_opened_number(seed))
         self.jammed_nodes: set[str] = set()
         self.pending_mission: Dict[str, Task] | None = None
 
