@@ -200,6 +200,9 @@ class SwarmSimulation:
     def _deliver_pending_mission(self) -> None:
         """Hand a pending order to the named drone unless that drone is jammed."""
         pending = self.mesh.pending_mission
+        if isinstance(pending, (list, tuple)) and len(pending) == 1 and isinstance(pending[0], dict):
+            pending = pending[0]
+            self.mesh.pending_mission = pending
         if not isinstance(pending, dict) or not pending:
             return
         for stored_id, task in list(pending.items()):
