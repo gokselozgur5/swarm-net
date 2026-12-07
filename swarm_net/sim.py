@@ -56,12 +56,9 @@ class SwarmSimulation:
 
     def _fence(self) -> GeofenceManager | None:
         fence = self.geofence
-        if (
-            isinstance(fence, (list, tuple))
-            and len(fence) == 1
-            and isinstance(fence[0], (GeofenceManager, GeofenceBounds, dict))
-        ):
+        while isinstance(fence, (list, tuple)) and len(fence) == 1:
             fence = fence[0]
+        if fence is not self.geofence:
             self.geofence = fence
         if isinstance(self.geofence, GeofenceManager):
             return self.geofence
