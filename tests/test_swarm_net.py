@@ -3856,6 +3856,34 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(drones["d1"].position.x, 20.0)
             self.assertEqual(drones["d1"].position.y, 0.0)
 
+    def test_nested_fence_is_respected(self) -> None:
+        """A fence nested in one-item sequences must still shape the walk."""
+        cylinder = NoFlyCylinder(15.0, 0.0, radius=5.0, min_z=0.0, max_z=40.0)
+        for wrap in (
+            lambda fence: ((fence,),),
+            lambda fence: [[fence]],
+        ):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            fence = GeofenceManager(zones=(cylinder,), safety_margin=0.0)
+            sim = SwarmSimulation(drones, {"go": order}, geofence=wrap(fence), speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertFalse(cylinder.contains(drones["d1"].position, 0.0))
+            self.assertGreater(drones["d1"].position.y, 0.0)
+            self.assertLess(drones["d1"].position.x, 10.0)
+        edge = GeofenceBounds(Vec3(0.0, -50.0, 0.0), Vec3(20.0, 50.0, 50.0))
+        for wrap in (
+            lambda bounds: ((bounds,),),
+            lambda bounds: [[bounds]],
+        ):
+            drones = {"d1": DroneState("d1", Vec3(15.0, 0.0, 10.0))}
+            order = Task("go", Vec3(80.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, {"go": order}, geofence=wrap(edge), speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].position.x, 20.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
