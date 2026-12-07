@@ -60,7 +60,9 @@ class MeshNetwork:
                     continue
                 self.comm_range = span
                 if src.position.distance_to(dst.position) <= span:
-                    loss = self.packet_loss
+                    loss = _opened_number(self.packet_loss)
+                    if not isinstance(loss, bool) and isinstance(loss, (int, float)):
+                        self.packet_loss = loss
                     roll = getattr(self._rng, "random", None)
                     rolled = roll() if callable(roll) else None
                     if (
