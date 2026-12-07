@@ -27,8 +27,8 @@ def _point_is_real(pos) -> bool:
 
 
 def _finite_corner(corner):
-    """Return a finite corner, opening a one-item sequence or component."""
-    if isinstance(corner, (list, tuple)) and len(corner) == 1:
+    """Return a finite corner, opening nested one-item sequences or a component."""
+    while isinstance(corner, (list, tuple)) and len(corner) == 1:
         corner = corner[0]
     if _point_is_real(corner):
         return corner
