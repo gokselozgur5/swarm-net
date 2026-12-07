@@ -63,7 +63,11 @@ class Task:
 
     def order_id_is_real(self) -> bool:
         """Return True when the order id is a non-empty string."""
-        return isinstance(self.task_id, str) and bool(self.task_id)
+        value = _opened_number(self.task_id)
+        if isinstance(value, str) and value:
+            self.task_id = value
+            return True
+        return False
 
     def priority_is_real(self) -> bool:
         """Return True when priority is a finite number."""
