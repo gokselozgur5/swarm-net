@@ -3212,6 +3212,39 @@ class TestSwarmNet(unittest.TestCase):
             self.assertIsNone(drones[assignee].active_task_id)
             self.assertEqual(drones[assignee].position.x, held)
 
+    def test_wrapped_comm_range_discovers_neighbors(self) -> None:
+        """A comm range stored in a one-item sequence must still find a neighbor."""
+        for span in ([100.0], (100.0,)):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(50.0, 0.0, 10.0)),
+                "d3": DroneState("d3", Vec3(500.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {"go": order},
+                speed_mps=10.0,
+                mesh=MeshNetwork(comm_range=span, packet_loss=0.0),
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].neighbors, {"d2"})
+            self.assertEqual(drones["d2"].neighbors, {"d1"})
+            self.assertEqual(drones["d3"].neighbors, set())
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(order.assigned_to, "d1")
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(50.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.mesh.comm_range = [100.0]
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].neighbors, {"d2"})
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
