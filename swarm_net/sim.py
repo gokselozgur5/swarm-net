@@ -125,6 +125,10 @@ class SwarmSimulation:
             self.drones = drones
         if not isinstance(self.drones, dict):
             raise ValueError("drones must be a map")
+        mesh = self.mesh
+        if isinstance(mesh, (list, tuple)) and len(mesh) == 1 and isinstance(mesh[0], MeshNetwork):
+            mesh = mesh[0]
+            self.mesh = mesh
         if not isinstance(self.mesh, MeshNetwork):
             raise ValueError("mesh must be a network")
         clock = _opened_number(self.sim_time)
