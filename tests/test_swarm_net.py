@@ -3815,6 +3815,47 @@ class TestSwarmNet(unittest.TestCase):
             self.assertLess(drones["d1"].position.x, 10.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_nested_corner_object_is_respected(self) -> None:
+        """A corner nested in one-item sequences must still shape the walk."""
+        lo, hi = Vec3(10.0, -5.0, 0.0), Vec3(20.0, 5.0, 40.0)
+        clean = NoFlyBox(lo, hi)
+        for zone in (
+            NoFlyBox(((lo,),), hi),
+            NoFlyBox([[lo]], hi),
+            NoFlyBox(lo, ((hi,),)),
+            NoFlyBox(lo, [[hi]]),
+        ):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {"go": order},
+                geofence=GeofenceManager(zones=zone, safety_margin=0.0),
+                speed_mps=10.0,
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertFalse(clean.contains(drones["d1"].position, 0.0))
+            self.assertGreater(drones["d1"].position.y, 0.0)
+            self.assertLess(drones["d1"].position.x, 10.0)
+        origin, edge = Vec3(0.0, -50.0, 0.0), Vec3(20.0, 50.0, 50.0)
+        for bounds in (
+            GeofenceBounds(origin, ((edge,),)),
+            GeofenceBounds(origin, [[edge]]),
+            GeofenceBounds(((origin,),), edge),
+        ):
+            drones = {"d1": DroneState("d1", Vec3(15.0, 0.0, 10.0))}
+            order = Task("go", Vec3(80.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {"go": order},
+                geofence=GeofenceManager(bounds=bounds, safety_margin=0.0),
+                speed_mps=10.0,
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].position.x, 20.0)
+            self.assertEqual(drones["d1"].position.y, 0.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
