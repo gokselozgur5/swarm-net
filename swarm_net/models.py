@@ -55,7 +55,11 @@ class Task:
 
     def is_done(self) -> bool:
         """Return True only when the order is finished."""
-        return self.completed is True
+        value = _opened_number(self.completed)
+        if value is True:
+            self.completed = True
+            return True
+        return False
 
     def order_id_is_real(self) -> bool:
         """Return True when the order id is a non-empty string."""
