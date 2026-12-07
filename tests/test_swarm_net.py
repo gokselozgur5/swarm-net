@@ -3385,6 +3385,26 @@ class TestSwarmNet(unittest.TestCase):
             self.assertEqual(order.assigned_to, "d1")
             self.assertFalse(order.completed)
 
+    def test_wrapped_pending_name_retargets(self) -> None:
+        """An order addressed in a one-item sequence must turn from the current position."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(10.0, 0.0, 10.0), battery=5.0),
+        }
+        first = Task("t1", Vec3(100.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"t1": first}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        held = drones["d1"].position
+        self.assertGreater(held.x, 0.0)
+        nxt = Task("t2", Vec3(held.x, 80.0, 10.0))
+        sim.mesh.pending_mission = {("d1",): nxt}
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "t2")
+        self.assertEqual(nxt.assigned_to, "d1")
+        self.assertIsNone(first.assigned_to)
+        self.assertAlmostEqual(drones["d1"].position.x, held.x)
+        self.assertGreater(drones["d1"].position.y, held.y)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
