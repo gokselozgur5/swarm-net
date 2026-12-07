@@ -3245,6 +3245,39 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(drones["d1"].position.x, 10.0)
         self.assertEqual(order.assigned_to, "d1")
 
+    def test_wrapped_packet_loss_drops_the_link(self) -> None:
+        """A packet loss stored in a one-item sequence must still drop the link."""
+        for loss in ([1.0], (1.0,)):
+            drones = {
+                "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(90.0, 0.0, 10.0)),
+            }
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                drones,
+                {"go": order},
+                speed_mps=10.0,
+                mesh=MeshNetwork(comm_range=100.0, packet_loss=loss, seed=1),
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(drones["d1"].neighbors, set())
+            self.assertEqual(drones["d2"].neighbors, set())
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(drones["d2"].position.x, 90.0)
+            self.assertEqual(order.assigned_to, "d1")
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(90.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.mesh.packet_loss = [1.0]
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].neighbors, set())
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertEqual(drones["d2"].position.x, 90.0)
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
