@@ -80,7 +80,7 @@ def _box_from_center(center, size):
 
 def _center_xy(center):
     """Return the horizontal center from a point, numbers, or x/y fields."""
-    if isinstance(center, (list, tuple)) and len(center) == 1:
+    while isinstance(center, (list, tuple)) and len(center) == 1:
         center = center[0]
     if isinstance(center, (list, tuple)) and len(center) in (2, 3):
         opened = tuple(_opened_number(item) for item in center)
