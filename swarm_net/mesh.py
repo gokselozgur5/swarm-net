@@ -3,7 +3,7 @@
 import random
 from typing import Dict, List
 
-from swarm_net.models import DroneState, Task
+from swarm_net.models import DroneState, Task, _opened_number
 
 
 class MeshNetwork:
@@ -55,9 +55,10 @@ class MeshNetwork:
                 dst = drones[dst_id]
                 if not isinstance(dst, DroneState) or not dst.is_alive() or not dst.position_is_finite():
                     continue
-                span = self.comm_range
+                span = _opened_number(self.comm_range)
                 if isinstance(span, bool) or not isinstance(span, (int, float)):
                     continue
+                self.comm_range = span
                 if src.position.distance_to(dst.position) <= span:
                     loss = self.packet_loss
                     roll = getattr(self._rng, "random", None)
