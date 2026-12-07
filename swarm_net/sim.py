@@ -135,6 +135,9 @@ class SwarmSimulation:
             self.tasks = tasks
         if not isinstance(self.tasks, dict):
             raise ValueError("tasks must be a map")
+        for key, task in list(self.tasks.items()):
+            if isinstance(task, (list, tuple)) and len(task) == 1 and isinstance(task[0], Task):
+                self.tasks[key] = task[0]
         drones = self.drones
         if isinstance(drones, (list, tuple)) and len(drones) == 1 and isinstance(drones[0], dict):
             drones = drones[0]
