@@ -213,6 +213,9 @@ class SwarmSimulation:
             return
         for stored_id, task in list(pending.items()):
             drone_id = stored_id[0] if isinstance(stored_id, tuple) and len(stored_id) == 1 else stored_id
+            if isinstance(task, (list, tuple)) and len(task) == 1 and isinstance(task[0], Task):
+                task = task[0]
+                pending[stored_id] = task
             if isinstance(task, Task):
                 point = _finite_point(task.target)
                 if point is not None:
