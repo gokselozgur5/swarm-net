@@ -194,15 +194,22 @@ class NoFlyCylinder:
     min_z: float = 0.0
     max_z: float = float("inf")
 
+    def _measured(self):
+        """Return the cylinder numbers, opening a one-item sequence."""
+        return tuple(
+            _opened_number(value)
+            for value in (self.center_x, self.center_y, self.radius, self.min_z, self.max_z)
+        )
+
     def geometry_is_real(self) -> bool:
         """Return True when the cylinder can be measured."""
-        top = self.max_z
+        center_x, center_y, radius, min_z, top = self._measured()
         return (
-            _real_number(self.center_x)
-            and _real_number(self.center_y)
-            and _real_number(self.radius)
-            and self.radius >= 0.0
-            and _real_number(self.min_z)
+            _real_number(center_x)
+            and _real_number(center_y)
+            and _real_number(radius)
+            and radius >= 0.0
+            and _real_number(min_z)
             and (top == float("inf") or _real_number(top))
         )
 
@@ -210,24 +217,26 @@ class NoFlyCylinder:
         """Return True if pos lies inside the cylinder plus margin."""
         if not self.geometry_is_real():
             return False
+        center_x, center_y, radius, min_z, max_z = self._measured()
         margin = _margin(margin)
-        z0, z1 = (self.min_z, self.max_z) if self.min_z <= self.max_z else (self.max_z, self.min_z)
+        z0, z1 = (min_z, max_z) if min_z <= max_z else (max_z, min_z)
         if pos.z < z0 - margin or pos.z > z1 + margin:
             return False
-        dx = pos.x - self.center_x
-        dy = pos.y - self.center_y
-        return math.hypot(dx, dy) <= self.radius + margin
+        dx = pos.x - center_x
+        dy = pos.y - center_y
+        return math.hypot(dx, dy) <= radius + margin
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the cylinder expanded by margin."""
         if not self.geometry_is_real():
             return False
+        center_x, center_y, radius, min_z, max_z = self._measured()
         margin = _margin(margin)
         clipped = _clip_axis(
             start.z,
             end.z - start.z,
-            self.min_z - margin,
-            self.max_z + margin,
+            min_z - margin,
+            max_z + margin,
             0.0,
             1.0,
         )
@@ -240,17 +249,17 @@ class NoFlyCylinder:
         sx, sy = (t_hi - t_lo) * dx, (t_hi - t_lo) * dy
         ss = sx * sx + sy * sy
         if ss <= 1e-12:
-            return math.hypot(ax - self.center_x, ay - self.center_y) <= self.radius + margin
+            return math.hypot(ax - center_x, ay - center_y) <= radius + margin
         u = max(
             0.0,
             min(
                 1.0,
-                ((self.center_x - ax) * sx + (self.center_y - ay) * sy) / ss,
+                ((center_x - ax) * sx + (center_y - ay) * sy) / ss,
             ),
         )
         return (
-            math.hypot(ax + u * sx - self.center_x, ay + u * sy - self.center_y)
-            <= self.radius + margin
+            math.hypot(ax + u * sx - center_x, ay + u * sy - center_y)
+            <= radius + margin
         )
 
 
