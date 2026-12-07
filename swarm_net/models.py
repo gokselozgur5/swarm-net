@@ -92,7 +92,11 @@ class DroneState:
 
     def is_alive(self) -> bool:
         """Return True only when the alive flag is the boolean True."""
-        return self.alive is True
+        value = _opened_number(self.alive)
+        if value is True:
+            self.alive = True
+            return True
+        return False
 
     def position_is_finite(self) -> bool:
         """Return True when position is a finite point."""
