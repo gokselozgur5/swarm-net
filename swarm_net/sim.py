@@ -124,8 +124,9 @@ class SwarmSimulation:
             raise ValueError("heartbeat_timeout must be a finite, non-negative number")
         self.coordinator.heartbeat_timeout = timeout
         tasks = self.tasks
-        if isinstance(tasks, (list, tuple)) and len(tasks) == 1 and isinstance(tasks[0], dict):
+        while isinstance(tasks, (list, tuple)) and len(tasks) == 1:
             tasks = tasks[0]
+        if tasks is not self.tasks:
             self.tasks = tasks
         if not isinstance(self.tasks, dict):
             raise ValueError("tasks must be a map")
