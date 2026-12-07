@@ -145,8 +145,11 @@ class SwarmSimulation:
         if not isinstance(self.drones, dict):
             raise ValueError("drones must be a map")
         for key, drone in list(self.drones.items()):
-            if isinstance(drone, (list, tuple)) and len(drone) == 1 and isinstance(drone[0], DroneState):
-                self.drones[key] = drone[0]
+            opened = drone
+            while isinstance(opened, (list, tuple)) and len(opened) == 1:
+                opened = opened[0]
+            if opened is not drone:
+                self.drones[key] = opened
         mesh = self.mesh
         if isinstance(mesh, (list, tuple)) and len(mesh) == 1 and isinstance(mesh[0], MeshNetwork):
             mesh = mesh[0]
