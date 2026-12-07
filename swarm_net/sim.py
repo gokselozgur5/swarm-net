@@ -151,8 +151,9 @@ class SwarmSimulation:
             if opened is not drone:
                 self.drones[key] = opened
         mesh = self.mesh
-        if isinstance(mesh, (list, tuple)) and len(mesh) == 1 and isinstance(mesh[0], MeshNetwork):
+        while isinstance(mesh, (list, tuple)) and len(mesh) == 1:
             mesh = mesh[0]
+        if mesh is not self.mesh:
             self.mesh = mesh
         if not isinstance(self.mesh, MeshNetwork):
             raise ValueError("mesh must be a network")
