@@ -4194,6 +4194,24 @@ class TestSwarmNet(unittest.TestCase):
             self.assertLess(drones["d1"].position.x, 10.0)
             self.assertEqual(order.assigned_to, "d1")
 
+    def test_zone_set_value_is_not_flown_through(self) -> None:
+        """A zone set nested in a map must not be flown through."""
+        cylinder = NoFlyCylinder(15.0, 0.0, radius=5.0, min_z=0.0, max_z=40.0)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(
+            drones,
+            {"go": order},
+            geofence=GeofenceManager(zones={"z": {((cylinder,),)}}, safety_margin=0.0),
+            speed_mps=10.0,
+        )
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertFalse(cylinder.contains(drones["d1"].position, 0.0))
+        self.assertGreater(drones["d1"].position.y, 0.0)
+        self.assertLess(drones["d1"].position.x, 10.0)
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_jam_dict_stops_the_walker(self) -> None:
         """A jam map of names must stop that drone."""
         drones = {
