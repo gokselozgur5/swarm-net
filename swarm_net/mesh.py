@@ -31,20 +31,25 @@ class MeshNetwork:
 
     def discover_neighbors(self, drones: Dict[str, DroneState]) -> None:
         """Update neighbor sets for all alive drones within communication range."""
-        if not isinstance(self.jammed_nodes, set):
-            nodes = self.jammed_nodes
-            if (
-                isinstance(nodes, (list, tuple))
-                and len(nodes) == 1
-                and isinstance(nodes[0], (set, frozenset))
-            ):
-                nodes = nodes[0]
-            if isinstance(nodes, (list, tuple, frozenset, set)):
-                self.jammed_nodes = {name for name in nodes if isinstance(name, str) and name}
-            elif isinstance(nodes, str) and nodes:
-                self.jammed_nodes = {nodes}
-            else:
-                self.jammed_nodes = set()
+        nodes = self.jammed_nodes
+        if (
+            isinstance(nodes, (list, tuple))
+            and len(nodes) == 1
+            and isinstance(nodes[0], (set, frozenset))
+        ):
+            nodes = nodes[0]
+        if isinstance(nodes, (list, tuple, frozenset, set)):
+            names = set()
+            for name in nodes:
+                if isinstance(name, (list, tuple)) and len(name) == 1:
+                    name = name[0]
+                if isinstance(name, str) and name:
+                    names.add(name)
+            self.jammed_nodes = names
+        elif isinstance(nodes, str) and nodes:
+            self.jammed_nodes = {nodes}
+        elif not isinstance(self.jammed_nodes, set):
+            self.jammed_nodes = set()
         ids: List[str] = list(drones.keys())
         for src_id in ids:
             src = drones[src_id]
