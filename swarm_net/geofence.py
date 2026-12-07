@@ -392,7 +392,19 @@ class GeofenceManager:
             if isinstance(item, (set, frozenset)) or (
                 isinstance(item, (list, tuple)) and _as_zone(item) is None
             ):
-                flat.extend(item)
+                for inner in item:
+                    while (
+                        isinstance(inner, (list, tuple))
+                        and len(inner) == 1
+                        and _as_zone(inner) is None
+                    ):
+                        inner = inner[0]
+                    if isinstance(inner, (set, frozenset)) or (
+                        isinstance(inner, (list, tuple)) and _as_zone(inner) is None
+                    ):
+                        flat.extend(inner)
+                    else:
+                        flat.append(inner)
             else:
                 flat.append(item)
         return [zone for item in flat if (zone := _as_zone(item)) is not None]
