@@ -3405,6 +3405,22 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(drones["d1"].position.x, held.x)
         self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_wrapped_task_map_is_walked(self) -> None:
+        """An order book stored in a one-item sequence must still walk."""
+        for book in (
+            lambda order: ({"go": order},),
+            lambda order: [{"go": order}],
+        ):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation(drones, book(order), speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertIsInstance(sim.tasks, dict)
+            self.assertEqual(drones["d1"].position.x, 10.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
