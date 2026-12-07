@@ -42,6 +42,14 @@ class MeshNetwork:
                 if isinstance(name, str) and name:
                     names.add(name)
             self.jammed_nodes = names
+        elif isinstance(nodes, dict):
+            names = set()
+            for name in nodes:
+                while isinstance(name, tuple) and len(name) == 1:
+                    name = name[0]
+                if isinstance(name, str) and name:
+                    names.add(name)
+            self.jammed_nodes = names
         elif isinstance(nodes, str) and nodes:
             self.jammed_nodes = {nodes}
         elif not isinstance(self.jammed_nodes, set):
