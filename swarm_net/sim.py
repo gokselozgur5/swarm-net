@@ -104,6 +104,14 @@ class SwarmSimulation:
         ):
             raise ValueError("speed_mps must be a finite, non-negative number")
         self.speed_mps = speed
+        coordinator = self.coordinator
+        if (
+            isinstance(coordinator, (list, tuple))
+            and len(coordinator) == 1
+            and isinstance(coordinator[0], SwarmCoordinator)
+        ):
+            coordinator = coordinator[0]
+            self.coordinator = coordinator
         timeout = _opened_number(self.coordinator.heartbeat_timeout)
         if (
             isinstance(timeout, bool)
