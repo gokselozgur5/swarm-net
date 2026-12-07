@@ -3908,6 +3908,22 @@ class TestSwarmNet(unittest.TestCase):
             self.assertAlmostEqual(drones["d1"].position.x, held.x)
             self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_nested_order_is_walked(self) -> None:
+        """An order nested in one-item sequences must still be walked."""
+        for book in (
+            lambda order: {"go": ((order,),)},
+            lambda order: {"go": [[order]]},
+        ):
+            drone = DroneState("d1", Vec3(0.0, 0.0, 10.0))
+            order = Task("go", Vec3(40.0, 0.0, 10.0))
+            sim = SwarmSimulation({"d1": drone}, book(order), speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertIsInstance(sim.tasks["go"], Task)
+            self.assertEqual(drone.position.x, 10.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
