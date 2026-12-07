@@ -16,7 +16,9 @@ def _finite_point(value):
     if isinstance(value, Vec3) and value.is_finite():
         return value
     coords = None
-    if isinstance(value, (list, tuple)) and len(value) == 3:
+    if isinstance(value, Vec3):
+        coords = tuple(_opened_number(item) for item in (value.x, value.y, value.z))
+    elif isinstance(value, (list, tuple)) and len(value) == 3:
         coords = tuple(_opened_number(item) for item in value)
     elif isinstance(value, dict):
         coords = tuple(_opened_number(value.get(name)) for name in ("x", "y", "z"))
