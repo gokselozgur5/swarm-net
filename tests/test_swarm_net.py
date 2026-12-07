@@ -3553,6 +3553,32 @@ class TestSwarmNet(unittest.TestCase):
             self.assertAlmostEqual(drones["d1"].position.x, held.x)
             self.assertGreater(drones["d1"].position.y, held.y)
 
+    def test_wrapped_bounds_map_holds_the_edge(self) -> None:
+        """A bounds map stored in a one-item sequence must hold the edge."""
+        raw = {
+            "min_x": 0.0,
+            "min_y": 0.0,
+            "min_z": 0.0,
+            "max_x": 20.0,
+            "max_y": 40.0,
+            "max_z": 40.0,
+        }
+        for book in ((raw,), [raw]):
+            drone = DroneState("d1", Vec3(15.0, 0.0, 10.0))
+            order = Task("go", Vec3(80.0, 0.0, 10.0))
+            sim = SwarmSimulation(
+                {"d1": drone},
+                {"go": order},
+                geofence=book,
+                speed_mps=10.0,
+            )
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drone.position.x, 20.0)
+            self.assertEqual(drone.position.y, 0.0)
+            self.assertEqual(order.assigned_to, "d1")
+            self.assertFalse(order.completed)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
