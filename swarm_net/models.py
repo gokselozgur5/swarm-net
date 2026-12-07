@@ -6,9 +6,9 @@ from typing import Optional
 
 
 def _opened_number(value):
-    """Return a number stored in a one-item sequence, or the value itself."""
-    if isinstance(value, (list, tuple)) and len(value) == 1:
-        return value[0]
+    """Return a value stored in nested one-item sequences, or the value itself."""
+    while isinstance(value, (list, tuple)) and len(value) == 1:
+        value = value[0]
     return value
 
 
