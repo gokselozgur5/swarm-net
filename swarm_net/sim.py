@@ -55,6 +55,14 @@ class SwarmSimulation:
                 yield drone
 
     def _fence(self) -> GeofenceManager | None:
+        fence = self.geofence
+        if (
+            isinstance(fence, (list, tuple))
+            and len(fence) == 1
+            and isinstance(fence[0], GeofenceManager)
+        ):
+            fence = fence[0]
+            self.geofence = fence
         if isinstance(self.geofence, GeofenceManager):
             return self.geofence
         if isinstance(self.geofence, (NoFlyCylinder, NoFlyBox)):
