@@ -174,13 +174,14 @@ class SwarmSimulation:
         pending = self.mesh.pending_mission
         if not isinstance(pending, dict) or not pending:
             return
-        for drone_id, task in list(pending.items()):
+        for stored_id, task in list(pending.items()):
+            drone_id = stored_id[0] if isinstance(stored_id, tuple) and len(stored_id) == 1 else stored_id
             if isinstance(task, Task):
                 point = _finite_point(task.target)
                 if point is not None:
                     task.target = point
             if not isinstance(task, Task) or task.is_done() or not task.target_is_finite() or not task.order_id_is_real():
-                del pending[drone_id]
+                del pending[stored_id]
                 continue
             drone = self.drones.get(drone_id)
             if not isinstance(drone, DroneState):
@@ -189,7 +190,7 @@ class SwarmSimulation:
                 if task.assigned_to in (None, drone_id):
                     task.assigned_to = None
                 self.tasks[task.task_id] = task
-                del pending[drone_id]
+                del pending[stored_id]
                 continue
             name = drone.drone_id if drone.name_is_real() else drone_id
             if self._name_is_jammed(name):
