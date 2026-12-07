@@ -137,8 +137,9 @@ class SwarmSimulation:
             if opened is not task:
                 self.tasks[key] = opened
         drones = self.drones
-        if isinstance(drones, (list, tuple)) and len(drones) == 1 and isinstance(drones[0], dict):
+        while isinstance(drones, (list, tuple)) and len(drones) == 1:
             drones = drones[0]
+        if drones is not self.drones:
             self.drones = drones
         if not isinstance(self.drones, dict):
             raise ValueError("drones must be a map")
