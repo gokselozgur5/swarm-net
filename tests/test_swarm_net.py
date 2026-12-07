@@ -3312,6 +3312,28 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(order.assigned_to, "d1")
         self.assertIs(drones["d1"].alive, True)
 
+    def test_wrapped_completed_flag_holds_the_vehicle(self) -> None:
+        """A completed flag stored in a one-item sequence must hold the vehicle."""
+        for flag in ([True], (True,)):
+            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+            order = Task("go", Vec3(40.0, 0.0, 10.0), completed=flag)
+            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+            sim.step(dt=1.0)
+            self.assertEqual(sim.sim_time, 1.0)
+            self.assertEqual(drones["d1"].position.x, 0.0)
+            self.assertIsNone(order.assigned_to)
+            self.assertIs(order.completed, True)
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        order.completed = [True]
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertIs(order.completed, True)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
