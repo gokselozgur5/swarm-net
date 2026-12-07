@@ -383,6 +383,12 @@ class GeofenceManager:
             return []
         flat = []
         for item in zones:
+            while (
+                isinstance(item, (list, tuple))
+                and len(item) == 1
+                and _as_zone(item) is None
+            ):
+                item = item[0]
             if isinstance(item, (set, frozenset)) or (
                 isinstance(item, (list, tuple)) and _as_zone(item) is None
             ):
