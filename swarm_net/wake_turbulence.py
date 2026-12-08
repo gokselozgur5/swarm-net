@@ -281,14 +281,15 @@ class WakeTurbulenceGuard:
         )
         if best is None:
             self._confirm_count = 0
-            nom = SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, self.config.min_lateral_margin_m, self.config.min_vertical_margin_m, 0.0, 0.0, "no_sources")
-            return WakeTurbulenceReport(timestamp_s, None, None, None, nom, self.hold_latched)
-        src_id, geom, vel, adv = best
-        self._confirm_count = self._confirm_count + 1 if adv.severity == WakeSeverity.CRITICAL else 0
-        if self._confirm_count >= self.config.hold_confirm_steps:
-            self.hold_latched = True
-        elif adv.severity == WakeSeverity.CRITICAL:
-            adv = SeparationAdvisory(WakeSeverity.WARNING, WakeAdvisoryAction.OFFSET_LATERAL, adv.required_lateral_m, adv.required_vertical_m, adv.lateral_delta_m, adv.vertical_delta_m, adv.reason)
+            adv = SeparationAdvisory(WakeSeverity.NOMINAL, WakeAdvisoryAction.CLEAR, self.config.min_lateral_margin_m, self.config.min_vertical_margin_m, 0.0, 0.0, "no_sources")
+            src_id = geom = vel = None
+        else:
+            src_id, geom, vel, adv = best
+            self._confirm_count = self._confirm_count + 1 if adv.severity == WakeSeverity.CRITICAL else 0
+            if self._confirm_count >= self.config.hold_confirm_steps:
+                self.hold_latched = True
+            elif adv.severity == WakeSeverity.CRITICAL:
+                adv = SeparationAdvisory(WakeSeverity.WARNING, WakeAdvisoryAction.OFFSET_LATERAL, adv.required_lateral_m, adv.required_vertical_m, adv.lateral_delta_m, adv.vertical_delta_m, adv.reason)
         if self.hold_latched:
             adv = SeparationAdvisory(WakeSeverity.CRITICAL, WakeAdvisoryAction.HOLD_SEPARATION, adv.required_lateral_m, adv.required_vertical_m, adv.lateral_delta_m, adv.vertical_delta_m, "hold_latched")
         return WakeTurbulenceReport(timestamp_s, src_id, geom, vel, adv, self.hold_latched)
