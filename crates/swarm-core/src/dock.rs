@@ -18,6 +18,7 @@ pub enum DockError {
     SlotEmpty,
     InvalidTransition,
     StationInFault,
+    InvalidStateOfCharge,
 }
 
 /// A single physical docking pad within a station.
@@ -77,6 +78,9 @@ impl DockStation {
         if slot.occupant_id.is_none() {
             return Err(DockError::SlotEmpty);
         }
+        if !initial_soc_pct.is_finite() {
+            return Err(DockError::InvalidStateOfCharge);
+        }
         slot.state = DockState::Charging;
         slot.soc_pct = initial_soc_pct.clamp(0.0, 100.0);
         Ok(())
@@ -85,6 +89,9 @@ impl DockStation {
     /// Advances charging for all active `Charging` slots by `dt_sec`.
     pub fn tick(&mut self, dt_sec: f32) {
         let delta = self.charge_rate_pct_per_sec * dt_sec.max(0.0);
+        if !delta.is_finite() {
+            return;
+        }
         for slot in &mut self.slots {
             if slot.state == DockState::Charging {
                 slot.soc_pct = (slot.soc_pct + delta).min(100.0);
