@@ -72,13 +72,14 @@ impl TimestampExchange {
 pub fn compute_exchange_sample(exchange: TimestampExchange) -> Result<ClockSample, ClockSyncError> {
     exchange.validate()?;
     let rtt_s = (exchange.t4_rx_s - exchange.t1_tx_s) - (exchange.t3_tx_s - exchange.t2_rx_s);
-    if rtt_s < 0.0 {
-        return Err(ClockSyncError::NegativeRtt);
-    }
     let offset_s =
         0.5 * ((exchange.t2_rx_s - exchange.t1_tx_s) + (exchange.t3_tx_s - exchange.t4_rx_s));
     let local_midpoint_s = 0.5 * (exchange.t1_tx_s + exchange.t4_rx_s);
     let remote_midpoint_s = 0.5 * (exchange.t2_rx_s + exchange.t3_tx_s);
+    ensure_finite(&[rtt_s, offset_s, local_midpoint_s, remote_midpoint_s])?;
+    if rtt_s < 0.0 {
+        return Err(ClockSyncError::NegativeRtt);
+    }
     Ok(ClockSample {
         local_midpoint_s,
         remote_midpoint_s,
