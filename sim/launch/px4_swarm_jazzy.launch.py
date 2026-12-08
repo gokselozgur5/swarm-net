@@ -7,7 +7,7 @@ from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 
 
-def _build_core_processes(world_path: str, dds_port: str, zenoh_port: str) -> list:
+def _build_core_processes(world_path: str, dds_port: str, zenoh_port: str, zenoh_host: str) -> list:
     """Create Gazebo Harmonic, Micro-XRCE-DDS Agent, and Zenoh bridge processes."""
     gazebo = ExecuteProcess(
         cmd=["gz", "sim", "-r", world_path],
@@ -18,7 +18,7 @@ def _build_core_processes(world_path: str, dds_port: str, zenoh_port: str) -> li
         output="screen",
     )
     zenoh_bridge = ExecuteProcess(
-        cmd=["zenoh-bridge-ros2dds", "-l", f"tcp/0.0.0.0:{zenoh_port}"],
+        cmd=["zenoh-bridge-ros2dds", "-l", f"tcp/{zenoh_host}:{zenoh_port}"],
         output="screen",
     )
     return [gazebo, uxrce_agent, zenoh_bridge]
@@ -30,7 +30,8 @@ def _spawn_px4_swarm(context) -> list:
     world_path = LaunchConfiguration("world").perform(context)
     dds_port = LaunchConfiguration("dds_port").perform(context)
     zenoh_port = LaunchConfiguration("zenoh_port").perform(context)
-    actions = _build_core_processes(world_path, dds_port, zenoh_port)
+    zenoh_host = LaunchConfiguration("zenoh_host").perform(context)
+    actions = _build_core_processes(world_path, dds_port, zenoh_port, zenoh_host)
     for idx in range(num_drones):
         actions.append(
             ExecuteProcess(
@@ -53,6 +54,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("num_drones", default_value="4"),
         DeclareLaunchArgument("world", default_value=default_world),
         DeclareLaunchArgument("dds_port", default_value="8888"),
+        DeclareLaunchArgument("zenoh_host", default_value="127.0.0.1"),
         DeclareLaunchArgument("zenoh_port", default_value="7447"),
         OpaqueFunction(function=_spawn_px4_swarm),
     ])
