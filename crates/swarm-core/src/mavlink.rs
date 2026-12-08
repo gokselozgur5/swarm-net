@@ -153,6 +153,19 @@ mod tests {
     }
 
     #[test]
+    fn rejects_fields_that_do_not_fit_the_header() {
+        assert_eq!(
+            encode_v2(0, 1, 1, 0, 0, &[0; 256]),
+            Err(MavlinkError::InvalidPayloadLength(256))
+        );
+        assert!(encode_v2(0, 1, 1, 0x1000000, 0, &[]).is_err());
+        let frame = encode_v2(0, 1, 1, 0xffffff, 0, &[42; 255]).unwrap();
+        let (header, payload) = decode_v2(&frame, 0).unwrap();
+        assert_eq!(header.msgid, 0xffffff);
+        assert_eq!(payload, &[42; 255]);
+    }
+
+    #[test]
     fn heartbeat_roundtrip_v2() {
         let hb = Heartbeat {
             custom_mode: 42,

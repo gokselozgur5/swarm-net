@@ -67,3 +67,10 @@ def test_incompatible_headers_are_rejected_before_payload_processing() -> None:
         header[2] = flags
         with pytest.raises(ValueError, match="incompatibility flags"):
             decode_frame(bytes(header))
+
+
+def test_encode_payload_length_boundary() -> None:
+    payload = bytes(255)
+    assert decode_frame(encode_frame(0, payload))[-1] == payload
+    with pytest.raises(ValueError):
+        encode_frame(0, bytes(256))
