@@ -10,6 +10,35 @@ from swarm_net.audit_log import ARCHIVE_RECEIPT_VERSION, GENESIS_HASH, AuditEntr
 EMPTY_ARCHIVE_DIGEST = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 
+def test_receipt_describes_one_revision_during_append(monkeypatch):
+    log = MissionAuditLog()
+    log.append("reading", "archive", {"text": "first\nline"})
+    serialize = log.to_jsonl
+    before = MissionAuditLog.from_jsonl(serialize())
+    serialized = threading.Event()
+    appended = threading.Event()
+    receipts = []
+
+    def paused_serialization():
+        raw = serialize()
+        serialized.set()
+        assert appended.wait(timeout=5)
+        return raw
+
+    monkeypatch.setattr(log, "to_jsonl", paused_serialization)
+    worker = threading.Thread(target=lambda: receipts.append(log.archive_receipt()))
+    worker.start()
+    try:
+        assert serialized.wait(timeout=5)
+        log.append("reading", "archive", {"value": 2})
+    finally:
+        appended.set()
+        worker.join(timeout=5)
+    assert len(receipts) == 1
+    assert before.verify_archive(receipts[0]) is None
+    assert MissionAuditLog.from_jsonl(serialize()).verify_archive(receipts[0]) == "count"
+
+
 def test_append_and_verify_chain():
     log = MissionAuditLog()
     e0 = log.append("MISSION_START", "coordinator", {"mission": "alpha"}, timestamp="2026-01-01T00:00:00Z")
