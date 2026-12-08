@@ -29,6 +29,7 @@ pub struct GeoLocation {
 /// Civil UTC date and time components.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UtcTimestamp {
+    /// Gregorian civil year in the inclusive range 1 through 9999.
     pub year: i32,
     pub month: u8,
     pub day: u8,
@@ -74,6 +75,9 @@ impl UtcTimestamp {
     pub fn validate(&self) -> Result<(), SunHeadingError> {
         if !self.second.is_finite() {
             return Err(SunHeadingError::NonFiniteInput);
+        }
+        if !(1..=9999).contains(&self.year) {
+            return Err(SunHeadingError::InvalidTimestamp("year must be 1..=9999"));
         }
         if !(1..=12).contains(&self.month) {
             return Err(SunHeadingError::InvalidTimestamp("month must be 1..=12"));
