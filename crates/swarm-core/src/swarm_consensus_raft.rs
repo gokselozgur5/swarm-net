@@ -229,9 +229,11 @@ impl RaftNode {
 
 impl RaftNode {
     fn step_down(&mut self, new_term: u64, now_s: f64) {
+        if new_term > self.current_term {
+            self.voted_for = None;
+        }
         self.current_term = new_term;
         self.role = RaftRole::Follower;
-        self.voted_for = None;
         self.leader_id = None;
         self.votes_granted.clear();
         self.lease_acks.clear();
