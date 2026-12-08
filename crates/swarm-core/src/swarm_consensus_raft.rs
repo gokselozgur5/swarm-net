@@ -9,6 +9,7 @@ pub enum RaftError {
     InvalidInput,
     NotLeader,
     StaleTerm,
+    TermExhausted,
 }
 
 /// Consensus role of a node within the current Raft term.
@@ -254,7 +255,10 @@ impl RaftNode {
     /// Transitions node to Candidate for the next term and returns a `VoteRequest`.
     pub fn start_election(&mut self, now_s: f64) -> Result<VoteRequest, RaftError> {
         validate_time(now_s)?;
-        self.current_term += 1;
+        self.current_term = self
+            .current_term
+            .checked_add(1)
+            .ok_or(RaftError::TermExhausted)?;
         self.role = RaftRole::Candidate;
         self.voted_for = Some(self.node_id);
         self.leader_id = None;
@@ -512,7 +516,7 @@ mod tests {
         node.current_term = u64::MAX - 1;
         assert_eq!(node.start_election(1.0).unwrap().term, u64::MAX);
         let before = node.snapshot(2.0).unwrap();
-        assert!(node.start_election(2.0).is_err());
+        assert_eq!(node.start_election(2.0), Err(RaftError::TermExhausted));
         assert_eq!(node.snapshot(2.0).unwrap(), before);
     }
 
