@@ -161,9 +161,9 @@ class SwarmConsensusRaft:
             self._become_leader(now_s)
         return VoteRequest(self.current_term, self.node_id, self.last_log_index, self.last_log_term, now_s)
 
-    def handle_vote_request(self, req: VoteRequest) -> VoteResponse:
-        """Evaluate vote request with split-brain lease guard and log freshness check."""
-        if self.has_valid_lease(req.now_s) and self.leader_id != req.candidate_id:
+    def handle_vote_request(self, req: VoteRequest, now_s: float) -> VoteResponse:
+        """Evaluate a vote request at the receiver's local receipt time."""
+        if self.has_valid_lease(now_s) and self.leader_id != req.candidate_id:
             return VoteResponse(self.current_term, self.node_id, False, "active_leader_lease")
         if req.term < self.current_term:
             return VoteResponse(self.current_term, self.node_id, False, "stale_term")
@@ -173,7 +173,7 @@ class SwarmConsensusRaft:
         fresh = is_log_fresh(req.last_log_term, req.last_log_index, self.last_log_term, self.last_log_index)
         if eligible and fresh:
             self.voted_for = req.candidate_id
-            self.last_heartbeat_s = req.now_s
+            self.last_heartbeat_s = now_s
             return VoteResponse(self.current_term, self.node_id, True, "granted")
         return VoteResponse(self.current_term, self.node_id, False, "rejected")
 
@@ -199,8 +199,8 @@ class SwarmConsensusRaft:
             raise RuntimeError("leader lease expired; stepped down")
         return HeartbeatRequest(self.current_term, self.node_id, self.commit_index, now_s)
 
-    def handle_heartbeat(self, req: HeartbeatRequest) -> HeartbeatResponse:
-        """Accept leader heartbeat, update follower lease, and advance commit index."""
+    def handle_heartbeat(self, req: HeartbeatRequest, now_s: float) -> HeartbeatResponse:
+        """Update the follower lease using the local receipt time and advance the commit index."""
         if req.term < self.current_term:
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         if req.term > self.current_term:
@@ -216,8 +216,8 @@ class SwarmConsensusRaft:
             self.votes_received.clear()
         if self.role != RaftRole.LEADER:
             self.leader_id = req.leader_id
-        self.last_heartbeat_s = req.now_s
-        self.lease_expires_s = req.now_s + self.config.lease_duration_s
+        self.last_heartbeat_s = now_s
+        self.lease_expires_s = now_s + self.config.lease_duration_s
         self.commit_index = max(self.commit_index, req.commit_index)
         return HeartbeatResponse(self.current_term, self.node_id, True, self.lease_expires_s)
 
