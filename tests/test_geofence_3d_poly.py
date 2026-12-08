@@ -100,3 +100,14 @@ def test_push_out_vector_keep_out_shortest_exit_and_swarm_eval() -> None:
     assert results["d1"].push_out == Vec3(0.0, 0.0, 0.0)
     assert results["d2"].inside is False
     assert results["d2"].clamped_point == Vec3(2.0, 2.0, 30.0)
+
+
+@pytest.mark.parametrize("mode", list(FenceMode))
+@pytest.mark.parametrize("method", ["contains", "signed_distance", "push_out_vector", "clamp", "evaluate"])
+@pytest.mark.parametrize("point", [
+    Vec3(math.nan, 1.0, 1.0), Vec3(1.0, math.inf, 1.0), Vec3(1.0, 1.0, -math.inf),
+])
+def test_queries_reject_non_finite_position(mode, method, point):
+    fence = Geofence3DPoly(L_SHAPE, 0.0, 10.0, mode)
+    with pytest.raises(ValueError, match="finite"):
+        getattr(fence, method)(point)
