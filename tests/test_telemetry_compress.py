@@ -70,6 +70,7 @@ def test_integer_vector_branch_does_not_declare_floats(tmp_path: Path, monkeypat
             "--check-untyped-defs",
             "swarm_net/telemetry_compress.py",
         ],
+        cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         text=True,
         check=False,
