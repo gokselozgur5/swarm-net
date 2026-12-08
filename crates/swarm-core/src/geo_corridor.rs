@@ -9,6 +9,7 @@ pub enum GeoCorridorError {
     InvalidTimeSlot,
     InvalidShiftConfig,
     DuplicateReservation(String),
+    ConflictingReservation(String),
     ReservationNotFound(String),
     NoFeasibleShift,
 }
@@ -178,6 +179,11 @@ impl GeoCorridorRegistry {
         TimeSlot::new(res.slot.start_s, res.slot.end_s)?;
         if self.reservations.iter().any(|r| r.id == res.id) {
             return Err(GeoCorridorError::DuplicateReservation(res.id));
+        }
+        if let Some(conflict) = self.detect_conflicts(&res)?.into_iter().next() {
+            return Err(GeoCorridorError::ConflictingReservation(
+                conflict.existing_id,
+            ));
         }
         self.reservations.push(res);
         Ok(())
