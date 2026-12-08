@@ -161,12 +161,14 @@ def _as_zone(value):
                 cx, cy = xy
         radius = _opened_number(radius)
         if _real_number(cx) and _real_number(cy) and _real_number(radius):
+            floor = value.get("min_z")
+            ceiling = value.get("max_z")
             return NoFlyCylinder(
                 cx,
                 cy,
                 radius,
-                _opened_number(value.get("min_z", 0.0)),
-                _opened_number(value.get("max_z", float("inf"))),
+                0.0 if floor is None else _opened_number(floor),
+                float("inf") if ceiling is None else _opened_number(ceiling),
             )
         lo, hi = _point_from(value.get("min_corner")), _point_from(value.get("max_corner"))
         if lo is None or hi is None:
