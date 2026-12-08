@@ -151,8 +151,11 @@ mod tests {
         a.upsert("k", "from-1").unwrap();
         b.upsert("k", "from-5").unwrap();
 
-        let incoming = b.diff_for_digest(&BTreeMap::new());
+        assert!(a.diff_for_digest(&b.digest()).is_empty());
+        let incoming = b.diff_for_digest(&a.digest());
         assert_eq!(a.merge_entries(&incoming), 1);
         assert_eq!(a.get("k").unwrap().value, "from-5");
+        assert_eq!(a.get("k"), b.get("k"));
+        assert!(b.diff_for_digest(&a.digest()).is_empty());
     }
 }
