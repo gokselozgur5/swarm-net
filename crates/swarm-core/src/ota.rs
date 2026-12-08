@@ -1,5 +1,6 @@
 //! Over-The-Air (OTA) firmware update manager for swarm nodes.
 
+use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
@@ -27,8 +28,34 @@ pub struct OtaManifest {
     pub version: OtaVersion,
     pub total_bytes: usize,
     pub chunk_size: usize,
+    pub signature: [u8; 32],
     pub chunk_sha256: Vec<[u8; 32]>,
     pub image_sha256: [u8; 32],
+}
+
+impl OtaManifest {
+    fn mac(&self, key: &[u8]) -> Result<Hmac<Sha256>, OtaError> {
+        if key.is_empty() {
+            return Err(OtaError::InvalidManifest);
+        }
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).map_err(|_| OtaError::InvalidManifest)?;
+        mac.update(b"swarm-core/ota/v1");
+        for field in [self.version.major, self.version.minor, self.version.patch] {
+            mac.update(&field.to_be_bytes());
+        }
+        mac.update(&(self.total_bytes as u64).to_be_bytes());
+        mac.update(&(self.chunk_size as u64).to_be_bytes());
+        mac.update(&self.image_sha256);
+        for digest in &self.chunk_sha256 {
+            mac.update(digest);
+        }
+        Ok(mac)
+    }
+
+    pub fn sign(&mut self, key: &[u8]) -> Result<(), OtaError> {
+        self.signature = self.mac(key)?.finalize().into_bytes().into();
+        Ok(())
+    }
 }
 
 /// Rollout stage for a single node.
@@ -184,6 +211,7 @@ mod tests {
     #[test]
     fn chunk_lengths_follow_the_manifest_even_on_retry() {
         let manifest = OtaManifest {
+            signature: [0; 32],
             version: OtaVersion::new(1, 0, 0),
             total_bytes: 6,
             chunk_size: 4,
@@ -210,6 +238,7 @@ mod tests {
     fn session_verifies_valid_chunks() {
         let payload = b"firmware-v1".to_vec();
         let manifest = OtaManifest {
+            signature: [0; 32],
             version: OtaVersion::new(1, 0, 0),
             total_bytes: payload.len(),
             chunk_size: 4,
@@ -229,6 +258,7 @@ mod tests {
     #[test]
     fn session_rejects_bad_checksum_and_oob() {
         let manifest = OtaManifest {
+            signature: [0; 32],
             version: OtaVersion::new(1, 0, 1),
             total_bytes: 4,
             chunk_size: 4,
