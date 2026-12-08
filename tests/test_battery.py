@@ -42,3 +42,16 @@ def test_remaining_flight_time_and_rth_threshold() -> None:
     assert bat.state.soc == pytest.approx(0.25)
     assert bat.should_rth()
     assert bat.remaining_flight_time_s() == pytest.approx(540.0)
+
+
+@pytest.mark.parametrize("return_time,current,expected", [
+    (1439.0, None, False), (1440.0, None, True), (2000.0, None, True),
+    (1000.0, None, False), (1000.0, 7.2, True),
+])
+def test_return_time_guard_above_charge_threshold(return_time, current, expected):
+    cfg = BatteryConfig(capacity_mah=3600.0, hover_current_a=3.6,
+                        rth_soc_threshold=0.25, reserve_soc=0.10)
+    battery = BatteryModel(cfg)
+    battery.step(1800.0)
+    assert battery.state.soc > cfg.rth_soc_threshold
+    assert battery.should_rth(return_time_s=return_time, current_a=current) is expected
