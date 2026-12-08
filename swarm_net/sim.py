@@ -11,8 +11,13 @@ from swarm_net.models import DroneState, Task, Vec3
 
 def _finite_point(value):
     """Return a finite point from a Vec3, three numbers, or x/y/z fields."""
-    while isinstance(value, (list, tuple)) and len(value) == 1:
-        value = value[0]
+    while True:
+        if isinstance(value, (list, tuple)) and len(value) == 1:
+            value = value[0]
+        elif isinstance(value, (set, frozenset)) and len(value) == 1:
+            value = next(iter(value))
+        else:
+            break
     if isinstance(value, Vec3) and value.is_finite():
         return value
     coords = None
