@@ -97,6 +97,8 @@ def prism_signed_distance(
     point: Vec3, vertices: Sequence[Point2D], min_alt: float, max_alt: float
 ) -> float:
     """Return exact Euclidean SDF to a 3D prism (negative inside, positive outside)."""
+    if not point.is_finite():
+        raise ValueError("position must be finite")
     in_poly = point_in_polygon_2d(point.x, point.y, vertices)
     _, _, dist_2d = closest_point_on_polygon_2d(point.x, point.y, vertices)
     d_xy = -dist_2d if in_poly else dist_2d
@@ -123,6 +125,8 @@ class Geofence3DPoly:
 
     def contains(self, point: Vec3) -> bool:
         """Return True if point is inside the permitted 3D geofence region."""
+        if not point.is_finite():
+            raise ValueError("position must be finite")
         in_prism = (
             self.min_alt <= point.z <= self.max_alt
             and point_in_polygon_2d(point.x, point.y, self.vertices)
