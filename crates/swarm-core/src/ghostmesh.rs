@@ -156,6 +156,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn payload_length_boundary_cannot_silently_truncate() {
+        let mut frame = WireFrame {
+            kind: FrameKind::Payload,
+            sender_id: 7,
+            seq: 1,
+            payload: vec![42; u16::MAX as usize],
+        };
+        let encoded = frame.encode();
+        assert_eq!(WireFrame::decode(&encoded), Ok(frame.clone()));
+        frame.payload.push(42);
+        assert!(WireFrame::decode(&frame.encode()).is_err());
+    }
+
+    #[test]
+    fn rejects_trailing_bytes_after_a_frame() {
+        let mut bytes = BeaconAdapter::build_beacon(1, 1).encode();
+        bytes.push(0);
+        assert!(WireFrame::decode(&bytes).is_err());
+    }
+
+    #[test]
     fn wire_frame_round_trip() {
         let frame = WireFrame {
             kind: FrameKind::Payload,
