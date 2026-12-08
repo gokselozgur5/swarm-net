@@ -95,7 +95,7 @@ def verify_manifest_signature(manifest: FirmwareManifest, secret_key: bytes) -> 
         return False
     _require_signing_key(secret_key)
     expected = _sign_payload(manifest.canonical_payload(), secret_key)
-    return hmac.compare_digest(expected, manifest.signature)
+    return hmac.compare_digest(expected, manifest.signature.lower())
 
 
 def verify_chunk(manifest: FirmwareManifest, index: int, data: bytes) -> bool:
