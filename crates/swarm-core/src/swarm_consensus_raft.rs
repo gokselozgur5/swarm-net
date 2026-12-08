@@ -107,6 +107,8 @@ pub struct Heartbeat {
 /// Follower acknowledgment of a leader heartbeat frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeartbeatAck {
+    /// Whether the receiver accepted this heartbeat.
+    pub accepted: bool,
     pub term: u64,
     pub follower_id: u32,
     pub ack_time_s: f64,
@@ -376,6 +378,7 @@ impl RaftNode {
         if hb.term > self.current_term {
             self.step_down(hb.term, now_s);
             return Ok(HeartbeatAck {
+                accepted: false,
                 term: self.current_term,
                 follower_id: self.node_id,
                 ack_time_s: now_s,
@@ -384,6 +387,7 @@ impl RaftNode {
         if self.role == RaftRole::Leader {
             if hb.leader_id != self.node_id {
                 return Ok(HeartbeatAck {
+                    accepted: false,
                     term: self.current_term,
                     follower_id: self.node_id,
                     ack_time_s: now_s,
@@ -391,6 +395,7 @@ impl RaftNode {
             }
         } else if self.leader_id.is_some() && self.leader_id != Some(hb.leader_id) {
             return Ok(HeartbeatAck {
+                accepted: false,
                 term: self.current_term,
                 follower_id: self.node_id,
                 ack_time_s: now_s,
@@ -406,6 +411,7 @@ impl RaftNode {
         self.election_deadline_s = now_s + self.config.election_timeout_s;
         self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
         Ok(HeartbeatAck {
+            accepted: true,
             term: self.current_term,
             follower_id: self.node_id,
             ack_time_s: now_s,
@@ -431,6 +437,9 @@ impl RaftNode {
         }
         if ack.term < self.current_term {
             return Err(RaftError::StaleTerm);
+        }
+        if !ack.accepted {
+            return self.lease_status(now_s);
         }
         self.lease_acks
             .entry(ack.follower_id)
