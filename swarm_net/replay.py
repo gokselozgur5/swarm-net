@@ -39,13 +39,21 @@ def _serialize_drone(drone: DroneState) -> dict[str, Any]:
     }
 
 
-def _require(value: Any, kind: type, name: str, line_no: int) -> None:
+def _require(value: Any, kind: type, name: str, line_no: int | None) -> None:
     if kind is int:
         valid = isinstance(value, int) and not isinstance(value, bool)
     else:
         valid = isinstance(value, kind)
     if not valid:
-        raise ValueError(f"invalid field {name} on line {line_no}")
+        where = "" if line_no is None else f" on line {line_no}"
+        raise ValueError(f"invalid field {name}{where}")
+
+
+def _validate_frame_fields(tick: Any, events: Any, line_no: int | None = None) -> None:
+    _require(tick, int, "tick", line_no)
+    _require(events, list, "events", line_no)
+    for event in events:
+        _require(event, dict, "events", line_no)
 
 
 def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
@@ -110,12 +118,14 @@ class FlightRecorder:
         events: Optional[list[dict[str, Any]]] = None,
     ) -> None:
         """Write one deterministic tick snapshot as a JSONL line."""
+        events = [] if events is None else events
+        _validate_frame_fields(tick, events)
         payload = {
             "tick": tick,
             "drones": {
                 did: _serialize_drone(drones[did]) for did in sorted(drones)
             },
-            "events": events or [],
+            "events": events,
         }
         self._fp.write(json.dumps(payload, sort_keys=True, allow_nan=False) + "\n")
 
@@ -150,11 +160,8 @@ class FlightReplayer:
                 if not stripped:
                     continue
                 raw = json.loads(stripped)
-                _require(raw["tick"], int, "tick", line_no)
                 events = raw.get("events", [])
-                _require(events, list, "events", line_no)
-                for event in events:
-                    _require(event, dict, "events", line_no)
+                _validate_frame_fields(raw["tick"], events, line_no)
                 drones = {
                     did: _deserialize_drone(d, line_no)
                     for did, d in raw["drones"].items()
