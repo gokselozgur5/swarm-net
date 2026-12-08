@@ -8,6 +8,7 @@ pub enum IcingGuardError {
     InvalidThrustInput,
     InvalidAirspeedInput,
     NonMonotonicTime,
+    SampleTooSoon,
 }
 
 /// Atmospheric airframe icing risk classified from OAT and dew-point spread.
@@ -305,11 +306,13 @@ impl IcingGuard {
         if !s.timestamp_s.is_finite() {
             return Err(IcingGuardError::NonFiniteInput);
         }
-        if self
-            .last_timestamp_s
-            .is_some_and(|prev| s.timestamp_s <= prev)
-        {
-            return Err(IcingGuardError::NonMonotonicTime);
+        if let Some(previous) = self.last_timestamp_s {
+            if s.timestamp_s <= previous {
+                return Err(IcingGuardError::NonMonotonicTime);
+            }
+            if s.timestamp_s - previous < self.config.min_dt_s {
+                return Err(IcingGuardError::SampleTooSoon);
+            }
         }
         let dew_point_spread_c = compute_dew_point_spread_c(s.oat_c, s.dew_point_c)?;
         let risk = classify_icing_risk(s.oat_c, s.dew_point_c, &self.config)?;
@@ -484,7 +487,7 @@ mod tests {
         let mut early = nominal_sample(10.5);
         early.measured_thrust_n = 1.0;
         early.pitot_airspeed_mps = 0.0;
-        assert!(guard.evaluate(&early).is_err());
+        assert_eq!(guard.evaluate(&early), Err(IcingGuardError::SampleTooSoon));
         let next = nominal_sample(11.0);
         assert_eq!(
             guard.evaluate(&next).unwrap(),
