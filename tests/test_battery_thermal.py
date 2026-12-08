@@ -45,3 +45,8 @@ def test_classify_thermal_alert_missing_reading(temp_c: float) -> None:
     assert classify_thermal_alert(35.0, th) == ThermalAlert.NOMINAL
     with pytest.raises(ValueError):
         classify_thermal_alert(temp_c, th)
+
+
+@pytest.mark.parametrize("temp_c", [float("nan"), float("-inf"), float("inf")])
+def test_invalid_temperature_allows_no_power(temp_c: float) -> None:
+    assert compute_derating_factor(temp_c) == 0.0

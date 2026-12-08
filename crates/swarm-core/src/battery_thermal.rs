@@ -104,6 +104,14 @@ mod tests {
     }
 
     #[test]
+    fn invalid_temperature_allows_no_power() {
+        let cfg = BatteryThermalConfig::default();
+        for temp in [f64::NAN, f64::NEG_INFINITY, f64::INFINITY] {
+            assert_eq!(derating_factor(temp, &cfg), 0.0);
+        }
+    }
+
+    #[test]
     fn test_derating_and_alerts() {
         let cfg = BatteryThermalConfig::default();
         assert_eq!(derating_factor(40.0, &cfg), 1.0);
