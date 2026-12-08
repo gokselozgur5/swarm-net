@@ -269,3 +269,44 @@ def test_invalid_append_preserves_readable_frames(tmp_path, tick, events, field)
     frames = FlightReplayer(path).load()
     assert [(f.tick, f.events) for f in frames] == [(0, []), (2, [{"sample": 1}])]
     assert all(type(f.tick) is int for f in frames)
+
+
+@pytest.mark.parametrize("field,value", [("battery", 50.0), ("last_heartbeat", 1.5), ("alive", False)])
+def test_archive_scalars_round_trip_new_and_historical_rows(tmp_path, field, value):
+    path = tmp_path / "rows.jsonl"
+    row = _sample_drones()["d1"]
+    wrapped = value
+    for _ in range(16):
+        wrapped = [(wrapped,)]
+    with FlightRecorder(path) as recorder:
+        for tick in (1, 2, 3):
+            setattr(row, field, wrapped if tick == 2 else value)
+            recorder.record(tick, {"d1": row})
+            if tick == 2:
+                assert getattr(row, field) is wrapped
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    assert rows[1]["drones"]["d1"][field] == value
+    rows[1]["drones"]["d1"][field] = wrapped
+    path.write_text("\n".join(map(json.dumps, rows)) + "\n")
+    frames = FlightReplayer(path).load()
+    assert [f.tick for f in frames] == [1, 2, 3]
+    assert all(getattr(f.drones["d1"], field) == value for f in frames)
+
+
+@pytest.mark.parametrize("field,bad", [("battery", [True]), ("last_heartbeat", []), ("alive", [0, 1])])
+def test_bad_archive_scalar_preserves_previous_frame(tmp_path, field, bad):
+    path = tmp_path / "rows.jsonl"
+    row = _sample_drones()["d1"]
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"d1": row})
+        recorder.flush()
+        saved = path.read_bytes()
+        setattr(row, field, bad)
+        with pytest.raises(ValueError, match=field):
+            recorder.record(1, {"d1": row})
+    assert path.read_bytes() == saved
+    raw = json.loads(saved)
+    raw["drones"]["d1"][field] = bad
+    path.write_bytes(saved + json.dumps(raw).encode())
+    with pytest.raises(ValueError, match=f"{field} on line 2"):
+        FlightReplayer(path).load()
