@@ -100,3 +100,15 @@ def test_reroute_advisory_hold_for_expiry_and_abort() -> None:
 
     abort_adv = guard.advise_reroute((0.0, 0.0, 15.0), (100.0, 0.0, 15.0), t_start=5.0, max_hold_s=20.0)
     assert abort_adv.action == RerouteAction.ABORT_BLOCKED and abort_adv.blocked_by == ("DEST-LOCK",)
+
+
+@pytest.mark.parametrize("ceiling", [float("nan"), float("-inf"), 9.0])
+def test_cylinder_rejects_invalid_ceiling(ceiling: float) -> None:
+    with pytest.raises(ValueError):
+        TfrCylinder(0.0, 0.0, 1.0, min_z_m=10.0, max_z_m=ceiling)
+
+
+@pytest.mark.parametrize("ceiling", [10.0, float("inf")])
+def test_cylinder_accepts_equal_or_unbounded_ceiling(ceiling: float) -> None:
+    volume = TfrCylinder(0.0, 0.0, 1.0, min_z_m=10.0, max_z_m=ceiling)
+    assert volume.max_z_m == ceiling
