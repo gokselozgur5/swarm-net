@@ -28,6 +28,7 @@ pub struct Vote {
 pub enum ConsensusError {
     ZeroQuorum,
     DuplicateVote,
+    RoundClosed,
 }
 
 /// Tracks quorum voting for a single proposal.
@@ -57,10 +58,13 @@ impl ConsensusRound {
         })
     }
 
-    /// Record an agent's vote, rejecting duplicate votes from the same agent.
+    /// Record a unique vote while the round is pending.
     pub fn submit_vote(&mut self, vote: Vote) -> Result<ConsensusState, ConsensusError> {
         if self.votes.iter().any(|v| v.agent_id == vote.agent_id) {
             return Err(ConsensusError::DuplicateVote);
+        }
+        if self.state() != ConsensusState::Pending {
+            return Err(ConsensusError::RoundClosed);
         }
         self.votes.push(vote);
         Ok(self.state())
