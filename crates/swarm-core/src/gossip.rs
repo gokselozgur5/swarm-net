@@ -88,6 +88,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn exhausted_version_preserves_the_last_entry() {
+        let mut node = GossipNode::new(1);
+        let entry = GossipEntry {
+            key: "k".into(),
+            value: "original".into(),
+            version: u64::MAX,
+            origin_id: 9,
+        };
+        node.merge_entries(std::slice::from_ref(&entry));
+        let _ = node.upsert("k", "replacement");
+        assert_eq!(node.get("k"), Some(&entry));
+    }
+
+    #[test]
     fn upsert_bumps_version_and_get_returns_entry() {
         let mut node = GossipNode::new(1);
         assert_eq!(node.upsert("leader", "uav-1"), 1);
