@@ -194,7 +194,8 @@ def test_historical_read_ignores_later_transition() -> None:
     assert len(wd.events()) == event_n
 
 
-def test_fleet_health_summary_alerts_and_unregister() -> None:
+@pytest.mark.parametrize("healthy,failed", [("uav-a", "uav-b"), ("uav-b", "uav-a")])
+def test_fleet_health_summary_alerts_and_unregister(healthy: str, failed: str) -> None:
     crit = SubsystemPolicy(
         "flight",
         timeout_s=2.0,
@@ -207,9 +208,9 @@ def test_fleet_health_summary_alerts_and_unregister() -> None:
     wd.register_node("uav-a", timestamp_s=0.0)
     wd.register_node("uav-b", timestamp_s=0.0)
 
-    wd.heartbeat("uav-a", "flight", timestamp_s=3.5)
-    wd.heartbeat("uav-a", "cam", timestamp_s=3.5)
-    wd.heartbeat("uav-b", "cam", timestamp_s=1.0)
+    wd.heartbeat(healthy, "flight", timestamp_s=3.5)
+    wd.heartbeat(healthy, "cam", timestamp_s=3.5)
+    wd.heartbeat(failed, "cam", timestamp_s=1.0)
 
     summary = wd.fleet_summary(timestamp_s=4.5)
     assert summary.total_nodes == 2
@@ -218,15 +219,15 @@ def test_fleet_health_summary_alerts_and_unregister() -> None:
     assert summary.timed_out_count == 1
     assert summary.dead_count == 1
     assert summary.highest_action == RecoveryAction.KILL_SWITCH
-    assert summary.unhealthy_nodes == ("uav-b",)
-    assert summary.dead_nodes == ("uav-b",)
-    assert summary.critical_alerts == ("uav-b:flight:dead:kill_switch",)
-    assert set(wd.node_health("uav-a", 4.5)) == {"cam", "flight"}
-    assert len(wd.events("uav-b")) == 0
+    assert summary.unhealthy_nodes == (failed,)
+    assert summary.dead_nodes == (failed,)
+    assert summary.critical_alerts == (f"{failed}:flight:dead:kill_switch",)
+    assert set(wd.node_health(healthy, 4.5)) == {"cam", "flight"}
+    assert len(wd.events(failed)) == 0
     assert len(wd.evaluate(4.5)) >= 1
-    assert len(wd.events("uav-b")) >= 1
-    assert wd.unregister_node("uav-b")
-    assert not wd.unregister_node("uav-b")
+    assert len(wd.events(failed)) >= 1
+    assert wd.unregister_node(failed)
+    assert not wd.unregister_node(failed)
     assert wd.fleet_summary().total_nodes == 1
 
 
