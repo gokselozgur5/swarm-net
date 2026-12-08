@@ -310,3 +310,39 @@ def test_bad_archive_scalar_preserves_previous_frame(tmp_path, field, bad):
     path.write_bytes(saved + json.dumps(raw).encode())
     with pytest.raises(ValueError, match=f"{field} on line 2"):
         FlightReplayer(path).load()
+
+
+@pytest.mark.parametrize("field,bad", [
+    ("neighbors", "d2"), ("neighbors", {"x": 1}), ("neighbors", [1]),
+    ("drone_id", 5), ("active_task_id", 5), ("position", "123"),
+    ("position", ["1", "2", "3"]), ("position", [0, 0, 0, 9]),
+    ("battery", True), ("battery", "75"), ("last_heartbeat", "7"),
+    ("last_heartbeat", False),
+])
+def test_bad_row_field_names_its_archive_line(tmp_path, field, bad):
+    path = tmp_path / "row.jsonl"
+    row = _sample_drones()["d1"]
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"alias": row})
+    saved = path.read_bytes()
+    assert FlightReplayer(path).load()[0].drones["alias"].drone_id == "d1"
+    raw = json.loads(saved)
+    raw["drones"]["alias"][field] = bad
+    path.write_bytes(saved + json.dumps(raw).encode())
+    with pytest.raises(ValueError, match=rf"{field}.* on line 2"):
+        FlightReplayer(path).load()
+
+
+@pytest.mark.parametrize("field,value", [("neighbors", "d2"), ("neighbors", {1}),
+                                         ("drone_id", 5), ("active_task_id", False)])
+def test_bad_row_metadata_is_rejected_before_append(tmp_path, field, value):
+    path = tmp_path / "row.jsonl"
+    row = _sample_drones()["d1"]
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"alias": row})
+        recorder.flush()
+        saved = path.read_bytes()
+        setattr(row, field, value)
+        with pytest.raises(ValueError, match=field):
+            recorder.record(1, {"alias": row})
+    assert path.read_bytes() == saved
