@@ -205,6 +205,7 @@ class TestFoxgloveLiveServer(unittest.TestCase):
                 raise asyncio.CancelledError
 
         def build(host: str, port: int, _name: str, token: str | None = None) -> Fake:
+            self.assertEqual(token, "test-token")
             recorded.append((host, port))
             return Fake(host, port)
 
@@ -214,7 +215,7 @@ class TestFoxgloveLiveServer(unittest.TestCase):
             with patch("swarm_net.foxglove_live_server.build_foxglove_server", build):
                 with redirect_stdout(buf):
                     with self.assertRaises(asyncio.CancelledError):
-                        asyncio.run(main() if host is None else main(host=host))
+                        asyncio.run(main(token="test-token") if host is None else main(host=host, token="test-token"))
             chosen = DEFAULT_LOOPBACK_HOST if host is None else host
             self.assertEqual(recorded, [(chosen, DEFAULT_FOXGLOVE_PORT)])
             self.assertIn(f"ws://{chosen}:{DEFAULT_FOXGLOVE_PORT}", buf.getvalue())
