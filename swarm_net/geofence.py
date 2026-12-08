@@ -58,8 +58,13 @@ def _box_is_real(lo, hi) -> bool:
 
 def _point_from(value):
     """Return a point from a Vec3, three numbers, or x/y/z fields."""
-    while isinstance(value, (list, tuple)) and len(value) == 1:
-        value = value[0]
+    while True:
+        if isinstance(value, (list, tuple)) and len(value) == 1:
+            value = value[0]
+        elif isinstance(value, (set, frozenset)) and len(value) == 1:
+            value = next(iter(value))
+        else:
+            break
     if _point_is_real(value):
         return value
     coords = None
