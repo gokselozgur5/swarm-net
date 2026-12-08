@@ -37,10 +37,10 @@ python3 -m swarm_net.cli demo
 
 ## Quickstart
 
-Install test dependencies (`pytest`, `numpy`, `pytest-asyncio`) and run the test suite:
+Install the test dependencies and run the suite from the repository root.
 
 ```bash
-pip install pytest numpy pytest-asyncio
+python -m pip install ".[test]"
 python -m pytest -q
 ```
 
