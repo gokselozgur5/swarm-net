@@ -383,3 +383,38 @@ def test_bad_archive_position_preserves_previous_frame(tmp_path, bad):
     path.write_bytes(saved + json.dumps(raw).encode())
     with pytest.raises(ValueError, match="position.*line 2"):
         FlightReplayer(path).load()
+
+
+def test_initial_observation_wrappers_produce_identical_archives(tmp_path: Path) -> None:
+    from swarm_net.sim import SwarmSimulation
+
+    row = _sample_drones()["d1"]
+    for raw_row in (row, [row], (row,)):
+        mapping = {"d1": raw_row}
+        for initial in (mapping, [mapping], (mapping,)):
+            source = SwarmSimulation(initial, {}).drones
+            path = tmp_path / "current.jsonl"
+            path.unlink(missing_ok=True)
+            with FlightRecorder(path) as recorder:
+                for tick in (0, 1):
+                    recorder.record(tick, source)
+            if raw_row is row and initial is mapping:
+                expected = path.read_bytes()
+            assert path.read_bytes() == expected
+            assert mapping["d1"] is raw_row
+            assert [frame.tick for frame in FlightReplayer(path).load()] == [0, 1]
+
+
+def test_empty_and_malformed_observation_collections(tmp_path: Path) -> None:
+    path = tmp_path / "current.jsonl"
+    with FlightRecorder(path) as recorder:
+        for tick, empty in enumerate(({}, [{}], ({},))):
+            recorder.record(tick, empty)
+        recorder.flush()
+        saved = path.read_bytes()
+        for malformed in ([], {"sample": []}, {"sample": object()}):
+            with pytest.raises(ValueError, match="observation"):
+                recorder.record(3, malformed)
+            recorder.flush()
+            assert path.read_bytes() == saved
+    assert [frame.drones for frame in FlightReplayer(path).load()] == [{}, {}, {}]
