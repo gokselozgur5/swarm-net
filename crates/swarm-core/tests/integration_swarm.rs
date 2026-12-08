@@ -74,7 +74,7 @@ fn jamming_failover_triggers_ghostmesh_recovery() {
 
     let mut mesh = BeaconAdapter::new(5000);
     let frame = BeaconAdapter::build_beacon(1, 1);
-    let bytes = frame.encode();
+    let bytes = frame.encode().expect("valid frame length");
     let decoded = WireFrame::decode(&bytes).expect("valid ghostmesh frame");
     mesh.ingest_frame(&decoded, 200);
     assert_eq!(mesh.peer_count(), 1);

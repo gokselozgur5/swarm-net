@@ -26,10 +26,12 @@ impl FrameKind {
     }
 }
 
-/// Errors returned while decoding a ghostmesh wire frame.
+/// Errors returned while encoding or decoding a ghostmesh wire frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameError {
     Truncated,
+    PayloadTooLarge,
+    TrailingBytes,
     InvalidMagic,
     UnsupportedVersion(u8),
     UnknownKind(u8),
@@ -48,8 +50,10 @@ impl WireFrame {
     const HEADER_LEN: usize = 16;
 
     /// Encode the wire frame into a big-endian byte vector.
-    pub fn encode(&self) -> Vec<u8> {
-        let len = (self.payload.len() as u16).to_be_bytes();
+    pub fn encode(&self) -> Result<Vec<u8>, FrameError> {
+        let len = u16::try_from(self.payload.len())
+            .map_err(|_| FrameError::PayloadTooLarge)?
+            .to_be_bytes();
         let mut buf = Vec::with_capacity(Self::HEADER_LEN + self.payload.len());
         buf.extend_from_slice(&MAGIC);
         buf.push(PROTOCOL_VERSION);
@@ -58,7 +62,7 @@ impl WireFrame {
         buf.extend_from_slice(&self.seq.to_be_bytes());
         buf.extend_from_slice(&len);
         buf.extend_from_slice(&self.payload);
-        buf
+        Ok(buf)
     }
 
     /// Decode a wire frame from raw bytes.
@@ -78,6 +82,9 @@ impl WireFrame {
         let payload_len = u16::from_be_bytes(bytes[14..16].try_into().unwrap()) as usize;
         if bytes.len() < Self::HEADER_LEN + payload_len {
             return Err(FrameError::Truncated);
+        }
+        if bytes.len() > Self::HEADER_LEN + payload_len {
+            return Err(FrameError::TrailingBytes);
         }
         Ok(Self {
             kind,
@@ -163,17 +170,17 @@ mod tests {
             seq: 1,
             payload: vec![42; u16::MAX as usize],
         };
-        let encoded = frame.encode();
+        let encoded = frame.encode().unwrap();
         assert_eq!(WireFrame::decode(&encoded), Ok(frame.clone()));
         frame.payload.push(42);
-        assert!(WireFrame::decode(&frame.encode()).is_err());
+        assert_eq!(frame.encode(), Err(FrameError::PayloadTooLarge));
     }
 
     #[test]
     fn rejects_trailing_bytes_after_a_frame() {
-        let mut bytes = BeaconAdapter::build_beacon(1, 1).encode();
+        let mut bytes = BeaconAdapter::build_beacon(1, 1).encode().unwrap();
         bytes.push(0);
-        assert!(WireFrame::decode(&bytes).is_err());
+        assert_eq!(WireFrame::decode(&bytes), Err(FrameError::TrailingBytes));
     }
 
     #[test]
@@ -184,7 +191,7 @@ mod tests {
             seq: 7,
             payload: b"ping".to_vec(),
         };
-        let encoded = frame.encode();
+        let encoded = frame.encode().unwrap();
         let decoded = WireFrame::decode(&encoded).expect("valid frame");
         assert_eq!(decoded, frame);
     }
@@ -192,7 +199,7 @@ mod tests {
     #[test]
     fn wire_frame_rejects_bad_magic_and_short_buf() {
         assert_eq!(WireFrame::decode(&[0u8; 4]), Err(FrameError::Truncated));
-        let mut bad = BeaconAdapter::build_beacon(1, 1).encode();
+        let mut bad = BeaconAdapter::build_beacon(1, 1).encode().unwrap();
         bad[0] = b'X';
         assert_eq!(WireFrame::decode(&bad), Err(FrameError::InvalidMagic));
     }
