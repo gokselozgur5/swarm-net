@@ -303,6 +303,8 @@ class SwarmWatchdog:
         rec = self._get_record(node_id, subsystem)
         if ts < rec.last_heartbeat_s:
             raise ValueError("heartbeat timestamp must be monotonic")
+        if ts - rec.last_heartbeat_s >= rec.policy.timeout_s:
+            rec.clean_streak = 0
         prev = rec.health
         rec.last_heartbeat_s = ts
         rec.committed_s = ts
@@ -341,6 +343,8 @@ class SwarmWatchdog:
         esc = rec.escalation_level
         action = rec.current_action
         deadman = rec.deadman_tripped
+        if age >= rec.policy.timeout_s:
+            rec.clean_streak = 0
         max_lvl = len(rec.policy.escalation_ladder)
         due = rec.last_escalation_s is None or (now_s - rec.last_escalation_s) >= rec.policy.escalation_interval_s
         if age >= rec.policy.effective_deadman_s:
