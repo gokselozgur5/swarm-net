@@ -160,6 +160,24 @@ mod tests {
     }
 
     #[test]
+    fn digit_prefix_is_invalid_in_every_topic_segment() {
+        let invalid = Err(Ros2Error::InvalidTopicSegment);
+        for name in ["/7/log", "/sensor/2log", "/sensor/group/3"] {
+            assert_eq!(validate_topic_name(name), invalid);
+        }
+        assert_eq!(validate_topic_name("/_7/sensor2/log_3"), Ok(()));
+        assert_eq!(
+            build_namespaced_topic("7", "log"),
+            Err(Ros2Error::InvalidTopicSegment)
+        );
+        let bridge = Ros2Bridge::new("12", Ros2Qos::default());
+        assert_eq!(
+            bridge.resolve_topic("log"),
+            Err(Ros2Error::InvalidTopicSegment)
+        );
+    }
+
+    #[test]
     fn test_build_namespaced_topic() {
         assert_eq!(
             build_namespaced_topic("/uav_01/", "cmd_vel"),
