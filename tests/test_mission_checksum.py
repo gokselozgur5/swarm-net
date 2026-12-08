@@ -241,3 +241,21 @@ def test_version_three_preserves_reserved_sequences_as_user_data(sequence_type):
     proof = generate_inclusion_proof(tree, 0)
     assert verify_inclusion_proof(record, proof, tree.root)
     assert not verify_inclusion_proof({"value": bytes.fromhex("abcd")}, proof, tree.root)
+
+
+def test_archive_verifiers_accept_equivalent_hex_spellings() -> None:
+    from dataclasses import replace
+    from swarm_net.mission_checksum import ordered_commitment, verify_ordered_inclusion
+
+    items = ["first record", "second record"]
+    tree = build_merkle_tree(items)
+    proof = generate_inclusion_proof(tree, 1)
+    upper = replace(proof, root=proof.root.upper(), leaf_hash=proof.leaf_hash.upper())
+    trusted = tree.root[:32].upper() + tree.root[32:]
+    assert verify_mission_integrity(items, trusted)
+    assert verify_inclusion_proof(items[1], upper, trusted)
+    assert verify_ordered_inclusion(
+        items[1], upper, replace(ordered_commitment(tree), digest=trusted),
+        trusted_index=1, trusted_count=2,
+    )
+    assert not verify_inclusion_proof("different record", upper, trusted)
