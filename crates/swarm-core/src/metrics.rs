@@ -112,6 +112,21 @@ mod tests {
     }
 
     #[test]
+    fn packet_counters_saturate_independently() {
+        let mut metrics = SwarmMetrics::new();
+        metrics.inc_packets(u64::MAX - 1, 3);
+        metrics.inc_packets(2, 4);
+        assert_eq!(
+            (metrics.packets_sent, metrics.packets_dropped),
+            (u64::MAX, 7)
+        );
+
+        metrics.inc_packets(0, u64::MAX);
+        assert_eq!(metrics.packets_dropped, u64::MAX);
+        assert_eq!(metrics.drop_rate(), 0.5);
+    }
+
+    #[test]
     fn drop_rate_equal_max_counters_is_one_half() {
         let m = SwarmMetrics {
             packets_sent: u64::MAX,
