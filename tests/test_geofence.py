@@ -79,3 +79,16 @@ def test_box_safety_margin_extends_the_restricted_region() -> None:
     assert box.contains(Vec3(1, 5, 5), margin=2.0)
     assert not manager.is_safe(Vec3(1, 5, 5))
     assert manager.is_safe(Vec3(-3, 5, 5))
+
+
+def test_null_cylinder_limits_use_the_defaults_for_omitted_limits() -> None:
+    geometry = {"center_x": 0, "center_y": 0, "radius": 10}
+    for limits in ({"min_z": None}, {"max_z": None}, {"min_z": None, "max_z": None}):
+        manager = GeofenceManager(zones=[{**geometry, **limits}], safety_margin=0)
+        assert not manager.is_safe(Vec3(0, 0, 0))
+        assert not manager.is_safe(Vec3(0, 0, 100))
+        assert manager.is_safe(Vec3(0, 0, -1))
+
+    capped = GeofenceManager(zones=[{**geometry, "min_z": None, "max_z": 0}], safety_margin=0)
+    assert not capped.is_safe(Vec3(0, 0, 0))
+    assert capped.is_safe(Vec3(0, 0, 1))
