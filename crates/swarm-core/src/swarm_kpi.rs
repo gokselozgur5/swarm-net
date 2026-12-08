@@ -349,7 +349,9 @@ fn finite_mean(values: impl Iterator<Item = f64> + Clone) -> Result<f64, KpiErro
     let mean = if sum.is_finite() {
         sum / width
     } else {
-        values.map(|value| value / width).sum()
+        let peak = values.clone().fold(0.0_f64, f64::max);
+        let scaled_sum: f64 = values.map(|value| value / peak).sum();
+        (scaled_sum / width) * peak
     };
     if mean.is_finite() {
         Ok(mean)
