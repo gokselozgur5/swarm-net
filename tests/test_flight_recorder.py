@@ -207,6 +207,17 @@ def _one_frame_recorder() -> FlightRecorder:
     return FlightRecorder(FlightRecorderConfig(capacity=1, pre_fault_frames=1, post_fault_frames=0))
 
 
+def test_legacy_positional_dump_checksum_round_trips() -> None:
+    original = _one_frame_recorder().dump()
+    positional = FlightDump(
+        original.vehicle_id, original.state, original.capacity, original.dropped_frames,
+        original.trigger_seq, original.fault_reason, original.frames, original.checksum_sha256,
+    )
+    assert positional.verify_checksum()
+    assert positional.trigger_timestamp_s is None
+    assert FlightDump.from_json(positional.to_json()) == original
+
+
 def test_nested_string_keys_round_trip_with_float_timestamp() -> None:
     rec = _one_frame_recorder()
     payload = {"reading": {"2": 0.2, "10": 1.0}}
