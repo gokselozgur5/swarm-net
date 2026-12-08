@@ -1,7 +1,10 @@
 from pathlib import Path
+import hashlib
 import json
 import os
 import threading
+
+import pytest
 
 from swarm_net.checkpoint import MissionCheckpoint
 
@@ -268,3 +271,21 @@ def test_out_of_range_step_without_backup_returns_none(tmp_path: Path) -> None:
     path = tmp_path / "mission.json"
     path.write_text('{"checksum": "x", "state": {}, "step": 1e309}', encoding="utf-8")
     assert MissionCheckpoint(path).load() is None
+
+
+@pytest.mark.parametrize("reading", [float("nan"), float("inf")])
+def test_legacy_nonfinite_checkpoint_recovery(tmp_path: Path, reading: float) -> None:
+    checkpoint = MissionCheckpoint(tmp_path / "sample.json")
+    payload = {"step": 2, "state": {"reading": reading}}
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    checksum = hashlib.sha256(raw.encode()).hexdigest()
+    checkpoint.path.write_text(json.dumps({**payload, "checksum": checksum}))
+
+    assert checkpoint.load() is None
+    MissionCheckpoint(checkpoint.backup_path).save({"reading": 10}, step=1)
+    original_backup = checkpoint.backup_path.read_bytes()
+    assert checkpoint.load().step == 1
+    checkpoint.save({"reading": 30}, step=3)
+    assert checkpoint.load().step == 3
+    assert checkpoint.backup_path.read_bytes() == original_backup
+    assert set(tmp_path.iterdir()) == {checkpoint.path, checkpoint.backup_path}
