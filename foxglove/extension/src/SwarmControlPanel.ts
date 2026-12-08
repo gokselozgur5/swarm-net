@@ -7,13 +7,13 @@ export interface SwarmNodeState {
 }
 
 export function initSwarmControlPanel(context: PanelExtensionContext): void {
-  context.subscribe([{ topic: "/swarm/state" }]);
+  context.subscribe([{ topic: "/swarm/scene" }]);
   const root = context.panelElement;
-  root.innerHTML = "<div data-panel='swarm-control'>Swarm-Net Control Ready</div>";
+  root.innerHTML = "<div data-panel='swarm-control'>Waiting for scene messages</div>";
 
   context.onRender = (renderState, done) => {
     const count = renderState.currentFrame?.length ?? 0;
-    root.textContent = `Swarm-Net Control | Active frames: ${count}`;
+    root.textContent = `Scene messages in current frame: ${count}`;
     done();
   };
 
