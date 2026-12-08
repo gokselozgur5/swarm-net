@@ -56,8 +56,11 @@ mod tests {
             while flag.load(Ordering::Acquire) == 0 {
                 std::hint::spin_loop();
             }
+            reset();
             let _boxed = Box::new(1u64);
+            let worker_requests = requests();
             flag.store(2, Ordering::Release);
+            worker_requests
         });
         reset();
         phase.store(1, Ordering::Release);
@@ -65,7 +68,7 @@ mod tests {
             std::hint::spin_loop();
         }
         let unrelated = requests();
-        worker.join().unwrap();
+        assert!(worker.join().unwrap() >= 1);
         assert_eq!(unrelated, 0);
         reset();
         let _local = Box::new(1u64);
