@@ -4,9 +4,9 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder, _opened_number
+from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
-from swarm_net.models import DroneState, Task, Vec3
+from swarm_net.models import DroneState, Task, Vec3, _opened_number
 
 
 def _finite_point(value):
