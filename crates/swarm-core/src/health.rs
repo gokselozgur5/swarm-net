@@ -232,6 +232,14 @@ mod tests {
     }
 
     #[test]
+    fn observation_is_unavailable_before_its_timestamp() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record(sample(1, 101, 0.0, 100.0, 0.0));
+        assert_eq!(mon.status(1, 100), NodeStatus::Offline);
+        assert_eq!(mon.status(1, 101), NodeStatus::Healthy);
+    }
+
+    #[test]
     fn unhealthy_nodes_sorted() {
         let mut mon = HealthMonitor::new(HealthConfig::default());
         mon.record(sample(10, 1_000, 0.1, 90.0, 0.0));
