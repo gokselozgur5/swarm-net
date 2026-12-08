@@ -84,6 +84,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn aabb_includes_each_face_and_excludes_points_beyond_it() {
+        let fence = Geofence::new(GeofenceShape::Aabb {
+            min: Vec3::new(-2.0, -3.0, 1.0),
+            max: Vec3::new(4.0, 5.0, 6.0),
+        });
+        for (face, outside) in [
+            ([-2., 0., 3.], [-3., 0., 3.]),
+            ([4., 0., 3.], [5., 0., 3.]),
+            ([0., -3., 3.], [0., -4., 3.]),
+            ([0., 5., 3.], [0., 6., 3.]),
+            ([0., 0., 1.], [0., 0., 0.]),
+            ([0., 0., 6.], [0., 0., 7.]),
+        ] {
+            let [x, y, z] = face;
+            assert!(fence.contains(Vec3::new(x, y, z)), "face {face:?}");
+            let [x, y, z] = outside;
+            assert!(!fence.contains(Vec3::new(x, y, z)), "outside {outside:?}");
+        }
+    }
+
+    #[test]
+    fn cylinder_includes_its_surfaces_and_excludes_points_below_its_floor() {
+        let fence = Geofence::new(GeofenceShape::Cylinder {
+            center: Vec3::new(0.0, 0.0, 0.0),
+            radius: 3.0,
+            min_z: 2.0,
+            max_z: 8.0,
+        });
+        assert!(fence.contains(Vec3::new(0.0, 0.0, 2.0)));
+        assert!(fence.contains(Vec3::new(0.0, 0.0, 8.0)));
+        assert!(fence.contains(Vec3::new(3.0, 0.0, 5.0)));
+        assert!(!fence.contains(Vec3::new(0.0, 0.0, 1.0)));
+    }
+
+    #[test]
     fn cylinder_contains_and_clamps() {
         let fence = Geofence::new(GeofenceShape::Cylinder {
             center: Vec3::new(0.0, 0.0, 0.0),
