@@ -14,6 +14,10 @@
 | Python `canonicalize_leaf` in `swarm_net/mission_checksum.py` | UTF-8 JSON with sorted keys and compact separators (default encoding version 3, which escapes sequences starting with `__bin__`) | `verify_inclusion_proof` in the same module | `test_canonicalize_leaf_determinism_and_validation` in `tests/test_mission_checksum.py` |
 | Rust `canonical_step_bytes` in `crates/swarm-core/src/mission_checksum.rs` | One record tag, then the step fields as normalized little-endian `f64` values | `verify_step` in the same module | `canonical_encoding_normalizes_zero_and_rejects_non_finite` in that file's unit tests |
 
+Keep the Python leaf encoding version with the archive. A bare root records no encoding version.
+
+For a known historical archive, pass `version=1` or `version=2` to the verification function. Use the version recorded at creation even when multiple versions yield the same root.
+
 ## Module Map
 
 | Module | Primary Responsibility | Key Types |
