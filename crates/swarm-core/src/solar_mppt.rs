@@ -689,7 +689,7 @@ mod tests {
             ..MpptConfig::default()
         };
         let v_mpp = 34.0 * (1.0_f64 / 7.0).powf(1.0 / 6.0);
-        for start_v in [16.0, 32.5] {
+        for start_v in [16.0, 32.5, 33.995, 34.0, 34.5, cfg.v_max_v] {
             let mut tracker = PerturbObserveTracker::new(cfg, start_v).unwrap();
             let mut v = start_v;
             for _ in 0..80 {
@@ -699,6 +699,7 @@ mod tests {
                         current_a: pv_current(v),
                     })
                     .unwrap();
+                assert!(cmd.measured_power_w > 0.0 || !cmd.converged);
                 v = cmd.target_voltage_v;
             }
             assert!(
