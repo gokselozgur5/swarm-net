@@ -1,5 +1,6 @@
 """Unit tests for lossless delta-varint and ZigZag telemetry compression."""
 
+from pathlib import Path
 import struct
 import subprocess
 import zlib
@@ -59,7 +60,8 @@ def test_uvarint_errors_and_offsets() -> None:
         encode_uvarint(-1)
 
 
-def test_integer_vector_branch_does_not_declare_floats() -> None:
+def test_integer_vector_branch_does_not_declare_floats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
     proc = subprocess.run(
         [
             "mypy",
