@@ -254,10 +254,12 @@ pub fn detect_sla_breaches(sample: &KpiSample, sla_score: f64, cfg: &KpiConfig) 
     if !sample.packet_loss.is_finite() || sample.packet_loss > cfg.max_packet_loss {
         breaches.push(SlaMetric::PacketLoss);
     }
-    if !sample.energy_efficiency.is_finite() || sample.energy_efficiency < cfg.min_energy_efficiency {
+    if !sample.energy_efficiency.is_finite() || sample.energy_efficiency < cfg.min_energy_efficiency
+    {
         breaches.push(SlaMetric::EnergyEfficiency);
     }
-    if !sample.formation_error_m.is_finite() || sample.formation_error_m > cfg.max_formation_error_m {
+    if !sample.formation_error_m.is_finite() || sample.formation_error_m > cfg.max_formation_error_m
+    {
         breaches.push(SlaMetric::FormationError);
     }
     if !sample.completion_rate.is_finite() || sample.completion_rate < cfg.min_completion_rate {
