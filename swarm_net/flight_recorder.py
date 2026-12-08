@@ -289,10 +289,10 @@ class FlightRecorder:
         self._slots[self._write_idx] = frame
         self._write_idx = (self._write_idx + 1) % self.config.capacity
 
-    def _chronological(self) -> list[FlightFrame]:
+    def _chronological(self, first: int, stop: int) -> list[FlightFrame]:
         start = (self._write_idx - self._count) % self.config.capacity
         ordered: list[FlightFrame] = []
-        for offset in range(self._count):
+        for offset in range(first, stop):
             slot = self._slots[(start + offset) % self.config.capacity]
             if slot is not None:
                 ordered.append(slot)
@@ -300,7 +300,7 @@ class FlightRecorder:
 
     def snapshot(self) -> tuple[FlightFrame, ...]:
         """Return currently buffered frames in chronological order."""
-        return tuple(copy.deepcopy(slot) for slot in self._chronological())
+        return tuple(copy.deepcopy(slot) for slot in self._chronological(0, self._count))
 
     def _checked_fault_reason(self, reason: str) -> str:
         if not reason or not reason.strip():
@@ -374,21 +374,15 @@ class FlightRecorder:
 
     def export_window(self) -> tuple[FlightFrame, ...]:
         """Export chronological pre/post-fault window around the latched trigger."""
-        frames = self._chronological()
         if self._fault is None:
-            chosen = frames
-        else:
-            t_seq = self._fault.trigger_seq
-            if t_seq is None:
-                limit = self.config.post_fault_frames
-                chosen = frames[:limit] if limit > 0 else []
-            else:
-                pre = [f for f in frames if f.seq <= t_seq]
-                post = [f for f in frames if f.seq > t_seq]
-                pre_slice = pre[-self.config.pre_fault_frames :] if self.config.pre_fault_frames > 0 else []
-                post_slice = post[: self.config.post_fault_frames] if self.config.post_fault_frames > 0 else []
-                chosen = pre_slice + post_slice
-        return tuple(copy.deepcopy(frame) for frame in chosen)
+            return self.snapshot()
+        trigger = self._fault.trigger_seq
+        oldest = self._next_seq - self._count
+        # The split is the number of retained frames at or before the trigger.
+        split = 0 if trigger is None else min(self._count, max(0, trigger - oldest + 1))
+        first = max(0, split - self.config.pre_fault_frames)
+        stop = min(self._count, split + self.config.post_fault_frames)
+        return tuple(copy.deepcopy(frame) for frame in self._chronological(first, stop))
 
     def _unsigned_dump(self, *, window_only: bool) -> FlightDump:
         frames = self.export_window() if window_only else self.snapshot()
