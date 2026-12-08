@@ -1,6 +1,8 @@
 """Swarm KPI metrics: formation error, link uptime, energy, and collision margin."""
 
 from dataclasses import dataclass
+from statistics import mean
+import sys
 from typing import Mapping, Sequence
 
 from swarm_net.models import DroneState, Vec3
@@ -40,12 +42,32 @@ def compute_link_uptime(samples: Sequence[bool]) -> float:
     return sum(1 for up in samples if up) / len(samples)
 
 
+def _observation_value(value: object) -> object:
+    if isinstance(value, (list, tuple, set, frozenset)):
+        seen: set[int] = set()
+        while isinstance(value, (list, tuple, set, frozenset)) and len(value) == 1:
+            if id(value) in seen:
+                return None
+            seen.add(id(value))
+            value = next(iter(value))
+    return value
+
+
 def compute_energy_kpis(drones: Sequence[DroneState]) -> tuple[float, float]:
-    """Return (mean_battery_pct, min_battery_pct) across alive drones."""
-    alive = [d.battery for d in drones if d.alive]
-    if not alive:
+    """Summarize finite battery readings from active observations, skipping unavailable values."""
+    readings = []
+    for row in drones:
+        if _observation_value(row.alive) is not True:
+            continue
+        value = _observation_value(row.battery)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if -sys.float_info.max <= value <= sys.float_info.max:
+                readings.append(float(value))
+    if not readings:
         return (0.0, 0.0)
-    return (sum(alive) / len(alive), min(alive))
+    total = sum(readings)
+    average = total / len(readings) if abs(total) <= sys.float_info.max else mean(readings)
+    return (average, min(readings))
 
 
 def compute_collision_margin(
