@@ -154,6 +154,29 @@ mod tests {
     }
 
     #[test]
+    fn invalid_samples_cannot_clear_a_weather_alert() {
+        let cfg = ShearConfig::default();
+        let calm = sample(0., 0., 50., 0., 0., 0.);
+        let gust = sample(0., 0., 50., 30., 0., 0.);
+        let mut invalid = calm;
+        invalid.wind_mps.x = f64::NAN;
+        for samples in [[invalid, calm, gust, calm], [calm, gust, calm, invalid]] {
+            assert!(estimate_gust(&samples).gust_spread_mps.is_nan());
+            assert_eq!(
+                evaluate_wind_shear(&samples, &cfg),
+                WindShearAlert::Critical
+            );
+        }
+        invalid = calm;
+        invalid.position_m.z = f64::INFINITY;
+        assert_eq!(
+            evaluate_wind_shear(&[calm, invalid], &cfg),
+            WindShearAlert::Critical
+        );
+        assert_eq!(classify_alert(f64::NAN, 0., &cfg), WindShearAlert::Critical);
+    }
+
+    #[test]
     fn vertical_and_horizontal_shear_gradients() {
         let a = sample(0.0, 0.0, 10.0, 2.0, 0.0, 0.0);
         let b = sample(0.0, 0.0, 30.0, 6.0, 0.0, 0.0);
