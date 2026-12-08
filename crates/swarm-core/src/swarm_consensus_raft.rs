@@ -589,6 +589,22 @@ mod tests {
     }
 
     #[test]
+    fn rejected_heartbeat_does_not_extend_the_leader_lease() {
+        let cfg = RaftConfig::default();
+        let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
+        let mut late = RaftNode::new(3, cfg, 0.0).unwrap();
+        let req = leader.start_election(1.6).unwrap();
+        let vote = voter.handle_vote_request(req, 1.61).unwrap();
+        leader.receive_vote_reply(vote, 1.62).unwrap();
+        let hb = leader.emit_heartbeat(2.5, 0).unwrap();
+        let ack = late.receive_heartbeat(hb, 2.51).unwrap();
+        assert!(!late.lease_status(2.51).unwrap().is_valid);
+        leader.record_heartbeat_ack(ack, 2.52).unwrap();
+        assert_eq!(leader.tick(2.9).unwrap(), RaftRole::Follower);
+    }
+
+    #[test]
     fn split_brain_lease_guard_and_heartbeat_renewal() {
         let cfg = RaftConfig::default();
         let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
