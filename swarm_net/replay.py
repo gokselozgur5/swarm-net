@@ -71,7 +71,15 @@ def _archive_position(point: Any) -> list[float]:
     return [_archive_scalar(value, f"position.{axis}") for axis, value in zip("xyz", point)]
 
 
-def _serialize_drone(drone: DroneState) -> dict[str, Any]:
+_Observation = DroneState | list[DroneState] | tuple[DroneState]
+_ObservationMap = Mapping[str, _Observation]
+
+
+def _serialize_drone(drone: _Observation) -> dict[str, Any]:
+    if isinstance(drone, (list, tuple)) and len(drone) == 1:
+        drone = drone[0]
+    if not isinstance(drone, DroneState):
+        raise ValueError("invalid observation row")
     _validate_row_metadata(drone.drone_id, drone.active_task_id, drone.neighbors, None)
     return {
         "drone_id": drone.drone_id,
@@ -164,12 +172,16 @@ class FlightRecorder:
     def record(
         self,
         tick: int,
-        drones: dict[str, DroneState],
+        drones: _ObservationMap | list[_ObservationMap] | tuple[_ObservationMap],
         events: Optional[list[dict[str, Any]]] = None,
     ) -> None:
         """Write one deterministic tick snapshot as a JSONL line."""
         events = [] if events is None else events
         _validate_frame_fields(tick, events)
+        if isinstance(drones, (list, tuple)) and len(drones) == 1:
+            drones = drones[0]
+        if not isinstance(drones, Mapping):
+            raise ValueError("invalid observation mapping")
         payload = {
             "tick": tick,
             "drones": {
