@@ -14,6 +14,7 @@ import json
 import threading
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from itertools import islice
 from typing import Any
 
 from swarm_net.checkpoint import normalize_json_keys
@@ -145,7 +146,8 @@ class MissionAuditLog:
     def archive_receipt(self) -> ArchiveReceipt:
         """Receipt for the current ordered JSONL archive, kept apart from the log."""
         raw = self.to_jsonl()
-        return ArchiveReceipt(ARCHIVE_RECEIPT_VERSION, len(self._entries), archive_digest(raw))
+        count = raw.count("\n") + 1 if raw else 0
+        return ArchiveReceipt(ARCHIVE_RECEIPT_VERSION, count, archive_digest(raw))
 
     def verify_archive(self, receipt: ArchiveReceipt) -> str | None:
         """Return None when ``receipt`` names this complete intact archive.
@@ -165,8 +167,9 @@ class MissionAuditLog:
 
     def to_jsonl(self) -> str:
         """Serialize the audit log to newline-delimited JSON."""
+        entries = islice(self._entries, len(self._entries))
         return "\n".join(
-            json.dumps(e.to_dict(), sort_keys=True, allow_nan=False) for e in self._entries
+            json.dumps(e.to_dict(), sort_keys=True, allow_nan=False) for e in entries
         )
 
     @classmethod
