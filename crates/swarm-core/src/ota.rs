@@ -1,5 +1,6 @@
 //! Over-The-Air (OTA) firmware update manager for swarm nodes.
 
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 /// Semantic version for OTA firmware images.
@@ -26,7 +27,7 @@ pub struct OtaManifest {
     pub version: OtaVersion,
     pub total_bytes: usize,
     pub chunk_size: usize,
-    pub checksum: u32,
+    pub image_sha256: [u8; 32],
 }
 
 /// Rollout stage for a single node.
@@ -44,7 +45,7 @@ pub enum OtaStage {
 pub enum OtaError {
     InvalidManifest,
     ChunkOutOfRange,
-    ChecksumMismatch { expected: u32, actual: u32 },
+    ChecksumMismatch,
     IncompleteImage,
     NodeNotFound,
     InvalidTransition { from: OtaStage, to: OtaStage },
@@ -88,18 +89,12 @@ impl OtaSession {
         if self.chunks.len() != self.expected_chunks() {
             return Err(OtaError::IncompleteImage);
         }
-        let mut hash: u32 = 0x811c_9dc5;
+        let mut hash = Sha256::new();
         for chunk in self.chunks.values() {
-            for &b in chunk {
-                hash ^= b as u32;
-                hash = hash.wrapping_mul(0x0100_0193);
-            }
+            hash.update(chunk);
         }
-        if hash != self.manifest.checksum {
-            return Err(OtaError::ChecksumMismatch {
-                expected: self.manifest.checksum,
-                actual: hash,
-            });
+        if hash.finalize()[..] != self.manifest.image_sha256 {
+            return Err(OtaError::ChecksumMismatch);
         }
         Ok(())
     }
@@ -179,22 +174,13 @@ impl OtaManager {
 mod tests {
     use super::*;
 
-    fn fnv1a(data: &[u8]) -> u32 {
-        let mut h: u32 = 0x811c_9dc5;
-        for &b in data {
-            h ^= b as u32;
-            h = h.wrapping_mul(0x0100_0193);
-        }
-        h
-    }
-
     #[test]
     fn chunk_lengths_follow_the_manifest_even_on_retry() {
         let manifest = OtaManifest {
             version: OtaVersion::new(1, 0, 0),
             total_bytes: 6,
             chunk_size: 4,
-            checksum: fnv1a(b"sample"),
+            image_sha256: Sha256::digest(b"sample").into(),
         };
         let mut session = OtaSession::new(manifest).unwrap();
         for (index, size) in [(0, 3), (0, 5), (1, 1), (1, 3)] {
@@ -216,7 +202,7 @@ mod tests {
             version: OtaVersion::new(1, 0, 0),
             total_bytes: payload.len(),
             chunk_size: 4,
-            checksum: fnv1a(&payload),
+            image_sha256: Sha256::digest(&payload).into(),
         };
         let mut session = OtaSession::new(manifest).unwrap();
         for (i, chunk) in payload.chunks(4).enumerate() {
@@ -231,7 +217,7 @@ mod tests {
             version: OtaVersion::new(1, 0, 1),
             total_bytes: 4,
             chunk_size: 4,
-            checksum: 0xdead_beef,
+            image_sha256: [0; 32],
         };
         let mut session = OtaSession::new(manifest).unwrap();
         assert_eq!(
@@ -241,7 +227,7 @@ mod tests {
         session.receive_chunk(0, vec![1, 2, 3, 4]).unwrap();
         assert!(matches!(
             session.verify_image(),
-            Err(OtaError::ChecksumMismatch { .. })
+            Err(OtaError::ChecksumMismatch)
         ));
     }
 
