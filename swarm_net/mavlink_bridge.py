@@ -40,6 +40,8 @@ def decode_frame(raw: bytes) -> tuple[int, int, int, int, bytes]:
     """Decode and validate a MAVLink v2 frame into (seq, sys_id, comp_id, msg_id, payload)."""
     if len(raw) < 12 or raw[0] != MAVLINK_V2_STX:
         raise ValueError("Invalid MAVLink v2 frame header")
+    if raw[2] != 0:
+        raise ValueError("Unsupported MAVLink v2 incompatibility flags")
     length = raw[1]
     if len(raw) != 12 + length:
         raise ValueError(f"Frame length mismatch: expected {12 + length}, got {len(raw)}")
