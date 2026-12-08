@@ -57,11 +57,11 @@ pub fn validate_topic_name(topic: &str) -> Result<(), Ros2Error> {
     if !topic.starts_with('/') {
         return Err(Ros2Error::InvalidTopicPrefix);
     }
-    let segments: Vec<&str> = topic[1..].split('/').collect();
-    if segments
-        .iter()
-        .any(|s| s.is_empty() || !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
-    {
+    if topic[1..].split('/').any(|segment| {
+        let mut bytes = segment.bytes();
+        !matches!(bytes.next(), Some(b'a'..=b'z' | b'A'..=b'Z' | b'_'))
+            || !bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    }) {
         return Err(Ros2Error::InvalidTopicSegment);
     }
     Ok(())
