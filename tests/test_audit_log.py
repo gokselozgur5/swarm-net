@@ -263,3 +263,25 @@ def test_archive_verification_requires_intact_chain():
     log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
     log._entries[0] = replace(log._entries[0], payload={"armed": False})
     assert log.verify_archive(log.archive_receipt()) == "chain"
+
+
+def test_legacy_nonfinite_entry_reports_its_chain_index():
+    raw = (
+        '{"actor": "archive", "entry_hash": '
+        '"11b2dbcb97e8c4b063994a02a0c5d3f5167022c2c1b66403141d28466220dd18", "event_type": '
+        '"reading", "payload": {"value": 5}, "prev_hash": '
+        '"0000000000000000000000000000000000000000000000000000000000000000", "seq": 0, '
+        '"timestamp": "2026-01-01"}'
+        "\n"
+        '{"actor": "archive", "entry_hash": '
+        '"87e4d153d166b6d72f415dc9980c15ff643819e5c37ac76dae9beb2f24b19d97", "event_type": '
+        '"reading", "payload": {"value": NaN}, "prev_hash": '
+        '"11b2dbcb97e8c4b063994a02a0c5d3f5167022c2c1b66403141d28466220dd18", "seq": 1, '
+        '"timestamp": "2026-01-01"}'
+    )
+    finite = MissionAuditLog.from_jsonl(raw.splitlines()[0])
+    receipt = finite.archive_receipt()
+    assert finite.verify_archive(receipt) is None
+    legacy = MissionAuditLog.from_jsonl(raw)
+    assert legacy.verify() == (False, 1)
+    assert legacy.verify_archive(receipt) == "chain"
