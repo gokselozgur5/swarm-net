@@ -87,13 +87,17 @@ pub struct OtaSession {
 }
 
 impl OtaSession {
-    pub fn new(manifest: OtaManifest) -> Result<Self, OtaError> {
+    pub fn new(manifest: OtaManifest, trusted_key: &[u8]) -> Result<Self, OtaError> {
         if manifest.total_bytes == 0 || manifest.chunk_size == 0 {
             return Err(OtaError::InvalidManifest);
         }
         if manifest.chunk_sha256.len() != manifest.total_bytes.div_ceil(manifest.chunk_size) {
             return Err(OtaError::InvalidManifest);
         }
+        manifest
+            .mac(trusted_key)?
+            .verify_slice(&manifest.signature)
+            .map_err(|_| OtaError::InvalidManifest)?;
         Ok(Self {
             manifest,
             chunks: BTreeMap::new(),
@@ -210,7 +214,7 @@ mod tests {
 
     #[test]
     fn chunk_lengths_follow_the_manifest_even_on_retry() {
-        let manifest = OtaManifest {
+        let mut manifest = OtaManifest {
             signature: [0; 32],
             version: OtaVersion::new(1, 0, 0),
             total_bytes: 6,
@@ -221,7 +225,8 @@ mod tests {
                 .collect(),
             image_sha256: Sha256::digest(b"sample").into(),
         };
-        let mut session = OtaSession::new(manifest).unwrap();
+        manifest.sign(b"test key").unwrap();
+        let mut session = OtaSession::new(manifest, b"test key").unwrap();
         for (index, size) in [(0, 3), (0, 5), (1, 1), (1, 3)] {
             assert!(session.receive_chunk(index, vec![0; size]).is_err());
         }
@@ -237,7 +242,7 @@ mod tests {
     #[test]
     fn session_verifies_valid_chunks() {
         let payload = b"firmware-v1".to_vec();
-        let manifest = OtaManifest {
+        let mut manifest = OtaManifest {
             signature: [0; 32],
             version: OtaVersion::new(1, 0, 0),
             total_bytes: payload.len(),
@@ -248,7 +253,8 @@ mod tests {
                 .collect(),
             image_sha256: Sha256::digest(&payload).into(),
         };
-        let mut session = OtaSession::new(manifest).unwrap();
+        manifest.sign(b"test key").unwrap();
+        let mut session = OtaSession::new(manifest, b"test key").unwrap();
         for (i, chunk) in payload.chunks(4).enumerate() {
             session.receive_chunk(i, chunk.to_vec()).unwrap();
         }
@@ -257,7 +263,7 @@ mod tests {
 
     #[test]
     fn session_rejects_bad_checksum_and_oob() {
-        let manifest = OtaManifest {
+        let mut manifest = OtaManifest {
             signature: [0; 32],
             version: OtaVersion::new(1, 0, 1),
             total_bytes: 4,
@@ -268,7 +274,8 @@ mod tests {
                 .collect(),
             image_sha256: [0; 32],
         };
-        let mut session = OtaSession::new(manifest).unwrap();
+        manifest.sign(b"test key").unwrap();
+        let mut session = OtaSession::new(manifest, b"test key").unwrap();
         assert_eq!(
             session.receive_chunk(1, vec![1]),
             Err(OtaError::ChunkOutOfRange)
