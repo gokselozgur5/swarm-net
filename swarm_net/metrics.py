@@ -18,6 +18,7 @@ class SwarmKPIReport:
     min_battery_pct: float
     min_separation_m: float
     collision_margin_m: float
+    excluded_position_count: int = 0
 
 
 def compute_formation_error(
@@ -28,7 +29,7 @@ def compute_formation_error(
     matched = [
         positions[drone_id].distance_to(target)
         for drone_id, target in targets.items()
-        if drone_id in positions
+        if drone_id in positions and positions[drone_id].is_finite() and target.is_finite()
     ]
     if not matched:
         return 0.0
@@ -75,13 +76,17 @@ def compute_collision_margin(
     safe_radius_m: float = 2.0,
 ) -> tuple[float, float]:
     """Return (min_separation_m, collision_margin_m) for alive drones."""
-    alive = [d for d in drones if d.alive]
-    if len(alive) < 2:
+    positions = [d.position for d in drones if _observation_value(d.alive) is True and d.position_is_finite()]
+    return _collision_margin(positions, safe_radius_m)
+
+
+def _collision_margin(positions: Sequence[Vec3], safe_radius_m: float) -> tuple[float, float]:
+    if len(positions) < 2:
         return (float("inf"), float("inf"))
     min_dist = min(
-        alive[i].position.distance_to(alive[j].position)
-        for i in range(len(alive))
-        for j in range(i + 1, len(alive))
+        positions[i].distance_to(positions[j])
+        for i in range(len(positions))
+        for j in range(i + 1, len(positions))
     )
     return (min_dist, min_dist - safe_radius_m)
 
@@ -93,11 +98,13 @@ def compute_swarm_kpis(
     safe_radius_m: float = 2.0,
 ) -> SwarmKPIReport:
     """Compute all swarm KPIs into a single immutable report."""
-    positions = {d.drone_id: d.position for d in drones if d.alive}
+    active = [d for d in drones if _observation_value(d.alive) is True]
+    located = [d for d in active if d.position_is_finite()]
+    positions = {d.drone_id: d.position for d in located}
     formation_err = compute_formation_error(positions, targets)
     uptime = compute_link_uptime(link_samples)
     mean_bat, min_bat = compute_energy_kpis(drones)
-    min_sep, margin = compute_collision_margin(drones, safe_radius_m)
+    min_sep, margin = _collision_margin([d.position for d in located], safe_radius_m)
     return SwarmKPIReport(
         formation_error_m=formation_err,
         link_uptime_ratio=uptime,
@@ -105,4 +112,5 @@ def compute_swarm_kpis(
         min_battery_pct=min_bat,
         min_separation_m=min_sep,
         collision_margin_m=margin,
+        excluded_position_count=len(active) - len(located),
     )
