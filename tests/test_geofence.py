@@ -64,3 +64,18 @@ def test_reroute_avoids_cylinder_between_start_and_midpoint() -> None:
                 a.z + t * (b.z - a.z),
             )
             assert mgr.is_safe(p)
+
+
+def test_box_safety_margin_extends_the_restricted_region() -> None:
+    box = NoFlyBox(Vec3(0, 0, 0), Vec3(10, 10, 10))
+    bounds = GeofenceBounds(Vec3(-20, -20, -20), Vec3(20, 20, 20))
+    manager = GeofenceManager(bounds=bounds, zones=[box], safety_margin=2.0)
+
+    for point in (Vec3(-1, 5, 5), Vec3(5, 12, 5), Vec3(5, 5, -2)):
+        assert not box.contains(point)
+        assert box.contains(point, margin=2.0)
+        assert not manager.is_safe(point)
+
+    assert box.contains(Vec3(1, 5, 5), margin=2.0)
+    assert not manager.is_safe(Vec3(1, 5, 5))
+    assert manager.is_safe(Vec3(-3, 5, 5))
