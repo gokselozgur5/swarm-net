@@ -1,11 +1,12 @@
 """Shared listener credentials must be provisioned before bind."""
 
+import hmac
 from unittest.mock import patch
 
 import pytest
 
 from swarm_net.api_server import create_server
-from swarm_net.service_auth import TOKEN_ENV_VAR, resolve_service_token
+from swarm_net.service_auth import TOKEN_ENV_VAR, credentials_valid, resolve_service_token
 
 EXPLICIT = "explicit-synthetic-token"
 ENV = "env-synthetic-token"
@@ -45,3 +46,13 @@ def test_create_server_stops_before_bind(monkeypatch):
     with patch("swarm_net.api_server.HTTPServer", opened):
         with pytest.raises(ValueError, match=TOKEN_ENV_VAR):
             create_server()
+
+
+def test_service_credentials_use_digest_comparison():
+    token = "synthetic-ü"
+    with patch.object(hmac, "compare_digest", wraps=hmac.compare_digest) as compare:
+        for supplied, expected in [(token, True), ("different", False)]:
+            header = f"Bearer {supplied}"
+            assert credentials_valid({"Authorization": header}, token) is expected
+            compare.assert_called_once_with(header.encode(), f"Bearer {token}".encode())
+            compare.reset_mock()
