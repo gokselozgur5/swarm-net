@@ -26,15 +26,23 @@ def test_nominal_and_degraded_states() -> None:
     assert action == FailsafeAction.HOVER
 
 
-def test_timeout_escalates_to_highest_severity_and_recovers() -> None:
+@pytest.mark.parametrize("first", ["battery", "comms"])
+def test_timeout_escalates_to_highest_severity_and_recovers(first: str) -> None:
     now = [0.0]
     mon = HealthMonitor(clock=lambda: now[0])
-    mon.register(SubsystemConfig("comms", timeout_s=1.0, failed_action=FailsafeAction.RTL))
-    mon.register(SubsystemConfig("battery", timeout_s=2.0, failed_action=FailsafeAction.LAND))
+    battery = SubsystemConfig("battery", timeout_s=2.0, failed_action=FailsafeAction.LAND)
+    comms = SubsystemConfig("comms", timeout_s=1.0, failed_action=FailsafeAction.RTL)
+    for config in ((battery, comms) if first == "battery" else (comms, battery)):
+        mon.register(config)
 
     now[0] = 2.5
     states, action = mon.evaluate()
     assert states == {"comms": HealthState.FAILED, "battery": HealthState.FAILED}
+    assert action == FailsafeAction.LAND
+
+    mon.heartbeat("comms", degraded=True)
+    states, action = mon.evaluate()
+    assert states == {"comms": HealthState.DEGRADED, "battery": HealthState.FAILED}
     assert action == FailsafeAction.LAND
 
     mon.heartbeat("comms")
