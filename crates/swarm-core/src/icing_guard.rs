@@ -471,6 +471,28 @@ mod tests {
     }
 
     #[test]
+    fn early_samples_do_not_change_the_next_assessment() {
+        let cfg = IcingGuardConfig {
+            min_dt_s: 1.0,
+            ..Default::default()
+        };
+        let mut guard = IcingGuard::new(cfg).unwrap();
+        let mut control = IcingGuard::new(cfg).unwrap();
+        let first = nominal_sample(10.0);
+        guard.evaluate(&first).unwrap();
+        control.evaluate(&first).unwrap();
+        let mut early = nominal_sample(10.5);
+        early.measured_thrust_n = 1.0;
+        early.pitot_airspeed_mps = 0.0;
+        assert!(guard.evaluate(&early).is_err());
+        let next = nominal_sample(11.0);
+        assert_eq!(
+            guard.evaluate(&next).unwrap(),
+            control.evaluate(&next).unwrap()
+        );
+    }
+
+    #[test]
     fn test_guard_sustained_icing_triggers_descend_and_rth() {
         let mut guard = IcingGuard::new(IcingGuardConfig::default()).unwrap();
         let ok = guard.evaluate(&nominal_sample(1.0)).unwrap();
