@@ -269,6 +269,16 @@ mod tests {
     }
 
     #[test]
+    fn receiver_time_repairs_a_legacy_import_and_preserves_newer_valid_data() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record(sample(1, 101, 0.0, 100.0, 0.0));
+        mon.record_at(sample(1, 100, 1.0, 0.0, 1.0), 100);
+        assert_eq!(mon.status(1, 100), NodeStatus::Degraded);
+        mon.record_at(sample(1, 99, 0.0, 100.0, 0.0), 101);
+        assert_eq!(mon.status(1, 101), NodeStatus::Degraded);
+    }
+
+    #[test]
     fn unhealthy_nodes_sorted() {
         let mut mon = HealthMonitor::new(HealthConfig::default());
         mon.record(sample(10, 1_000, 0.1, 90.0, 0.0));
