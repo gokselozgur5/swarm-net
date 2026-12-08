@@ -226,6 +226,10 @@ mod tests {
             image_sha256: Sha256::digest(b"sample").into(),
         };
         manifest.sign(b"test key").unwrap();
+        assert!(OtaSession::new(manifest.clone(), b"wrong key").is_err());
+        let mut altered = manifest.clone();
+        altered.version.patch += 1;
+        assert!(OtaSession::new(altered, b"test key").is_err());
         let mut session = OtaSession::new(manifest, b"test key").unwrap();
         for (index, size) in [(0, 3), (0, 5), (1, 1), (1, 3)] {
             assert!(session.receive_chunk(index, vec![0; size]).is_err());
