@@ -75,6 +75,23 @@ mod tests {
     }
 
     #[test]
+    fn unknown_position_or_altitude_band_never_grants_permission() {
+        for mode in [FenceMode::KeepOut, FenceMode::KeepIn] {
+            let mut fence = square_fence(mode);
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                assert!(!fence.is_allowed(bad, 5.0, 20.0));
+                assert!(!fence.is_allowed(5.0, bad, 20.0));
+                assert!(!fence.is_allowed(5.0, 5.0, bad));
+            }
+            for (min, max) in [(f64::NAN, 50.0), (5.0, f64::NAN), (50.0, 5.0)] {
+                fence.min_alt = min;
+                fence.max_alt = max;
+                assert!(!fence.is_allowed(5.0, 5.0, 20.0));
+            }
+        }
+    }
+
+    #[test]
     fn keep_in_allows_inside_and_blocks_outside() {
         let fence = square_fence(FenceMode::KeepIn);
         assert!(fence.is_allowed(5.0, 5.0, 20.0));
