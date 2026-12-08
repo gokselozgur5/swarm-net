@@ -74,7 +74,23 @@ impl DockStation {
         Ok(slot.slot_id)
     }
 
-    /// Transitions an occupied slot to `Charging` with initial battery SoC.
+    /// Confirms landing for an occupied slot in approach.
+    pub fn confirm_landing(&mut self, slot_id: u8) -> Result<(), DockError> {
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(DockError::SlotNotFound)?;
+        if slot.state == DockState::Fault {
+            return Err(DockError::StationInFault);
+        }
+        if slot.state != DockState::Approach || slot.occupant_id.is_none() {
+            return Err(DockError::InvalidTransition);
+        }
+        slot.state = DockState::Landing;
+        Ok(())
+    }
+
+    /// Transitions a landed slot to `Charging` with initial battery SoC.
     pub fn start_charging(&mut self, slot_id: u8, initial_soc_pct: f32) -> Result<(), DockError> {
         let slot = self
             .slots
@@ -85,6 +101,9 @@ impl DockStation {
         }
         if slot.occupant_id.is_none() {
             return Err(DockError::SlotEmpty);
+        }
+        if slot.state != DockState::Landing {
+            return Err(DockError::InvalidTransition);
         }
         if !initial_soc_pct.is_finite() {
             return Err(DockError::InvalidStateOfCharge);
@@ -129,6 +148,7 @@ mod tests {
         let mut station = DockStation::new(2, 5.0);
         let slot = station.request_dock(42).unwrap();
         assert_eq!(slot, 0);
+        station.confirm_landing(slot).unwrap();
         station.start_charging(slot, 20.0).unwrap();
         station.tick(10.0);
         assert_eq!(station.slots[0].soc_pct, 70.0);
@@ -140,6 +160,7 @@ mod tests {
     fn rejects_invalid_initial_charge_without_changing_the_slot() {
         let mut station = DockStation::new(1, 1.0);
         let slot = station.request_dock(7).unwrap();
+        station.confirm_landing(slot).unwrap();
         let original = station.slots[0].clone();
         for invalid in [f32::NAN, f32::NEG_INFINITY, f32::INFINITY] {
             assert!(station.start_charging(slot, invalid).is_err());
@@ -151,6 +172,7 @@ mod tests {
     fn invalid_charge_delta_preserves_the_last_reading() {
         let mut station = DockStation::new(1, 0.0);
         let slot = station.request_dock(7).unwrap();
+        station.confirm_landing(slot).unwrap();
         station.start_charging(slot, 20.0).unwrap();
         for (rate, elapsed) in [(0.0, f32::INFINITY), (f32::INFINITY, 1.0)] {
             station.charge_rate_pct_per_sec = rate;
@@ -164,6 +186,7 @@ mod tests {
         let mut station = DockStation::new(2, 1.0);
         assert_eq!(station.request_dock(7), Ok(0));
         assert_eq!(station.request_dock(7), Err(DockError::AlreadyDocked));
+        station.confirm_landing(0).unwrap();
         station.start_charging(0, 40.0).unwrap();
         let before = station.slots.clone();
         assert_eq!(station.request_dock(7), Err(DockError::AlreadyDocked));
@@ -181,7 +204,7 @@ mod tests {
             station.start_charging(slot, 10.0),
             Err(DockError::InvalidTransition)
         );
-        station.slots[0].state = DockState::Landing;
+        station.confirm_landing(slot).unwrap();
         station.start_charging(slot, 80.0).unwrap();
         assert_eq!(
             station.start_charging(slot, 10.0),
