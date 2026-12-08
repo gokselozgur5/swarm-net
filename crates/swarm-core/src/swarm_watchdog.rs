@@ -197,6 +197,9 @@ impl SwarmWatchdog {
         if self.subsystems.contains_key(&key) {
             return Err(WatchdogError::DuplicateSubsystem);
         }
+        if config.critical && config.timeout_ms > self.config.deadman_timeout_ms {
+            return Err(WatchdogError::InvalidConfig);
+        }
         self.advance_clock(now_ms)?;
         self.subsystems.insert(
             key,
