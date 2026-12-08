@@ -10,6 +10,7 @@ pub enum MavlinkError {
     InvalidStartByte(u8),
     UnsupportedIncompatFlags(u8),
     InvalidPayloadLength(usize),
+    InvalidMessageId(u32),
     ChecksumMismatch { expected: u16, actual: u16 },
     UnsupportedMessageId(u32),
 }
@@ -86,10 +87,15 @@ pub fn encode_v2(
     msgid: u32,
     crc_extra: u8,
     payload: &[u8],
-) -> Vec<u8> {
+) -> Result<Vec<u8>, MavlinkError> {
+    let len = u8::try_from(payload.len())
+        .map_err(|_| MavlinkError::InvalidPayloadLength(payload.len()))?;
+    if msgid > 0xffffff {
+        return Err(MavlinkError::InvalidMessageId(msgid));
+    }
     let mut frame = Vec::with_capacity(12 + payload.len());
     frame.push(MAVLINK_V2_STX);
-    frame.push(payload.len() as u8);
+    frame.push(len);
     frame.push(0); // incompat_flags
     frame.push(0); // compat_flags
     frame.push(seq);
@@ -100,7 +106,7 @@ pub fn encode_v2(
     frame.extend_from_slice(payload);
     let crc = crc16_mcrf4xx(&frame[1..], crc_extra);
     frame.extend_from_slice(&crc.to_le_bytes());
-    frame
+    Ok(frame)
 }
 
 /// Decodes and validates a MAVLink v2 frame, returning header and payload slice.
@@ -182,7 +188,8 @@ mod tests {
             Heartbeat::MSG_ID,
             Heartbeat::CRC_EXTRA,
             &hb.to_bytes(),
-        );
+        )
+        .unwrap();
         let (hdr, payload) = decode_v2(&raw, Heartbeat::CRC_EXTRA).unwrap();
         assert_eq!(hdr.seq, 7);
         assert_eq!(hdr.sysid, 1);
@@ -192,7 +199,8 @@ mod tests {
 
     #[test]
     fn decode_rejects_bad_crc_and_short_buffer() {
-        let mut raw = encode_v2(0, 1, 1, Heartbeat::MSG_ID, Heartbeat::CRC_EXTRA, &[0u8; 9]);
+        let mut raw =
+            encode_v2(0, 1, 1, Heartbeat::MSG_ID, Heartbeat::CRC_EXTRA, &[0u8; 9]).unwrap();
         let last = raw.len() - 1;
         raw[last] ^= 0xFF;
         assert!(matches!(
