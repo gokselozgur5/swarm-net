@@ -4419,6 +4419,24 @@ class TestSwarmNet(unittest.TestCase):
         self.assertEqual(order.assigned_to, "d2")
         self.assertEqual(drones["d2"].position.x, 190.0)
 
+    def test_jam_dict_key_set_stops_the_walker(self) -> None:
+        """A jam map key stored as a one-item set must stop that drone."""
+        drones = {
+            "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
+            "d2": DroneState("d2", Vec3(200.0, 0.0, 10.0)),
+        }
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        sim.mesh.jammed_nodes = {frozenset({"d1"}): True}
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(sim.mesh.jammed_nodes, {"d1"})
+        self.assertEqual(drones["d1"].position.x, 10.0)
+        self.assertEqual(order.assigned_to, "d2")
+        self.assertEqual(drones["d2"].position.x, 190.0)
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
