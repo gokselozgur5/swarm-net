@@ -325,7 +325,7 @@ impl PerturbObserveTracker {
             None => (0.0, 0.0, self.config.step_v),
             Some((pv, pp)) => {
                 let (dp, dv) = (power_w - pp, sample.voltage_v - pv);
-                if dp.abs() <= self.config.power_deadband_w {
+                if power_w > 0.0 && pp > 0.0 && dp.abs() <= self.config.power_deadband_w {
                     return Ok(MpptCommand {
                         target_voltage_v: self.v_ref_v,
                         measured_power_w: power_w,
@@ -343,6 +343,14 @@ impl PerturbObserveTracker {
                 (dp, dv, s)
             }
         };
+        if power_w == 0.0 {
+            // An unloaded panel has zero current at open circuit.
+            self.direction = if sample.current_a == 0.0 && sample.voltage_v > self.config.v_min_v {
+                -1.0
+            } else {
+                1.0
+            };
+        }
         self.v_ref_v = (sample.voltage_v + self.direction * step)
             .clamp(self.config.v_min_v, self.config.v_max_v);
         let action = if self.v_ref_v > sample.voltage_v + 1e-12 {
