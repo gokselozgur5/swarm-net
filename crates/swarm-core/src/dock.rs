@@ -15,6 +15,7 @@ pub enum DockState {
 pub enum DockError {
     SlotNotFound,
     SlotOccupied,
+    AlreadyDocked,
     SlotEmpty,
     InvalidTransition,
     StationInFault,
@@ -56,6 +57,13 @@ impl DockStation {
 
     /// Reserves the first idle slot for `drone_id` in `Approach` state.
     pub fn request_dock(&mut self, drone_id: u32) -> Result<u8, DockError> {
+        if self
+            .slots
+            .iter()
+            .any(|slot| slot.occupant_id == Some(drone_id))
+        {
+            return Err(DockError::AlreadyDocked);
+        }
         let slot = self
             .slots
             .iter_mut()
@@ -155,10 +163,10 @@ mod tests {
     fn repeated_requests_cannot_claim_another_slot() {
         let mut station = DockStation::new(2, 1.0);
         assert_eq!(station.request_dock(7), Ok(0));
-        assert!(station.request_dock(7).is_err());
+        assert_eq!(station.request_dock(7), Err(DockError::AlreadyDocked));
         station.start_charging(0, 40.0).unwrap();
         let before = station.slots.clone();
-        assert!(station.request_dock(7).is_err());
+        assert_eq!(station.request_dock(7), Err(DockError::AlreadyDocked));
         assert_eq!(station.slots, before);
         assert_eq!(station.request_dock(8), Ok(1));
         station.release(0).unwrap();
