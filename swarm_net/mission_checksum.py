@@ -244,10 +244,10 @@ def verify_inclusion_proof(
         return False
     if not _is_sha256_hex(expected_root):
         return False
-    if not hmac.compare_digest(proof.root, expected_root):
+    if not hmac.compare_digest(proof.root.lower(), expected_root.lower()):
         return False
     current = hash_leaf(canonicalize_leaf(item, version=version))
-    if not hmac.compare_digest(current, proof.leaf_hash):
+    if not hmac.compare_digest(current, proof.leaf_hash.lower()):
         return False
     try:
         for step in proof.steps:
@@ -257,7 +257,7 @@ def verify_inclusion_proof(
                 current = hash_node(current, step.sibling_hash)
     except ValueError:
         return False
-    return hmac.compare_digest(current, proof.root)
+    return hmac.compare_digest(current, proof.root.lower())
 
 
 def verify_mission_integrity(
@@ -269,7 +269,7 @@ def verify_mission_integrity(
     """Verify full mission sequence integrity against an expected Merkle root."""
     if not items or not _is_sha256_hex(expected_root):
         return False
-    return hmac.compare_digest(compute_merkle_root(items, version=version), expected_root)
+    return hmac.compare_digest(compute_merkle_root(items, version=version), expected_root.lower())
 
 
 def _as_tree(source: MissionMerkleTree | Sequence[Any]) -> MissionMerkleTree:
