@@ -5,15 +5,21 @@ import math
 from typing import Optional, TypeAlias
 
 
-def _opened_number(value):
-    """Return a value stored in nested one-item sequences or sets."""
-    while True:
-        if isinstance(value, (list, tuple)) and len(value) == 1:
-            value = value[0]
-        elif isinstance(value, (set, frozenset)) and len(value) == 1:
-            value = next(iter(value))
-        else:
-            return value
+_INVALID_NESTING = object()
+
+
+def _opened_number(value: object) -> object:
+    """Return a terminal value or an invalid marker for repeated container identity."""
+    if not isinstance(value, (list, tuple, set, frozenset)):
+        return value
+    seen: set[int] = set()
+    while isinstance(value, (list, tuple, set, frozenset)) and len(value) == 1:
+        identity = id(value)
+        if identity in seen:
+            return _INVALID_NESTING
+        seen.add(identity)
+        value = value[0] if isinstance(value, (list, tuple)) else next(iter(value))
+    return value
 
 
 @dataclass(frozen=True)
