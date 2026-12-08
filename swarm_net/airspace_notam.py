@@ -69,7 +69,7 @@ class TfrCylinder:
     def __post_init__(self) -> None:
         if not (math.isfinite(self.center_x) and math.isfinite(self.center_y) and math.isfinite(self.radius_m)):
             raise ValueError("TfrCylinder center and radius must be finite")
-        if self.radius_m <= 0.0 or not math.isfinite(self.min_z_m) or self.max_z_m < self.min_z_m:
+        if not (self.radius_m > 0.0 and math.isfinite(self.min_z_m) and self.min_z_m <= self.max_z_m):
             raise ValueError("TfrCylinder requires radius_m > 0 and min_z_m <= max_z_m")
 
     def center_xy(self) -> tuple[float, float]:
