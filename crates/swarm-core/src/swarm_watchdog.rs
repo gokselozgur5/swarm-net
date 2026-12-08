@@ -387,6 +387,27 @@ mod tests {
     }
 
     #[test]
+    fn critical_timeout_cannot_exceed_the_deadman_timeout() {
+        let policy = WatchdogConfig::default();
+        let limit = policy.deadman_timeout_ms;
+        let mut monitor = SwarmWatchdog::new(policy, 0).unwrap();
+        let mut subsystem = SubsystemConfig {
+            critical: true,
+            timeout_ms: limit + 1,
+            ..Default::default()
+        };
+        assert_eq!(
+            monitor.register_subsystem("battery", subsystem, 10),
+            Err(WatchdogError::InvalidConfig)
+        );
+        subsystem.timeout_ms = limit;
+        monitor.register_subsystem("battery", subsystem, 0).unwrap();
+        subsystem.critical = false;
+        subsystem.timeout_ms = limit + 1;
+        monitor.register_subsystem("display", subsystem, 0).unwrap();
+    }
+
+    #[test]
     fn register_unregister_and_duplicate_checks() {
         let mut wd = SwarmWatchdog::new(WatchdogConfig::default(), 100).unwrap();
         let cfg = SubsystemConfig::default();
