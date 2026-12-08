@@ -3,6 +3,7 @@
 import pytest
 
 from swarm_net.mavlink_bridge import (
+    MAVLINK_V2_STX,
     MSG_COMMAND_LONG,
     MSG_HEARTBEAT,
     MSG_SET_POSITION_TARGET_LOCAL_NED,
@@ -57,3 +58,12 @@ def test_invalid_frame_errors() -> None:
         decode_frame(b"\xfe\x01\x02")
     with pytest.raises(ValueError, match="Unsupported MAVLink message ID"):
         encode_frame(999, b"\x00")
+
+
+def test_incompatible_headers_are_rejected_before_payload_processing() -> None:
+    header = bytearray(12)
+    header[0] = MAVLINK_V2_STX
+    for flags in (1, 128, 255):
+        header[2] = flags
+        with pytest.raises(ValueError, match="incompatibility flags"):
+            decode_frame(bytes(header))
