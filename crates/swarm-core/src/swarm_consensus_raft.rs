@@ -507,6 +507,16 @@ mod tests {
     }
 
     #[test]
+    fn exhausted_term_leaves_election_state_unchanged() {
+        let mut node = RaftNode::new(1, RaftConfig::default(), 0.0).unwrap();
+        node.current_term = u64::MAX - 1;
+        assert_eq!(node.start_election(1.0).unwrap().term, u64::MAX);
+        let before = node.snapshot(2.0).unwrap();
+        assert!(node.start_election(2.0).is_err());
+        assert_eq!(node.snapshot(2.0).unwrap(), before);
+    }
+
+    #[test]
     fn three_node_quorum_election_deduplicates_votes() {
         let cfg = RaftConfig::default();
         let mut n1 = RaftNode::new(1, cfg, 0.0).unwrap();
