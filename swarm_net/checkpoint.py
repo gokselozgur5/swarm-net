@@ -87,10 +87,10 @@ class MissionCheckpoint:
             if self._read_valid(self.path) is not None:
                 os.replace(self.path, self.backup_path)
             os.replace(tmp_path, self.path)
-        except OSError:
+            tmp_path = None
+        finally:
             if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
-            raise
         return self.path
 
     def _read_valid(self, target: Path) -> CheckpointData | None:
@@ -101,9 +101,9 @@ class MissionCheckpoint:
             step = int(data["step"])
             state = dict(data["state"])
             checksum = str(data["checksum"])
+            if checksum != self._compute_checksum(step, state):
+                return None
         except (OSError, ValueError, TypeError, KeyError, OverflowError):
-            return None
-        if checksum != self._compute_checksum(step, state):
             return None
         return CheckpointData(step=step, state=state, checksum=checksum)
 
