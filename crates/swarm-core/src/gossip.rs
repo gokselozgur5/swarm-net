@@ -11,6 +11,12 @@ pub struct GossipEntry {
     pub origin_id: u32,
 }
 
+impl GossipEntry {
+    fn order_key(&self) -> (u64, u32) {
+        (self.version, self.origin_id)
+    }
+}
+
 /// Errors returned by local gossip writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GossipError {
@@ -59,19 +65,23 @@ impl GossipNode {
         self.entries.get(key)
     }
 
-    /// Builds a compact version digest of all local keys.
-    pub fn digest(&self) -> BTreeMap<String, u64> {
+    /// Maps each key to its (version, origin ID) pair.
+    pub fn digest(&self) -> BTreeMap<String, (u64, u32)> {
         self.entries
             .iter()
-            .map(|(k, v)| (k.clone(), v.version))
+            .map(|(k, v)| (k.clone(), v.order_key()))
             .collect()
     }
 
     /// Returns entries that are newer than the remote digest.
-    pub fn diff_for_digest(&self, remote: &BTreeMap<String, u64>) -> Vec<GossipEntry> {
+    pub fn diff_for_digest(&self, remote: &BTreeMap<String, (u64, u32)>) -> Vec<GossipEntry> {
         self.entries
             .iter()
-            .filter(|(k, v)| remote.get(*k).map_or(true, |&rv| v.version > rv))
+            .filter(|(k, v)| {
+                remote
+                    .get(*k)
+                    .map_or(true, |&remote_key| v.order_key() > remote_key)
+            })
             .map(|(_, v)| v.clone())
             .collect()
     }
@@ -82,10 +92,7 @@ impl GossipNode {
         for entry in incoming {
             let replace = match self.entries.get(&entry.key) {
                 None => true,
-                Some(cur) => {
-                    entry.version > cur.version
-                        || (entry.version == cur.version && entry.origin_id > cur.origin_id)
-                }
+                Some(cur) => entry.order_key() > cur.order_key(),
             };
             if replace {
                 self.entries.insert(entry.key.clone(), entry.clone());
