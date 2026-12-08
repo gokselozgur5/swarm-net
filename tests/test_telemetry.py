@@ -31,6 +31,25 @@ class TestTelemetry(unittest.TestCase):
         self.assertEqual(snap.avg_battery, 70.0)
         self.assertEqual(snap.mesh_connectivity_ratio, 1.0)
 
+    def test_aggregate_reads_wrapped_values_without_rewriting_them(self) -> None:
+        origin = Vec3(0, 0, 0)
+        battery, completed = [50.0], (True,)
+        drones = {
+            "a": DroneState("a", origin, battery=battery),
+            "b": DroneState("b", origin, alive=[False]),
+            "c": DroneState("c", origin, battery=float("nan")),
+        }
+        tasks = {
+            "done": Task("done", origin, completed=completed),
+            "open": Task("open", origin, completed=[False]),
+        }
+        snapshot = compute_telemetry(SwarmSimulation(drones, tasks))
+        self.assertEqual((snapshot.alive_drones, snapshot.dead_drones), (2, 1))
+        self.assertEqual(snapshot.completion_rate, 0.5)
+        self.assertEqual(snapshot.avg_battery, 50.0)
+        self.assertIs(drones["a"].battery, battery)
+        self.assertIs(tasks["done"].completed, completed)
+
     def test_export_cot_events_filters_dead_drones(self) -> None:
         drones = {
             "d1": DroneState("d1", Vec3(1.0, 2.0, 3.0), battery=95.0, active_task_id="t1"),
