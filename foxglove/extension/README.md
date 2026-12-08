@@ -1,8 +1,8 @@
 # Swarm-Net Foxglove Panel Extension
 
-This read-only panel counts messages in the current Foxglove render frame for `/swarm/state`.
+This read-only panel counts messages in the current Foxglove render frame for `/swarm/scene`.
 
-The bundled sources do not publish this topic, so the count stays at zero with those sources.
+The live viewer and TUI advertise this topic.
 
 ## Development
 
