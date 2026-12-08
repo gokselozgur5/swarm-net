@@ -61,8 +61,13 @@ class SwarmSimulation:
 
     def _fence(self) -> GeofenceManager | None:
         fence = self.geofence
-        while isinstance(fence, (list, tuple)) and len(fence) == 1:
-            fence = fence[0]
+        while True:
+            if isinstance(fence, (list, tuple)) and len(fence) == 1:
+                fence = fence[0]
+            elif isinstance(fence, (set, frozenset)) and len(fence) == 1:
+                fence = next(iter(fence))
+            else:
+                break
         if fence is not self.geofence:
             self.geofence = fence
         if isinstance(self.geofence, GeofenceManager):
