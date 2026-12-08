@@ -102,17 +102,19 @@ class ConsensusNode:
         self.state_version += 1
         return True
 
-    def sync_state(self, term: int, version: int, state: dict[str, Any]) -> bool:
-        """Adopt peer state when term or version supersedes local state."""
-        if term < self.term:
+    def sync_state(
+        self, term: int, version: int, state: dict[str, Any], *, sender_id: str | None = None,
+    ) -> bool:
+        """Adopt a snapshot from the recognized leader without rolling back its version."""
+        if term > self.term:
+            self._step_down(term)
+        if term != self.term or sender_id is None or sender_id != self.leader_id:
             return False
-        if term > self.term or version > self.state_version:
-            if term > self.term:
-                self._step_down(term)
-            self.state = dict(state)
-            self.state_version = version
-            return True
-        return False
+        if version < self.state_version or (version == self.state_version and state == self.state):
+            return False
+        self.state = dict(state)
+        self.state_version = version
+        return True
 
     def _step_down(self, new_term: int) -> None:
         """Become a follower, retaining the vote for the current term."""

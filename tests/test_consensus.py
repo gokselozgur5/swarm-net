@@ -51,7 +51,12 @@ def test_partition_heal_state_sync_convergence() -> None:
     assert majority_leader.propose_state({"k": "new", "epoch": 2}, reachable_peers=1) is True
 
     # Partition heals: minority syncs from majority leader
-    synced = minority.sync_state(majority_leader.term, majority_leader.state_version, majority_leader.state)
+    assert not minority.receive_heartbeat(majority_leader.term, majority_leader.node_id)
+    assert minority.receive_heartbeat(majority_leader.term, majority_leader.node_id)
+    synced = minority.sync_state(
+        majority_leader.term, majority_leader.state_version, majority_leader.state,
+        sender_id=majority_leader.node_id,
+    )
     assert synced is True
     assert minority.term == 2
     assert minority.state == {"k": "new", "epoch": 2}
@@ -107,3 +112,7 @@ def test_higher_election_term_does_not_replace_committed_state() -> None:
     assert not node.sync_state(9, 0, {})
     assert node.term == 9 and node.role == NodeRole.FOLLOWER
     assert node.state_version == 1 and node.state == {"value": 42}
+    assert node.receive_heartbeat(9, "b")
+    assert not node.sync_state(9, 2, {}, sender_id="c")
+    assert not node.sync_state(9, 0, {}, sender_id="b")
+    assert node.sync_state(9, 2, {"value": 43}, sender_id="b")
