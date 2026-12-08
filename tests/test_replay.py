@@ -201,3 +201,20 @@ def test_omitted_events_stay_empty(tmp_path: Path) -> None:
     frame = next(FlightReplayer(log_path).frames())
     assert frame.tick == 2
     assert frame.events == []
+
+
+def test_matches_preserves_nested_json_types(tmp_path: Path) -> None:
+    def write(name, reading):
+        path = tmp_path / name
+        with FlightRecorder(path) as recorder:
+            recorder.record(0, {}, [{"nested": [reading]}])
+        return path
+
+    for boolean, number in ((True, 1), (False, 0)):
+        left = write(f"left-{boolean}", {"value": boolean})
+        right = write(f"right-{number}", {"value": number})
+        assert not FlightReplayer(left).matches(right)
+        assert not FlightReplayer(right).matches(left)
+    left = write("left", {"x": 1, "y": True})
+    right = write("right", {"y": True, "x": 1.0})
+    assert FlightReplayer(left).matches(right)
