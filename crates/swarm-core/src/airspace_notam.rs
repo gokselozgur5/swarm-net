@@ -231,6 +231,7 @@ impl NotamRegistry {
         if self.notices.iter().any(|n| n.id == notice.id) {
             return Err(NotamError::DuplicateNotice(notice.id));
         }
+        TimeWindow::new(notice.window.start_epoch_s, notice.window.end_epoch_s)?;
         self.notices.push(notice);
         Ok(())
     }
