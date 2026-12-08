@@ -418,3 +418,38 @@ def test_empty_and_malformed_observation_collections(tmp_path: Path) -> None:
             recorder.flush()
             assert path.read_bytes() == saved
     assert [frame.drones for frame in FlightReplayer(path).load()] == [{}, {}, {}]
+
+
+@pytest.mark.parametrize("field,getter,old,new", [
+    ("battery", "charge", 40.0, 85.0),
+    ("alive", "is_alive", True, False),
+])
+def test_getter_preserves_newer_publication(tmp_path, monkeypatch, field, getter, old, new):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    from swarm_net import models
+
+    drone = DroneState("reader", Vec3(0, 0, 0))
+    setattr(drone, field, old)
+    captured, published = Event(), Event()
+    original = models._opened_number
+
+    def pause_after_read(value):
+        captured.set()
+        assert published.wait(5)
+        return original(value)
+
+    with monkeypatch.context() as patch, ThreadPoolExecutor(max_workers=1) as pool:
+        patch.setattr(models, "_opened_number", pause_after_read)
+        result = pool.submit(getattr(drone, getter))
+        try:
+            assert captured.wait(5)
+            setattr(drone, field, new)
+        finally:
+            published.set()
+        assert result.result() == old
+    assert getattr(drone, field) == new
+    path = tmp_path / "observations.jsonl"
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"reader": drone})
+    assert getattr(FlightReplayer(path).load()[0].drones["reader"], field) == new
