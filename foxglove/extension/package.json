@@ -3,7 +3,7 @@
   "displayName": "Swarm-Net Control Panel",
   "publisher": "swarm-net",
   "version": "0.1.0",
-  "description": "Lightweight Foxglove Studio panel extension for swarm-net control and telemetry.",
+  "description": "Read-only Foxglove Studio panel that counts /swarm/state messages in the current frame.",
   "main": "./dist/extension.js",
   "scripts": {
     "build": "foxglove-extension build",
