@@ -202,9 +202,19 @@ class SwarmWatchdog:
         """Register a node and attach default or custom subsystem policies."""
         _require_id(node_id, "node_id")
         ts = _require_ts(timestamp_s)
-        subs = self._nodes.setdefault(node_id, {})
+        existing = self._nodes.get(node_id, {})
+        additions: dict[str, _SubsystemRecord] = {}
         for policy in self._default_policies if policies is None else policies:
-            self._bind_policy(subs, policy, ts)
+            record = additions.get(policy.name) or existing.get(policy.name)
+            if record is None:
+                additions[policy.name] = _SubsystemRecord(
+                    policy=policy, last_heartbeat_s=ts, committed_s=ts,
+                )
+            elif record.policy != policy:
+                raise ValueError(f"subsystem {policy.name!r} is already registered with a different policy")
+        self._nodes.setdefault(node_id, {}).update(additions)
+        if additions:
+            self._latest_timestamp_s = max(self._latest_timestamp_s, ts)
 
     def register_subsystem(
         self,
@@ -213,24 +223,7 @@ class SwarmWatchdog:
         timestamp_s: float = 0.0,
     ) -> None:
         """Register one subsystem. An identical policy leaves its record unchanged."""
-        _require_id(node_id, "node_id")
-        ts = _require_ts(timestamp_s)
-        subs = self._nodes.setdefault(node_id, {})
-        self._bind_policy(subs, policy, ts)
-
-    def _bind_policy(self, subs: dict[str, _SubsystemRecord], policy: SubsystemPolicy, timestamp_s: float) -> None:
-        """Attach a policy. Identical declarations keep health and alarm history."""
-        existing = subs.get(policy.name)
-        if existing is None:
-            subs[policy.name] = _SubsystemRecord(
-                policy=policy, last_heartbeat_s=timestamp_s, committed_s=timestamp_s,
-            )
-            self._latest_timestamp_s = max(self._latest_timestamp_s, timestamp_s)
-            return
-        if existing.policy != policy:
-            raise ValueError(
-                f"subsystem {policy.name!r} is already registered with a different policy"
-            )
+        self.register_node(node_id, timestamp_s, (policy,))
 
     def unregister_node(self, node_id: str) -> bool:
         """Remove a node, its subsystem records, and its retained events."""
