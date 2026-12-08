@@ -514,6 +514,30 @@ mod tests {
     }
 
     #[test]
+    fn lease_expiry_preserves_vote_until_next_term() {
+        let cfg = RaftConfig::default();
+        let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
+        let mut rival = RaftNode::new(3, cfg, 0.0).unwrap();
+        let request = leader.start_election(1.6).unwrap();
+        let delayed = rival.start_election(1.6).unwrap();
+        let vote = voter.handle_vote_request(request, 1.65).unwrap();
+        assert_eq!(
+            leader.receive_vote_reply(vote, 1.7).unwrap(),
+            RaftRole::Leader
+        );
+        assert_eq!(leader.tick(2.9).unwrap(), RaftRole::Follower);
+        assert!(
+            !leader
+                .handle_vote_request(delayed, 2.95)
+                .unwrap()
+                .vote_granted
+        );
+        let next = rival.start_election(3.0).unwrap();
+        assert!(leader.handle_vote_request(next, 3.1).unwrap().vote_granted);
+    }
+
+    #[test]
     fn stale_log_is_rejected_and_higher_term_steps_down() {
         let cfg = RaftConfig::default();
         let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
