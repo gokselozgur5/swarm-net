@@ -168,6 +168,26 @@ mod tests {
     }
 
     #[test]
+    fn chunk_lengths_follow_the_manifest_even_on_retry() {
+        let manifest = OtaManifest {
+            version: OtaVersion::new(1, 0, 0),
+            total_bytes: 6,
+            chunk_size: 4,
+            checksum: fnv1a(b"sample"),
+        };
+        let mut session = OtaSession::new(manifest).unwrap();
+        for (index, size) in [(0, 3), (0, 5), (1, 1), (1, 3)] {
+            assert!(session.receive_chunk(index, vec![0; size]).is_err());
+        }
+        session.receive_chunk(1, b"le".to_vec()).unwrap();
+        session.receive_chunk(1, b"le".to_vec()).unwrap();
+        assert_eq!(session.verify_image(), Err(OtaError::IncompleteImage));
+        session.receive_chunk(0, b"samp".to_vec()).unwrap();
+        assert!(session.receive_chunk(0, vec![0; 3]).is_err());
+        assert_eq!(session.verify_image(), Ok(()));
+    }
+
+    #[test]
     fn session_verifies_valid_chunks() {
         let payload = b"firmware-v1".to_vec();
         let manifest = OtaManifest {
