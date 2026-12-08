@@ -225,3 +225,19 @@ def test_diff_reports_append_and_remove_of_equal_record() -> None:
     extended = [*items, {"seq": 1}]
     assert locate_diff_indices(items, extended) == [3]
     assert locate_diff_indices(extended, items) == [3]
+
+
+@pytest.mark.parametrize("sequence_type", [list, tuple])
+def test_version_three_preserves_reserved_sequences_as_user_data(sequence_type):
+    from swarm_net.mission_checksum import ENCODING_VERSION_V3
+
+    sequence = sequence_type(["__bin__", "abcd"])
+    record = {"value": sequence}
+    expected = b'{"value":["__bin__",["__bin__","abcd"]]}'
+    assert canonicalize_leaf(record, version=ENCODING_VERSION_V3) == expected
+    assert canonicalize_leaf(record) == expected
+    assert canonicalize_leaf(record, version=2) == b'{"value":["__bin__","abcd"]}'
+    tree = build_merkle_tree([record, "another record"])
+    proof = generate_inclusion_proof(tree, 0)
+    assert verify_inclusion_proof(record, proof, tree.root)
+    assert not verify_inclusion_proof({"value": bytes.fromhex("abcd")}, proof, tree.root)
