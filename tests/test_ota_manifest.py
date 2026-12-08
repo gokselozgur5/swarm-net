@@ -55,6 +55,9 @@ def test_signature_verification_rejects_malformed_text() -> None:
 
     manifest = build_manifest("1.0.0", b"fw", KEY, chunk_size=8)
     non_ascii = "ö" * 64
+    upper = replace(manifest, signature=manifest.signature.upper())
+    assert verify_manifest_signature(upper, KEY)
+    assert not verify_manifest_signature(upper, b"wrong-key")
     assert not verify_manifest_signature(replace(manifest, signature=non_ascii), KEY)
     assert not verify_manifest_signature(replace(manifest, signature=""), KEY)
     assert not verify_manifest_signature(replace(manifest, signature=manifest.signature[:8]), KEY)
