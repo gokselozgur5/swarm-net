@@ -147,7 +147,11 @@ def _as_zone(value):
         if all(_real_number(item) for item in opened):
             return NoFlyCylinder(*opened)
     if isinstance(value, dict):
-        cx, cy, radius = value.get("center_x"), value.get("center_y"), value.get("radius")
+        cx, cy, radius = (
+            _opened_number(value.get("center_x")),
+            _opened_number(value.get("center_y")),
+            value.get("radius"),
+        )
         center = value.get("center")
         if not (_real_number(cx) and _real_number(cy)):
             xy = _center_xy(center)
