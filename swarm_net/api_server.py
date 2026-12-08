@@ -65,22 +65,8 @@ class SwarmAPIState:
         return self.detections_total
 
 
-class SwarmRequestHandler(BaseHTTPRequestHandler):
-    """HTTP request handler for swarm REST endpoints."""
-
-    api_state: SwarmAPIState
-    api_token: str
-
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
-        """Suppress default stderr request logging."""
-
-    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-        body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+class JsonBodyHandler(BaseHTTPRequestHandler):
+    """Read a size-limited JSON object from an HTTP request."""
 
     def _body_limit(self) -> int:
         return int(getattr(self, "json_body_limit", MAX_JSON_BODY_BYTES))
@@ -101,6 +87,24 @@ class SwarmRequestHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise ValueError("JSON body must be an object")
         return data
+
+
+class SwarmRequestHandler(JsonBodyHandler):
+    """HTTP request handler for swarm REST endpoints."""
+
+    api_state: SwarmAPIState
+    api_token: str
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Suppress default stderr request logging."""
+
+    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _require_auth(self) -> bool:
         if credentials_valid(self.headers, self.api_token):
