@@ -125,7 +125,7 @@ def _require_string_mapping_keys(value: Any) -> None:
                 raise ValueError("ambiguous mapping keys")
             seen.add(name)
             _require_string_mapping_keys(item)
-    elif isinstance(value, list):
+    elif isinstance(value, (list, tuple)):
         for item in value:
             _require_string_mapping_keys(item)
 
