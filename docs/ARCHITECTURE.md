@@ -74,7 +74,10 @@ For a known historical archive, pass `version=1` or `version=2` to the verificat
 - A drone with `battery <= 10.0` or `alive == False` is never selected as a bidder.
 - Jammed or dead drones always have an empty `neighbors` set after `discover_neighbors`.
 
-## ROS 2 Jazzy Middleware Transport
+## ROS 2 Jazzy middleware status
 
-- **PX4 Flight Bridge (`uXRCE-DDS`):** Micro-XRCE-DDS client-agent sessions carry PX4 uORB telemetry and offboard setpoints into ROS 2 Jazzy without full DDS discovery overhead.
-- **Inter-Agent Mesh (`rmw_zenoh_cpp`):** Zenoh serves as the ROS 2 RMW layer for peer-to-peer swarm state, auction bids, and heartbeat gossip over lossy wireless links.
+The Python and Rust adapters model message payloads, topic names and Zenoh key expressions in process. The simulation exchanges bids and heartbeats in memory.
+
+The Compose and launch files provide middleware scaffolding. The launch file starts a Micro XRCE-DDS agent and `zenoh-bridge-ros2dds`. Neither scaffold starts a swarm-net ROS 2 node.
+
+Live ROS 2 and Zenoh transport for swarm-net is [planned in the middleware roadmap](ROADMAP.md#2-middleware--transport-ros-2-jazzy--uxrce-dds--zenoh).
