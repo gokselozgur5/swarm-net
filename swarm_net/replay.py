@@ -44,7 +44,18 @@ def _archive_scalar(value: Any, field: str, line_no: int | None = None) -> Any:
     raise ValueError(f"invalid field {field}{where}")
 
 
+def _validate_row_metadata(name: Any, task: Any, neighbors: Any, line_no: int | None) -> None:
+    _require(name, str, "drone_id", line_no)
+    if task is not None:
+        _require(task, str, "active_task_id", line_no)
+    if line_no is not None or not isinstance(neighbors, (set, frozenset, tuple)):
+        _require(neighbors, list, "neighbors", line_no)
+    for neighbor in neighbors:
+        _require(neighbor, str, "neighbors", line_no)
+
+
 def _serialize_drone(drone: DroneState) -> dict[str, Any]:
+    _validate_row_metadata(drone.drone_id, drone.active_task_id, drone.neighbors, None)
     return {
         "drone_id": drone.drone_id,
         "position": [drone.position.x, drone.position.y, drone.position.z],
@@ -74,15 +85,24 @@ def _validate_frame_fields(tick: Any, events: Any, line_no: int | None = None) -
 
 
 def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
-    pos = raw["position"]
+    _require(raw, dict, "observation", line_no)
+    neighbors = raw.get("neighbors", [])
+    _validate_row_metadata(raw.get("drone_id"), raw.get("active_task_id"), neighbors, line_no)
+    pos = raw.get("position")
+    if not isinstance(pos, list) or len(pos) != 3:
+        raise ValueError(f"invalid field position on line {line_no}")
+    for coordinate in pos:
+        if isinstance(coordinate, list):
+            raise ValueError(f"invalid field position on line {line_no}")
+        _archive_scalar(coordinate, "position", line_no)
     return DroneState(
         drone_id=raw["drone_id"],
         position=Vec3(float(pos[0]), float(pos[1]), float(pos[2])),
-        battery=float(_archive_scalar(raw["battery"], "battery", line_no)),
-        alive=_archive_scalar(raw["alive"], "alive", line_no),
-        last_heartbeat=float(_archive_scalar(raw["last_heartbeat"], "last_heartbeat", line_no)),
+        battery=float(_archive_scalar(raw.get("battery"), "battery", line_no)),
+        alive=_archive_scalar(raw.get("alive"), "alive", line_no),
+        last_heartbeat=float(_archive_scalar(raw.get("last_heartbeat"), "last_heartbeat", line_no)),
         active_task_id=raw.get("active_task_id"),
-        neighbors=set(raw.get("neighbors", [])),
+        neighbors=set(neighbors),
     )
 
 
