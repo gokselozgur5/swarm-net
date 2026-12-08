@@ -98,3 +98,12 @@ def test_quorum_loss_preserves_vote_until_a_higher_term() -> None:
     assert first.role == NodeRole.FOLLOWER
     assert not first.receive_vote_request(*delayed_request)
     assert first.receive_vote_request(*rival.start_election())
+
+
+def test_higher_election_term_does_not_replace_committed_state() -> None:
+    node = ConsensusNode("a", 1)
+    node.start_election()
+    assert node.propose_state({"value": 42}, reachable_peers=0)
+    assert not node.sync_state(9, 0, {})
+    assert node.term == 9 and node.role == NodeRole.FOLLOWER
+    assert node.state_version == 1 and node.state == {"value": 42}
