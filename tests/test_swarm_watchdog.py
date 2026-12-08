@@ -333,3 +333,23 @@ def test_failed_policy_batch_preserves_state_and_allows_retry(existing):
     corrected = SubsystemPolicy("storage", timeout_s=6.0)
     wd.register_node("sample", 2.0, (corrected, first, first))
     assert set(wd.node_health("sample")) == {"display", "storage"}
+
+
+@pytest.mark.parametrize("poll_during_gap", [False, True])
+def test_deadman_recovery_requires_timely_heartbeats(poll_during_gap: bool) -> None:
+    policy = SubsystemPolicy(
+        "sensor", timeout_s=1, deadman_timeout_s=2, recover_streak=2,
+        escalation_ladder=(RecoveryAction.WARN, RecoveryAction.FAILSAFE_HOLD),
+    )
+    wd = SwarmWatchdog()
+    wd.register_subsystem("node", policy, timestamp_s=0)
+    wd.evaluate(3)
+    assert wd.heartbeat("node", "sensor", 10).clean_streak == 1
+    if poll_during_gap:
+        assert wd.evaluate(109) == []
+        assert wd.snapshot("node", "sensor", 109).clean_streak == 0
+    late = wd.heartbeat("node", "sensor", 110)
+    assert late.health == SubsystemHealth.DEAD
+    assert late.current_action == RecoveryAction.FAILSAFE_HOLD
+    assert late.deadman_tripped and late.clean_streak == 1
+    assert wd.heartbeat("node", "sensor", 110.5).health == SubsystemHealth.HEALTHY
