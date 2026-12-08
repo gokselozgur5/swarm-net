@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 import math
-from typing import Optional
+from typing import Optional, TypeAlias
 
 
 def _opened_number(value):
@@ -86,6 +86,9 @@ class Task:
         return True
 
 
+BatteryReading: TypeAlias = float | list["BatteryReading"] | tuple["BatteryReading"]
+
+
 @dataclass
 class DroneState:
     """Telemetry and mission state of a single UAV."""
@@ -97,6 +100,27 @@ class DroneState:
     last_heartbeat: float = 0.0
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
+
+    @classmethod
+    def from_battery_reading(
+        cls, drone_id: str, position: Vec3, reading: BatteryReading,
+    ) -> "DroneState":
+        """Build an observation from a finite scalar in zero or more single-item containers."""
+        seen: set[int] = set()
+        while isinstance(reading, (tuple, list)):
+            if len(reading) != 1 or id(reading) in seen:
+                raise ValueError("invalid battery reading")
+            seen.add(id(reading))
+            reading = reading[0]
+        if isinstance(reading, bool) or not isinstance(reading, (int, float)):
+            raise ValueError("invalid battery reading")
+        try:
+            battery = float(reading)
+        except OverflowError as exc:
+            raise ValueError("invalid battery reading") from exc
+        if not math.isfinite(battery):
+            raise ValueError("invalid battery reading")
+        return cls(drone_id, position, battery=battery)
 
     def name_is_real(self) -> bool:
         """Return True when the drone name is a non-empty string."""
