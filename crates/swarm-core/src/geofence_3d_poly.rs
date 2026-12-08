@@ -218,6 +218,31 @@ mod tests {
     }
 
     #[test]
+    fn slanted_edges_in_polygon_and_prism_queries() {
+        use crate::poly_fence::{FenceMode, PolygonFence};
+        let triangle = vec![(0., 0.), (8., 0.), (4., 4.)];
+        let diamond = vec![(0., 0.), (4., -4.), (8., 0.), (4., 4.)];
+        for shape in [triangle, diamond] {
+            let vertices: Vec<_> = shape.into_iter().map(|(x, y)| Point2D { x, y }).collect();
+            let prism = Geofence3DPrism::new(vertices.clone(), 0., 2.).unwrap();
+            let mut fence = PolygonFence {
+                vertices,
+                mode: FenceMode::KeepIn,
+                min_alt: 0.,
+                max_alt: 2.,
+            };
+            // At y=2 the section extends from x=2 to x=6.
+            for (x, inside) in [(1., false), (2., true), (5., true), (7., false)] {
+                assert_eq!(prism.contains(Vec3::new(x, 2., 1.)), Ok(inside));
+                fence.mode = FenceMode::KeepIn;
+                assert_eq!(fence.is_allowed(x, 2., 1.), inside);
+                fence.mode = FenceMode::KeepOut;
+                assert_eq!(fence.is_allowed(x, 2., 1.), !inside);
+            }
+        }
+    }
+
+    #[test]
     fn validation_rejects_invalid_prisms() {
         assert_eq!(
             Geofence3DPrism::new(vec![pt(0.0, 0.0), pt(1.0, 0.0)], 0.0, 10.0),
