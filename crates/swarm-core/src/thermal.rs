@@ -202,6 +202,20 @@ mod tests {
     }
 
     #[test]
+    fn cooling_directly_into_a_lower_recovery_band_preserves_its_alarm() {
+        for (hot, cooler, expected) in [
+            (96.0, 84.0, ThermalLevel::Critical),
+            (86.0, 68.0, ThermalLevel::Warning),
+            (96.0, 68.0, ThermalLevel::Warning),
+        ] {
+            let mut monitor = ThermalMonitor::new(ThermalConfig::default()).unwrap();
+            monitor.update(hot).unwrap();
+            assert_eq!(monitor.update(cooler), Ok(expected));
+            assert_eq!(monitor.update(66.0), Ok(ThermalLevel::Normal));
+        }
+    }
+
+    #[test]
     fn holds_shutdown_inside_recovery_band() {
         let mut mon = ThermalMonitor::new(ThermalConfig::default()).unwrap();
         assert_eq!(mon.update(96.0).unwrap(), ThermalLevel::Shutdown);
