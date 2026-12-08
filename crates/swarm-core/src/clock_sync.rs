@@ -370,6 +370,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn overflowing_sample_leaves_filter_unchanged() {
+        let config = ClockSyncConfig::default();
+        let mut filter = ClockSyncFilter::new(config).unwrap();
+        filter.ingest(make_exchange(10.0, 2.5, 0.01)).unwrap();
+        let model = filter.model();
+        for remote in [f64::MAX, -f64::MAX] {
+            let bad = TimestampExchange::new(20.0, remote, remote, 20.01).unwrap();
+            assert_eq!(filter.ingest(bad), Err(ClockSyncError::NonFiniteInput));
+            assert_eq!(filter.sample_count(), 1);
+            assert_eq!(filter.model(), model);
+            assert_eq!(
+                compute_exchange_sample(bad),
+                Err(ClockSyncError::NonFiniteInput)
+            );
+        }
+        for i in 0..=config.window_capacity {
+            filter
+                .ingest(make_exchange(30.0 + i as f64, 2.5, 0.01))
+                .unwrap();
+        }
+        assert_eq!(filter.sample_count(), config.window_capacity);
+    }
+
+    #[test]
     fn test_exchange_offset_and_rtt() {
         let ex = TimestampExchange::new(10.0, 12.515, 12.525, 10.040).unwrap();
         let sample = compute_exchange_sample(ex).unwrap();
