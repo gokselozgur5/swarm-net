@@ -5,6 +5,7 @@ use crate::vec3::Vec3;
 #[derive(Debug, Clone, PartialEq)]
 pub enum AirspaceError {
     InvalidAltitudeBand,
+    InvalidCorridorGeometry,
     DuplicateCorridor(String),
     CorridorNotFound(String),
 }
@@ -54,6 +55,14 @@ impl AirspaceManager {
         if self.corridors.iter().any(|c| c.id == corridor.id) {
             return Err(AirspaceError::DuplicateCorridor(corridor.id));
         }
+        if !finite_point(corridor.start)
+            || !finite_point(corridor.end)
+            || !corridor.radius_m.is_finite()
+            || corridor.radius_m <= 0.0
+        {
+            return Err(AirspaceError::InvalidCorridorGeometry);
+        }
+        AltitudeBand::new(corridor.band.min_alt_m, corridor.band.max_alt_m)?;
         self.corridors.push(corridor);
         Ok(())
     }
@@ -68,19 +77,26 @@ impl AirspaceManager {
     }
 
     pub fn is_clear(&self, point: Vec3) -> bool {
-        self.conflicting_corridors(point).is_empty()
+        finite_point(point) && self.conflicting_corridors(point).is_empty()
     }
 
     pub fn conflicting_corridors(&self, point: Vec3) -> Vec<&str> {
+        // Every registered corridor remains a possible conflict for an unknown position.
+        let unknown = !finite_point(point);
         self.corridors
             .iter()
             .filter(|c| {
-                c.band.contains(point.z)
-                    && point_to_segment_dist_2d(point, c.start, c.end) <= c.radius_m
+                unknown
+                    || c.band.contains(point.z)
+                        && point_to_segment_dist_2d(point, c.start, c.end) <= c.radius_m
             })
             .map(|c| c.id.as_str())
             .collect()
     }
+}
+
+fn finite_point(point: Vec3) -> bool {
+    point.x.is_finite() && point.y.is_finite() && point.z.is_finite()
 }
 
 fn point_to_segment_dist_2d(p: Vec3, a: Vec3, b: Vec3) -> f64 {
