@@ -239,8 +239,13 @@ class SwarmSimulation:
             return
         for stored_id, task in list(pending.items()):
             drone_id = stored_id
-            while isinstance(drone_id, tuple) and len(drone_id) == 1:
-                drone_id = drone_id[0]
+            while True:
+                if isinstance(drone_id, tuple) and len(drone_id) == 1:
+                    drone_id = drone_id[0]
+                elif isinstance(drone_id, (set, frozenset)) and len(drone_id) == 1:
+                    drone_id = next(iter(drone_id))
+                else:
+                    break
             opened = task
             while isinstance(opened, (list, tuple)) and len(opened) == 1:
                 opened = opened[0]
