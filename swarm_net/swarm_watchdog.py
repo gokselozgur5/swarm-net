@@ -191,7 +191,7 @@ class SwarmWatchdog:
         self._history_limit = history_limit
         self._nodes: dict[str, dict[str, _SubsystemRecord]] = {}
         self._events: list[WatchdogEvent] = []
-        self._last_eval_s: float = 0.0
+        self._latest_timestamp_s: float = 0.0
 
     def register_node(
         self,
@@ -225,6 +225,7 @@ class SwarmWatchdog:
             subs[policy.name] = _SubsystemRecord(
                 policy=policy, last_heartbeat_s=timestamp_s, committed_s=timestamp_s,
             )
+            self._latest_timestamp_s = max(self._latest_timestamp_s, timestamp_s)
             return
         if existing.policy != policy:
             raise ValueError(
@@ -312,6 +313,7 @@ class SwarmWatchdog:
         prev = rec.health
         rec.last_heartbeat_s = ts
         rec.committed_s = ts
+        self._latest_timestamp_s = max(self._latest_timestamp_s, ts)
         if degraded:
             rec.clean_streak = 0
             rec.health = SubsystemHealth.DEGRADED
@@ -412,7 +414,7 @@ class SwarmWatchdog:
     def evaluate(self, timestamp_s: float) -> list[WatchdogEvent]:
         """Evaluate all registered subsystems at timestamp_s and return emitted events."""
         now_s = _require_ts(timestamp_s)
-        self._last_eval_s = max(self._last_eval_s, now_s)
+        self._latest_timestamp_s = max(self._latest_timestamp_s, now_s)
         emitted: list[WatchdogEvent] = []
         for node_id in sorted(self._nodes):
             for name in sorted(self._nodes[node_id]):
@@ -434,17 +436,18 @@ class SwarmWatchdog:
         rec.clean_streak = 0
         rec.deadman_tripped = False
         rec.committed_s = ts
+        self._latest_timestamp_s = max(self._latest_timestamp_s, ts)
         self._emit_event(node_id, rec, ts, prev, "manual_reset")
         return rec.to_snapshot(node_id, ts)
 
     def snapshot(self, node_id: str, subsystem: str, timestamp_s: float | None = None) -> SubsystemSnapshot:
         """Return a snapshot for a single node subsystem."""
-        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        now_s = self._latest_timestamp_s if timestamp_s is None else _require_ts(timestamp_s)
         return self._as_of_snapshot(node_id, self._get_record(node_id, subsystem), now_s)
 
     def node_health(self, node_id: str, timestamp_s: float | None = None) -> dict[str, SubsystemSnapshot]:
         """Return snapshots for all subsystems on a node."""
-        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        now_s = self._latest_timestamp_s if timestamp_s is None else _require_ts(timestamp_s)
         subs = self._nodes.get(node_id)
         if subs is None:
             raise KeyError(f"Unknown node: {node_id}")
@@ -458,7 +461,7 @@ class SwarmWatchdog:
 
     def fleet_summary(self, timestamp_s: float | None = None) -> FleetHealthSummary:
         """Compute fleet-wide health counts, worst action, and critical alerts."""
-        now_s = self._last_eval_s if timestamp_s is None else _require_ts(timestamp_s)
+        now_s = self._latest_timestamp_s if timestamp_s is None else _require_ts(timestamp_s)
         counts = {tier: 0 for tier in SubsystemHealth}
         highest = RecoveryAction.NONE
         unhealthy: list[str] = []
