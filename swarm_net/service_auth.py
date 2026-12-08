@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 from http import HTTPStatus
 from typing import Any, Awaitable, Callable, Optional
@@ -31,7 +32,10 @@ def credentials_valid(headers: Any, token: str) -> bool:
     auth = headers.get("Authorization", "")
     if not isinstance(auth, str):
         return False
-    return auth == f"Bearer {token}"
+    return hmac.compare_digest(
+        auth.encode("utf-8", errors="surrogatepass"),
+        f"Bearer {token}".encode("utf-8", errors="surrogatepass"),
+    )
 
 
 def make_ws_process_request(
