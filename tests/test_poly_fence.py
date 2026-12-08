@@ -34,3 +34,15 @@ def test_invalid_polygon_raises() -> None:
         point_in_polygon((0.0, 0.0), ((0.0, 0.0), (1.0, 1.0)))
     with pytest.raises(ValueError):
         project_to_boundary((0.0, 0.0), ((0.0, 0.0),))
+
+
+@pytest.mark.parametrize("vertices", [
+    ((0., 0.), (8., 0.), (4., 4.)),
+    ((0., 0.), (4., -4.), (8., 0.), (4., 4.)),
+], ids=["triangle", "diamond"])
+@pytest.mark.parametrize("point,inside", [
+    ((5., 2.), True), ((6., 2.), True), ((7., 2.), False),
+], ids=["inside", "on_edge", "outside_within_edge_bounds"])
+def test_slanted_boundary(vertices, point, inside):
+    fence = PolyFence(vertices)
+    assert fence.contains(point) is inside
