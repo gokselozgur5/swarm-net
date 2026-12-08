@@ -401,6 +401,27 @@ mod tests {
     }
 
     #[test]
+    fn invalid_imported_windows_leave_the_notice_id_available() {
+        let mut reg = NotamRegistry::new();
+        for (start_epoch_s, end_epoch_s) in [
+            (2.0, 1.0),
+            (1.0, 1.0),
+            (f64::NAN, 2.0),
+            (1.0, f64::NAN),
+            (f64::NEG_INFINITY, 2.0),
+            (1.0, f64::INFINITY),
+        ] {
+            let mut notice = cylinder_notice("N1", 1.0, 2.0);
+            notice.window = TimeWindow {
+                start_epoch_s,
+                end_epoch_s,
+            };
+            assert_eq!(reg.add_notice(notice), Err(NotamError::InvalidTimeWindow));
+        }
+        assert_eq!(reg.add_notice(cylinder_notice("N1", 1.0, 2.0)), Ok(()));
+    }
+
+    #[test]
     fn window_filtering_and_registry_validation() {
         assert_eq!(
             TimeWindow::new(200.0, 100.0),
