@@ -53,6 +53,32 @@ def test_deterministic_bytes_and_seek(tmp_path: Path) -> None:
     assert replayer.seek(99) is None
 
 
+def test_reopen_reads_only_the_tail_of_a_large_recording(tmp_path: Path) -> None:
+    import tracemalloc
+
+    path = tmp_path / "records.jsonl"
+    record = b'{"tick":0,"events":[],"drones":{}}\n'
+    with path.open("wb") as stream:
+        for _ in range(128):
+            stream.write(record * 1024)
+    for tail in (b"", record[:-2] + b' ,"label":"' + b"x" * 20000 + b'"}'):
+        with path.open("ab") as stream:
+            stream.write(tail)
+        tracemalloc.start()
+        try:
+            before, _ = tracemalloc.get_traced_memory()
+            tracemalloc.reset_peak()
+            with FlightRecorder(path):
+                pass
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert peak - before < 512 * 1024
+        with path.open("rb") as stream:
+            stream.seek(-1, 2)
+            assert stream.read() == b"\n"
+
+
 def test_append_after_record_without_trailing_newline(tmp_path: Path) -> None:
     log_path = tmp_path / "flight.jsonl"
     log_path.write_text('{"drones":{},"events":[],"tick":0}', encoding="utf-8")
