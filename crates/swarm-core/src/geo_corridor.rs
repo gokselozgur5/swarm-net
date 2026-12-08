@@ -398,6 +398,10 @@ mod tests {
             .detect_conflicts(&res("b", 12.0, 50.0, 40.0, 60.0, 10.0, 30.0))
             .unwrap();
         assert_eq!(conflicts.len(), 1);
+        assert!(reg
+            .reserve(res("b", 12.0, 50.0, 40.0, 60.0, 10.0, 30.0))
+            .is_err());
+        assert_eq!(reg.reservations().len(), 1);
         assert_eq!(
             (conflicts[0].overlap_start_s, conflicts[0].overlap_end_s),
             (10.0, 20.0)
