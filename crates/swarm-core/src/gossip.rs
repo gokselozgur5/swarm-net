@@ -11,6 +11,12 @@ pub struct GossipEntry {
     pub origin_id: u32,
 }
 
+/// Errors returned by local gossip writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GossipError {
+    VersionExhausted,
+}
+
 /// Decentralized gossip node maintaining versioned state.
 #[derive(Debug, Clone)]
 pub struct GossipNode {
@@ -28,9 +34,16 @@ impl GossipNode {
     }
 
     /// Inserts or updates a local key-value pair, bumping its version.
-    pub fn upsert(&mut self, key: impl Into<String>, value: impl Into<String>) -> u64 {
+    pub fn upsert(
+        &mut self,
+        key: impl Into<String>,
+        value: impl Into<String>,
+    ) -> Result<u64, GossipError> {
         let key = key.into();
-        let next_version = self.entries.get(&key).map_or(1, |e| e.version + 1);
+        let previous = self.entries.get(&key).map_or(0, |e| e.version);
+        let next_version = previous
+            .checked_add(1)
+            .ok_or(GossipError::VersionExhausted)?;
         let entry = GossipEntry {
             key: key.clone(),
             value: value.into(),
@@ -38,7 +51,7 @@ impl GossipNode {
             origin_id: self.node_id,
         };
         self.entries.insert(key, entry);
-        next_version
+        Ok(next_version)
     }
 
     /// Returns the entry for a key if present.
@@ -97,15 +110,18 @@ mod tests {
             origin_id: 9,
         };
         node.merge_entries(std::slice::from_ref(&entry));
-        let _ = node.upsert("k", "replacement");
+        assert_eq!(
+            node.upsert("k", "replacement"),
+            Err(GossipError::VersionExhausted)
+        );
         assert_eq!(node.get("k"), Some(&entry));
     }
 
     #[test]
     fn upsert_bumps_version_and_get_returns_entry() {
         let mut node = GossipNode::new(1);
-        assert_eq!(node.upsert("leader", "uav-1"), 1);
-        assert_eq!(node.upsert("leader", "uav-2"), 2);
+        assert_eq!(node.upsert("leader", "uav-1"), Ok(1));
+        assert_eq!(node.upsert("leader", "uav-2"), Ok(2));
         let entry = node.get("leader").unwrap();
         assert_eq!(entry.value, "uav-2");
         assert_eq!(entry.version, 2);
@@ -116,8 +132,8 @@ mod tests {
     fn anti_entropy_sync_converges_nodes() {
         let mut a = GossipNode::new(1);
         let mut b = GossipNode::new(2);
-        a.upsert("mode", "patrol");
-        b.upsert("battery", "85");
+        a.upsert("mode", "patrol").unwrap();
+        b.upsert("battery", "85").unwrap();
 
         let diff_a_to_b = a.diff_for_digest(&b.digest());
         assert_eq!(b.merge_entries(&diff_a_to_b), 1);
@@ -132,8 +148,8 @@ mod tests {
     fn merge_tie_breaks_by_higher_origin_id() {
         let mut a = GossipNode::new(1);
         let mut b = GossipNode::new(5);
-        a.upsert("k", "from-1");
-        b.upsert("k", "from-5");
+        a.upsert("k", "from-1").unwrap();
+        b.upsert("k", "from-5").unwrap();
 
         let incoming = b.diff_for_digest(&BTreeMap::new());
         assert_eq!(a.merge_entries(&incoming), 1);
