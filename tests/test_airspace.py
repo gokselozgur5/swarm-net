@@ -36,3 +36,13 @@ def test_reserve_cancel_and_find_next_slot() -> None:
     assert mgr.cancel(r1.reservation_id) is True
     assert mgr.cancel(r1.reservation_id) is False
     assert mgr.reserve("uav-3", c1) is not None
+
+
+@pytest.mark.parametrize("gap,conflict", [(9.99, True), (10.0, True), (10.01, False)])
+def test_reservation_respects_combined_corridor_radii(gap, conflict):
+    first = Corridor4D((0, 0, 10), (100, 0, 10), radius=3, t_start=0, t_end=20)
+    second = Corridor4D((0, gap, 10), (100, gap, 10), radius=7, t_start=0, t_end=20)
+    assert corridors_conflict(first, second) is conflict
+    manager = AirspaceManager()
+    assert manager.reserve("first", first) is not None
+    assert (manager.reserve("second", second) is None) is conflict
