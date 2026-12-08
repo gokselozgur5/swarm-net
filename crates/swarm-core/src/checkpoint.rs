@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Errors returned by checkpoint operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,8 +36,7 @@ impl std::error::Error for CheckpointError {}
 /// A single checksummed state snapshot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checkpoint {
-    /// Shared with the index key and the FIFO entry.
-    pub id: Rc<str>,
+    pub id: String,
     pub seq: u64,
     pub timestamp_ms: u64,
     pub checksum: u64,
@@ -59,8 +58,8 @@ pub fn fnv1a_64(data: &[u8]) -> u64 {
 pub struct CheckpointStore {
     max_entries: usize,
     next_seq: u64,
-    order: VecDeque<Rc<str>>,
-    checkpoints: HashMap<Rc<str>, Checkpoint>,
+    order: VecDeque<Arc<str>>,
+    checkpoints: HashMap<Arc<str>, Checkpoint>,
 }
 
 impl CheckpointStore {
@@ -99,16 +98,16 @@ impl CheckpointStore {
         let seq = self.next_seq;
         self.next_seq += 1;
         let checksum = fnv1a_64(&payload);
-        let id: Rc<str> = Rc::from(id);
+        let key: Arc<str> = Arc::from(id.as_str());
         let checkpoint = Checkpoint {
-            id: Rc::clone(&id),
+            id,
             seq,
             timestamp_ms,
             checksum,
             payload,
         };
-        self.checkpoints.insert(Rc::clone(&id), checkpoint);
-        self.order.push_back(id);
+        self.checkpoints.insert(Arc::clone(&key), checkpoint);
+        self.order.push_back(key);
         Ok(seq)
     }
 
