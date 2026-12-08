@@ -123,6 +123,49 @@ mod tests {
     }
 
     #[test]
+    fn unknown_position_cannot_be_cleared() {
+        let mut registry = AirspaceManager::new();
+        let point = Vec3::new(0.0, f64::NAN, 0.0);
+        assert!(!registry.is_clear(point));
+        registry.add_corridor(sample_corridor("first")).unwrap();
+        assert!(!registry.is_clear(point));
+        assert_eq!(registry.conflicting_corridors(point), vec!["first"]);
+    }
+
+    #[test]
+    fn invalid_geometry_does_not_reserve_the_identifier() {
+        let mut registry = AirspaceManager::new();
+        let valid = sample_corridor("first");
+        let mut band = valid.band;
+        band.max_alt_m = band.min_alt_m;
+        for invalid in [
+            AirspaceCorridor {
+                radius_m: 0.0,
+                ..valid.clone()
+            },
+            AirspaceCorridor {
+                radius_m: f64::NAN,
+                ..valid.clone()
+            },
+            AirspaceCorridor {
+                start: Vec3::new(0.0, 0.0, f64::INFINITY),
+                ..valid.clone()
+            },
+            AirspaceCorridor {
+                end: Vec3::new(f64::NAN, 0.0, 0.0),
+                ..valid.clone()
+            },
+            AirspaceCorridor {
+                band,
+                ..valid.clone()
+            },
+        ] {
+            assert!(registry.add_corridor(invalid).is_err());
+        }
+        assert_eq!(registry.add_corridor(valid), Ok(()));
+    }
+
+    #[test]
     fn corridor_conflict_and_removal() {
         let mut mgr = AirspaceManager::new();
         mgr.add_corridor(sample_corridor("c1")).expect("add c1");
