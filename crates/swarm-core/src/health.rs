@@ -130,6 +130,24 @@ impl HealthMonitor {
         self.nodes.insert(snapshot.node_id, snapshot);
     }
 
+    /// Import a snapshot using the receiver's time to exclude future observations.
+    ///
+    /// A current observation can replace a future-dated entry from a legacy import.
+    pub fn record_at(&mut self, snapshot: NodeHealth, now_ms: u64) {
+        if snapshot.last_heartbeat_ms > now_ms {
+            return;
+        }
+        if self
+            .nodes
+            .get(&snapshot.node_id)
+            .is_some_and(|node| node.last_heartbeat_ms > now_ms)
+        {
+            self.nodes.insert(snapshot.node_id, snapshot);
+        } else {
+            self.record(snapshot);
+        }
+    }
+
     /// Evaluate the current status of a node at `now_ms`.
     ///
     /// A non-finite measurement is not `Healthy`, including when
