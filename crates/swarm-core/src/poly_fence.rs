@@ -47,6 +47,12 @@ impl PolygonFence {
 
     /// Evaluates whether `(x, y, z)` is permitted under `FenceMode` and altitude bounds.
     pub fn is_allowed(&self, x: f64, y: f64, z: f64) -> bool {
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+            return false;
+        }
+        if self.min_alt.is_nan() || self.max_alt.is_nan() || self.min_alt > self.max_alt {
+            return false;
+        }
         let in_alt = z >= self.min_alt && z <= self.max_alt;
         let in_poly = self.contains_2d(x, y);
         match self.mode {
