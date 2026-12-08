@@ -168,9 +168,9 @@ class FlightDump:
     trigger_seq: int | None
     fault_reason: str | None
     frames: tuple[FlightFrame, ...]
+    checksum_sha256: str = ""
     trigger_timestamp_s: float | None = None
     marked_frame_excluded: bool = False
-    checksum_sha256: str = ""
 
     def body_dict(self) -> dict[str, Any]:
         """Return dump fields covered by the SHA-256 integrity digest."""
