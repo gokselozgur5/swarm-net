@@ -86,3 +86,15 @@ def test_uncommitted_voter_refuses_stale_term() -> None:
     voter = ConsensusNode("c", 3, term=2)
     assert voter.receive_vote_request(1, "a", voter.state_version) is False
     assert voter.receive_vote_request(2, "b", voter.state_version) is True
+
+
+def test_quorum_loss_preserves_vote_until_a_higher_term() -> None:
+    first, rival, voter = [ConsensusNode(name, 3) for name in ("a", "b", "c")]
+    request = first.start_election()
+    delayed_request = rival.start_election()
+    assert voter.receive_vote_request(*request)
+    assert first.receive_vote_response(first.term, voter.node_id, True)
+    assert not first.propose_state({}, reachable_peers=0)
+    assert first.role == NodeRole.FOLLOWER
+    assert not first.receive_vote_request(*delayed_request)
+    assert first.receive_vote_request(*rival.start_election())
