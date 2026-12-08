@@ -30,8 +30,10 @@ def encode_frame(msg_id: int, payload: bytes, seq: int = 0, sys_id: int = 1, com
     """Encode a MAVLink v2 frame with header, payload, and CRC-16."""
     if msg_id not in CRC_EXTRA:
         raise ValueError(f"Unsupported MAVLink message ID: {msg_id}")
+    if len(payload) > 255:
+        raise ValueError("MAVLink payload exceeds 255 bytes")
     msg_bytes = msg_id.to_bytes(3, "little")
-    header = bytes([len(payload) & 0xFF, 0, 0, seq & 0xFF, sys_id & 0xFF, comp_id & 0xFF]) + msg_bytes
+    header = bytes([len(payload), 0, 0, seq & 0xFF, sys_id & 0xFF, comp_id & 0xFF]) + msg_bytes
     crc = crc16_mcrf4xx(header + payload, CRC_EXTRA[msg_id])
     return bytes([MAVLINK_V2_STX]) + header + payload + struct.pack("<H", crc)
 
