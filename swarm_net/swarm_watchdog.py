@@ -343,8 +343,6 @@ class SwarmWatchdog:
         esc = rec.escalation_level
         action = rec.current_action
         deadman = rec.deadman_tripped
-        if age >= rec.policy.timeout_s:
-            rec.clean_streak = 0
         max_lvl = len(rec.policy.escalation_ladder)
         due = rec.last_escalation_s is None or (now_s - rec.last_escalation_s) >= rec.policy.escalation_interval_s
         if age >= rec.policy.effective_deadman_s:
@@ -387,6 +385,9 @@ class SwarmWatchdog:
         age = now_s - rec.last_heartbeat_s
         if age < 0.0:
             return None
+        if age >= rec.policy.timeout_s and rec.clean_streak:
+            rec.clean_streak = 0
+            rec.committed_s = now_s
         max_lvl = len(rec.policy.escalation_ladder)
         due = rec.last_escalation_s is None or (now_s - rec.last_escalation_s) >= rec.policy.escalation_interval_s
         if age >= rec.policy.effective_deadman_s:
