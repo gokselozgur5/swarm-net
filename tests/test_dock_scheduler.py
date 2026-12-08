@@ -84,3 +84,21 @@ def test_plan_turnaround_wave_across_healthy_pads() -> None:
     assert len(sched.pending_queue()) == 3
 
 
+
+
+def test_refresh_of_reserved_request_cannot_claim_another_pad() -> None:
+    scheduler = DockScheduler(["p1", "p2"])
+    request = TurnaroundRequest("first", 40)
+    scheduler.enqueue(request)
+    assert scheduler.reserve_next().pad_id == "p1"
+
+    scheduler.enqueue(TurnaroundRequest("first", 5))
+    scheduler.enqueue(TurnaroundRequest("second", 10))
+    assert [r.uav_id for r in scheduler.plan_turnaround_wave()] == ["second"]
+    reservation = scheduler.reserve_next()
+    assert (reservation.uav_id, reservation.pad_id) == ("second", "p2")
+    assert scheduler.pending_queue() == []
+
+    scheduler.release_pad("p1")
+    scheduler.enqueue(request)
+    assert scheduler.pending_queue() == [request]
