@@ -135,7 +135,9 @@ class DockScheduler:
         self._queue: list[TurnaroundRequest] = []
 
     def enqueue(self, request: TurnaroundRequest) -> None:
-        """Insert or refresh a UAV turnaround request in priority-margin order."""
+        """Queue or refresh a request unless the UAV already holds a pad."""
+        if any(pad.reserved_uav_id == request.uav_id for pad in self.pads.values()):
+            return
         self._queue = [req for req in self._queue if req.uav_id != request.uav_id]
         self._queue.append(request)
         self._queue.sort(key=queue_sort_key)
