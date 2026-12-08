@@ -59,9 +59,11 @@ class ChargingDockQueue:
         self._max_yaw_deg = max_yaw_deg
 
     def enqueue(self, drone_id: str, battery_pct: float, requested_at: float) -> None:
-        """Add or update a drone's charging request in battery-priority order."""
+        """Queue or refresh a waiting request; a current pad owner already has service."""
         if not 0.0 <= battery_pct <= 100.0:
             raise ValueError("battery_pct must be between 0 and 100")
+        if any(pad.assigned_drone == drone_id for pad in self.pads.values()):
+            return
         self._queue = [req for req in self._queue if req.drone_id != drone_id]
         self._queue.append(ChargeRequest(drone_id=drone_id, battery_pct=battery_pct, requested_at=requested_at))
         self._queue.sort(key=lambda r: (r.battery_pct, r.requested_at))
