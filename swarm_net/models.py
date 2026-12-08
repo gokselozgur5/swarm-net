@@ -6,10 +6,14 @@ from typing import Optional
 
 
 def _opened_number(value):
-    """Return a value stored in nested one-item sequences, or the value itself."""
-    while isinstance(value, (list, tuple)) and len(value) == 1:
-        value = value[0]
-    return value
+    """Return a value stored in nested one-item sequences or sets."""
+    while True:
+        if isinstance(value, (list, tuple)) and len(value) == 1:
+            value = value[0]
+        elif isinstance(value, (set, frozenset)) and len(value) == 1:
+            value = next(iter(value))
+        else:
+            return value
 
 
 @dataclass(frozen=True)
