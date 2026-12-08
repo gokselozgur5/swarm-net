@@ -111,3 +111,15 @@ def test_queries_reject_non_finite_position(mode, method, point):
     fence = Geofence3DPoly(L_SHAPE, 0.0, 10.0, mode)
     with pytest.raises(ValueError, match="finite"):
         getattr(fence, method)(point)
+
+
+@pytest.mark.parametrize("vertices", [
+    ((0., 0.), (8., 0.), (4., 4.)),
+    ((0., 0.), (4., -4.), (8., 0.), (4., 4.)),
+], ids=["triangle", "diamond"])
+@pytest.mark.parametrize("point,inside", [
+    ((5., 2.), True), ((6., 2.), True), ((7., 2.), False),
+], ids=["inside", "on_edge", "outside_within_edge_bounds"])
+def test_slanted_boundary(vertices, point, inside):
+    fence = Geofence3DPoly(vertices, 0.0, 2.0)
+    assert fence.contains(Vec3(*point, 1.0)) is inside
