@@ -68,3 +68,18 @@ def test_collision_margin_and_aggregator() -> None:
     assert report.mean_battery_pct == pytest.approx(80.0)
     assert report.min_battery_pct == pytest.approx(70.0)
     assert report.collision_margin_m == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("value", [2**1024, -(2**1024), [10**400], (-10**400,), [True], float("inf")])
+def test_unrepresentable_diagnostic_charge_preserves_source(value):
+    row = DroneState("sample", Vec3(0, 0, 0), battery=value)
+    assert row.charge() is None
+    assert row.battery is value
+
+
+@pytest.mark.parametrize("value,expected", [([2**1023], float(2**1023)), (0, 0.0), (50.5, 50.5)])
+def test_representable_diagnostic_charge_returns_float(value, expected):
+    row = DroneState("sample", Vec3(0, 0, 0), battery=value)
+    result = row.charge()
+    assert isinstance(result, float)
+    assert result == expected
