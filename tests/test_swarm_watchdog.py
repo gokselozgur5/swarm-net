@@ -292,3 +292,25 @@ def test_history_bound_drops_removed_node_events() -> None:
     assert full.events()
     assert full.unregister_node("uav-b")
     assert full.events() == ()
+
+
+def test_default_reads_follow_committed_observation_time() -> None:
+    policy = SubsystemPolicy("display", timeout_s=10.0)
+    wd = SwarmWatchdog(default_policies=(policy,))
+
+    def check(node: str, now: float) -> None:
+        events = list(wd.events())
+        assert wd.snapshot(node, "display") == wd.snapshot(node, "display", now)
+        assert wd.node_health(node) == wd.node_health(node, now)
+        assert wd.fleet_summary() == wd.fleet_summary(now)
+        assert list(wd.events()) == events
+
+    wd.register_node("first", timestamp_s=5.0)
+    check("first", 5.0)
+    wd.register_subsystem("second", policy, timestamp_s=6.0)
+    check("first", 6.0)
+    wd.heartbeat("second", "display", 7.0)
+    check("first", 7.0)
+    wd.evaluate(8.0)
+    wd.reset_subsystem("second", "display", 9.0)
+    check("first", 9.0)
