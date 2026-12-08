@@ -131,9 +131,12 @@ class MissionAuditLog:
         for idx, entry in enumerate(self._entries):
             if entry.seq != idx or entry.prev_hash != expected_prev:
                 return False, idx
-            expected_hash = compute_entry_hash(
-                entry.seq, entry.timestamp, entry.event_type, entry.actor, entry.payload, entry.prev_hash
-            )
+            try:
+                expected_hash = compute_entry_hash(
+                    entry.seq, entry.timestamp, entry.event_type, entry.actor, entry.payload, entry.prev_hash
+                )
+            except ValueError:
+                return False, idx
             if entry.entry_hash != expected_hash:
                 return False, idx
             expected_prev = entry.entry_hash
