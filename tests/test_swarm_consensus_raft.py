@@ -102,3 +102,16 @@ def test_leader_ignores_equal_term_rogue_heartbeat() -> None:
     assert leader.role == RaftRole.LEADER
     assert leader.leader_id == "n1"
     assert leader.commit_index == 0
+
+
+def test_follower_timers_use_local_receipt_time() -> None:
+    cfg = RaftConfig(cluster_size=3)
+    follower = SwarmConsensusRaft("b", cfg)
+    hb = HeartbeatRequest(term=0, leader_id="a", commit_index=0, now_s=0.5)
+    assert follower.handle_heartbeat(hb, now_s=10.0).accepted
+    assert follower.last_heartbeat_s == 10.0
+    request = VoteRequest(term=1, candidate_id="c", now_s=1000.0)
+    assert not follower.handle_vote_request(request, now_s=10.1).granted
+    local_expiry = 10.0 + cfg.lease_duration_s
+    assert follower.handle_vote_request(request, now_s=local_expiry + 0.1).granted
+    assert follower.last_heartbeat_s == local_expiry + 0.1
