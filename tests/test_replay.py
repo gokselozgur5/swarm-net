@@ -346,3 +346,40 @@ def test_bad_row_metadata_is_rejected_before_append(tmp_path, field, value):
         with pytest.raises(ValueError, match=field):
             recorder.record(1, {"alias": row})
     assert path.read_bytes() == saved
+
+
+@pytest.mark.parametrize("point", [
+    [1, 2, 3], (1, 2, 3), {"z": 3, "x": 1, "y": 2},
+    Vec3([((1,),)], 2, 3), [frozenset({(1, 2, 3)})],
+])
+def test_initial_position_uses_flat_archive_coordinates(tmp_path, point):
+    path = tmp_path / "rows.jsonl"
+    row = _sample_drones()["d1"]
+    row.position = point
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"d1": row})
+    assert row.position is point
+    raw = json.loads(path.read_bytes())
+    assert raw["drones"]["d1"]["position"] == [1, 2, 3]
+    raw["drones"]["d1"]["position"] = [[[[1]]], 2, 3]
+    path.write_text(json.dumps(raw))
+    assert FlightReplayer(path).load()[0].drones["d1"].position == Vec3(1., 2., 3.)
+
+
+@pytest.mark.parametrize("bad", [[1, 2], {"x": 1, "z": 3}, [1, 2, float("inf")]])
+def test_bad_archive_position_preserves_previous_frame(tmp_path, bad):
+    path = tmp_path / "rows.jsonl"
+    row = _sample_drones()["d1"]
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {"d1": row})
+        recorder.flush()
+        saved = path.read_bytes()
+        row.position = bad
+        with pytest.raises(ValueError, match="position"):
+            recorder.record(1, {"d1": row})
+    assert path.read_bytes() == saved
+    raw = json.loads(saved)
+    raw["drones"]["d1"]["position"] = bad
+    path.write_bytes(saved + json.dumps(raw).encode())
+    with pytest.raises(ValueError, match="position.*line 2"):
+        FlightReplayer(path).load()
