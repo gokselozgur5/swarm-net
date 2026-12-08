@@ -95,8 +95,14 @@ class SwarmSimulation:
             if point is not None:
                 task.target = point
 
-    def _read_positions(self) -> None:
+    def _normalize_observations(self) -> None:
         for drone in self._each_drone():
+            if isinstance(drone.alive, (list, tuple, set, frozenset)) and drone.is_alive():
+                drone.alive = True
+            if isinstance(drone.battery, (list, tuple, set, frozenset)):
+                charge = drone.charge()
+                if charge is not None:
+                    drone.battery = charge
             point = _finite_point(drone.position)
             if point is not None:
                 drone.position = point
@@ -184,7 +190,7 @@ class SwarmSimulation:
             raise ValueError("simulation clock must stay finite")
         self.sim_time = advanced
         self._read_targets()
-        self._read_positions()
+        self._normalize_observations()
         self.mesh.discover_neighbors(self.drones)
         self._deliver_pending_mission()
         self.coordinator.reclaim_stale_tasks(self.drones, self.tasks, self.sim_time)
