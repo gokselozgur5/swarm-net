@@ -36,8 +36,8 @@ class FlightRecorderConfig:
 
     pre_fault_frames counts records at or before the trigger. Zero leaves the
     marked frame out of the default window. dump(window_only=False) returns
-    the ring while it is retained. The default dump sets marked_frame_excluded
-    when that frame is left out.
+    all retained frames. Both export modes set marked_frame_excluded when
+    the resulting archive omits the latched trigger frame.
 
     Counts are integers. An integral float from a configuration loader is
     stored as int. Booleans and fractional values name the invalid option.
@@ -395,10 +395,8 @@ class FlightRecorder:
         trigger_seq = self._fault.trigger_seq if self._fault else None
         fault_reason = self._fault.reason if self._fault else None
         trigger_timestamp_s = self._fault.trigger_timestamp_s if self._fault else None
-        marked_frame_excluded = (
-            window_only
-            and trigger_seq is not None
-            and all(frame.seq != trigger_seq for frame in frames)
+        marked_frame_excluded = trigger_seq is not None and (
+            not frames or trigger_seq < frames[0].seq or trigger_seq > frames[-1].seq
         )
         return FlightDump(
             vehicle_id=self.config.vehicle_id,
