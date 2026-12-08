@@ -152,6 +152,20 @@ mod tests {
     }
 
     #[test]
+    fn repeated_requests_cannot_claim_another_slot() {
+        let mut station = DockStation::new(2, 1.0);
+        assert_eq!(station.request_dock(7), Ok(0));
+        assert!(station.request_dock(7).is_err());
+        station.start_charging(0, 40.0).unwrap();
+        let before = station.slots.clone();
+        assert!(station.request_dock(7).is_err());
+        assert_eq!(station.slots, before);
+        assert_eq!(station.request_dock(8), Ok(1));
+        station.release(0).unwrap();
+        assert_eq!(station.request_dock(7), Ok(0));
+    }
+
+    #[test]
     fn dock_returns_error_when_full_or_empty() {
         let mut station = DockStation::new(1, 1.0);
         assert_eq!(station.release(0), Err(DockError::SlotEmpty));
