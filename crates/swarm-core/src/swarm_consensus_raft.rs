@@ -628,6 +628,29 @@ mod tests {
     }
 
     #[test]
+    fn promotion_and_loopback_do_not_establish_a_quorum_lease() {
+        let cfg = RaftConfig::default();
+        let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut voter = RaftNode::new(2, cfg, 0.0).unwrap();
+        let req = leader.start_election(1.5).unwrap();
+        let vote = voter.handle_vote_request(req, 1.55).unwrap();
+        leader.receive_vote_reply(vote, 1.6).unwrap();
+        assert!(!leader.lease_status(1.6).unwrap().is_valid);
+        assert_eq!(leader.tick(1.65).unwrap(), RaftRole::Leader);
+
+        let hb = leader.emit_heartbeat(2.5, 0).unwrap();
+        let loopback = leader.receive_heartbeat(hb, 2.51).unwrap();
+        assert!(!loopback.accepted);
+        assert!(
+            !leader
+                .record_heartbeat_ack(loopback, 2.52)
+                .unwrap()
+                .is_valid
+        );
+        assert_eq!(leader.tick(2.9).unwrap(), RaftRole::Follower);
+    }
+
+    #[test]
     fn split_brain_lease_guard_and_heartbeat_renewal() {
         let cfg = RaftConfig::default();
         let mut leader = RaftNode::new(1, cfg, 0.0).unwrap();
