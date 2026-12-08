@@ -314,3 +314,22 @@ def test_default_reads_follow_committed_observation_time() -> None:
     wd.evaluate(8.0)
     wd.reset_subsystem("second", "display", 9.0)
     check("first", 9.0)
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_failed_policy_batch_preserves_state_and_allows_retry(existing):
+    wd = SwarmWatchdog()
+    first = SubsystemPolicy("display", timeout_s=2.0)
+    conflicting = SubsystemPolicy("display", timeout_s=3.0)
+    extra = SubsystemPolicy("storage", timeout_s=5.0)
+    wd.register_subsystem("reference", first, 1.0)
+    if existing:
+        wd.register_subsystem("sample", first, 1.0)
+    before = wd.fleet_summary()
+    with pytest.raises(ValueError, match="different policy"):
+        wd.register_node("sample", 10.0, (extra, first, conflicting))
+    assert wd.fleet_summary() == before
+    assert wd.snapshot("reference", "display").age_s == 0.0
+    corrected = SubsystemPolicy("storage", timeout_s=6.0)
+    wd.register_node("sample", 2.0, (corrected, first, first))
+    assert set(wd.node_health("sample")) == {"display", "storage"}
