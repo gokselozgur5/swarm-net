@@ -174,6 +174,33 @@ mod tests {
     }
 
     #[test]
+    fn charging_requires_landing_and_cannot_restart() {
+        let mut station = DockStation::new(1, 1.0);
+        let slot = station.request_dock(7).unwrap();
+        assert_eq!(
+            station.start_charging(slot, 10.0),
+            Err(DockError::InvalidTransition)
+        );
+        station.slots[0].state = DockState::Landing;
+        station.start_charging(slot, 80.0).unwrap();
+        assert_eq!(
+            station.start_charging(slot, 10.0),
+            Err(DockError::InvalidTransition)
+        );
+        assert_eq!(station.slots[0].soc_pct, 80.0);
+    }
+
+    #[test]
+    fn releasing_an_occupant_preserves_a_fault() {
+        let mut station = DockStation::new(1, 1.0);
+        let slot = station.request_dock(7).unwrap();
+        station.slots[0].state = DockState::Fault;
+        assert_eq!(station.release(slot), Ok(7));
+        assert_eq!(station.slots[0].state, DockState::Fault);
+        assert_eq!(station.request_dock(8), Err(DockError::SlotOccupied));
+    }
+
+    #[test]
     fn dock_returns_error_when_full_or_empty() {
         let mut station = DockStation::new(1, 1.0);
         assert_eq!(station.release(0), Err(DockError::SlotEmpty));
