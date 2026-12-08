@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 import json
+import sys
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -27,13 +28,29 @@ def _equal_json(left: Any, right: Any) -> bool:
     return isinstance(left, bool) == isinstance(right, bool) and left == right
 
 
+def _archive_scalar(value: Any, field: str, line_no: int | None = None) -> Any:
+    if isinstance(value, (list, tuple)):
+        seen = set()
+        while isinstance(value, (list, tuple)) and len(value) == 1 and id(value) not in seen:
+            seen.add(id(value))
+            value = value[0]
+    if field == "alive":
+        if isinstance(value, bool):
+            return value
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        if -sys.float_info.max <= value <= sys.float_info.max:
+            return value
+    where = "" if line_no is None else f" on line {line_no}"
+    raise ValueError(f"invalid field {field}{where}")
+
+
 def _serialize_drone(drone: DroneState) -> dict[str, Any]:
     return {
         "drone_id": drone.drone_id,
         "position": [drone.position.x, drone.position.y, drone.position.z],
-        "battery": drone.battery,
-        "alive": drone.alive,
-        "last_heartbeat": drone.last_heartbeat,
+        "battery": _archive_scalar(drone.battery, "battery"),
+        "alive": _archive_scalar(drone.alive, "alive"),
+        "last_heartbeat": _archive_scalar(drone.last_heartbeat, "last_heartbeat"),
         "active_task_id": drone.active_task_id,
         "neighbors": sorted(drone.neighbors),
     }
@@ -58,13 +75,12 @@ def _validate_frame_fields(tick: Any, events: Any, line_no: int | None = None) -
 
 def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
     pos = raw["position"]
-    _require(raw["alive"], bool, "alive", line_no)
     return DroneState(
         drone_id=raw["drone_id"],
         position=Vec3(float(pos[0]), float(pos[1]), float(pos[2])),
-        battery=float(raw["battery"]),
-        alive=raw["alive"],
-        last_heartbeat=float(raw["last_heartbeat"]),
+        battery=float(_archive_scalar(raw["battery"], "battery", line_no)),
+        alive=_archive_scalar(raw["alive"], "alive", line_no),
+        last_heartbeat=float(_archive_scalar(raw["last_heartbeat"], "last_heartbeat", line_no)),
         active_task_id=raw.get("active_task_id"),
         neighbors=set(raw.get("neighbors", [])),
     )
