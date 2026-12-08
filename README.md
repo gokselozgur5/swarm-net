@@ -19,7 +19,7 @@ python3 -m swarm_net.cli demo
 ## Technology Stack
 
 - **Flight & Physics Simulation:** PX4 SITL (Multi-Vehicle) + Gazebo
-- **Middleware & Networking:** ROS 2 Jazzy + Micro-XRCE-DDS (`uXRCE-DDS`) + Zenoh (`rmw_zenoh_cpp`) peer-to-peer Mesh/Gossip layer
+- **Middleware & Networking:** Local adapters model messages, topics and Zenoh keys. Live transport is [planned in the middleware roadmap](docs/ROADMAP.md#2-middleware--transport-ros-2-jazzy--uxrce-dds--zenoh).
 - **Swarm Engine:** Python 3.11+ package (`swarm_net/`) for simulation/prototyping and Rust core (`crates/swarm-core/`) for high-performance coordination; C++ is used only in ROS 2/PX4 middleware dependencies (`rmw_zenoh_cpp`, `uXRCE-DDS`)
 - **Tactical Telemetry:** CoT / ATAK integration
 
