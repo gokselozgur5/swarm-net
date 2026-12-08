@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from swarm_net.models import DroneState, Vec3
 from swarm_net.replay import FlightRecorder, FlightReplayer, ReplayFrame
 
@@ -244,3 +246,26 @@ def test_matches_preserves_nested_json_types(tmp_path: Path) -> None:
     left = write("left", {"x": 1, "y": True})
     right = write("right", {"y": True, "x": 1.0})
     assert FlightReplayer(left).matches(right)
+
+
+@pytest.mark.parametrize(("tick", "events", "field"), [
+    (True, None, "tick"),
+    (1.5, None, "tick"),
+    (1, {}, "events"),
+    (1, (), "events"),
+    (1, [False], "events"),
+])
+def test_invalid_append_preserves_readable_frames(tmp_path, tick, events, field):
+    path = tmp_path / "records.jsonl"
+    with FlightRecorder(path) as recorder:
+        recorder.record(0, {})
+        recorder.flush()
+        saved = path.read_bytes()
+        with pytest.raises(ValueError, match=field):
+            recorder.record(tick, {}, events)
+        recorder.flush()
+        assert path.read_bytes() == saved
+        recorder.record(2, {}, [{"sample": 1}])
+    frames = FlightReplayer(path).load()
+    assert [(f.tick, f.events) for f in frames] == [(0, []), (2, [{"sample": 1}])]
+    assert all(type(f.tick) is int for f in frames)
