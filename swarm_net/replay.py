@@ -66,11 +66,26 @@ def _separate_complete_record(path: Path) -> None:
     """Keep a prior record on its own line before the next frame."""
     if not path.is_file():
         return
-    data = path.read_bytes()
-    if not data or data.endswith(b"\n"):
-        return
+    with path.open("rb") as stream:
+        end = stream.seek(0, 2)
+        if end == 0:
+            return
+        stream.seek(-1, 2)
+        if stream.read(1) == b"\n":
+            return
+        cursor = end
+        while cursor:
+            start = max(0, cursor - 8192)
+            stream.seek(start)
+            newline = stream.read(cursor - start).rfind(b"\n")
+            if newline >= 0:
+                cursor = start + newline + 1
+                break
+            cursor = start
+        stream.seek(cursor)
+        tail = stream.read(end - cursor)
     try:
-        json.loads(data.rsplit(b"\n", 1)[-1])
+        json.loads(tail)
     except json.JSONDecodeError as exc:
         raise ValueError(
             "incomplete final JSON record requires recovery"
