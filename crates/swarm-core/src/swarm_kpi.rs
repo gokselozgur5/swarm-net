@@ -171,30 +171,47 @@ pub struct KpiReport {
 }
 
 /// Converts packet loss ratio in [0, 1] into a 0-100 component score.
+/// Nonfinite measurements receive zero credit.
 pub fn score_packet_loss(packet_loss: f64) -> f64 {
+    if !packet_loss.is_finite() {
+        return 0.0;
+    }
     (1.0 - packet_loss.clamp(0.0, 1.0)) * 100.0
 }
 
 /// Converts energy efficiency ratio in [0, 1] into a 0-100 component score.
+/// Nonfinite measurements receive zero credit.
 pub fn score_energy_efficiency(efficiency: f64) -> f64 {
+    if !efficiency.is_finite() {
+        return 0.0;
+    }
     efficiency.clamp(0.0, 1.0) * 100.0
 }
 
 /// Converts formation error in meters into a 0-100 score against `scale_m`.
+/// Nonfinite measurements or invalid scales receive zero credit.
 pub fn score_formation_error(error_m: f64, scale_m: f64) -> f64 {
-    if !scale_m.is_finite() || scale_m <= 0.0 {
+    if !error_m.is_finite() || !scale_m.is_finite() || scale_m <= 0.0 {
         return 0.0;
     }
     (1.0 - (error_m.max(0.0) / scale_m)).clamp(0.0, 1.0) * 100.0
 }
 
 /// Converts completion rate in [0, 1] into a 0-100 component score.
+/// Nonfinite measurements receive zero credit.
 pub fn score_completion_rate(completion_rate: f64) -> f64 {
+    if !completion_rate.is_finite() {
+        return 0.0;
+    }
     completion_rate.clamp(0.0, 1.0) * 100.0
 }
 
 /// Maps a 0-100 SLA score to its corresponding compliance tier.
+/// A nonfinite overall score is classified as breached.
 pub fn classify_sla_tier(sla_score: f64) -> SlaTier {
+    if !sla_score.is_finite() {
+        return SlaTier::Breached;
+    }
     if sla_score >= 90.0 {
         SlaTier::Optimal
     } else if sla_score >= 75.0 {
@@ -231,21 +248,22 @@ pub fn compute_sla_score(components: [f64; 4], weights: &KpiWeights) -> Result<f
 }
 
 /// Identifies which individual metrics or overall SLA score violate `cfg`.
+/// Each unavailable measurement is reported as a breach of its own metric.
 pub fn detect_sla_breaches(sample: &KpiSample, sla_score: f64, cfg: &KpiConfig) -> Vec<SlaMetric> {
     let mut breaches = Vec::new();
-    if sample.packet_loss > cfg.max_packet_loss {
+    if !sample.packet_loss.is_finite() || sample.packet_loss > cfg.max_packet_loss {
         breaches.push(SlaMetric::PacketLoss);
     }
-    if sample.energy_efficiency < cfg.min_energy_efficiency {
+    if !sample.energy_efficiency.is_finite() || sample.energy_efficiency < cfg.min_energy_efficiency {
         breaches.push(SlaMetric::EnergyEfficiency);
     }
-    if sample.formation_error_m > cfg.max_formation_error_m {
+    if !sample.formation_error_m.is_finite() || sample.formation_error_m > cfg.max_formation_error_m {
         breaches.push(SlaMetric::FormationError);
     }
-    if sample.completion_rate < cfg.min_completion_rate {
+    if !sample.completion_rate.is_finite() || sample.completion_rate < cfg.min_completion_rate {
         breaches.push(SlaMetric::CompletionRate);
     }
-    if sla_score < cfg.min_sla_score {
+    if !sla_score.is_finite() || sla_score < cfg.min_sla_score {
         breaches.push(SlaMetric::OverallSlaScore);
     }
     breaches
