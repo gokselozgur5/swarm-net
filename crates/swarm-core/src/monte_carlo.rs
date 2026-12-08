@@ -26,7 +26,9 @@ pub struct MonteCarloSummary {
     pub std_dev: f64,
     pub min: f64,
     pub max: f64,
+    /// Nearest-rank 50th percentile.
     pub p50: f64,
+    /// Nearest-rank 95th percentile.
     pub p95: f64,
     pub failure_prob: f64,
 }
@@ -81,8 +83,10 @@ where
     let n = values.len() as f64;
     let mean = values.iter().sum::<f64>() / n;
     let var = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n;
-    let p50 = values[values.len() / 2];
-    let p95 = values[((values.len() - 1) * 95) / 100];
+    // Count down from the last index to avoid multiplying the sample count.
+    let last = values.len() - 1;
+    let p50 = values[last - values.len() / 2];
+    let p95 = values[last - values.len() / 20];
     Ok(MonteCarloSummary {
         trials: config.num_trials,
         mean,
