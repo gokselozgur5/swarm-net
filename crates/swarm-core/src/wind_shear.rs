@@ -85,7 +85,7 @@ pub fn compute_total_shear(a: &WindSample, b: &WindSample, config: &ShearConfig)
     (vs * vs + hs * hs).sqrt()
 }
 
-/// Estimate wind gust statistics from a slice of wind samples.
+/// Estimate gust statistics. Unusable measurements produce NaN in all four fields.
 pub fn estimate_gust(samples: &[WindSample]) -> GustEstimate {
     if samples.is_empty() {
         return GustEstimate {
@@ -100,6 +100,20 @@ pub fn estimate_gust(samples: &[WindSample]) -> GustEstimate {
     for s in samples {
         let speed = s.wind_mps.norm();
         sum += speed;
+        let p = s.position_m;
+        if !sum.is_finite()
+            || !p.x.is_finite()
+            || !p.y.is_finite()
+            || !p.z.is_finite()
+            || !s.timestamp_s.is_finite()
+        {
+            return GustEstimate {
+                mean_speed_mps: f64::NAN,
+                peak_speed_mps: f64::NAN,
+                gust_spread_mps: f64::NAN,
+                gust_factor: f64::NAN,
+            };
+        }
         if speed > peak {
             peak = speed;
         }
@@ -117,6 +131,9 @@ pub fn estimate_gust(samples: &[WindSample]) -> GustEstimate {
 
 /// Classify flight safety alert level from shear magnitude (1/s) and gust spread (m/s).
 pub fn classify_alert(shear_s: f64, gust_spread_mps: f64, config: &ShearConfig) -> WindShearAlert {
+    if !shear_s.is_finite() || !gust_spread_mps.is_finite() {
+        return WindShearAlert::Critical;
+    }
     if shear_s >= config.critical_shear_s || gust_spread_mps >= config.critical_gust_mps {
         WindShearAlert::Critical
     } else if shear_s >= config.warning_shear_s || gust_spread_mps >= config.warning_gust_mps {
@@ -134,6 +151,9 @@ pub fn evaluate_wind_shear(samples: &[WindSample], config: &ShearConfig) -> Wind
     let mut max_shear = 0.0_f64;
     for pair in samples.windows(2) {
         let s = compute_total_shear(&pair[0], &pair[1], config);
+        if !s.is_finite() {
+            return WindShearAlert::Critical;
+        }
         if s > max_shear {
             max_shear = s;
         }
