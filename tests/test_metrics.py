@@ -83,3 +83,28 @@ def test_representable_diagnostic_charge_returns_float(value, expected):
     result = row.charge()
     assert isinstance(result, float)
     assert result == expected
+
+
+def test_energy_kpis_reads_nested_status_without_changing_observations():
+    flag = ([False],)
+    rows = [
+        DroneState("active", Vec3(0, 0, 0), battery=80.0),
+        DroneState("inactive", Vec3(0, 0, 0), battery=40.0, alive=flag),
+    ]
+    assert compute_energy_kpis(rows) == (80.0, 80.0)
+    assert rows[1].alive is flag
+
+
+def test_energy_kpis_uses_finite_readings_without_normalizing_in_place():
+    reading = [(frozenset({50.0}),)]
+    flag = [(True,)]
+    rows = [
+        DroneState("first", Vec3(0, 0, 0), battery=reading, alive=flag),
+        DroneState("second", Vec3(0, 0, 0), battery=90.0),
+    ]
+    for bad in (None, float("nan"), [True], [], [10, 20], 10**400):
+        rows.append(DroneState("missing", Vec3(0, 0, 0), battery=bad))
+    assert compute_energy_kpis(rows) == (70.0, 50.0)
+    assert compute_energy_kpis(rows) == (70.0, 50.0)
+    assert compute_energy_kpis(rows[2:]) == (0.0, 0.0)
+    assert rows[0].battery is reading and rows[0].alive is flag
