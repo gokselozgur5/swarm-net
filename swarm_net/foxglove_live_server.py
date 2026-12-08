@@ -6,10 +6,14 @@ import json
 import math
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from typing import Any
 
-from swarm_net.service_auth import DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, foxglove_server_kwargs
+from swarm_net.api_server import JsonBodyHandler, PayloadTooLarge
+from swarm_net.service_auth import (
+    DEFAULT_FOXGLOVE_PORT, DEFAULT_LOOPBACK_HOST, credentials_valid,
+    foxglove_server_kwargs, resolve_service_token,
+)
 
 _VEC3 = {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}}
 _QUAT = {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}, "w": {"type": "number"}}}
@@ -179,20 +183,36 @@ def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
     return state
 
 
-def _serve_prompts(state: dict[str, Any]) -> None:
+def _serve_prompts(state: dict[str, Any], token: str) -> None:
     """Accept a natural-language prompt and apply the validated plan to the sim."""
     from swarm_net.llm_planner import LLMPlanner
 
     planner = LLMPlanner()
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(JsonBodyHandler):
         def do_POST(self) -> None:
             if self.path != "/prompt":
                 self.send_error(404)
                 return
-            length = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(length) or b"{}")
-            prompt = str(body.get("prompt", "")).strip()
+            if not credentials_valid(self.headers, token):
+                self.send_error(401)
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.send_error(415)
+                return
+            try:
+                body = self._read_json()
+            except PayloadTooLarge:
+                self.send_error(413)
+                return
+            except (ValueError, RecursionError):
+                self.send_error(400)
+                return
+            prompt = body.get("prompt")
+            if not isinstance(prompt, str) or not prompt.strip():
+                self.send_error(400)
+                return
+            prompt = prompt.strip()
             plan = planner.plan(prompt)
             apply_mission_plan(state, plan)
             data = json.dumps(plan.to_dict()).encode("utf-8")
@@ -236,6 +256,7 @@ async def main(
 ) -> None:
     from foxglove_websocket.types import ChannelId
 
+    token = resolve_service_token(token)
     mission_state = build_mission_state()
     async with build_foxglove_server(host, port, "swarm-net", token) as server:
         bound = f"ws://{server.host}:{server.port}"
@@ -249,7 +270,7 @@ async def main(
             "schemaName": "foxglove.FrameTransforms", "schema": TF_SCHEMA, "schemaEncoding": "jsonschema",
         })
         print(f"Prompt POST http://127.0.0.1:{_PROMPT_PORT}/prompt", flush=True)
-        threading.Thread(target=_serve_prompts, args=(mission_state,), daemon=True).start()
+        threading.Thread(target=_serve_prompts, args=(mission_state, token), daemon=True).start()
         t0 = time.monotonic()
         while True:
             t = time.monotonic() - t0
