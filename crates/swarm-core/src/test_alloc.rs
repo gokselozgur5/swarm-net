@@ -57,7 +57,7 @@ mod tests {
                 std::hint::spin_loop();
             }
             reset();
-            let _boxed = Box::new(1u64);
+            let _boxed = std::hint::black_box(Box::new(1u64));
             let worker_requests = requests();
             flag.store(2, Ordering::Release);
             worker_requests
@@ -71,7 +71,7 @@ mod tests {
         assert!(worker.join().unwrap() >= 1);
         assert_eq!(unrelated, 0);
         reset();
-        let _local = Box::new(1u64);
+        let _local = std::hint::black_box(Box::new(1u64));
         assert!(requests() >= 1);
     }
 }
