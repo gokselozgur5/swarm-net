@@ -2,6 +2,7 @@
 
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import math
 from typing import Any
 
 from swarm_net.llm_planner import LLMPlanner
@@ -11,6 +12,18 @@ from swarm_net.sim import SwarmSimulation
 
 # Documented maximum JSON request body, in bytes.
 MAX_JSON_BODY_BYTES = 65536
+
+
+def _finite_field(value: object, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number")
+    return number
 
 
 class PayloadTooLarge(Exception):
@@ -83,7 +96,10 @@ class JsonBodyHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length)
         if len(raw) != length:
             raise ValueError("incomplete body")
-        data = json.loads(raw.decode("utf-8"))
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except RecursionError as exc:
+            raise ValueError("JSON nesting exceeds the decoder limit") from exc
         if not isinstance(data, dict):
             raise ValueError("JSON body must be an object")
         return data
@@ -134,14 +150,14 @@ class SwarmRequestHandler(JsonBodyHandler):
                 plan = self.api_state.planner.plan(prompt)
                 self._send_json(200, plan.to_dict())
             elif self.path == "/swarm/step":
-                self.api_state.sim.step(dt=body.get("dt", 1.0))
+                self.api_state.sim.step(dt=_finite_field(body.get("dt", 1.0), "dt"))
                 self._send_json(200, self.api_state.get_state())
             elif self.path == "/vision/detect":
                 if self.api_state.detections_total >= MAX_VISION_DETECTIONS:
                     self._send_json(429, {"error": "detection_limit_reached", "max": MAX_VISION_DETECTIONS})
                     return
                 label = str(body.get("label", "unknown"))
-                conf = float(body.get("confidence", 0.0))
+                conf = _finite_field(body.get("confidence", 0.0), "confidence")
                 det = {"label": label, "confidence": conf, "frame_id": body.get("frame_id", 0)}
                 total = self.api_state.record_detection(det)
                 self._send_json(200, {"accepted": True, "total": total})
