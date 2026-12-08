@@ -249,7 +249,9 @@ impl RaftNode {
         self.leader_id = Some(self.node_id);
         self.lease_acks.clear();
         self.lease_acks.insert(self.node_id, now_s);
-        self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
+        let deadline = now_s + self.config.lease_duration_s;
+        self.election_deadline_s = deadline;
+        self.lease_deadline_s = (self.config.quorum_size() == 1).then_some(deadline);
     }
 
     /// Transitions node to Candidate for the next term and returns a `VoteRequest`.
@@ -388,16 +390,9 @@ impl RaftNode {
                 ack_time_s: now_s,
             });
         }
-        if self.role == RaftRole::Leader {
-            if hb.leader_id != self.node_id {
-                return Ok(HeartbeatAck {
-                    accepted: false,
-                    term: self.current_term,
-                    follower_id: self.node_id,
-                    ack_time_s: now_s,
-                });
-            }
-        } else if self.leader_id.is_some() && self.leader_id != Some(hb.leader_id) {
+        if self.role == RaftRole::Leader
+            || (self.leader_id.is_some() && self.leader_id != Some(hb.leader_id))
+        {
             return Ok(HeartbeatAck {
                 accepted: false,
                 term: self.current_term,
@@ -409,9 +404,7 @@ impl RaftNode {
             self.role = RaftRole::Follower;
             self.votes_granted.clear();
         }
-        if self.role != RaftRole::Leader {
-            self.leader_id = Some(hb.leader_id);
-        }
+        self.leader_id = Some(hb.leader_id);
         self.election_deadline_s = now_s + self.config.election_timeout_s;
         self.lease_deadline_s = Some(now_s + self.config.lease_duration_s);
         Ok(HeartbeatAck {
@@ -461,7 +454,9 @@ impl RaftNode {
     /// Steps down a Leader whose quorum lease has expired at `now_s`.
     pub fn tick(&mut self, now_s: f64) -> Result<RaftRole, RaftError> {
         validate_time(now_s)?;
-        if self.role == RaftRole::Leader && !self.lease_status(now_s)?.is_valid {
+        // Until the first quorum responds, promotion starts only a grace period.
+        let deadline = self.lease_deadline_s.unwrap_or(self.election_deadline_s);
+        if self.role == RaftRole::Leader && now_s >= deadline {
             self.step_down(self.current_term, now_s);
         }
         Ok(self.role)
