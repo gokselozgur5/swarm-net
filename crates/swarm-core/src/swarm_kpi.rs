@@ -403,6 +403,34 @@ mod tests {
     }
 
     #[test]
+    fn unavailable_measurements_cannot_pass_standalone_reports() {
+        for missing in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(score_packet_loss(missing), 0.0);
+            assert_eq!(score_energy_efficiency(missing), 0.0);
+            assert_eq!(score_formation_error(missing, 10.0), 0.0);
+            assert_eq!(score_completion_rate(missing), 0.0);
+            assert_eq!(classify_sla_tier(missing), SlaTier::Breached);
+            let sample = KpiSample {
+                packet_loss: missing,
+                energy_efficiency: missing,
+                formation_error_m: missing,
+                completion_rate: missing,
+                ..nominal_sample()
+            };
+            assert_eq!(
+                detect_sla_breaches(&sample, missing, &KpiConfig::default()),
+                vec![
+                    SlaMetric::PacketLoss,
+                    SlaMetric::EnergyEfficiency,
+                    SlaMetric::FormationError,
+                    SlaMetric::CompletionRate,
+                    SlaMetric::OverallSlaScore,
+                ]
+            );
+        }
+    }
+
+    #[test]
     fn constructor_question_mark_and_empty_window_display() {
         construct_kpi().unwrap();
         let err = SwarmKpiAggregator::new(KpiConfig::default())
