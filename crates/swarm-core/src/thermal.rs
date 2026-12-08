@@ -95,11 +95,11 @@ impl ThermalMonitor {
         {
             ThermalLevel::Shutdown
         } else if temp_c >= self.config.critical_c
-            || (self.level == ThermalLevel::Critical && temp_c >= self.config.critical_c - h)
+            || (self.level >= ThermalLevel::Critical && temp_c >= self.config.critical_c - h)
         {
             ThermalLevel::Critical
         } else if temp_c >= self.config.warning_c
-            || (self.level == ThermalLevel::Warning && temp_c >= self.config.warning_c - h)
+            || (self.level >= ThermalLevel::Warning && temp_c >= self.config.warning_c - h)
         {
             ThermalLevel::Warning
         } else {
