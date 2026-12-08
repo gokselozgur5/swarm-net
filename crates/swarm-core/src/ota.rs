@@ -54,7 +54,6 @@ pub enum OtaError {
 pub struct OtaSession {
     manifest: OtaManifest,
     chunks: BTreeMap<usize, Vec<u8>>,
-    received_bytes: usize,
 }
 
 impl OtaSession {
@@ -65,7 +64,6 @@ impl OtaSession {
         Ok(Self {
             manifest,
             chunks: BTreeMap::new(),
-            received_bytes: 0,
         })
     }
 
@@ -74,18 +72,19 @@ impl OtaSession {
     }
 
     pub fn receive_chunk(&mut self, index: usize, data: Vec<u8>) -> Result<(), OtaError> {
-        if index >= self.expected_chunks() || data.is_empty() {
+        if index >= self.expected_chunks() {
             return Err(OtaError::ChunkOutOfRange);
         }
-        if let Some(prev) = self.chunks.insert(index, data) {
-            self.received_bytes -= prev.len();
+        let remaining = self.manifest.total_bytes - index * self.manifest.chunk_size;
+        if data.len() != remaining.min(self.manifest.chunk_size) {
+            return Err(OtaError::ChunkOutOfRange);
         }
-        self.received_bytes += self.chunks[&index].len();
+        self.chunks.insert(index, data);
         Ok(())
     }
 
     pub fn verify_image(&self) -> Result<(), OtaError> {
-        if self.received_bytes != self.manifest.total_bytes {
+        if self.chunks.len() != self.expected_chunks() {
             return Err(OtaError::IncompleteImage);
         }
         let mut hash: u32 = 0x811c_9dc5;
