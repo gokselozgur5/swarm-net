@@ -246,6 +246,25 @@ def test_historical_query_marks_discarded_interval_incomplete() -> None:
     assert latest.sla_met is True
 
 
+def test_all_history_remembers_pruned_samples_until_reset() -> None:
+    report = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    first = KpiSample(2.0, "sample", 0.0, 0.95, 100.0, 1.0)
+    latest = KpiSample(10.0, "sample", 0.0, 0.95, 0.0, 1.0)
+    report.record_many([first, latest])
+    assert report.prune(2.0) == 0
+    assert report.evaluate().history_complete
+    assert report.prune(5.0) == 1
+    current = report.evaluate()
+    assert current.sample_count == 1
+    assert not current.history_complete and not current.sla_met
+    assert not report.node_breakdown()["sample"].history_complete
+    assert report.evaluate(1.0).history_complete
+    assert not report.evaluate(2.0).history_complete
+    report.reset()
+    report.record(latest)
+    assert report.evaluate().history_complete
+
+
 def test_all_history_window_starts_at_or_before_its_end() -> None:
     sample = lambda ts: KpiSample(ts, "uav-1", 0.0, 0.95, 0.0, 1.0)
     agg = SwarmKpiAggregator(SlaPolicy(window_s=None))
