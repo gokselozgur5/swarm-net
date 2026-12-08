@@ -1,6 +1,7 @@
 """Unit tests for real-time mission KPI aggregation and SLA scoring."""
 
 import math
+import sys
 import pytest
 
 from swarm_net.swarm_kpi import (
@@ -16,6 +17,21 @@ from swarm_net.swarm_kpi import (
     score_higher_is_better,
     score_lower_is_better,
 )
+
+
+@pytest.mark.parametrize("values,weights,expected", [
+    ([sys.float_info.max] * n, [1.0] * n, sys.float_info.max) for n in (1, 2, 3)
+] + [
+    ([0.0, sys.float_info.max, sys.float_info.max], [2.0, 1.0, 1.0], sys.float_info.max / 2),
+    ([0.0, 8.0], [1.0, 3.0], 6.0),
+    ([0.0, 0.0], [1.0, 2.0], 0.0),
+])
+def test_weighted_report_keeps_representable_mean(values, weights, expected):
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    for value, weight in zip(values, weights, strict=True):
+        agg.record(KpiSample(1.0, "archive", 0.0, 1.0, value, 1.0, weight))
+    assert agg.evaluate().mean_formation_error_m == expected
+    assert agg.node_breakdown()["archive"].mean_formation_error_m == expected
 
 
 def test_weights_and_policy_validation() -> None:
