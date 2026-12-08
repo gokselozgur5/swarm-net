@@ -17,6 +17,16 @@ class ReplayFrame:
     events: list[dict[str, Any]] = field(default_factory=list)
 
 
+def _equal_json(left: Any, right: Any) -> bool:
+    if isinstance(left, dict):
+        return (isinstance(right, dict) and left.keys() == right.keys()
+                and all(_equal_json(value, right[key]) for key, value in left.items()))
+    if isinstance(left, list):
+        return (isinstance(right, list) and len(left) == len(right)
+                and all(_equal_json(a, b) for a, b in zip(left, right)))
+    return isinstance(left, bool) == isinstance(right, bool) and left == right
+
+
 def _serialize_drone(drone: DroneState) -> dict[str, Any]:
     return {
         "drone_id": drone.drone_id,
@@ -165,7 +175,10 @@ class FlightReplayer:
             for ours, theirs in zip(marked(left), marked(right)):
                 if ours is end and theirs is end:
                     return True
-                if ours is end or theirs is end or ours != theirs:
+                if ours is end or theirs is end:
+                    return False
+                if (ours.tick != theirs.tick or ours.drones != theirs.drones
+                        or not _equal_json(ours.events, theirs.events)):
                     return False
         finally:
             left.close()
