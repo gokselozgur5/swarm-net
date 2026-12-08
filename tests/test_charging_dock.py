@@ -39,3 +39,20 @@ def test_invalid_inputs_raise_value_error() -> None:
         dock.enqueue("drone-a", battery_pct=105.0, requested_at=1.0)
     with pytest.raises(ValueError):
         dock.attempt_landing("pad-1", "drone-a", LandingPose(0.0, 0.0, 0.0))
+
+
+@pytest.mark.parametrize("pose", [None, LandingPose(1, 0, 0), LandingPose(0, 0, 0)])
+def test_refresh_cannot_reserve_a_second_pad(pose: LandingPose | None) -> None:
+    dock = ChargingDockQueue(["p1", "p2"])
+    dock.enqueue("a", 30, 0)
+    assert dock.assign_next() == ("p1", "a")
+    if pose is not None:
+        dock.attempt_landing("p1", "a", pose)
+    dock.enqueue("a", 25, 1)
+    assert dock.assign_next() is None
+    dock.enqueue("b", 10, 2)
+    assert dock.assign_next() == ("p2", "b")
+    dock.release_pad("p1")
+    assert dock.assign_next() is None
+    dock.enqueue("a", 20, 3)
+    assert dock.assign_next() == ("p1", "a")
