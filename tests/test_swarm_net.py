@@ -4303,6 +4303,30 @@ class TestSwarmNet(unittest.TestCase):
         self.assertLess(drones["d1"].position.x, 10.0)
         self.assertEqual(order.assigned_to, "d1")
 
+    def test_dict_corner_set_is_not_flown_through(self) -> None:
+        """A mapped corner stored as a one-item set must not be flown through."""
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        order = Task("go", Vec3(40.0, 0.0, 10.0))
+        sim = SwarmSimulation(
+            drones,
+            {"go": order},
+            geofence=GeofenceManager(
+                zones={
+                    "z": {
+                        "min_corner": frozenset({Vec3(10.0, -5.0, 0.0)}),
+                        "max_corner": Vec3(20.0, 5.0, 40.0),
+                    }
+                },
+                safety_margin=0.0,
+            ),
+            speed_mps=10.0,
+        )
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 1.0)
+        self.assertGreater(drones["d1"].position.y, 0.0)
+        self.assertLess(drones["d1"].position.x, 10.0)
+        self.assertEqual(order.assigned_to, "d1")
+
     def test_invalid_duration_keeps_the_clock(self) -> None:
         sim = SwarmSimulation(drones={}, tasks={})
         for dt in (-1.0, float("nan"), float("inf"), float("-inf"), None):
