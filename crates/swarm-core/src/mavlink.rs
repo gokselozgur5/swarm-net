@@ -8,6 +8,7 @@ pub const MAVLINK_V2_STX: u8 = 0xFD;
 pub enum MavlinkError {
     BufferTooShort,
     InvalidStartByte(u8),
+    UnsupportedIncompatFlags(u8),
     InvalidPayloadLength(usize),
     ChecksumMismatch { expected: u16, actual: u16 },
     UnsupportedMessageId(u32),
@@ -109,6 +110,9 @@ pub fn decode_v2(buf: &[u8], crc_extra: u8) -> Result<(MavlinkHeader, &[u8]), Ma
     }
     if buf[0] != MAVLINK_V2_STX {
         return Err(MavlinkError::InvalidStartByte(buf[0]));
+    }
+    if buf[2] != 0 {
+        return Err(MavlinkError::UnsupportedIncompatFlags(buf[2]));
     }
     let len = buf[1] as usize;
     if buf.len() < 12 + len {
