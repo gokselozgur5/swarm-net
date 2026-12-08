@@ -121,3 +121,18 @@ def test_battery_reading_factory_builds_a_scalar_observation():
 def test_battery_reading_factory_rejects_unavailable_values(bad):
     with pytest.raises(ValueError, match="battery"):
         DroneState.from_battery_reading("sample", Vec3(0, 0, 0), bad)
+
+
+@pytest.mark.parametrize("invalid", [math.nan, math.inf, -math.inf])
+def test_unknown_position_cannot_hide_a_measured_separation_violation(invalid):
+    lost = DroneState("lost", Vec3(invalid, 0, 10))
+    first = DroneState("first", Vec3(0, 0, 10))
+    second = DroneState("second", Vec3(1, 0, 10))
+    targets = {"lost": first.position, "second": first.position}
+    for rows in ([lost, first, second], [first, lost, second], [first, second, lost]):
+        assert compute_collision_margin(rows) == (1.0, -1.0)
+        report = compute_swarm_kpis(rows, targets, [])
+        assert (report.min_separation_m, report.collision_margin_m) == (1.0, -1.0)
+        assert report.formation_error_m == 1.0
+        assert report.excluded_position_count == 1
+    assert compute_formation_error({"lost": lost.position}, targets) == 0.0
