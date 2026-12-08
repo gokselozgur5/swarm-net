@@ -136,6 +136,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn incompatible_headers_are_rejected_before_payload_processing() {
+        let mut header = [0; 12];
+        header[0] = MAVLINK_V2_STX;
+        for flags in [1, 128, 255] {
+            header[2] = flags;
+            assert_eq!(
+                decode_v2(&header, 0),
+                Err(MavlinkError::UnsupportedIncompatFlags(flags))
+            );
+        }
+    }
+
+    #[test]
     fn heartbeat_roundtrip_v2() {
         let hb = Heartbeat {
             custom_mode: 42,
