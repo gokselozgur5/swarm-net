@@ -262,7 +262,7 @@ pub use glideslope::{
     should_trigger_go_around, ApproachGeometry, ApproachPhase, GlideslopeCommand, GlideslopeConfig,
     GlideslopeController, GlideslopeError, GlideslopeErrorMetrics, GoAroundReason,
 };
-pub use gossip::{GossipEntry, GossipNode};
+pub use gossip::{GossipEntry, GossipError, GossipNode};
 pub use health::{HealthConfig, HealthMonitor, NodeHealth, NodeStatus};
 pub use hungarian::{solve_hungarian, AssignmentResult, HungarianError};
 pub use icing_guard::{
