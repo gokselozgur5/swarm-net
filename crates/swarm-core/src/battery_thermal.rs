@@ -63,8 +63,11 @@ pub fn step_thermal(
 /// Computes the power derating factor in `[0.0, 1.0]` based on cell temperature.
 ///
 /// Returns `1.0` below `warn_temp_c`, `0.0` at or above `critical_temp_c`,
-/// and linearly interpolates in between.
+/// and linearly interpolates in between. Non-finite readings return zero.
 pub fn derating_factor(temp_c: f64, cfg: &BatteryThermalConfig) -> f64 {
+    if !temp_c.is_finite() {
+        return 0.0;
+    }
     if temp_c <= cfg.warn_temp_c {
         return 1.0;
     }
