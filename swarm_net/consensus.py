@@ -115,9 +115,10 @@ class ConsensusNode:
         return False
 
     def _step_down(self, new_term: int) -> None:
-        """Reset to follower state for a new or higher term."""
+        """Become a follower, retaining the vote for the current term."""
+        if new_term > self.term:
+            self.voted_for = None
         self.term = new_term
         self.role = NodeRole.FOLLOWER
-        self.voted_for = None
         self.leader_id = None
         self.votes_received.clear()
