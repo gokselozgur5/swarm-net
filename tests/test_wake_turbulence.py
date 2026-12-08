@@ -66,6 +66,13 @@ def test_separation_advisory_and_guard_latch_reset() -> None:
     assert r2.hold_latched is True and r2.advisory.action == WakeAdvisoryAction.HOLD_SEPARATION
     clear_r = guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 3.0)
     assert clear_r.hold_latched is True and clear_r.advisory.action == WakeAdvisoryAction.HOLD_SEPARATION
+    for t, sources in [(4.0, []), (5.0, [heavy])]:
+        missing = guard.evaluate(FollowerState("heavy", (15.0, 20.0, 75.0)), sources, t)
+        assert missing.dominant_source_id is None
+        assert missing.hold_latched
+        assert missing.advisory.severity == WakeSeverity.CRITICAL
+        assert missing.advisory.action == WakeAdvisoryAction.HOLD_SEPARATION
+        assert missing.advisory.reason == "hold_latched"
     guard.reset()
     post_reset = guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 4.0)
     assert post_reset.hold_latched is False and post_reset.advisory.action == WakeAdvisoryAction.CLEAR
