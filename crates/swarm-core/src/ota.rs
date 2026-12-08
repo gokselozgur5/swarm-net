@@ -47,6 +47,7 @@ pub enum OtaError {
     ChecksumMismatch { expected: u32, actual: u32 },
     IncompleteImage,
     NodeNotFound,
+    InvalidTransition { from: OtaStage, to: OtaStage },
 }
 
 /// Tracks chunked firmware download and verification for a manifest.
@@ -126,6 +127,12 @@ impl OtaManager {
             .stages
             .get_mut(&node_id)
             .ok_or(OtaError::NodeNotFound)?;
+        if *stage != OtaStage::Downloading {
+            return Err(OtaError::InvalidTransition {
+                from: *stage,
+                to: OtaStage::Verified,
+            });
+        }
         *stage = OtaStage::Verified;
         Ok(())
     }
@@ -135,6 +142,12 @@ impl OtaManager {
             .stages
             .get_mut(&node_id)
             .ok_or(OtaError::NodeNotFound)?;
+        if *stage != OtaStage::Verified {
+            return Err(OtaError::InvalidTransition {
+                from: *stage,
+                to: OtaStage::Applied,
+            });
+        }
         *stage = OtaStage::Applied;
         Ok(())
     }
@@ -144,6 +157,15 @@ impl OtaManager {
             .stages
             .get_mut(&node_id)
             .ok_or(OtaError::NodeNotFound)?;
+        if !matches!(
+            *stage,
+            OtaStage::Downloading | OtaStage::Verified | OtaStage::Applied
+        ) {
+            return Err(OtaError::InvalidTransition {
+                from: *stage,
+                to: OtaStage::RolledBack,
+            });
+        }
         *stage = OtaStage::RolledBack;
         Ok(())
     }
