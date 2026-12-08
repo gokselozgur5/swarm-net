@@ -39,8 +39,8 @@ def test_single_node_and_quorum_election_with_log_freshness() -> None:
 
     req = n1.start_election(now_s=2.0)
     assert n1.role == RaftRole.CANDIDATE and req.term == 1
-    assert not n2.handle_vote_request(req).granted
-    resp3 = n3.handle_vote_request(req)
+    assert not n2.handle_vote_request(req, now_s=2.0).granted
+    resp3 = n3.handle_vote_request(req, now_s=2.0)
     assert resp3.granted
     assert not n1.handle_vote_response(VoteResponse(1, "n1", True), now_s=2.1)
     assert n1.handle_vote_response(resp3, now_s=2.2)
@@ -54,14 +54,14 @@ def test_split_brain_lease_guard_blocks_premature_votes() -> None:
     follower.role = RaftRole.FOLLOWER
     follower.leader_id = "n1"
     hb = HeartbeatRequest(term=2, leader_id="n1", commit_index=4, now_s=10.0)
-    ack = follower.handle_heartbeat(hb)
+    ack = follower.handle_heartbeat(hb, now_s=10.0)
     assert ack.accepted and follower.commit_index == 4
     assert follower.has_valid_lease(11.0)
 
-    disrupt = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.0))
+    disrupt = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.0), now_s=11.0)
     assert not disrupt.granted and disrupt.reason == "active_leader_lease"
 
-    after_lease = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.6))
+    after_lease = follower.handle_vote_request(VoteRequest(term=3, candidate_id="n3", now_s=11.6), now_s=11.6)
     assert after_lease.granted and follower.voted_for == "n3"
 
 
@@ -97,7 +97,7 @@ def test_leader_ignores_equal_term_rogue_heartbeat() -> None:
     assert leader.role == RaftRole.LEADER and leader.commit_index == 0
 
     rogue = HeartbeatRequest(term=1, leader_id="rogue", commit_index=99, now_s=0.2)
-    ack = leader.handle_heartbeat(rogue)
+    ack = leader.handle_heartbeat(rogue, now_s=rogue.now_s)
     assert not ack.accepted
     assert leader.role == RaftRole.LEADER
     assert leader.leader_id == "n1"
