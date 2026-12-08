@@ -8,7 +8,8 @@
   "scripts": {
     "build": "foxglove-extension build",
     "package": "foxglove-extension package",
-    "local-install": "foxglove-extension install"
+    "local-install": "foxglove-extension install",
+    "test": "npm run build && node --test test/*.test.cjs"
   },
   "devDependencies": {
     "@foxglove/extension": "2.59.0",
