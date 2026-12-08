@@ -43,6 +43,22 @@ def test_checkpoint_rejects_checksum_mismatch_and_clears(tmp_path: Path) -> None
     assert not ckpt.backup_path.exists()
 
 
+def test_save_copies_nested_value_once_and_preserves_wire_format(tmp_path: Path) -> None:
+    copies = []
+
+    class Label(str):
+        def __deepcopy__(self, memo):
+            copies.append(self)
+            return Label(self)
+
+    checkpoint = MissionCheckpoint(tmp_path / "record.json")
+    checkpoint.save({"rows": [{"label": Label("alpha")}]}, step=4)
+    assert copies == ["alpha"]
+    expected = b'{"checksum": "c5565e63ca2b053e1ab6e64825aa623c4b95f08f0b54da2cc331e1210935705b", "state": {"rows": [{"label": "alpha"}]}, "step": 4}'
+    assert checkpoint.path.read_bytes() == expected
+    assert checkpoint.load().state == {"rows": [{"label": "alpha"}]}
+
+
 def test_save_keeps_nested_snapshot_if_caller_mutates_during_checksum(tmp_path: Path) -> None:
     ckpt = MissionCheckpoint(tmp_path / "mission.json")
     state = {"display": {"label": "alpha"}}
