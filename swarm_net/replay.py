@@ -1,5 +1,6 @@
 """Blackbox flight recorder and deterministic JSONL replay."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 import json
 import sys
@@ -54,11 +55,27 @@ def _validate_row_metadata(name: Any, task: Any, neighbors: Any, line_no: int | 
         _require(neighbor, str, "neighbors", line_no)
 
 
+def _archive_position(point: Any) -> list[float]:
+    seen = set()
+    while isinstance(point, (list, tuple, set, frozenset)) and len(point) == 1:
+        if id(point) in seen:
+            break
+        seen.add(id(point))
+        point = next(iter(point))
+    if isinstance(point, Vec3):
+        point = (point.x, point.y, point.z)
+    elif isinstance(point, Mapping):
+        point = tuple(point.get(axis) for axis in "xyz")
+    if not isinstance(point, (list, tuple)) or len(point) != 3:
+        raise ValueError("invalid field position")
+    return [_archive_scalar(value, f"position.{axis}") for axis, value in zip("xyz", point)]
+
+
 def _serialize_drone(drone: DroneState) -> dict[str, Any]:
     _validate_row_metadata(drone.drone_id, drone.active_task_id, drone.neighbors, None)
     return {
         "drone_id": drone.drone_id,
-        "position": [drone.position.x, drone.position.y, drone.position.z],
+        "position": _archive_position(drone.position),
         "battery": _archive_scalar(drone.battery, "battery"),
         "alive": _archive_scalar(drone.alive, "alive"),
         "last_heartbeat": _archive_scalar(drone.last_heartbeat, "last_heartbeat"),
@@ -91,10 +108,7 @@ def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
     pos = raw.get("position")
     if not isinstance(pos, list) or len(pos) != 3:
         raise ValueError(f"invalid field position on line {line_no}")
-    for coordinate in pos:
-        if isinstance(coordinate, list):
-            raise ValueError(f"invalid field position on line {line_no}")
-        _archive_scalar(coordinate, "position", line_no)
+    pos = [_archive_scalar(value, f"position.{axis}", line_no) for axis, value in zip("xyz", pos)]
     return DroneState(
         drone_id=raw["drone_id"],
         position=Vec3(float(pos[0]), float(pos[1]), float(pos[2])),
