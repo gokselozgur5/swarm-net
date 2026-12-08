@@ -57,8 +57,8 @@ impl SwarmMetrics {
     }
 
     pub fn inc_packets(&mut self, sent: u64, dropped: u64) {
-        self.packets_sent += sent;
-        self.packets_dropped += dropped;
+        self.packets_sent = self.packets_sent.saturating_add(sent);
+        self.packets_dropped = self.packets_dropped.saturating_add(dropped);
     }
 
     /// Record one step latency. Non-finite and negative samples are ignored.
