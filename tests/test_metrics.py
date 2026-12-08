@@ -108,3 +108,16 @@ def test_energy_kpis_uses_finite_readings_without_normalizing_in_place():
     assert compute_energy_kpis(rows) == (70.0, 50.0)
     assert compute_energy_kpis(rows[2:]) == (0.0, 0.0)
     assert rows[0].battery is reading and rows[0].alive is flag
+
+
+def test_battery_reading_factory_builds_a_scalar_observation():
+    reading = [(50.0,)]
+    row = DroneState.from_battery_reading("sample", Vec3(0, 0, 0), reading)
+    assert row.battery == 50.0
+    assert reading == [(50.0,)]
+
+
+@pytest.mark.parametrize("bad", [[], [10, 20], [True], ["unknown"], float("inf"), 10**400])
+def test_battery_reading_factory_rejects_unavailable_values(bad):
+    with pytest.raises(ValueError, match="battery"):
+        DroneState.from_battery_reading("sample", Vec3(0, 0, 0), bad)
