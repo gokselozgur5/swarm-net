@@ -4,6 +4,8 @@
 pub enum MonteCarloError {
     ZeroTrials,
     InvalidSeed,
+    NonFiniteThreshold,
+    NonFiniteOutcome,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -70,10 +72,16 @@ where
         return Err(MonteCarloError::ZeroTrials);
     }
     let mut rng = XorShift64::new(config.seed)?;
+    if !config.failure_threshold.is_finite() {
+        return Err(MonteCarloError::NonFiniteThreshold);
+    }
     let mut values = Vec::with_capacity(config.num_trials);
     let mut failures = 0usize;
     for _ in 0..config.num_trials {
         let v = trial_fn(&mut rng);
+        if !v.is_finite() {
+            return Err(MonteCarloError::NonFiniteOutcome);
+        }
         if v >= config.failure_threshold {
             failures += 1;
         }
