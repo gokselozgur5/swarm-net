@@ -66,3 +66,23 @@ def test_leader_ignores_equal_term_rogue_heartbeat() -> None:
 
     assert node.receive_heartbeat(1, "rogue") is False
     assert node.role == NodeRole.LEADER and node.leader_id == "n0"
+
+
+def test_competing_candidates_cannot_share_a_voters_quorum_vote() -> None:
+    first, second, voter = [ConsensusNode(name, 3) for name in ("a", "b", "c")]
+    first_request = first.start_election()
+    second_request = second.start_election()
+    assert first.term == second.term
+
+    for candidate, request in ((first, first_request), (second, second_request)):
+        granted = voter.receive_vote_request(*request)
+        candidate.receive_vote_response(candidate.term, voter.node_id, granted)
+        assert granted is (candidate is first)
+
+    assert [node.node_id for node in (first, second, voter) if node.role == NodeRole.LEADER] == ["a"]
+
+
+def test_uncommitted_voter_refuses_stale_term() -> None:
+    voter = ConsensusNode("c", 3, term=2)
+    assert voter.receive_vote_request(1, "a", voter.state_version) is False
+    assert voter.receive_vote_request(2, "b", voter.state_version) is True
