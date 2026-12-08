@@ -223,6 +223,27 @@ mod tests {
     }
 
     #[test]
+    fn rollout_rejects_out_of_order_transitions() {
+        let mut manager = OtaManager::new();
+        manager.start_rollout(&[1]);
+        assert!(manager.apply_node(1).is_err());
+        assert_eq!(manager.node_stage(1), Some(OtaStage::Downloading));
+        manager.mark_verified(1).unwrap();
+        assert!(manager.mark_verified(1).is_err());
+        manager.apply_node(1).unwrap();
+        assert!(manager.apply_node(1).is_err());
+        assert!(manager.mark_verified(1).is_err());
+        manager.rollback_node(1).unwrap();
+        assert!(manager.apply_node(1).is_err());
+        assert!(manager.mark_verified(1).is_err());
+        assert!(manager.rollback_node(1).is_err());
+        assert_eq!(manager.node_stage(1), Some(OtaStage::RolledBack));
+        manager.start_rollout(&[1]);
+        manager.mark_verified(1).unwrap();
+        manager.rollback_node(1).unwrap();
+    }
+
+    #[test]
     fn manager_tracks_rollout_and_rollback() {
         let mut mgr = OtaManager::new();
         mgr.start_rollout(&[1, 2]);
