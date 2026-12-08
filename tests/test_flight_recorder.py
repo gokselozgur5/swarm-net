@@ -425,6 +425,13 @@ def test_dump_json_materializes_each_selected_frame_once(monkeypatch: pytest.Mon
 
 
 def test_one_frame_export_detaches_only_the_returned_frame(monkeypatch: pytest.MonkeyPatch) -> None:
+    class CountedSlots(list):
+        visits = 0
+
+        def __getitem__(self, key):
+            self.visits += 1
+            return super().__getitem__(key)
+
     original = copy.deepcopy
     frame_copies = 0
 
@@ -444,8 +451,11 @@ def test_one_frame_export_detaches_only_the_returned_frame(monkeypatch: pytest.M
         for index in range(capacity + 5):
             rec.record(float(index), "archive", {"sample": {"values": [index, index + 1]}})
         rec.trigger_fault("archive boundary")
+        slots = CountedSlots(rec._slots)
+        rec._slots = slots
         frame_copies = 0
         window = rec.export_window()
+        assert slots.visits == 1
         expected = capacity + 4
         assert [frame.seq for frame in window] == [expected]
         assert frame_copies == 1
