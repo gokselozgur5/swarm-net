@@ -138,6 +138,30 @@ mod tests {
     }
 
     #[test]
+    fn decided_rounds_refuse_late_votes() {
+        for (approve, outcome) in [
+            (false, ConsensusState::Rejected),
+            (true, ConsensusState::Accepted),
+        ] {
+            let mut round = ConsensusRound::new(sample_proposal(), 2, 3).unwrap();
+            for agent_id in [1, 2] {
+                round.submit_vote(Vote { agent_id, approve }).unwrap();
+            }
+            assert_eq!(round.state(), outcome);
+            for agent_id in [3, 4] {
+                assert!(round
+                    .submit_vote(Vote {
+                        agent_id,
+                        approve: !approve
+                    })
+                    .is_err());
+            }
+            assert_eq!(round.votes.len(), 2);
+            assert_eq!(round.state(), outcome);
+        }
+    }
+
+    #[test]
     fn invalid_quorum_returns_error() {
         assert_eq!(
             ConsensusRound::new(sample_proposal(), 0, 3).unwrap_err(),
