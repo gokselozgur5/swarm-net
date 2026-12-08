@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import copy
 import hashlib
 import json
@@ -69,7 +69,11 @@ class MissionCheckpoint:
         """Persist state atomically via temp file, fsync, and os.replace."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         snapshot = normalize_json_keys(copy.deepcopy(state))
-        payload = asdict(CheckpointData(step=step, state=snapshot, checksum=self._compute_checksum(step, snapshot)))
+        payload = {
+            "step": step,
+            "state": snapshot,
+            "checksum": self._compute_checksum(step, snapshot),
+        }
         encoded = json.dumps(payload, sort_keys=True, allow_nan=False)
         tmp_path: Path | None = None
         try:
