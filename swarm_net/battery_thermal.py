@@ -59,7 +59,9 @@ def compute_derating_factor(
     temp_c: float,
     thresholds: ThermalThresholds = ThermalThresholds(),
 ) -> float:
-    """Compute piecewise-linear power derating factor in [min_derate_factor, 1.0]."""
+    """Return the thermal power factor, or zero for a non-finite reading."""
+    if not math.isfinite(temp_c):
+        return 0.0
     if temp_c <= thresholds.derate_start_c:
         return 1.0
     if temp_c >= thresholds.derate_end_c:
