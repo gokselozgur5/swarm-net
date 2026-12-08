@@ -353,6 +353,7 @@ class SwarmKpiAggregator:
         self._history: list[MissionSlaSnapshot] = []
         self._latest_ts: float | None = None
         self._retained_from_s: float | None = None
+        self._first_discarded_s: float | None = None
 
     @property
     def policy(self) -> SlaPolicy:
@@ -386,6 +387,10 @@ class SwarmKpiAggregator:
         removed = len(self._samples) - len(kept)
         if removed and (self._retained_from_s is None or min_timestamp_s > self._retained_from_s):
             self._retained_from_s = min_timestamp_s
+        if removed and self._policy.window_s is None:
+            earliest = min(s.timestamp_s for s in self._samples)
+            if self._first_discarded_s is None or earliest < self._first_discarded_s:
+                self._first_discarded_s = earliest
         self._samples = kept
         return removed
 
@@ -395,6 +400,7 @@ class SwarmKpiAggregator:
         self._history.clear()
         self._latest_ts = None
         self._retained_from_s = None
+        self._first_discarded_s = None
 
     def _active_window(self, timestamp_s: float | None) -> tuple[float, float, list[KpiSample]]:
         ref = timestamp_s if timestamp_s is not None else self._latest_ts
@@ -415,14 +421,16 @@ class SwarmKpiAggregator:
         if limit is not None and len(self._history) > limit:
             del self._history[:-limit]
 
-    def _history_complete(self, start: float) -> bool:
+    def _history_complete(self, start: float, end: float) -> bool:
+        if self._policy.window_s is None:
+            return self._first_discarded_s is None or end < self._first_discarded_s
         boundary = self._retained_from_s
         return boundary is None or start >= boundary
 
     def evaluate(self, timestamp_s: float | None = None) -> MissionSlaSnapshot:
         """Compute an SLA snapshot across the active window and append to history."""
         start, end, active = self._active_window(timestamp_s)
-        complete = self._history_complete(start)
+        complete = self._history_complete(start, end)
         if not active:
             breaches = ("no_active_samples",) if complete else ("insufficient_history",)
             snap = MissionSlaSnapshot(
@@ -451,8 +459,8 @@ class SwarmKpiAggregator:
 
     def node_breakdown(self, timestamp_s: float | None = None) -> dict[str, NodeKpiSummary]:
         """Return per-node KPI summaries and SLA tiers inside the active window."""
-        start, _, active = self._active_window(timestamp_s)
-        complete = self._history_complete(start)
+        start, end, active = self._active_window(timestamp_s)
+        complete = self._history_complete(start, end)
         grouped: dict[str, list[KpiSample]] = {}
         for sample in active:
             grouped.setdefault(sample.node_id, []).append(sample)
