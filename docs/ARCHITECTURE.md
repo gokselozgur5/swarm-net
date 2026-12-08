@@ -81,3 +81,9 @@ The Python and Rust adapters model message payloads, topic names and Zenoh key e
 The Compose and launch files provide middleware scaffolding. The launch file starts a Micro XRCE-DDS agent and `zenoh-bridge-ros2dds`. Neither scaffold starts a swarm-net ROS 2 node.
 
 Live ROS 2 and Zenoh transport for swarm-net is [planned in the middleware roadmap](ROADMAP.md#2-middleware--transport-ros-2-jazzy--uxrce-dds--zenoh).
+
+## Firmware manifest authentication
+
+Python signs canonical JSON. Rust uses a distinct binary encoding for its numeric version and fixed-size digests. In both formats the verifier needs a trusted HMAC-SHA256 key obtained independently of the manifest.
+
+In Rust the authenticated bytes are the ASCII prefix `swarm-core/ota/v1`, the three big-endian u16 version components, the total byte count and chunk size as big-endian u64 values, the 32-byte image SHA-256, and the concatenated 32-byte chunk digests in index order. The signature field is excluded. Legacy FNV manifests require regeneration from trusted firmware before use.
