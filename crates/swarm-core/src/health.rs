@@ -242,6 +242,15 @@ mod tests {
     }
 
     #[test]
+    fn receiver_time_keeps_skewed_imports_from_blocking_current_readings() {
+        let mut mon = HealthMonitor::new(HealthConfig::default());
+        mon.record_at(sample(1, 101, 0.0, 100.0, 0.0), 100);
+        assert_eq!(mon.status(1, 100), NodeStatus::Offline);
+        mon.record_at(sample(1, 100, 1.0, 0.0, 1.0), 100);
+        assert_eq!(mon.status(1, 100), NodeStatus::Degraded);
+    }
+
+    #[test]
     fn unhealthy_nodes_sorted() {
         let mut mon = HealthMonitor::new(HealthConfig::default());
         mon.record(sample(10, 1_000, 0.1, 90.0, 0.0));
