@@ -681,6 +681,27 @@ mod tests {
     }
 
     #[test]
+    fn test_offline_archive_extreme_mean_at_odd_widths() {
+        for width in [1, 2, 3, 4, 9] {
+            let config = KpiConfig {
+                window_size: width,
+                ..KpiConfig::default()
+            };
+            let rows: Vec<_> = (0..width).map(|i| extreme_sample(i as u64)).collect();
+            let mut expected = summarize_kpi_archive(&rows[..1], &config).unwrap();
+            expected.sample_count = width;
+            assert_eq!(summarize_kpi_archive(&rows, &config).unwrap(), expected);
+            let mut rolling = SwarmKpiAggregator::new(config).unwrap();
+            for row in rows {
+                rolling.push(row).unwrap();
+            }
+            assert_eq!(rolling.report().unwrap(), expected);
+        }
+        let mixed = [f64::MAX, f64::MAX, 0.0, 0.0];
+        assert_eq!(finite_mean(mixed.into_iter()), Ok(f64::MAX / 2.0));
+    }
+
+    #[test]
     fn test_offline_archive_empty_and_invalid_config() {
         let cfg = KpiConfig::default();
         assert_eq!(summarize_kpi_archive(&[], &cfg), Err(KpiError::EmptyWindow));
