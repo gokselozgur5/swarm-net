@@ -14,6 +14,7 @@ NODE_PREFIX = b"\x01"
 # Version 1 stays readable only when selected explicitly.
 ENCODING_VERSION_V1 = 1
 ENCODING_VERSION_V2 = 2
+ENCODING_VERSION_V3 = 3
 # Version 0 is the bare Merkle hex digest and does not bind leaf count.
 CURRENT_DIGEST_VERSION = 0
 COMMITMENT_VERSION = 1
@@ -92,7 +93,7 @@ def _normalize_value(value: Any, version: int) -> Any:
         encoded = bytes(value).hex()
         if version == ENCODING_VERSION_V1:
             return {"__bytes__": encoded}
-        if version == ENCODING_VERSION_V2:
+        if version in (ENCODING_VERSION_V2, ENCODING_VERSION_V3):
             return ["__bin__", encoded]
         raise ValueError(f"unsupported encoding version: {version}")
     if is_dataclass(value) and not isinstance(value, type):
@@ -100,7 +101,10 @@ def _normalize_value(value: Any, version: int) -> Any:
     if hasattr(value, "to_dict") and callable(value.to_dict):
         return _normalize_value(value.to_dict(), version)
     if isinstance(value, (list, tuple)):
-        return [_normalize_value(item, version) for item in value]
+        items = [_normalize_value(item, version) for item in value]
+        if version == ENCODING_VERSION_V3 and items and items[0] == "__bin__":
+            return ["__bin__", items]
+        return items
     if isinstance(value, dict):
         if not all(isinstance(k, str) for k in value):
             raise TypeError("mapping keys must be strings")
@@ -108,13 +112,15 @@ def _normalize_value(value: Any, version: int) -> Any:
     raise TypeError(f"unsupported mission item type: {type(value).__name__}")
 
 
-def canonicalize_leaf(item: Any, *, version: int = ENCODING_VERSION_V2) -> bytes:
-    """Serialize a mission item. version=1 keeps {"__bytes__": hex}; the default uses ["__bin__", hex], never a mapping. Key order, -0.0, and bytearray stay equivalent."""
+def canonicalize_leaf(item: Any, *, version: int = ENCODING_VERSION_V3) -> bytes:
+    """Encode an archive leaf. Version 3 escapes user sequences starting with the binary marker."""
+    if version not in (ENCODING_VERSION_V1, ENCODING_VERSION_V2, ENCODING_VERSION_V3):
+        raise ValueError(f"unsupported encoding version: {version}")
     normalized = _normalize_value(item, version)
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
 
-def build_merkle_tree(items: Sequence[Any], *, version: int = ENCODING_VERSION_V2) -> MissionMerkleTree:
+def build_merkle_tree(items: Sequence[Any], *, version: int = ENCODING_VERSION_V3) -> MissionMerkleTree:
     """Build a deterministic SHA-256 Merkle tree from mission items."""
     if not items:
         raise ValueError("cannot build Merkle tree from empty mission sequence")
@@ -137,7 +143,7 @@ def build_merkle_tree(items: Sequence[Any], *, version: int = ENCODING_VERSION_V
     )
 
 
-def compute_merkle_root(items: Sequence[Any], *, version: int = ENCODING_VERSION_V2) -> str:
+def compute_merkle_root(items: Sequence[Any], *, version: int = ENCODING_VERSION_V3) -> str:
     """Compute the deterministic SHA-256 Merkle root hex digest for mission items."""
     return build_merkle_tree(items, version=version).root
 
@@ -180,7 +186,7 @@ def verify_ordered_inclusion(
     *,
     trusted_index: int,
     trusted_count: int,
-    version: int = ENCODING_VERSION_V2,
+    version: int = ENCODING_VERSION_V3,
 ) -> bool:
     """Ordered inclusion needs the caller's trusted index, count, and commitment.
 
@@ -226,7 +232,7 @@ def verify_inclusion_proof(
     proof: MerkleProof,
     expected_root: str,
     *,
-    version: int = ENCODING_VERSION_V2,
+    version: int = ENCODING_VERSION_V3,
 ) -> bool:
     """Verify item inclusion against a caller-supplied trusted root.
 
@@ -258,7 +264,7 @@ def verify_mission_integrity(
     items: Sequence[Any],
     expected_root: str,
     *,
-    version: int = ENCODING_VERSION_V2,
+    version: int = ENCODING_VERSION_V3,
 ) -> bool:
     """Verify full mission sequence integrity against an expected Merkle root."""
     if not items or not _is_sha256_hex(expected_root):
