@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Any, Dict, List
 
+from swarm_net.metrics import compute_energy_kpis
+from swarm_net.models import _opened_number
 from swarm_net.sim import SwarmSimulation
 
 
@@ -26,12 +28,12 @@ def compute_telemetry(sim: SwarmSimulation) -> TelemetrySnapshot:
     drones = list(sim.drones.values())
     tasks = list(sim.tasks.values())
     total_drones = len(drones)
-    alive = [d for d in drones if d.alive]
+    alive = [d for d in drones if d.is_alive()]
     alive_count = len(alive)
     total_tasks = len(tasks)
-    completed_tasks = sum(1 for t in tasks if t.completed)
+    completed_tasks = sum(1 for t in tasks if _opened_number(t.completed) is True)
     completion_rate = completed_tasks / total_tasks if total_tasks > 0 else 0.0
-    avg_battery = sum(d.battery for d in alive) / alive_count if alive_count > 0 else 0.0
+    avg_battery, _ = compute_energy_kpis(alive)
     connected = sum(1 for d in alive if len(d.neighbors) > 0)
     mesh_ratio = connected / alive_count if alive_count > 0 else 0.0
     return TelemetrySnapshot(
