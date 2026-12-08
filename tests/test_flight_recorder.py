@@ -427,3 +427,21 @@ def test_one_frame_export_detaches_only_the_returned_frame(monkeypatch: pytest.M
         window[0].payload["sample"]["values"][0] = -1
         again = rec.export_window()
         assert again[0].payload["sample"]["values"][0] == expected
+
+
+@pytest.mark.parametrize("rows", [
+    [{2: 1, 10: 2}],
+    ({2: 1, 10: 2},),
+    [({"values": ({2: 1, "2": 2},)},)],
+])
+def test_archive_rejects_numeric_keys_in_sequences_before_recording(rows) -> None:
+    rec = _one_frame_recorder()
+    before = rec.dump()
+    with pytest.raises(ValueError, match="mapping keys"):
+        rec.record(1.0, "archive", {"rows": rows}, fault_flag=True)
+    assert rec.dump() == before
+    assert rec.count == 0
+    rec.record(1.0, "archive", {"rows": ({"2": 1, "10": 2},)}, fault_flag=True)
+    restored = FlightDump.from_json(rec.dump_json())
+    assert restored.frames[0].seq == 0
+    assert restored.frames[0].payload == {"rows": [{"2": 1, "10": 2}]}
