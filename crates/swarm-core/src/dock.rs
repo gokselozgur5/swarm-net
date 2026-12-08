@@ -122,6 +122,29 @@ mod tests {
     }
 
     #[test]
+    fn rejects_invalid_initial_charge_without_changing_the_slot() {
+        let mut station = DockStation::new(1, 1.0);
+        let slot = station.request_dock(7).unwrap();
+        let original = station.slots[0].clone();
+        for invalid in [f32::NAN, f32::NEG_INFINITY, f32::INFINITY] {
+            assert!(station.start_charging(slot, invalid).is_err());
+            assert_eq!(station.slots[0], original);
+        }
+    }
+
+    #[test]
+    fn invalid_charge_delta_preserves_the_last_reading() {
+        let mut station = DockStation::new(1, 0.0);
+        let slot = station.request_dock(7).unwrap();
+        station.start_charging(slot, 20.0).unwrap();
+        for (rate, elapsed) in [(0.0, f32::INFINITY), (f32::INFINITY, 1.0)] {
+            station.charge_rate_pct_per_sec = rate;
+            station.tick(elapsed);
+            assert_eq!(station.slots[0].soc_pct, 20.0);
+        }
+    }
+
+    #[test]
     fn dock_returns_error_when_full_or_empty() {
         let mut station = DockStation::new(1, 1.0);
         assert_eq!(station.release(0), Err(DockError::SlotEmpty));
