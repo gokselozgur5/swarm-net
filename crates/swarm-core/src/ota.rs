@@ -27,6 +27,7 @@ pub struct OtaManifest {
     pub version: OtaVersion,
     pub total_bytes: usize,
     pub chunk_size: usize,
+    pub chunk_sha256: Vec<[u8; 32]>,
     pub image_sha256: [u8; 32],
 }
 
@@ -63,6 +64,9 @@ impl OtaSession {
         if manifest.total_bytes == 0 || manifest.chunk_size == 0 {
             return Err(OtaError::InvalidManifest);
         }
+        if manifest.chunk_sha256.len() != manifest.total_bytes.div_ceil(manifest.chunk_size) {
+            return Err(OtaError::InvalidManifest);
+        }
         Ok(Self {
             manifest,
             chunks: BTreeMap::new(),
@@ -80,6 +84,9 @@ impl OtaSession {
         let remaining = self.manifest.total_bytes - index * self.manifest.chunk_size;
         if data.len() != remaining.min(self.manifest.chunk_size) {
             return Err(OtaError::ChunkOutOfRange);
+        }
+        if Sha256::digest(&data)[..] != self.manifest.chunk_sha256[index] {
+            return Err(OtaError::ChecksumMismatch);
         }
         self.chunks.insert(index, data);
         Ok(())
@@ -180,6 +187,10 @@ mod tests {
             version: OtaVersion::new(1, 0, 0),
             total_bytes: 6,
             chunk_size: 4,
+            chunk_sha256: b"sample"
+                .chunks(4)
+                .map(|c| Sha256::digest(c).into())
+                .collect(),
             image_sha256: Sha256::digest(b"sample").into(),
         };
         let mut session = OtaSession::new(manifest).unwrap();
@@ -202,6 +213,10 @@ mod tests {
             version: OtaVersion::new(1, 0, 0),
             total_bytes: payload.len(),
             chunk_size: 4,
+            chunk_sha256: payload
+                .chunks(4)
+                .map(|c| Sha256::digest(c).into())
+                .collect(),
             image_sha256: Sha256::digest(&payload).into(),
         };
         let mut session = OtaSession::new(manifest).unwrap();
@@ -217,6 +232,10 @@ mod tests {
             version: OtaVersion::new(1, 0, 1),
             total_bytes: 4,
             chunk_size: 4,
+            chunk_sha256: [1u8, 2, 3, 4]
+                .chunks(4)
+                .map(|c| Sha256::digest(c).into())
+                .collect(),
             image_sha256: [0; 32],
         };
         let mut session = OtaSession::new(manifest).unwrap();
