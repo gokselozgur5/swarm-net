@@ -138,7 +138,9 @@ impl HealthMonitor {
         let Some(node) = self.nodes.get(&node_id) else {
             return NodeStatus::Offline;
         };
-        let age = now_ms.saturating_sub(node.last_heartbeat_ms);
+        let Some(age) = now_ms.checked_sub(node.last_heartbeat_ms) else {
+            return NodeStatus::Offline;
+        };
         if age >= self.config.offline_timeout_ms {
             return NodeStatus::Offline;
         }
