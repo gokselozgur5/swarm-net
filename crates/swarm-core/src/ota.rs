@@ -200,6 +200,7 @@ mod tests {
         for (index, size) in [(0, 3), (0, 5), (1, 1), (1, 3)] {
             assert!(session.receive_chunk(index, vec![0; size]).is_err());
         }
+        assert!(session.receive_chunk(1, b"xx".to_vec()).is_err());
         session.receive_chunk(1, b"le".to_vec()).unwrap();
         session.receive_chunk(1, b"le".to_vec()).unwrap();
         assert_eq!(session.verify_image(), Err(OtaError::IncompleteImage));
