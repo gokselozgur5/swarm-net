@@ -126,14 +126,39 @@ impl DockStation {
         }
     }
 
-    /// Releases a docked drone and resets the slot to `Idle`.
+    /// Takes a pad out of service without releasing its occupant.
+    pub fn set_fault(&mut self, slot_id: u8) -> Result<(), DockError> {
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(DockError::SlotNotFound)?;
+        slot.state = DockState::Fault;
+        Ok(())
+    }
+
+    /// Returns an empty faulted pad to service after maintenance.
+    pub fn clear_fault(&mut self, slot_id: u8) -> Result<(), DockError> {
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(DockError::SlotNotFound)?;
+        if slot.state != DockState::Fault || slot.occupant_id.is_some() {
+            return Err(DockError::InvalidTransition);
+        }
+        slot.state = DockState::Idle;
+        Ok(())
+    }
+
+    /// Releases the occupant while retaining any pad fault.
     pub fn release(&mut self, slot_id: u8) -> Result<u32, DockError> {
         let slot = self
             .slots
             .get_mut(slot_id as usize)
             .ok_or(DockError::SlotNotFound)?;
         let drone_id = slot.occupant_id.take().ok_or(DockError::SlotEmpty)?;
-        slot.state = DockState::Idle;
+        if slot.state != DockState::Fault {
+            slot.state = DockState::Idle;
+        }
         slot.soc_pct = 0.0;
         Ok(drone_id)
     }
@@ -217,10 +242,13 @@ mod tests {
     fn releasing_an_occupant_preserves_a_fault() {
         let mut station = DockStation::new(1, 1.0);
         let slot = station.request_dock(7).unwrap();
-        station.slots[0].state = DockState::Fault;
+        station.set_fault(slot).unwrap();
+        assert_eq!(station.clear_fault(slot), Err(DockError::InvalidTransition));
         assert_eq!(station.release(slot), Ok(7));
         assert_eq!(station.slots[0].state, DockState::Fault);
         assert_eq!(station.request_dock(8), Err(DockError::SlotOccupied));
+        station.clear_fault(slot).unwrap();
+        assert_eq!(station.request_dock(8), Ok(slot));
     }
 
     #[test]
