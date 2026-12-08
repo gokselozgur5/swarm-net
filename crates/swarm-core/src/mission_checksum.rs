@@ -494,14 +494,8 @@ pub fn read_current_digest(value: &str) -> Option<Digest256> {
     Some(Digest256(out))
 }
 
-fn merkle_depth(count: usize) -> usize {
-    let mut depth = 0usize;
-    let mut span = 1usize;
-    while span < count {
-        span *= 2;
-        depth += 1;
-    }
-    depth
+const fn merkle_depth(count: usize) -> usize {
+    (usize::BITS - count.saturating_sub(1).leading_zeros()) as usize
 }
 
 pub fn verify_ordered_step(
@@ -511,12 +505,11 @@ pub fn verify_ordered_step(
     trusted_index: usize,
     trusted_count: usize,
 ) -> Result<(), MissionChecksumError> {
-    let depth_ok = proof.steps.len() == merkle_depth(trusted_count);
     let metadata_ok = commitment.version == ORDERED_COMMITMENT_VERSION
         && commitment.leaf_count == trusted_count
         && trusted_index < trusted_count
         && proof.leaf_index == trusted_index
-        && depth_ok;
+        && proof.steps.len() == merkle_depth(trusted_count);
     if !metadata_ok {
         return Err(MissionChecksumError::InconsistentArchive);
     }
