@@ -346,6 +346,20 @@ def test_backdated_manual_marker_is_rejected() -> None:
     assert marker.trigger_timestamp_s == 10.0 and rec.state == RecorderState.POST_CAPTURE
 
 
+@pytest.mark.parametrize("capacity, full_excludes_marker", [(3, True), (4, False)])
+def test_dump_reports_whether_the_trigger_record_is_retained(capacity, full_excludes_marker):
+    rec = FlightRecorder(FlightRecorderConfig(capacity, pre_fault_frames=0, post_fault_frames=3))
+    rec.record(0.0, "archive", {}, fault_flag=True)
+    for timestamp in (1.0, 2.0, 3.0):
+        rec.record(timestamp, "archive", {})
+    for window_only, expected in ((True, True), (False, full_excludes_marker)):
+        restored = FlightDump.from_json(rec.dump_json(window_only=window_only))
+        assert restored.trigger_seq == 0
+        assert restored.trigger_timestamp_s == 0.0
+        assert restored.marked_frame_excluded is expected
+        assert (0 not in [frame.seq for frame in restored.frames]) is expected
+
+
 def test_zero_pre_fault_budget_names_excluded_marked_frame() -> None:
     """A zero pre-fault window may omit the trigger, but the dump must say so."""
     rec = FlightRecorder(FlightRecorderConfig(capacity=4, pre_fault_frames=0, post_fault_frames=1))
