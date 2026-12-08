@@ -417,6 +417,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn julian_day_checks_civil_year_bounds() {
+        let mut date = UtcTimestamp {
+            year: 1,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+            second: 0.0,
+        };
+        for (year, month) in [(i32::MIN, 1), (i32::MAX, 6), (0, 2), (10_000, 3)] {
+            date.year = year;
+            date.month = month;
+            assert!(matches!(
+                date.julian_day(),
+                Err(SunHeadingError::InvalidTimestamp(_))
+            ));
+        }
+        for year in [1, 9999] {
+            date.year = year;
+            assert!(date.julian_day().is_ok());
+        }
+    }
+
+    #[test]
     fn julian_day_j2000_and_leap_year() {
         let j2000 = UtcTimestamp {
             year: 2000,
