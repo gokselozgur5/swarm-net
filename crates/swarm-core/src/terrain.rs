@@ -31,7 +31,17 @@ impl TerrainGrid {
         rows: usize,
         elevations: Vec<f64>,
     ) -> Option<Self> {
-        if cell_size <= 0.0 || cols == 0 || rows == 0 || elevations.len() != cols * rows {
+        if !origin_x.is_finite()
+            || !origin_y.is_finite()
+            || !cell_size.is_finite()
+            || cell_size <= 0.0
+            || cols == 0
+            || rows == 0
+        {
+            return None;
+        }
+        let expected_len = cols.checked_mul(rows)?;
+        if elevations.len() != expected_len {
             return None;
         }
         Some(Self {
