@@ -217,4 +217,10 @@ mod tests {
             Err(IcpError::EmptyScan)
         );
     }
+
+    #[test]
+    fn find_correspondences_rejects_negative_max_dist() {
+        let p = vec![Point2D { x: 0.0, y: 0.0 }];
+        assert!(find_correspondences(&p, &p, -1.0).is_empty());
+    }
 }
