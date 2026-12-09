@@ -89,3 +89,98 @@ pub fn mix_quad_motors(cmd: MixerCommand, cfg: MixerConfig) -> Result<[u16; 4], 
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hover_and_axis_signs() {
+        let cfg = MixerConfig::default();
+        let hover = MixerCommand {
+            thrust: 0.5,
+            roll: 0.0,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(hover, cfg).unwrap(),
+            [1500, 1500, 1500, 1500]
+        );
+
+        let roll_right = MixerCommand {
+            thrust: 0.5,
+            roll: 0.1,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(roll_right, cfg).unwrap(),
+            [1400, 1400, 1600, 1600]
+        );
+    }
+
+    #[test]
+    fn desaturation_preserves_authority() {
+        let cfg = MixerConfig::default();
+        let high = MixerCommand {
+            thrust: 0.95,
+            roll: 0.2,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(high, cfg).unwrap(),
+            [1600, 1600, 2000, 2000]
+        );
+
+        let low = MixerCommand {
+            thrust: 0.05,
+            roll: 0.2,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(mix_quad_motors(low, cfg).unwrap(), [1000, 1000, 1400, 1400]);
+
+        let wide = MixerCommand {
+            thrust: 0.5,
+            roll: 1.0,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(wide, cfg).unwrap(),
+            [1000, 1000, 2000, 2000]
+        );
+    }
+
+    #[test]
+    fn guards_reject_invalid_inputs() {
+        let cfg = MixerConfig::default();
+        let nan_cmd = MixerCommand {
+            thrust: f64::NAN,
+            roll: 0.0,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(nan_cmd, cfg),
+            Err(MixerError::NonFiniteInput)
+        );
+
+        let bad_cfg = MixerConfig {
+            pwm_min: 1800,
+            pwm_max: 1200,
+        };
+        let ok_cmd = MixerCommand {
+            thrust: 0.5,
+            roll: 0.0,
+            pitch: 0.0,
+            yaw: 0.0,
+        };
+        assert_eq!(
+            mix_quad_motors(ok_cmd, bad_cfg),
+            Err(MixerError::InvalidPwmBounds)
+        );
+    }
+}
