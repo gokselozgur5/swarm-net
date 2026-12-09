@@ -128,7 +128,8 @@ mod tests {
     #[test]
     fn test_healthy_and_weakest_cell() {
         let cfg = CellImbalanceConfig::default();
-        let rep = analyze_pack(&[3.85, 3.83, 3.84, 3.86], Some(&[4.0, 4.2, 4.1, 4.0]), &cfg).unwrap();
+        let rep =
+            analyze_pack(&[3.85, 3.83, 3.84, 3.86], Some(&[4.0, 4.2, 4.1, 4.0]), &cfg).unwrap();
         assert_eq!(rep.weakest_cell_idx, 1);
         assert_eq!(rep.severity, CellHealthSeverity::Healthy);
         assert!((rep.delta_v - 0.03).abs() < 1e-9);
@@ -151,7 +152,11 @@ mod tests {
         assert!(analyze_pack(&[], None, &cfg).is_err());
         assert!(analyze_pack(&[3.8, f64::NAN], None, &cfg).is_err());
         assert!(analyze_pack(&[3.8, 3.8], Some(&[4.0]), &cfg).is_err());
-        let bad = CellImbalanceConfig { warn_delta_v: 0.2, crit_delta_v: 0.1, ..cfg };
+        let bad = CellImbalanceConfig {
+            warn_delta_v: 0.2,
+            crit_delta_v: 0.1,
+            ..cfg
+        };
         assert!(analyze_pack(&[3.8, 3.8], None, &bad).is_err());
     }
 }
