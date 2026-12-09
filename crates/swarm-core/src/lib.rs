@@ -548,6 +548,10 @@ pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
 pub mod ca_cfar_detector;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
+pub mod waypoint_loiter_orbit;
+pub use waypoint_loiter_orbit::{
+    LoiterOrbitCommand, LoiterOrbitConfig, LoiterOrbitError, OrbitDirection,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
