@@ -445,4 +445,33 @@ mod tests {
         let best = select_cleanest_channel(&sweep, &[ch1], &RadarConfig::default()).unwrap();
         assert!(best.is_none());
     }
+
+    #[test]
+    fn scores_narrow_in_sweep_channel_and_skips_out_of_sweep_candidates() {
+        let cfg = RadarConfig::default();
+        let quiet = SpectrumSweep::new(1.0, 860.0, 1.0, vec![-95.0; 20]).unwrap();
+        let narrow = SpectrumChannel::new(1, 868.1, 0.125, -95.0).unwrap();
+        let wide = SpectrumChannel::new(2, 870.0, 2.0, -95.0).unwrap();
+        let outside = SpectrumChannel::new(3, 915.0, 0.125, -95.0).unwrap();
+
+        let q = score_channel(&quiet, &narrow, -95.0, &cfg).unwrap();
+        assert!((q.score - 1.0).abs() < 1e-6);
+        assert!(q.is_clean);
+        assert_eq!(
+            score_channel(&quiet, &outside, -95.0, &cfg),
+            Err(SpectrumRadarError::InvalidFrequencyRange)
+        );
+
+        let mut jammed_bins = vec![-95.0; 20];
+        jammed_bins[8] = -40.0;
+        let jammed = SpectrumSweep::new(2.0, 860.0, 1.0, jammed_bins).unwrap();
+        assert!(
+            !score_channel(&jammed, &narrow, -95.0, &cfg)
+                .unwrap()
+                .is_clean
+        );
+
+        let best = select_cleanest_channel(&jammed, &[outside, narrow, wide], &cfg).unwrap();
+        assert_eq!(best.map(|s| s.channel_id), Some(2));
+    }
 }
