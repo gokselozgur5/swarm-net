@@ -22,6 +22,16 @@ class AeroParams:
     disk_area_m2: float = 0.12
 
     def __post_init__(self) -> None:
+        fields = (
+            self.mass_kg,
+            self.drag_coeff,
+            self.frontal_area_m2,
+            self.air_density,
+            self.rotor_efficiency,
+            self.disk_area_m2,
+        )
+        if not all(math.isfinite(val) for val in fields):
+            raise ValueError("AeroParams fields must be finite")
         if self.mass_kg <= 0 or self.disk_area_m2 <= 0 or self.rotor_efficiency <= 0:
             raise ValueError("mass_kg, disk_area_m2, and rotor_efficiency must be positive")
         if self.drag_coeff < 0 or self.frontal_area_m2 < 0 or self.air_density <= 0:
@@ -49,6 +59,8 @@ def thrust_to_weight_ratio(total_thrust_n: float, params: AeroParams) -> float:
 
 def climb_power_watts(climb_rate_mps: float, horizontal_speed_mps: float, params: AeroParams) -> float:
     """Estimate electrical rotor power in Watts for climb and forward drag."""
+    if not (math.isfinite(climb_rate_mps) and math.isfinite(horizontal_speed_mps)):
+        raise ValueError("climb_rate_mps and horizontal_speed_mps must be finite")
     weight_n = params.mass_kg * GRAVITY
     induced_vel = math.sqrt(weight_n / (2.0 * params.air_density * params.disk_area_m2))
     hover_power = weight_n * induced_vel
