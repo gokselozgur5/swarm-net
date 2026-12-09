@@ -97,3 +97,25 @@ def test_closed_loop_ridge_clearance_and_breach_reset() -> None:
     assert ctrl.breach_count == 0
     with pytest.raises(ValueError):
         ctrl.step(Vec3(float("nan"), 0.0, 20.0), vel, ridge)
+
+
+def test_non_finite_dem_elevations_are_rejected() -> None:
+    cfg = TerrainFollowingConfig()
+    ctrl = TerrainFollowingController(cfg)
+    vel = Vec3(10.0, 0.0, 0.0)
+    # All-NaN callable must not report NOMINAL.
+    with pytest.raises(ValueError, match="finite"):
+        ctrl.step(Vec3(0.0, 0.0, 103.0), vel, lambda _x, _y: float("nan"))
+    # Grid with NaN in column 0 must not skip min-AGL breach silently.
+    nan_grid = ElevationGrid(
+        elevations=((float("nan"), 100.0, 100.0), (float("nan"), 100.0, 100.0)),
+        cell_size=40.0,
+    )
+    with pytest.raises(ValueError, match="finite"):
+        ctrl.step(Vec3(0.0, 0.0, 103.0), vel, nan_grid)
+    # Known local terrain with NaN ahead must not report NOMINAL clear.
+    with pytest.raises(ValueError, match="finite"):
+        ctrl.step(Vec3(0.0, 0.0, 140.0), vel, lambda x, _y: 100.0 if x < 10.0 else float("nan"))
+    # Infinite elevation must also be rejected.
+    with pytest.raises(ValueError, match="finite"):
+        sample_lookahead_profile(lambda _x, _y: float("inf"), Vec3(0.0, 0.0, 125.0), vel, cfg)
