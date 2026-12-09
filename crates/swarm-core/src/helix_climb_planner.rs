@@ -121,3 +121,60 @@ pub fn sample_helix_waypoints(
         .collect();
     Ok(waypoints)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> HelixClimbConfig {
+        HelixClimbConfig {
+            radius_m: 50.0,
+            airspeed_mps: 20.0,
+            max_climb_angle_rad: 0.25,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_altitudes() {
+        let mut cfg = default_cfg();
+        cfg.radius_m = 0.0;
+        assert_eq!(plan_helix_climb(&cfg, 0.0, 100.0), Err(HelixClimbError::InvalidRadius));
+        cfg.radius_m = f64::NAN;
+        assert_eq!(plan_helix_climb(&cfg, 0.0, 100.0), Err(HelixClimbError::InvalidRadius));
+        cfg = default_cfg();
+        cfg.airspeed_mps = -5.0;
+        assert_eq!(plan_helix_climb(&cfg, 0.0, 100.0), Err(HelixClimbError::InvalidAirspeed));
+        cfg = default_cfg();
+        cfg.max_climb_angle_rad = FRAC_PI_2;
+        assert_eq!(plan_helix_climb(&cfg, 0.0, 100.0), Err(HelixClimbError::InvalidMaxClimbAngle));
+        assert_eq!(plan_helix_climb(&default_cfg(), f64::INFINITY, 10.0), Err(HelixClimbError::InvalidAltitude));
+    }
+
+    #[test]
+    fn plans_climb_descent_and_zero_delta() {
+        let cfg = default_cfg();
+        let climb = plan_helix_climb(&cfg, 100.0, 250.0).unwrap();
+        assert!(climb.full_turns >= 1);
+        assert!(climb.climb_angle_rad > 0.0 && climb.climb_angle_rad <= cfg.max_climb_angle_rad + 1e-12);
+        assert!(climb.arc_length_m > 150.0);
+
+        let descent = plan_helix_climb(&cfg, 250.0, 100.0).unwrap();
+        assert_eq!(descent.full_turns, climb.full_turns);
+        assert!((descent.vertical_pitch_m + climb.vertical_pitch_m).abs() < 1e-9);
+        assert!((descent.arc_length_m - climb.arc_length_m).abs() < 1e-9);
+
+        let flat = plan_helix_climb(&cfg, 100.0, 100.0).unwrap();
+        assert_eq!(flat.full_turns, 0);
+        assert_eq!(flat.arc_length_m, 0.0);
+    }
+
+    #[test]
+    fn samples_waypoints_along_helix() {
+        let plan = plan_helix_climb(&default_cfg(), 0.0, 120.0).unwrap();
+        assert_eq!(sample_helix_waypoints(&plan, 0.0, 0.0, 0.0, 1), Err(HelixClimbError::InvalidStepCount));
+        let wps = sample_helix_waypoints(&plan, 10.0, 20.0, 0.0, 5).unwrap();
+        assert_eq!(wps.len(), 5);
+        assert!((wps[0].z_m - 0.0).abs() < 1e-9);
+        assert!((wps[4].z_m - 120.0).abs() < 1e-9);
+    }
+}
