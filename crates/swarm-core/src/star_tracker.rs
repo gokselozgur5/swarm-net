@@ -601,7 +601,7 @@ fn score_triangle_candidate(
 fn refine_with_wahba(
     catalog: &StarCatalog,
     obs: &[StarObservation],
-    est: AttitudeEstimate,
+    est: &AttitudeEstimate,
     residual_tol_rad: f64,
 ) -> Result<AttitudeEstimate, StarTrackerError> {
     let mut pairs = Vec::with_capacity(est.matches.len());
@@ -668,12 +668,13 @@ pub fn solve_lost_in_space(
             }
         }
     }
-    refine_with_wahba(
-        catalog,
-        &obs,
-        best.ok_or(StarTrackerError::NoMatchFound)?,
-        cfg.residual_tol_rad,
-    )
+    let candidate = best.ok_or(StarTrackerError::NoMatchFound)?;
+    let refined = refine_with_wahba(catalog, &obs, &candidate, cfg.residual_tol_rad)?;
+    if refined.matches.len() >= cfg.min_matched_stars {
+        Ok(refined)
+    } else {
+        Ok(candidate)
+    }
 }
 
 #[cfg(test)]
