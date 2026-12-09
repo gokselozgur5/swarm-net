@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 import json
+import math
 import re
 from typing import Any, Optional
 from urllib import error as urlerror, request as urlrequest
@@ -63,6 +64,8 @@ def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
     waypoints: list[WaypointPlan] = []
     for idx, wp in enumerate(raw_wps):
         x, y, z = float(wp["x"]), float(wp["y"]), float(wp["z"])
+        if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
+            raise ValueError(f"waypoint {idx} coordinates must be finite")
         if abs(x) > MAX_COORD_M or abs(y) > MAX_COORD_M:
             raise ValueError(f"waypoint {idx} x/y exceeds {MAX_COORD_M}m")
         if not 0.0 <= z <= MAX_ALTITUDE_M:
