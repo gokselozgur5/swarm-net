@@ -166,4 +166,12 @@ mod tests {
             assert!((reading.altitude_m - expected_alt).abs() < 1e-6);
         }
     }
+
+    #[test]
+    fn calibrate_qnh_rejects_overflow_near_tropopause() {
+        assert_eq!(
+            calibrate_qnh(f64::MAX, 40000.0),
+            Err(BaroError::InvalidQnh)
+        );
+    }
 }
