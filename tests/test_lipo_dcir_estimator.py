@@ -1,0 +1,46 @@
+"""Unit tests for swarm_net.lipo_dcir_estimator."""
+
+import math
+import pytest
+
+from swarm_net.lipo_dcir_estimator import (
+    DcirHealthState,
+    LipoDcirConfig,
+    LipoDcirEstimator,
+)
+
+
+def test_rejects_invalid_and_small_steps() -> None:
+    est = LipoDcirEstimator()
+    assert est.snapshot() is None
+    assert est.update(math.nan, 10.0) is None
+    assert est.update(0.5, math.inf) is None
+    assert est.update(0.1, 1.5) is None
+    assert est.snapshot() is None
+
+
+def test_tracks_ewma_and_classifies_health_fade() -> None:
+    cfg = LipoDcirConfig(
+        baseline_dcir_ohm=0.020,
+        ewma_alpha=0.5,
+        min_delta_i_a=2.0,
+        degraded_ratio=1.5,
+        critical_ratio=2.0,
+    )
+    est = LipoDcirEstimator(cfg)
+
+    s1 = est.update(-0.20, 10.0)
+    assert s1 is not None
+    assert s1.dcir_ohm == pytest.approx(0.020)
+    assert s1.health == DcirHealthState.NOMINAL
+
+    s2 = est.update(-0.40, 10.0)
+    assert s2 is not None
+    assert s2.dcir_ohm == pytest.approx(0.030)
+    assert s2.health == DcirHealthState.DEGRADED
+
+    s3 = est.update(-0.50, 10.0)
+    assert s3 is not None
+    assert s3.dcir_ohm == pytest.approx(0.040)
+    assert s3.health == DcirHealthState.CRITICAL
+    assert s3.sample_count == 3
