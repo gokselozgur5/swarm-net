@@ -92,3 +92,37 @@ pub fn compute_avoid_velocity(
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn obs() -> CylinderObstacle {
+        CylinderObstacle { cx: 0.0, cy: 0.0, radius: 10.0, min_z: 0.0, max_z: 50.0 }
+    }
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let cfg = AvoidConfig::default();
+        assert!(compute_avoid_velocity([f64::NAN, 0.0, 10.0], [1.0, 0.0, 0.0], &obs(), &cfg).is_err());
+        let bad_obs = CylinderObstacle { radius: -1.0, ..obs() };
+        assert!(compute_avoid_velocity([0.0, 0.0, 10.0], [1.0, 0.0, 0.0], &bad_obs, &cfg).is_err());
+    }
+
+    #[test]
+    fn test_altitude_clearance_passes_through() {
+        let cfg = AvoidConfig::default();
+        let vel = [5.0, 2.0, 0.0];
+        let out = compute_avoid_velocity([0.0, 0.0, 60.0], vel, &obs(), &cfg).unwrap();
+        assert_eq!(out, vel);
+    }
+
+    #[test]
+    fn test_tangent_bypass_and_speed_cap() {
+        let cfg = AvoidConfig::default();
+        let out = compute_avoid_velocity([-12.0, 1.0, 20.0], [10.0, 0.0, 0.0], &obs(), &cfg).unwrap();
+        let speed = (out[0] * out[0] + out[1] * out[1] + out[2] * out[2]).sqrt();
+        assert!(speed <= cfg.max_speed + 1e-9);
+        assert!(out[1] > 0.0);
+    }
+}
