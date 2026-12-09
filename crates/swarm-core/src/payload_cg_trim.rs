@@ -118,8 +118,14 @@ mod tests {
 
     #[test]
     fn zero_payload_mass_gives_zero_shift() {
-        let res = compute_cg_trim(5.0, [0.1, 0.2, 0.0], 0.0, [1.0, 1.0, 1.0], CgTrimConfig::default())
-            .unwrap();
+        let res = compute_cg_trim(
+            5.0,
+            [0.1, 0.2, 0.0],
+            0.0,
+            [1.0, 1.0, 1.0],
+            CgTrimConfig::default(),
+        )
+        .unwrap();
         assert_eq!(res.cg_offset_xyz_m, [0.0, 0.0, 0.0]);
         assert_eq!(res.pitch_trim_nm, 0.0);
         assert_eq!(res.roll_trim_nm, 0.0);
@@ -127,7 +133,10 @@ mod tests {
 
     #[test]
     fn clamps_and_flags_saturation() {
-        let cfg = CgTrimConfig { gravity_mps2: 10.0, max_trim_moment_nm: 5.0 };
+        let cfg = CgTrimConfig {
+            gravity_mps2: 10.0,
+            max_trim_moment_nm: 5.0,
+        };
         let res = compute_cg_trim(4.0, [0.0, 0.0, 0.0], 2.0, [1.0, 0.0, 0.0], cfg).unwrap();
         assert!(res.saturated);
         assert_eq!(res.pitch_trim_nm, 5.0);
@@ -136,9 +145,21 @@ mod tests {
     #[test]
     fn rejects_invalid_mass_and_non_finite() {
         let cfg = CgTrimConfig::default();
-        assert_eq!(compute_cg_trim(0.0, [0.0; 3], 1.0, [0.0; 3], cfg), Err(CgTrimError::InvalidMass));
-        assert_eq!(compute_cg_trim(5.0, [0.0; 3], -0.1, [0.0; 3], cfg), Err(CgTrimError::InvalidMass));
-        assert_eq!(compute_cg_trim(f64::NAN, [0.0; 3], 1.0, [0.0; 3], cfg), Err(CgTrimError::NonFiniteInput));
-        assert_eq!(compute_cg_trim(5.0, [f64::INFINITY, 0.0, 0.0], 1.0, [0.0; 3], cfg), Err(CgTrimError::NonFiniteInput));
+        assert_eq!(
+            compute_cg_trim(0.0, [0.0; 3], 1.0, [0.0; 3], cfg),
+            Err(CgTrimError::InvalidMass)
+        );
+        assert_eq!(
+            compute_cg_trim(5.0, [0.0; 3], -0.1, [0.0; 3], cfg),
+            Err(CgTrimError::InvalidMass)
+        );
+        assert_eq!(
+            compute_cg_trim(f64::NAN, [0.0; 3], 1.0, [0.0; 3], cfg),
+            Err(CgTrimError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_cg_trim(5.0, [f64::INFINITY, 0.0, 0.0], 1.0, [0.0; 3], cfg),
+            Err(CgTrimError::NonFiniteInput)
+        );
     }
 }
