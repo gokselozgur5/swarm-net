@@ -1,5 +1,8 @@
 """Unit tests for 3D A* obstacle-aware path planner."""
 
+import math
+import pytest
+
 from swarm_net.models import Vec3
 from swarm_net.path_astar import AStarConfig, AStarPlanner, SphereObstacle
 
@@ -71,3 +74,9 @@ def test_free_goal_with_blocked_rounded_cell_is_reachable() -> None:
     assert path[-1] == goal
     for a, b in zip(path, path[1:]):
         assert _seg_dist(a, b, obs[0].center) > obs[0].radius + planner.config.safety_margin
+
+
+@pytest.mark.parametrize("bad_res", [0.0, -1.0, math.nan, math.inf, -math.inf])
+def test_astar_config_rejects_non_positive_or_non_finite_resolution(bad_res: float) -> None:
+    with pytest.raises(ValueError, match="resolution"):
+        AStarConfig(resolution=bad_res)
