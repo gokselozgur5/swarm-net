@@ -112,7 +112,7 @@ def test_frame_before_last_decay_sweep_does_not_redecay() -> None:
     assert guard.apply_trust_decay(50.0)["uav-replay"] == NodeStatus.PROBATION
     decayed_trust = guard.snapshot("uav-replay").trust
 
-    replay = guard.ingest(TelemetryObservation("uav-replay", 0.0, (0.0, 0.0, 0.0)))
+    replay = guard.ingest(TelemetryObservation("uav-replay", 0.0, (1.0, 0.0, 0.0)))
     assert replay.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
     assert guard.apply_trust_decay(50.0)["uav-replay"] == NodeStatus.PROBATION
     assert guard.snapshot("uav-replay").trust == pytest.approx(decayed_trust)
