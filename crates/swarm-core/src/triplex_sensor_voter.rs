@@ -120,3 +120,54 @@ impl TriplexVoter {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nominal_median_and_nan_rejection() {
+        let mut voter = TriplexVoter::new(VoterConfig::default()).unwrap();
+        let res = voter.vote([10.0, 10.4, 9.8]).unwrap();
+        assert!((res.value - 10.0).abs() < 1e-9);
+        assert_eq!(res.active_channels, 3);
+        let res2 = voter.vote([f64::NAN, 10.2, 10.6]).unwrap();
+        assert!((res2.value - 10.4).abs() < 1e-9);
+        assert_eq!(res2.statuses[0], ChannelStatus::Suspect);
+    }
+
+    #[test]
+    fn fault_isolation_and_recovery() {
+        let cfg = VoterConfig {
+            max_deviation: 1.0,
+            fault_threshold: 2,
+            recovery_threshold: 2,
+        };
+        let mut voter = TriplexVoter::new(cfg).unwrap();
+        assert!(voter.vote([10.0, 10.1, 50.0]).is_ok());
+        let iso = voter.vote([10.0, 10.2, 50.0]).unwrap();
+        assert_eq!(iso.statuses[2], ChannelStatus::Isolated);
+        assert!(voter.vote([10.0, 10.1, 10.0]).is_ok());
+        let rec = voter.vote([10.0, 10.1, 10.0]).unwrap();
+        assert_eq!(rec.statuses[2], ChannelStatus::Healthy);
+    }
+
+    #[test]
+    fn invalid_config_and_all_nan_error() {
+        assert_eq!(
+            TriplexVoter::new(VoterConfig {
+                max_deviation: 0.0,
+                ..Default::default()
+            })
+            .unwrap_err(),
+            VoterError::InvalidConfig
+        );
+        let mut voter = TriplexVoter::new(VoterConfig::default()).unwrap();
+        assert_eq!(
+            voter
+                .vote([f64::NAN, f64::INFINITY, f64::NEG_INFINITY])
+                .unwrap_err(),
+            VoterError::NoValidChannels
+        );
+    }
+}
