@@ -45,7 +45,11 @@ pub fn estimate_distance_m(
         return Err(JammerLocError::InvalidModelParams);
     }
     let exp = (tx_power_1m_dbm - rssi_dbm) / (10.0 * path_loss_exp);
-    Ok(10.0_f64.powf(exp).max(0.1))
+    let dist = 10.0_f64.powf(exp).max(0.1);
+    if !dist.is_finite() {
+        return Err(JammerLocError::InvalidModelParams);
+    }
+    Ok(dist)
 }
 
 /// Localize a jammer using weighted linear least-squares trilateration with centroid fallback.
