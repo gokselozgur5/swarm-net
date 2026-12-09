@@ -46,6 +46,12 @@ class TestJammingAndRebid(unittest.TestCase):
         self.assertEqual(coord.allocate_tasks(drones, tasks), 1)
         self.assertEqual(tasks["t-1"].assigned_to, "uav-2")
 
+    def test_jam_zone_attenuation_guards_non_finite_inputs(self) -> None:
+        nan = float("nan")
+        self.assertEqual(JamZone("jz-nan-r", Vec3(0.0, 0.0, 0.0), radius=nan).attenuation_at(Vec3(0.0, 0.0, 0.0)), 0.0)
+        self.assertEqual(JamZone("jz-nan-p", Vec3(0.0, 0.0, 0.0), radius=10.0, peak_loss=nan).attenuation_at(Vec3(0.0, 0.0, 0.0)), 0.0)
+        self.assertEqual(JamZone("jz-nan-d", Vec3(0.0, 0.0, 0.0), radius=10.0).attenuation_at(Vec3(nan, 0.0, 0.0)), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
