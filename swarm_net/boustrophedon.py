@@ -37,14 +37,18 @@ def generate_boustrophedon_path(
     rotated = [_rotate(p, -rad) for p in polygon]
     ys = [p[1] for p in rotated]
     y_min, y_max = min(ys), max(ys)
+    extent = y_max - y_min
+    if extent <= 0.0:
+        return []
+    num_lanes = max(1, math.ceil(extent / spacing - 1e-9))
+    max_lane_y = max(y_min + extent * 0.5, y_max - spacing * 0.5)
     path: list[Point2D] = []
-    y = y_min + spacing * 0.5
     reverse = False
-    while y < y_max:
+    for k in range(num_lanes):
+        y = min(y_min + (k + 0.5) * spacing, max_lane_y)
         xs = _intersect_scanline(rotated, y)
         if len(xs) >= 2:
             seg = [(_rotate((xs[0], y), rad)), (_rotate((xs[-1], y), rad))]
             path.extend(reversed(seg) if reverse else seg)
             reverse = not reverse
-        y += spacing
     return path
