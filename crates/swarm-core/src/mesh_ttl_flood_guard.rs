@@ -72,8 +72,14 @@ mod tests {
 
     #[test]
     fn rejects_zero_capacity_and_zero_ttl() {
-        assert_eq!(MeshTtlFloodGuard::new(0).unwrap_err(), FloodGuardError::ZeroCapacity);
-        assert_eq!(MeshTtlFloodGuard::validate_ttl(0).unwrap_err(), FloodGuardError::ZeroTtl);
+        assert_eq!(
+            MeshTtlFloodGuard::new(0).unwrap_err(),
+            FloodGuardError::ZeroCapacity
+        );
+        assert_eq!(
+            MeshTtlFloodGuard::validate_ttl(0).unwrap_err(),
+            FloodGuardError::ZeroTtl
+        );
         assert_eq!(MeshTtlFloodGuard::validate_ttl(3).unwrap(), 3);
     }
 
