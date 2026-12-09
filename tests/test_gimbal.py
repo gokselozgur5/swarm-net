@@ -35,3 +35,15 @@ def test_gimbal_respects_roll_limits() -> None:
     for _ in range(30):
         state = ctrl.step(dt=0.05, body_roll_rad=1.0, body_pitch_rad=0.0)
     assert math.isclose(state.roll_rad, -0.3, abs_tol=1e-3)
+
+
+def test_target_lock_compensates_body_pitch() -> None:
+    ctrl = GimbalController()
+    yaw_cmd, pitch_cmd = ctrl.compute_target_angles((0.0, 0.0, 10.0), (10.0, 0.0, 0.0))
+    assert math.isclose(yaw_cmd, 0.0, abs_tol=1e-6)
+    assert math.isclose(pitch_cmd, -math.pi / 4.0, abs_tol=1e-6)
+    body_pitch = -0.2
+    for _ in range(200):
+        state = ctrl.step(0.05, 0.0, body_pitch, desired_yaw_rad=yaw_cmd, desired_pitch_rad=pitch_cmd)
+    assert math.isclose(state.pitch_rad, pitch_cmd - body_pitch, abs_tol=1e-3)
+    assert math.isclose(state.pitch_rad + body_pitch, pitch_cmd, abs_tol=1e-3)
