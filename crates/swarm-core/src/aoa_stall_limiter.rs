@@ -45,3 +45,45 @@ pub fn validate_config(cfg: &AoaConfig) -> Result<(), AoaError> {
     }
     Ok(())
 }
+
+/// Estimates angle of attack (degrees) from body-frame forward and downward airspeed.
+pub fn estimate_aoa_deg(vx_mps: f64, vz_mps: f64) -> Result<f64, AoaError> {
+    if !vx_mps.is_finite() || !vz_mps.is_finite() {
+        return Err(AoaError::NonFiniteInput);
+    }
+    if vx_mps <= 0.0 {
+        return Err(AoaError::InvalidThresholds);
+    }
+    Ok(vz_mps.atan2(vx_mps).to_degrees())
+}
+
+/// Evaluates stall margin and clamps pitch-up commands to protect the flight envelope.
+pub fn evaluate_aoa_limiter(
+    aoa_deg: f64,
+    pitch_cmd_deg: f64,
+    cfg: &AoaConfig,
+) -> Result<AoaLimiterOutput, AoaError> {
+    validate_config(cfg)?;
+    if !aoa_deg.is_finite() || !pitch_cmd_deg.is_finite() {
+        return Err(AoaError::NonFiniteInput);
+    }
+    let stall_margin_deg = cfg.crit_aoa_deg - aoa_deg;
+    let level = if aoa_deg >= cfg.crit_aoa_deg {
+        StallLevel::Critical
+    } else if aoa_deg >= cfg.warn_aoa_deg {
+        StallLevel::Warning
+    } else {
+        StallLevel::Normal
+    };
+    let max_allowed = match level {
+        StallLevel::Critical => cfg.pitch_down_override_deg,
+        StallLevel::Warning => cfg.max_pitch_up_deg * 0.5,
+        StallLevel::Normal => cfg.max_pitch_up_deg,
+    };
+    Ok(AoaLimiterOutput {
+        aoa_deg,
+        stall_margin_deg,
+        level,
+        clamped_pitch_deg: pitch_cmd_deg.min(max_allowed),
+    })
+}
