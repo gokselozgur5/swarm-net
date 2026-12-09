@@ -138,3 +138,20 @@ def test_localize_all_skips_ill_conditioned_beacons() -> None:
     results = tracker.localize_all()
     assert set(results.keys()) == {7}
     assert results[7].position.distance_to(target) < 1e-6
+
+
+def test_tracker_bounds_bearing_window_and_recovers_after_beacon_moves() -> None:
+    tracker = OpticalBeaconTracker()
+    obs_a, obs_b = Vec3(0.0, -50.0, 20.0), Vec3(0.0, 50.0, 20.0)
+    old_pos, new_pos = Vec3(100.0, 0.0, 20.0), Vec3(-100.0, 0.0, 20.0)
+    for idx, pos in enumerate((obs_a, obs_b)):
+        tracker.add_bearing(BearingObservation(f"uav-{idx}", pos, *_bearing_to(pos, old_pos), beacon_id=5))
+    for _ in range(50):
+        for idx, pos in enumerate((obs_a, obs_b)):
+            tracker.add_bearing(BearingObservation(f"uav-{idx}", pos, *_bearing_to(pos, new_pos), beacon_id=5))
+    est = tracker.localize_beacon(5)
+    assert est.position.distance_to(new_pos) < 1e-6
+    assert est.used_observations <= 32
+    tracker.clear(5)
+    with pytest.raises(ValueError, match="at least 2"):
+        tracker.localize_beacon(5)
