@@ -1,5 +1,6 @@
-# Pinned inputs: this base index, UXRCE_COMMIT, and zenoh in compose.jazzy.yml.
-# Update the three together, then from the repository root:
+# Pinned inputs: this base index, FASTCDR_COMMIT, FASTDDS_COMMIT, UXRCE_COMMIT,
+# and zenoh in compose.jazzy.yml.
+# Update these pinned inputs together, then from the repository root:
 #   docker compose -f docker/compose.jazzy.yml config --images
 #   docker build -f docker/Dockerfile.jazzy .
 # Only these inputs are pinned. OS package repositories still float.
@@ -16,13 +17,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ros-jazzy-rmw-zenoh-cpp \
     && rm -rf /var/lib/apt/lists/*
 
+ARG FASTCDR_COMMIT=77ab4b4f46d96b3a24e63b46a4b89cd98fcfb301
+ARG FASTDDS_COMMIT=323a78b92eae3de03b03ff104e1aebfcf4cee052
 ARG UXRCE_COMMIT=9aa21cb78c852f028b3b319ca27f5eed7d34a39e
-RUN git init /tmp/uxrce \
+RUN git init /tmp/fastcdr \
+    && git -C /tmp/fastcdr remote add origin https://github.com/eProsima/Fast-CDR.git \
+    && git -C /tmp/fastcdr fetch --depth 1 origin "$FASTCDR_COMMIT" \
+    && git -C /tmp/fastcdr checkout --detach FETCH_HEAD \
+    && test "$(git -C /tmp/fastcdr rev-parse HEAD)" = "$FASTCDR_COMMIT" \
+    && cmake -S /tmp/fastcdr -B /tmp/fastcdr/build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /tmp/fastcdr/build -j"$(nproc)" \
+    && cmake --install /tmp/fastcdr/build \
+    && rm -rf /tmp/fastcdr \
+    && git init /tmp/fastdds \
+    && git -C /tmp/fastdds remote add origin https://github.com/eProsima/Fast-DDS.git \
+    && git -C /tmp/fastdds fetch --depth 1 origin "$FASTDDS_COMMIT" \
+    && git -C /tmp/fastdds checkout --detach FETCH_HEAD \
+    && test "$(git -C /tmp/fastdds rev-parse HEAD)" = "$FASTDDS_COMMIT" \
+    && cmake -S /tmp/fastdds -B /tmp/fastdds/build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /tmp/fastdds/build -j"$(nproc)" \
+    && cmake --install /tmp/fastdds/build \
+    && rm -rf /tmp/fastdds \
+    && git init /tmp/uxrce \
     && git -C /tmp/uxrce remote add origin https://github.com/eProsima/Micro-XRCE-DDS-Agent.git \
     && git -C /tmp/uxrce fetch --depth 1 origin "$UXRCE_COMMIT" \
     && git -C /tmp/uxrce checkout --detach FETCH_HEAD \
     && test "$(git -C /tmp/uxrce rev-parse HEAD)" = "$UXRCE_COMMIT" \
     && cmake -S /tmp/uxrce -B /tmp/uxrce/build -DCMAKE_BUILD_TYPE=Release \
+        -DUAGENT_USE_SYSTEM_FASTCDR=ON \
+        -DUAGENT_USE_SYSTEM_FASTDDS=ON \
     && cmake --build /tmp/uxrce/build -j"$(nproc)" \
     && cmake --install /tmp/uxrce/build \
     && ldconfig \
