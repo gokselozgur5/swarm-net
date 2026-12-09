@@ -529,6 +529,8 @@ pub mod utm_corridor_booking;
 pub use utm_corridor_booking::{BookingConfig, BookingError, CorridorSlot};
 pub mod lidar_voxel_filter;
 pub use lidar_voxel_filter::{Point3D, VoxelConfig, VoxelFilterError};
+pub mod hover_thrust_estimator;
+pub use hover_thrust_estimator::{HoverThrustConfig, HoverThrustError, HoverThrustEstimator};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
