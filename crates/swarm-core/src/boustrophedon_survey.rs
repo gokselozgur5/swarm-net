@@ -106,3 +106,55 @@ pub fn generate_survey(config: &SurveyConfig) -> Result<SurveyPlan, SurveyError>
         .sum();
     Ok(SurveyPlan { waypoints, lane_count, total_distance_m })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn base_cfg() -> SurveyConfig {
+        SurveyConfig {
+            center_x: 0.0,
+            center_y: 0.0,
+            width_m: 100.0,
+            height_m: 50.0,
+            lane_spacing_m: 25.0,
+            heading_rad: 0.0,
+            overshoot_m: 5.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_configs() {
+        let mut cfg = base_cfg();
+        cfg.width_m = 0.0;
+        assert_eq!(generate_survey(&cfg), Err(SurveyError::NonPositiveDimension));
+        cfg.width_m = 100.0;
+        cfg.center_x = f64::NAN;
+        assert_eq!(generate_survey(&cfg), Err(SurveyError::NonFiniteParameter));
+        cfg.center_x = 0.0;
+        cfg.overshoot_m = -1.0;
+        assert_eq!(generate_survey(&cfg), Err(SurveyError::NegativeOvershoot));
+    }
+
+    #[test]
+    fn generates_unrotated_alternating_lanes() {
+        let plan = generate_survey(&base_cfg()).unwrap();
+        assert_eq!(plan.lane_count, 3);
+        assert_eq!(plan.waypoints.len(), 6);
+        assert!((plan.waypoints[0].x - (-55.0)).abs() < 1e-9);
+        assert!((plan.waypoints[1].x - 55.0).abs() < 1e-9);
+        assert!((plan.waypoints[2].x - 55.0).abs() < 1e-9);
+        assert!((plan.total_distance_m - 380.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rotates_waypoints_by_90_degrees() {
+        let mut cfg = base_cfg();
+        cfg.heading_rad = FRAC_PI_2;
+        cfg.overshoot_m = 0.0;
+        let plan = generate_survey(&cfg).unwrap();
+        assert!((plan.waypoints[0].x - 25.0).abs() < 1e-9);
+        assert!((plan.waypoints[0].y - (-50.0)).abs() < 1e-9);
+    }
+}
