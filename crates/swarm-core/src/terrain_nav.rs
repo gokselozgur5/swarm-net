@@ -42,8 +42,14 @@ impl DemGrid {
         if resolution_m <= 0.0 || !resolution_m.is_finite() {
             return Err(TerrainNavError::NonPositiveResolution);
         }
-        if elevations_m.len() != cols * rows {
+        let expected_len = cols
+            .checked_mul(rows)
+            .ok_or(TerrainNavError::InvalidGridDimensions)?;
+        if elevations_m.len() != expected_len {
             return Err(TerrainNavError::DataLengthMismatch);
+        }
+        if elevations_m.iter().any(|e| !e.is_finite()) {
+            return Err(TerrainNavError::InvalidConfig);
         }
         Ok(Self {
             cols,
