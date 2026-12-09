@@ -40,3 +40,24 @@ def test_plan_relay_chain_multi_hop_and_altitude_clamp() -> None:
     assert plan.relays[1].x == pytest.approx(200.0)
     assert distance_3d(src, plan.relays[0]) > 100.0
     assert plan.is_feasible is True
+
+
+def test_plan_relay_chain_sizes_for_link_budget() -> None:
+    plan_1km = plan_relay_chain(Point3D(0.0, 0.0, 100.0), Point3D(1000.0, 0.0, 100.0))
+    assert len(plan_1km.relays) == 1
+    assert plan_1km.is_feasible is True
+    assert plan_1km.min_margin_db >= 0.0
+
+    plan_3km = plan_relay_chain(Point3D(0.0, 0.0, 100.0), Point3D(3000.0, 0.0, 100.0))
+    assert len(plan_3km.relays) == 3
+    assert plan_3km.is_feasible is True
+    assert plan_3km.min_margin_db >= 0.0
+
+
+def test_plan_relay_chain_sizes_after_altitude_clamp() -> None:
+    cfg = ChainConfig(max_hop_range_m=110.0, min_altitude_m=60.0)
+    plan = plan_relay_chain(Point3D(0.0, 0.0, 10.0), Point3D(300.0, 0.0, 10.0), cfg)
+    assert len(plan.relays) == 3
+    assert plan.is_feasible is True
+    assert all(d <= 110.0 for d in plan.hop_distances_m)
+
