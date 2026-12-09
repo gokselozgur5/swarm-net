@@ -346,7 +346,7 @@ pub fn localize_optical_beacon(
     let mut max_sep = 0.0_f64;
     for i in 0..rays.len() {
         for j in (i + 1)..rays.len() {
-            max_sep = max_sep.max(rays[i].1.dot(rays[j].1).clamp(-1.0, 1.0).acos());
+            max_sep = max_sep.max(rays[i].1.dot(rays[j].1).abs().clamp(0.0, 1.0).acos());
         }
     }
     if max_sep < cfg.min_angular_sep_rad {
