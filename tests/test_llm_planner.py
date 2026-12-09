@@ -131,6 +131,42 @@ class TestLLMPlanner(unittest.TestCase):
         self.assertEqual(plan.mission_name, "offline-mission")
         self.assertEqual(plan.drone_count, 3)
 
+    def test_wrong_shaped_llm_replies_fall_back_to_offline(self) -> None:
+        valid_wp = {"x": 0, "y": 0, "z": 10}
+        base = {"mission_name": "m", "drone_count": 2, "formation": "grid", "waypoints": [valid_wp]}
+        for bad_payload in (
+            [1, 2, 3],
+            None,
+            {**base, "drone_count": None},
+            {**base, "drone_count": float("inf")},
+            {**base, "waypoints": ["wp-a"]},
+            {**base, "waypoints": [{**valid_wp, "x": None}]},
+            {**base, "waypoints": [{**valid_wp, "priority": None}]},
+        ):
+            with self.assertRaises(ValueError):
+                validate_mission_plan(bad_payload)  # type: ignore[arg-type]
+
+        replies = [
+            {"choices": []},
+            {"choices": [{"message": {"content": {"mission_name": "obj"}}}]},
+            {"choices": [{"message": {"content": "[1,2,3]"}}]},
+            {"choices": [{"message": {"content": "null"}}]},
+            {"choices": [{"message": {"content": json.dumps({**base, "drone_count": None})}}]},
+            {"choices": [{"message": {"content": '{"mission_name":"m","drone_count":1e999,"formation":"grid","waypoints":[{"x":0,"y":0,"z":10}]}'}}]},
+            {"choices": [{"message": {"content": json.dumps({**base, "waypoints": ["wp-a"]})}}]},
+            {"choices": [{"message": {"content": json.dumps({**base, "waypoints": [{**valid_wp, "x": None}]})}}]},
+            {"choices": [{"message": {"content": json.dumps({**base, "waypoints": [{**valid_wp, "priority": None}]})}}]},
+        ]
+        planner = LLMPlanner(endpoint="http://127.0.0.1:8000/v1/chat/completions")
+        for reply in replies:
+            mock_resp = MagicMock()
+            mock_resp.read.return_value = json.dumps(reply).encode("utf-8")
+            mock_resp.__enter__.return_value = mock_resp
+            with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+                plan = planner.plan("Deploy 3 drones in line")
+            self.assertEqual(plan.mission_name, "offline-mission")
+            self.assertEqual(plan.drone_count, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
