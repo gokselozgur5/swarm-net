@@ -485,4 +485,31 @@ mod tests {
             assert!(adv.recommended_lateral_shift_m > 0.0 && adv.recommended_climb_m > 0.0);
         }
     }
+
+    #[test]
+    fn vertical_wake_advisory_does_not_recommend_climbing_into_stronger_wash() {
+        let cfg = WakeConfig::default();
+        let follower = Vec3::new(0.0, 0.2, 42.0);
+        for (speed, vel) in [(0.0, Vec3::default()), (3.0, Vec3::new(0.0, 0.0, 3.0))] {
+            let leader = WakeLeader {
+                position_m: Vec3::new(0.0, 0.0, 50.0),
+                velocity_mps: vel,
+                rotor_span_m: 1.6,
+                circulation_m2s: estimate_circulation_m2s(8.0, speed, 1.6, 1.225).unwrap(),
+            };
+            let adv = advise_wake_separation(&leader, follower, &cfg).unwrap();
+            assert_eq!(adv.recommended_climb_m, 0.0);
+            assert!(adv.recommended_lateral_shift_m > 0.0);
+            let climbed = Vec3::new(follower.x, follower.y, follower.z + adv.recommended_climb_m);
+            let after_climb = advise_wake_separation(&leader, climbed, &cfg).unwrap();
+            assert!(after_climb.severity <= adv.severity);
+            let shifted = Vec3::new(
+                follower.x,
+                follower.y + adv.recommended_lateral_shift_m,
+                follower.z,
+            );
+            let after_shift = advise_wake_separation(&leader, shifted, &cfg).unwrap();
+            assert_eq!(after_shift.severity, WakeSeverity::Clear);
+        }
+    }
 }
