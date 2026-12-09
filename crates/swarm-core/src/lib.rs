@@ -634,9 +634,7 @@ pub use imu_temp_compensator::{
 pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
-pub use solar_irradiance_model::{
-    estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate,
-};
+pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
