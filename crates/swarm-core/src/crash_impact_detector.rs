@@ -112,3 +112,57 @@ impl CrashImpactDetector {
         self.reason = reason;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> CrashConfig {
+        CrashConfig {
+            accel_jerk_threshold_g_s: 200.0,
+            gyro_sat_rad_s: 25.0,
+            inversion_cos_threshold: -0.5,
+            inversion_hold_s: 0.3,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let mut bad = cfg();
+        bad.accel_jerk_threshold_g_s = 0.0;
+        assert_eq!(
+            CrashImpactDetector::new(bad).unwrap_err(),
+            CrashError::InvalidConfig
+        );
+        let mut det = CrashImpactDetector::new(cfg()).unwrap();
+        assert_eq!(
+            det.update([f64::NAN, 0.0, 1.0], [0.0; 3], 1.0, 0.01)
+                .unwrap_err(),
+            CrashError::InvalidInput
+        );
+        assert_eq!(
+            det.update([0.0, 0.0, 1.0], [0.0; 3], 1.0, 0.0).unwrap_err(),
+            CrashError::InvalidInput
+        );
+    }
+
+    #[test]
+    fn triggers_jerk_gyro_and_inversion_latch() {
+        let mut det = CrashImpactDetector::new(cfg()).unwrap();
+        assert!(!det.update([0.0, 0.0, 1.0], [0.0; 3], 1.0, 0.01).unwrap());
+        assert!(det.update([0.0, 0.0, 4.0], [0.0; 3], 1.0, 0.01).unwrap());
+        assert_eq!(det.reason(), CrashReason::HighGJerk);
+        det.reset();
+        assert!(!det.is_disarmed());
+        assert!(det
+            .update([0.0, 0.0, 1.0], [30.0, 0.0, 0.0], 1.0, 0.01)
+            .unwrap());
+        assert_eq!(det.reason(), CrashReason::GyroSaturation);
+        det.reset();
+        assert!(!det.update([0.0, 0.0, 1.0], [0.0; 3], -0.6, 0.2).unwrap());
+        assert!(!det.update([0.0, 0.0, 1.0], [0.0; 3], 0.5, 0.05).unwrap());
+        assert!(!det.update([0.0, 0.0, 1.0], [0.0; 3], -0.6, 0.2).unwrap());
+        assert!(det.update([0.0, 0.0, 1.0], [0.0; 3], -0.6, 0.15).unwrap());
+        assert_eq!(det.reason(), CrashReason::SustainedInversion);
+    }
+}
