@@ -29,6 +29,7 @@ pub mod airspace;
 pub mod airspace_notam;
 pub mod airspeed_cal;
 pub mod apriltag;
+pub mod archimedean_sar_spiral;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
