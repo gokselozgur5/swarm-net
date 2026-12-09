@@ -6,6 +6,7 @@ import pytest
 from swarm_net.deconflict_4d import (
     Trajectory4D,
     Waypoint4D,
+    apply_speed_hold,
     deconflict_trajectories,
     detect_conflicts,
     interpolate_position,
