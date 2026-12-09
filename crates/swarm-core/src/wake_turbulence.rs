@@ -169,7 +169,8 @@ pub fn estimate_circulation_m2s(
         ));
     }
     let effective_speed = airspeed_mps.max(MIN_WAKE_AIRSPEED_MPS);
-    Ok((mass_kg * GRAVITY_MPS2) / (air_density_kgm3 * effective_speed * span_m))
+    let vortex_spacing_m = span_m * std::f64::consts::PI / 4.0;
+    Ok((mass_kg * GRAVITY_MPS2) / (air_density_kgm3 * effective_speed * vortex_spacing_m))
 }
 
 fn wake_axis_and_horiz(vel: Vec3) -> (Vec3, f64) {
