@@ -47,8 +47,8 @@ def pressure_to_altitude(
     temp_k = temp_c + 273.15
     if not math.isfinite(temp_k) or temp_k <= 0.0:
         raise ValueError("Temperature must be finite and above absolute zero")
-    ratio = pressure_hpa / qnh_hpa
-    return (temp_k / LAPSE_RATE_K_PER_M) * (1.0 - ratio**HYPSOMETRIC_EXPONENT)
+    ratio = qnh_hpa / pressure_hpa
+    return (temp_k / LAPSE_RATE_K_PER_M) * (ratio**HYPSOMETRIC_EXPONENT - 1.0)
 
 
 class Variometer:
