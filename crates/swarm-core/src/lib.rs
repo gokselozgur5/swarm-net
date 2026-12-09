@@ -654,7 +654,7 @@ pub use rssi_logdist_trilat::{
     RssiTrilatError,
 };
 pub mod nmea_gga_parser;
-pub use nmea_gga_parser::{GgaFix, NmeaError};
+pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
