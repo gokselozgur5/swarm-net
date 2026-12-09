@@ -535,16 +535,6 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod gnss_raim_fault;
-pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod crosswind_crab_angle;
-pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
-pub mod tcas_resolution_advisory;
-pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
-pub mod slope_hazard_detector;
-pub use slope_hazard_detector::{
-    classify_slope_hazard, GroundSample, SlopeHazardConfig, SlopeHazardError, SlopeHazardResult,
-};
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
 pub mod ca_cfar_detector;
@@ -561,6 +551,10 @@ pub use terrain_los_occlusion::{
 };
 pub mod gps_dop_evaluator;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
+pub mod cell_voltage_balancer;
+pub use cell_voltage_balancer::{
+    validate_voltages, BalanceReport, BalanceStatus, BalancerConfig, BalancerError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
