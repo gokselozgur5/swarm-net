@@ -88,6 +88,7 @@ pub mod jamming;
 pub mod lidar;
 pub mod lidar_ground_plane;
 pub mod link_budget;
+pub mod lipo_cell_imbalance;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
 pub mod mag_cal;
