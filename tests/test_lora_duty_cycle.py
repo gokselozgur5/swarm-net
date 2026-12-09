@@ -80,3 +80,21 @@ def test_sliding_window_budget_and_exact_next_slot() -> None:
     final_status = reg.status(denied.next_available_s + 5.0)
     assert final_status.record_count == 0
     assert math.isclose(final_status.remaining_budget_s, 0.1, rel_tol=1e-9)
+
+
+def test_min_gap_persists_after_last_frame_leaves_sliding_window() -> None:
+    pkt = LoRaModemParams()
+    reg = LoRaDutyCycleRegulator(
+        DutyCycleConfig(duty_cycle_limit=1.0, window_s=1.0, min_gap_s=5.0)
+    )
+    first = reg.try_transmit(0.0, pkt)
+    assert first.allowed
+    expected_next = first.airtime_s + 5.0
+    early = reg.check_transmit(0.5, pkt)
+    assert not early.allowed and early.reason == DutyDenialReason.MIN_GAP
+    assert math.isclose(early.next_available_s, expected_next, rel_tol=1e-9)
+    after_window = reg.try_transmit(2.0, pkt)
+    assert not after_window.allowed
+    assert after_window.reason == DutyDenialReason.MIN_GAP
+    assert math.isclose(after_window.next_available_s, expected_next, rel_tol=1e-9)
+    assert reg.try_transmit(expected_next, pkt).allowed
