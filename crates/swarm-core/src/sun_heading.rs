@@ -640,4 +640,37 @@ mod tests {
         assert_eq!(count, 2);
         assert!(wrap_pi(fused).abs() < 1e-9);
     }
+
+    #[test]
+    fn fused_heading_rejects_cancelling_observations() {
+        let loc = GeoLocation {
+            lat_deg: 39.93,
+            lon_deg: 32.86,
+        };
+        let utc = UtcTimestamp {
+            year: 2025,
+            month: 5,
+            day: 15,
+            hour: 10,
+            minute: 0,
+            second: 0.0,
+        };
+        let sun = compute_sun_position(loc, utc).unwrap();
+        let cfg = SunHeadingConfig::default();
+
+        for headings in [&[90.0_f64, 270.0][..], &[0.0, 180.0], &[10.0, 130.0, 250.0]] {
+            let mut comp = SunCompassEstimator::new(cfg).unwrap();
+            for &hdg_deg in headings {
+                let obs = SunObservation {
+                    body_azimuth_rad: wrap_2pi(sun.azimuth_rad - hdg_deg.to_radians()),
+                    body_elevation_rad: sun.elevation_rad,
+                };
+                comp.push_observation(loc, utc, obs).unwrap();
+            }
+            assert!(
+                comp.fused_heading().is_err(),
+                "expected error for cancelling headings {headings:?}"
+            );
+        }
+    }
 }
