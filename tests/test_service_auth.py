@@ -1,12 +1,19 @@
 """Shared listener credentials must be provisioned before bind."""
 
+import asyncio
 import hmac
+from http import HTTPStatus
 from unittest.mock import patch
 
 import pytest
 
 from swarm_net.api_server import create_server
-from swarm_net.service_auth import TOKEN_ENV_VAR, credentials_valid, resolve_service_token
+from swarm_net.service_auth import (
+    TOKEN_ENV_VAR,
+    credentials_valid,
+    make_ws_process_request,
+    resolve_service_token,
+)
 
 EXPLICIT = "explicit-synthetic-token"
 ENV = "env-synthetic-token"
@@ -56,3 +63,28 @@ def test_service_credentials_use_digest_comparison():
             assert credentials_valid({"Authorization": header}, token) is expected
             compare.assert_called_once_with(header.encode(), f"Bearer {token}".encode())
             compare.reset_mock()
+
+
+def test_ws_process_request_accepts_query_token_for_browser_clients():
+    token = "browser-synthetic-token"
+    handler = make_ws_process_request(token)
+    browser_headers = {
+        "Origin": "https://app.foxglove.dev",
+        "Sec-WebSocket-Protocol": "foxglove.websocket.v1, foxglove.sdk.v1",
+    }
+
+    async def run():
+        allowed = await handler(f"/?token={token}", browser_headers)
+        wrong = await handler("/?token=wrong", browser_headers)
+        missing = await handler("/", browser_headers)
+        duplicate = await handler(f"/?token={token}&token={token}", browser_headers)
+        return allowed, wrong, missing, duplicate
+
+    with patch.object(hmac, "compare_digest", wraps=hmac.compare_digest) as compare:
+        allowed, wrong, missing, duplicate = asyncio.run(run())
+
+    assert allowed is None
+    assert wrong[0] == HTTPStatus.UNAUTHORIZED
+    assert missing[0] == HTTPStatus.UNAUTHORIZED
+    assert duplicate[0] == HTTPStatus.UNAUTHORIZED
+    assert compare.call_count >= 2
