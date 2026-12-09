@@ -74,6 +74,7 @@ pub mod geofence_3d_poly;
 pub mod geofence_repulsion;
 pub mod ghostmesh;
 pub mod gimbal;
+pub mod gimbal_horizon_lock;
 pub mod gimbal_lead_pursuit;
 pub mod gimbal_stabilizer;
 pub mod glideslope;
