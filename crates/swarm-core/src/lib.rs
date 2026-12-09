@@ -599,8 +599,8 @@ pub mod geoid_undulation_grid;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
 pub mod camera_ground_footprint;
 pub use camera_ground_footprint::{
-    validate_camera_spec, validate_survey_params, CameraFootprintError, CameraSpec,
-    FootprintResult, SurveyParams,
+    compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
+    CameraSpec, FootprintResult, SurveyParams,
 };
 
 #[cfg(test)]

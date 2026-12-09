@@ -73,3 +73,27 @@ pub fn validate_survey_params(params: &SurveyParams) -> Result<(), CameraFootpri
     }
     Ok(())
 }
+
+pub fn compute_footprint(
+    spec: &CameraSpec,
+    params: &SurveyParams,
+) -> Result<FootprintResult, CameraFootprintError> {
+    validate_camera_spec(spec)?;
+    validate_survey_params(params)?;
+    let cos_tilt = params.tilt_deg.to_radians().cos();
+    let slant_m = params.altitude_agl_m / cos_tilt;
+    let footprint_width_m = slant_m * (spec.sensor_width_mm / spec.focal_length_mm);
+    let footprint_height_m = slant_m * (spec.sensor_height_mm / spec.focal_length_mm) / cos_tilt;
+    let gsd_w = (footprint_width_m * 100.0) / f64::from(spec.image_width_px);
+    let gsd_h = (footprint_height_m * 100.0) / f64::from(spec.image_height_px);
+    let gsd_cm_per_px = gsd_w.max(gsd_h);
+    let trigger_interval_m = footprint_height_m * (1.0 - params.front_overlap);
+    let line_spacing_m = footprint_width_m * (1.0 - params.side_overlap);
+    Ok(FootprintResult {
+        gsd_cm_per_px,
+        footprint_width_m,
+        footprint_height_m,
+        trigger_interval_m,
+        line_spacing_m,
+    })
+}
