@@ -1,9 +1,13 @@
 """Unit tests for 3D wind shear and gust alert estimation."""
 
+import math
+import pytest
+
 from swarm_net.wind_shear import (
     ShearAlertLevel,
     WindSample3D,
     assess_wind_shear,
+    classify_wind_shear,
     compute_horizontal_gust_delta,
     compute_vertical_shear,
 )
@@ -64,3 +68,29 @@ def test_level_flight_altitude_jitter_does_not_raise_alert() -> None:
         WindSample3D(8.5, 0.0, 0.0, 100.01, 1.0),
     ]
     assert assess_wind_shear(gust_with_jitter).alert_level is ShearAlertLevel.MODERATE
+
+
+def test_compute_vertical_shear_rejects_non_positive_min_altitude_delta() -> None:
+    samples = [
+        WindSample3D(0.0, 0.0, 0.0, 100.0, 0.0),
+        WindSample3D(5.0, 0.0, 0.0, 100.0, 1.0),
+    ]
+    with pytest.raises(ValueError):
+        compute_vertical_shear(samples, min_altitude_delta_m=0.0)
+    with pytest.raises(ValueError):
+        compute_vertical_shear(samples, min_altitude_delta_m=-1.0)
+    with pytest.raises(ValueError):
+        compute_vertical_shear(samples, min_altitude_delta_m=math.nan)
+
+
+def test_nan_samples_and_metrics_raise_value_error() -> None:
+    nan_samples = [
+        WindSample3D(math.nan, 0.0, 0.0, 100.0, 0.0),
+        WindSample3D(5.0, 0.0, 0.0, 150.0, 1.0),
+    ]
+    with pytest.raises(ValueError):
+        compute_vertical_shear(nan_samples)
+    with pytest.raises(ValueError):
+        classify_wind_shear(math.nan, 0.0)
+    with pytest.raises(ValueError):
+        classify_wind_shear(0.0, math.nan)
