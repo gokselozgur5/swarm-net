@@ -571,7 +571,7 @@ pub mod baro_vario_filter;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod airspeed_density_alt;
 pub use airspeed_density_alt::{
-    AirDataResult, AirDataSample, DensityAltError,
+    evaluate_air_data, AirDataResult, AirDataSample, DensityAltError,
 };
 <<<<<<< HEAD
 =======

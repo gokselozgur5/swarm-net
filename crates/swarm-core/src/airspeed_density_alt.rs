@@ -44,3 +44,34 @@ pub fn validate_air_data(sample: &AirDataSample) -> Result<(), DensityAltError> 
     }
     Ok(())
 }
+
+/// Compute air density in kg/m^3 using the ideal gas law.
+pub fn compute_air_density_kg_m3(static_pressure_pa: f64, oat_kelvin: f64) -> f64 {
+    static_pressure_pa / (R_AIR_J_PER_KG_K * oat_kelvin)
+}
+
+/// Compute ISA density altitude in meters from air density in kg/m^3.
+pub fn compute_density_altitude_m(air_density_kg_m3: f64) -> f64 {
+    let exponent =
+        (R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M) / (GRAVITY_MPS2 - R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M);
+    let ratio = air_density_kg_m3 / ISA_RHO0_KG_M3;
+    (ISA_SEA_LEVEL_TEMP_K / ISA_LAPSE_RATE_K_PER_M) * (1.0 - ratio.powf(exponent))
+}
+
+/// Convert indicated airspeed (m/s) to true airspeed (m/s) from air density.
+pub fn ias_to_tas_mps(ias_mps: f64, air_density_kg_m3: f64) -> f64 {
+    ias_mps * (ISA_RHO0_KG_M3 / air_density_kg_m3).sqrt()
+}
+
+/// Validate inputs and compute air density, density altitude, and TAS.
+pub fn evaluate_air_data(sample: &AirDataSample) -> Result<AirDataResult, DensityAltError> {
+    validate_air_data(sample)?;
+    let air_density_kg_m3 = compute_air_density_kg_m3(sample.static_pressure_pa, sample.oat_kelvin);
+    let density_altitude_m = compute_density_altitude_m(air_density_kg_m3);
+    let tas_mps = ias_to_tas_mps(sample.ias_mps, air_density_kg_m3);
+    Ok(AirDataResult {
+        air_density_kg_m3,
+        density_altitude_m,
+        tas_mps,
+    })
+}
