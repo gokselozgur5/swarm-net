@@ -138,10 +138,9 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
     if t_start > t_end || !span.is_finite() {
         return None;
     }
-    let steps = ((span + 1e-9) / cfg.sample_dt_s).floor() as usize;
+    let steps = (span / cfg.sample_dt_s).floor() as usize;
     let mut best: Option<Conflict4D> = None;
-    for k in 0..=steps {
-        let t = t_start + (k as f64) * cfg.sample_dt_s;
+    let mut sample = |t: f64| {
         if let (Some(pa), Some(pb)) = (a.position_at(t), b.position_at(t)) {
             let d = pa.sub(pb).norm();
             if d < cfg.min_separation_m && best.as_ref().is_none_or(|c| d < c.distance_m) {
@@ -153,7 +152,11 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
                 });
             }
         }
+    };
+    for k in 0..=steps {
+        sample((t_start + (k as f64) * cfg.sample_dt_s).min(t_end));
     }
+    sample(t_end);
     best
 }
 

@@ -76,8 +76,12 @@ def detect_conflicts(
     t_start = min(tr.waypoints[0].t for tr in trajectories if tr.waypoints)
     t_end = max(tr.waypoints[-1].t for tr in trajectories if tr.waypoints)
     conflicts: list[Conflict4D] = []
-    t = t_start
-    while t <= t_end + 1e-9:
+    span = t_end - t_start
+    steps = math.floor(span / dt) if span > 0.0 else 0
+    times = [min(t_start + k * dt, t_end) for k in range(steps + 1)]
+    if not times or times[-1] < t_end:
+        times.append(t_end)
+    for t in times:
         for i in range(len(trajectories)):
             p_a = interpolate_position(trajectories[i], t)
             if p_a is None:
@@ -96,7 +100,6 @@ def detect_conflicts(
                             distance=dist,
                         )
                     )
-        t += dt
     return conflicts
 
 
