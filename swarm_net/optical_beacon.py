@@ -52,7 +52,7 @@ class StrobeConfig:
     """Configuration for optical strobe framing, threshold, and parity."""
 
     bit_period_s: float = 0.02
-    preamble_bits: tuple[int, ...] = (1, 0, 1, 0)
+    preamble_bits: tuple[int, ...] = (1, 1, 1, 0)
     id_bits: int = 8
     parity_bit: bool = True
     threshold: Optional[float] = None
@@ -116,10 +116,16 @@ def encode_strobe_bits(beacon_id: int, config: StrobeConfig = StrobeConfig()) ->
     if isinstance(beacon_id, bool) or not isinstance(beacon_id, int) or not (0 <= beacon_id <= max_id):
         raise ValueError(f"beacon_id must be an integer in [0, {max_id}]")
     payload = [(beacon_id >> shift) & 1 for shift in range(config.id_bits - 1, -1, -1)]
-    bits = list(config.preamble_bits) + payload
-    if config.parity_bit:
-        bits.append(sum(payload) & 1)
-    return bits
+    body = payload + ([sum(payload) & 1] if config.parity_bit else [])
+    stuffed: list[int] = []
+    ones = 0
+    for i, bit in enumerate(body):
+        stuffed.append(bit)
+        ones = ones + 1 if bit == 1 else 0
+        if ones == 2 and i + 1 < len(body):
+            stuffed.append(0)
+            ones = 0
+    return list(config.preamble_bits) + stuffed
 
 
 def encode_strobe_samples(
@@ -186,10 +192,23 @@ def _binarize_samples(
     if contrast < config.min_contrast:
         return samples[0].timestamp_s, contrast, []
     thresh = config.threshold if config.threshold is not None else 0.5 * (low + high)
-    t0 = samples[0].timestamp_s
+    bp = config.bit_period_s
+    t_first = samples[0].timestamp_s
+    edges = [
+        0.5 * (samples[i - 1].timestamp_s + samples[i].timestamp_s)
+        for i in range(1, len(samples))
+        if (samples[i - 1].intensity >= thresh) != (samples[i].intensity >= thresh)
+    ]
+    if edges:
+        sin_s = sum(math.sin(2.0 * math.pi * ((e - t_first) % bp) / bp) for e in edges)
+        cos_s = sum(math.cos(2.0 * math.pi * ((e - t_first) % bp) / bp) for e in edges)
+        phase = (math.atan2(sin_s, cos_s) / (2.0 * math.pi) * bp) % bp
+        t0 = t_first + phase - (bp if phase > 1e-9 else 0.0)
+    else:
+        t0 = t_first
     buckets: dict[int, list[float]] = {}
     for s in samples:
-        slot = int(math.floor((s.timestamp_s - t0) / config.bit_period_s + 1e-9))
+        slot = int(math.floor((s.timestamp_s - t0) / bp + 1e-9))
         buckets.setdefault(slot, []).append(s.intensity)
     max_slot = max(buckets)
     bits: list[Optional[int]] = []
@@ -208,25 +227,34 @@ def _decode_frame_at(
     contrast: float,
 ) -> Optional[StrobeFrame]:
     plen = len(config.preamble_bits)
-    frame_len = plen + config.id_bits + (1 if config.parity_bit else 0)
-    window = bits[idx : idx + frame_len]
-    if len(window) < frame_len or any(b is None for b in window):
+    need = config.id_bits + (1 if config.parity_bit else 0)
+    if idx + plen + need > len(bits) or tuple(bits[idx : idx + plen]) != config.preamble_bits:
         return None
-    if tuple(window[:plen]) != config.preamble_bits:
-        return None
-    payload = [int(b) for b in window[plen : plen + config.id_bits] if b is not None]
+    raw: list[int] = []
+    pos, ones = idx + plen, 0
+    while len(raw) < need:
+        if pos >= len(bits) or bits[pos] is None:
+            return None
+        bit = int(bits[pos])
+        pos += 1
+        raw.append(bit)
+        ones = ones + 1 if bit == 1 else 0
+        if ones == 2 and len(raw) < need:
+            if pos >= len(bits) or bits[pos] != 0:
+                return None
+            pos += 1
+            ones = 0
+    payload = raw[: config.id_bits]
     beacon_id = 0
     for bit in payload:
         beacon_id = (beacon_id << 1) | bit
-    parity_valid = True
-    if config.parity_bit:
-        parity_valid = window[plen + config.id_bits] == (sum(payload) & 1)
+    parity_valid = (raw[config.id_bits] == (sum(payload) & 1)) if config.parity_bit else True
     return StrobeFrame(
         beacon_id=beacon_id,
         band=band,
         frame_start_s=t0 + idx * config.bit_period_s,
         bit_period_s=config.bit_period_s,
-        bit_count=frame_len,
+        bit_count=pos - idx,
         contrast_ratio=contrast,
         parity_valid=parity_valid,
     )
@@ -241,15 +269,14 @@ def decode_strobe_stream(
     validate_strobe_config(config)
     band = _validate_samples(samples)
     t0, contrast, bits = _binarize_samples(samples, config)
-    frame_len = len(config.preamble_bits) + config.id_bits + (1 if config.parity_bit else 0)
+    min_len = len(config.preamble_bits) + config.id_bits + (1 if config.parity_bit else 0)
     frames: list[StrobeFrame] = []
     idx = 0
-    while idx + frame_len <= len(bits):
+    while idx + min_len <= len(bits):
         frame = _decode_frame_at(bits, idx, config, band, t0, contrast)
-        if frame is not None:
-            if not require_valid_parity or frame.parity_valid:
-                frames.append(frame)
-            idx += frame_len
+        if frame is not None and (not require_valid_parity or frame.parity_valid):
+            frames.append(frame)
+            idx += frame.bit_count
         else:
             idx += 1
     return frames
