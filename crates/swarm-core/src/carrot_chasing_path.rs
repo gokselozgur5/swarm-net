@@ -99,3 +99,76 @@ pub fn compute_carrot_chasing(
         cross_track_error,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> CarrotChasingConfig {
+        CarrotChasingConfig {
+            lookahead_dist: 2.0,
+            yaw_gain: 1.5,
+            max_yaw_rate: 1.0,
+        }
+    }
+
+    #[test]
+    fn test_on_path_tracking_and_clamped_carrot() {
+        let out = compute_carrot_chasing(
+            Point2D { x: 1.0, y: 0.0 },
+            0.0,
+            Point2D { x: 0.0, y: 0.0 },
+            Point2D { x: 2.5, y: 0.0 },
+            cfg(),
+        )
+        .unwrap();
+        assert!((out.carrot_point.x - 2.5).abs() < 1e-9);
+        assert!(out.yaw_rate_cmd.abs() < 1e-9);
+        assert!(out.cross_track_error.abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_cross_track_and_yaw_saturation() {
+        let out = compute_carrot_chasing(
+            Point2D { x: 0.0, y: 2.0 },
+            -std::f64::consts::FRAC_PI_2,
+            Point2D { x: 0.0, y: 0.0 },
+            Point2D { x: 10.0, y: 0.0 },
+            cfg(),
+        )
+        .unwrap();
+        assert!(out.yaw_rate_cmd > 0.0 && out.yaw_rate_cmd <= 1.0);
+        assert!((out.cross_track_error + 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_error_guards() {
+        let p = Point2D { x: 0.0, y: 0.0 };
+        let end = Point2D { x: 5.0, y: 0.0 };
+        assert_eq!(
+            compute_carrot_chasing(
+                Point2D {
+                    x: f64::NAN,
+                    y: 0.0
+                },
+                0.0,
+                p,
+                end,
+                cfg()
+            ),
+            Err(CarrotChasingError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_carrot_chasing(p, 0.0, p, p, cfg()),
+            Err(CarrotChasingError::ZeroLengthSegment)
+        );
+        let bad_cfg = CarrotChasingConfig {
+            lookahead_dist: 0.0,
+            ..cfg()
+        };
+        assert_eq!(
+            compute_carrot_chasing(p, 0.0, p, end, bad_cfg),
+            Err(CarrotChasingError::InvalidConfig)
+        );
+    }
+}
