@@ -83,3 +83,52 @@ impl GossipDigest {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(key: &str, version: u64) -> DigestEntry {
+        DigestEntry {
+            key: key.to_string(),
+            version,
+        }
+    }
+
+    #[test]
+    fn rejects_empty_and_duplicate_keys() {
+        assert_eq!(
+            GossipDigest::from_entries(&[entry("  ", 1)]),
+            Err(DigestError::EmptyKey)
+        );
+        assert_eq!(
+            GossipDigest::from_entries(&[entry("k1", 1), entry("k1", 2)]),
+            Err(DigestError::DuplicateKey("k1".to_string()))
+        );
+    }
+
+    #[test]
+    fn computes_pull_and_push_deltas_and_merges() {
+        let mut local = GossipDigest::from_entries(&[
+            entry("a", 2),
+            entry("b", 1),
+            entry("c", 5),
+        ])
+        .unwrap();
+        let remote = GossipDigest::from_entries(&[
+            entry("a", 2),
+            entry("b", 4),
+            entry("d", 3),
+        ])
+        .unwrap();
+
+        let delta = local.compute_delta(&remote);
+        assert_eq!(delta.pull_keys, vec!["b", "d"]);
+        assert_eq!(delta.push_keys, vec!["c"]);
+
+        local.merge_remote(&remote);
+        assert_eq!(local.entries.get("b"), Some(&4));
+        assert_eq!(local.entries.get("c"), Some(&5));
+        assert_eq!(local.entries.get("d"), Some(&3));
+    }
+}
