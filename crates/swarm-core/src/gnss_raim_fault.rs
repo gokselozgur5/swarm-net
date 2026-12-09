@@ -47,3 +47,43 @@ pub fn validate_inputs(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> Resu
     }
     Ok(())
 }
+
+fn compute_sse(residuals: &[f64], skip: Option<usize>) -> f64 {
+    residuals
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| Some(*i) != skip)
+        .map(|(_, r)| r * r)
+        .sum()
+}
+
+fn test_stat(sse: f64, n: usize) -> f64 {
+    (sse / (n.saturating_sub(4).max(1) as f64)).sqrt()
+}
+
+/// Run RAIM pseudorange residual fault detection and single-satellite exclusion.
+pub fn detect_and_exclude(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> RaimResult {
+    if let Err(status) = validate_inputs(prns, residuals, cfg) {
+        return RaimResult { status, sse: 0.0, test_statistic: 0.0, max_residual_prn: None };
+    }
+    let n = residuals.len();
+    let sse = compute_sse(residuals, None);
+    let stat = test_stat(sse, n);
+    let max_idx = residuals
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| a.abs().total_cmp(&b.abs()))
+        .map(|(i, _)| i)
+        .unwrap_or(0);
+    let max_prn = Some(prns[max_idx]);
+    if stat <= cfg.threshold {
+        return RaimResult { status: RaimStatus::Clean, sse, test_statistic: stat, max_residual_prn: max_prn };
+    }
+    let sub_stat = test_stat(compute_sse(residuals, Some(max_idx)), n - 1);
+    let status = if n - 1 >= 5 && sub_stat <= cfg.threshold {
+        RaimStatus::FaultDetected { excluded_prn: prns[max_idx] }
+    } else {
+        RaimStatus::Unrecoverable
+    };
+    RaimResult { status, sse, test_statistic: stat, max_residual_prn: max_prn }
+}
