@@ -3,7 +3,7 @@
 use std::fmt;
 
 pub const PREAMBLE_BYTE: u8 = 0xAA;
-pub const DEFAULT_SYNC_WORD: u16 = 0x2DD4;
+pub const DEFAULT_SYNC_WORD: u16 = 0x2DD5;
 pub const MAX_PAYLOAD_LEN: usize = 255;
 
 /// Errors returned by acoustic FSK framing, guard, and modulation operations.
