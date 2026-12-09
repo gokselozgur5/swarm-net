@@ -54,16 +54,22 @@ impl ThermalConfig {
             return Err(ThermalError::NonFiniteInput);
         }
         if self.thermal_capacitance_j_per_k <= 0.0 || self.thermal_resistance_k_per_w <= 0.0 {
-            return Err(ThermalError::InvalidParameter("thermal_rc_must_be_positive"));
+            return Err(ThermalError::InvalidParameter(
+                "thermal_rc_must_be_positive",
+            ));
         }
         if self.copper_resistance_ohm < 0.0 || self.temp_coeff_per_k < 0.0 {
-            return Err(ThermalError::InvalidParameter("resistance_must_be_non_negative"));
+            return Err(ThermalError::InvalidParameter(
+                "resistance_must_be_non_negative",
+            ));
         }
         if self.t_derate_full_c <= self.t_derate_start_c {
             return Err(ThermalError::InvalidParameter("invalid_derate_window"));
         }
         if !(0.0..=1.0).contains(&self.min_derate_factor) {
-            return Err(ThermalError::InvalidParameter("min_derate_factor_out_of_range"));
+            return Err(ThermalError::InvalidParameter(
+                "min_derate_factor_out_of_range",
+            ));
         }
         Ok(())
     }
@@ -83,7 +89,10 @@ impl MotorThermalModel {
         if !initial_temp_c.is_finite() {
             return Err(ThermalError::NonFiniteInput);
         }
-        Ok(Self { config, temp_c: initial_temp_c })
+        Ok(Self {
+            config,
+            temp_c: initial_temp_c,
+        })
     }
 
     /// Current estimated winding temperature in Celsius.
@@ -107,8 +116,17 @@ impl MotorThermalModel {
     }
 
     /// Advance the thermal state by `dt_s` seconds and return limited thrust.
-    pub fn step(&mut self, current_a: f64, ambient_c: f64, dt_s: f64, thrust_cmd: f64) -> Result<f64, ThermalError> {
-        if ![current_a, ambient_c, dt_s, thrust_cmd].iter().all(|v| v.is_finite()) {
+    pub fn step(
+        &mut self,
+        current_a: f64,
+        ambient_c: f64,
+        dt_s: f64,
+        thrust_cmd: f64,
+    ) -> Result<f64, ThermalError> {
+        if ![current_a, ambient_c, dt_s, thrust_cmd]
+            .iter()
+            .all(|v| v.is_finite())
+        {
             return Err(ThermalError::NonFiniteInput);
         }
         if dt_s < 0.0 {
@@ -120,5 +138,48 @@ impl MotorThermalModel {
         let p_cool = (self.temp_c - ambient_c) / self.config.thermal_resistance_k_per_w;
         self.temp_c += ((p_loss - p_cool) / self.config.thermal_capacitance_j_per_k) * dt_s;
         Ok(thrust_cmd * self.derate_factor())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_finite_and_negative_dt() {
+        let mut m = MotorThermalModel::new(ThermalConfig::default(), 25.0).unwrap();
+        assert_eq!(
+            m.step(f64::NAN, 25.0, 0.1, 1.0),
+            Err(ThermalError::NonFiniteInput)
+        );
+        assert_eq!(
+            m.step(10.0, f64::INFINITY, 0.1, 1.0),
+            Err(ThermalError::NonFiniteInput)
+        );
+        assert_eq!(
+            m.step(10.0, 25.0, -0.01, 1.0),
+            Err(ThermalError::InvalidParameter("dt_s_must_be_non_negative"))
+        );
+        assert!(MotorThermalModel::new(ThermalConfig::default(), f64::NAN).is_err());
+    }
+
+    #[test]
+    fn heats_up_and_derates_smoothly() {
+        let cfg = ThermalConfig::default();
+        let mut m = MotorThermalModel::new(cfg, 25.0).unwrap();
+        assert!((m.derate_factor() - 1.0).abs() < 1e-12);
+        for _ in 0..400 {
+            let _ = m.step(35.0, 25.0, 0.5, 1.0).unwrap();
+        }
+        assert!(m.temp_c() > cfg.t_derate_start_c);
+        let limited = m.step(35.0, 25.0, 0.5, 0.8).unwrap();
+        assert!(limited < 0.8 && limited >= 0.8 * cfg.min_derate_factor);
+    }
+
+    #[test]
+    fn clamps_at_min_derate_above_full_temp() {
+        let cfg = ThermalConfig::default();
+        let m = MotorThermalModel::new(cfg, 140.0).unwrap();
+        assert!((m.derate_factor() - cfg.min_derate_factor).abs() < 1e-12);
     }
 }
