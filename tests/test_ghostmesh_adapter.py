@@ -96,3 +96,9 @@ class TestGhostMeshAdapter(unittest.TestCase):
         raw = struct.pack(">4sBBIIH", b"GM01", 1, 3, 1, 1, 0)
         with self.assertRaises(ValueError):
             decode_wire_frame(raw)
+
+    def test_encode_wire_frame_rejects_non_finite_floats(self) -> None:
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    encode_wire_frame(FRAME_BEACON, {"node_id": "d1", "battery": bad})
