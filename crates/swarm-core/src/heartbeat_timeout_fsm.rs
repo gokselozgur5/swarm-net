@@ -102,3 +102,38 @@ impl HeartbeatTimeoutFsm {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config() {
+        assert!(HeartbeatTimeoutConfig::new(0.0, 2.0, 2).is_err());
+        assert!(HeartbeatTimeoutConfig::new(f64::NAN, 2.0, 2).is_err());
+        assert!(HeartbeatTimeoutConfig::new(1.0, 1.0, 2).is_err());
+        assert!(HeartbeatTimeoutConfig::new(1.0, f64::INFINITY, 2).is_err());
+        assert!(HeartbeatTimeoutConfig::new(1.0, 2.0, 0).is_err());
+    }
+
+    #[test]
+    fn transitions_degraded_lost_and_hysteresis_recovery() {
+        let cfg = HeartbeatTimeoutConfig::new(1.0, 3.0, 2).unwrap();
+        let mut fsm = HeartbeatTimeoutFsm::new(cfg, 10.0).unwrap();
+        assert_eq!(fsm.state(), LinkState::Healthy);
+        assert_eq!(fsm.tick(11.0).unwrap(), LinkState::Degraded);
+        assert_eq!(fsm.tick(13.5).unwrap(), LinkState::Lost);
+        assert!((fsm.lost_duration_s(14.5) - 1.5).abs() < 1e-9);
+        assert_eq!(fsm.on_heartbeat(14.5).unwrap(), LinkState::Lost);
+        assert_eq!(fsm.on_heartbeat(15.0).unwrap(), LinkState::Healthy);
+        assert_eq!(fsm.lost_duration_s(15.0), 0.0);
+    }
+
+    #[test]
+    fn rejects_non_monotonic_or_non_finite_time() {
+        let cfg = HeartbeatTimeoutConfig::new(1.0, 3.0, 2).unwrap();
+        let mut fsm = HeartbeatTimeoutFsm::new(cfg, 10.0).unwrap();
+        assert!(fsm.tick(9.5).is_err());
+        assert!(fsm.on_heartbeat(f64::NAN).is_err());
+    }
+}
