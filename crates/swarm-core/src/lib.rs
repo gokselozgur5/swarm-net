@@ -707,7 +707,7 @@ pub use trapezoid_vel_profile::{
 };
 pub mod rdp_path_simplifier;
 pub use rdp_path_simplifier::{
-    point_to_segment_distance_3d, simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint,
+    simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint,
 };
 
 #[cfg(test)]
