@@ -288,4 +288,44 @@ mod tests {
         assert!(tracker.get(IcaoAddress(0x111111)).is_none());
         assert!(tracker.get(IcaoAddress(0x222222)).is_some());
     }
+
+    #[test]
+    fn decode_velocity_reference_frames_and_subtypes() {
+        let assert_vel = |frame: &[u8; 14], exp_spd: f64, exp_hdg: f64| {
+            let decoded = decode_df17_frame(frame).unwrap();
+            match decoded.payload {
+                AdsbPayload::AirborneVelocity {
+                    speed_kts,
+                    heading_deg,
+                } => {
+                    assert!((speed_kts - exp_spd).abs() < 0.05, "speed={speed_kts}");
+                    assert!((heading_deg - exp_hdg).abs() < 0.05, "hdg={heading_deg}");
+                }
+                other => panic!("unexpected payload: {other:?}"),
+            }
+        };
+
+        // TC 19, ST 1 reference frame: 159.20 kt, 182.88 deg.
+        let st1 = [
+            0x8D, 0x48, 0x50, 0x20, 0x99, 0x44, 0x09, 0x94, 0x08, 0x38, 0x17, 0x5B, 0x28, 0x4F,
+        ];
+        assert_vel(&st1, 159.20, 182.88);
+
+        // TC 19, ST 3 reference frame: TAS 375 kt, heading 243.98 deg.
+        let st3 = [
+            0x8D, 0xA0, 0x5F, 0x21, 0x9B, 0x06, 0xB6, 0xAF, 0x18, 0x94, 0x00, 0xCB, 0xC3, 0x3F,
+        ];
+        assert_vel(&st3, 375.0, 243.98);
+
+        // TC 19, ST 2 supersonic (x4): ew_raw=101 -> 400 kt E, ns_raw=1 -> 0 kt N.
+        let st2 = build_df17(0xABCDEF, [(19 << 3) | 2, 0, 101, 0, 0x20, 0, 0]);
+        assert_vel(&st2, 400.0, 90.0);
+
+        // Missing V-NS component (ns_raw=0) must not produce a valid velocity.
+        let missing_ns = build_df17(0xABCDEF, [(19 << 3) | 1, 0, 101, 0, 0, 0, 0]);
+        assert_eq!(
+            decode_df17_frame(&missing_ns).unwrap().payload,
+            AdsbPayload::Other { type_code: 19 }
+        );
+    }
 }
