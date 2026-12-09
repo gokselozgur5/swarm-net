@@ -60,30 +60,106 @@ impl MicArray {
         if arrival_times.len() != self.positions.len() {
             return Err(AcousticError::InsufficientMics);
         }
-        let (mut dx, mut dy, mut dz) = (0.0, 0.0, 0.0);
+        if arrival_times.iter().any(|t| !t.is_finite()) {
+            return Err(AcousticError::SingularGeometry);
+        }
+        let (mut g, mut b) = ([[0.0; 3]; 3], [0.0; 3]);
         for i in 0..self.positions.len() {
             for j in (i + 1)..self.positions.len() {
-                let (vx, vy, vz) = (
+                let v = [
                     self.positions[j].x - self.positions[i].x,
                     self.positions[j].y - self.positions[i].y,
                     self.positions[j].z - self.positions[i].z,
-                );
-                let norm = (vx * vx + vy * vy + vz * vz).sqrt();
-                if norm > 1e-9 {
-                    let w = ((arrival_times[i] - arrival_times[j]) * self.config.speed_of_sound)
-                        / (norm * norm);
-                    dx += vx * w;
-                    dy += vy * w;
-                    dz += vz * w;
+                ];
+                let y = (arrival_times[i] - arrival_times[j]) * self.config.speed_of_sound;
+                for r in 0..3 {
+                    b[r] += v[r] * y;
+                    for k in 0..3 {
+                        g[r][k] += v[r] * v[k];
+                    }
                 }
             }
         }
-        let len = (dx * dx + dy * dy + dz * dz).sqrt();
-        if len < 1e-9 {
+        let tr = g[0][0] + g[1][1] + g[2][2];
+        if !tr.is_finite() || tr <= 1e-18 {
             return Err(AcousticError::SingularGeometry);
         }
-        Ok(Vec3::new(dx / len, dy / len, dz / len))
+        let u =
+            solve_3x3(&g, &b, tr).map_or_else(|| solve_planar(&self.positions, &g, &b, tr), Ok)?;
+        let len = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+        if !len.is_finite() || len < 1e-9 {
+            return Err(AcousticError::SingularGeometry);
+        }
+        Ok(Vec3::new(u[0] / len, u[1] / len, u[2] / len))
     }
+}
+
+fn solve_3x3(g: &[[f64; 3]; 3], b: &[f64; 3], tr: f64) -> Option<[f64; 3]> {
+    let c00 = g[1][1] * g[2][2] - g[1][2] * g[2][1];
+    let c01 = g[1][2] * g[2][0] - g[1][0] * g[2][2];
+    let c02 = g[1][0] * g[2][1] - g[1][1] * g[2][0];
+    let det = g[0][0] * c00 + g[0][1] * c01 + g[0][2] * c02;
+    if det.abs() <= 1e-12 * tr.powi(3) {
+        return None;
+    }
+    let c11 = g[0][0] * g[2][2] - g[0][2] * g[2][0];
+    let c12 = g[0][1] * g[2][0] - g[0][0] * g[2][1];
+    let c22 = g[0][0] * g[1][1] - g[0][1] * g[1][0];
+    Some([
+        (c00 * b[0] + c01 * b[1] + c02 * b[2]) / det,
+        (c01 * b[0] + c11 * b[1] + c12 * b[2]) / det,
+        (c02 * b[0] + c12 * b[1] + c22 * b[2]) / det,
+    ])
+}
+
+fn solve_planar(
+    pos: &[Vec3],
+    g: &[[f64; 3]; 3],
+    b: &[f64; 3],
+    tr: f64,
+) -> Result<[f64; 3], AcousticError> {
+    let dot = |a: [f64; 3], c: [f64; 3]| a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    let mat_v = |v: [f64; 3]| [dot(g[0], v), dot(g[1], v), dot(g[2], v)];
+    let p0 = pos[0];
+    let e1 = pos
+        .iter()
+        .skip(1)
+        .map(|p| [p.x - p0.x, p.y - p0.y, p.z - p0.z])
+        .find_map(|v| {
+            let n = dot(v, v).sqrt();
+            (n > 1e-9).then_some([v[0] / n, v[1] / n, v[2] / n])
+        })
+        .ok_or(AcousticError::SingularGeometry)?;
+    let e2 = pos
+        .iter()
+        .skip(1)
+        .filter_map(|p| {
+            let d = [p.x - p0.x, p.y - p0.y, p.z - p0.z];
+            let proj = dot(d, e1);
+            let w = [
+                d[0] - proj * e1[0],
+                d[1] - proj * e1[1],
+                d[2] - proj * e1[2],
+            ];
+            let n = dot(w, w).sqrt();
+            (n > 1e-9).then_some((n, [w[0] / n, w[1] / n, w[2] / n]))
+        })
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .ok_or(AcousticError::SingularGeometry)?
+        .1;
+    let (ge1, ge2) = (mat_v(e1), mat_v(e2));
+    let (g11, g12, g22) = (dot(e1, ge1), dot(e1, ge2), dot(e2, ge2));
+    let det2 = g11 * g22 - g12 * g12;
+    if det2.abs() <= 1e-12 * tr * tr {
+        return Err(AcousticError::SingularGeometry);
+    }
+    let (b1, b2) = (dot(e1, *b), dot(e2, *b));
+    let (u1, u2) = ((g22 * b1 - g12 * b2) / det2, (g11 * b2 - g12 * b1) / det2);
+    Ok([
+        e1[0] * u1 + e2[0] * u2,
+        e1[1] * u1 + e2[1] * u2,
+        e1[2] * u1 + e2[2] * u2,
+    ])
 }
 
 fn dist(a: Vec3, b: Vec3) -> f64 {
@@ -127,8 +203,8 @@ mod tests {
             .map(|p| dist(*p, src) / arr.config.speed_of_sound)
             .collect();
         let bearing = arr.estimate_bearing(&times).unwrap();
-        assert!(bearing.x > 0.8);
-        assert!(bearing.y.abs() < 0.4);
+        assert!(bearing.x > 0.999);
+        assert!(bearing.y.abs() < 0.01);
     }
 
     #[test]
