@@ -55,6 +55,8 @@ def project_halfspace(u: Vec3, normal: Vec3, rhs: float) -> Vec3:
 
 def clamp_speed(v: Vec3, max_speed: float) -> Vec3:
     """Clamp 3D velocity vector magnitude to max_speed."""
+    if max_speed <= 0.0:
+        return (0.0, 0.0, 0.0)
     spd = math.sqrt(_norm_sq(v))
     if spd <= max_speed or spd <= 1e-12:
         return v
@@ -85,6 +87,8 @@ class CBFSafetyFilter:
         neighbors: list[Vec3] | None = None,
     ) -> Vec3:
         """Return minimally modified safe 3D velocity."""
+        if not all(math.isfinite(x) for x in pos) or not all(math.isfinite(x) for x in u_nom):
+            raise ValueError("pos and u_nom must contain finite values")
         u = u_nom
         cfg = self.config
         constraints: list[tuple[Vec3, float]] = []
