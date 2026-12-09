@@ -105,3 +105,14 @@ def test_closed_loop_approach_flare_and_touchdown() -> None:
     assert ApproachPhase.FLARE in phases
     assert ApproachPhase.TOUCHDOWN in phases
     assert abs(pos.y) < 0.1
+
+
+def test_lateral_error_sign_matches_rust_cross_track_convention() -> None:
+    """Lateral error is positive to the right of the inbound course (matching Rust)."""
+    cfg = GlideslopeConfig(glideslope_deg=5.0)
+    corridor = ApproachCorridor(touchdown=Vec3(0.0, 0.0, 0.0), approach_heading_rad=0.0)
+    on_beam_z = 100.0 * math.tan(math.radians(5.0))
+    err = compute_glideslope_error(Vec3(-100.0, -3.0, on_beam_z + 4.0), corridor, cfg)
+    assert err.along_track_m == pytest.approx(100.0)
+    assert err.vertical_error_m == pytest.approx(4.0)
+    assert err.lateral_error_m == pytest.approx(3.0)
