@@ -12,8 +12,14 @@ class VoronoiCoverage:
     """Discrete Lloyd algorithm for multi-agent Voronoi coverage."""
 
     def __init__(self, width: float, height: float, resolution: int = 20) -> None:
-        if width <= 0 or height <= 0 or resolution < 2:
-            raise ValueError("width, height must be positive and resolution >= 2")
+        if (
+            not math.isfinite(width)
+            or not math.isfinite(height)
+            or width <= 0
+            or height <= 0
+            or resolution < 2
+        ):
+            raise ValueError("width, height must be positive finite and resolution >= 2")
         self.width = float(width)
         self.height = float(height)
         self.resolution = int(resolution)
