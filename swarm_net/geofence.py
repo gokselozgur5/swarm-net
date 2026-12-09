@@ -261,11 +261,12 @@ class NoFlyCylinder:
             return False
         center_x, center_y, radius, min_z, max_z = self._measured()
         margin = _margin(margin)
+        z0, z1 = (min_z, max_z) if min_z <= max_z else (max_z, min_z)
         clipped = _clip_axis(
             start.z,
             end.z - start.z,
-            min_z - margin,
-            max_z + margin,
+            z0 - margin,
+            z1 + margin,
             0.0,
             1.0,
         )
@@ -329,9 +330,9 @@ class NoFlyBox:
         lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
         t_lo, t_hi = 0.0, 1.0
         for v0, dv, a, b in (
-            (start.x, end.x - start.x, lo.x, hi.x),
-            (start.y, end.y - start.y, lo.y, hi.y),
-            (start.z, end.z - start.z, lo.z, hi.z),
+            (start.x, end.x - start.x, *self._axis(lo.x, hi.x)),
+            (start.y, end.y - start.y, *self._axis(lo.y, hi.y)),
+            (start.z, end.z - start.z, *self._axis(lo.z, hi.z)),
         ):
             clipped = _clip_axis(v0, dv, a - margin, b + margin, t_lo, t_hi)
             if clipped is None:
