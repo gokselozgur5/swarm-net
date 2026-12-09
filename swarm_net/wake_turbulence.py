@@ -139,13 +139,20 @@ def compute_wake_cone_geometry(
     else:
         ux, uy, uz = vx / speed, vy / speed, vz / speed
         downstream_m = -(dx * ux + dy * uy + dz * uz)
-        horiz = math.hypot(ux, uy)
-        lx, ly = (-uy / horiz, ux / horiz) if horiz > 1e-6 else (1.0, 0.0)
-        lateral_m = abs(dx * lx + dy * ly)
         age_s = max(0.0, downstream_m) / speed
-        wake_z = source.position_m[2] - downstream_m * uz - cfg.downwash_sink_mps * age_s
-        vert_m = follower.position_m[2] - wake_z
-        radial_m = math.hypot(lateral_m, vert_m)
+        sink = cfg.downwash_sink_mps * age_s
+        px = dx + downstream_m * ux - sink * uz * ux
+        py = dy + downstream_m * uy - sink * uz * uy
+        pz = dz + downstream_m * uz + sink * (1.0 - uz * uz)
+        radial_m = math.sqrt(px * px + py * py + pz * pz)
+        horiz = math.hypot(ux, uy)
+        if horiz > 1e-6:
+            lx, ly = -uy / horiz, ux / horiz
+            lateral_m = abs(px * lx + py * ly)
+            vert_m = (-px * ux * uz - py * uy * uz) / horiz + pz * horiz
+        else:
+            lateral_m = math.hypot(px, py)
+            vert_m = 0.0
     cone_r = 0.5 * source.wingspan_or_rotor_m + max(0.0, downstream_m) * math.tan(math.radians(cfg.cone_half_angle_deg))
     inside = 0.0 <= downstream_m <= cfg.max_wake_distance_m and radial_m <= cone_r
     return WakeConeGeometry(is_hover, downstream_m, lateral_m, vert_m, radial_m, cone_r, age_s, inside)
