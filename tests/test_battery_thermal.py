@@ -50,3 +50,17 @@ def test_classify_thermal_alert_missing_reading(temp_c: float) -> None:
 @pytest.mark.parametrize("temp_c", [float("nan"), float("-inf"), float("inf")])
 def test_invalid_temperature_allows_no_power(temp_c: float) -> None:
     assert compute_derating_factor(temp_c) == 0.0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"power_loss_w": float("nan"), "dt_s": 1.0},
+        {"power_loss_w": 10.0, "dt_s": float("nan")},
+        {"power_loss_w": 10.0, "dt_s": float("inf")},
+    ],
+)
+def test_step_thermal_state_rejects_non_finite_inputs(kwargs):
+    state = ThermalState(temp_c=30.0)
+    with pytest.raises(ValueError, match="finite"):
+        step_thermal_state(state, **kwargs)
