@@ -28,6 +28,12 @@ class AStarConfig:
     min_z: float = 0.0
     max_z: float = 200.0
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.resolution) or self.resolution <= 0.0:
+            raise ValueError(
+                f"resolution must be finite and positive, got {self.resolution}"
+            )
+
 
 def _to_grid(pos: Vec3, res: float) -> GridIdx:
     return (round(pos.x / res), round(pos.y / res), round(pos.z / res))
