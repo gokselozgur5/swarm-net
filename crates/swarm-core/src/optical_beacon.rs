@@ -522,4 +522,43 @@ mod tests {
             Err(OpticalBeaconError::SingularGeometry)
         );
     }
+
+    #[test]
+    fn facing_and_same_way_near_collinear_observers_are_rejected() {
+        let cfg = TriangulationConfig::default();
+        let obs = |id, pos, az| BearingObservation {
+            observer_id: id,
+            observer_pos: pos,
+            azimuth_rad: az,
+            elevation_rad: 0.0,
+            snr_db: 12.0,
+            band: OpticalBand::Infrared850nm,
+        };
+        let alpha = 0.5_f64.atan2(50.0);
+        let facing = [
+            obs(1, Vec3::new(0.0, 0.0, 0.0), alpha),
+            obs(
+                2,
+                Vec3::new(100.0, 0.0, 0.0),
+                std::f64::consts::PI - alpha - 0.005,
+            ),
+        ];
+        assert_eq!(
+            localize_optical_beacon(&facing, &cfg),
+            Err(OpticalBeaconError::SingularGeometry)
+        );
+        let same_way = [
+            obs(1, Vec3::new(0.0, 0.0, 0.0), alpha),
+            obs(2, Vec3::new(0.0, 1.0, 0.0), alpha - 0.025),
+        ];
+        assert_eq!(
+            localize_optical_beacon(&same_way, &cfg),
+            Err(OpticalBeaconError::SingularGeometry)
+        );
+        let orthogonal = [
+            obs(1, Vec3::new(0.0, 0.0, 0.0), 0.0),
+            obs(2, Vec3::new(50.0, -50.0, 0.0), std::f64::consts::FRAC_PI_2),
+        ];
+        assert!(localize_optical_beacon(&orthogonal, &cfg).is_ok());
+    }
 }
