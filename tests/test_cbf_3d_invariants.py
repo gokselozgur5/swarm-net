@@ -1,0 +1,29 @@
+"""Deterministic invariant and boundary tests for swarm_net.cbf_3d."""
+
+import math
+import pytest
+
+from swarm_net.cbf_3d import CBFConfig, CBFSafetyFilter, Obstacle3D
+
+
+def test_safe_nominal_control_preserved() -> None:
+    """Nominal velocity well inside safe region is returned unchanged."""
+    filt = CBFSafetyFilter(CBFConfig(max_speed=15.0))
+    pos = (0.0, 0.0, 20.0)
+    u_nom = (3.0, -2.0, 1.0)
+    obs = [Obstacle3D(center=(50.0, 0.0, 20.0), radius=2.0)]
+    u_safe = filt.filter_velocity(pos, u_nom, obstacles=obs, neighbors=[(0.0, 50.0, 20.0)])
+    assert u_safe == pytest.approx(u_nom, abs=1e-9)
+
+
+def test_unsafe_approaching_velocity_projected_to_safe_halfspace() -> None:
+    """Velocity heading straight into an obstacle is projected to the safe half-space."""
+    cfg = CBFConfig(alpha=2.0, max_speed=15.0)
+    filt = CBFSafetyFilter(cfg)
+    pos = (0.0, 0.0, 10.0)
+    obs = Obstacle3D(center=(3.0, 0.0, 10.0), radius=2.0)
+    u_safe = filt.filter_velocity(pos, (10.0, 0.0, 0.0), obstacles=[obs])
+    diff_x = pos[0] - obs.center[0]
+    h = diff_x * diff_x - obs.radius * obs.radius
+    assert 2.0 * diff_x * u_safe[0] >= -cfg.alpha * h - 1e-6
+    assert u_safe[0] < 10.0
