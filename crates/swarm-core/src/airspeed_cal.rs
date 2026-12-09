@@ -316,4 +316,29 @@ mod tests {
             Err(AirspeedCalError::InvalidDensity)
         );
     }
+
+    #[test]
+    fn estimate_with_density_computes_ias_from_calibrated_pressure() {
+        let mut cal = AirspeedCalibrator::new(PitotCalibration::default()).unwrap();
+        cal.calibrate_zero(&[14.0, 16.0]).unwrap();
+
+        let at_zero = cal
+            .estimate_with_density(15.0, SEA_LEVEL_DENSITY_KG_M3)
+            .unwrap();
+        assert_eq!(at_zero.corrected_dp_pa, 0.0);
+        assert_eq!(at_zero.ias_mps, 0.0);
+
+        let below_zero = cal
+            .estimate_with_density(10.0, SEA_LEVEL_DENSITY_KG_M3)
+            .unwrap();
+        assert_eq!(below_zero.ias_mps, 0.0);
+
+        cal.apply_fit(&[(110.0, 105.0), (510.0, 525.0), (1010.0, 1050.0)])
+            .unwrap();
+        let scaled = cal
+            .estimate_with_density(510.0, SEA_LEVEL_DENSITY_KG_M3)
+            .unwrap();
+        let expected_ias = dp_to_ias_mps(525.0).unwrap();
+        assert!((scaled.ias_mps - expected_ias).abs() < 1e-9);
+    }
 }
