@@ -67,7 +67,7 @@ impl Ekf6D {
 
     /// Propagate state and covariance forward by `dt` seconds.
     pub fn predict(&mut self, dt: f64) {
-        if dt <= 0.0 {
+        if !dt.is_finite() || dt <= 0.0 {
             return;
         }
         for i in 0..3 {
@@ -110,6 +110,9 @@ impl Ekf6D {
 impl Ekf6D {
     /// Update state and covariance with a 3D position measurement.
     pub fn update_position(&mut self, measured: Vec3) {
+        if !measured.x.is_finite() || !measured.y.is_finite() || !measured.z.is_finite() {
+            return;
+        }
         let z = [measured.x, measured.y, measured.z];
         let r = self.config.measurement_noise_pos;
         for axis in 0..3 {
