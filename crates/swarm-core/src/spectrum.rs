@@ -187,4 +187,18 @@ mod tests {
             Err(SpectrumError::InvalidChannel)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_signal_dbm_in_channel_snr() {
+        let mut alloc = SpectrumAllocator::new();
+        let ch = SpectrumChannel::new(1, 2412.0, 20.0, -95.0).unwrap();
+        alloc.register_channel(ch);
+
+        for signal in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                alloc.channel_snr_db(1, signal),
+                Err(SpectrumError::InvalidChannel)
+            );
+        }
+    }
 }
