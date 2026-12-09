@@ -69,3 +69,12 @@ def test_guard_advisory_descend_rth_latch_and_reset() -> None:
     assert recovered.severity == IcingSeverity.NOMINAL and recovered.rth_latched is False
     with pytest.raises(ValueError):
         guard.evaluate(IcingSample(6.0, 18.0, 5.0, 15.0, 15.0, 20.0, 20.0))
+
+
+def test_rejects_invalid_prev_ema() -> None:
+    for bad in (float("nan"), float("inf"), -0.1):
+        with pytest.raises(ValueError):
+            analyze_thrust_efficiency(20.0, 18.0, prev_ema_drop=bad)
+        with pytest.raises(ValueError):
+            analyze_pitot_residual(15.0, 15.0, prev_ema_residual=bad)
+
