@@ -72,3 +72,20 @@ def test_filter_skips_non_finite_predict_displacement() -> None:
     trn.update(baro_alt=100.0, radar_agl=100.0 - tmap.height_at(10.0, 10.0))
     ex, ey, spread = trn.estimate()
     assert all(math.isfinite(v) for v in (ex, ey, spread))
+
+
+def test_terrain_map_rejects_invalid_resolution_and_non_finite_coords() -> None:
+    for bad_res in (0.0, -1.0, math.nan, math.inf):
+        bad_map = TerrainMap(grid=[[1.0, 2.0], [3.0, 4.0]], resolution=bad_res)
+        try:
+            bad_map.height_at(0.5, 0.5)
+            raise AssertionError(f"Expected ValueError for resolution={bad_res}")
+        except ValueError:
+            pass
+    good_map = TerrainMap(grid=[[1.0, 2.0], [3.0, 4.0]], resolution=1.0)
+    for bx, by in ((math.nan, 0.5), (0.5, math.inf)):
+        try:
+            good_map.height_at(bx, by)
+            raise AssertionError(f"Expected ValueError for ({bx}, {by})")
+        except ValueError:
+            pass
