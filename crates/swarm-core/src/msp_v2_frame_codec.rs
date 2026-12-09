@@ -97,3 +97,49 @@ pub fn decode_msp_v2(raw: &[u8]) -> Result<MspV2Frame, MspError> {
     }
     Ok(MspV2Frame { direction, flag, function, payload: raw[8..8 + payload_len].to_vec() })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_request_and_response() {
+        let frame = MspV2Frame {
+            direction: MspDirection::Request,
+            flag: 0x01,
+            function: 0x1042,
+            payload: vec![0xAA, 0xBB, 0xCC],
+        };
+        let wire = encode_msp_v2(&frame).unwrap();
+        assert_eq!(&wire[..3], b"$X<");
+        assert_eq!(decode_msp_v2(&wire).unwrap(), frame);
+
+        let err_frame = MspV2Frame {
+            direction: MspDirection::Error,
+            flag: 0,
+            function: 1,
+            payload: vec![],
+        };
+        let err_wire = encode_msp_v2(&err_frame).unwrap();
+        assert_eq!(decode_msp_v2(&err_wire).unwrap(), err_frame);
+    }
+
+    #[test]
+    fn rejects_invalid_preamble_direction_truncated_and_bad_crc() {
+        assert_eq!(decode_msp_v2(&[b'$', b'X']), Err(MspError::TruncatedFrame));
+        let mut wire = encode_msp_v2(&MspV2Frame {
+            direction: MspDirection::Response,
+            flag: 0,
+            function: 100,
+            payload: vec![1, 2],
+        })
+        .unwrap();
+        let last = wire.len() - 1;
+        wire[last] ^= 0xFF;
+        assert!(matches!(decode_msp_v2(&wire), Err(MspError::BadCrc { .. })));
+        wire[2] = b'?';
+        assert_eq!(decode_msp_v2(&wire), Err(MspError::InvalidDirection(b'?')));
+        wire[0] = b'!';
+        assert_eq!(decode_msp_v2(&wire), Err(MspError::InvalidPreamble));
+    }
+}
