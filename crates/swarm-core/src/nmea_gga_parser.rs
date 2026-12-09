@@ -87,3 +87,35 @@ pub fn parse_nmea_gga(sentence: &str) -> Result<GgaFix, NmeaError> {
         altitude_m,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_valid_gpgga_sentence() {
+        let s = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
+        let fix = parse_nmea_gga(s).unwrap();
+        assert_eq!(fix.utc_time, "123519");
+        assert!((fix.latitude_deg - 48.1173).abs() < 1e-4);
+        assert!((fix.longitude_deg - 11.516667).abs() < 1e-4);
+        assert_eq!(fix.fix_quality, 1);
+        assert_eq!(fix.satellites, 8);
+        assert!((fix.hdop - 0.9).abs() < 1e-6);
+        assert!((fix.altitude_m - 545.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rejects_bad_checksum_and_malformed_framing() {
+        let bad_csum = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*48";
+        assert_eq!(parse_nmea_gga(bad_csum), Err(NmeaError::InvalidChecksum));
+        assert_eq!(parse_nmea_gga("GPGGA,123519*47"), Err(NmeaError::MalformedFraming));
+    }
+
+    #[test]
+    fn rejects_unsupported_talker_and_bad_hemisphere() {
+        let rmc = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A";
+        assert_eq!(parse_nmea_gga(rmc), Err(NmeaError::InvalidFieldCount));
+        assert_eq!(ddmm_to_decimal_deg("4807.038", "X"), Err(NmeaError::InvalidCoordinate));
+    }
+}
