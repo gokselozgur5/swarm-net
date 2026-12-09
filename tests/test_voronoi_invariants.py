@@ -27,3 +27,18 @@ def test_sites_remain_inside_bounding_box() -> None:
         for x, y in positions:
             assert 0.0 <= x <= cov.width
             assert 0.0 <= y <= cov.height
+
+
+def test_symmetric_initial_sites_remain_symmetric() -> None:
+    cov = VoronoiCoverage(width=10.0, height=10.0, resolution=20)
+    positions = [(2.0, 2.0), (8.0, 2.0), (2.0, 8.0), (8.0, 8.0)]
+    for _ in range(5):
+        positions = cov.step(positions, gain=0.5)
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = positions
+        assert math.isclose(x0 + x1, cov.width, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(y0, y1, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(x2 + x3, cov.width, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(y2, y3, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(y0 + y2, cov.height, rel_tol=1e-9, abs_tol=1e-9)
+        assert math.isclose(x0, x2, rel_tol=1e-9, abs_tol=1e-9)
+
