@@ -44,3 +44,33 @@ def test_bias_compensation_and_reset() -> None:
     assert pre.delta_q == pytest.approx((1.0, 0.0, 0.0, 0.0))
     pre.reset()
     assert pre.total_dt == 0.0
+
+
+@pytest.mark.parametrize(
+    "bad_sample",
+    [
+        ImuSample(accel=(math.nan, 0.0, 0.0), gyro=(0.0, 0.0, 0.0), dt=0.01),
+        ImuSample(accel=(0.0, math.inf, 0.0), gyro=(0.0, 0.0, 0.0), dt=0.01),
+        ImuSample(accel=(0.0, 0.0, 0.0), gyro=(0.0, 0.0, math.nan), dt=0.01),
+        ImuSample(accel=(0.0, 0.0, 0.0), gyro=(-math.inf, 0.0, 0.0), dt=0.01),
+        ImuSample(accel=(0.0, 0.0, 0.0), gyro=(0.0, 0.0, 0.0), dt=math.nan),
+        ImuSample(accel=(0.0, 0.0, 0.0), gyro=(0.0, 0.0, 0.0), dt=math.inf),
+    ],
+)
+def test_non_finite_sample_rejected_without_mutating_state(
+    bad_sample: ImuSample,
+) -> None:
+    pre = ImuPreintegrator()
+    valid = ImuSample(accel=(2.0, 0.0, 0.0), gyro=(0.0, 0.0, 0.0), dt=0.01)
+    pre.integrate(valid)
+    snapshot = (pre.delta_p, pre.delta_v, pre.delta_q, pre.total_dt)
+
+    with pytest.raises(ValueError):
+        pre.integrate(bad_sample)
+
+    assert (pre.delta_p, pre.delta_v, pre.delta_q, pre.total_dt) == snapshot
+
+    pre.integrate(valid)
+    assert all(math.isfinite(v) for v in (*pre.delta_p, *pre.delta_v, *pre.delta_q))
+    assert math.isfinite(pre.total_dt)
+    assert pre.total_dt == pytest.approx(0.02)
