@@ -11,6 +11,8 @@
 
 > **GhostMesh Wire Frame Compatibility:** Both Python (`swarm_net/ghostmesh_adapter.py`) and Rust (`crates/swarm-core/src/ghostmesh.rs`) use the shared 16-byte big-endian `GM01` binary header (`>4sBBIIH`: magic `GM01`, version `1`, kind, `u32` sender ID, `u32` sequence number, `u16` payload length). Python maps numeric node IDs directly to `u32` and hashes non-numeric string IDs with CRC32, carrying a compact UTF-8 JSON body in the payload. Rust `BeaconAdapter::build_beacon` emits an empty payload, which Python decodes using the header `sender_id` and `seq`. Cross-language hex fixture tests verify both directions.
 
+> **Acoustic Modem Frame Compatibility:** Python (`swarm_net/acoustic_modem.py`) and Rust (`crates/swarm-core/src/acoustic_modem.rs`) use distinct acoustic FSK frame layouts and sync words. Python frames `AA AA | 2D D4 | seq | len | payload | crc16` (sync word `0x2DD4`, default tones 1200/1800 Hz). Rust frames `AA AA AA AA | 2D D5 | src | dst | seq | len | payload | crc16` (sync word `0x2DD5`, default tones 12000/14000 Hz). Each modem rejects the other language's wire frame with a sync-word-not-found error rather than misparsing header fields.
+
 | Producer | Canonical leaf | Matching verifier | Named test |
 | --- | --- | --- | --- |
 | Python `canonicalize_leaf` in `swarm_net/mission_checksum.py` | UTF-8 JSON with sorted keys and compact separators (default encoding version 3, which escapes sequences starting with `__bin__`) | `verify_inclusion_proof` in the same module | `test_canonicalize_leaf_determinism_and_validation` in `tests/test_mission_checksum.py` |
