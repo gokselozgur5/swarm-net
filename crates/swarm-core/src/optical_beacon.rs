@@ -141,8 +141,8 @@ pub fn decode_strobe_pulses(
         let ratio = p.duration_ms / cfg.slot_duration_ms;
         let slots = ratio.round();
         if slots < 1.0
+            || slots > (28 - bits.len()) as f64
             || (ratio - slots).abs() > cfg.tolerance_ratio
-            || bits.len() + (slots as usize) > 28
         {
             return Err(OpticalBeaconError::InvalidStrobeSequence);
         }
