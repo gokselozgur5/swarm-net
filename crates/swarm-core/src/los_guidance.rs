@@ -208,4 +208,34 @@ mod tests {
             Err(LosError::InvalidConfig(_))
         ));
     }
+
+    #[test]
+    fn test_pn_intercept_pursuit_fallback_when_non_closing_or_hovering() {
+        let cfg = LosConfig::default();
+        let p0 = Vec3::default();
+        let tp = Vec3::new(100.0, 0.0, 0.0);
+        let static_hover = pn_intercept_accel(p0, p0, tp, p0, &cfg).unwrap();
+        assert!(static_hover.x > 0.0 && static_hover.norm() <= cfg.max_accel + 1e-9);
+        let receding = pn_intercept_accel(
+            p0,
+            p0,
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(5.0, 0.0, 0.0),
+            &cfg,
+        )
+        .unwrap();
+        assert!(receding.x > 0.0 && receding.norm() <= cfg.max_accel + 1e-9);
+        let behind = pn_intercept_accel(
+            p0,
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(-50.0, 50.0, 0.0),
+            p0,
+            &cfg,
+        )
+        .unwrap();
+        assert!(behind.x < 0.0 && behind.y > 0.0 && behind.norm() <= cfg.max_accel + 1e-9);
+        let opening_crossing =
+            pn_intercept_accel(p0, p0, tp, Vec3::new(3.0, 5.0, 0.0), &cfg).unwrap();
+        assert!(opening_crossing.x > 0.0 && opening_crossing.norm() <= cfg.max_accel + 1e-9);
+    }
 }
