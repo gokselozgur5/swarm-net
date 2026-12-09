@@ -62,6 +62,9 @@ def compute_cpa(
     intruder_vel: Vec3,
 ) -> tuple[float, float]:
     """Return (time_to_cpa, cpa_distance) in seconds and meters."""
+    for vec in (own_pos, own_vel, intruder_pos, intruder_vel):
+        if not (math.isfinite(vec.x) and math.isfinite(vec.y) and math.isfinite(vec.z)):
+            raise ValueError("position and velocity components must be finite")
     rx = intruder_pos.x - own_pos.x
     ry = intruder_pos.y - own_pos.y
     rz = intruder_pos.z - own_pos.z
