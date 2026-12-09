@@ -106,3 +106,55 @@ impl ServoSlewLimiter {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> ServoSlewConfig {
+        ServoSlewConfig {
+            min_deflection: -15.0,
+            max_deflection: 20.0,
+            max_pos_rate: 10.0,
+            max_neg_rate: 5.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_configs_and_inputs() {
+        let bad_bounds = ServoSlewConfig {
+            min_deflection: 10.0,
+            max_deflection: 5.0,
+            ..cfg()
+        };
+        assert_eq!(bad_bounds.validate(), Err(ServoSlewError::InvalidBounds));
+        let bad_rate = ServoSlewConfig {
+            max_neg_rate: 0.0,
+            ..cfg()
+        };
+        assert_eq!(bad_rate.validate(), Err(ServoSlewError::NonPositiveRate));
+        let mut lim = ServoSlewLimiter::new(cfg(), 0.0).unwrap();
+        assert_eq!(lim.step(f64::NAN, 0.1), Err(ServoSlewError::NonFiniteInput));
+        assert_eq!(lim.step(1.0, 0.0), Err(ServoSlewError::NonPositiveDt));
+    }
+
+    #[test]
+    fn enforces_asymmetric_slew_and_saturation_timer() {
+        let mut lim = ServoSlewLimiter::new(cfg(), 0.0).unwrap();
+        let s1 = lim.step(15.0, 1.0).unwrap();
+        assert!((s1.position - 10.0).abs() < 1e-9 && s1.rate_saturated && !s1.pos_saturated);
+        assert!((s1.sat_duration_s - 1.0).abs() < 1e-9);
+        let s2 = lim.step(0.0, 1.0).unwrap();
+        assert!((s2.position - 5.0).abs() < 1e-9 && s2.rate_saturated);
+        assert!((s2.sat_duration_s - 2.0).abs() < 1e-9);
+        let s3 = lim.step(5.0, 0.5).unwrap();
+        assert!(!s3.rate_saturated && !s3.pos_saturated && s3.sat_duration_s == 0.0);
+    }
+
+    #[test]
+    fn clamps_position_and_tracks_pos_saturation() {
+        let mut lim = ServoSlewLimiter::new(cfg(), 18.0).unwrap();
+        let s = lim.step(30.0, 1.0).unwrap();
+        assert!((s.position - 20.0).abs() < 1e-9 && s.pos_saturated && s.sat_duration_s > 0.0);
+    }
+}
