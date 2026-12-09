@@ -489,4 +489,19 @@ mod tests {
             Err(AcousticModemError::InvalidSampleCount(5))
         ));
     }
+
+    #[test]
+    fn default_in_air_speed_of_sound_rejects_10_mps_doppler() {
+        let cfg = AcousticModemConfig::default();
+        assert!((cfg.speed_of_sound_mps - 343.0).abs() < 1e-9);
+        let err = guard_symbol_and_tones(&cfg, 10.0).unwrap_err();
+        match err {
+            AcousticModemError::DopplerLimitExceeded { shift_hz, max_hz } => {
+                let expected_shift = 14_000.0 * 10.0 / 343.0;
+                assert!((shift_hz - expected_shift).abs() < 1e-6);
+                assert!((max_hz - 120.0).abs() < 1e-9);
+            }
+            other => panic!("expected DopplerLimitExceeded, got {other:?}"),
+        }
+    }
 }
