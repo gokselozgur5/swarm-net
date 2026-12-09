@@ -12,6 +12,15 @@ def test_tdma_config_validation() -> None:
         TDMAConfig(slot_duration_ms=0.0)
 
 
+def test_tdma_config_rejects_non_finite_duration_and_bool_slots() -> None:
+    with pytest.raises(ValueError):
+        TDMAConfig(slot_duration_ms=float("nan"))
+    with pytest.raises(ValueError):
+        TDMAConfig(slot_duration_ms=float("inf"))
+    with pytest.raises(ValueError):
+        TDMAConfig(num_slots=True)
+
+
 def test_line_topology_avoids_two_hop_collisions() -> None:
     adj = {
         "n1": {"n2"},
