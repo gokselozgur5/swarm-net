@@ -76,8 +76,8 @@ mod tests {
 
     #[test]
     fn isa_troposphere_matches_reference() {
-        let h = pressure_to_msl_m(54_048.0, BaroTempLapseConfig::default()).unwrap();
-        assert!((h - 5000.0).abs() < 2.0);
+        let h = pressure_to_msl_m(54_019.9, BaroTempLapseConfig::default()).unwrap();
+        assert!((h - 5000.0).abs() < 1.0);
     }
 
     #[test]
