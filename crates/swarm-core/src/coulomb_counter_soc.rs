@@ -36,13 +36,20 @@ impl CoulombCounter {
         if !config.peukert_exp.is_finite() || config.peukert_exp < 1.0 {
             return Err("peukert_exp must be finite and >= 1.0");
         }
-        if !config.coulombic_eff.is_finite() || config.coulombic_eff <= 0.0 || config.coulombic_eff > 1.0 {
+        if !config.coulombic_eff.is_finite()
+            || config.coulombic_eff <= 0.0
+            || config.coulombic_eff > 1.0
+        {
             return Err("coulombic_eff must be in (0, 1]");
         }
         if !initial_soc.is_finite() {
             return Err("initial_soc must be finite");
         }
-        Ok(Self { config, soc: initial_soc.clamp(0.0, 1.0), prev_current_a: None })
+        Ok(Self {
+            config,
+            soc: initial_soc.clamp(0.0, 1.0),
+            prev_current_a: None,
+        })
     }
 
     pub fn soc(&self) -> f64 {
