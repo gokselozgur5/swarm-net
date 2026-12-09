@@ -650,7 +650,8 @@ pub mod dshot_frame_codec;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
-    validate_anchors, validate_config, RssiAnchor2D, RssiLogDistConfig, RssiTrilatError,
+    rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, validate_config, RssiAnchor2D,
+    RssiLogDistConfig, RssiTrilatError,
 };
 
 #[cfg(test)]
