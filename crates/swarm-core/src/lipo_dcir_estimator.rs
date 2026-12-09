@@ -108,3 +108,43 @@ impl LipoDcirEstimator {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_and_small_steps() {
+        let mut est = LipoDcirEstimator::new(LipoDcirConfig::default());
+        assert!(est.snapshot().is_none());
+        assert!(est.update(f64::NAN, 10.0).is_none());
+        assert!(est.update(0.5, f64::INFINITY).is_none());
+        assert!(est.update(0.1, 1.5).is_none());
+        assert!(est.snapshot().is_none());
+    }
+
+    #[test]
+    fn tracks_ewma_and_classifies_health_fade() {
+        let cfg = LipoDcirConfig {
+            baseline_dcir_ohm: 0.020,
+            ewma_alpha: 0.5,
+            min_delta_i_a: 2.0,
+            degraded_ratio: 1.5,
+            critical_ratio: 2.0,
+        };
+        let mut est = LipoDcirEstimator::new(cfg);
+
+        let s1 = est.update(-0.20, 10.0).unwrap();
+        assert!((s1.dcir_ohm - 0.020).abs() < 1e-9);
+        assert_eq!(s1.health, DcirHealthState::Nominal);
+
+        let s2 = est.update(-0.40, 10.0).unwrap();
+        assert!((s2.dcir_ohm - 0.030).abs() < 1e-9);
+        assert_eq!(s2.health, DcirHealthState::Degraded);
+
+        let s3 = est.update(-0.50, 10.0).unwrap();
+        assert!((s3.dcir_ohm - 0.040).abs() < 1e-9);
+        assert_eq!(s3.health, DcirHealthState::Critical);
+        assert_eq!(s3.sample_count, 3);
+    }
+}
