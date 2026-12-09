@@ -51,3 +51,18 @@ def test_nan_and_inf_ray_rejection() -> None:
         [(math.nan, 2.0), (math.inf, 2.0), (0.0, math.nan), (0.0, -1.0), (0.0, 0.0)],
     )
     assert all(cell == 0.0 for row in grid.grid for cell in row)
+
+
+def test_grid_reset_consistency() -> None:
+    """Re-initializing a fresh grid produces identical state after updates."""
+    grid_a = OccupancyGrid2D(width=8, height=8, resolution=1.0)
+    slam_a = Slam2D(grid=grid_a, max_range=6.0)
+    slam_a.update_scan((1.0, 1.0, 0.0), [(0.0, 3.0)])
+    assert slam_a.occupied_cells() == [(4, 1)]
+
+    grid_b = OccupancyGrid2D(width=8, height=8, resolution=1.0)
+    slam_b = Slam2D(grid=grid_b, max_range=6.0)
+    assert slam_b.occupied_cells() == []
+    assert all(cell == 0.0 for row in grid_b.grid for cell in row)
+    slam_b.update_scan((1.0, 1.0, 0.0), [(0.0, 3.0)])
+    assert grid_a.grid == grid_b.grid
