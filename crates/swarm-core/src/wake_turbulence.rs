@@ -425,4 +425,23 @@ mod tests {
             Err(WakeError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn estimate_circulation_uses_elliptic_pi_over_4_vortex_spacing() {
+        let gamma = estimate_circulation_m2s(8.0, 16.0, 1.6, 1.225).unwrap();
+        let expected = (8.0 * GRAVITY_MPS2) / (1.225 * 16.0 * (std::f64::consts::PI / 4.0) * 1.6);
+        assert!((gamma - expected).abs() < 1e-6);
+        assert!((gamma - 3.185_262).abs() < 1e-5);
+
+        let cfg = WakeConfig::default();
+        let gamma_8mps = estimate_circulation_m2s(8.0, 8.0, 1.6, 1.225).unwrap();
+        let leader = WakeLeader {
+            position_m: Vec3::new(0.0, 0.0, 50.0),
+            velocity_mps: Vec3::new(8.0, 0.0, 0.0),
+            rotor_span_m: 1.6,
+            circulation_m2s: gamma_8mps,
+        };
+        let adv = advise_wake_separation(&leader, Vec3::new(-1.0, 0.3, 49.94), &cfg).unwrap();
+        assert_eq!(adv.severity, WakeSeverity::Hazardous);
+    }
 }
