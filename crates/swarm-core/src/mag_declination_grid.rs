@@ -136,3 +136,45 @@ pub fn wrap_heading_deg(deg: f64) -> f64 {
         wrapped
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_grid() -> MagDeclinationGrid {
+        MagDeclinationGrid::new(40.0, 28.0, 1.0, 1.0, 2, 2, vec![4.0, 6.0, 8.0, 10.0]).unwrap()
+    }
+
+    #[test]
+    fn bilinear_interpolation_exact_and_midpoint() {
+        let g = sample_grid();
+        assert!((g.lookup(40.0, 28.0).unwrap() - 4.0).abs() < 1e-12);
+        assert!((g.lookup(41.0, 29.0).unwrap() - 10.0).abs() < 1e-12);
+        assert!((g.lookup(40.5, 28.5).unwrap() - 7.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn heading_conversion_wraps_across_zero() {
+        let g = sample_grid();
+        assert!((g.magnetic_to_true(40.5, 28.5, 356.0).unwrap() - 3.0).abs() < 1e-12);
+        assert!((g.true_to_magnetic(40.5, 28.5, 3.0).unwrap() - 356.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs_and_out_of_bounds() {
+        assert_eq!(
+            MagDeclinationGrid::new(0.0, 0.0, 1.0, 1.0, 1, 2, vec![1.0, 2.0]),
+            Err(MagDeclinationError::InvalidDimensions)
+        );
+        assert_eq!(
+            MagDeclinationGrid::new(0.0, 0.0, 0.0, 1.0, 2, 2, vec![1.0; 4]),
+            Err(MagDeclinationError::NonPositiveStep)
+        );
+        let g = sample_grid();
+        assert_eq!(g.lookup(39.9, 28.5), Err(MagDeclinationError::OutOfBounds));
+        assert_eq!(
+            g.lookup(f64::NAN, 28.5),
+            Err(MagDeclinationError::NonFiniteValue)
+        );
+    }
+}
