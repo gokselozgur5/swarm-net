@@ -46,3 +46,23 @@ def test_invalid_polygon_raises() -> None:
 def test_slanted_boundary(vertices, point, inside):
     fence = PolyFence(vertices)
     assert fence.contains(point) is inside
+
+
+@pytest.mark.parametrize("bad_point", [
+    (float("nan"), 0.0),
+    (0.0, float("inf")),
+    (float("-inf"), 5.0),
+])
+def test_non_finite_point_raises(bad_point: tuple[float, float]) -> None:
+    with pytest.raises(ValueError):
+        point_in_polygon(bad_point, SQUARE)
+    with pytest.raises(ValueError):
+        project_to_boundary(bad_point, SQUARE)
+
+
+def test_non_finite_polygon_vertex_raises() -> None:
+    bad_poly = ((0.0, 0.0), (float("nan"), 0.0), (10.0, 10.0))
+    with pytest.raises(ValueError):
+        point_in_polygon((1.0, 1.0), bad_poly)
+    with pytest.raises(ValueError):
+        project_to_boundary((1.0, 1.0), bad_poly)
