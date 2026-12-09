@@ -132,7 +132,13 @@ pub fn estimate_ego_velocity(
     focal_length_px: f32,
     dt_s: f32,
 ) -> Result<(f32, f32), OpticalFlowError> {
-    if altitude_m <= 0.0 || focal_length_px <= 0.0 || dt_s <= 0.0 {
+    if !altitude_m.is_finite()
+        || !focal_length_px.is_finite()
+        || !dt_s.is_finite()
+        || altitude_m <= 0.0
+        || focal_length_px <= 0.0
+        || dt_s <= 0.0
+    {
         return Err(OpticalFlowError::NonPositiveParameter);
     }
     let scale = altitude_m / (focal_length_px * dt_s);
