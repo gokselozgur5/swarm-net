@@ -78,11 +78,19 @@ pub fn compute_horizontal_shear(a: &WindSample, b: &WindSample, min_dxy_m: f64) 
     dv / dxy
 }
 
-/// Compute combined 3D wind shear magnitude (1/s) from vertical and horizontal gradients.
+/// Compute 3D wind shear magnitude (1/s) along the separation between two samples.
 pub fn compute_total_shear(a: &WindSample, b: &WindSample, config: &ShearConfig) -> f64 {
-    let vs = compute_vertical_shear(a, b, config.min_altitude_delta_m);
-    let hs = compute_horizontal_shear(a, b, config.min_horizontal_delta_m);
-    (vs * vs + hs * hs).sqrt()
+    let delta = b.position_m.sub(a.position_m);
+    let dz = delta.z.abs();
+    let dxy = (delta.x * delta.x + delta.y * delta.y).sqrt();
+    if dz < config.min_altitude_delta_m && dxy < config.min_horizontal_delta_m {
+        return 0.0;
+    }
+    let dist = delta.norm();
+    if dist == 0.0 {
+        return 0.0;
+    }
+    b.wind_mps.sub(a.wind_mps).norm() / dist
 }
 
 /// Estimate gust statistics. Unusable measurements produce NaN in all four fields.
