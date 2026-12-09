@@ -682,6 +682,8 @@ pub use throttle_pid_attenuation::{
 };
 pub mod antigravity_iterm_boost;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
+pub mod crash_impact_detector;
+pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
