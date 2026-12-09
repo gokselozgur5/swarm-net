@@ -10,28 +10,65 @@ pub struct AgentState {
     pub max_speed: f64,
 }
 
-/// Compute a collision-avoiding velocity using reciprocal repulsion.
+/// Compute a collision-avoiding velocity using 3D ORCA half-plane projection.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
-    let mut dv = Vec3::default();
-    let h = horizon.max(0.0);
-    let inv_h = 1.0 / horizon.max(1e-3);
+    let tau = horizon.max(1e-3);
+    let mut planes = Vec::with_capacity(neighbors.len());
+    let cut_plane = |rel_pos: Vec3, rel_vel: Vec3, dir: Vec3, min_sep: f64, inv_t: f64| {
+        let w = rel_vel.sub(rel_pos.scale(inv_t));
+        let w_len = w.norm();
+        let n = if w_len > 1e-12 {
+            w.scale(1.0 / w_len)
+        } else {
+            dir.scale(-1.0)
+        };
+        (n, n.scale(min_sep * inv_t - w_len))
+    };
     for n in neighbors {
         let rel_pos = n.pos.sub(agent.pos);
-        let dist = rel_pos.norm();
-        if dist < 1e-9 {
+        let dist_sq = rel_pos.dot(rel_pos);
+        if dist_sq < 1e-18 {
             continue;
         }
-        let min_sep = agent.radius + n.radius;
-        let dir = rel_pos.scale(1.0 / dist);
-        let rel_vel = agent.vel.sub(n.vel);
-        let closing = rel_vel.dot(dir).max(0.0);
-        if dist > min_sep + closing * h {
-            continue;
-        }
-        let overlap = (min_sep - dist).max(0.0);
-        dv = dv.sub(dir.scale(0.5 * (overlap * inv_h + closing)));
+        let (dist, min_sep) = (dist_sq.sqrt(), agent.radius + n.radius);
+        let (dir, rel_vel) = (rel_pos.scale(1.0 / dist), agent.vel.sub(n.vel));
+        let (normal, u) = if dist > min_sep {
+            let inv_tau = 1.0 / tau;
+            let w = rel_vel.sub(rel_pos.scale(inv_tau));
+            let dot = w.dot(rel_pos);
+            if dot < 0.0 && dot * dot > min_sep * min_sep * w.dot(w) {
+                cut_plane(rel_pos, rel_vel, dir, min_sep, inv_tau)
+            } else {
+                let perp = rel_vel.sub(dir.scale(rel_vel.dot(dir)));
+                let perp_len = perp.norm();
+                if perp_len > 1e-12 {
+                    let normal = perp
+                        .scale((dist_sq - min_sep * min_sep).sqrt() / (dist * perp_len))
+                        .sub(dir.scale(min_sep / dist));
+                    (normal, normal.scale(-rel_vel.dot(normal)))
+                } else {
+                    let normal = dir.scale(-1.0);
+                    (
+                        normal,
+                        normal.scale(rel_vel.dot(dir) - (dist - min_sep) * inv_tau),
+                    )
+                }
+            }
+        } else {
+            cut_plane(rel_pos, rel_vel, dir, min_sep, 1.0 / tau.min(0.1))
+        };
+        planes.push((agent.vel.add(u.scale(0.5)), normal));
     }
-    agent.pref_vel.add(dv).clamp_norm(agent.max_speed)
+    let mut v = agent.pref_vel;
+    for _ in 0..4 {
+        for &(point, normal) in &planes {
+            let d = v.sub(point).dot(normal);
+            if d < 0.0 {
+                v = v.sub(normal.scale(d));
+            }
+        }
+    }
+    v.clamp_norm(agent.max_speed)
 }
 
 #[cfg(test)]
@@ -82,7 +119,7 @@ mod tests {
             radius: 0.5,
             max_speed: 5.0,
         };
-        let v = orca_step(&a, &[n_x, n_y], 1.0);
-        assert!((v.x + 0.5).abs() < 1e-9 && (v.y + 0.5).abs() < 1e-9);
+        let v = orca_step(&a, &[n_x, n_y], 2.0);
+        assert!((v.x + 0.25).abs() < 1e-9 && (v.y + 0.25).abs() < 1e-9);
     }
 }
