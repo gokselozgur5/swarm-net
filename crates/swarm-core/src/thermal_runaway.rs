@@ -193,7 +193,11 @@ pub fn classify_runaway_stage(
     cfg: &ThermalRunawayConfig,
 ) -> Result<RunawayStage, ThermalRunawayError> {
     cfg.validate()?;
-    if !temp_c.is_finite() || !slope_c_per_s.is_finite() {
+    if !temp_c.is_finite()
+        || !slope_c_per_s.is_finite()
+        || !imbalance.min_v.is_finite()
+        || !imbalance.spread_v.is_finite()
+    {
         return Err(ThermalRunawayError::NonFiniteInput);
     }
     let cell_collapse =
