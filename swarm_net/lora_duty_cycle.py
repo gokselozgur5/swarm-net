@@ -188,6 +188,7 @@ def estimate_next_available_s(
     now_s: float,
     airtime_s: float,
     cfg: DutyCycleConfig,
+    last_tx_end_s: Optional[float] = None,
 ) -> float:
     """Estimate earliest timestamp >= now_s where transmission fits duty-cycle bounds."""
     validate_duty_config(cfg)
@@ -201,6 +202,8 @@ def estimate_next_available_s(
     if cfg.max_tx_airtime_s is not None and airtime_s > cfg.max_tx_airtime_s + 1e-12:
         return math.inf
     last_end = latest_tx_end_s(records)
+    if last_tx_end_s is not None:
+        last_end = last_tx_end_s if last_end is None else max(last_end, last_tx_end_s)
     t_prev = max(now_s, last_end + cfg.min_gap_s) if last_end is not None else now_s
     target_used = max(0.0, budget_s - airtime_s)
     u_prev = window_used_airtime_s(records, t_prev, cfg.window_s)
@@ -234,6 +237,7 @@ class LoRaDutyCycleRegulator:
         validate_duty_config(self.config)
         self._records: List[TxRecord] = []
         self._last_now_s: Optional[float] = None
+        self._last_tx_end_s: Optional[float] = None
 
     def _advance_clock(self, now_s: float) -> None:
         if not (math.isfinite(now_s) and now_s >= 0.0):
@@ -281,8 +285,10 @@ class LoRaDutyCycleRegulator:
             return deny(DutyDenialReason.PAYLOAD_TOO_LARGE, math.inf)
         if self.config.max_tx_airtime_s is not None and airtime_s > self.config.max_tx_airtime_s + 1e-12:
             return deny(DutyDenialReason.AIRTIME_TOO_LONG, math.inf)
-        next_slot = estimate_next_available_s(self._records, now_s, airtime_s, self.config)
-        last_end = latest_tx_end_s(self._records)
+        next_slot = estimate_next_available_s(
+            self._records, now_s, airtime_s, self.config, last_tx_end_s=self._last_tx_end_s
+        )
+        last_end = self._last_tx_end_s if self._last_tx_end_s is not None else latest_tx_end_s(self._records)
         if last_end is not None and now_s < last_end - 1e-12:
             return deny(DutyDenialReason.RADIO_BUSY, next_slot)
         if last_end is not None and now_s < last_end + self.config.min_gap_s - 1e-12:
@@ -295,5 +301,9 @@ class LoRaDutyCycleRegulator:
         """Check transmit permission and record the airtime span when allowed."""
         decision = self.check_transmit(now_s, params)
         if decision.allowed:
-            self._records.append(TxRecord(now_s, decision.airtime_s, params.payload_bytes, params.sf))
+            rec = TxRecord(now_s, decision.airtime_s, params.payload_bytes, params.sf)
+            self._records.append(rec)
+            self._last_tx_end_s = (
+                rec.end_s if self._last_tx_end_s is None else max(self._last_tx_end_s, rec.end_s)
+            )
         return decision
