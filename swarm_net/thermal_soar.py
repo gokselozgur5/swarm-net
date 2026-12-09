@@ -40,6 +40,11 @@ class ThermalDetector:
 
     def update(self, sample: ThermalSample) -> ThermalCore | None:
         """Ingest a telemetry sample and return estimated core if active."""
+        if not all(
+            math.isfinite(v)
+            for v in (sample.x, sample.y, sample.altitude_m, sample.vertical_speed_mps, sample.airspeed_mps)
+        ):
+            raise ValueError("sample telemetry fields must be finite")
         self._samples.append(sample)
         if len(self._samples) > self.window:
             self._samples.pop(0)
