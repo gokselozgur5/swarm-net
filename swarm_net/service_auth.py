@@ -30,6 +30,8 @@ def authorization_header(token: str) -> dict[str, str]:
 
 
 def credentials_valid(headers: Any, token: str) -> bool:
+    if not isinstance(token, str) or not token:
+        return False
     auth = headers.get("Authorization", "")
     if not isinstance(auth, str):
         return False
@@ -40,7 +42,7 @@ def credentials_valid(headers: Any, token: str) -> bool:
 
 
 def query_token_valid(path: str, token: str) -> bool:
-    if not isinstance(path, str):
+    if not isinstance(token, str) or not token or not isinstance(path, str):
         return False
     values = parse_qs(urlsplit(path).query, keep_blank_values=True).get("token", [])
     if len(values) != 1:
