@@ -112,3 +112,65 @@ impl WindEstimatorEkf {
         self.state
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converges_to_constant_2d_wind() {
+        let mut est = WindEstimatorEkf::new(WindConfig::default());
+        let sample = WindSample {
+            ground_vel: [15.0, 4.0, 0.0],
+            airspeed: 10.0,
+            heading_rad: 0.0,
+            pitch_rad: 0.0,
+        };
+        let mut wind = [0.0; 3];
+        for _ in 0..25 {
+            wind = est.update(sample).unwrap();
+        }
+        assert!((wind[0] - 5.0).abs() < 0.05);
+        assert!((wind[1] - 4.0).abs() < 0.05);
+        assert!(wind[2].abs() < 0.05);
+        assert_eq!(est.state().sample_count, 25);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_negative_airspeed() {
+        let mut est = WindEstimatorEkf::new(WindConfig::default());
+        let bad_nan = WindSample {
+            ground_vel: [f64::NAN, 0.0, 0.0],
+            airspeed: 10.0,
+            heading_rad: 0.0,
+            pitch_rad: 0.0,
+        };
+        assert!(est.update(bad_nan).is_none());
+        let bad_neg = WindSample {
+            ground_vel: [10.0, 0.0, 0.0],
+            airspeed: -1.0,
+            heading_rad: 0.0,
+            pitch_rad: 0.0,
+        };
+        assert!(est.update(bad_neg).is_none());
+    }
+
+    #[test]
+    fn clamps_wind_to_max_speed() {
+        let cfg = WindConfig {
+            max_wind_speed: 20.0,
+            alpha: 1.0,
+            ..WindConfig::default()
+        };
+        let mut est = WindEstimatorEkf::new(cfg);
+        let sample = WindSample {
+            ground_vel: [50.0, -50.0, 0.0],
+            airspeed: 0.0,
+            heading_rad: 0.0,
+            pitch_rad: 0.0,
+        };
+        let wind = est.update(sample).unwrap();
+        assert_eq!(wind[0], 20.0);
+        assert_eq!(wind[1], -20.0);
+    }
+}
