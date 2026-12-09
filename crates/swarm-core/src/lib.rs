@@ -553,7 +553,6 @@ pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-<<<<<<< HEAD
 pub mod ca_cfar_detector;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
