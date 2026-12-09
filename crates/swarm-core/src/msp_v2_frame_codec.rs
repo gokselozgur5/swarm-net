@@ -45,3 +45,55 @@ pub enum MspError {
     PayloadTooLarge(usize),
     BadCrc { expected: u8, actual: u8 },
 }
+
+/// Compute CRC-8/DVB-S2 (polynomial 0xD5) over a byte slice.
+pub fn crc8_dvb_s2(data: &[u8]) -> u8 {
+    let mut crc: u8 = 0;
+    for &byte in data {
+        crc ^= byte;
+        for _ in 0..8 {
+            crc = if (crc & 0x80) != 0 { (crc << 1) ^ 0xD5 } else { crc << 1 };
+        }
+    }
+    crc
+}
+
+/// Encode an MSPv2 frame into wire bytes.
+pub fn encode_msp_v2(frame: &MspV2Frame) -> Result<Vec<u8>, MspError> {
+    if frame.payload.len() > u16::MAX as usize {
+        return Err(MspError::PayloadTooLarge(frame.payload.len()));
+    }
+    let len = frame.payload.len() as u16;
+    let mut out = Vec::with_capacity(9 + frame.payload.len());
+    out.extend_from_slice(&[b'$', b'X', frame.direction.to_byte(), frame.flag]);
+    out.extend_from_slice(&frame.function.to_le_bytes());
+    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&frame.payload);
+    let crc = crc8_dvb_s2(&out[3..]);
+    out.push(crc);
+    Ok(out)
+}
+
+/// Decode an MSPv2 frame from wire bytes, verifying preamble, direction, length, and CRC.
+pub fn decode_msp_v2(raw: &[u8]) -> Result<MspV2Frame, MspError> {
+    if raw.len() < 9 {
+        return Err(MspError::TruncatedFrame);
+    }
+    if raw[0] != b'$' || raw[1] != b'X' {
+        return Err(MspError::InvalidPreamble);
+    }
+    let direction = MspDirection::from_byte(raw[2])?;
+    let flag = raw[3];
+    let function = u16::from_le_bytes([raw[4], raw[5]]);
+    let payload_len = u16::from_le_bytes([raw[6], raw[7]]) as usize;
+    let total_len = 9 + payload_len;
+    if raw.len() < total_len {
+        return Err(MspError::TruncatedFrame);
+    }
+    let expected = crc8_dvb_s2(&raw[3..8 + payload_len]);
+    let actual = raw[8 + payload_len];
+    if expected != actual {
+        return Err(MspError::BadCrc { expected, actual });
+    }
+    Ok(MspV2Frame { direction, flag, function, payload: raw[8..8 + payload_len].to_vec() })
+}
