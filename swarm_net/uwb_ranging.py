@@ -46,6 +46,8 @@ def compute_ds_twr_tof(
     t_reply2: float,
 ) -> float:
     """Compute time-of-flight using asymmetric DS-TWR formula."""
+    if not all(math.isfinite(t) and t >= 0.0 for t in (t_round1, t_reply1, t_round2, t_reply2)):
+        raise ValueError("TWR durations must be finite and non-negative")
     denom = t_round1 + t_round2 + t_reply1 + t_reply2
     if denom <= 0.0:
         raise ValueError("Total TWR duration must be positive")
@@ -90,6 +92,9 @@ def trilaterate_3d(anchors: list[tuple[Vec3, float]]) -> Optional[RangingResult]
     """Estimate 3D position from (anchor_pos, distance_m) pairs via least squares."""
     if len(anchors) < 4:
         return None
+    for p, d in anchors:
+        if not (math.isfinite(d) and d >= 0.0 and math.isfinite(p.x) and math.isfinite(p.y) and math.isfinite(p.z)):
+            return None
     p0, d0 = anchors[0]
     ata = [[0.0, 0.0, 0.0] for _ in range(3)]
     atb = [0.0, 0.0, 0.0]
