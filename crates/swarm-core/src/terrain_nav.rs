@@ -103,7 +103,12 @@ pub fn compute_terrain_guidance(
     current_msl_m: f64,
     cfg: &TerrainNavConfig,
 ) -> Result<TerrainGuidance, TerrainNavError> {
-    if cfg.target_agl_m <= 0.0
+    if !cfg.target_agl_m.is_finite()
+        || !cfg.min_agl_m.is_finite()
+        || !cfg.max_climb_rate_mps.is_finite()
+        || !cfg.gain.is_finite()
+        || !current_msl_m.is_finite()
+        || cfg.target_agl_m <= 0.0
         || cfg.min_agl_m <= 0.0
         || cfg.min_agl_m > cfg.target_agl_m
         || cfg.max_climb_rate_mps <= 0.0
