@@ -70,3 +70,31 @@ def test_morph_formation_end_to_end_and_empty() -> None:
     empty = morph_formation([FormationAgent("d4", Vec3(0.0, 0.0, 0.0), active=False)], "line", Vec3(0.0, 0.0, 0.0))
     assert empty.assignments == {}
     assert math.isinf(empty.min_inter_agent_dist)
+
+
+def test_duplicate_agent_ids_and_non_finite_positions_rejected() -> None:
+    dup_active = [
+        FormationAgent("a", Vec3(-20.0, 0.0, 10.0)),
+        FormationAgent("a", Vec3(20.0, 0.0, 10.0)),
+        FormationAgent("b", Vec3(0.0, 5.0, 10.0)),
+    ]
+    slots = [Vec3(-5.0, 0.0, 10.0), Vec3(0.0, 0.0, 10.0), Vec3(5.0, 0.0, 10.0)]
+    with pytest.raises(ValueError, match="duplicate"):
+        assign_formation_roles(dup_active, slots)
+    with pytest.raises(ValueError, match="duplicate"):
+        morph_formation(dup_active, "line", Vec3(0.0, 0.0, 10.0))
+
+    dup_mixed = [
+        FormationAgent("a", Vec3(0.0, 0.0, 10.0), active=True),
+        FormationAgent("a", Vec3(5.0, 0.0, 10.0), active=False),
+    ]
+    with pytest.raises(ValueError, match="duplicate"):
+        assign_formation_roles(dup_mixed, [Vec3(0.0, 0.0, 10.0)])
+    with pytest.raises(ValueError, match="duplicate"):
+        morph_formation(dup_mixed, "line", Vec3(0.0, 0.0, 10.0))
+
+    non_finite = [FormationAgent("a", Vec3(math.nan, 0.0, 10.0))]
+    with pytest.raises(ValueError, match="finite"):
+        assign_formation_roles(non_finite, [Vec3(0.0, 0.0, 10.0)])
+    with pytest.raises(ValueError, match="finite"):
+        morph_formation(non_finite, "line", Vec3(0.0, 0.0, 10.0))
