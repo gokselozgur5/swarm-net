@@ -41,3 +41,37 @@ pub fn validate_inputs(
     }
     Ok(())
 }
+
+pub fn compute_doppler_shift(
+    tx_pos: [f64; 3],
+    tx_vel: [f64; 3],
+    rx_pos: [f64; 3],
+    rx_vel: [f64; 3],
+    carrier_hz: f64,
+) -> Result<DopplerResult, DopplerError> {
+    validate_inputs(tx_pos, tx_vel, rx_pos, rx_vel, carrier_hz)?;
+    let rel_pos = [
+        rx_pos[0] - tx_pos[0],
+        rx_pos[1] - tx_pos[1],
+        rx_pos[2] - tx_pos[2],
+    ];
+    let dist_sq = rel_pos[0] * rel_pos[0] + rel_pos[1] * rel_pos[1] + rel_pos[2] * rel_pos[2];
+    if dist_sq <= 1e-24 {
+        return Err(DopplerError::ZeroSeparation);
+    }
+    let dist = dist_sq.sqrt();
+    let los = [rel_pos[0] / dist, rel_pos[1] / dist, rel_pos[2] / dist];
+    let rel_vel = [
+        rx_vel[0] - tx_vel[0],
+        rx_vel[1] - tx_vel[1],
+        rx_vel[2] - tx_vel[2],
+    ];
+    let closing_vel = -(rel_vel[0] * los[0] + rel_vel[1] * los[1] + rel_vel[2] * los[2]);
+    let shift = carrier_hz * (closing_vel / SPEED_OF_LIGHT_MPS);
+    Ok(DopplerResult {
+        radial_velocity_mps: closing_vel,
+        doppler_shift_hz: shift,
+        received_freq_hz: carrier_hz + shift,
+        precomp_tx_freq_hz: carrier_hz - shift,
+    })
+}
