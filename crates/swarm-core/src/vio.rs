@@ -195,4 +195,49 @@ mod tests {
         );
         assert_eq!(vio.state(), VioState::default());
     }
+
+    #[test]
+    fn constant_velocity_imu_and_vision_tracks_position_without_drift() {
+        let mut vio = VioEstimator::new(VioConfig::default());
+        let imu = ImuSample {
+            accel_mps2: Vec3::new(0.0, 0.0, 9.80665),
+            gyro_rps: Vec3::default(),
+            dt_s: 0.01,
+        };
+        let vis = VisualFeature {
+            delta_pos_m: Vec3::new(0.1, 0.0, 0.0),
+            quality: 1.0,
+            tracked_count: 20,
+        };
+        let mut pos_at_10s = 0.0;
+        for step in 1..=200 {
+            for _ in 0..10 {
+                vio.predict_imu(imu);
+            }
+            vio.update_visual(vis, 0.1);
+            if step == 100 {
+                pos_at_10s = vio.state().position_m.x;
+            }
+        }
+        let s = vio.state();
+        assert!((s.velocity_mps.x - 1.0).abs() < 1e-3);
+        assert!((s.position_m.x - 20.0).abs() < 0.5);
+        assert!(((s.position_m.x - pos_at_10s) - 10.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn vision_only_tracks_full_displacement() {
+        let mut vio = VioEstimator::new(VioConfig::default());
+        let vis = VisualFeature {
+            delta_pos_m: Vec3::new(0.1, 0.0, 0.0),
+            quality: 1.0,
+            tracked_count: 20,
+        };
+        for _ in 0..100 {
+            vio.update_visual(vis, 0.1);
+        }
+        let s = vio.state();
+        assert!((s.velocity_mps.x - 1.0).abs() < 1e-3);
+        assert!((s.position_m.x - 10.0).abs() < 1e-3);
+    }
 }
