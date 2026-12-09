@@ -54,4 +54,31 @@ mod tests {
         let v = orca_step(&a, &[b], 1.0);
         assert!(v.x < a.pref_vel.x);
     }
+
+    #[test]
+    fn accumulates_repulsion_across_multiple_closing_neighbors() {
+        let a = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: Vec3::new(0.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 5.0,
+        };
+        let n_x = AgentState {
+            pos: Vec3::new(2.0, 0.0, 0.0),
+            vel: Vec3::new(-1.0, 0.0, 0.0),
+            pref_vel: Vec3::new(-1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 5.0,
+        };
+        let n_y = AgentState {
+            pos: Vec3::new(0.0, 2.0, 0.0),
+            vel: Vec3::new(0.0, -1.0, 0.0),
+            pref_vel: Vec3::new(0.0, -1.0, 0.0),
+            radius: 0.5,
+            max_speed: 5.0,
+        };
+        let v = orca_step(&a, &[n_x, n_y], 1.0);
+        assert!((v.x + 0.5).abs() < 1e-9 && (v.y + 0.5).abs() < 1e-9);
+    }
 }
