@@ -28,7 +28,7 @@ class GimbalConfig:
 
 @dataclass
 class GimbalState:
-    """Current 3-axis gimbal orientation in radians."""
+    """Current 3-axis gimbal joint angles relative to the airframe in radians."""
 
     roll_rad: float = 0.0
     pitch_rad: float = 0.0
@@ -66,7 +66,7 @@ class GimbalController:
         if dt <= 0.0:
             return self.state
         target_roll = clamp(-body_roll_rad, -self.config.max_roll_rad, self.config.max_roll_rad)
-        base_pitch = desired_pitch_rad if desired_pitch_rad is not None else -body_pitch_rad
+        base_pitch = desired_pitch_rad - body_pitch_rad if desired_pitch_rad is not None else -body_pitch_rad
         target_pitch = clamp(base_pitch, -self.config.max_pitch_rad, self.config.max_pitch_rad)
         max_tilt = self.config.max_tilt_rate_rad_s * dt
         max_yaw = self.config.max_yaw_rate_rad_s * dt
