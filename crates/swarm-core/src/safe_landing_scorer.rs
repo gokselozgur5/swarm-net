@@ -72,7 +72,8 @@ pub fn validate_config(cfg: &LandingScorerConfig) -> Result<(), LandingScorerErr
     validate_non_negative(cfg.roughness_weight, "roughness_weight")?;
     validate_non_negative(cfg.clearance_weight, "clearance_weight")?;
     validate_non_negative(cfg.distance_weight, "distance_weight")?;
-    let total = cfg.slope_weight + cfg.roughness_weight + cfg.clearance_weight + cfg.distance_weight;
+    let total =
+        cfg.slope_weight + cfg.roughness_weight + cfg.clearance_weight + cfg.distance_weight;
     validate_positive(total, "weight_sum")
 }
 
