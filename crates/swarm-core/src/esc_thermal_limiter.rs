@@ -53,4 +53,52 @@ impl EscThermalLimiter {
             cutoff_active: ambient_temp_c >= config.t_cutoff_c,
         })
     }
+
+    /// Advances the thermal model by `dt_s` and returns the allowed phase current.
+    pub fn step(
+        &mut self,
+        phase_current_a: f64,
+        ambient_temp_c: f64,
+        dt_s: f64,
+    ) -> Result<f64, EscThermalError> {
+        if !phase_current_a.is_finite()
+            || !ambient_temp_c.is_finite()
+            || !dt_s.is_finite()
+            || dt_s <= 0.0
+        {
+            return Err(EscThermalError::InvalidParameter);
+        }
+        let p_loss = phase_current_a * phase_current_a * self.config.r_ds_on_ohm;
+        let p_diss = (self.junction_temp_c - ambient_temp_c) / self.config.r_th_ja_c_per_w;
+        self.junction_temp_c += ((p_loss - p_diss) / self.config.c_th_j_per_c) * dt_s;
+        if self.junction_temp_c >= self.config.t_cutoff_c {
+            self.cutoff_active = true;
+        } else if self.cutoff_active && self.junction_temp_c <= self.config.t_recover_c {
+            self.cutoff_active = false;
+        }
+        Ok(self.current_limit_a())
+    }
+
+    /// Returns the current limit in amperes based on junction temperature and cutoff state.
+    pub fn current_limit_a(&self) -> f64 {
+        if self.cutoff_active {
+            return 0.0;
+        }
+        if self.junction_temp_c <= self.config.t_derate_start_c {
+            return self.config.max_current_a;
+        }
+        let span = self.config.t_cutoff_c - self.config.t_derate_start_c;
+        let ratio = ((self.config.t_cutoff_c - self.junction_temp_c) / span).clamp(0.0, 1.0);
+        self.config.max_current_a * ratio
+    }
+
+    /// Returns the estimated MOSFET junction temperature in Celsius.
+    pub fn junction_temp_c(&self) -> f64 {
+        self.junction_temp_c
+    }
+
+    /// Returns true if hysteretic thermal cutoff is currently latched.
+    pub fn is_cutoff_active(&self) -> bool {
+        self.cutoff_active
+    }
 }
