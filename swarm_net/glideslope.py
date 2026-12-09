@@ -201,7 +201,9 @@ def evaluate_go_around(
         return GoAroundStatus(True, "excessive_sink_rate")
     if abs(error.lateral_error_m) > cfg.max_lateral_error_m:
         return GoAroundStatus(True, "lateral_error")
-    if not in_flare and abs(error.vertical_error_m) > cfg.max_vertical_error_m:
+    if error.vertical_error_m < -cfg.max_vertical_error_m:
+        return GoAroundStatus(True, "vertical_error")
+    if not in_flare and error.vertical_error_m > cfg.max_vertical_error_m:
         return GoAroundStatus(True, "vertical_error")
     return GoAroundStatus(False, None)
 
@@ -229,7 +231,14 @@ class GlideslopeController:
         fwd_x, fwd_y, right_x, right_y = _corridor_axes(self.corridor.approach_heading_rad)
         if not self.go_around_latched and err.height_above_touchdown_m <= self.config.touchdown_altitude_m and abs(err.lateral_error_m) <= self.config.max_lateral_error_m and abs(err.along_track_m) <= self.config.max_lateral_error_m:
             return GlideslopeCommand(ApproachPhase.TOUCHDOWN, Vec3(0.0, 0.0, 0.0), 0.0, err, GoAroundStatus(False, None))
-        in_flare = 0.0 < err.height_above_touchdown_m <= self.config.flare_altitude_m and err.along_track_m >= -self.config.max_lateral_error_m
+        flare_along_limit = (
+            self.config.flare_altitude_m / math.tan(math.radians(self.config.glideslope_deg))
+            + self.config.max_lateral_error_m
+        )
+        in_flare = (
+            0.0 < err.height_above_touchdown_m <= self.config.flare_altitude_m
+            and -self.config.max_lateral_error_m <= err.along_track_m <= flare_along_limit
+        )
         status = GoAroundStatus(True, self.go_around_reason) if self.go_around_latched else evaluate_go_around(err, vel, in_flare, self.config)
         if status.triggered:
             self.go_around_latched = True
