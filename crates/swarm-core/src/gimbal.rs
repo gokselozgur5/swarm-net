@@ -192,4 +192,36 @@ mod tests {
         assert!(out.pitch_rad.is_finite());
         assert!((out.pitch_rad - (-0.3)).abs() < 1e-9);
     }
+
+    #[test]
+    fn test_gimbal_rejects_invalid_config_bounds() {
+        let invalid_configs = [
+            GimbalConfig {
+                min_pitch_rad: 0.5,
+                max_pitch_rad: -1.5,
+                ..Default::default()
+            },
+            GimbalConfig {
+                max_roll_rad: -0.1,
+                ..Default::default()
+            },
+            GimbalConfig {
+                max_yaw_rad: -1.0,
+                ..Default::default()
+            },
+            GimbalConfig {
+                max_pitch_rad: f64::NAN,
+                ..Default::default()
+            },
+            GimbalConfig {
+                max_rate_rad_s: f64::NAN,
+                ..Default::default()
+            },
+        ];
+        for cfg in invalid_configs {
+            let mut ctrl = GimbalController::new(cfg);
+            let out = ctrl.step(GimbalAngles::default(), 0.1);
+            assert!(out.pitch_rad.is_finite());
+        }
+    }
 }
