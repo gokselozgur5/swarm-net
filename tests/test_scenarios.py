@@ -57,6 +57,12 @@ class ScenarioRunnerTests(unittest.TestCase):
         }
         self.assertEqual(len(final_positions), 8)
 
+    def test_jamming_failover_zero_max_steps_executes_no_steps(self) -> None:
+        result = run_jamming_failover(max_steps=0)
+        self.assertEqual(result.steps, 0)
+        self.assertEqual(result.alive_drones, 3)
+        self.assertEqual(result.completed_tasks, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
