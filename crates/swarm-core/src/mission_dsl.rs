@@ -1,4 +1,8 @@
 //! Declarative mission DSL parser and validator for swarm-net.
+//!
+//! Implements the Rust per-vehicle flight-plan grammar (spec #288), which is
+//! distinct from the Python swarm-planning grammar in `swarm_net/mission_dsl.py`
+//! (spec #286). See `docs/MISSION_DSL.md` for the full grammar comparison.
 
 use std::fmt;
 
