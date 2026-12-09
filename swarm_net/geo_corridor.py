@@ -107,6 +107,31 @@ def time_overlap_seconds(a: CorridorSpec, b: CorridorSpec) -> float:
     return max(0.0, min(a.t_end, b.t_end) - max(a.t_start, b.t_start))
 
 
+def _effective_z_bounds(corridor: CorridorSpec) -> tuple[float, float] | None:
+    """Return the band-clipped vertical extent [z_lo, z_hi], or None if empty."""
+    z_lo = min(corridor.start.z, corridor.end.z) - corridor.radius_m
+    z_hi = max(corridor.start.z, corridor.end.z) + corridor.radius_m
+    if corridor.min_alt_m is not None:
+        z_lo = max(z_lo, corridor.min_alt_m)
+    if corridor.max_alt_m is not None:
+        z_hi = min(z_hi, corridor.max_alt_m)
+    if z_lo > z_hi:
+        return None
+    return (z_lo, z_hi)
+
+
+def _altitude_bands_separated(
+    a: CorridorSpec, b: CorridorSpec, clearance_m: float
+) -> bool:
+    """Return True if band-clipped vertical extents are empty or exceed clearance_m."""
+    bounds_a = _effective_z_bounds(a)
+    bounds_b = _effective_z_bounds(b)
+    if bounds_a is None or bounds_b is None:
+        return True
+    vertical_gap = max(0.0, bounds_a[0] - bounds_b[1], bounds_b[0] - bounds_a[1])
+    return vertical_gap > clearance_m
+
+
 def corridors_conflict(
     a: CorridorSpec, b: CorridorSpec, clearance_m: float = 0.0
 ) -> bool:
@@ -114,6 +139,8 @@ def corridors_conflict(
     if clearance_m < 0.0:
         raise ValueError("clearance_m cannot be negative")
     if time_overlap_seconds(a, b) <= 0.0:
+        return False
+    if _altitude_bands_separated(a, b, clearance_m):
         return False
     dist = segment_to_segment_distance(a.start, a.end, b.start, b.end)
     return dist <= (a.radius_m + b.radius_m + clearance_m)
@@ -141,6 +168,8 @@ class GeoCorridorManager:
                 continue
             overlap = time_overlap_seconds(corridor, res.corridor)
             if overlap <= 0.0:
+                continue
+            if _altitude_bands_separated(corridor, res.corridor, clearance_m):
                 continue
             dist = segment_to_segment_distance(
                 corridor.start, corridor.end, res.corridor.start, res.corridor.end
