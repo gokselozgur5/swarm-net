@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
 
 @dataclass(frozen=True)
@@ -13,10 +14,10 @@ class TDMAConfig:
     slot_duration_ms: float = 10.0
 
     def __post_init__(self) -> None:
-        if self.num_slots < 1:
-            raise ValueError("num_slots must be at least 1")
-        if self.slot_duration_ms <= 0.0:
-            raise ValueError("slot_duration_ms must be positive")
+        if isinstance(self.num_slots, bool) or not isinstance(self.num_slots, int) or self.num_slots < 1:
+            raise ValueError("num_slots must be a non-bool integer at least 1")
+        if not math.isfinite(self.slot_duration_ms) or self.slot_duration_ms <= 0.0:
+            raise ValueError("slot_duration_ms must be finite and positive")
 
 
 @dataclass(frozen=True)
