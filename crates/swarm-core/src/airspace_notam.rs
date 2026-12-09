@@ -12,6 +12,7 @@ pub enum NotamError {
     NonFiniteInput,
     DuplicateNotice(String),
     NoticeNotFound(String),
+    NoClearDetour,
 }
 
 /// Restriction severity associated with a dynamic NOTAM/TFR notice.
@@ -317,7 +318,12 @@ impl NotamRegistry {
     }
 }
 
-fn lateral_bypass(volume: &TfrVolume, start: Vec3, end: Vec3, clearance_m: f64) -> (Vec3, f64) {
+fn detour_candidates(
+    volume: &TfrVolume,
+    start: Vec3,
+    end: Vec3,
+    clearance_m: f64,
+) -> (Vec<Vec3>, f64) {
     let (cx, cy, bound_r, max_z) = match *volume {
         TfrVolume::Cylinder {
             center,
@@ -342,15 +348,26 @@ fn lateral_bypass(volume: &TfrVolume, start: Vec3, end: Vec3, clearance_m: f64) 
     } else {
         (1.0, 0.0)
     };
-    let (mx, my) = (0.5 * (start.x + end.x) - cx, 0.5 * (start.y + end.y) - cy);
-    let sign = if mx * nx + my * ny >= 0.0 { 1.0 } else { -1.0 };
-    let offset = bound_r + clearance_m;
-    let wp = Vec3::new(
-        cx + sign * nx * offset,
-        cy + sign * ny * offset,
-        0.5 * (start.z + end.z),
-    );
-    (wp, max_z + clearance_m)
+    let mid_z = 0.5 * (start.z + end.z);
+    let mut cands = Vec::with_capacity(13);
+    for scale in [1.0, 1.5, 2.0, 3.0, 5.0] {
+        let offset = (bound_r + clearance_m) * scale;
+        for sign in [1.0, -1.0] {
+            cands.push(Vec3::new(
+                cx + sign * nx * offset,
+                cy + sign * ny * offset,
+                mid_z,
+            ));
+        }
+    }
+    for scale in [1.0, 2.0, 4.0] {
+        cands.push(Vec3::new(cx, cy, max_z + clearance_m * scale));
+    }
+    (cands, max_z + clearance_m)
+}
+
+fn seg_len(a: Vec3, b: Vec3) -> f64 {
+    ((a.x - b.x).powi(2) + (a.y - b.y).powi(2) + (a.z - b.z).powi(2)).sqrt()
 }
 
 impl NotamRegistry {
@@ -370,8 +387,22 @@ impl NotamRegistry {
         let Some((notice, entry_t)) = hits.into_iter().next() else {
             return Ok(None);
         };
-        let (waypoint, climb_alt_m) =
-            lateral_bypass(&notice.volume, start, end, margin_m + buffer_m);
+        let (cands, climb_alt_m) =
+            detour_candidates(&notice.volume, start, end, margin_m + buffer_m);
+        let mut best: Option<(f64, Vec3)> = None;
+        for wp in cands {
+            let leg1 = self.check_segment_conflicts(start, wp, epoch_s, margin_m)?;
+            let leg2 = self.check_segment_conflicts(wp, end, epoch_s, margin_m)?;
+            if leg1.is_empty() && leg2.is_empty() {
+                let cost = seg_len(start, wp) + seg_len(wp, end);
+                if best.map_or(true, |(b_cost, _)| cost < b_cost) {
+                    best = Some((cost, wp));
+                }
+            }
+        }
+        let Some((_, waypoint)) = best else {
+            return Err(NotamError::NoClearDetour);
+        };
         Ok(Some(RerouteAdvisory {
             notice_id: notice.id.clone(),
             severity: notice.severity,
