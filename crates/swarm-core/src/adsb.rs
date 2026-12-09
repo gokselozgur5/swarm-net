@@ -352,4 +352,24 @@ mod tests {
             AdsbPayload::Other { type_code: 19 }
         );
     }
+
+    #[test]
+    fn decode_airborne_position_reference_altitude() {
+        // Published TC 11 even/odd reference frames at 38000 ft.
+        let even = [
+            0x8D, 0x40, 0x62, 0x1D, 0x58, 0xC3, 0x82, 0xD6, 0x90, 0xC8, 0xAC, 0x28, 0x63, 0xA7,
+        ];
+        let odd = [
+            0x8D, 0x40, 0x62, 0x1D, 0x58, 0xC3, 0x86, 0x43, 0x5C, 0xC4, 0x12, 0x69, 0x2A, 0xD6,
+        ];
+        for frame in [&even, &odd] {
+            let decoded = decode_df17_frame(frame).unwrap();
+            assert_eq!(
+                decoded.payload,
+                AdsbPayload::AirbornePosition {
+                    altitude_ft: 38_000
+                }
+            );
+        }
+    }
 }
