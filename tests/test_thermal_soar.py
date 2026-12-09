@@ -43,3 +43,9 @@ def test_soaring_controller_modes_and_energy_saving() -> None:
     exit_cmd = ctrl.step(ThermalSample(10.0, 20.0, 310.0, 2.2, 14.0))
     assert exit_cmd.mode == SoarMode.CRUISE
     assert exit_cmd.throttle == pytest.approx(0.7)
+
+
+@pytest.mark.parametrize("bad_min_lift", [0.0, -1.0, float("nan"), float("inf"), float("-inf")])
+def test_detector_rejects_non_positive_or_non_finite_min_lift(bad_min_lift: float) -> None:
+    with pytest.raises(ValueError, match="min_lift_mps"):
+        ThermalDetector(min_lift_mps=bad_min_lift, window=4)
