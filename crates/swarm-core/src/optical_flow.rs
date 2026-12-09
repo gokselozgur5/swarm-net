@@ -244,4 +244,23 @@ mod tests {
             Err(OpticalFlowError::InvalidDimensions)
         );
     }
+
+    #[test]
+    fn ego_velocity_rejects_non_finite_parameters() {
+        let flow = FlowVector { dx: 1.0, dy: 1.0 };
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(
+                estimate_ego_velocity(flow, bad, 500.0, 0.1),
+                Err(OpticalFlowError::NonPositiveParameter)
+            );
+            assert_eq!(
+                estimate_ego_velocity(flow, 10.0, bad, 0.1),
+                Err(OpticalFlowError::NonPositiveParameter)
+            );
+            assert_eq!(
+                estimate_ego_velocity(flow, 10.0, 500.0, bad),
+                Err(OpticalFlowError::NonPositiveParameter)
+            );
+        }
+    }
 }
