@@ -46,7 +46,13 @@ def filter_detections(
     min_confidence: float,
 ) -> list[VisionDetection]:
     """Return detections meeting the minimum confidence threshold."""
-    return [d for d in detections if d.confidence >= min_confidence]
+    if not math.isfinite(min_confidence):
+        return []
+    return [
+        d
+        for d in detections
+        if math.isfinite(d.confidence) and d.confidence >= min_confidence
+    ]
 
 
 def select_nearest_drone(
