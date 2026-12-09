@@ -222,4 +222,49 @@ mod tests {
             Err(DeconflictError::UnsortedTimestamps("u".into()))
         );
     }
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_waypoints() {
+        let mk = |sep, dt, shift| DeconflictConfig {
+            min_separation_m: sep,
+            sample_dt_s: dt,
+            shift_step_s: shift,
+            max_shifts: 5,
+        };
+        let t1 = Trajectory4D {
+            id: "uav-1".into(),
+            waypoints: vec![wp(0.0, 0.0, 10.0, 0.0), wp(10.0, 0.0, 10.0, 10.0)],
+        };
+        for c in [
+            mk(0.0, 0.5, 1.0),
+            mk(f64::NAN, 0.5, 1.0),
+            mk(5.0, 0.0, 1.0),
+            mk(5.0, -0.5, 1.0),
+            mk(5.0, f64::NAN, 1.0),
+            mk(5.0, 0.5, f64::NAN),
+        ] {
+            assert!(matches!(
+                deconflict_trajectories(std::slice::from_ref(&t1), c),
+                Err(DeconflictError::InvalidConfig(_))
+            ));
+        }
+        assert!(matches!(
+            detect_conflicts(&[t1], mk(f64::NAN, 0.5, 1.0)),
+            Err(DeconflictError::InvalidConfig(_))
+        ));
+        for wps in [
+            vec![wp(0.0, 0.0, 10.0, 0.0), wp(0.0, 0.0, 10.0, f64::INFINITY)],
+            vec![
+                wp(0.0, 0.0, 10.0, f64::NEG_INFINITY),
+                wp(0.0, 0.0, 10.0, 0.0),
+            ],
+            vec![wp(f64::NAN, 0.0, 10.0, 0.0)],
+        ] {
+            let tr = Trajectory4D {
+                id: "bad".into(),
+                waypoints: wps,
+            };
+            assert!(tr.validate().is_err());
+        }
+    }
 }
