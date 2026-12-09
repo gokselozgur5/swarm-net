@@ -67,3 +67,22 @@ def test_coincident_agent_safety() -> None:
     )
     assert math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z)
     assert _speed(v) <= cfg.max_speed + 1e-6
+
+
+@pytest.mark.parametrize("bad_val", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_inputs_rejected(bad_val: float) -> None:
+    """NaN and infinity components raise ValueError instead of propagating."""
+    with pytest.raises(ValueError, match="finite"):
+        clamp_velocity_3d(
+            pos_self=Vec3(bad_val, 0.0, 0.0),
+            vel_self=Vec3(0.0, 0.0, 0.0),
+            pref_vel=Vec3(1.0, 0.0, 0.0),
+            neighbors=[],
+        )
+    with pytest.raises(ValueError, match="finite"):
+        clamp_velocity_3d(
+            pos_self=Vec3(0.0, 0.0, 0.0),
+            vel_self=Vec3(0.0, 0.0, 0.0),
+            pref_vel=Vec3(1.0, 0.0, 0.0),
+            neighbors=[(Vec3(1.0, bad_val, 0.0), Vec3(0.0, 0.0, 0.0))],
+        )
