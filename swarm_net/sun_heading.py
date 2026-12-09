@@ -31,8 +31,8 @@ def validate_sun_compass_config(cfg: SunCompassConfig) -> None:
     """Validate solar compass threshold parameters."""
     if not (-5.0 <= cfg.min_elevation_deg < cfg.max_elevation_deg <= 89.9):
         raise ValueError("Require -5.0 <= min_elevation_deg < max_elevation_deg <= 89.9")
-    if cfg.max_elevation_error_deg <= 0.0:
-        raise ValueError("max_elevation_error_deg must be positive")
+    if not (math.isfinite(cfg.max_elevation_error_deg) and cfg.max_elevation_error_deg > 0.0):
+        raise ValueError("max_elevation_error_deg must be finite and positive")
 
 
 @dataclass(frozen=True)
