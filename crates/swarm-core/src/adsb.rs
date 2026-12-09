@@ -92,7 +92,7 @@ pub fn decode_df17_frame(frame: &[u8]) -> Result<AdsbFrame, AdsbError> {
         9..=18 => AdsbPayload::AirbornePosition {
             altitude_ft: decode_altitude_ft(&frame[5..7]),
         },
-        19 => decode_velocity(&frame[5..11]),
+        19 => decode_velocity(&frame[4..11]),
         _ => AdsbPayload::Other { type_code: tc },
     };
     Ok(AdsbFrame {
@@ -124,17 +124,41 @@ fn decode_altitude_ft(bytes: &[u8]) -> i32 {
 }
 
 fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
-    let ew_sign = if (bytes[1] & 0x04) != 0 { -1.0 } else { 1.0 };
-    let ew_vel = (((bytes[1] & 0x03) as u16) << 8 | (bytes[2] as u16)) as f64 - 1.0;
-    let ns_sign = if (bytes[3] & 0x80) != 0 { -1.0 } else { 1.0 };
-    let ns_vel = (((bytes[3] & 0x7F) as u16) << 3 | ((bytes[4] >> 5) as u16)) as f64 - 1.0;
-    let vx = ew_sign * ew_vel.max(0.0);
-    let vy = ns_sign * ns_vel.max(0.0);
-    let speed_kts = (vx * vx + vy * vy).sqrt();
-    let heading_deg = vx.atan2(vy).to_degrees().rem_euclid(360.0);
-    AdsbPayload::AirborneVelocity {
-        speed_kts,
-        heading_deg,
+    let subtype = bytes[0] & 0x07;
+    let scale = match subtype {
+        1 | 3 => 1.0,
+        2 | 4 => 4.0,
+        _ => return AdsbPayload::Other { type_code: 19 },
+    };
+    match subtype {
+        1 | 2 => {
+            let ew_raw = (((bytes[1] & 0x03) as u16) << 8) | (bytes[2] as u16);
+            let ns_raw = (((bytes[3] & 0x7F) as u16) << 3) | ((bytes[4] >> 5) as u16);
+            if ew_raw == 0 || ns_raw == 0 {
+                return AdsbPayload::Other { type_code: 19 };
+            }
+            let ew_sign = if (bytes[1] & 0x04) != 0 { -1.0 } else { 1.0 };
+            let ns_sign = if (bytes[3] & 0x80) != 0 { -1.0 } else { 1.0 };
+            let vx = ew_sign * ((ew_raw - 1) as f64) * scale;
+            let vy = ns_sign * ((ns_raw - 1) as f64) * scale;
+            AdsbPayload::AirborneVelocity {
+                speed_kts: (vx * vx + vy * vy).sqrt(),
+                heading_deg: vx.atan2(vy).to_degrees().rem_euclid(360.0),
+            }
+        }
+        3 | 4 => {
+            let hdg_avail = (bytes[1] & 0x04) != 0;
+            let as_raw = (((bytes[3] & 0x7F) as u16) << 3) | ((bytes[4] >> 5) as u16);
+            if !hdg_avail || as_raw == 0 {
+                return AdsbPayload::Other { type_code: 19 };
+            }
+            let hdg_raw = (((bytes[1] & 0x03) as u16) << 8) | (bytes[2] as u16);
+            AdsbPayload::AirborneVelocity {
+                speed_kts: ((as_raw - 1) as f64) * scale,
+                heading_deg: (hdg_raw as f64) * 360.0 / 1024.0,
+            }
+        }
+        _ => unreachable!(),
     }
 }
 
@@ -266,7 +290,7 @@ mod tests {
             matches!(alt_frame.payload, AdsbPayload::AirbornePosition { altitude_ft } if altitude_ft > 0)
         );
 
-        let vel_me = [19 << 3 | 1, 0, 101, 0, 0, 0, 0];
+        let vel_me = [19 << 3 | 1, 0, 101, 0, 0x20, 0, 0];
         let vel_frame = decode_df17_frame(&build_df17(0xABCDEF, vel_me)).unwrap();
         assert!(
             matches!(vel_frame.payload, AdsbPayload::AirborneVelocity { speed_kts, .. } if speed_kts > 90.0)
