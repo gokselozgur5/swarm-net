@@ -71,3 +71,34 @@ def test_equator_and_antimeridian_continuity() -> None:
     assert wrap_lon_deg(180.0) == -180.0
     assert wrap_lon_deg(-180.0) == -180.0
     assert wrap_lon_deg(540.0) == -180.0
+
+
+def test_altitude_monotonicity_in_ecef_and_enu() -> None:
+    origin = LlaPoint(lat_deg=37.7749, lon_deg=-122.4194, alt_m=0.0)
+    radii = [
+        math.hypot(p.x_m, p.y_m, p.z_m)
+        for p in (lla_to_ecef(LlaPoint(37.7749, -122.4194, alt)) for alt in (-100.0, 0.0, 500.0, 5000.0))
+    ]
+    assert radii == sorted(radii)
+    assert len(set(radii)) == len(radii)
+    ups = [
+        ecef_to_enu(lla_to_ecef(LlaPoint(37.7749, -122.4194, alt)), origin).up_m
+        for alt in (-100.0, 0.0, 500.0, 5000.0)
+    ]
+    assert ups == pytest.approx([-100.0, 0.0, 500.0, 5000.0], abs=1e-9)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_and_invalid_bounds_rejected(bad: float) -> None:
+    with pytest.raises(ValueError):
+        LlaPoint(lat_deg=bad, lon_deg=0.0, alt_m=0.0)
+    with pytest.raises(ValueError):
+        EcefPoint(x_m=0.0, y_m=bad, z_m=0.0)
+    with pytest.raises(ValueError):
+        EnuVector(east_m=0.0, north_m=0.0, up_m=bad)
+    with pytest.raises(ValueError):
+        wrap_lon_deg(bad)
+    with pytest.raises(ValueError):
+        LlaPoint(lat_deg=90.1, lon_deg=0.0, alt_m=0.0)
+    with pytest.raises(ValueError):
+        great_circle_distance_m(LlaPoint(0.0, 0.0), LlaPoint(0.0, 1.0), radius_m=0.0)
