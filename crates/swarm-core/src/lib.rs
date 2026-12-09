@@ -81,6 +81,7 @@ pub mod glideslope;
 pub mod gnss_cn0_jam_detector;
 pub mod gossip;
 pub mod health;
+pub mod heartbeat_timeout_fsm;
 pub mod hungarian;
 pub mod icing_guard;
 pub mod icp;
