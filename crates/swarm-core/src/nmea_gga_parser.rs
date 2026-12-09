@@ -73,10 +73,18 @@ pub fn parse_nmea_gga(sentence: &str) -> Result<GgaFix, NmeaError> {
     }
     let latitude_deg = ddmm_to_decimal_deg(fields[2], fields[3])?;
     let longitude_deg = ddmm_to_decimal_deg(fields[4], fields[5])?;
-    let fix_quality: u8 = fields[6].parse().map_err(|_| NmeaError::InvalidNumericField)?;
-    let satellites: u8 = fields[7].parse().map_err(|_| NmeaError::InvalidNumericField)?;
-    let hdop: f64 = fields[8].parse().map_err(|_| NmeaError::InvalidNumericField)?;
-    let altitude_m: f64 = fields[9].parse().map_err(|_| NmeaError::InvalidNumericField)?;
+    let fix_quality: u8 = fields[6]
+        .parse()
+        .map_err(|_| NmeaError::InvalidNumericField)?;
+    let satellites: u8 = fields[7]
+        .parse()
+        .map_err(|_| NmeaError::InvalidNumericField)?;
+    let hdop: f64 = fields[8]
+        .parse()
+        .map_err(|_| NmeaError::InvalidNumericField)?;
+    let altitude_m: f64 = fields[9]
+        .parse()
+        .map_err(|_| NmeaError::InvalidNumericField)?;
     Ok(GgaFix {
         utc_time: fields[1].to_string(),
         latitude_deg,
@@ -109,13 +117,19 @@ mod tests {
     fn rejects_bad_checksum_and_malformed_framing() {
         let bad_csum = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*48";
         assert_eq!(parse_nmea_gga(bad_csum), Err(NmeaError::InvalidChecksum));
-        assert_eq!(parse_nmea_gga("GPGGA,123519*47"), Err(NmeaError::MalformedFraming));
+        assert_eq!(
+            parse_nmea_gga("GPGGA,123519*47"),
+            Err(NmeaError::MalformedFraming)
+        );
     }
 
     #[test]
     fn rejects_unsupported_talker_and_bad_hemisphere() {
         let rmc = "$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A";
         assert_eq!(parse_nmea_gga(rmc), Err(NmeaError::InvalidFieldCount));
-        assert_eq!(ddmm_to_decimal_deg("4807.038", "X"), Err(NmeaError::InvalidCoordinate));
+        assert_eq!(
+            ddmm_to_decimal_deg("4807.038", "X"),
+            Err(NmeaError::InvalidCoordinate)
+        );
     }
 }
