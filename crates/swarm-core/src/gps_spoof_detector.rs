@@ -56,7 +56,10 @@ pub struct GpsSpoofDetector {
 
 impl GpsSpoofDetector {
     pub fn new(config: SpoofConfig) -> Self {
-        Self { config, prev_clock_offset_s: None }
+        Self {
+            config,
+            prev_clock_offset_s: None,
+        }
     }
 
     pub fn evaluate(&mut self, sample: &GpsSample) -> SpoofStatus {
@@ -64,7 +67,11 @@ impl GpsSpoofDetector {
             return SpoofStatus::InvalidInput;
         }
         let inv_var = 1.0 / (sample.pos_std_m * sample.pos_std_m);
-        let chi2: f64 = sample.pos_innovation_m.iter().map(|d| d * d * inv_var).sum();
+        let chi2: f64 = sample
+            .pos_innovation_m
+            .iter()
+            .map(|d| d * d * inv_var)
+            .sum();
         if chi2 > self.config.chi2_threshold {
             return SpoofStatus::ChiSquaredAnomaly;
         }
