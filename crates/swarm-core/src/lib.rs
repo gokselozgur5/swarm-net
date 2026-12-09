@@ -98,6 +98,7 @@ pub mod lipo_cell_imbalance;
 pub mod lipo_dcir_estimator;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
+pub mod msp_v2_frame_codec;
 pub mod mag_cal;
 pub mod magnetic_anomaly;
 pub mod magnetic_declination;
