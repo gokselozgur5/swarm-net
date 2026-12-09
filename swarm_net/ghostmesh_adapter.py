@@ -91,6 +91,8 @@ def decode_wire_frame(raw: bytes) -> tuple[str, Dict[str, Any]]:
         raise ValueError("Ghostmesh frame length mismatch")
     body = raw[_HEADER_STRUCT.size :]
     if not body:
+        if frame_type != FRAME_BEACON:
+            raise ValueError(f"Empty payload not allowed for {frame_type} frame")
         return frame_type, {
             "node_id": str(sender_id),
             "pos": [0.0, 0.0, 0.0],
