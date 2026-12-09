@@ -129,3 +129,12 @@ def test_inflight_floor_derating_cutout_and_reset() -> None:
         ctrl.step(BatteryThermalTelemetry(3.0, 5.0, 0.0, (3.80, 3.80), soc_pct=50.0))
     ctrl.reset()
     assert ctrl.last_duty == 0.0 and ctrl.integral == 0.0 and ctrl.bang_bang_active is False
+
+
+def test_non_finite_inputs_raise_value_error() -> None:
+    with pytest.raises(ValueError):
+        compute_cold_derating(float("nan"))
+    with pytest.raises(ValueError):
+        step_heater_thermal_plant(10.0, 0.0, 20.0, float("nan"))
+    with pytest.raises(ValueError):
+        step_heater_thermal_plant(float("inf"), 0.0, 20.0, 1.0)
