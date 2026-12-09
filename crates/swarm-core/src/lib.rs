@@ -559,7 +559,7 @@ pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
 pub mod gps_dop_evaluator;
-pub use gps_dop_evaluator::{DopError, DopMetrics, SatGeometry};
+pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
