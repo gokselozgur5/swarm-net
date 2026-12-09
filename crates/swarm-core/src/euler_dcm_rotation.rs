@@ -97,3 +97,55 @@ impl Dcm3x3 {
         Ok(EulerAngles { roll_rad, pitch_rad, yaw_rad })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn approx_eq(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol
+    }
+
+    #[test]
+    fn identity_and_roundtrip_vector_rotation() {
+        let e = EulerAngles::new(0.2, -0.3, 0.7).unwrap();
+        let dcm = Dcm3x3::from_euler(e);
+        let v = [1.5, -2.0, 0.5];
+        let ned = dcm.body_to_ned(v).unwrap();
+        let back = dcm.ned_to_body(ned).unwrap();
+        for i in 0..3 {
+            assert!(approx_eq(v[i], back[i], 1e-12));
+        }
+    }
+
+    #[test]
+    fn yaw_90_rotates_body_x_to_ned_east() {
+        let e = EulerAngles::new(0.0, 0.0, FRAC_PI_2).unwrap();
+        let ned = Dcm3x3::from_euler(e).body_to_ned([1.0, 0.0, 0.0]).unwrap();
+        assert!(approx_eq(ned[0], 0.0, 1e-12));
+        assert!(approx_eq(ned[1], 1.0, 1e-12));
+        assert!(approx_eq(ned[2], 0.0, 1e-12));
+    }
+
+    #[test]
+    fn inverse_euler_and_gimbal_lock() {
+        let e = EulerAngles::new(0.25, -0.4, 1.1).unwrap();
+        let rec = Dcm3x3::from_euler(e).to_euler().unwrap();
+        assert!(approx_eq(rec.roll_rad, e.roll_rad, 1e-12));
+        assert!(approx_eq(rec.pitch_rad, e.pitch_rad, 1e-12));
+        assert!(approx_eq(rec.yaw_rad, e.yaw_rad, 1e-12));
+
+        let gl = EulerAngles::new(0.3, FRAC_PI_2, 0.8).unwrap();
+        let gl_rec = Dcm3x3::from_euler(gl).to_euler().unwrap();
+        assert!(approx_eq(gl_rec.pitch_rad, FRAC_PI_2, 1e-7));
+        assert_eq!(gl_rec.roll_rad, 0.0);
+    }
+
+    #[test]
+    fn rejects_non_finite_inputs() {
+        assert_eq!(EulerAngles::new(f64::NAN, 0.0, 0.0), Err(EulerDcmError::NonFiniteInput));
+        let dcm = Dcm3x3::from_euler(EulerAngles::new(0.0, 0.0, 0.0).unwrap());
+        assert_eq!(dcm.body_to_ned([f64::INFINITY, 0.0, 0.0]), Err(EulerDcmError::NonFiniteInput));
+    }
+}
