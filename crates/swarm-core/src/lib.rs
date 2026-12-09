@@ -617,6 +617,7 @@ pub mod lidar_ground_ransac;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
+pub mod mag_inclination_guard;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
