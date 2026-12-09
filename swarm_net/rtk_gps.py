@@ -117,5 +117,5 @@ def is_rtk_fixed(fix: GgaFix, min_sats: int = 8, max_hdop: float = 1.5) -> bool:
     return (
         fix.quality == FixQuality.RTK_FIXED
         and fix.satellites >= min_sats
-        and fix.hdop <= max_hdop
+        and 0.0 <= fix.hdop <= max_hdop
     )
