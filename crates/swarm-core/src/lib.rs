@@ -148,6 +148,7 @@ pub mod swarm_kpi;
 pub mod swarm_partition_merge;
 pub mod swarm_quarantine;
 pub mod swarm_watchdog;
+pub mod mesh_ttl_flood_guard;
 pub mod tak_sender;
 pub mod tdma;
 pub mod tdma_slot_drift;
