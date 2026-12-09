@@ -103,3 +103,48 @@ impl VibrationMonitor {
 pub fn is_valid_sample(sample: [f64; 3]) -> bool {
     sample.iter().all(|v| v.is_finite())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> VibrationConfig {
+        VibrationConfig {
+            window_size: 4,
+            rms_warn_mps2: 5.0,
+            clip_limit_mps2: 16.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_nan_sample() {
+        assert!(VibrationMonitor::new(VibrationConfig { window_size: 0, ..cfg() }).is_err());
+        assert!(VibrationMonitor::new(VibrationConfig { rms_warn_mps2: f64::NAN, ..cfg() }).is_err());
+        let mut mon = VibrationMonitor::new(cfg()).unwrap();
+        assert!(mon.push_sample([0.0, f64::NAN, 0.0]).is_err());
+    }
+
+    #[test]
+    fn computes_rms_and_imbalance_alert() {
+        let mut mon = VibrationMonitor::new(cfg()).unwrap();
+        assert_eq!(mon.status().sample_count, 0);
+        mon.push_sample([3.0, 4.0, 0.0]).unwrap();
+        let st = mon.push_sample([3.0, 4.0, 0.0]).unwrap();
+        assert!((st.rms_total - 5.0).abs() < 1e-9);
+        assert!(st.imbalance_alert);
+        assert!(!st.clipping_alert);
+    }
+
+    #[test]
+    fn detects_clipping_and_evicts_old_samples() {
+        let mut mon = VibrationMonitor::new(cfg()).unwrap();
+        mon.push_sample([16.5, 0.0, 0.0]).unwrap();
+        assert!(mon.status().clipping_alert);
+        for _ in 0..4 {
+            mon.push_sample([0.1, 0.1, 0.1]).unwrap();
+        }
+        assert!(!mon.status().clipping_alert);
+        mon.reset();
+        assert_eq!(mon.status().sample_count, 0);
+    }
+}
