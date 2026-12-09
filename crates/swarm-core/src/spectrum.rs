@@ -145,4 +145,34 @@ mod tests {
         assert_eq!(alloc.release(1), Err(SpectrumError::NotAllocated));
         assert_eq!(alloc.channel_snr_db(1, -62.0), Ok(30.0));
     }
+
+    #[test]
+    fn rejects_non_finite_channel_fields_and_struct_literal() {
+        for &(freq, bw, noise) in &[
+            (f64::NAN, 20.0, -95.0),
+            (f64::INFINITY, 20.0, -95.0),
+            (2412.0, f64::NAN, -95.0),
+            (2412.0, f64::INFINITY, -95.0),
+            (2412.0, 20.0, f64::NAN),
+            (2412.0, 20.0, f64::INFINITY),
+        ] {
+            assert_eq!(
+                SpectrumChannel::new(1, freq, bw, noise),
+                Err(SpectrumError::InvalidChannel)
+            );
+        }
+
+        let mut alloc = SpectrumAllocator::new();
+        alloc.register_channel(SpectrumChannel {
+            id: 1,
+            center_freq_mhz: 2412.0,
+            bandwidth_mhz: f64::NAN,
+            noise_floor_dbm: -95.0,
+        });
+        assert_eq!(alloc.allocate(10, 1), Err(SpectrumError::InvalidChannel));
+        assert_eq!(
+            alloc.channel_snr_db(1, -62.0),
+            Err(SpectrumError::InvalidChannel)
+        );
+    }
 }
