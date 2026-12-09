@@ -104,7 +104,7 @@ impl SarGridPlanner {
         &self.sectors
     }
 
-    /// Generates lawnmower (boustrophedon) `[x, y, z]` waypoints partitioned across `agent_count`.
+    /// Generates lawnmower (boustrophedon) `[x, y, z]` waypoints evenly partitioned across `agent_count` paths.
     pub fn lawnmower_waypoints(
         &self,
         agent_count: usize,
@@ -124,8 +124,17 @@ impl SarGridPlanner {
                 ordered.push([s.center_x, s.center_y, self.config.altitude_m]);
             }
         }
-        let chunk = (ordered.len() + agent_count - 1) / agent_count;
-        Ok(ordered.chunks(chunk.max(1)).map(|c| c.to_vec()).collect())
+        let n = ordered.len();
+        let base = n / agent_count;
+        let extra = n % agent_count;
+        let mut paths = Vec::with_capacity(agent_count);
+        let mut start = 0;
+        for i in 0..agent_count {
+            let len = base + usize::from(i < extra);
+            paths.push(ordered[start..start + len].to_vec());
+            start += len;
+        }
+        Ok(paths)
     }
 
     /// Marks sector `id` as visited; returns `true` if the sector exists.
