@@ -70,7 +70,11 @@ mod tests {
 
     #[test]
     fn level_flight_has_unit_load_factor_and_infinite_radius() {
-        let cfg = TurnConfig { airspeed_mps: 20.0, turn_rate_rps: 0.0, max_bank_rad: 0.7 };
+        let cfg = TurnConfig {
+            airspeed_mps: 20.0,
+            turn_rate_rps: 0.0,
+            max_bank_rad: 0.7,
+        };
         let res = compute_coordinated_turn(&cfg).unwrap();
         assert_eq!(res.bank_angle_rad, 0.0);
         assert!(res.turn_radius_m.is_infinite());
@@ -80,25 +84,54 @@ mod tests {
 
     #[test]
     fn coordinated_turn_matches_physics_and_clamps_bank() {
-        let cfg = TurnConfig { airspeed_mps: 25.0, turn_rate_rps: 0.2, max_bank_rad: 0.5 };
+        let cfg = TurnConfig {
+            airspeed_mps: 25.0,
+            turn_rate_rps: 0.2,
+            max_bank_rad: 0.5,
+        };
         let res = compute_coordinated_turn(&cfg).unwrap();
         let expected_bank = (25.0 * 0.2 / GRAVITY_MPS2).atan();
         assert!((res.bank_angle_rad - expected_bank).abs() < 1e-12);
         assert!((res.load_factor_g - 1.0 / expected_bank.cos()).abs() < 1e-12);
         assert!((res.stall_speed_multiplier - res.load_factor_g.sqrt()).abs() < 1e-12);
 
-        let clamped = TurnConfig { airspeed_mps: 50.0, turn_rate_rps: 1.0, max_bank_rad: 0.5 };
+        let clamped = TurnConfig {
+            airspeed_mps: 50.0,
+            turn_rate_rps: 1.0,
+            max_bank_rad: 0.5,
+        };
         let res_clamped = compute_coordinated_turn(&clamped).unwrap();
         assert!((res_clamped.bank_angle_rad - 0.5).abs() < 1e-12);
     }
 
     #[test]
     fn rejects_invalid_inputs() {
-        let bad_v = TurnConfig { airspeed_mps: 0.0, turn_rate_rps: 0.1, max_bank_rad: 0.5 };
-        assert_eq!(compute_coordinated_turn(&bad_v), Err(TurnError::InvalidAirspeed));
-        let nan_r = TurnConfig { airspeed_mps: 20.0, turn_rate_rps: f64::NAN, max_bank_rad: 0.5 };
-        assert_eq!(compute_coordinated_turn(&nan_r), Err(TurnError::InvalidTurnRate));
-        let bad_b = TurnConfig { airspeed_mps: 20.0, turn_rate_rps: 0.1, max_bank_rad: 1.6 };
-        assert_eq!(compute_coordinated_turn(&bad_b), Err(TurnError::InvalidMaxBank));
+        let bad_v = TurnConfig {
+            airspeed_mps: 0.0,
+            turn_rate_rps: 0.1,
+            max_bank_rad: 0.5,
+        };
+        assert_eq!(
+            compute_coordinated_turn(&bad_v),
+            Err(TurnError::InvalidAirspeed)
+        );
+        let nan_r = TurnConfig {
+            airspeed_mps: 20.0,
+            turn_rate_rps: f64::NAN,
+            max_bank_rad: 0.5,
+        };
+        assert_eq!(
+            compute_coordinated_turn(&nan_r),
+            Err(TurnError::InvalidTurnRate)
+        );
+        let bad_b = TurnConfig {
+            airspeed_mps: 20.0,
+            turn_rate_rps: 0.1,
+            max_bank_rad: 1.6,
+        };
+        assert_eq!(
+            compute_coordinated_turn(&bad_b),
+            Err(TurnError::InvalidMaxBank)
+        );
     }
 }
