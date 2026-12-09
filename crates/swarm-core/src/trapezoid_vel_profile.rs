@@ -58,15 +58,31 @@ impl TrapezoidProfile {
             (vp, vp / config.a_max, 0.0)
         };
         let t_total = 2.0 * t_acc + t_cruise;
-        Ok(Self { distance, sign, v_peak, a_max: config.a_max, t_acc, t_cruise, t_total })
+        Ok(Self {
+            distance,
+            sign,
+            v_peak,
+            a_max: config.a_max,
+            t_acc,
+            t_cruise,
+            t_total,
+        })
     }
 
     pub fn evaluate(&self, t: f64) -> TrapezoidState {
         if !t.is_finite() || t <= 0.0 || self.t_total == 0.0 {
-            return TrapezoidState { pos: 0.0, vel: 0.0, acc: 0.0 };
+            return TrapezoidState {
+                pos: 0.0,
+                vel: 0.0,
+                acc: 0.0,
+            };
         }
         if t >= self.t_total {
-            return TrapezoidState { pos: self.distance, vel: 0.0, acc: 0.0 };
+            return TrapezoidState {
+                pos: self.distance,
+                vel: 0.0,
+                acc: 0.0,
+            };
         }
         if t < self.t_acc {
             return TrapezoidState {
@@ -103,30 +119,124 @@ mod tests {
 
     #[test]
     fn rejects_invalid_inputs() {
-        let ok = TrapezoidConfig { v_max: 2.0, a_max: 1.0 };
-        assert_eq!(TrapezoidProfile::new(f64::NAN, ok), Err(TrapezoidError::InvalidDistance));
-        assert_eq!(TrapezoidProfile::new(1.0, TrapezoidConfig { v_max: 0.0, a_max: 1.0 }), Err(TrapezoidError::InvalidMaxVelocity));
-        assert_eq!(TrapezoidProfile::new(1.0, TrapezoidConfig { v_max: 1.0, a_max: f64::INFINITY }), Err(TrapezoidError::InvalidMaxAcceleration));
+        let ok = TrapezoidConfig {
+            v_max: 2.0,
+            a_max: 1.0,
+        };
+        assert_eq!(
+            TrapezoidProfile::new(f64::NAN, ok),
+            Err(TrapezoidError::InvalidDistance)
+        );
+        assert_eq!(
+            TrapezoidProfile::new(
+                1.0,
+                TrapezoidConfig {
+                    v_max: 0.0,
+                    a_max: 1.0
+                }
+            ),
+            Err(TrapezoidError::InvalidMaxVelocity)
+        );
+        assert_eq!(
+            TrapezoidProfile::new(
+                1.0,
+                TrapezoidConfig {
+                    v_max: 1.0,
+                    a_max: f64::INFINITY
+                }
+            ),
+            Err(TrapezoidError::InvalidMaxAcceleration)
+        );
     }
 
     #[test]
     fn trapezoidal_profile_phases() {
-        let p = TrapezoidProfile::new(10.0, TrapezoidConfig { v_max: 2.0, a_max: 2.0 }).unwrap();
+        let p = TrapezoidProfile::new(
+            10.0,
+            TrapezoidConfig {
+                v_max: 2.0,
+                a_max: 2.0,
+            },
+        )
+        .unwrap();
         assert!(approx(p.t_acc, 1.0) && approx(p.t_cruise, 4.0) && approx(p.t_total, 6.0));
-        assert_eq!(p.evaluate(0.5), TrapezoidState { pos: 0.25, vel: 1.0, acc: 2.0 });
-        assert_eq!(p.evaluate(3.0), TrapezoidState { pos: 5.0, vel: 2.0, acc: 0.0 });
-        assert_eq!(p.evaluate(5.5), TrapezoidState { pos: 9.75, vel: 1.0, acc: -2.0 });
-        assert_eq!(p.evaluate(10.0), TrapezoidState { pos: 10.0, vel: 0.0, acc: 0.0 });
+        assert_eq!(
+            p.evaluate(0.5),
+            TrapezoidState {
+                pos: 0.25,
+                vel: 1.0,
+                acc: 2.0
+            }
+        );
+        assert_eq!(
+            p.evaluate(3.0),
+            TrapezoidState {
+                pos: 5.0,
+                vel: 2.0,
+                acc: 0.0
+            }
+        );
+        assert_eq!(
+            p.evaluate(5.5),
+            TrapezoidState {
+                pos: 9.75,
+                vel: 1.0,
+                acc: -2.0
+            }
+        );
+        assert_eq!(
+            p.evaluate(10.0),
+            TrapezoidState {
+                pos: 10.0,
+                vel: 0.0,
+                acc: 0.0
+            }
+        );
     }
 
     #[test]
     fn triangular_and_negative_and_zero() {
-        let tri = TrapezoidProfile::new(2.0, TrapezoidConfig { v_max: 10.0, a_max: 2.0 }).unwrap();
+        let tri = TrapezoidProfile::new(
+            2.0,
+            TrapezoidConfig {
+                v_max: 10.0,
+                a_max: 2.0,
+            },
+        )
+        .unwrap();
         assert!(approx(tri.t_cruise, 0.0) && approx(tri.v_peak, 2.0) && approx(tri.t_total, 2.0));
         assert!(approx(tri.evaluate(1.0).pos, 1.0) && approx(tri.evaluate(1.0).vel, 2.0));
-        let neg = TrapezoidProfile::new(-10.0, TrapezoidConfig { v_max: 2.0, a_max: 2.0 }).unwrap();
-        assert_eq!(neg.evaluate(3.0), TrapezoidState { pos: -5.0, vel: -2.0, acc: 0.0 });
-        let zero = TrapezoidProfile::new(0.0, TrapezoidConfig { v_max: 2.0, a_max: 2.0 }).unwrap();
-        assert_eq!(zero.evaluate(1.0), TrapezoidState { pos: 0.0, vel: 0.0, acc: 0.0 });
+        let neg = TrapezoidProfile::new(
+            -10.0,
+            TrapezoidConfig {
+                v_max: 2.0,
+                a_max: 2.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            neg.evaluate(3.0),
+            TrapezoidState {
+                pos: -5.0,
+                vel: -2.0,
+                acc: 0.0
+            }
+        );
+        let zero = TrapezoidProfile::new(
+            0.0,
+            TrapezoidConfig {
+                v_max: 2.0,
+                a_max: 2.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            zero.evaluate(1.0),
+            TrapezoidState {
+                pos: 0.0,
+                vel: 0.0,
+                acc: 0.0
+            }
+        );
     }
 }
