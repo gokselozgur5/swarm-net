@@ -87,3 +87,42 @@ pub fn detect_and_exclude(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> R
     };
     RaimResult { status, sse, test_statistic: stat, max_residual_prn: max_prn }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_residuals_pass() {
+        let prns = [1, 2, 3, 4, 5, 6];
+        let res = [0.5, -0.4, 0.3, -0.2, 0.1, -0.3];
+        let out = detect_and_exclude(&prns, &res, &RaimConfig::default());
+        assert_eq!(out.status, RaimStatus::Clean);
+    }
+
+    #[test]
+    fn single_fault_is_excluded() {
+        let prns = [1, 2, 3, 4, 5, 6];
+        let res = [0.4, -0.3, 25.0, 0.2, -0.1, 0.3];
+        let out = detect_and_exclude(&prns, &res, &RaimConfig::default());
+        assert_eq!(out.status, RaimStatus::FaultDetected { excluded_prn: 3 });
+    }
+
+    #[test]
+    fn multi_fault_is_unrecoverable() {
+        let prns = [1, 2, 3, 4, 5, 6];
+        let res = [0.2, 20.0, 25.0, 0.1, -0.2, 0.3];
+        let out = detect_and_exclude(&prns, &res, &RaimConfig::default());
+        assert_eq!(out.status, RaimStatus::Unrecoverable);
+    }
+
+    #[test]
+    fn insufficient_sats_and_non_finite_guards() {
+        let cfg = RaimConfig::default();
+        assert_eq!(detect_and_exclude(&[1, 2, 3, 4], &[0.1; 4], &cfg).status, RaimStatus::InsufficientSats);
+        assert_eq!(
+            detect_and_exclude(&[1, 2, 3, 4, 5], &[0.1, f64::NAN, 0.1, 0.1, 0.1], &cfg).status,
+            RaimStatus::Unrecoverable
+        );
+    }
+}
