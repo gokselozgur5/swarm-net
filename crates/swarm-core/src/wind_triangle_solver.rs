@@ -88,3 +88,80 @@ pub fn solve_wind_triangle(
         groundspeed,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn approx_eq(a: f64, b: f64, eps: f64) -> bool {
+        (a - b).abs() < eps
+    }
+
+    #[test]
+    fn calm_wind_and_head_tailwind() {
+        let calm = solve_wind_triangle(&WindTriangleInput {
+            tas: 100.0,
+            desired_track_deg: 45.0,
+            wind_from_deg: 0.0,
+            wind_speed: 0.0,
+        })
+        .unwrap();
+        assert!(approx_eq(calm.wca_deg, 0.0, 1e-9));
+        assert!(approx_eq(calm.required_heading_deg, 45.0, 1e-9));
+        assert!(approx_eq(calm.groundspeed, 100.0, 1e-9));
+
+        let head = solve_wind_triangle(&WindTriangleInput {
+            tas: 100.0,
+            desired_track_deg: 90.0,
+            wind_from_deg: 90.0,
+            wind_speed: 20.0,
+        })
+        .unwrap();
+        assert!(approx_eq(head.groundspeed, 80.0, 1e-9));
+    }
+
+    #[test]
+    fn crosswind_crab_and_wrap() {
+        let sol = solve_wind_triangle(&WindTriangleInput {
+            tas: 100.0,
+            desired_track_deg: 0.0,
+            wind_from_deg: 270.0,
+            wind_speed: 50.0,
+        })
+        .unwrap();
+        assert!(approx_eq(sol.wca_deg, -30.0, 1e-6));
+        assert!(approx_eq(sol.required_heading_deg, 330.0, 1e-6));
+        assert!(approx_eq(sol.groundspeed, 100.0 * 30.0_f64.to_radians().cos(), 1e-6));
+    }
+
+    #[test]
+    fn rejects_invalid_and_unachievable_inputs() {
+        assert_eq!(
+            solve_wind_triangle(&WindTriangleInput {
+                tas: f64::NAN,
+                desired_track_deg: 0.0,
+                wind_from_deg: 0.0,
+                wind_speed: 0.0,
+            }),
+            Err(WindTriangleError::NonFiniteInput)
+        );
+        assert_eq!(
+            solve_wind_triangle(&WindTriangleInput {
+                tas: 0.0,
+                desired_track_deg: 0.0,
+                wind_from_deg: 0.0,
+                wind_speed: 0.0,
+            }),
+            Err(WindTriangleError::NonPositiveTas)
+        );
+        assert_eq!(
+            solve_wind_triangle(&WindTriangleInput {
+                tas: 50.0,
+                desired_track_deg: 0.0,
+                wind_from_deg: 90.0,
+                wind_speed: 50.0,
+            }),
+            Err(WindTriangleError::UnachievableTrack)
+        );
+    }
+}
