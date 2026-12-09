@@ -397,4 +397,29 @@ mod tests {
         assert_eq!(sched.release_pad(0), Err(DockSchedulerError::PadIdle));
         assert_eq!(sched.release_pad(9), Err(DockSchedulerError::PadNotFound));
     }
+
+    #[test]
+    fn prioritizes_at_or_below_reserve_over_higher_priority_tiers() {
+        let cfg = DockSchedulerConfig {
+            pad_count: 1,
+            ..DockSchedulerConfig::default()
+        };
+        let mut sched = DockScheduler::new(cfg).unwrap();
+        sched
+            .enqueue(req(1, DockPriority::High, 45.0, 60.0, 0.0))
+            .unwrap();
+        sched
+            .enqueue(req(2, DockPriority::Normal, -5.0, 10.0, 1.0))
+            .unwrap();
+        sched
+            .enqueue(req(3, DockPriority::Normal, 0.0, 15.0, 2.0))
+            .unwrap();
+        sched
+            .enqueue(req(4, DockPriority::Emergency, 20.0, 50.0, 3.0))
+            .unwrap();
+        let ids: Vec<u32> = sched.queue().iter().map(|r| r.drone_id).collect();
+        assert_eq!(ids, vec![2, 3, 4, 1]);
+        let res = sched.reserve_next(0.0).unwrap().unwrap();
+        assert_eq!(res.drone_id, 2);
+    }
 }
