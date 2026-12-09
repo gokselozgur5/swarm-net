@@ -542,6 +542,8 @@ pub mod slope_hazard_detector;
 pub use slope_hazard_detector::{
     classify_slope_hazard, GroundSample, SlopeHazardConfig, SlopeHazardError, SlopeHazardResult,
 };
+pub mod token_ring_barrier;
+pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
