@@ -209,4 +209,31 @@ mod tests {
             Err(JammerLocError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn test_localize_jammer_outside_sensor_hull() {
+        let tx = -40.0;
+        let n = 2.0;
+        let jammer = Vec3::new(50.0, 0.0, 0.0);
+        let sensors = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(10.0, 0.0, 0.0),
+            Vec3::new(0.0, 10.0, 0.0),
+        ];
+        let obs: Vec<SensorObservation> = sensors
+            .iter()
+            .map(|&s| {
+                let d = ((s.x - jammer.x).powi(2) + (s.y - jammer.y).powi(2)).sqrt();
+                SensorObservation {
+                    sensor_pos: s,
+                    rssi_dbm: tx - 10.0 * n * d.log10(),
+                    snr_db: 20.0,
+                }
+            })
+            .collect();
+        let est = localize_jammer(&obs, tx, n).unwrap();
+        assert!((est.position.x - 50.0).abs() < 1e-2, "x={}", est.position.x);
+        assert!(est.position.y.abs() < 1e-2, "y={}", est.position.y);
+        assert!(est.uncertainty_m < 1.0, "unc={}", est.uncertainty_m);
+    }
 }
