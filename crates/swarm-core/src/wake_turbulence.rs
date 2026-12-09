@@ -445,4 +445,44 @@ mod tests {
         let adv = advise_wake_separation(&leader, Vec3::new(-1.0, 0.3, 49.94), &cfg).unwrap();
         assert_eq!(adv.severity, WakeSeverity::Hazardous);
     }
+
+    #[test]
+    fn hover_noise_and_slow_descent_keep_downward_wash_cone() {
+        let cfg = WakeConfig::default();
+        let follower = Vec3::new(0.0, 0.2, 42.0);
+        let gamma = estimate_circulation_m2s(8.0, 0.0, 1.6, 1.225).unwrap();
+        let baseline = advise_wake_separation(
+            &WakeLeader {
+                position_m: Vec3::new(0.0, 0.0, 50.0),
+                velocity_mps: Vec3::default(),
+                rotor_span_m: 1.6,
+                circulation_m2s: gamma,
+            },
+            follower,
+            &cfg,
+        )
+        .unwrap();
+        assert!(baseline.in_wake_cone && baseline.severity >= WakeSeverity::Hazardous);
+        let velocities = [
+            Vec3::new(0.0011, 0.0, 0.0),
+            Vec3::new(0.05, 0.0, 0.0),
+            Vec3::new(0.2, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, -0.5),
+        ];
+        for vel in velocities {
+            let leader = WakeLeader {
+                position_m: Vec3::new(0.0, 0.0, 50.0),
+                velocity_mps: vel,
+                rotor_span_m: 1.6,
+                circulation_m2s: estimate_circulation_m2s(8.0, vel.norm(), 1.6, 1.225).unwrap(),
+            };
+            let adv = advise_wake_separation(&leader, follower, &cfg).unwrap();
+            assert!(
+                adv.in_wake_cone,
+                "expected follower in cone for vel {vel:?}"
+            );
+            assert_eq!(adv.severity, baseline.severity);
+            assert!(adv.recommended_lateral_shift_m > 0.0 && adv.recommended_climb_m > 0.0);
+        }
+    }
 }
