@@ -84,3 +84,19 @@ def test_gps_spoof_and_brownout_respect_partial_probability() -> None:
     assert 200 < brownouts < 400
     assert injector.counts[FaultType.GPS_SPOOF] == spoofed
     assert injector.counts[FaultType.MOTOR_BROWNOUT] == brownouts
+
+
+def test_nan_timestamp_and_probability_are_inactive_and_never_trigger() -> None:
+    nan = float("nan")
+    rule = FaultRule("drop-nan", FaultType.PACKET_DROP, probability=nan)
+    assert rule.is_active(nan) is False
+
+    injector = FaultInjector(seed=1)
+    injector.add_rule(rule)
+    assert injector.should_drop_packet(now=1.0) is False
+    assert injector.counts[FaultType.PACKET_DROP] == 0
+
+    injector.add_rule(
+        FaultRule("brownout-nan", FaultType.MOTOR_BROWNOUT, probability=1.0, brownout_factor=nan)
+    )
+    assert injector.apply_motor_brownout(100.0, now=1.0) == 100.0
