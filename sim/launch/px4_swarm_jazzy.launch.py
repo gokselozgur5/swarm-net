@@ -40,6 +40,7 @@ def _spawn_px4_swarm(context) -> list:
                     "PX4_SYS_AUTOSTART": "4001",
                     "PX4_GZ_MODEL_POSE": f"{idx * 2.0},0,0.2,0,0,0",
                     "PX4_UXRCE_DDS_NS": f"px4_{idx}",
+                    "PX4_UXRCE_DDS_PORT": dds_port,
                 },
                 output="screen",
             )
