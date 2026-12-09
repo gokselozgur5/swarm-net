@@ -28,11 +28,24 @@ class VoronoiCoverage:
         ]
 
     @staticmethod
-    def _nearest_index(pt: Point2D, positions: Sequence[Point2D]) -> int:
-        px, py = pt
+    def _sq_dist(pt: Point2D, pos: Point2D) -> float:
+        if not (math.isfinite(pos[0]) and math.isfinite(pos[1])):
+            return math.inf
+        return (pt[0] - pos[0]) ** 2 + (pt[1] - pos[1]) ** 2
+
+    def _clamp(self, pos: Point2D) -> Point2D:
+        if not (math.isfinite(pos[0]) and math.isfinite(pos[1])):
+            return pos
+        return (
+            min(max(pos[0], 0.0), self.width),
+            min(max(pos[1], 0.0), self.height),
+        )
+
+    @classmethod
+    def _nearest_index(cls, pt: Point2D, positions: Sequence[Point2D]) -> int:
         return min(
             range(len(positions)),
-            key=lambda i: (px - positions[i][0]) ** 2 + (py - positions[i][1]) ** 2,
+            key=lambda i: cls._sq_dist(pt, positions[i]),
         )
 
     def centroids(self, positions: Sequence[Point2D]) -> list[Point2D]:
@@ -46,7 +59,7 @@ class VoronoiCoverage:
             sums[idx][1] += pt[1]
             sums[idx][2] += 1
         return [
-            (sx / c, sy / c) if c > 0 else positions[i]
+            (sx / c, sy / c) if c > 0 else self._clamp(positions[i])
             for i, (sx, sy, c) in enumerate(sums)
         ]
 
@@ -66,7 +79,7 @@ class VoronoiCoverage:
             return math.inf
         pts = self._grid_points()
         total = sum(
-            min((pt[0] - p[0]) ** 2 + (pt[1] - p[1]) ** 2 for p in positions)
+            min(self._sq_dist(pt, p) for p in positions)
             for pt in pts
         )
         return total / len(pts)
