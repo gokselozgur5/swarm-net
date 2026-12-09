@@ -35,6 +35,8 @@ def generate_boustrophedon_path(
         raise ValueError("spacing and angle_deg must be finite")
     if len(polygon) < 3 or spacing <= 0.0:
         raise ValueError("polygon must have >= 3 vertices and spacing must be > 0")
+    if any(not (math.isfinite(x) and math.isfinite(y)) for x, y in polygon):
+        raise ValueError("polygon vertices must be finite")
     rad = math.radians(angle_deg)
     rotated = [_rotate(p, -rad) for p in polygon]
     ys = [p[1] for p in rotated]
