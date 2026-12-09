@@ -51,7 +51,14 @@ pub fn step_thermal(
     dt_s: f64,
     cfg: &BatteryThermalConfig,
 ) -> f64 {
-    if dt_s <= 0.0 || cfg.thermal_capacitance_j_k <= 0.0 || cfg.thermal_resistance_k_w <= 0.0 {
+    if !temp_c.is_finite()
+        || !ambient_c.is_finite()
+        || !current_a.is_finite()
+        || !dt_s.is_finite()
+        || dt_s <= 0.0
+        || cfg.thermal_capacitance_j_k <= 0.0
+        || cfg.thermal_resistance_k_w <= 0.0
+    {
         return temp_c;
     }
     let joule_heat_w = current_a * current_a * cfg.internal_resistance_ohm;
