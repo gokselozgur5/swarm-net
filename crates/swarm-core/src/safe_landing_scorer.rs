@@ -82,3 +82,52 @@ pub fn validate_candidate(c: &LandingZoneCandidate) -> Result<(), LandingScorerE
     validate_non_negative(c.clearance_m, "clearance_m")?;
     validate_non_negative(c.distance_m, "distance_m")
 }
+
+pub fn score_candidate(
+    c: &LandingZoneCandidate,
+    cfg: &LandingScorerConfig,
+) -> Result<LandingScore, LandingScorerError> {
+    validate_config(cfg)?;
+    validate_candidate(c)?;
+
+    let feasible = c.slope_deg <= cfg.max_slope_deg
+        && c.roughness_m <= cfg.max_roughness_m
+        && c.clearance_m >= cfg.min_clearance_m;
+
+    let slope_score = (1.0 - c.slope_deg / cfg.max_slope_deg).clamp(0.0, 1.0);
+    let rough_score = (1.0 - c.roughness_m / cfg.max_roughness_m).clamp(0.0, 1.0);
+    let clear_denom = (cfg.min_clearance_m * 2.0).max(1.0);
+    let clear_score = (c.clearance_m / clear_denom).clamp(0.0, 1.0);
+    let dist_score = (1.0 - c.distance_m / cfg.max_distance_m).clamp(0.0, 1.0);
+
+    let weight_sum =
+        cfg.slope_weight + cfg.roughness_weight + cfg.clearance_weight + cfg.distance_weight;
+    let raw = cfg.slope_weight * slope_score
+        + cfg.roughness_weight * rough_score
+        + cfg.clearance_weight * clear_score
+        + cfg.distance_weight * dist_score;
+    let score = if feasible { raw / weight_sum } else { 0.0 };
+
+    Ok(LandingScore {
+        id: c.id,
+        score,
+        feasible,
+    })
+}
+
+pub fn select_best_zone(
+    candidates: &[LandingZoneCandidate],
+    cfg: &LandingScorerConfig,
+) -> Result<Option<LandingScore>, LandingScorerError> {
+    if candidates.is_empty() {
+        return Err(LandingScorerError::EmptyCandidates);
+    }
+    let mut best: Option<LandingScore> = None;
+    for c in candidates {
+        let s = score_candidate(c, cfg)?;
+        if s.feasible && best.map_or(true, |b| s.score > b.score) {
+            best = Some(s);
+        }
+    }
+    Ok(best)
+}
