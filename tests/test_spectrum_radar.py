@@ -77,3 +77,14 @@ def test_validation_and_grid_mismatch_errors() -> None:
         radar.ingest(SpectrumFrame(2.0, 2_400_000_000.0, 2_000_000.0, (-95.0, -95.0, -95.0)))
     with pytest.raises(ValueError):
         radar.ingest(SpectrumFrame(2.0, 2_400_000_000.0, 1_000_000.0, (-95.0, -95.0)))
+
+
+def test_spectrum_radar_rejects_non_finite_helper_inputs() -> None:
+    with pytest.raises(ValueError):
+        estimate_noise_floor([-95.0, float("nan")])
+    with pytest.raises(ValueError):
+        estimate_noise_mad_db([-95.0, float("inf")])
+    with pytest.raises(ValueError):
+        classify_jammer_span(float("nan"), 10_000_000.0)
+    with pytest.raises(ValueError):
+        classify_jammer_span(1_000_000.0, float("inf"))
