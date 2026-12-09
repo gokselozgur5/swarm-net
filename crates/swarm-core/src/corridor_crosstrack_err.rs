@@ -80,8 +80,8 @@ pub fn evaluate_corridor(
         ex.hypot(ey)
     };
     let vertical_cte_m = ez;
-    let breach = horizontal_cte_m.abs() > cfg.max_horizontal_m
-        || vertical_cte_m.abs() > cfg.max_vertical_m;
+    let breach =
+        horizontal_cte_m.abs() > cfg.max_horizontal_m || vertical_cte_m.abs() > cfg.max_vertical_m;
 
     Ok(CrossTrackResult {
         along_track_ratio: ratio,
@@ -89,4 +89,129 @@ pub fn evaluate_corridor(
         vertical_cte_m,
         breach,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CFG: CorridorConfig = CorridorConfig {
+        max_horizontal_m: 10.0,
+        max_vertical_m: 5.0,
+    };
+
+    #[test]
+    fn on_track_center_has_zero_cte() {
+        let a = Point3D {
+            x: 0.0,
+            y: 0.0,
+            z: 10.0,
+        };
+        let b = Point3D {
+            x: 100.0,
+            y: 0.0,
+            z: 10.0,
+        };
+        let p = Point3D {
+            x: 50.0,
+            y: 0.0,
+            z: 10.0,
+        };
+        let res = evaluate_corridor(p, a, b, CFG).unwrap();
+        assert!((res.along_track_ratio - 0.5).abs() < 1e-9);
+        assert!(res.horizontal_cte_m.abs() < 1e-9);
+        assert!(res.vertical_cte_m.abs() < 1e-9);
+        assert!(!res.breach);
+    }
+
+    #[test]
+    fn signed_left_right_and_vertical_breach() {
+        let a = Point3D {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let b = Point3D {
+            x: 100.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let left = evaluate_corridor(
+            Point3D {
+                x: 25.0,
+                y: 12.0,
+                z: -2.0,
+            },
+            a,
+            b,
+            CFG,
+        )
+        .unwrap();
+        assert!((left.horizontal_cte_m - 12.0).abs() < 1e-9);
+        assert!((left.vertical_cte_m + 2.0).abs() < 1e-9);
+        assert!(left.breach);
+
+        let right = evaluate_corridor(
+            Point3D {
+                x: 25.0,
+                y: -4.0,
+                z: 6.0,
+            },
+            a,
+            b,
+            CFG,
+        )
+        .unwrap();
+        assert!((right.horizontal_cte_m + 4.0).abs() < 1e-9);
+        assert!((right.vertical_cte_m - 6.0).abs() < 1e-9);
+        assert!(right.breach);
+    }
+
+    #[test]
+    fn clamps_beyond_endpoints_and_rejects_invalid_inputs() {
+        let a = Point3D {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let b = Point3D {
+            x: 10.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let past = evaluate_corridor(
+            Point3D {
+                x: 15.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            a,
+            b,
+            CFG,
+        )
+        .unwrap();
+        assert!((past.along_track_ratio - 1.0).abs() < 1e-9);
+
+        assert_eq!(
+            evaluate_corridor(a, a, a, CFG),
+            Err(CorridorError::ZeroLengthSegment)
+        );
+        let nan_pt = Point3D {
+            x: f64::NAN,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert_eq!(
+            evaluate_corridor(nan_pt, a, b, CFG),
+            Err(CorridorError::NonFiniteInput)
+        );
+        let bad_cfg = CorridorConfig {
+            max_horizontal_m: 0.0,
+            max_vertical_m: 5.0,
+        };
+        assert_eq!(
+            evaluate_corridor(a, a, b, bad_cfg),
+            Err(CorridorError::InvalidConfig)
+        );
+    }
 }
