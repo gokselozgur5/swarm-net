@@ -99,5 +99,58 @@ pub fn estimate_preheat(
     };
     let energy_wh = (config.heater_power_w * duration_s) / 3600.0;
     let soc_cost_frac = (energy_wh / config.pack_capacity_wh).clamp(0.0, 1.0);
-    PreheatEstimate { duration_s, energy_wh, soc_cost_frac, takeoff_ready: false, reachable: true }
+    PreheatEstimate {
+        duration_s,
+        energy_wh,
+        soc_cost_frac,
+        takeoff_ready: false,
+        reachable: true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn already_warm_pack_is_takeoff_ready() {
+        let cfg = ColdSoakConfig::default();
+        let est = estimate_preheat(18.0, -10.0, &cfg);
+        assert!(est.takeoff_ready);
+        assert!(est.reachable);
+        assert_eq!(est.duration_s, 0.0);
+        assert_eq!(est.energy_wh, 0.0);
+    }
+
+    #[test]
+    fn subzero_pack_estimates_positive_duration_and_energy() {
+        let cfg = ColdSoakConfig::default();
+        let est = estimate_preheat(-20.0, -20.0, &cfg);
+        assert!(!est.takeoff_ready);
+        assert!(est.reachable);
+        assert!(est.duration_s > 1000.0 && est.duration_s < 2000.0);
+        assert!((est.energy_wh - cfg.heater_power_w * est.duration_s / 3600.0).abs() < 1e-6);
+        assert!(est.soc_cost_frac > 0.0 && est.soc_cost_frac < 1.0);
+    }
+
+    #[test]
+    fn underpowered_heater_is_unreachable() {
+        let cfg = ColdSoakConfig {
+            heater_power_w: 5.0,
+            ambient_loss_w_per_k: 1.0,
+            ..Default::default()
+        };
+        let est = estimate_preheat(-20.0, -20.0, &cfg);
+        assert!(!est.reachable);
+        assert!(!est.takeoff_ready);
+        assert_eq!(est.duration_s, 0.0);
+    }
+
+    #[test]
+    fn invalid_inputs_return_unreachable() {
+        let mut cfg = ColdSoakConfig::default();
+        assert!(!estimate_preheat(f64::NAN, -10.0, &cfg).reachable);
+        cfg.heater_power_w = 0.0;
+        assert!(!estimate_preheat(-10.0, -10.0, &cfg).reachable);
+    }
 }
