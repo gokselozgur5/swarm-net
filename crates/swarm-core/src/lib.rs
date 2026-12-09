@@ -611,10 +611,10 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod adsb_cpa_tracker;
+pub mod lidar_ground_ransac;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
-pub mod lidar_ground_ransac;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
