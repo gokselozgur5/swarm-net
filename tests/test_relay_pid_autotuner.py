@@ -1,0 +1,39 @@
+"""Unit tests for relay_pid_autotuner."""
+
+import math
+import pytest
+
+from swarm_net.relay_pid_autotuner import (
+    RelayConfig,
+    TuningRule,
+    autotune_relay,
+)
+
+
+def _sine_samples(amp: float, period: float, cycles: int):
+    return [
+        (i * period / 40.0, amp * math.sin(2.0 * math.pi * (i * period / 40.0) / period))
+        for i in range(cycles * 40 + 1)
+    ]
+
+
+def test_zn_and_tl_synthesis_from_sine():
+    samples = _sine_samples(0.5, 2.0, 4)
+    cfg = RelayConfig(relay_amplitude=1.0, hysteresis=0.05, min_cycles=3)
+    zn = autotune_relay(samples, cfg)
+    assert abs(zn.tu - 2.0) < 0.05
+    assert abs(zn.ku - 8.0 / math.pi) < 0.05
+    assert abs(zn.kp - 0.6 * zn.ku) < 1e-9
+
+    tl = autotune_relay(
+        samples,
+        RelayConfig(relay_amplitude=1.0, hysteresis=0.05, min_cycles=3, rule=TuningRule.TYREUS_LUYBEN),
+    )
+    assert abs(tl.kp - tl.ku / 2.2) < 1e-9
+
+
+def test_rejects_invalid_config_and_short_data():
+    with pytest.raises(ValueError):
+        autotune_relay([], RelayConfig(relay_amplitude=math.nan))
+    with pytest.raises(ValueError):
+        autotune_relay(_sine_samples(0.5, 2.0, 1), RelayConfig(relay_amplitude=1.0, min_cycles=3))
