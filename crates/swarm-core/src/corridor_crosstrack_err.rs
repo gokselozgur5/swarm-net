@@ -49,3 +49,44 @@ pub(crate) fn validate_config(cfg: CorridorConfig) -> Result<(), CorridorError> 
     }
     Ok(())
 }
+
+/// Evaluates 3D signed cross-track error and corridor breach against segment `a -> b`.
+pub fn evaluate_corridor(
+    pos: Point3D,
+    a: Point3D,
+    b: Point3D,
+    cfg: CorridorConfig,
+) -> Result<CrossTrackResult, CorridorError> {
+    validate_point(pos)?;
+    validate_point(a)?;
+    validate_point(b)?;
+    validate_config(cfg)?;
+
+    let (dx, dy, dz) = (b.x - a.x, b.y - a.y, b.z - a.z);
+    let seg_len_sq = dx * dx + dy * dy + dz * dz;
+    if seg_len_sq <= 1e-18 {
+        return Err(CorridorError::ZeroLengthSegment);
+    }
+
+    let t = ((pos.x - a.x) * dx + (pos.y - a.y) * dy + (pos.z - a.z) * dz) / seg_len_sq;
+    let ratio = t.clamp(0.0, 1.0);
+    let (cx, cy, cz) = (a.x + ratio * dx, a.y + ratio * dy, a.z + ratio * dz);
+    let (ex, ey, ez) = (pos.x - cx, pos.y - cy, pos.z - cz);
+
+    let h_len = dx.hypot(dy);
+    let horizontal_cte_m = if h_len > 1e-12 {
+        (dx * ey - dy * ex) / h_len
+    } else {
+        ex.hypot(ey)
+    };
+    let vertical_cte_m = ez;
+    let breach = horizontal_cte_m.abs() > cfg.max_horizontal_m
+        || vertical_cte_m.abs() > cfg.max_vertical_m;
+
+    Ok(CrossTrackResult {
+        along_track_ratio: ratio,
+        horizontal_cte_m,
+        vertical_cte_m,
+        breach,
+    })
+}
