@@ -150,6 +150,7 @@ pub mod rf_prop;
 pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rssi_kalman_smoother;
+pub mod rc_expo_rates;
 pub mod rth_energy_corridor;
 pub mod rtk_gps;
 pub mod runway_takeoff_roll;
