@@ -75,3 +75,64 @@ pub fn evaluate_glide_cone(
         reachable,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_wind_glide_range_and_margin() {
+        let cfg = GlideSlopeConfig {
+            ld_ratio: 10.0,
+            airspeed_mps: 20.0,
+            headwind_mps: 0.0,
+        };
+        let res = evaluate_glide_cone(&cfg, 100.0, 800.0).unwrap();
+        assert!((res.glide_range_m - 1000.0).abs() < 1e-6);
+        assert!((res.required_altitude_m - 80.0).abs() < 1e-6);
+        assert!((res.arrival_margin_m - 20.0).abs() < 1e-6);
+        assert!(res.reachable);
+    }
+
+    #[test]
+    fn headwind_reduces_range_and_tailwind_extends() {
+        let head = GlideSlopeConfig {
+            ld_ratio: 10.0,
+            airspeed_mps: 20.0,
+            headwind_mps: 5.0,
+        };
+        let res_h = evaluate_glide_cone(&head, 100.0, 800.0).unwrap();
+        assert!((res_h.glide_range_m - 750.0).abs() < 1e-6);
+        assert!(!res_h.reachable);
+
+        let tail = GlideSlopeConfig {
+            headwind_mps: -5.0,
+            ..head
+        };
+        let res_t = evaluate_glide_cone(&tail, 100.0, 800.0).unwrap();
+        assert!((res_t.glide_range_m - 1250.0).abs() < 1e-6);
+        assert!(res_t.reachable);
+    }
+
+    #[test]
+    fn invalid_inputs_return_errors() {
+        let bad_ld = GlideSlopeConfig {
+            ld_ratio: 0.0,
+            airspeed_mps: 20.0,
+            headwind_mps: 0.0,
+        };
+        assert_eq!(
+            evaluate_glide_cone(&bad_ld, 100.0, 500.0),
+            Err(GlideSlopeError::InvalidLdRatio)
+        );
+        let ok = GlideSlopeConfig {
+            ld_ratio: 10.0,
+            airspeed_mps: 20.0,
+            headwind_mps: 0.0,
+        };
+        assert_eq!(
+            evaluate_glide_cone(&ok, f64::NAN, 500.0),
+            Err(GlideSlopeError::InvalidAltitude)
+        );
+    }
+}
