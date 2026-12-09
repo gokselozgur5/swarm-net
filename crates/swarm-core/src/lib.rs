@@ -552,6 +552,8 @@ pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
     compute_loiter_orbit, LoiterOrbitCommand, LoiterOrbitConfig, LoiterOrbitError, OrbitDirection,
 };
+pub mod rf_fresnel_clearance;
+pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
