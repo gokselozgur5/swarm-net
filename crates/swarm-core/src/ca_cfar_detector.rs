@@ -43,7 +43,10 @@ pub fn validate_inputs(signal: &[f64], config: &CfarConfig) -> Result<(), CfarEr
 }
 
 /// Run 1D Cell-Averaging CFAR detection over a power/magnitude signal.
-pub fn detect_ca_cfar(signal: &[f64], config: &CfarConfig) -> Result<Vec<CfarDetection>, CfarError> {
+pub fn detect_ca_cfar(
+    signal: &[f64],
+    config: &CfarConfig,
+) -> Result<Vec<CfarDetection>, CfarError> {
     validate_inputs(signal, config)?;
     let half_win = config.guard_cells + config.training_cells;
     if signal.len() < 2 * half_win + 1 {
@@ -54,11 +57,80 @@ pub fn detect_ca_cfar(signal: &[f64], config: &CfarConfig) -> Result<Vec<CfarDet
     let mut detections = Vec::new();
     for i in half_win..(signal.len() - half_win) {
         let left_sum: f64 = signal[i - half_win..i - config.guard_cells].iter().sum();
-        let right_sum: f64 = signal[i + config.guard_cells + 1..=i + half_win].iter().sum();
+        let right_sum: f64 = signal[i + config.guard_cells + 1..=i + half_win]
+            .iter()
+            .sum();
         let threshold = alpha * (left_sum + right_sum) / (n_train as f64);
         if signal[i] > threshold {
-            detections.push(CfarDetection { index: i, signal: signal[i], threshold });
+            detections.push(CfarDetection {
+                index: i,
+                signal: signal[i],
+                threshold,
+            });
         }
     }
     Ok(detections)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_single_target_above_noise() {
+        let mut sig = vec![1.0; 21];
+        sig[10] = 25.0;
+        let cfg = CfarConfig {
+            guard_cells: 2,
+            training_cells: 4,
+            pfa: 1e-3,
+        };
+        let dets = detect_ca_cfar(&sig, &cfg).unwrap();
+        assert_eq!(dets.len(), 1);
+        assert_eq!(dets[0].index, 10);
+        assert!(dets[0].signal > dets[0].threshold);
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_inputs() {
+        let sig = vec![1.0; 10];
+        let zero_cfg = CfarConfig {
+            guard_cells: 1,
+            training_cells: 0,
+            pfa: 1e-3,
+        };
+        assert_eq!(
+            detect_ca_cfar(&sig, &zero_cfg),
+            Err(CfarError::ZeroTrainingCells)
+        );
+
+        let bad_pfa = CfarConfig {
+            guard_cells: 1,
+            training_cells: 2,
+            pfa: 1.0,
+        };
+        assert_eq!(detect_ca_cfar(&sig, &bad_pfa), Err(CfarError::InvalidPfa));
+
+        let nan_sig = vec![1.0, f64::NAN, 1.0];
+        let ok_cfg = CfarConfig {
+            guard_cells: 1,
+            training_cells: 2,
+            pfa: 1e-3,
+        };
+        assert_eq!(
+            detect_ca_cfar(&nan_sig, &ok_cfg),
+            Err(CfarError::NonFiniteInput)
+        );
+    }
+
+    #[test]
+    fn handles_short_signal_without_panic() {
+        let sig = vec![1.0; 4];
+        let cfg = CfarConfig {
+            guard_cells: 2,
+            training_cells: 4,
+            pfa: 1e-3,
+        };
+        assert!(detect_ca_cfar(&sig, &cfg).unwrap().is_empty());
+    }
 }
