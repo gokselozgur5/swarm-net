@@ -210,17 +210,32 @@ pub fn compute_ned_field(query: GeoMagneticQuery) -> MagneticFieldVector {
 
 /// Wraps an angle in radians into `[0, TAU)`.
 pub fn wrap_heading_rad(rad: f64) -> f64 {
-    rad.rem_euclid(TAU)
+    let wrapped = rad.rem_euclid(TAU);
+    if wrapped == TAU {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 /// Wraps an angle in radians into `[-PI, PI)`.
 pub fn wrap_signed_rad(rad: f64) -> f64 {
-    (rad + PI).rem_euclid(TAU) - PI
+    let wrapped = (rad + PI).rem_euclid(TAU) - PI;
+    if wrapped == PI {
+        -PI
+    } else {
+        wrapped
+    }
 }
 
 /// Wraps an angle in degrees into `[0, 360)`.
 pub fn wrap_heading_deg(deg: f64) -> f64 {
-    deg.rem_euclid(360.0)
+    let wrapped = deg.rem_euclid(360.0);
+    if wrapped == 360.0 {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 /// Converts magnetic heading to true heading in radians (`true = magnetic + east_declination`).
