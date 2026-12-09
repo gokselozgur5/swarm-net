@@ -36,6 +36,12 @@ pub struct RelayNode {
     pub battery_pct: f64,
 }
 
+const MAX_RELAY_HOPS: usize = 10_000;
+
+fn is_finite_vec3(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
 fn distance_m(a: Vec3, b: Vec3) -> f64 {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
@@ -49,15 +55,26 @@ pub fn plan_relay_positions(
     target: Vec3,
     config: &RelayConfig,
 ) -> Result<Vec<Vec3>, RelayError> {
-    if config.max_hop_range_m <= 0.0 {
+    if !config.max_hop_range_m.is_finite()
+        || config.max_hop_range_m <= 0.0
+        || !is_finite_vec3(origin)
+        || !is_finite_vec3(target)
+    {
         return Err(RelayError::InvalidRange);
     }
     let dist = distance_m(origin, target);
+    if !dist.is_finite() {
+        return Err(RelayError::InvalidRange);
+    }
     if dist <= config.max_hop_range_m {
         return Ok(Vec::new());
     }
-    let hops = (dist / config.max_hop_range_m).ceil() as usize;
-    let mut positions = Vec::with_capacity(hops - 1);
+    let hops_f = (dist / config.max_hop_range_m).ceil();
+    if !hops_f.is_finite() || hops_f > MAX_RELAY_HOPS as f64 {
+        return Err(RelayError::InvalidRange);
+    }
+    let hops = hops_f as usize;
+    let mut positions = Vec::with_capacity(hops.saturating_sub(1));
     for i in 1..hops {
         let t = (i as f64) / (hops as f64);
         positions.push(Vec3::new(
