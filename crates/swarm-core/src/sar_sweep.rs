@@ -514,4 +514,36 @@ mod tests {
             assert!((dist - pair[1].groundspeed_mps * dt).abs() < 1e-6);
         }
     }
+
+    #[test]
+    fn adaptive_track_spacing_does_not_widen_tight_configured_spacing() {
+        let tight_high_target = SarSweepConfig {
+            sweep_width_m: 40.0,
+            track_spacing_m: 5.0,
+            target_pod: 0.99,
+            adaptive_refinement: true,
+            ..SarSweepConfig::default()
+        };
+        let spacing = adaptive_track_spacing_m(&tight_high_target);
+        assert!((spacing - 5.0).abs() < 1e-9);
+        assert!(compute_single_pass_pod(40.0, spacing) >= 0.99);
+
+        let tight_low_target = SarSweepConfig {
+            sweep_width_m: 40.0,
+            track_spacing_m: 8.0,
+            target_pod: 0.90,
+            adaptive_refinement: true,
+            ..SarSweepConfig::default()
+        };
+        assert!((adaptive_track_spacing_m(&tight_low_target) - 8.0).abs() < 1e-9);
+
+        let wide_high_target = SarSweepConfig {
+            sweep_width_m: 40.0,
+            track_spacing_m: 40.0,
+            target_pod: 0.99,
+            adaptive_refinement: true,
+            ..SarSweepConfig::default()
+        };
+        assert!((adaptive_track_spacing_m(&wide_high_target) - 10.0).abs() < 1e-9);
+    }
 }
