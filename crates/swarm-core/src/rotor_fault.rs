@@ -608,4 +608,25 @@ mod tests {
             Err(RotorFaultError::InvalidMask(_))
         ));
     }
+
+    #[test]
+    fn healthy_airframe_saturates_without_changing_mode() {
+        let cfg = RotorConfig::default();
+        let mask = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1111).unwrap();
+        let cases = [
+            WrenchCommand { thrust_n: 28.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.7 },
+            WrenchCommand { thrust_n: 80.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 },
+            WrenchCommand { thrust_n: 0.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 },
+            WrenchCommand { thrust_n: 28.0, roll_nm: 8.0, pitch_nm: 0.0, yaw_nm: 0.0 },
+        ];
+        for cmd in cases {
+            let res = evaluate_rotor_fault(&cfg, mask, cmd).unwrap();
+            assert_eq!(res.mode, FaultRecoveryMode::Nominal);
+            assert!(!res.yaw_authority_lost);
+            assert_eq!(res.recommended_descent_mps, 0.0);
+            assert!(res.rotor_thrusts_n.iter().all(|&t| t >= cfg.min_rotor_thrust_n - 1e-6));
+        }
+        let yaw_res = evaluate_rotor_fault(&cfg, mask, cases[0]).unwrap();
+        assert!(yaw_res.achieved_wrench.yaw_nm > 0.4);
+    }
 }
