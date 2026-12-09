@@ -44,13 +44,19 @@ impl CrsfLinkStats {
             return Err(CrsfLinkError::InvalidLength(payload.len()));
         }
         if payload[2] > 100 {
-            return Err(CrsfLinkError::InvalidLinkQuality { field: "uplink_lq", value: payload[2] });
+            return Err(CrsfLinkError::InvalidLinkQuality {
+                field: "uplink_lq",
+                value: payload[2],
+            });
         }
         if payload[4] > 1 {
             return Err(CrsfLinkError::InvalidAntenna(payload[4]));
         }
         if payload[8] > 100 {
-            return Err(CrsfLinkError::InvalidLinkQuality { field: "downlink_lq", value: payload[8] });
+            return Err(CrsfLinkError::InvalidLinkQuality {
+                field: "downlink_lq",
+                value: payload[8],
+            });
         }
         Ok(Self {
             uplink_rssi_1_dbm: -(payload[0] as i16),
@@ -68,13 +74,19 @@ impl CrsfLinkStats {
 
     pub fn pack(&self) -> Result<[u8; 10], CrsfLinkError> {
         if self.uplink_lq > 100 {
-            return Err(CrsfLinkError::InvalidLinkQuality { field: "uplink_lq", value: self.uplink_lq });
+            return Err(CrsfLinkError::InvalidLinkQuality {
+                field: "uplink_lq",
+                value: self.uplink_lq,
+            });
         }
         if self.active_antenna > 1 {
             return Err(CrsfLinkError::InvalidAntenna(self.active_antenna));
         }
         if self.downlink_lq > 100 {
-            return Err(CrsfLinkError::InvalidLinkQuality { field: "downlink_lq", value: self.downlink_lq });
+            return Err(CrsfLinkError::InvalidLinkQuality {
+                field: "downlink_lq",
+                value: self.downlink_lq,
+            });
         }
         Ok([
             (-self.uplink_rssi_1_dbm).clamp(0, 255) as u8,
@@ -109,9 +121,51 @@ impl CrsfLinkStats {
     pub fn link_quality_score(&self, cfg: &CrsfLinkConfig) -> f64 {
         let lq_norm = f64::from(self.uplink_lq) / 100.0;
         let rssi_span = f64::from(-50 - cfg.failsafe_rssi_dbm).max(1.0);
-        let rssi_norm = (f64::from(self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm) / rssi_span).clamp(0.0, 1.0);
+        let rssi_norm = (f64::from(self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm)
+            / rssi_span)
+            .clamp(0.0, 1.0);
         let snr_span = f64::from(10 - cfg.failsafe_snr_db).max(1.0);
-        let snr_norm = (f64::from(self.uplink_snr_db - cfg.failsafe_snr_db) / snr_span).clamp(0.0, 1.0);
+        let snr_norm =
+            (f64::from(self.uplink_snr_db - cfg.failsafe_snr_db) / snr_span).clamp(0.0, 1.0);
         0.5 * lq_norm + 0.3 * rssi_norm + 0.2 * snr_norm
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_and_scoring() {
+        let raw = [75, 82, 98, 6, 0, 2, 3, 80, 95, 5];
+        let stats = CrsfLinkStats::unpack(&raw).unwrap();
+        assert_eq!(stats.best_uplink_rssi_dbm(), -75);
+        assert_eq!(stats.pack().unwrap(), raw);
+        let cfg = CrsfLinkConfig::default();
+        assert!(!stats.is_failsafe_risk(&cfg));
+        assert_eq!(stats.failsafe_margin_db(&cfg), 30);
+        assert!(stats.link_quality_score(&cfg) > 0.8);
+    }
+
+    #[test]
+    fn guards_and_failsafe_risk() {
+        assert_eq!(
+            CrsfLinkStats::unpack(&[0; 9]),
+            Err(CrsfLinkError::InvalidLength(9))
+        );
+        let bad_lq = [70, 70, 101, 0, 0, 0, 0, 70, 100, 0];
+        assert!(matches!(
+            CrsfLinkStats::unpack(&bad_lq),
+            Err(CrsfLinkError::InvalidLinkQuality { .. })
+        ));
+        let bad_ant = [70, 70, 100, 0, 2, 0, 0, 70, 100, 0];
+        assert_eq!(
+            CrsfLinkStats::unpack(&bad_ant),
+            Err(CrsfLinkError::InvalidAntenna(2))
+        );
+        let weak = CrsfLinkStats::unpack(&[110, 108, 40, 244, 1, 1, 1, 105, 50, 246]).unwrap();
+        let cfg = CrsfLinkConfig::default();
+        assert!(weak.is_failsafe_risk(&cfg));
+        assert_eq!(weak.failsafe_margin_db(&cfg), -3);
     }
 }
