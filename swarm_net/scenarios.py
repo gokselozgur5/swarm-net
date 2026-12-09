@@ -1,6 +1,7 @@
 """Prebuilt multi-drone scenario runners for swarm-net."""
 
 from dataclasses import dataclass
+import math
 from typing import Dict
 
 from swarm_net.jamming import JamZone, JammingSimulator
@@ -93,13 +94,15 @@ def run_dynamic_formation(
     """Move drones into a symmetric formation around the origin."""
     drones = _build_drones(drone_count)
     slots = [
-        Vec3(radius, 0.0, 50.0),
-        Vec3(-radius, 0.0, 50.0),
-        Vec3(0.0, radius, 50.0),
-        Vec3(0.0, -radius, 50.0),
+        Vec3(
+            radius * math.cos(2.0 * math.pi * i / drone_count),
+            radius * math.sin(2.0 * math.pi * i / drone_count),
+            50.0,
+        )
+        for i in range(drone_count)
     ]
     tasks = {
-        f"slot-{i}": Task(f"slot-{i}", slots[i % len(slots)])
+        f"slot-{i}": Task(f"slot-{i}", slots[i])
         for i in range(drone_count)
     }
     sim = SwarmSimulation(drones, tasks, speed_mps=20.0)
