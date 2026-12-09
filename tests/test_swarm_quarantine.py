@@ -192,3 +192,19 @@ def test_old_dated_anomalous_frame_does_not_skip_cooldown() -> None:
 
 
 
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"stale_grace_s": -1.0},
+        {"stale_grace_s": float("nan")},
+        {"trust_decay_rate_per_s": float("nan")},
+        {"cooldown_s": float("inf")},
+        {"position_tolerance_m": float("nan")},
+        {"critical_jump_factor": float("nan")},
+    ],
+)
+def test_config_rejects_non_finite_or_negative_timing_fields(kwargs: dict[str, float]) -> None:
+    with pytest.raises(ValueError):
+        QuarantineConfig(**kwargs)
