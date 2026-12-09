@@ -77,6 +77,17 @@ impl TerrainGrid {
 
     /// Checks whether the straight segment between `a` and `b` clears the terrain.
     pub fn has_line_of_sight(&self, a: Vec3, b: Vec3, step_size: f64) -> bool {
+        const MAX_LOS_STEPS: usize = 100_000;
+        if !a.x.is_finite()
+            || !a.y.is_finite()
+            || !a.z.is_finite()
+            || !b.x.is_finite()
+            || !b.y.is_finite()
+            || !b.z.is_finite()
+            || !step_size.is_finite()
+        {
+            return false;
+        }
         let step = if step_size > 0.0 {
             step_size
         } else {
@@ -86,16 +97,21 @@ impl TerrainGrid {
         let dy = b.y - a.y;
         let dz = b.z - a.z;
         let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-        if dist <= f64::EPSILON {
-            return a.z >= self.elevation_at(a.x, a.y);
+        if !dist.is_finite() {
+            return false;
         }
-        let steps = (dist / step).ceil().max(1.0) as usize;
+        if dist <= f64::EPSILON {
+            let elev = self.elevation_at(a.x, a.y);
+            return elev.is_finite() && a.z >= elev;
+        }
+        let steps = (dist / step).ceil().clamp(1.0, MAX_LOS_STEPS as f64) as usize;
         for i in 0..=steps {
             let t = i as f64 / steps as f64;
             let x = a.x + dx * t;
             let y = a.y + dy * t;
             let z = a.z + dz * t;
-            if z < self.elevation_at(x, y) {
+            let elev = self.elevation_at(x, y);
+            if !elev.is_finite() || z < elev {
                 return false;
             }
         }
