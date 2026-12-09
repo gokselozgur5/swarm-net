@@ -1,0 +1,34 @@
+import math
+import pytest
+
+from swarm_net.cell_voltage_balancer import (
+    BalanceStatus,
+    BalancerConfig,
+    evaluate_pack_balance,
+)
+
+
+def test_rejects_empty_and_invalid_voltages() -> None:
+    with pytest.raises(ValueError):
+        evaluate_pack_balance([])
+    with pytest.raises(ValueError):
+        evaluate_pack_balance([3.8, math.nan])
+    with pytest.raises(ValueError):
+        evaluate_pack_balance([0.0, 3.8])
+
+
+def test_balanced_pack_produces_no_bleed() -> None:
+    report = evaluate_pack_balance([4.10, 4.11, 4.12])
+    assert report.status == BalanceStatus.BALANCED
+    assert report.bleed_mask == [False, False, False]
+
+
+def test_balancing_and_critical_masks_bleed_high_cells() -> None:
+    cfg = BalancerConfig()
+    bal = evaluate_pack_balance([3.85, 3.90, 3.86], cfg)
+    assert bal.status == BalanceStatus.BALANCING
+    assert bal.bleed_mask == [False, True, False]
+
+    crit = evaluate_pack_balance([3.70, 3.85, 3.92], cfg)
+    assert crit.status == BalanceStatus.CRITICAL_IMBALANCE
+    assert crit.bleed_mask == [False, True, True]
