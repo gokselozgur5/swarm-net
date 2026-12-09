@@ -78,4 +78,54 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn assign_tasks_ignores_non_finite_bids() {
+        let bids = [
+            Bid {
+                agent_id: 1,
+                task_id: 10,
+                score: 0.9,
+            },
+            Bid {
+                agent_id: 2,
+                task_id: 10,
+                score: f64::NAN,
+            },
+            Bid {
+                agent_id: 2,
+                task_id: 20,
+                score: 0.5,
+            },
+            Bid {
+                agent_id: 3,
+                task_id: 30,
+                score: -f64::NAN,
+            },
+            Bid {
+                agent_id: 4,
+                task_id: 40,
+                score: f64::INFINITY,
+            },
+            Bid {
+                agent_id: 5,
+                task_id: 50,
+                score: f64::NEG_INFINITY,
+            },
+        ];
+        let res = assign_tasks(&bids);
+        assert_eq!(
+            res,
+            vec![
+                TaskAssignment {
+                    agent_id: 1,
+                    task_id: 10
+                },
+                TaskAssignment {
+                    agent_id: 2,
+                    task_id: 20
+                },
+            ]
+        );
+    }
 }
