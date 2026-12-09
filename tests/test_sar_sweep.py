@@ -136,3 +136,30 @@ def test_mode_selection_and_replanning() -> None:
     assert replanned.metrics.cumulative_pod >= 0.92 - 1e-5
     assert replanned.metrics.track_spacing_m < first_plan.metrics.track_spacing_m
     assert replanned.shifted_datum.x > first_plan.shifted_datum.x
+
+
+def test_replan_remaining_sweep_preserves_prior_pod() -> None:
+    spec = SweepSpec(Vec3(0.0, 0.0, 50.0), 120.0, 120.0, 30.0, 18.0, target_pod=0.5)
+    prior_plan = plan_sar_sweep(spec, mode=SweepMode.EXPANDING_SQUARE, prior_pod=0.6)
+    assert prior_plan.metrics.cumulative_pod == pytest.approx(0.8, abs=1e-4)
+
+    drift = WindDrift()
+    replan_zero = replan_remaining_sweep(spec, prior_plan, elapsed_s=0.0, updated_drift=drift)
+    assert replan_zero.metrics.cumulative_pod == pytest.approx(0.8, abs=1e-4)
+
+    replan_half = replan_remaining_sweep(
+        spec, prior_plan, elapsed_s=prior_plan.metrics.total_time_s * 0.5, updated_drift=drift
+    )
+    assert replan_half.metrics.cumulative_pod == pytest.approx(0.85, abs=1e-4)
+
+    replan_full = replan_remaining_sweep(
+        spec, prior_plan, elapsed_s=prior_plan.metrics.total_time_s, updated_drift=drift
+    )
+    assert replan_full.metrics.cumulative_pod == pytest.approx(0.9, abs=1e-4)
+
+    replan_target = replan_remaining_sweep(
+        spec, prior_plan, elapsed_s=0.0, updated_drift=drift, new_target_pod=0.7
+    )
+    assert replan_target.metrics.pod == pytest.approx(0.25, abs=1e-3)
+    assert replan_target.metrics.cumulative_pod == pytest.approx(0.7, abs=1e-3)
+
