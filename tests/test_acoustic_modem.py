@@ -89,3 +89,10 @@ def test_fsk_encode_decode_round_trip_with_doppler_and_bit_offset() -> None:
 
     with pytest.raises(SyncWordNotFoundError):
         decode_packet([1200.0] * 40, cfg=cfg)
+
+
+def test_parse_frame_rejects_rust_frame_with_sync_word_not_found() -> None:
+    # Rust encode_packet(src=1, dst=2, seq=7, payload=b"HELLO") with Rust sync word 0x2DD5.
+    rust_frame = bytes.fromhex("aaaaaaaa2dd50102070548454c4c4f7e68")
+    with pytest.raises(SyncWordNotFoundError):
+        parse_frame(rust_frame)
