@@ -1,5 +1,7 @@
 """Unit tests for 4D airspace corridor reservation and conflict-free slot booking."""
 
+import math
+
 import pytest
 
 from swarm_net.airspace import AirspaceManager, Corridor4D, corridors_conflict
@@ -46,3 +48,26 @@ def test_reservation_respects_combined_corridor_radii(gap, conflict):
     manager = AirspaceManager()
     assert manager.reserve("first", first) is not None
     assert (manager.reserve("second", second) is None) is conflict
+
+
+@pytest.mark.parametrize(
+    ("step", "max_shift"),
+    [
+        (0.0, 50.0),
+        (-5.0, 50.0),
+        (math.nan, 50.0),
+        (math.inf, 50.0),
+        (-math.inf, 50.0),
+        (5.0, -1.0),
+        (5.0, math.nan),
+        (5.0, math.inf),
+        (5.0, -math.inf),
+    ],
+)
+def test_find_next_slot_rejects_invalid_step_and_max_shift(
+    step: float, max_shift: float
+) -> None:
+    mgr = AirspaceManager()
+    corridor = Corridor4D((0, 0, 10), (100, 0, 10), radius=5.0, t_start=0.0, t_end=20.0)
+    with pytest.raises(ValueError):
+        mgr.find_next_slot(corridor, step=step, max_shift=max_shift)
