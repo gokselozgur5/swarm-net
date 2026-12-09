@@ -2,6 +2,8 @@
 
 import math
 
+import pytest
+
 from swarm_net.models import Vec3
 from swarm_net.wind import DriftCompensator, WindConfig, WindField
 
@@ -44,3 +46,13 @@ def test_drift_compensator_clamps_to_max_speed() -> None:
     cmd = comp.compensate_velocity(Vec3(5.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
     speed = math.sqrt(cmd.x ** 2 + cmd.y ** 2 + cmd.z ** 2)
     assert math.isclose(speed, 10.0, abs_tol=1e-6)
+
+
+def test_wind_rejects_non_finite_inputs_and_clamps_zero_limit() -> None:
+    field = WindField(WindConfig(base_wind=Vec3(2.0, 0.0, 0.0), max_compensation_speed=0.0))
+    with pytest.raises(ValueError, match="finite"):
+        field.sample(Vec3(0.0, 0.0, 0.0), time_s=math.nan)
+    comp = DriftCompensator(field, gain=1.0)
+    with pytest.raises(ValueError, match="finite"):
+        comp.compensate_velocity(Vec3(math.inf, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
+    assert comp.compensate_velocity(Vec3(5.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0) == Vec3(0.0, 0.0, 0.0)
