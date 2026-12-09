@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from math import hypot
+from math import hypot, isfinite
 from typing import Sequence
 
 
@@ -48,11 +48,27 @@ class WindShearReport:
     alert_level: ShearAlertLevel
 
 
+def _validate_samples(samples: Sequence[WindSample3D]) -> None:
+    """Validate that all WindSample3D numeric fields are finite."""
+    for s in samples:
+        if not (
+            isfinite(s.vx)
+            and isfinite(s.vy)
+            and isfinite(s.vz)
+            and isfinite(s.altitude_m)
+            and isfinite(s.timestamp_s)
+        ):
+            raise ValueError("WindSample3D fields must be finite")
+
+
 def compute_vertical_shear(
     samples: Sequence[WindSample3D],
     min_altitude_delta_m: float = 1.0,
 ) -> float:
     """Return peak 3D vertical wind shear magnitude in 1/s across altitude pairs."""
+    if not isfinite(min_altitude_delta_m) or min_altitude_delta_m <= 0.0:
+        raise ValueError("min_altitude_delta_m must be finite and > 0.0")
+    _validate_samples(samples)
     if len(samples) < 2:
         return 0.0
     ordered = sorted(samples, key=lambda s: s.altitude_m)
@@ -70,6 +86,7 @@ def compute_vertical_shear(
 
 def compute_horizontal_gust_delta(samples: Sequence[WindSample3D]) -> float:
     """Return horizontal wind speed spread (max - min) in m/s."""
+    _validate_samples(samples)
     if len(samples) < 2:
         return 0.0
     speeds = [hypot(s.vx, s.vy) for s in samples]
@@ -82,6 +99,8 @@ def classify_wind_shear(
     thresholds: ShearThresholds | None = None,
 ) -> ShearAlertLevel:
     """Classify wind shear severity from vertical shear and horizontal gust delta."""
+    if not (isfinite(vertical_shear_s) and isfinite(gust_delta_mps)):
+        raise ValueError("vertical_shear_s and gust_delta_mps must be finite")
     cfg = thresholds or ShearThresholds()
     if vertical_shear_s >= cfg.extreme_shear_s:
         return ShearAlertLevel.EXTREME
