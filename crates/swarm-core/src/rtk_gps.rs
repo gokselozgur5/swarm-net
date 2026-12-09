@@ -136,4 +136,22 @@ mod tests {
         assert!(estimated_accuracy_m(RtkFixMode::RtkFixed, 0.8) < 0.02);
         assert!(estimated_accuracy_m(RtkFixMode::NoFix, 1.0).is_infinite());
     }
+
+    #[test]
+    fn test_validate_solution_rejects_non_fixed_modes() {
+        let cfg = RtkConfig::default();
+        for mode in [
+            RtkFixMode::NoFix,
+            RtkFixMode::Single,
+            RtkFixMode::Dgps,
+            RtkFixMode::RtkFloat,
+        ] {
+            let mut sol = nominal_solution();
+            sol.mode = mode;
+            assert!(
+                validate_solution(&sol, &cfg).is_err(),
+                "expected {mode:?} to be rejected"
+            );
+        }
+    }
 }
