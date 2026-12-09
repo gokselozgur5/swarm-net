@@ -65,7 +65,8 @@ pub fn elect_formation_leader(
         let replace = match best {
             None => true,
             Some(cur) => {
-                score > cur.score || ((score - cur.score).abs() <= 1e-12 && c.node_id < cur.leader_id)
+                score > cur.score
+                    || ((score - cur.score).abs() <= 1e-12 && c.node_id < cur.leader_id)
             }
         };
         if replace {
@@ -84,15 +85,33 @@ mod tests {
 
     #[test]
     fn empty_candidates_returns_none() {
-        assert_eq!(elect_formation_leader(&[], &ElectionWeights::default()), None);
+        assert_eq!(
+            elect_formation_leader(&[], &ElectionWeights::default()),
+            None
+        );
     }
 
     #[test]
     fn filters_invalid_and_nan_candidates() {
         let candidates = [
-            LeaderCandidate { node_id: 1, health: f64::NAN, battery: 0.9, link_quality: 0.9 },
-            LeaderCandidate { node_id: 2, health: 1.2, battery: 0.9, link_quality: 0.9 },
-            LeaderCandidate { node_id: 3, health: 0.8, battery: 0.7, link_quality: 0.6 },
+            LeaderCandidate {
+                node_id: 1,
+                health: f64::NAN,
+                battery: 0.9,
+                link_quality: 0.9,
+            },
+            LeaderCandidate {
+                node_id: 2,
+                health: 1.2,
+                battery: 0.9,
+                link_quality: 0.9,
+            },
+            LeaderCandidate {
+                node_id: 3,
+                health: 0.8,
+                battery: 0.7,
+                link_quality: 0.6,
+            },
         ];
         let res = elect_formation_leader(&candidates, &ElectionWeights::default()).unwrap();
         assert_eq!(res.leader_id, 3);
@@ -101,8 +120,18 @@ mod tests {
     #[test]
     fn deterministic_tie_break_picks_lowest_node_id() {
         let candidates = [
-            LeaderCandidate { node_id: 9, health: 0.8, battery: 0.8, link_quality: 0.8 },
-            LeaderCandidate { node_id: 4, health: 0.8, battery: 0.8, link_quality: 0.8 },
+            LeaderCandidate {
+                node_id: 9,
+                health: 0.8,
+                battery: 0.8,
+                link_quality: 0.8,
+            },
+            LeaderCandidate {
+                node_id: 4,
+                health: 0.8,
+                battery: 0.8,
+                link_quality: 0.8,
+            },
         ];
         let res = elect_formation_leader(&candidates, &ElectionWeights::default()).unwrap();
         assert_eq!(res.leader_id, 4);
@@ -111,8 +140,18 @@ mod tests {
     #[test]
     fn highest_weighted_score_wins() {
         let candidates = [
-            LeaderCandidate { node_id: 1, health: 0.6, battery: 0.9, link_quality: 0.9 },
-            LeaderCandidate { node_id: 2, health: 0.95, battery: 0.85, link_quality: 0.8 },
+            LeaderCandidate {
+                node_id: 1,
+                health: 0.6,
+                battery: 0.9,
+                link_quality: 0.9,
+            },
+            LeaderCandidate {
+                node_id: 2,
+                health: 0.95,
+                battery: 0.85,
+                link_quality: 0.8,
+            },
         ];
         let res = elect_formation_leader(&candidates, &ElectionWeights::default()).unwrap();
         assert_eq!(res.leader_id, 2);
