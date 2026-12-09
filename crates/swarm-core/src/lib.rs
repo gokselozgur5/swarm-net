@@ -186,6 +186,7 @@ pub mod patrol_fleet_dispatcher;
 pub mod patrol_sector_scorer;
 pub mod payload;
 pub mod payload_cg_trim;
+pub mod payload_drop_point;
 pub mod payload_sling;
 pub mod pid;
 pub mod pitot_icing_failsafe;
