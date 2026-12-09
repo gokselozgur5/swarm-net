@@ -587,8 +587,8 @@ pub use parachute_deploy_logic::{
 };
 pub mod gnss_week_rollover;
 pub use gnss_week_rollover::{
-    validate_gnss_inputs, GnssRolloverConfig, GnssRolloverError, GPS_EPOCH_UNIX_SEC,
-    GPS_WEEK_MODULO, SECONDS_PER_WEEK,
+    gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
+    GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
 
 #[cfg(test)]
