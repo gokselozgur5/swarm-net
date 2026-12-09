@@ -172,6 +172,7 @@ pub mod thermal_camera_hotspot;
 pub mod thermal_runaway;
 pub mod triplex_sensor_voter;
 pub mod uwb;
+pub mod uwb_nlos_classifier;
 pub mod uxrce;
 pub mod vec3;
 pub mod vision;
