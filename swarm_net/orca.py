@@ -108,6 +108,11 @@ def _compute_orca_plane(
     return HalfPlane3D(point=point, normal=normal)
 
 
+def _require_finite_vec3(v: Vec3, label: str) -> None:
+    if not (math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z)):
+        raise ValueError(f"{label} must have finite components")
+
+
 def clamp_velocity_3d(
     pos_self: Vec3,
     vel_self: Vec3,
@@ -116,9 +121,14 @@ def clamp_velocity_3d(
     config: OrcaConfig | None = None,
 ) -> Vec3:
     """Clamp preferred 3D velocity against pairwise ORCA half-planes."""
+    _require_finite_vec3(pos_self, "pos_self")
+    _require_finite_vec3(vel_self, "vel_self")
+    _require_finite_vec3(pref_vel, "pref_vel")
     cfg = config or OrcaConfig()
     v = _clamp_speed(pref_vel, cfg.max_speed)
     for pos_other, vel_other in neighbors:
+        _require_finite_vec3(pos_other, "pos_other")
+        _require_finite_vec3(vel_other, "vel_other")
         plane = _compute_orca_plane(pos_self, vel_self, pos_other, vel_other, cfg)
         signed_dist = _dot(_sub(v, plane.point), plane.normal)
         if signed_dist < 0.0:
