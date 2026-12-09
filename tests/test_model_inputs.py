@@ -23,3 +23,10 @@ def test_nested_validation_preserves_finite_and_shared_inputs():
     assert _finite_corner(models.Vec3(shared, shared, shared)) == models.Vec3(3, 3, 3)
     for malformed in ([], (2, 3)):
         assert models._opened_number(malformed) is malformed
+
+
+def test_large_int_does_not_raise_overflow_in_validators():
+    huge = 10**400
+    assert models.Vec3(huge, 0.0, 0.0).is_finite() is False
+    task = models.Task(task_id="t1", target=models.Vec3(0.0, 0.0, 0.0), priority=huge)
+    assert task.priority_is_real() is False
