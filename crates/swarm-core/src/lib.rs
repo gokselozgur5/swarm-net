@@ -124,6 +124,7 @@ pub mod orca;
 pub mod orchestrator;
 pub mod ota;
 pub mod parabolic_landing;
+pub mod param_hash_sync;
 pub mod path_astar;
 pub mod payload;
 pub mod payload_cg_trim;
