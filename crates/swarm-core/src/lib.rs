@@ -577,6 +577,8 @@ pub use swarm_task_rebalance::{
 };
 pub mod mag_declination_grid;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
+pub mod sonar_agl_median;
+pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
