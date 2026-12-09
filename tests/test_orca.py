@@ -50,6 +50,47 @@ class TestOrca(unittest.TestCase):
         self.assertLess(resolved["d1"].x, preferred["d1"].x)
         self.assertGreater(resolved["d2"].x, preferred["d2"].x)
 
+    def test_head_on_cone_avoids_and_does_not_accelerate(self) -> None:
+        cfg = OrcaConfig()
+        v40 = clamp_velocity_3d(
+            Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+            [(Vec3(40.0, 0.0, 0.0), Vec3(-10.0, 0.0, 0.0))], cfg,
+        )
+        self.assertNotAlmostEqual(v40.x, 10.0, places=3)
+        for dist in (60.0, 58.5, 57.5):
+            v = clamp_velocity_3d(
+                Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+                [(Vec3(dist, 0.0, 0.0), Vec3(-10.0, 0.0, 0.0))], cfg,
+            )
+            self.assertLessEqual(v.x, 10.0 + 1e-6)
+        v_stat = clamp_velocity_3d(
+            Vec3(0.0, 0.0, 0.0), Vec3(6.0, 1.5, 0.0), Vec3(6.0, 1.5, 0.0),
+            [(Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))], cfg,
+        )
+        self.assertGreater(math.hypot(v_stat.x - 6.0, v_stat.y - 1.5), 1e-3)
+        v_ov = clamp_velocity_3d(
+            Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
+            [(Vec3(2.9, 0.0, 0.0), Vec3(-10.0, 0.0, 0.0))], cfg,
+        )
+        self.assertLessEqual(v_ov.x, 0.0)
+
+    def test_closed_loop_head_on_and_offset_separation(self) -> None:
+        cfg = OrcaConfig()
+        min_sep = 2.0 * cfg.agent_radius
+        for y_off, speed in ((0.0, 10.0), (0.5, 6.0)):
+            pos = {"a": Vec3(0.0, 0.0, 0.0), "b": Vec3(60.0, y_off, 0.0)}
+            vel = {"a": Vec3(speed, 0.0, 0.0), "b": Vec3(-speed, 0.0, 0.0)}
+            pref = dict(vel)
+            dt = 0.05
+            for _ in range(200):
+                vel = resolve_swarm_velocities(pos, vel, pref, cfg)
+                pos = {
+                    k: Vec3(p.x + vel[k].x * dt, p.y + vel[k].y * dt, p.z + vel[k].z * dt)
+                    for k, p in pos.items()
+                }
+                dist = math.dist((pos["a"].x, pos["a"].y, pos["a"].z), (pos["b"].x, pos["b"].y, pos["b"].z))
+                self.assertGreaterEqual(dist, min_sep - 1e-3)
+
 
 if __name__ == "__main__":
     unittest.main()
