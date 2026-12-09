@@ -108,14 +108,14 @@ mod tests {
     #[test]
     fn rejects_invalid_params() {
         for bad in [0.0, -5.0, f64::NAN, f64::INFINITY] {
-            assert_eq!(
+            assert!(matches!(
                 SecondOrderLpf::new(bad, 0.001),
-                Err(SecondOrderLpfError::InvalidCutoffHz(bad))
-            );
-            assert_eq!(
+                Err(SecondOrderLpfError::InvalidCutoffHz(_))
+            ));
+            assert!(matches!(
                 SecondOrderLpf::new(100.0, bad),
-                Err(SecondOrderLpfError::InvalidDtSec(bad))
-            );
+                Err(SecondOrderLpfError::InvalidDtSec(_))
+            ));
         }
     }
 
