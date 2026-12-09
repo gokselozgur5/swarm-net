@@ -53,7 +53,11 @@ pub(crate) fn validate_params(
 
 impl BiquadNotchFilter {
     pub fn new(config: BiquadNotchConfig) -> Result<Self, NotchError> {
-        validate_params(config.sample_rate_hz, config.center_freq_hz, config.q_factor)?;
+        validate_params(
+            config.sample_rate_hz,
+            config.center_freq_hz,
+            config.q_factor,
+        )?;
         let mut filter = Self {
             sample_rate_hz: config.sample_rate_hz,
             center_freq_hz: config.center_freq_hz,
@@ -103,5 +107,91 @@ impl BiquadNotchFilter {
         self.b2 = 1.0 / a0;
         self.a1 = cos_term;
         self.a2 = (1.0 - alpha) / a0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_params_and_inputs() {
+        assert_eq!(
+            BiquadNotchFilter::new(BiquadNotchConfig {
+                sample_rate_hz: 0.0,
+                center_freq_hz: 50.0,
+                q_factor: 2.0
+            }),
+            Err(NotchError::InvalidSampleRate)
+        );
+        assert_eq!(
+            BiquadNotchFilter::new(BiquadNotchConfig {
+                sample_rate_hz: 1000.0,
+                center_freq_hz: 500.0,
+                q_factor: 2.0
+            }),
+            Err(NotchError::InvalidCenterFrequency)
+        );
+        assert_eq!(
+            BiquadNotchFilter::new(BiquadNotchConfig {
+                sample_rate_hz: 1000.0,
+                center_freq_hz: 100.0,
+                q_factor: f64::NAN
+            }),
+            Err(NotchError::InvalidQFactor)
+        );
+        let mut f = BiquadNotchFilter::new(BiquadNotchConfig {
+            sample_rate_hz: 1000.0,
+            center_freq_hz: 100.0,
+            q_factor: 4.0,
+        })
+        .unwrap();
+        assert_eq!(f.step(f64::INFINITY), Err(NotchError::InvalidInput));
+    }
+
+    #[test]
+    fn attenuates_notch_frequency_and_passes_dc() {
+        let mut f = BiquadNotchFilter::new(BiquadNotchConfig {
+            sample_rate_hz: 1000.0,
+            center_freq_hz: 100.0,
+            q_factor: 5.0,
+        })
+        .unwrap();
+        let mut dc_out = 0.0;
+        for _ in 0..400 {
+            dc_out = f.step(1.0).unwrap();
+        }
+        assert!((dc_out - 1.0).abs() < 1e-6);
+
+        f.reset();
+        let mut peak = 0.0_f64;
+        for n in 0..600 {
+            let x = (2.0 * PI * 100.0 * (n as f64) / 1000.0).sin();
+            let y = f.step(x).unwrap();
+            if n >= 400 {
+                peak = peak.max(y.abs());
+            }
+        }
+        assert!(peak < 0.02, "expected strong attenuation, got peak={peak}");
+    }
+
+    #[test]
+    fn retune_shifts_notch_frequency() {
+        let mut f = BiquadNotchFilter::new(BiquadNotchConfig {
+            sample_rate_hz: 1000.0,
+            center_freq_hz: 100.0,
+            q_factor: 5.0,
+        })
+        .unwrap();
+        f.retune(250.0, 5.0).unwrap();
+        let mut peak = 0.0_f64;
+        for n in 0..600 {
+            let x = (2.0 * PI * 250.0 * (n as f64) / 1000.0).sin();
+            let y = f.step(x).unwrap();
+            if n >= 400 {
+                peak = peak.max(y.abs());
+            }
+        }
+        assert!(peak < 0.02, "expected retuned attenuation, got peak={peak}");
     }
 }
