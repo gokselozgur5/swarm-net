@@ -121,4 +121,16 @@ mod tests {
         let high_b = Vec3::new(20.0, 0.0, 60.0);
         assert!(grid.has_line_of_sight(high_a, high_b, 2.0));
     }
+
+    #[test]
+    fn rejects_non_finite_parameters_and_dimension_overflow() {
+        let ridge = vec![0.0, 500.0, 0.0];
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(TerrainGrid::new(0.0, 0.0, bad, 3, 1, ridge.clone()).is_none());
+            assert!(TerrainGrid::new(bad, 0.0, 10.0, 3, 1, ridge.clone()).is_none());
+            assert!(TerrainGrid::new(0.0, bad, 10.0, 3, 1, ridge.clone()).is_none());
+        }
+        let half_bits = 1usize << (usize::BITS / 2);
+        assert!(TerrainGrid::new(0.0, 0.0, 10.0, half_bits, half_bits, vec![]).is_none());
+    }
 }
