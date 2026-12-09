@@ -101,6 +101,7 @@ pub mod los_guidance;
 pub mod mag_cal;
 pub mod magnetic_anomaly;
 pub mod magnetic_declination;
+pub mod mahony_ahrs_filter;
 pub mod mavlink;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
