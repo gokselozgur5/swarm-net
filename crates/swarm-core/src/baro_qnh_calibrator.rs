@@ -121,3 +121,41 @@ impl BaroQnhCalibrator {
         Some(baro_alt + self.gps_bias_m)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn qnh_calibration_and_roundtrip() {
+        let mut cal = BaroQnhCalibrator::new(BaroQnhConfig::default());
+        let qnh = cal.calibrate_qnh(95_461.0, 500.0).unwrap();
+        assert!((qnh - 101_325.0).abs() < 15.0);
+        let alt = cal.corrected_altitude(95_461.0).unwrap();
+        assert!((alt - 500.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn gps_bias_ema_and_clamp() {
+        let mut cal = BaroQnhCalibrator::new(BaroQnhConfig {
+            std_sea_level_pa: 101_325.0,
+            bias_alpha: 0.5,
+            max_bias_m: 10.0,
+        });
+        let b1 = cal.update_gps_bias(101_325.0, 4.0).unwrap();
+        assert!((b1 - 2.0).abs() < 1e-6);
+        let b2 = cal.update_gps_bias(101_325.0, 50.0).unwrap();
+        assert!((b2 - 10.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn guards_reject_invalid_inputs() {
+        let mut cal = BaroQnhCalibrator::new(BaroQnhConfig::default());
+        assert!(cal.calibrate_qnh(0.0, 100.0).is_none());
+        assert!(cal.calibrate_qnh(-100.0, 100.0).is_none());
+        assert!(cal.calibrate_qnh(f64::NAN, 100.0).is_none());
+        assert!(cal.calibrate_qnh(101_325.0, f64::INFINITY).is_none());
+        assert!(cal.update_gps_bias(101_325.0, f64::NAN).is_none());
+        assert!(cal.corrected_altitude(-1.0).is_none());
+    }
+}
