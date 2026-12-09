@@ -625,7 +625,9 @@ pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
 pub mod doppler_freq_shift;
-pub use doppler_freq_shift::{DopplerError, DopplerResult, SPEED_OF_LIGHT_MPS};
+pub use doppler_freq_shift::{
+    compute_doppler_shift, DopplerError, DopplerResult, SPEED_OF_LIGHT_MPS,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
