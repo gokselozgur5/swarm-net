@@ -11,7 +11,10 @@ pub struct RaimConfig {
 
 impl Default for RaimConfig {
     fn default() -> Self {
-        Self { threshold: 5.0, min_sats: 5 }
+        Self {
+            threshold: 5.0,
+            min_sats: 5,
+        }
     }
 }
 
@@ -42,7 +45,10 @@ pub fn validate_inputs(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> Resu
     if prns.len() != residuals.len() || prns.len() < cfg.min_sats || cfg.min_sats < 5 {
         return Err(RaimStatus::InsufficientSats);
     }
-    if !cfg.threshold.is_finite() || cfg.threshold <= 0.0 || residuals.iter().any(|r| !r.is_finite()) {
+    if !cfg.threshold.is_finite()
+        || cfg.threshold <= 0.0
+        || residuals.iter().any(|r| !r.is_finite())
+    {
         return Err(RaimStatus::Unrecoverable);
     }
     Ok(())
@@ -64,7 +70,12 @@ fn test_stat(sse: f64, n: usize) -> f64 {
 /// Run RAIM pseudorange residual fault detection and single-satellite exclusion.
 pub fn detect_and_exclude(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> RaimResult {
     if let Err(status) = validate_inputs(prns, residuals, cfg) {
-        return RaimResult { status, sse: 0.0, test_statistic: 0.0, max_residual_prn: None };
+        return RaimResult {
+            status,
+            sse: 0.0,
+            test_statistic: 0.0,
+            max_residual_prn: None,
+        };
     }
     let n = residuals.len();
     let sse = compute_sse(residuals, None);
@@ -77,15 +88,27 @@ pub fn detect_and_exclude(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> R
         .unwrap_or(0);
     let max_prn = Some(prns[max_idx]);
     if stat <= cfg.threshold {
-        return RaimResult { status: RaimStatus::Clean, sse, test_statistic: stat, max_residual_prn: max_prn };
+        return RaimResult {
+            status: RaimStatus::Clean,
+            sse,
+            test_statistic: stat,
+            max_residual_prn: max_prn,
+        };
     }
     let sub_stat = test_stat(compute_sse(residuals, Some(max_idx)), n - 1);
     let status = if n - 1 >= 5 && sub_stat <= cfg.threshold {
-        RaimStatus::FaultDetected { excluded_prn: prns[max_idx] }
+        RaimStatus::FaultDetected {
+            excluded_prn: prns[max_idx],
+        }
     } else {
         RaimStatus::Unrecoverable
     };
-    RaimResult { status, sse, test_statistic: stat, max_residual_prn: max_prn }
+    RaimResult {
+        status,
+        sse,
+        test_statistic: stat,
+        max_residual_prn: max_prn,
+    }
 }
 
 #[cfg(test)]
@@ -119,7 +142,10 @@ mod tests {
     #[test]
     fn insufficient_sats_and_non_finite_guards() {
         let cfg = RaimConfig::default();
-        assert_eq!(detect_and_exclude(&[1, 2, 3, 4], &[0.1; 4], &cfg).status, RaimStatus::InsufficientSats);
+        assert_eq!(
+            detect_and_exclude(&[1, 2, 3, 4], &[0.1; 4], &cfg).status,
+            RaimStatus::InsufficientSats
+        );
         assert_eq!(
             detect_and_exclude(&[1, 2, 3, 4, 5], &[0.1, f64::NAN, 0.1, 0.1, 0.1], &cfg).status,
             RaimStatus::Unrecoverable
