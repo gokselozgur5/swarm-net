@@ -115,3 +115,19 @@ def test_rotor_fault_controller_rejected_step_does_not_record_timestamp() -> Non
     r3 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 3.0)
     assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
 
+
+def test_healthy_airframe_saturates_without_mode_change() -> None:
+    rotors = build_airframe_rotors(AirframeKind.HEX_X, arm_length_m=0.30, max_thrust_n=10.0)
+    mask = [1.0] * 6
+    for cmd in (WrenchCommand(24.0, 0.0, 0.0, 2.0), WrenchCommand(80.0, 0.0, 0.0, 0.0)):
+        dec = allocate_rotor_control(rotors, mask, cmd)
+        assert dec.mode == FlightControlMode.NOMINAL_HOVER
+        assert not dec.yaw_authority_lost
+    ctrl = RotorFaultController(rotors)
+    ctrl.step(mask, WrenchCommand(24.0, 0.0, 0.0, 2.0), 1.0)
+    r2 = ctrl.step(mask, WrenchCommand(80.0, 0.0, 0.0, 0.0), 2.0)
+    assert not r2.spin_descent_latched
+    r3 = ctrl.step(mask, WrenchCommand(24.0, 0.0, 0.0, 0.0), 3.0)
+    assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
+
+
