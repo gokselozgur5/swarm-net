@@ -65,4 +65,31 @@ impl AntiGravityBooster {
     pub fn current_boost(&self) -> f64 {
         self.boost_factor
     }
+
+    pub fn update(&mut self, throttle: f64, dt_s: f64) -> Result<f64, AntiGravityError> {
+        if !throttle.is_finite() || !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(AntiGravityError::InvalidInput);
+        }
+        let Some(prev) = self.prev_throttle else {
+            self.prev_throttle = Some(throttle);
+            return Ok(self.boost_factor);
+        };
+        let rc = 1.0 / (2.0 * std::f64::consts::PI * self.config.cutoff_hz);
+        let alpha = rc / (rc + dt_s);
+        let hp = alpha * (self.hp_state + throttle - prev);
+        self.hp_state = hp;
+        self.prev_throttle = Some(throttle);
+
+        let rate = hp.abs() / dt_s;
+        let excess = (rate - self.config.threshold).max(0.0);
+        let target = (1.0 + self.config.gain * excess).min(self.config.max_boost);
+
+        if target >= self.boost_factor {
+            self.boost_factor = target;
+        } else {
+            let decay = (-2.0 * std::f64::consts::PI * self.config.decay_hz * dt_s).exp();
+            self.boost_factor = target + (self.boost_factor - target) * decay;
+        }
+        Ok(self.boost_factor)
+    }
 }
