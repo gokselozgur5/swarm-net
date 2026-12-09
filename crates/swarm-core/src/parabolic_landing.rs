@@ -422,4 +422,26 @@ mod tests {
             Err(LandingError::InvalidSafeZone)
         );
     }
+
+    #[test]
+    fn non_convex_notch_between_boundary_samples_is_unsafe() {
+        let state = ReleaseState {
+            position: Vec3::new(0.0, 0.0, 120.0),
+            velocity: Vec3::default(),
+            wind_xy: [5.0, 0.0],
+        };
+        let fp = predict_footprint(&ParachuteConfig::default(), &state).unwrap();
+        let [cx, cy] = fp.ellipse.center_xy;
+        let notched = SafeZone::Polygon(vec![
+            [cx - 200.0, cy - 200.0],
+            [cx + 1.0, cy - 200.0],
+            [cx + 1.0, cy + 15.0],
+            [cx + 5.0, cy + 15.0],
+            [cx + 5.0, cy - 200.0],
+            [cx + 200.0, cy - 200.0],
+            [cx + 200.0, cy + 200.0],
+            [cx - 200.0, cy + 200.0],
+        ]);
+        assert!(!is_footprint_safe(&fp, &notched).unwrap());
+    }
 }

@@ -136,3 +136,28 @@ def test_safe_zone_evaluation_checks_full_2_sigma_footprint_and_hazards() -> Non
     empty = evaluate_landing_safety(pred, [])
     assert not empty.is_safe
     assert empty.reason == "no_safe_zones"
+
+
+def test_non_convex_notch_between_boundary_samples_is_unsafe() -> None:
+    pred = predict_parabolic_landing(
+        ReleaseState(Vec3(0.0, 0.0, 120.0), Vec3(0.0, 0.0, 0.0)),
+        default_wind=(5.0, 0.0),
+    )
+    cx, cy = pred.landing_center.x, pred.landing_center.y
+    notched = SafePolygonZone(
+        "notched_pad",
+        (
+            (cx - 200.0, cy - 200.0),
+            (cx + 1.0, cy - 200.0),
+            (cx + 1.0, cy + 15.0),
+            (cx + 5.0, cy + 15.0),
+            (cx + 5.0, cy - 200.0),
+            (cx + 200.0, cy - 200.0),
+            (cx + 200.0, cy + 200.0),
+            (cx - 200.0, cy + 200.0),
+        ),
+    )
+    res = evaluate_landing_safety(pred, [notched])
+    assert not res.is_safe
+    assert not res.ellipse_fully_contained
+    assert res.min_boundary_clearance_m < 0.0
