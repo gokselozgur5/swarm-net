@@ -71,6 +71,8 @@ def detect_conflicts(
     """Sample all trajectory pairs at dt steps and return 4D separation violations."""
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"dt must be a finite positive number, got {dt}")
+    if not math.isfinite(min_sep) or min_sep < 0.0:
+        raise ValueError(f"min_sep must be a finite non-negative number, got {min_sep}")
     if not trajectories:
         return []
     non_empty = [tr for tr in trajectories if tr.waypoints]
@@ -112,10 +114,14 @@ def apply_speed_hold(
     speed_scale: float = 1.0,
 ) -> Trajectory4D:
     """Return a new Trajectory4D shifted by delay and scaled in duration by 1/speed_scale."""
+    if not math.isfinite(delay):
+        raise ValueError(f"delay must be a finite number, got {delay}")
+    if not math.isfinite(speed_scale) or speed_scale <= 0.0:
+        raise ValueError(f"speed_scale must be a finite positive number, got {speed_scale}")
     if not traj.waypoints:
         return traj
     t0 = traj.waypoints[0].t
-    inv_scale = 1.0 / max(speed_scale, 1e-6)
+    inv_scale = 1.0 / speed_scale
     new_wps = tuple(
         Waypoint4D(
             x=w.x,
@@ -139,6 +145,8 @@ def deconflict_trajectories(
     """Resolve 4D conflicts by priority-ordered speed scaling and start-time holds."""
     if not math.isfinite(dt) or dt <= 0.0:
         raise ValueError(f"dt must be a finite positive number, got {dt}")
+    if not math.isfinite(min_sep) or min_sep < 0.0:
+        raise ValueError(f"min_sep must be a finite non-negative number, got {min_sep}")
     if not math.isfinite(delay_step) or delay_step <= 0.0:
         raise ValueError(f"delay_step must be a finite positive number, got {delay_step}")
     if not math.isfinite(max_delay) or max_delay < 0.0:
