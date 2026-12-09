@@ -96,4 +96,26 @@ mod tests {
             Err(CbfError::InvalidConfig(_))
         ));
     }
+
+    #[test]
+    fn multi_obstacle_output_satisfies_every_barrier() {
+        let cfg = CbfConfig::default();
+        let pos = Vec3::new(0.0, 0.0, 50.0);
+        let obstacles = [
+            Vec3::new(1.798, 2.543, 50.454),
+            Vec3::new(2.532, -2.240, 49.588),
+            Vec3::new(5.200, 0.008, 48.416),
+        ];
+        let u_nom = Vec3::new(6.585, 0.342, 0.0);
+        let u = filter_velocity(pos, u_nom, &obstacles, &cfg).unwrap();
+        for (idx, &obs) in obstacles.iter().enumerate() {
+            let diff = pos.sub(obs);
+            let h = barrier_value(pos, obs, cfg.safety_radius);
+            let margin = 2.0 * diff.dot(u) + cfg.alpha * h;
+            assert!(
+                margin >= -1e-6,
+                "obstacle {idx} barrier violated: margin={margin}"
+            );
+        }
+    }
 }
