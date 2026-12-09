@@ -102,7 +102,11 @@ mod tests {
     use super::*;
 
     fn pkt(id: u64, priority: QosPriority, len: usize) -> QosPacket {
-        QosPacket { id, priority, payload: vec![0xAA; len] }
+        QosPacket {
+            id,
+            priority,
+            payload: vec![0xAA; len],
+        }
     }
 
     #[test]
