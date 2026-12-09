@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import random
 
 
@@ -55,7 +56,7 @@ def _run_single_trial(trial_index: int, config: MonteCarloConfig, rng: random.Ra
     delivered = 0
     dropped = 0
     quorum_steps = 0
-    quorum_threshold = max(1, int(config.num_nodes * config.quorum_ratio))
+    quorum_threshold = max(1, math.ceil(config.num_nodes * config.quorum_ratio - 1e-9))
     for _ in range(config.steps_per_trial):
         step_delivered = 0
         for _ in range(config.num_nodes):
