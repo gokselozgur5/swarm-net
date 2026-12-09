@@ -384,7 +384,9 @@ impl SwarmQuarantineRegistry {
             prev_eval,
         ) = match self.nodes.get(&obs.node_id).copied() {
             Some(mut r) => {
-                r.advance_idle_to(obs.timestamp_s, &self.config)?;
+                if obs.signature_valid {
+                    r.advance_idle_to(obs.timestamp_s, &self.config)?;
+                }
                 (
                     r.last_position,
                     r.last_position_s,
@@ -404,7 +406,11 @@ impl SwarmQuarantineRegistry {
                 NodeTrustState::Trusted,
                 0,
                 0,
-                obs.timestamp_s,
+                if obs.signature_valid {
+                    obs.timestamp_s
+                } else {
+                    0.0
+                },
             ),
         };
         let mut report = score_observation_anomaly(prev_pos, prev_pos_s, &obs, &self.config)?;
@@ -430,7 +436,12 @@ impl SwarmQuarantineRegistry {
         let next_ts = if !report.timestamp_regression && obs.signature_valid {
             obs.timestamp_s
         } else {
-            prev_ts.unwrap_or(obs.timestamp_s)
+            prev_ts.unwrap_or(0.0)
+        };
+        let next_eval = if obs.signature_valid {
+            prev_eval.max(obs.timestamp_s)
+        } else {
+            prev_eval
         };
         let rec = NodeRecord {
             trust,
@@ -440,7 +451,7 @@ impl SwarmQuarantineRegistry {
             last_position: next_pos,
             last_position_s: next_pos_s,
             last_seen_s: next_ts,
-            last_eval_s: prev_eval.max(obs.timestamp_s),
+            last_eval_s: next_eval,
         };
         self.nodes.insert(obs.node_id, rec);
         Ok(rec.to_snapshot(obs.node_id))
