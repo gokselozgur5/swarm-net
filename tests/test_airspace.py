@@ -71,3 +71,36 @@ def test_find_next_slot_rejects_invalid_step_and_max_shift(
     corridor = Corridor4D((0, 0, 10), (100, 0, 10), radius=5.0, t_start=0.0, t_end=20.0)
     with pytest.raises(ValueError):
         mgr.find_next_slot(corridor, step=step, max_shift=max_shift)
+
+
+@pytest.mark.parametrize(
+    ("first_pts", "second_pts"),
+    [
+        (((0, 0, 10), (100, 0, 10)), ((50, 0, 10), (150, 0, 10))),
+        (((0, 0, 10), (100, 0, 10)), ((150, 0, 10), (50, 0, 10))),
+        (((0, 0, 10), (100, 0, 10)), ((50, 3, 10), (150, 3, 10))),
+        (((0, 0, 10), (100, 0, 10)), ((100, 0, 10), (200, 0, 10))),
+        (((0, 0, 10), (100, 0, 10)), ((50, 0, 10), (50, 0, 10))),
+    ],
+)
+def test_parallel_collinear_and_hover_conflicts_are_symmetric(
+    first_pts: tuple[tuple[float, float, float], tuple[float, float, float]],
+    second_pts: tuple[tuple[float, float, float], tuple[float, float, float]],
+) -> None:
+    x = Corridor4D(first_pts[0], first_pts[1], radius=5.0, t_start=0.0, t_end=20.0)
+    y = Corridor4D(second_pts[0], second_pts[1], radius=5.0, t_start=0.0, t_end=20.0)
+    assert corridors_conflict(x, y) is True
+    assert corridors_conflict(y, x) is True
+    for first, second in ((x, y), (y, x)):
+        mgr = AirspaceManager()
+        assert mgr.reserve("uav-1", first) is not None
+        assert mgr.reserve("uav-2", second) is None
+
+
+def test_find_next_slot_shifts_collinear_overlap() -> None:
+    mgr = AirspaceManager()
+    reserved = Corridor4D((50, 0, 10), (150, 0, 10), radius=5.0, t_start=0.0, t_end=20.0)
+    candidate = Corridor4D((0, 0, 10), (100, 0, 10), radius=5.0, t_start=0.0, t_end=20.0)
+    assert mgr.reserve("uav-1", reserved) is not None
+    slot = mgr.find_next_slot(candidate, step=5.0, max_shift=50.0)
+    assert slot is not None and slot.t_start == 20.0
