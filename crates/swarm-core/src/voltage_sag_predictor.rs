@@ -109,3 +109,46 @@ pub fn predict_sag(
         brownout_risk: predicted_voltage_v < min_pack_v,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nominal_burst_no_brownout() {
+        let cfg = SagConfig::default();
+        let pred = predict_sag(22.2, 40.0, &cfg).unwrap();
+        assert!((pred.voltage_drop_v - 1.0).abs() < 1e-9);
+        assert!((pred.predicted_voltage_v - 21.2).abs() < 1e-9);
+        assert!(!pred.brownout_risk);
+        assert!((pred.safe_throttle_cap - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn heavy_burst_triggers_brownout_and_caps_throttle() {
+        let cfg = SagConfig::default();
+        let pred = predict_sag(20.6, 80.0, &cfg).unwrap();
+        assert!((pred.predicted_voltage_v - 18.6).abs() < 1e-9);
+        assert!(pred.brownout_risk);
+        assert!((pred.safe_throttle_cap - 0.4).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_negative_inputs() {
+        let cfg = SagConfig::default();
+        assert_eq!(predict_sag(f64::NAN, 10.0, &cfg), Err(SagError::NonFinite));
+        assert_eq!(
+            predict_sag(22.0, f64::INFINITY, &cfg),
+            Err(SagError::NonFinite)
+        );
+        assert_eq!(predict_sag(-1.0, 10.0, &cfg), Err(SagError::NegativeInput));
+        assert_eq!(predict_sag(22.0, -5.0, &cfg), Err(SagError::NegativeInput));
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        let mut cfg = SagConfig::default();
+        cfg.cell_count = 0;
+        assert_eq!(predict_sag(22.0, 10.0, &cfg), Err(SagError::InvalidConfig));
+    }
+}
