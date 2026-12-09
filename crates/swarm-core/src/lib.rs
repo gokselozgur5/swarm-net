@@ -36,6 +36,7 @@ pub mod baro;
 pub mod baro_qnh_calibrator;
 pub mod battery;
 pub mod battery_heater;
+pub mod battery_peukert_model;
 pub mod battery_soh_estimator;
 pub mod battery_thermal;
 pub mod bench_sim;
