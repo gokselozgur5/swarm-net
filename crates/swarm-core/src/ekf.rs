@@ -191,4 +191,22 @@ mod tests {
         assert_eq!(ekf.position(), Vec3::new(3.0, 4.0, 5.0));
         assert!((ekf.covariance_trace() - 6.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn predict_and_update_ignore_non_finite_inputs() {
+        let mut ekf = Ekf6D::new(
+            Vec3::new(1.0, 2.0, 3.0),
+            Vec3::new(0.5, -0.5, 0.25),
+            EkfConfig::default(),
+        );
+        let trace_before = ekf.covariance_trace();
+
+        ekf.predict(f64::NAN);
+        ekf.predict(f64::INFINITY);
+        ekf.update_position(Vec3::new(f64::NAN, 0.0, f64::INFINITY));
+
+        assert_eq!(ekf.position(), Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(ekf.velocity(), Vec3::new(0.5, -0.5, 0.25));
+        assert!((ekf.covariance_trace() - trace_before).abs() < 1e-9);
+    }
 }
