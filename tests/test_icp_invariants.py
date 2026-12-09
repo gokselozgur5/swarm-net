@@ -1,0 +1,44 @@
+"""Deterministic invariant and boundary tests for 2D ICP scan matching."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from swarm_net.icp_2d import ICPConfig, icp_2d
+
+
+def _sample_cloud() -> np.ndarray:
+    """Return a non-symmetric 2D point cloud for rigid transform recovery."""
+    return np.array(
+        [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [2.0, 1.0],
+            [0.5, 1.8],
+            [-1.0, 1.2],
+        ],
+        dtype=float,
+    )
+
+
+def test_identity_transform_zero_residual() -> None:
+    """Aligning identical clouds yields identity transform and zero RMSE."""
+    pts = _sample_cloud()
+    res = icp_2d(pts, pts)
+    assert res.converged is True
+    assert res.rmse == pytest.approx(0.0, abs=1e-12)
+    np.testing.assert_allclose(res.rotation, np.eye(2), atol=1e-9)
+    np.testing.assert_allclose(res.translation, np.zeros(2), atol=1e-9)
+
+
+def test_pure_translation_recovery() -> None:
+    """ICP recovers a pure 2D translation within tolerance."""
+    src = _sample_cloud()
+    shift = np.array([0.4, -0.3])
+    tgt = src + shift
+    res = icp_2d(src, tgt, ICPConfig(max_iterations=50, tolerance=1e-9))
+    assert res.converged is True
+    assert res.rmse == pytest.approx(0.0, abs=1e-6)
+    np.testing.assert_allclose(res.rotation, np.eye(2), atol=1e-6)
+    np.testing.assert_allclose(res.translation, shift, atol=1e-6)
