@@ -43,3 +43,52 @@ pub fn validate_inputs(distance: f64, config: TrapezoidConfig) -> Result<(), Tra
     }
     Ok(())
 }
+
+impl TrapezoidProfile {
+    pub fn new(distance: f64, config: TrapezoidConfig) -> Result<Self, TrapezoidError> {
+        validate_inputs(distance, config)?;
+        let sign = if distance < 0.0 { -1.0 } else { 1.0 };
+        let d_abs = distance.abs();
+        let d_ramp = config.v_max * config.v_max / config.a_max;
+        let (v_peak, t_acc, t_cruise) = if d_abs >= d_ramp {
+            let ta = config.v_max / config.a_max;
+            (config.v_max, ta, (d_abs - d_ramp) / config.v_max)
+        } else {
+            let vp = (config.a_max * d_abs).sqrt();
+            (vp, vp / config.a_max, 0.0)
+        };
+        let t_total = 2.0 * t_acc + t_cruise;
+        Ok(Self { distance, sign, v_peak, a_max: config.a_max, t_acc, t_cruise, t_total })
+    }
+
+    pub fn evaluate(&self, t: f64) -> TrapezoidState {
+        if !t.is_finite() || t <= 0.0 || self.t_total == 0.0 {
+            return TrapezoidState { pos: 0.0, vel: 0.0, acc: 0.0 };
+        }
+        if t >= self.t_total {
+            return TrapezoidState { pos: self.distance, vel: 0.0, acc: 0.0 };
+        }
+        if t < self.t_acc {
+            return TrapezoidState {
+                pos: self.sign * 0.5 * self.a_max * t * t,
+                vel: self.sign * self.a_max * t,
+                acc: self.sign * self.a_max,
+            };
+        }
+        if t < self.t_acc + self.t_cruise {
+            let dt = t - self.t_acc;
+            let p_acc = 0.5 * self.a_max * self.t_acc * self.t_acc;
+            return TrapezoidState {
+                pos: self.sign * (p_acc + self.v_peak * dt),
+                vel: self.sign * self.v_peak,
+                acc: 0.0,
+            };
+        }
+        let rem = self.t_total - t;
+        TrapezoidState {
+            pos: self.distance - self.sign * 0.5 * self.a_max * rem * rem,
+            vel: self.sign * self.a_max * rem,
+            acc: -self.sign * self.a_max,
+        }
+    }
+}
