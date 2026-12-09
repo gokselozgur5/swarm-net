@@ -196,3 +196,19 @@ def test_strobe_all_ids_mid_frame_no_phantom_ids() -> None:
             frames = decode_strobe_stream(stream[offset:], cfg, require_valid_parity=True)
             assert frames, f"ID {bid} offset {offset} decoded nothing"
             assert all(f.beacon_id == bid for f in frames)
+
+
+def test_optical_beacon_rejects_non_finite_timestamps():
+    tracker = OpticalBeaconTracker(bearing_ttl_s=5.0)
+    for bad_ts in (float("nan"), float("inf"), float("-inf")):
+        obs = BearingObservation(
+            observer_id="obs1",
+            observer_pos=Vec3(0.0, 0.0, 0.0),
+            azimuth_rad=0.1,
+            beacon_id=1,
+            timestamp_s=bad_ts,
+        )
+        with pytest.raises(ValueError, match="timestamp_s"):
+            tracker.add_bearing(obs)
+        with pytest.raises(ValueError, match="min_timestamp_s"):
+            tracker.prune(bad_ts)
