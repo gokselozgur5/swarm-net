@@ -1,0 +1,36 @@
+"""Unit tests for Bayesian SAR probability map updater."""
+
+import math
+import pytest
+
+from swarm_net.sar_probability_map import SarProbabilityMap, SensorModel
+
+
+def test_validation_guards() -> None:
+    with pytest.raises(ValueError):
+        SarProbabilityMap(0, 3)
+    with pytest.raises(ValueError):
+        SarProbabilityMap(3, 0)
+
+    grid = SarProbabilityMap(2, 2)
+    with pytest.raises(ValueError):
+        grid.update(0, 0, True, SensorModel(math.nan, 0.1))
+    with pytest.raises(ValueError):
+        grid.update(0, 0, True, SensorModel(1.2, 0.1))
+    with pytest.raises(ValueError):
+        grid.update(2, 0, True, SensorModel(0.9, 0.1))
+
+
+def test_bayesian_update_and_highest_cell() -> None:
+    grid = SarProbabilityMap(2, 2)
+    sensor = SensorModel(p_detect=0.9, p_false_alarm=0.1)
+
+    grid.update(1, 0, True, sensor)
+    r, c, p = grid.highest_prob_cell()
+    assert (r, c) == (1, 0)
+    assert p > 0.7
+    assert math.isclose(sum(grid.probs), 1.0, rel_tol=1e-9)
+
+    grid.update(1, 0, False, sensor)
+    _, _, p_after = grid.highest_prob_cell()
+    assert math.isclose(p_after, 0.25, rel_tol=1e-9)
