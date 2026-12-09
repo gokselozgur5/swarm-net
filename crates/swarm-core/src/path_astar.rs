@@ -220,4 +220,10 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn test_large_grid_coordinates_do_not_overflow() {
+        let h = octile_heuristic(GridCell::new(0, 0), GridCell::new(250_000_000, 0));
+        assert_eq!(i64::from(h), 2_500_000_000);
+    }
 }
