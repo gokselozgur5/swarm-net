@@ -68,3 +68,52 @@ impl Ray3d {
         Ok(Self { origin, direction })
     }
 }
+
+/// Tests a 3D ray against an AABB using the slab method.
+pub fn raycast_aabb_3d(ray: &Ray3d, aabb: &Aabb3d) -> Option<RaycastHit3d> {
+    let mut t_min = f64::NEG_INFINITY;
+    let mut t_max = f64::INFINITY;
+    let mut hit_normal = [0.0; 3];
+
+    for axis in 0..3 {
+        let d = ray.direction[axis];
+        let o = ray.origin[axis];
+        if d.abs() < f64::EPSILON {
+            if o < aabb.min[axis] || o > aabb.max[axis] {
+                return None;
+            }
+            continue;
+        }
+        let inv_d = 1.0 / d;
+        let mut t1 = (aabb.min[axis] - o) * inv_d;
+        let mut t2 = (aabb.max[axis] - o) * inv_d;
+        let mut n = [0.0; 3];
+        if t1 > t2 {
+            std::mem::swap(&mut t1, &mut t2);
+            n[axis] = 1.0;
+        } else {
+            n[axis] = -1.0;
+        }
+        if t1 > t_min {
+            t_min = t1;
+            hit_normal = n;
+        }
+        t_max = t_max.min(t2);
+        if t_min > t_max {
+            return None;
+        }
+    }
+
+    if t_max < 0.0 {
+        return None;
+    }
+
+    let t_near = t_min.max(0.0);
+    let normal = if t_min < 0.0 { [0.0; 3] } else { hit_normal };
+    let hit_point = [
+        ray.origin[0] + ray.direction[0] * t_near,
+        ray.origin[1] + ray.direction[1] * t_near,
+        ray.origin[2] + ray.direction[2] * t_near,
+    ];
+    Some(RaycastHit3d { t_near, t_far: t_max, hit_point, normal })
+}
