@@ -374,8 +374,19 @@ impl GlideslopeController {
                     -self.config.max_lateral_vel_mps,
                     self.config.max_lateral_vel_mps,
                 );
+                let forward_speed = if self.phase == ApproachPhase::Flare {
+                    if metrics.along_track_rem_m <= 0.0 {
+                        0.0
+                    } else {
+                        let h_rem = (metrics.agl_m - self.config.touchdown_altitude_m).max(1e-3);
+                        let sink = (-vz).max(self.config.flare_sink_rate_mps);
+                        approach_speed_mps.min(metrics.along_track_rem_m * sink / h_rem)
+                    }
+                } else {
+                    approach_speed_mps
+                };
                 course
-                    .scale(approach_speed_mps)
+                    .scale(forward_speed)
                     .add(Vec3::new(course.y * lat, -course.x * lat, vz))
             }
         };
