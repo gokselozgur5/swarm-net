@@ -116,6 +116,8 @@ fn cross(a: Vec3, b: Vec3) -> Vec3 {
 }
 
 /// Computes the 3D True Proportional Navigation intercept acceleration command.
+/// Falls back to a pursuit acceleration toward the target clamped to `max_accel`
+/// when closing speed is non-positive or pursuer speed is near zero.
 pub fn pn_intercept_accel(
     pos: Vec3,
     vel: Vec3,
@@ -138,10 +140,15 @@ pub fn pn_intercept_accel(
         return Ok(Vec3::default());
     }
     let range = range_sq.sqrt();
-    let rel_vel = target_vel.sub(vel);
-    let closing_speed = (-rel_pos.dot(rel_vel) / range).max(0.0);
-    let los_rate = cross(rel_pos, rel_vel).scale(1.0 / range_sq);
     let r_unit = rel_pos.scale(1.0 / range);
+    let rel_vel = target_vel.sub(vel);
+    let closing_speed = -rel_pos.dot(rel_vel) / range;
+    let pursuer_speed = vel.norm();
+    if closing_speed <= 1e-9 || pursuer_speed <= 1e-9 {
+        let pursuit_vel = r_unit.scale(pursuer_speed.max(cfg.max_accel));
+        return Ok(pursuit_vel.sub(vel).clamp_norm(cfg.max_accel));
+    }
+    let los_rate = cross(rel_pos, rel_vel).scale(1.0 / range_sq);
     let accel = cross(los_rate, r_unit).scale(cfg.nav_gain * closing_speed);
     Ok(accel.clamp_norm(cfg.max_accel))
 }
