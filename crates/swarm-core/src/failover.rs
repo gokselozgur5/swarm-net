@@ -69,6 +69,13 @@ impl PredictiveFailover {
 
     /// Pushes a new telemetry sample, evicting the oldest if the window is full.
     pub fn push_sample(&mut self, sample: HealthSample) {
+        if !sample.timestamp_s.is_finite()
+            || !sample.battery_pct.is_finite()
+            || !sample.rssi_dbm.is_finite()
+            || !sample.packet_loss_pct.is_finite()
+        {
+            return;
+        }
         let cap = self.config.window_size.max(2);
         if self.samples.len() >= cap {
             self.samples.pop_front();
