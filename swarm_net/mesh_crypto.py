@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import deque
 from dataclasses import dataclass
 import hashlib
 import hmac
@@ -26,10 +25,10 @@ class NonceWindow:
         if capacity <= 0:
             raise ValueError("capacity must be positive")
         self._capacity = capacity
+        self._mask = (1 << capacity) - 1
         self._highest: int | None = None
         self._bitmap: int = 0
         self._opaque_seen: set[str] = set()
-        self._opaque_order: deque[str] = deque()
 
     def accept(self, nonce: str) -> bool:
         """Record nonce and return False on replay or out-of-window reuse."""
@@ -49,7 +48,7 @@ class NonceWindow:
             return True
         if value > self._highest:
             shift = value - self._highest
-            self._bitmap = 0 if shift >= cap else self._bitmap << shift
+            self._bitmap = 0 if shift >= cap else (self._bitmap << shift) & self._mask
             self._bitmap |= 1
             self._highest = value
             return True
@@ -62,9 +61,6 @@ class NonceWindow:
     def _accept_opaque(self, nonce: str) -> bool:
         if nonce in self._opaque_seen:
             return False
-        if len(self._opaque_order) >= self._capacity:
-            self._opaque_order.popleft()
-        self._opaque_order.append(nonce)
         self._opaque_seen.add(nonce)
         return True
 
@@ -83,7 +79,10 @@ class MeshCrypto:
         self._active_key_id = key_id
         self._keys: dict[str, bytes] = {key_id: secret}
         self._previous_key_id: str | None = None
-        self._nonces = NonceWindow(capacity=window_capacity)
+        self._window_capacity = window_capacity
+        self._windows: dict[str, NonceWindow] = {
+            key_id: NonceWindow(capacity=window_capacity)
+        }
 
     def rotate_key(self, new_key_id: str, new_secret: bytes) -> None:
         """Promote a new active key while retaining only the previous key."""
@@ -93,9 +92,11 @@ class MeshCrypto:
             raise ValueError("new_key_id must differ from active key_id")
         if self._previous_key_id is not None:
             self._keys.pop(self._previous_key_id, None)
+            self._windows.pop(self._previous_key_id, None)
         self._previous_key_id = self._active_key_id
         self._active_key_id = new_key_id
         self._keys[new_key_id] = new_secret
+        self._windows[new_key_id] = NonceWindow(capacity=self._window_capacity)
 
     def sign(self, payload: bytes, nonce: str | None = None) -> SignedFrame:
         """Sign payload using the active key and a fresh or provided nonce."""
@@ -112,7 +113,7 @@ class MeshCrypto:
         expected = self._compute_mac(secret, frame.key_id, frame.nonce, frame.payload)
         if not hmac.compare_digest(expected, frame.mac):
             return False
-        return self._nonces.accept(frame.nonce)
+        return self._windows[frame.key_id].accept(frame.nonce)
 
     @staticmethod
     def _compute_mac(secret: bytes, key_id: str, nonce: str, payload: bytes) -> str:
