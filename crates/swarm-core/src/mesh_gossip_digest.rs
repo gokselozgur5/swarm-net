@@ -109,18 +109,10 @@ mod tests {
 
     #[test]
     fn computes_pull_and_push_deltas_and_merges() {
-        let mut local = GossipDigest::from_entries(&[
-            entry("a", 2),
-            entry("b", 1),
-            entry("c", 5),
-        ])
-        .unwrap();
-        let remote = GossipDigest::from_entries(&[
-            entry("a", 2),
-            entry("b", 4),
-            entry("d", 3),
-        ])
-        .unwrap();
+        let mut local =
+            GossipDigest::from_entries(&[entry("a", 2), entry("b", 1), entry("c", 5)]).unwrap();
+        let remote =
+            GossipDigest::from_entries(&[entry("a", 2), entry("b", 4), entry("d", 3)]).unwrap();
 
         let delta = local.compute_delta(&remote);
         assert_eq!(delta.pull_keys, vec!["b", "d"]);
