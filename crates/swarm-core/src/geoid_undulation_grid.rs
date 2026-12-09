@@ -60,7 +60,11 @@ impl GeoidUndulationGrid {
         }
         let lat_max = self.lat_min_deg + self.step_deg * (self.rows - 1) as f64;
         let lon_max = self.lon_min_deg + self.step_deg * (self.cols - 1) as f64;
-        if lat_deg < self.lat_min_deg || lat_deg > lat_max || lon_deg < self.lon_min_deg || lon_deg > lon_max {
+        if lat_deg < self.lat_min_deg
+            || lat_deg > lat_max
+            || lon_deg < self.lon_min_deg
+            || lon_deg > lon_max
+        {
             return Err(GeoidGridError::OutOfBounds);
         }
         let fy = (lat_deg - self.lat_min_deg) / self.step_deg;
@@ -75,14 +79,24 @@ impl GeoidUndulationGrid {
         Ok(v0 * (1.0 - ty) + v1 * ty)
     }
 
-    pub fn hae_to_msl_m(&self, lat_deg: f64, lon_deg: f64, hae_m: f64) -> Result<f64, GeoidGridError> {
+    pub fn hae_to_msl_m(
+        &self,
+        lat_deg: f64,
+        lon_deg: f64,
+        hae_m: f64,
+    ) -> Result<f64, GeoidGridError> {
         if !hae_m.is_finite() {
             return Err(GeoidGridError::NonFiniteValue);
         }
         Ok(hae_m - self.undulation_m(lat_deg, lon_deg)?)
     }
 
-    pub fn msl_to_hae_m(&self, lat_deg: f64, lon_deg: f64, msl_m: f64) -> Result<f64, GeoidGridError> {
+    pub fn msl_to_hae_m(
+        &self,
+        lat_deg: f64,
+        lon_deg: f64,
+        msl_m: f64,
+    ) -> Result<f64, GeoidGridError> {
         if !msl_m.is_finite() {
             return Err(GeoidGridError::NonFiniteValue);
         }
@@ -131,6 +145,9 @@ mod tests {
         );
         let g = sample_grid();
         assert_eq!(g.undulation_m(39.9, 28.5), Err(GeoidGridError::OutOfBounds));
-        assert_eq!(g.hae_to_msl_m(40.5, 28.5, f64::INFINITY), Err(GeoidGridError::NonFiniteValue));
+        assert_eq!(
+            g.hae_to_msl_m(40.5, 28.5, f64::INFINITY),
+            Err(GeoidGridError::NonFiniteValue)
+        );
     }
 }
