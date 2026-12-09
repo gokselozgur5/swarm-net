@@ -1,5 +1,27 @@
 //! Proportional-Integral-Derivative (PID) controller with anti-windup clamping.
 
+use std::fmt;
+
+/// Validation error returned when constructing a PID controller with invalid limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PidError {
+    InvalidOutputLimits,
+    InvalidIntegralLimit,
+}
+
+impl fmt::Display for PidError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidOutputLimits => write!(f, "output limits must be finite with min <= max"),
+            Self::InvalidIntegralLimit => {
+                write!(f, "integral limit must be non-negative and not NaN")
+            }
+        }
+    }
+}
+
+impl std::error::Error for PidError {}
+
 /// Configuration parameters for a [`PidController`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PidConfig {
@@ -31,6 +53,20 @@ impl PidConfig {
             integral_limit,
         }
     }
+
+    /// Validates output and integral limits before controller construction.
+    pub fn validate(&self) -> Result<(), PidError> {
+        if !self.output_min.is_finite()
+            || !self.output_max.is_finite()
+            || self.output_min > self.output_max
+        {
+            return Err(PidError::InvalidOutputLimits);
+        }
+        if self.integral_limit.is_nan() || self.integral_limit < 0.0 {
+            return Err(PidError::InvalidIntegralLimit);
+        }
+        Ok(())
+    }
 }
 
 /// Stateful discrete-time PID controller.
@@ -53,6 +89,12 @@ impl PidController {
         }
     }
 
+    /// Creates a new controller after validating configuration limits.
+    pub fn try_new(config: PidConfig) -> Result<Self, PidError> {
+        config.validate()?;
+        Ok(Self::new(config))
+    }
+
     /// Resets accumulated integral and derivative state.
     pub fn reset(&mut self) {
         self.integral = 0.0;
@@ -69,7 +111,14 @@ impl PidController {
         let p = self.config.kp * error;
 
         let limit = self.config.integral_limit.abs();
-        self.integral = (self.integral + error * dt).clamp(-limit, limit);
+        let next_integral = self.integral + error * dt;
+        self.integral = if limit.is_finite() {
+            next_integral.clamp(-limit, limit)
+        } else if limit.is_nan() {
+            0.0
+        } else {
+            next_integral
+        };
         let i = self.config.ki * self.integral;
 
         let d = if self.has_prev {
@@ -80,7 +129,15 @@ impl PidController {
         self.prev_error = error;
         self.has_prev = true;
 
-        (p + i + d).clamp(self.config.output_min, self.config.output_max)
+        let raw = p + i + d;
+        if self.config.output_min.is_finite()
+            && self.config.output_max.is_finite()
+            && self.config.output_min <= self.config.output_max
+        {
+            raw.clamp(self.config.output_min, self.config.output_max)
+        } else {
+            0.0
+        }
     }
 }
 
