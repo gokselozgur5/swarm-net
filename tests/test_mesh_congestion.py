@@ -105,3 +105,29 @@ def test_controller_shaping_budget_drop_and_deterministic_stats() -> None:
     assert rep3.stats.total_dropped == 1
     assert rep3.stats.bytes_forwarded == 1050
     assert rep3.stats.bytes_dropped == 700
+
+
+def test_packet_timestamps_do_not_drive_token_bucket_clock() -> None:
+    ctrl = MeshCongestionController()
+    ctrl.step(1.0)
+    assert ctrl.enqueue(MeshPacket("hb-late", TrafficClass.HEARTBEAT, 32, 0.99, source_id="d2"))
+    rep_late = ctrl.step(
+        2.0,
+        [
+            MeshPacket("ctl-now", TrafficClass.CONTROL, 64, 2.0, source_id="d1"),
+            MeshPacket("ctl-ooo", TrafficClass.CONTROL, 64, 1.95, source_id="d2"),
+        ],
+    )
+    assert [p.packet_id for p in rep_late.forwarded] == ["hb-late", "ctl-now", "ctl-ooo"]
+
+    ctrl_future = MeshCongestionController()
+    rep_future = ctrl_future.step(1.0, [MeshPacket("hb-future", TrafficClass.HEARTBEAT, 32, 1.2, source_id="d3")])
+    assert [p.packet_id for p in rep_future.forwarded] == ["hb-future"]
+
+    ctrl_skew = MeshCongestionController()
+    rep_skew = ctrl_skew.step(1.0, [MeshPacket("tel-skew", TrafficClass.TELEMETRY, 64, 1e9, source_id="d4")])
+    assert [p.packet_id for p in rep_skew.forwarded] == ["tel-skew"]
+    for t in (1.0, 2.0, 60.0, 3600.0):
+        rep = ctrl_skew.step(t, [MeshPacket(f"hb-{t}", TrafficClass.HEARTBEAT, 32, t, source_id="d1")])
+        assert [p.packet_id for p in rep.forwarded] == [f"hb-{t}"]
+        assert ctrl_skew.drain(t) == []
