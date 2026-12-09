@@ -521,6 +521,8 @@ pub use formation_leader_elect::{
 };
 pub mod gnss_raim_fault;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
+pub mod uwb_twr_clock_drift;
+pub use uwb_twr_clock_drift::{is_valid_delays, DsTwrDelays, UwbTwrConfig};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
