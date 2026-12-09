@@ -9,6 +9,8 @@
 
 > **Archive Checksum Compatibility:** Python and Rust each hash their own leaf bytes. A root or inclusion proof from one language is not valid input to the other. This note records the split; it does not define a shared encoding.
 
+> **GhostMesh Wire Frame Compatibility:** Both Python (`swarm_net/ghostmesh_adapter.py`) and Rust (`crates/swarm-core/src/ghostmesh.rs`) use the shared 16-byte big-endian `GM01` binary header (`>4sBBIIH`: magic `GM01`, version `1`, kind, `u32` sender ID, `u32` sequence number, `u16` payload length). Python maps numeric node IDs directly to `u32` and hashes non-numeric string IDs with CRC32, carrying a compact UTF-8 JSON body in the payload. Rust `BeaconAdapter::build_beacon` emits an empty payload, which Python decodes using the header `sender_id` and `seq`. Cross-language hex fixture tests verify both directions.
+
 | Producer | Canonical leaf | Matching verifier | Named test |
 | --- | --- | --- | --- |
 | Python `canonicalize_leaf` in `swarm_net/mission_checksum.py` | UTF-8 JSON with sorted keys and compact separators (default encoding version 3, which escapes sequences starting with `__bin__`) | `verify_inclusion_proof` in the same module | `test_canonicalize_leaf_determinism_and_validation` in `tests/test_mission_checksum.py` |

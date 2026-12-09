@@ -215,4 +215,23 @@ mod tests {
         assert_eq!(adapter.prune_expired(1_200), 1);
         assert_eq!(adapter.peer_count(), 1);
     }
+
+    #[test]
+    fn decodes_python_ghostmesh_beacon_fixture() {
+        // Shared fixture from Python GhostMeshAdapter.encode_drone_state(DroneState("d7", Vec3(1, 2, 3))).
+        let hex = "474d30310101f8f519530000000100527b226e6f64655f6964223a226437222c22706f73223a5b312c322c335d2c2262617474657279223a3130302e302c22616c697665223a747275652c22736571223a312c226e65696768626f7273223a5b5d7d";
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect();
+        let frame = WireFrame::decode(&bytes).expect("python GM01 beacon should decode");
+        assert_eq!(frame.kind, FrameKind::Beacon);
+        assert_eq!(frame.sender_id, 4_176_812_371);
+        assert_eq!(frame.seq, 1);
+        assert_eq!(frame.payload.len(), 82);
+
+        let mut adapter = BeaconAdapter::new(1_000);
+        adapter.ingest_frame(&frame, 500);
+        assert_eq!(adapter.peer_count(), 1);
+    }
 }
