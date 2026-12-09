@@ -29,7 +29,7 @@ def test_replay_nonce_rejected_and_evicted_after_capacity() -> None:
     assert crypto.verify(f1) is False
     assert crypto.verify(f2) is True
     assert crypto.verify(f3) is True
-    assert crypto.verify(f1) is False
+    assert crypto.verify(f1) is True
 
 
 def test_numeric_nonce_accepts_in_window_gap() -> None:
