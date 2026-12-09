@@ -131,3 +131,54 @@ pub fn select_best_zone(
     }
     Ok(best)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zone(id: u64, slope: f64, rough: f64, clear: f64, dist: f64) -> LandingZoneCandidate {
+        LandingZoneCandidate {
+            id,
+            slope_deg: slope,
+            roughness_m: rough,
+            clearance_m: clear,
+            distance_m: dist,
+        }
+    }
+
+    #[test]
+    fn test_score_feasible_and_infeasible() {
+        let cfg = LandingScorerConfig::default();
+        let good = score_candidate(&zone(1, 0.0, 0.0, 4.0, 0.0), &cfg).unwrap();
+        assert!(good.feasible);
+        assert!((good.score - 1.0).abs() < 1e-9);
+
+        let steep = score_candidate(&zone(2, 20.0, 0.0, 4.0, 0.0), &cfg).unwrap();
+        assert!(!steep.feasible);
+        assert_eq!(steep.score, 0.0);
+    }
+
+    #[test]
+    fn test_select_best_zone() {
+        let cfg = LandingScorerConfig::default();
+        let list = [
+            zone(1, 10.0, 0.2, 2.5, 200.0),
+            zone(2, 2.0, 0.05, 4.0, 50.0),
+            zone(3, 25.0, 0.0, 5.0, 10.0),
+        ];
+        let best = select_best_zone(&list, &cfg).unwrap().unwrap();
+        assert_eq!(best.id, 2);
+    }
+
+    #[test]
+    fn test_invalid_inputs_and_empty() {
+        let cfg = LandingScorerConfig::default();
+        assert!(score_candidate(&zone(1, f64::NAN, 0.1, 3.0, 10.0), &cfg).is_err());
+        assert!(score_candidate(&zone(1, 1.0, f64::INFINITY, 3.0, 10.0), &cfg).is_err());
+        assert!(score_candidate(&zone(1, -1.0, 0.1, 3.0, 10.0), &cfg).is_err());
+        assert_eq!(
+            select_best_zone(&[], &cfg),
+            Err(LandingScorerError::EmptyCandidates)
+        );
+    }
+}
