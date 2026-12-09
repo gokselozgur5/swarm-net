@@ -127,6 +127,9 @@ pub fn select_best_relay(
     }
     let mut best: Option<(f64, RelayNode)> = None;
     for &node in candidates {
+        if !is_finite_vec3(node.position) || !node.battery_pct.is_finite() {
+            continue;
+        }
         let d1 = distance_m(origin, node.position);
         let d2 = distance_m(node.position, target);
         let worst_hop = d1.max(d2);
