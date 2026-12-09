@@ -625,6 +625,8 @@ pub use wind_gust_detector::{
 };
 pub mod doppler_freq_shift;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
+pub mod imu_temp_compensator;
+pub use imu_temp_compensator::{ImuSample, ImuTempConfig, ImuTempError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
