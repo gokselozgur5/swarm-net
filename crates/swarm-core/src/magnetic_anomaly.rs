@@ -469,4 +469,35 @@ mod tests {
         assert!(!det.is_rejected());
         assert_eq!(det.heading_source(), HeadingSource::Magnetometer);
     }
+
+    #[test]
+    fn zero_and_non_finite_mag_samples_latch_rejection() {
+        let reference = MagneticReference::from_ned(25000.0, 0.0, 43300.0).unwrap();
+        let cfg = AnomalyConfig::default();
+        let mut zero_det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
+        for i in 0..20 {
+            let sample = MagSample {
+                mag_body: Vec3::new(0.0, 0.0, 0.0),
+                roll_rad: 0.0,
+                pitch_rad: 0.0,
+                timestamp_sec: 0.1 * i as f64,
+            };
+            let _ = zero_det.update(&sample);
+        }
+        assert!(zero_det.is_rejected());
+        assert_eq!(zero_det.heading_source(), cfg.fallback_source);
+
+        let mut nan_det = MagneticAnomalyDetector::new(reference, cfg).unwrap();
+        for i in 0..5 {
+            let sample = MagSample {
+                mag_body: Vec3::new(f64::NAN, 0.0, 0.0),
+                roll_rad: 0.0,
+                pitch_rad: 0.0,
+                timestamp_sec: 0.1 * i as f64,
+            };
+            let _ = nan_det.update(&sample);
+        }
+        assert!(nan_det.is_rejected());
+        assert_eq!(nan_det.heading_source(), cfg.fallback_source);
+    }
 }
