@@ -109,3 +109,39 @@ pub fn plan_uav_coverage(uavs: &[UavSensor], cfg: &HexGridConfig) -> Result<Vec<
     }
     Ok(covered.into_iter().collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_invalid_radius_and_sensor_guards() {
+        assert_eq!(HexGridConfig::new(0.0), Err(HexGridError::InvalidHexRadius));
+        assert_eq!(HexGridConfig::new(f64::NAN), Err(HexGridError::InvalidHexRadius));
+        let cfg = HexGridConfig::new(10.0).unwrap();
+        let bad = [UavSensor { id: 1, x_m: f64::INFINITY, y_m: 0.0, sensor_radius_m: 5.0 }];
+        assert_eq!(plan_uav_coverage(&bad, &cfg), Err(HexGridError::InvalidSensor));
+    }
+
+    #[test]
+    fn test_axial_cartesian_roundtrip_and_distance() {
+        let cfg = HexGridConfig::new(10.0).unwrap();
+        let orig = HexCoord { q: 3, r: -2 };
+        let (x, y) = axial_to_cartesian(orig, &cfg);
+        assert_eq!(cartesian_to_axial(x, y, &cfg), orig);
+        assert_eq!(cube_distance(HexCoord { q: 0, r: 0 }, orig), 3);
+    }
+
+    #[test]
+    fn test_hex_disk_and_multi_uav_coverage() {
+        let cfg = HexGridConfig::new(10.0).unwrap();
+        assert_eq!(hex_disk(HexCoord { q: 0, r: 0 }, 1).len(), 7);
+        assert!(hex_disk(HexCoord { q: 0, r: 0 }, -1).is_empty());
+        let uavs = [
+            UavSensor { id: 1, x_m: 0.0, y_m: 0.0, sensor_radius_m: 18.0 },
+            UavSensor { id: 2, x_m: 0.0, y_m: 0.0, sensor_radius_m: 18.0 },
+        ];
+        let cov = plan_uav_coverage(&uavs, &cfg).unwrap();
+        assert_eq!(cov.len(), 7);
+    }
+}
