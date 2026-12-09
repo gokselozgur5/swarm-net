@@ -553,7 +553,8 @@ pub mod gps_dop_evaluator;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
 pub mod cell_voltage_balancer;
 pub use cell_voltage_balancer::{
-    validate_voltages, BalanceReport, BalanceStatus, BalancerConfig, BalancerError,
+    evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
+    BalancerError,
 };
 
 #[cfg(test)]
