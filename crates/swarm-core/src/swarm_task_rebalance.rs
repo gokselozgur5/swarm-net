@@ -64,8 +64,7 @@ pub fn swarm_task_rebalance(
     if !imbalance_threshold.is_finite() || imbalance_threshold < 0.0 {
         return Err(RebalanceError::InvalidValue);
     }
-    let mut alive_nodes: Vec<RebalanceNode> =
-        nodes.iter().filter(|n| n.alive).cloned().collect();
+    let mut alive_nodes: Vec<RebalanceNode> = nodes.iter().filter(|n| n.alive).cloned().collect();
     let mut migrations = Vec::new();
     let pick_least_loaded = |pool: &[RebalanceNode]| -> usize {
         pool.iter()
@@ -157,17 +156,54 @@ mod tests {
     #[test]
     fn reassigns_dropout_and_balances_load() {
         let nodes = vec![
-            RebalanceNode { id: 0, capacity: 10.0, load: 9.0, alive: true },
-            RebalanceNode { id: 1, capacity: 10.0, load: 1.0, alive: true },
-            RebalanceNode { id: 2, capacity: 10.0, load: 5.0, alive: false },
+            RebalanceNode {
+                id: 0,
+                capacity: 10.0,
+                load: 9.0,
+                alive: true,
+            },
+            RebalanceNode {
+                id: 1,
+                capacity: 10.0,
+                load: 1.0,
+                alive: true,
+            },
+            RebalanceNode {
+                id: 2,
+                capacity: 10.0,
+                load: 5.0,
+                alive: false,
+            },
         ];
         let tasks = vec![
-            RebalanceTask { id: 100, owner: 2, weight: 2.0 },
-            RebalanceTask { id: 101, owner: 0, weight: 3.0 },
+            RebalanceTask {
+                id: 100,
+                owner: 2,
+                weight: 2.0,
+            },
+            RebalanceTask {
+                id: 101,
+                owner: 0,
+                weight: 3.0,
+            },
         ];
         let migrations = swarm_task_rebalance(&nodes, &tasks, 0.2).unwrap();
         assert_eq!(migrations.len(), 2);
-        assert_eq!(migrations[0], TaskMigration { task_id: 100, from_node: 2, to_node: 1 });
-        assert_eq!(migrations[1], TaskMigration { task_id: 101, from_node: 0, to_node: 1 });
+        assert_eq!(
+            migrations[0],
+            TaskMigration {
+                task_id: 100,
+                from_node: 2,
+                to_node: 1
+            }
+        );
+        assert_eq!(
+            migrations[1],
+            TaskMigration {
+                task_id: 101,
+                from_node: 0,
+                to_node: 1
+            }
+        );
     }
 }
