@@ -273,4 +273,40 @@ mod tests {
             Err(EnergyRouterError::NoViableCandidate)
         );
     }
+
+    #[test]
+    fn non_finite_inputs_return_invalid_state() {
+        let cfg = EnergyRouterConfig::default();
+        let target = Vec3::new(5000.0, 0.0, 50.0);
+        let base = EnergyAgent {
+            id: 1,
+            position: Vec3::new(0.0, 0.0, 50.0),
+            home: Vec3::default(),
+            remaining_wh: 0.0,
+        };
+        assert_eq!(requires_rth(&base, target, Vec3::default(), &cfg), Ok(true));
+        let err = EnergyRouterError::InvalidState;
+        for wind in [
+            Vec3::new(f64::NAN, 0.0, 0.0),
+            Vec3::new(0.0, f64::NAN, 0.0),
+            Vec3::new(0.0, 0.0, f64::NAN),
+            Vec3::new(f64::INFINITY, 0.0, 0.0),
+        ] {
+            let delta = target.sub(base.position);
+            assert_eq!(wind_adjusted_ground_speed(delta, wind, &cfg), Err(err));
+            assert_eq!(requires_rth(&base, target, wind, &cfg), Err(err));
+            assert_eq!(remaining_wh_margin(&base, target, wind, &cfg), Err(err));
+        }
+        let mut bad_home = base;
+        bad_home.home.x = f64::NAN;
+        let mut bad_pos = base;
+        bad_pos.position.x = f64::INFINITY;
+        for (a, t) in [
+            (bad_home, target),
+            (bad_pos, target),
+            (base, Vec3::new(f64::NAN, 0.0, 50.0)),
+        ] {
+            assert_eq!(requires_rth(&a, t, Vec3::default(), &cfg), Err(err));
+        }
+    }
 }
