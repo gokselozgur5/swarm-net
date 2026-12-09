@@ -46,3 +46,71 @@ pub struct MissionAbortFsm {
     active_trigger: AbortTrigger,
     hold_elapsed_s: f64,
 }
+
+impl MissionAbortFsm {
+    /// Create a new FSM in the `Active` state.
+    pub fn new(config: AbortConfig) -> Self {
+        Self {
+            config,
+            state: MissionState::Active,
+            active_trigger: AbortTrigger::None,
+            hold_elapsed_s: 0.0,
+        }
+    }
+
+    pub fn state(&self) -> MissionState {
+        self.state
+    }
+
+    pub fn active_trigger(&self) -> AbortTrigger {
+        self.active_trigger
+    }
+
+    pub fn trigger_priority(trigger: AbortTrigger) -> u8 {
+        match trigger {
+            AbortTrigger::None => 0,
+            AbortTrigger::CommsLoss => 1,
+            AbortTrigger::LowBattery => 2,
+            AbortTrigger::OperatorAbort | AbortTrigger::GeofenceBreach => 3,
+            AbortTrigger::CriticalBattery | AbortTrigger::HardwareFault => 4,
+        }
+    }
+
+    /// Evaluate a trigger and elapsed time step, returning the resulting state.
+    pub fn evaluate(&mut self, trigger: AbortTrigger, dt_s: f64) -> MissionState {
+        if Self::trigger_priority(trigger) > Self::trigger_priority(self.active_trigger) {
+            self.active_trigger = trigger;
+            self.state = match trigger {
+                AbortTrigger::None => MissionState::Active,
+                AbortTrigger::CommsLoss => {
+                    self.hold_elapsed_s = 0.0;
+                    MissionState::Holding
+                }
+                AbortTrigger::LowBattery | AbortTrigger::GeofenceBreach => {
+                    MissionState::ReturningToLaunch
+                }
+                AbortTrigger::OperatorAbort => MissionState::Aborted,
+                AbortTrigger::CriticalBattery | AbortTrigger::HardwareFault => {
+                    MissionState::EmergencyLanding
+                }
+            };
+        } else if self.state == MissionState::Holding && dt_s.is_finite() && dt_s > 0.0 {
+            self.hold_elapsed_s += dt_s;
+            if self.hold_elapsed_s >= self.config.hold_timeout_s {
+                self.state = MissionState::ReturningToLaunch;
+            }
+        }
+        self.state
+    }
+
+    /// Resume mission if currently holding and resume is permitted.
+    pub fn resume(&mut self) -> Result<MissionState, &'static str> {
+        if self.state != MissionState::Holding || !self.config.allow_resume_from_hold {
+            return Err("cannot resume from current state");
+        }
+        self.state = MissionState::Active;
+        self.active_trigger = AbortTrigger::None;
+        self.hold_elapsed_s = 0.0;
+        Ok(self.state)
+    }
+}
