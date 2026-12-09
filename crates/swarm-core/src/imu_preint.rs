@@ -233,4 +233,53 @@ mod tests {
         .sqrt();
         assert!((angle - 2.0 * core::f64::consts::FRAC_PI_3).abs() < 1e-9);
     }
+
+    #[test]
+    fn regression_issue_1083_rotating_accel_gravity_and_so3_composition() {
+        let half_pi = core::f64::consts::FRAC_PI_2;
+        let mut yaw = ImuPreintegrator::new(ImuBias::default());
+        for _ in 0..10_000 {
+            yaw.integrate(ImuSample {
+                dt: 1e-4,
+                accel: [1.0, 0.0, 0.0],
+                gyro: [0.0, 0.0, half_pi],
+            })
+            .unwrap();
+        }
+        let frac_2_pi = core::f64::consts::FRAC_2_PI;
+        assert!((yaw.delta_vel[0] - frac_2_pi).abs() < 5e-4);
+        assert!((yaw.delta_vel[1] - frac_2_pi).abs() < 5e-4);
+        assert!((yaw.delta_pos[0] - 0.4053).abs() < 5e-4);
+        assert!((yaw.delta_pos[1] - 0.2313).abs() < 5e-4);
+
+        let mut roll = ImuPreintegrator::new(ImuBias::default());
+        let g = 9.81;
+        for k in 0..10_000 {
+            let theta = half_pi * (k as f64) * 1e-4;
+            roll.integrate(ImuSample {
+                dt: 1e-4,
+                accel: [0.0, g * theta.sin(), g * theta.cos()],
+                gyro: [half_pi, 0.0, 0.0],
+            })
+            .unwrap();
+        }
+        assert!(roll.delta_vel[0].abs() < 1e-6);
+        assert!(roll.delta_vel[1].abs() < 2e-3);
+        assert!((roll.delta_vel[2] - g).abs() < 2e-3);
+
+        let mut composed = ImuPreintegrator::new(ImuBias::default());
+        for gyro in [[half_pi, 0.0, 0.0], [0.0, half_pi, 0.0]] {
+            composed
+                .integrate(ImuSample {
+                    dt: 1.0,
+                    accel: [0.0; 3],
+                    gyro,
+                })
+                .unwrap();
+        }
+        let expected_comp = (2.0 * core::f64::consts::FRAC_PI_3) / 3.0_f64.sqrt();
+        for c in composed.delta_rot {
+            assert!((c - expected_comp).abs() < 1e-9);
+        }
+    }
 }
