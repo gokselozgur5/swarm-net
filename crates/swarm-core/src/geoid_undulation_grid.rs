@@ -89,3 +89,48 @@ impl GeoidUndulationGrid {
         Ok(msl_m + self.undulation_m(lat_deg, lon_deg)?)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_grid() -> GeoidUndulationGrid {
+        GeoidUndulationGrid::new(40.0, 28.0, 1.0, 2, 2, vec![35.0, 37.0, 39.0, 41.0]).unwrap()
+    }
+
+    #[test]
+    fn test_bilinear_lookup_and_corners() {
+        let g = sample_grid();
+        assert!((g.undulation_m(40.0, 28.0).unwrap() - 35.0).abs() < 1e-12);
+        assert!((g.undulation_m(41.0, 29.0).unwrap() - 41.0).abs() < 1e-12);
+        assert!((g.undulation_m(40.5, 28.5).unwrap() - 38.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_hae_msl_roundtrip() {
+        let g = sample_grid();
+        let msl = g.hae_to_msl_m(40.5, 28.5, 138.0).unwrap();
+        assert!((msl - 100.0).abs() < 1e-12);
+        let hae = g.msl_to_hae_m(40.5, 28.5, msl).unwrap();
+        assert!((hae - 138.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_validation_and_bounds_errors() {
+        assert_eq!(
+            GeoidUndulationGrid::new(0.0, 0.0, 1.0, 1, 2, vec![0.0, 0.0]),
+            Err(GeoidGridError::InvalidDimensions)
+        );
+        assert_eq!(
+            GeoidUndulationGrid::new(0.0, 0.0, 0.0, 2, 2, vec![0.0; 4]),
+            Err(GeoidGridError::InvalidStep)
+        );
+        assert_eq!(
+            GeoidUndulationGrid::new(0.0, 0.0, 1.0, 2, 2, vec![f64::NAN, 0.0, 0.0, 0.0]),
+            Err(GeoidGridError::NonFiniteValue)
+        );
+        let g = sample_grid();
+        assert_eq!(g.undulation_m(39.9, 28.5), Err(GeoidGridError::OutOfBounds));
+        assert_eq!(g.hae_to_msl_m(40.5, 28.5, f64::INFINITY), Err(GeoidGridError::NonFiniteValue));
+    }
+}
