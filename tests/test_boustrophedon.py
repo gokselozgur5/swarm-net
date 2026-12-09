@@ -69,3 +69,10 @@ def test_non_finite_inputs_raise():
     for bad_angle in (float("nan"), float("inf"), float("-inf")):
         with pytest.raises(ValueError, match="finite"):
             generate_boustrophedon_path(rect, spacing=2.0, angle_deg=bad_angle)
+
+
+def test_non_finite_polygon_vertices_raise():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        poly = [(0.0, 0.0), (10.0, bad), (10.0, 10.0)]
+        with pytest.raises(ValueError, match="finite"):
+            generate_boustrophedon_path(poly, spacing=2.0)
