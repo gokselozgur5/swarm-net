@@ -96,3 +96,31 @@ def test_opaque_nonces_released_on_key_eviction() -> None:
     else:
         total_opaque = len(crypto._nonces._opaque_seen)
     assert total_opaque == 0
+
+
+def test_key_rotation_resets_counter_window() -> None:
+    sender = MeshCrypto("k1", b"secret-one", window_capacity=64)
+    receiver = MeshCrypto("k1", b"secret-one", window_capacity=64)
+    for seq in range(1, 501):
+        assert receiver.verify(sender.sign(b"m", nonce=str(seq))) is True
+
+    sender.rotate_key("k2", b"secret-two")
+    receiver.rotate_key("k2", b"secret-two")
+    for seq in ("1", "2", "250", "500"):
+        assert receiver.verify(sender.sign(b"m", nonce=seq)) is True
+
+
+def test_shared_key_isolates_per_sender_windows_and_binds_mac() -> None:
+    drone_a = MeshCrypto("k1", b"group-secret", window_capacity=64)
+    drone_b = MeshCrypto("k1", b"group-secret", window_capacity=64)
+    receiver = MeshCrypto("k1", b"group-secret", window_capacity=64)
+
+    assert receiver.verify(drone_a.sign(b"a", nonce="5000", sender_id="drone-a")) is True
+    f_b1 = drone_b.sign(b"b", nonce="1", sender_id="drone-b")
+    f_b2 = drone_b.sign(b"b", nonce="2", sender_id="drone-b")
+    assert receiver.verify(f_b1) is True
+    assert receiver.verify(f_b2) is True
+    assert receiver.verify(f_b1) is False
+
+    spoofed = replace(f_b2, sender_id="drone-c")
+    assert receiver.verify(spoofed) is False
