@@ -117,3 +117,12 @@ def test_intersects_segment_expands_swapped_box_and_cylinder_by_margin() -> None
     assert len(route) > 1
     assert route[-1] == end
 
+
+def test_is_safe_rejects_non_finite_positions_without_bounds() -> None:
+    """is_safe must return False for NaN or infinite coordinates even when bounds are unset."""
+    mgr = GeofenceManager()
+    assert not mgr.is_safe(Vec3(float("nan"), 0.0, 0.0))
+    assert not mgr.is_safe(Vec3(0.0, float("inf"), 0.0))
+    assert not mgr.is_safe(Vec3(0.0, 0.0, float("-inf")))
+
+
