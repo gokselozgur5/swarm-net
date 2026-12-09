@@ -123,3 +123,59 @@ pub fn evaluate_cpa(
         severity,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_head_on_resolution_advisory() {
+        let cfg = CpaConfig::default();
+        let res = evaluate_cpa(
+            [0.0, 0.0, 100.0],
+            [20.0, 0.0, 0.0],
+            [1000.0, 0.0, 100.0],
+            [-20.0, 0.0, 0.0],
+            &cfg,
+        )
+        .unwrap();
+        assert!((res.time_to_cpa_s - 25.0).abs() < 1e-6);
+        assert!(res.horizontal_miss_m < 1e-6);
+        assert_eq!(res.severity, TrafficAlertSeverity::ResolutionAdvisory);
+    }
+
+    #[test]
+    fn test_diverging_traffic_is_clear() {
+        let cfg = CpaConfig::default();
+        let res = evaluate_cpa(
+            [0.0, 0.0, 100.0],
+            [-20.0, 0.0, 0.0],
+            [2000.0, 0.0, 500.0],
+            [20.0, 0.0, 0.0],
+            &cfg,
+        )
+        .unwrap();
+        assert_eq!(res.time_to_cpa_s, 0.0);
+        assert_eq!(res.severity, TrafficAlertSeverity::Clear);
+    }
+
+    #[test]
+    fn test_rejects_non_finite_and_non_positive() {
+        let mut cfg = CpaConfig::default();
+        cfg.ra_horizontal_m = 0.0;
+        assert_eq!(
+            evaluate_cpa([0.0; 3], [0.0; 3], [1.0; 3], [0.0; 3], &cfg),
+            Err(CpaError::NonPositiveThreshold)
+        );
+        assert_eq!(
+            evaluate_cpa(
+                [f64::NAN, 0.0, 0.0],
+                [0.0; 3],
+                [1.0; 3],
+                [0.0; 3],
+                &CpaConfig::default()
+            ),
+            Err(CpaError::NonFiniteInput)
+        );
+    }
+}
