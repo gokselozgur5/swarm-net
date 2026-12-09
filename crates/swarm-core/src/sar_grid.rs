@@ -233,4 +233,33 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn lawnmower_waypoints_balances_across_all_agents() {
+        let cfg = SarGridConfig {
+            width_m: 30.0,
+            height_m: 20.0,
+            ..sample_config()
+        };
+        let planner = SarGridPlanner::new(cfg).unwrap();
+        let paths = planner.lawnmower_waypoints(4).unwrap();
+        let lens: Vec<usize> = paths.iter().map(Vec::len).collect();
+        assert_eq!(lens, vec![2, 2, 1, 1]);
+
+        let large_cfg = SarGridConfig {
+            width_m: 100.0,
+            height_m: 100.0,
+            ..sample_config()
+        };
+        let large = SarGridPlanner::new(large_cfg).unwrap();
+        let large_paths = large.lawnmower_waypoints(30).unwrap();
+        assert_eq!(large_paths.len(), 30);
+        assert_eq!(large_paths.iter().filter(|p| p.len() == 4).count(), 10);
+        assert_eq!(large_paths.iter().filter(|p| p.len() == 3).count(), 20);
+
+        let small = SarGridPlanner::new(sample_config()).unwrap();
+        let small_paths = small.lawnmower_waypoints(6).unwrap();
+        let small_lens: Vec<usize> = small_paths.iter().map(Vec::len).collect();
+        assert_eq!(small_lens, vec![1, 1, 1, 1, 0, 0]);
+    }
 }
