@@ -73,3 +73,39 @@ pub(crate) fn validate_config(cfg: &SagConfig) -> Result<(), SagError> {
     }
     Ok(())
 }
+
+/// Predict loaded terminal voltage under burst current and compute safe throttle cap.
+pub fn predict_sag(
+    resting_voltage_v: f64,
+    burst_current_a: f64,
+    cfg: &SagConfig,
+) -> Result<SagPrediction, SagError> {
+    validate_config(cfg)?;
+    if !resting_voltage_v.is_finite() || !burst_current_a.is_finite() {
+        return Err(SagError::NonFinite);
+    }
+    if resting_voltage_v < 0.0 || burst_current_a < 0.0 {
+        return Err(SagError::NegativeInput);
+    }
+    let min_pack_v = cfg.min_cell_v * f64::from(cfg.cell_count);
+    let effective_r = cfg.internal_resistance_ohm * cfg.sag_gain;
+    let voltage_drop_v = (burst_current_a * effective_r).min(resting_voltage_v);
+    let predicted_voltage_v = (resting_voltage_v - voltage_drop_v).max(0.0);
+    let headroom_v = (resting_voltage_v - min_pack_v).max(0.0);
+    let max_safe_current = if effective_r > 0.0 {
+        headroom_v / effective_r
+    } else {
+        cfg.max_burst_current_a
+    };
+    let safe_throttle_cap = if headroom_v <= 0.0 {
+        0.0
+    } else {
+        (max_safe_current / cfg.max_burst_current_a).clamp(0.0, 1.0)
+    };
+    Ok(SagPrediction {
+        predicted_voltage_v,
+        voltage_drop_v,
+        safe_throttle_cap,
+        brownout_risk: predicted_voltage_v < min_pack_v,
+    })
+}
