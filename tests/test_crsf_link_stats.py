@@ -1,0 +1,29 @@
+"""Unit tests for CRSF/ELRS link-statistics parser and RF link quality scorer."""
+
+import pytest
+
+from swarm_net.crsf_link_stats import CrsfLinkConfig, CrsfLinkStats
+
+
+def test_roundtrip_and_scoring() -> None:
+    raw = bytes([75, 82, 98, 6, 0, 2, 3, 80, 95, 5])
+    stats = CrsfLinkStats.unpack(raw)
+    assert stats.best_uplink_rssi_dbm() == -75
+    assert stats.pack() == raw
+    cfg = CrsfLinkConfig()
+    assert not stats.is_failsafe_risk(cfg)
+    assert stats.failsafe_margin_db(cfg) == 30
+    assert stats.link_quality_score(cfg) > 0.8
+
+
+def test_guards_and_failsafe_risk() -> None:
+    with pytest.raises(ValueError, match="10-byte"):
+        CrsfLinkStats.unpack(b"\x00" * 9)
+    with pytest.raises(ValueError, match="Link quality"):
+        CrsfLinkStats.unpack(bytes([70, 70, 101, 0, 0, 0, 0, 70, 100, 0]))
+    with pytest.raises(ValueError, match="Active antenna"):
+        CrsfLinkStats.unpack(bytes([70, 70, 100, 0, 2, 0, 0, 70, 100, 0]))
+    weak = CrsfLinkStats.unpack(bytes([110, 108, 40, 244, 1, 1, 1, 105, 50, 246]))
+    cfg = CrsfLinkConfig()
+    assert weak.is_failsafe_risk(cfg)
+    assert weak.failsafe_margin_db(cfg) == -3
