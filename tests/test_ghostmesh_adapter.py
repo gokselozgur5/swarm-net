@@ -89,3 +89,10 @@ class TestGhostMeshAdapter(unittest.TestCase):
             with self.subTest(payload=payload):
                 with self.assertRaises(ValueError):
                     adapter.decode_task(encode_wire_frame(FRAME_TASK, payload))
+
+    def test_decode_wire_frame_rejects_empty_task_payload(self) -> None:
+        import struct
+
+        raw = struct.pack(">4sBBIIH", b"GM01", 1, 3, 1, 1, 0)
+        with self.assertRaises(ValueError):
+            decode_wire_frame(raw)
