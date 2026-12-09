@@ -102,6 +102,13 @@ def test_sun_heading_tracker_smoothing_hold_and_reset() -> None:
     solar = compute_solar_position(39.9, 32.8, dt)
     tracker = SunHeadingTracker(alpha=0.5)
     assert tracker.heading_deg is None
+
+
+def test_validate_sun_compass_config_rejects_non_finite_error_threshold() -> None:
+    """Non-finite max_elevation_error_deg must be rejected."""
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="max_elevation_error_deg"):
+            validate_sun_compass_config(SunCompassConfig(max_elevation_error_deg=bad))
     first = tracker.update(39.9, 32.8, dt, _tilted_body_obs(solar.azimuth_deg, solar.elevation_deg, 355.0, 0.0, 0.0))
     assert first.valid and tracker.heading_deg == pytest.approx(355.0, abs=1e-6)
     bad = tracker.update(39.9, 32.8, dt, SunObservation(0.0, solar.elevation_deg + 25.0))
@@ -110,3 +117,10 @@ def test_sun_heading_tracker_smoothing_hold_and_reset() -> None:
     assert second.valid and (second.heading_deg > 355.0 or second.heading_deg < 5.0)
     tracker.reset()
     assert tracker.heading_deg is None
+
+
+def test_validate_sun_compass_config_rejects_non_finite_error_threshold() -> None:
+    """Non-finite max_elevation_error_deg must be rejected."""
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="max_elevation_error_deg"):
+            validate_sun_compass_config(SunCompassConfig(max_elevation_error_deg=bad))
