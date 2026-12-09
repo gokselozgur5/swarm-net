@@ -54,4 +54,47 @@ impl SarProbabilityMap {
     pub fn probabilities(&self) -> &[f64] {
         &self.probs
     }
+
+    /// Update grid probabilities using Bayes' rule for a cell observation.
+    pub fn update(
+        &mut self,
+        row: usize,
+        col: usize,
+        detected: bool,
+        sensor: SensorModel,
+    ) -> Result<(), &'static str> {
+        sensor.validate()?;
+        if row >= self.rows || col >= self.cols {
+            return Err("cell coordinates out of bounds");
+        }
+        let target_idx = row * self.cols + col;
+        let (l_target, l_other) = if detected {
+            (sensor.p_detect, sensor.p_false_alarm)
+        } else {
+            (1.0 - sensor.p_detect, 1.0 - sensor.p_false_alarm)
+        };
+        let mut total = 0.0;
+        for (idx, p) in self.probs.iter_mut().enumerate() {
+            *p *= if idx == target_idx { l_target } else { l_other };
+            total += *p;
+        }
+        if !total.is_finite() || total <= 0.0 {
+            return Err("posterior probability mass collapsed to zero");
+        }
+        for p in &mut self.probs {
+            *p /= total;
+        }
+        Ok(())
+    }
+
+    /// Return `(row, col, probability)` of the highest-probability cell.
+    pub fn highest_prob_cell(&self) -> (usize, usize, f64) {
+        let (best_idx, &best_p) = self
+            .probs
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .expect("grid is non-empty");
+        (best_idx / self.cols, best_idx % self.cols, best_p)
+    }
 }
