@@ -50,3 +50,70 @@ pub struct DispatchPlan {
     pub unassigned_drones: Vec<u32>,
     pub total_cost: f64,
 }
+
+fn is_valid_demand(d: &DroneChargeDemand, max_soc: f64) -> bool {
+    d.pos[0].is_finite()
+        && d.pos[1].is_finite()
+        && d.soc.is_finite()
+        && d.priority.is_finite()
+        && d.soc <= max_soc
+}
+
+/// Compute weighted travel + urgency cost for assigning a drone to a dock.
+pub fn pair_cost(d: &DroneChargeDemand, dock: &ChargingDock, cfg: &DispatchConfig) -> f64 {
+    let dx = d.pos[0] - dock.pos[0];
+    let dy = d.pos[1] - dock.pos[1];
+    let dist = (dx * dx + dy * dy).sqrt();
+    let urgency = (1.0 - d.soc.clamp(0.0, 1.0)) * d.priority.max(0.0);
+    cfg.travel_weight * dist + cfg.urgency_weight * urgency
+}
+
+/// Assign low-battery drones to charging docks minimizing weighted travel + urgency cost.
+pub fn optimize_charging_dispatch(
+    demands: &[DroneChargeDemand],
+    docks: &[ChargingDock],
+    cfg: DispatchConfig,
+) -> DispatchPlan {
+    let mut slots: Vec<(u32, [f64; 2], usize)> = docks
+        .iter()
+        .filter(|k| k.available_slots > 0 && k.pos[0].is_finite() && k.pos[1].is_finite())
+        .map(|k| (k.dock_id, k.pos, k.available_slots))
+        .collect();
+    let mut ordered: Vec<&DroneChargeDemand> = demands
+        .iter()
+        .filter(|d| is_valid_demand(d, cfg.max_soc))
+        .collect();
+    ordered.sort_by(|a, b| {
+        let ua = (1.0 - a.soc.clamp(0.0, 1.0)) * a.priority.max(0.0);
+        let ub = (1.0 - b.soc.clamp(0.0, 1.0)) * b.priority.max(0.0);
+        ub.total_cmp(&ua).then_with(|| a.drone_id.cmp(&b.drone_id))
+    });
+    let mut plan = DispatchPlan::default();
+    for d in ordered {
+        let best = slots
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, _, s))| *s > 0)
+            .map(|(i, (id, pos, _))| {
+                let dock = ChargingDock {
+                    dock_id: *id,
+                    pos: *pos,
+                    available_slots: 1,
+                };
+                (i, *id, pair_cost(d, &dock, &cfg))
+            })
+            .min_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.1.cmp(&b.1)));
+        if let Some((idx, dock_id, cost)) = best {
+            slots[idx].2 -= 1;
+            plan.total_cost += cost;
+            plan.assignments.push(DispatchAssignment {
+                drone_id: d.drone_id,
+                dock_id,
+                cost,
+            });
+        } else {
+            plan.unassigned_drones.push(d.drone_id);
+        }
+    }
+    plan
+}
