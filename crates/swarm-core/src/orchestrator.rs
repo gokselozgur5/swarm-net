@@ -160,6 +160,54 @@ impl SwarmOrchestrator {
         drone.battery_soc = battery_soc.clamp(0.0, 1.0);
         Ok(())
     }
+
+    /// Advances a drone to the next mission phase if the transition is valid.
+    pub fn advance_phase(&mut self, drone_id: u32, next: MissionPhase) -> Result<(), OrchestratorError> {
+        let drone = self.drone_mut(drone_id)?;
+        if !Self::is_valid_transition(drone.phase, next) {
+            return Err(OrchestratorError::InvalidPhaseTransition);
+        }
+        drone.phase = next;
+        Ok(())
+    }
+
+    /// Completes the active task on a flying drone and transitions it to Returning.
+    pub fn complete_task(&mut self, drone_id: u32) -> Result<(), OrchestratorError> {
+        let drone = self.drone_mut(drone_id)?;
+        if drone.assigned_task.is_none()
+            || matches!(drone.phase, MissionPhase::Idle | MissionPhase::Landed)
+        {
+            return Err(OrchestratorError::InvalidPhaseTransition);
+        }
+        drone.assigned_task = None;
+        drone.phase = MissionPhase::Returning;
+        Ok(())
+    }
+
+    /// Lands a flying or returning drone, clearing any active task so it becomes available.
+    pub fn land(&mut self, drone_id: u32) -> Result<(), OrchestratorError> {
+        let drone = self.drone_mut(drone_id)?;
+        if matches!(drone.phase, MissionPhase::Idle | MissionPhase::Landed) {
+            return Err(OrchestratorError::InvalidPhaseTransition);
+        }
+        drone.phase = MissionPhase::Landed;
+        drone.assigned_task = None;
+        Ok(())
+    }
+
+    fn is_valid_transition(from: MissionPhase, to: MissionPhase) -> bool {
+        use MissionPhase::*;
+        matches!(
+            (from, to),
+            (Idle, Takeoff | Emergency)
+                | (Takeoff, EnRoute | Returning | Landed | Emergency)
+                | (EnRoute, Executing | Returning | Emergency)
+                | (Executing, Returning | Emergency)
+                | (Returning, Landed | Emergency)
+                | (Landed, Idle | Takeoff | Emergency)
+                | (Emergency, Landed)
+        )
+    }
 }
 
 #[cfg(test)]
