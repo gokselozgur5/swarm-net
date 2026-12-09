@@ -142,4 +142,23 @@ mod tests {
         assert!(r2.altitude_m > r1.altitude_m);
         assert!(r2.vertical_speed_mps > 0.0);
     }
+
+    #[test]
+    fn set_qnh_does_not_create_phantom_vario() {
+        let mut altimeter = BaroAltimeter::new(BaroConfig::default());
+        for _ in 0..100 {
+            altimeter.update(1000.0, 0.1).unwrap();
+        }
+        altimeter.set_qnh(1012.25).unwrap();
+        let expected_alt = pressure_to_altitude(1000.0, 1012.25).unwrap();
+        for _ in 0..5 {
+            let reading = altimeter.update(1000.0, 0.1).unwrap();
+            assert!(
+                reading.vertical_speed_mps.abs() < 1e-6,
+                "unexpected phantom vario: {}",
+                reading.vertical_speed_mps
+            );
+            assert!((reading.altitude_m - expected_alt).abs() < 1e-6);
+        }
+    }
 }
