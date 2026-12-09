@@ -78,17 +78,23 @@ class Slam2D:
         px, py, theta = pose
         gx0, gy0 = self.grid.world_to_grid(px, py)
         for angle, rng in scan:
-            hit = 0.0 < rng < self.max_range
+            if math.isnan(rng) or rng <= 0.0:
+                continue
+            hit = rng < self.max_range
             dist = rng if hit else self.max_range
             wx = px + dist * math.cos(theta + angle)
             wy = py + dist * math.sin(theta + angle)
             gx1, gy1 = self.grid.world_to_grid(wx, wy)
             ray = bresenham_ray(gx0, gy0, gx1, gy1)
-            for cx, cy in ray[:-1]:
-                self.grid.update_cell(cx, cy, self.grid.l_free)
-            if hit and ray:
-                hx, hy = ray[-1]
-                self.grid.update_cell(hx, hy, self.grid.l_occ)
+            if hit:
+                for cx, cy in ray[:-1]:
+                    self.grid.update_cell(cx, cy, self.grid.l_free)
+                if ray:
+                    hx, hy = ray[-1]
+                    self.grid.update_cell(hx, hy, self.grid.l_occ)
+            else:
+                for cx, cy in ray:
+                    self.grid.update_cell(cx, cy, self.grid.l_free)
 
     def occupied_cells(self, threshold: float = 0.7) -> list[tuple[int, int]]:
         return [
