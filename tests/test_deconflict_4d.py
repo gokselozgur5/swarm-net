@@ -1,5 +1,8 @@
 """Unit tests for 4D space-time trajectory deconfliction."""
 
+import math
+import pytest
+
 from swarm_net.deconflict_4d import (
     Trajectory4D,
     Waypoint4D,
@@ -54,3 +57,37 @@ def test_deconflict_trajectories_resolves_crossing() -> None:
     assert res.time_shifts["alpha"] == 0.0
     assert res.speed_scales["alpha"] == 1.0
     assert res.time_shifts["bravo"] > 0.0 or res.speed_scales["bravo"] != 1.0
+
+
+def test_detect_conflicts_rejects_invalid_dt() -> None:
+    traj = Trajectory4D(
+        agent_id="a",
+        waypoints=(Waypoint4D(0.0, 0.0, 10.0, 0.0), Waypoint4D(20.0, 0.0, 10.0, 10.0)),
+    )
+    for bad_dt in (math.nan, math.inf, -math.inf, 0.0, -0.5):
+        with pytest.raises(ValueError, match="dt"):
+            detect_conflicts([traj, traj], dt=bad_dt)
+
+
+def test_deconflict_trajectories_rejects_invalid_step_and_delay_params() -> None:
+    a = Trajectory4D(
+        agent_id="a",
+        waypoints=(Waypoint4D(0.0, 0.0, 10.0, 0.0), Waypoint4D(20.0, 0.0, 10.0, 10.0)),
+        priority=10,
+    )
+    b = Trajectory4D(
+        agent_id="b",
+        waypoints=(Waypoint4D(0.0, 0.0, 10.0, 0.0), Waypoint4D(20.0, 0.0, 10.0, 10.0)),
+        priority=1,
+    )
+    for bad_dt in (math.nan, math.inf, 0.0, -0.5):
+        with pytest.raises(ValueError, match="dt"):
+            deconflict_trajectories([a], dt=bad_dt)
+    for bad_step in (math.nan, math.inf, -1.0, 0.0):
+        with pytest.raises(ValueError, match="delay_step"):
+            deconflict_trajectories([a, b], delay_step=bad_step)
+    for bad_max in (-1.0, math.nan, math.inf):
+        with pytest.raises(ValueError, match="max_delay"):
+            deconflict_trajectories([a, b], max_delay=bad_max)
+    with pytest.raises(ValueError, match="speed_scales"):
+        deconflict_trajectories([a, b], speed_scales=())
