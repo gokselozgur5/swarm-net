@@ -51,3 +51,56 @@ pub fn validate_inputs(
     }
     Ok(())
 }
+
+/// Return true if `candidate_mhz` satisfies spacing and IMD3 guards against `assigned`.
+pub fn is_channel_conflict_free(
+    candidate_mhz: f64,
+    assigned: &[f64],
+    config: VtxDeconflictConfig,
+) -> bool {
+    if assigned
+        .iter()
+        .any(|&f| (candidate_mhz - f).abs() < config.min_spacing_mhz)
+    {
+        return false;
+    }
+    for (i, &f1) in assigned.iter().enumerate() {
+        for &f2 in &assigned[i + 1..] {
+            let imd_a = 2.0 * f1 - f2;
+            let imd_b = 2.0 * f2 - f1;
+            if (candidate_mhz - imd_a).abs() < config.imd3_guard_mhz
+                || (candidate_mhz - imd_b).abs() < config.imd3_guard_mhz
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Greedily allocate `uav_count` conflict-free 5.8 GHz VTX channels.
+pub fn allocate_vtx_channels(
+    candidates_mhz: &[f64],
+    uav_count: usize,
+    config: VtxDeconflictConfig,
+) -> Result<Vec<f64>, VtxDeconflictError> {
+    validate_inputs(candidates_mhz, config)?;
+    let mut sorted = candidates_mhz.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let mut assigned = Vec::with_capacity(uav_count);
+    for &freq in &sorted {
+        if assigned.len() == uav_count {
+            break;
+        }
+        if is_channel_conflict_free(freq, &assigned, config) {
+            assigned.push(freq);
+        }
+    }
+    if assigned.len() < uav_count {
+        return Err(VtxDeconflictError::InsufficientChannels {
+            requested: uav_count,
+            available: assigned.len(),
+        });
+    }
+    Ok(assigned)
+}
