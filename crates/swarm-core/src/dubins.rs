@@ -200,4 +200,31 @@ mod tests {
         assert!(path.total_length() > 4.0);
         assert!(path.lengths.iter().all(|&l| l >= 0.0));
     }
+
+    #[test]
+    fn rejects_non_finite_start_and_goal_poses() {
+        let valid = Pose2D {
+            x: 0.0,
+            y: 0.0,
+            yaw: 0.0,
+        };
+        let cases = [
+            Pose2D {
+                x: f64::NAN,
+                ..valid
+            },
+            Pose2D {
+                y: f64::INFINITY,
+                ..valid
+            },
+            Pose2D {
+                yaw: f64::NEG_INFINITY,
+                ..valid
+            },
+        ];
+        for bad in cases {
+            assert!(plan_dubins_path(bad, valid, 1.0).is_err());
+            assert!(plan_dubins_path(valid, bad, 1.0).is_err());
+        }
+    }
 }
