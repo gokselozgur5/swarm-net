@@ -61,7 +61,8 @@ def wrap_deg_360(angle_deg: float) -> float:
     """Wrap finite angle in degrees into [0, 360)."""
     if not math.isfinite(angle_deg):
         raise ValueError("angle_deg must be finite")
-    return angle_deg % 360.0
+    wrapped = angle_deg % 360.0
+    return 0.0 if wrapped == 360.0 else wrapped
 
 
 def wrap_deg_180(angle_deg: float) -> float:
