@@ -109,6 +109,7 @@ pub mod poly_fence;
 pub mod propeller_efficiency;
 pub mod relay;
 pub mod replay;
+pub mod rf_link_handover;
 pub mod rf_prop;
 pub mod ros2_bridge;
 pub mod rotor_fault;
