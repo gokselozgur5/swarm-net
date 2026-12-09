@@ -69,7 +69,9 @@ impl VioEstimator {
 
     /// Predicts state forward using an IMU sample.
     pub fn predict_imu(&mut self, sample: ImuSample) {
-        if sample.dt_s <= 0.0 || sample.dt_s > self.config.max_dt_s {
+        if !(sample.dt_s > 0.0 && sample.dt_s <= self.config.max_dt_s)
+            || !vec3_is_finite(sample.accel_mps2)
+        {
             return;
         }
         let lin_accel = Vec3::new(
@@ -88,7 +90,11 @@ impl VioEstimator {
 
     /// Updates state using a visual feature displacement observation.
     pub fn update_visual(&mut self, obs: VisualFeature, dt_s: f64) {
-        if dt_s <= 0.0 || obs.tracked_count < self.config.min_features || obs.quality <= 0.0 {
+        if !(dt_s > 0.0 && dt_s.is_finite())
+            || obs.tracked_count < self.config.min_features
+            || !(obs.quality > 0.0 && obs.quality.is_finite())
+            || !vec3_is_finite(obs.delta_pos_m)
+        {
             return;
         }
         let gain = (self.config.visual_gain * obs.quality.clamp(0.0, 1.0)).clamp(0.0, 1.0);
@@ -101,6 +107,10 @@ impl VioEstimator {
         self.state.position_m = self.state.position_m.add(obs.delta_pos_m.scale(gain));
         self.state.confidence = (self.state.confidence * (1.0 - gain) + gain).clamp(0.0, 1.0);
     }
+}
+
+fn vec3_is_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
 #[cfg(test)]
