@@ -1,0 +1,28 @@
+import math
+import pytest
+
+from swarm_net.propeller_icing_drag import IcingDragConfig, estimate_icing_drag
+
+
+def test_clean_outside_icing_band():
+    est = estimate_icing_drag(1.0, 300.0, 10.0, 0.35)
+    assert est.ice_thickness_mm == 0.0
+    assert est.drag_factor == 1.0
+    assert est.power_penalty_factor == 1.0
+    assert est.effective_hover_margin == pytest.approx(0.35)
+    assert est.safety_alert is False
+
+
+def test_icing_degrades_margin_and_alerts():
+    est = estimate_icing_drag(2.0, 600.0, -5.0, 0.22)
+    assert est.ice_thickness_mm == pytest.approx(1.6)
+    assert est.drag_factor > 1.0
+    assert est.power_penalty_factor > 1.0
+    assert est.effective_hover_margin < 0.15
+    assert est.safety_alert is True
+
+
+@pytest.mark.parametrize("bad_val", [math.nan, math.inf, -math.inf, -0.1])
+def test_invalid_inputs_raise(bad_val):
+    with pytest.raises(ValueError):
+        estimate_icing_drag(bad_val, 10.0, -2.0, 0.3, IcingDragConfig())
