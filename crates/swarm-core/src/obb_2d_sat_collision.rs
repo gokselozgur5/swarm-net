@@ -92,3 +92,47 @@ pub fn check_obb_2d_sat(a: &Obb2D, b: &Obb2D) -> Result<SatCollisionResult, ObbS
         penetration_depth: min_overlap,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_4;
+
+    #[test]
+    fn test_separated_obbs() {
+        let a = Obb2D { cx: 0.0, cy: 0.0, half_w: 1.0, half_h: 1.0, angle_rad: 0.0 };
+        let b = Obb2D { cx: 3.0, cy: 0.0, half_w: 1.0, half_h: 1.0, angle_rad: 0.0 };
+        let res = check_obb_2d_sat(&a, &b).unwrap();
+        assert!(!res.colliding);
+        assert_eq!(res.penetration_depth, 0.0);
+    }
+
+    #[test]
+    fn test_axis_aligned_overlap_mtv() {
+        let a = Obb2D { cx: 0.0, cy: 0.0, half_w: 2.0, half_h: 2.0, angle_rad: 0.0 };
+        let b = Obb2D { cx: 3.0, cy: 0.0, half_w: 2.0, half_h: 2.0, angle_rad: 0.0 };
+        let res = check_obb_2d_sat(&a, &b).unwrap();
+        assert!(res.colliding);
+        assert!((res.penetration_depth - 1.0).abs() < 1e-9);
+        assert!((res.mtv_x - 1.0).abs() < 1e-9);
+        assert!(res.mtv_y.abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_rotated_overlap() {
+        let a = Obb2D { cx: 0.0, cy: 0.0, half_w: 1.0, half_h: 1.0, angle_rad: FRAC_PI_4 };
+        let b = Obb2D { cx: 1.5, cy: 0.0, half_w: 1.0, half_h: 1.0, angle_rad: 0.0 };
+        let res = check_obb_2d_sat(&a, &b).unwrap();
+        assert!(res.colliding);
+        assert!(res.penetration_depth > 0.0);
+    }
+
+    #[test]
+    fn test_invalid_inputs() {
+        let valid = Obb2D { cx: 0.0, cy: 0.0, half_w: 1.0, half_h: 1.0, angle_rad: 0.0 };
+        let nan_obb = Obb2D { cx: f64::NAN, ..valid };
+        let zero_obb = Obb2D { half_w: 0.0, ..valid };
+        assert_eq!(check_obb_2d_sat(&nan_obb, &valid), Err(ObbSatError::NonFiniteInput));
+        assert_eq!(check_obb_2d_sat(&valid, &zero_obb), Err(ObbSatError::NonPositiveHalfExtent));
+    }
+}
