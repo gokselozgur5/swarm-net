@@ -23,6 +23,8 @@ def compute_flight_time(
     gravity_mps2: float = 9.80665,
 ) -> float:
     """Return time to ground in seconds for a downward-positive vertical velocity."""
+    if not (math.isfinite(altitude_m) and math.isfinite(vertical_vel_mps) and math.isfinite(gravity_mps2)):
+        raise ValueError("flight time inputs must be finite")
     if altitude_m <= 0.0:
         raise ValueError("altitude_m must be positive")
     if gravity_mps2 <= 0.0:
@@ -39,6 +41,8 @@ def compute_release_point(
     drag_factor: float = 0.15,
 ) -> ReleasePlan:
     """Compute wind-compensated release coordinates for a target."""
+    if not all(math.isfinite(v) for v in (*target_xy, *drone_vel_xy, *wind_vel_xy)):
+        raise ValueError("coordinate and velocity inputs must be finite")
     if not 0.0 <= drag_factor <= 1.0:
         raise ValueError("drag_factor must be between 0.0 and 1.0")
     flight_time = compute_flight_time(altitude_m)
