@@ -125,6 +125,7 @@ pub mod payload_cg_trim;
 pub mod payload_sling;
 pub mod pid;
 pub mod pitot_icing_failsafe;
+pub mod pitot_static_calibrator;
 pub mod poly_fence;
 pub mod propeller_efficiency;
 pub mod propeller_icing_drag;
