@@ -1,5 +1,7 @@
 """Tests for thermal updraft detector and soaring controller."""
 
+import math
+
 import pytest
 
 from swarm_net.thermal_soar import (
@@ -49,3 +51,22 @@ def test_soaring_controller_modes_and_energy_saving() -> None:
 def test_detector_rejects_non_positive_or_non_finite_min_lift(bad_min_lift: float) -> None:
     with pytest.raises(ValueError, match="min_lift_mps"):
         ThermalDetector(min_lift_mps=bad_min_lift, window=4)
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        ThermalSample(x=math.nan, y=0.0, altitude_m=100.0, vertical_speed_mps=1.5, airspeed_mps=12.0),
+        ThermalSample(x=0.0, y=math.inf, altitude_m=100.0, vertical_speed_mps=1.5, airspeed_mps=12.0),
+        ThermalSample(x=0.0, y=0.0, altitude_m=100.0, vertical_speed_mps=math.inf, airspeed_mps=12.0),
+        ThermalSample(x=0.0, y=0.0, altitude_m=math.nan, vertical_speed_mps=1.5, airspeed_mps=12.0),
+        ThermalSample(x=0.0, y=0.0, altitude_m=100.0, vertical_speed_mps=1.5, airspeed_mps=math.nan),
+    ],
+)
+def test_non_finite_telemetry_rejected(sample: ThermalSample) -> None:
+    detector = ThermalDetector()
+    with pytest.raises(ValueError, match="finite"):
+        detector.update(sample)
+    controller = SoaringController()
+    with pytest.raises(ValueError, match="finite"):
+        controller.step(sample)
