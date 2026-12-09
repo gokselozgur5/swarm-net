@@ -77,6 +77,7 @@ pub mod gimbal;
 pub mod gimbal_lead_pursuit;
 pub mod gimbal_stabilizer;
 pub mod glideslope;
+pub mod gnss_cn0_jam_detector;
 pub mod gossip;
 pub mod health;
 pub mod hungarian;
