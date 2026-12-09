@@ -172,6 +172,9 @@ impl SwarmOrchestrator {
             return Err(OrchestratorError::InvalidPhaseTransition);
         }
         drone.phase = next;
+        if next == MissionPhase::Landed {
+            drone.assigned_task = None;
+        }
         Ok(())
     }
 
