@@ -495,4 +495,39 @@ mod tests {
         assert_eq!(ctrl.phase(), ApproachPhase::Touchdown);
         assert!(pos.y.abs() < 0.2);
     }
+
+    #[test]
+    fn constant_speed_approach_lands_without_flare_overshoot() {
+        let cfg = GlideslopeConfig::default();
+        let geom = ApproachGeometry {
+            initial_fix: Vec3::new(-400.0, 0.0, 35.0),
+            touchdown: Vec3::new(0.0, 0.0, 0.0),
+        };
+        for &speed in &[6.0, 10.0, 12.0, 15.0] {
+            let mut ctrl = GlideslopeController::new(cfg, geom).unwrap();
+            let mut pos = Vec3::new(-300.0, 1.0, 300.0 * cfg.glideslope_angle_rad.tan());
+            let mut saw_flare = false;
+            for _ in 0..4000 {
+                let cmd = ctrl.step(pos, speed).unwrap();
+                saw_flare |= cmd.phase == ApproachPhase::Flare;
+                if cmd.phase == ApproachPhase::Touchdown || cmd.phase == ApproachPhase::GoAround {
+                    break;
+                }
+                pos = pos.add(cmd.velocity_cmd.scale(0.02));
+            }
+            assert!(saw_flare, "speed={speed} never entered flare");
+            assert_eq!(
+                ctrl.phase(),
+                ApproachPhase::Touchdown,
+                "speed={speed} ended in {:?} ({:?}) at ({:.2}, {:.2}, {:.2})",
+                ctrl.phase(),
+                ctrl.go_around_reason(),
+                pos.x,
+                pos.y,
+                pos.z,
+            );
+            assert!(pos.x.abs() <= 0.5, "speed={speed} landed at x={:.2}", pos.x);
+            assert!(pos.y.abs() < 0.2, "speed={speed} landed at y={:.2}", pos.y);
+        }
+    }
 }
