@@ -14,6 +14,7 @@ sha2 = "0.10"
 [lib]
 name = "swarm_core"
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [[bin]]
 name = "swarm_cli"
