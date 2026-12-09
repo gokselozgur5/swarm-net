@@ -42,3 +42,48 @@ pub enum GimbalLeadError {
     InvalidConfig,
     ZeroRange,
 }
+
+/// Computes 3D gimbal lead-pursuit angles and feed-forward angular rates.
+pub fn compute_gimbal_lead_pursuit(
+    target: TargetState3d,
+    cfg: GimbalLeadConfig,
+) -> Result<GimbalCommand, GimbalLeadError> {
+    if !cfg.lead_time_s.is_finite()
+        || !cfg.max_rate_rad_s.is_finite()
+        || !cfg.min_range_m.is_finite()
+        || cfg.lead_time_s < 0.0
+        || cfg.max_rate_rad_s <= 0.0
+        || cfg.min_range_m <= 0.0
+    {
+        return Err(GimbalLeadError::InvalidConfig);
+    }
+    if target.pos_m.iter().chain(target.vel_mps.iter()).any(|v| !v.is_finite()) {
+        return Err(GimbalLeadError::NonFiniteInput);
+    }
+    let px = target.pos_m[0] + target.vel_mps[0] * cfg.lead_time_s;
+    let py = target.pos_m[1] + target.vel_mps[1] * cfg.lead_time_s;
+    let pz = target.pos_m[2] + target.vel_mps[2] * cfg.lead_time_s;
+    let r_xy = px.hypot(py);
+    let r = r_xy.hypot(pz);
+    if r < cfg.min_range_m {
+        return Err(GimbalLeadError::ZeroRange);
+    }
+    let (vx, vy, vz) = (target.vel_mps[0], target.vel_mps[1], target.vel_mps[2]);
+    let (az_rate, el_rate) = if r_xy >= cfg.min_range_m {
+        let az_r = (px * vy - py * vx) / (r_xy * r_xy);
+        let el_r = (r_xy * vz - pz * (px * vx + py * vy) / r_xy) / (r * r);
+        (
+            az_r.clamp(-cfg.max_rate_rad_s, cfg.max_rate_rad_s),
+            el_r.clamp(-cfg.max_rate_rad_s, cfg.max_rate_rad_s),
+        )
+    } else {
+        (0.0, 0.0)
+    };
+    Ok(GimbalCommand {
+        azimuth_rad: py.atan2(px),
+        elevation_rad: pz.atan2(r_xy),
+        azimuth_rate_rad_s: az_rate,
+        elevation_rate_rad_s: el_rate,
+        slant_range_m: r,
+    })
+}
