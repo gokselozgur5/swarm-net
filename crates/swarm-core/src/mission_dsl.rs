@@ -199,31 +199,63 @@ mod tests {
         }
 
         let cases = [
-            vec![MissionStep::Takeoff { altitude_m: f64::NAN }, MissionStep::Land],
-            vec![MissionStep::Takeoff { altitude_m: f64::INFINITY }, MissionStep::Land],
             vec![
-                MissionStep::Takeoff { altitude_m: 10.0 },
-                MissionStep::Waypoint { x: f64::NAN, y: 0.0, z: 0.0, speed_mps: 5.0 },
+                MissionStep::Takeoff {
+                    altitude_m: f64::NAN,
+                },
+                MissionStep::Land,
+            ],
+            vec![
+                MissionStep::Takeoff {
+                    altitude_m: f64::INFINITY,
+                },
                 MissionStep::Land,
             ],
             vec![
                 MissionStep::Takeoff { altitude_m: 10.0 },
-                MissionStep::Waypoint { x: 0.0, y: f64::INFINITY, z: 0.0, speed_mps: 5.0 },
+                MissionStep::Waypoint {
+                    x: f64::NAN,
+                    y: 0.0,
+                    z: 0.0,
+                    speed_mps: 5.0,
+                },
                 MissionStep::Land,
             ],
             vec![
                 MissionStep::Takeoff { altitude_m: 10.0 },
-                MissionStep::Waypoint { x: 0.0, y: 0.0, z: f64::NEG_INFINITY, speed_mps: 5.0 },
+                MissionStep::Waypoint {
+                    x: 0.0,
+                    y: f64::INFINITY,
+                    z: 0.0,
+                    speed_mps: 5.0,
+                },
                 MissionStep::Land,
             ],
             vec![
                 MissionStep::Takeoff { altitude_m: 10.0 },
-                MissionStep::Waypoint { x: 1.0, y: 2.0, z: 3.0, speed_mps: f64::NAN },
+                MissionStep::Waypoint {
+                    x: 0.0,
+                    y: 0.0,
+                    z: f64::NEG_INFINITY,
+                    speed_mps: 5.0,
+                },
+                MissionStep::Land,
+            ],
+            vec![
+                MissionStep::Takeoff { altitude_m: 10.0 },
+                MissionStep::Waypoint {
+                    x: 1.0,
+                    y: 2.0,
+                    z: 3.0,
+                    speed_mps: f64::NAN,
+                },
                 MissionStep::Rtl,
             ],
             vec![
                 MissionStep::Takeoff { altitude_m: 10.0 },
-                MissionStep::Hover { duration_s: f64::INFINITY },
+                MissionStep::Hover {
+                    duration_s: f64::INFINITY,
+                },
                 MissionStep::Land,
             ],
         ];
