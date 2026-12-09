@@ -22,6 +22,10 @@ class TerrainMap:
         cols = len(self.grid[0]) if rows else 0
         if rows == 0 or cols == 0:
             raise ValueError("Terrain grid must be non-empty")
+        if not math.isfinite(self.resolution) or self.resolution <= 0.0:
+            raise ValueError("Terrain resolution must be finite and positive")
+        if not (math.isfinite(x) and math.isfinite(y)):
+            raise ValueError("Query coordinates must be finite")
         gx = min(max((x - self.origin_x) / self.resolution, 0.0), cols - 1.0)
         gy = min(max((y - self.origin_y) / self.resolution, 0.0), rows - 1.0)
         x0, y0 = int(math.floor(gx)), int(math.floor(gy))
