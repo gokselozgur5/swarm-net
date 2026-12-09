@@ -144,4 +144,15 @@ mod tests {
         let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &[], 1.0, &cfg);
         assert!(is_path_clear(&scan, 0.5, 29.0));
     }
+
+    #[test]
+    fn nearest_obstacle_returns_none_when_no_beam_hits() {
+        let cfg = LidarConfig::default();
+        let empty_scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &[], 1.0, &cfg);
+        assert_eq!(nearest_obstacle(&empty_scan), None);
+
+        let far_obs = [Vec3::new(100.0, 0.0, 0.0)];
+        let far_scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &far_obs, 1.0, &cfg);
+        assert_eq!(nearest_obstacle(&far_scan), None);
+    }
 }
