@@ -53,3 +53,38 @@ pub fn validate_telemetry(accel_mag_mps2: f64, tilt_rad: f64, agl_m: f64) -> Res
     }
     Ok(())
 }
+
+pub fn step_parachute_deploy(
+    state: &mut ChuteDeployState,
+    cfg: &ChuteDeployConfig,
+    accel_mag_mps2: f64,
+    tilt_rad: f64,
+    agl_m: f64,
+) -> Result<bool, ChuteDeployError> {
+    validate_config(cfg)?;
+    validate_telemetry(accel_mag_mps2, tilt_rad, agl_m)?;
+    if state.deployed {
+        return Ok(true);
+    }
+    if !state.armed {
+        if agl_m >= cfg.min_agl_m + cfg.arm_hysteresis_m {
+            state.armed = true;
+        }
+    } else if agl_m < cfg.min_agl_m {
+        state.armed = false;
+        state.fault_samples = 0;
+        return Ok(false);
+    }
+    if state.armed {
+        let in_fault = accel_mag_mps2 <= cfg.freefall_accel_max_mps2 || tilt_rad >= cfg.tumble_angle_rad;
+        if in_fault {
+            state.fault_samples = state.fault_samples.saturating_add(1);
+            if state.fault_samples >= cfg.trigger_samples {
+                state.deployed = true;
+            }
+        } else {
+            state.fault_samples = 0;
+        }
+    }
+    Ok(state.deployed)
+}
