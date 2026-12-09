@@ -58,3 +58,37 @@ pub fn validate_inputs(
     }
     Ok(())
 }
+
+pub fn compute_avoid_velocity(
+    pos: [f64; 3],
+    vel: [f64; 3],
+    obs: &CylinderObstacle,
+    cfg: &AvoidConfig,
+) -> Result<[f64; 3], AvoidError> {
+    validate_inputs(pos, vel, obs, cfg)?;
+    if pos[2] < obs.min_z - cfg.safety_margin || pos[2] > obs.max_z + cfg.safety_margin {
+        return Ok(vel);
+    }
+    let (dx, dy) = (pos[0] - obs.cx, pos[1] - obs.cy);
+    let dist = dx.hypot(dy);
+    let safe_r = obs.radius + cfg.safety_margin;
+    if dist >= safe_r {
+        return Ok(vel);
+    }
+    let (nx, ny) = if dist < 1e-6 { (1.0, 0.0) } else { (dx / dist, dy / dist) };
+    let (t1x, t1y) = (-ny, nx);
+    let (tx, ty) = if vel[0] * t1x + vel[1] * t1y >= 0.0 {
+        (t1x, t1y)
+    } else {
+        (ny, -nx)
+    };
+    let radial = ((safe_r - dist) / safe_r) * cfg.radial_gain * cfg.max_speed;
+    let tang = vel[0].hypot(vel[1]).max(cfg.max_speed * 0.5) * cfg.tangent_gain;
+    let mut out = [tx * tang + nx * radial, ty * tang + ny * radial, vel[2]];
+    let speed = (out[0] * out[0] + out[1] * out[1] + out[2] * out[2]).sqrt();
+    if speed > cfg.max_speed {
+        let scale = cfg.max_speed / speed;
+        out = [out[0] * scale, out[1] * scale, out[2] * scale];
+    }
+    Ok(out)
+}
