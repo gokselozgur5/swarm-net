@@ -32,3 +32,17 @@ impl TdmaSlotDriftConfig {
         Ok(())
     }
 }
+
+/// Compute worst-case relative clock drift across a sync interval and detect collision.
+pub fn evaluate_slot_drift(config: &TdmaSlotDriftConfig) -> Result<TdmaSlotDriftReport, &'static str> {
+    config.validate()?;
+    let sync_ms = config.sync_interval_s * 1_000.0;
+    let worst_case_drift_ms = 2.0 * (config.max_drift_ppm * 1e-6) * sync_ms;
+    let remaining_margin_ms = config.guard_band_ms - worst_case_drift_ms;
+    let collides = remaining_margin_ms <= 0.0 || worst_case_drift_ms >= config.slot_duration_ms;
+    Ok(TdmaSlotDriftReport {
+        worst_case_drift_ms,
+        remaining_margin_ms,
+        collides,
+    })
+}
