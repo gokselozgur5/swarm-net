@@ -122,9 +122,18 @@ mod tests {
     #[test]
     fn priority_override_prevents_downgrade() {
         let mut fsm = MissionAbortFsm::new(AbortConfig::default());
-        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 0.0), MissionState::Holding);
-        assert_eq!(fsm.evaluate(AbortTrigger::CriticalBattery, 0.0), MissionState::EmergencyLanding);
-        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 1.0), MissionState::EmergencyLanding);
+        assert_eq!(
+            fsm.evaluate(AbortTrigger::CommsLoss, 0.0),
+            MissionState::Holding
+        );
+        assert_eq!(
+            fsm.evaluate(AbortTrigger::CriticalBattery, 0.0),
+            MissionState::EmergencyLanding
+        );
+        assert_eq!(
+            fsm.evaluate(AbortTrigger::CommsLoss, 1.0),
+            MissionState::EmergencyLanding
+        );
         assert_eq!(fsm.active_trigger(), AbortTrigger::CriticalBattery);
     }
 
@@ -135,9 +144,15 @@ mod tests {
             allow_resume_from_hold: true,
         };
         let mut fsm = MissionAbortFsm::new(cfg);
-        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 0.0), MissionState::Holding);
+        assert_eq!(
+            fsm.evaluate(AbortTrigger::CommsLoss, 0.0),
+            MissionState::Holding
+        );
         assert_eq!(fsm.evaluate(AbortTrigger::None, 3.0), MissionState::Holding);
-        assert_eq!(fsm.evaluate(AbortTrigger::None, 2.0), MissionState::ReturningToLaunch);
+        assert_eq!(
+            fsm.evaluate(AbortTrigger::None, 2.0),
+            MissionState::ReturningToLaunch
+        );
     }
 
     #[test]
