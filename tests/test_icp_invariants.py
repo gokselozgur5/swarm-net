@@ -60,3 +60,35 @@ def test_pure_rotation_recovery_and_orthogonality() -> None:
     np.testing.assert_allclose(res.translation, np.zeros(2), atol=1e-6)
     np.testing.assert_allclose(res.rotation.T @ res.rotation, np.eye(2), atol=1e-9)
     assert np.linalg.det(res.rotation) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_empty_point_cloud_raises_value_error() -> None:
+    """Empty source or target point cloud raises ValueError."""
+    pts = _sample_cloud()
+    empty = np.empty((0, 2), dtype=float)
+    with pytest.raises(ValueError, match="non-empty"):
+        icp_2d(empty, pts)
+    with pytest.raises(ValueError, match="non-empty"):
+        icp_2d(pts, empty)
+
+
+@pytest.mark.parametrize("bad_val", [np.nan, np.inf, -np.inf])
+def test_non_finite_point_cloud_raises_value_error(bad_val: float) -> None:
+    """NaN or infinite coordinates in source or target raise ValueError."""
+    pts = _sample_cloud()
+    bad = pts.copy()
+    bad[0, 0] = bad_val
+    with pytest.raises(ValueError, match="finite"):
+        icp_2d(bad, pts)
+    with pytest.raises(ValueError, match="finite"):
+        icp_2d(pts, bad)
+
+
+def test_degenerate_collinear_cloud_stays_finite() -> None:
+    """Degenerate collinear clouds terminate cleanly with finite SO(2) output."""
+    line = np.array([[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]], dtype=float)
+    res = icp_2d(line, line + np.array([0.2, 0.0]))
+    assert np.all(np.isfinite(res.rotation))
+    assert np.all(np.isfinite(res.translation))
+    assert np.isfinite(res.rmse)
+    assert np.linalg.det(res.rotation) == pytest.approx(1.0, abs=1e-9)
