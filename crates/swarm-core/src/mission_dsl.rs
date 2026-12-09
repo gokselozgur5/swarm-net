@@ -97,6 +97,12 @@ pub fn parse_mission(script: &str) -> Result<Vec<MissionStep>, DslError> {
                 });
             }
         };
+        if let Some(extra) = parts.next() {
+            return Err(DslError::ParseError {
+                line: line_no,
+                message: format!("unexpected trailing token '{extra}'"),
+            });
+        }
         steps.push(step);
     }
     Ok(steps)
