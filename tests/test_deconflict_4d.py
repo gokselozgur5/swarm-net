@@ -141,3 +141,24 @@ def test_detect_conflicts_empty_waypoints() -> None:
     assert detect_conflicts([Trajectory4D("a", ()), Trajectory4D("b", ())]) == []
 
 
+@pytest.mark.parametrize("bad_sep", [-1.0, float("nan"), float("inf")])
+def test_detect_conflicts_rejects_invalid_min_sep(bad_sep: float) -> None:
+    with pytest.raises(ValueError, match="min_sep"):
+        detect_conflicts([], min_sep=bad_sep)
+
+
+@pytest.mark.parametrize("bad_scale", [0.0, -0.5, float("nan"), float("inf")])
+def test_apply_speed_hold_rejects_invalid_speed_scale(bad_scale: float) -> None:
+    traj = Trajectory4D("a", (Waypoint4D(0.0, 0.0, 0.0, 0.0),))
+    with pytest.raises(ValueError, match="speed_scale"):
+        apply_speed_hold(traj, speed_scale=bad_scale)
+
+
+@pytest.mark.parametrize("bad_delay", [float("nan"), float("inf")])
+def test_apply_speed_hold_rejects_non_finite_delay(bad_delay: float) -> None:
+    traj = Trajectory4D("a", (Waypoint4D(0.0, 0.0, 0.0, 0.0),))
+    with pytest.raises(ValueError, match="delay"):
+        apply_speed_hold(traj, delay=bad_delay)
+
+
+
