@@ -482,7 +482,7 @@ pub use zenoh_bus::{
 
 pub mod gps_spoof_detector;
 pub use gps_spoof_detector::{
-    is_valid_sample, GpsSample, SpoofConfig, SpoofStatus,
+    is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
 
 #[cfg(test)]

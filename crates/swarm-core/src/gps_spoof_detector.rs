@@ -47,3 +47,44 @@ pub fn is_valid_sample(s: &GpsSample) -> bool {
         && s.dt_s.is_finite()
         && s.dt_s > 0.0
 }
+
+#[derive(Debug, Clone)]
+pub struct GpsSpoofDetector {
+    config: SpoofConfig,
+    prev_clock_offset_s: Option<f64>,
+}
+
+impl GpsSpoofDetector {
+    pub fn new(config: SpoofConfig) -> Self {
+        Self { config, prev_clock_offset_s: None }
+    }
+
+    pub fn evaluate(&mut self, sample: &GpsSample) -> SpoofStatus {
+        if !is_valid_sample(sample) {
+            return SpoofStatus::InvalidInput;
+        }
+        let inv_var = 1.0 / (sample.pos_std_m * sample.pos_std_m);
+        let chi2: f64 = sample.pos_innovation_m.iter().map(|d| d * d * inv_var).sum();
+        if chi2 > self.config.chi2_threshold {
+            return SpoofStatus::ChiSquaredAnomaly;
+        }
+        let vel_err_sq: f64 = sample
+            .gps_vel_mps
+            .iter()
+            .zip(sample.ins_vel_mps.iter())
+            .map(|(g, i)| (g - i) * (g - i))
+            .sum();
+        if vel_err_sq.sqrt() > self.config.max_velocity_delta_mps {
+            return SpoofStatus::VelocityMismatch;
+        }
+        if let Some(prev) = self.prev_clock_offset_s {
+            let drift = (sample.clock_offset_s - prev).abs() / sample.dt_s;
+            if drift > self.config.max_clock_drift_sps {
+                self.prev_clock_offset_s = Some(sample.clock_offset_s);
+                return SpoofStatus::ClockDriftAnomaly;
+            }
+        }
+        self.prev_clock_offset_s = Some(sample.clock_offset_s);
+        SpoofStatus::Nominal
+    }
+}
