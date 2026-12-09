@@ -300,10 +300,11 @@ def allocate_rotor_control(
     avail = sum(r.max_thrust_n * h for r, h in zip(rotors, health) if h >= cfg.active_health_threshold)
     healthy_cnt = sum(1 for h in health if h >= cfg.active_health_threshold)
     margin = avail - target.thrust_n
+    all_nom = all(h >= cfg.nominal_health_threshold for h in health)
+    if all_nom:
+        return ControlDecision(FlightControlMode.NOMINAL_HOVER, alloc4, avail, margin, False, healthy_cnt)
     if _within_tolerances(alloc4, cfg, check_yaw=True):
-        all_nom = all(h >= cfg.nominal_health_threshold for h in health)
-        mode = FlightControlMode.NOMINAL_HOVER if all_nom else FlightControlMode.DEGRADED_HOVER
-        return ControlDecision(mode, alloc4, avail, margin, False, healthy_cnt)
+        return ControlDecision(FlightControlMode.DEGRADED_HOVER, alloc4, avail, margin, False, healthy_cnt)
     descent_cmd = WrenchCommand(target.thrust_n * cfg.spin_descent_thrust_ratio, target.roll_nm, target.pitch_nm, 0.0)
     alloc3 = solve_bounded_allocation(rotors, health, descent_cmd, cfg, include_yaw=False)
     if alloc3.achieved_wrench.thrust_n > 0.0 and _within_tolerances(alloc3, cfg, check_yaw=False):

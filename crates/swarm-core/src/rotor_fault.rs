@@ -396,31 +396,62 @@ pub fn evaluate_rotor_fault(
     let healthy = mask.healthy_count();
     let mixer = build_mixer_matrix(config);
     let margin = (healthy as f64 * config.max_rotor_thrust_n) / config.hover_thrust_n;
-    if let Some(thrusts) = solve_bounded_allocation(config, &mixer, mask, w, 4) {
+    if healthy == count {
+        let thrusts = solve_bounded_allocation(config, &mixer, mask, w, 4)
+            .unwrap_or([config.min_rotor_thrust_n; 6]);
         let ach = compute_achieved_wrench(&mixer, &thrusts, count);
-        let att_res = attitude_residual_nm(desired, ach);
-        let yaw_res = (ach.yaw_nm - desired.yaw_nm).abs();
-        let thrust_ok = (ach.thrust_n - desired.thrust_n).abs() <= 0.5;
+        return Ok(build_result(
+            FaultRecoveryMode::Nominal,
+            healthy,
+            thrusts,
+            ach,
+            desired,
+            margin,
+            0.0,
+            false,
+        ));
+    }
+    let ref_w = [config.hover_thrust_n, 0.0, 0.0, 0.0];
+    let ref_cmd = WrenchCommand {
+        thrust_n: config.hover_thrust_n,
+        roll_nm: 0.0,
+        pitch_nm: 0.0,
+        yaw_nm: 0.0,
+    };
+    if let Some(ref_thrusts) = solve_bounded_allocation(config, &mixer, mask, ref_w, 4) {
+        let ref_ach = compute_achieved_wrench(&mixer, &ref_thrusts, count);
+        let att_res = attitude_residual_nm(ref_cmd, ref_ach);
+        let yaw_res = ref_ach.yaw_nm.abs();
+        let thrust_ok = (ref_ach.thrust_n - config.hover_thrust_n).abs() <= 0.5;
         if margin >= config.min_hover_margin
             && att_res <= config.max_attitude_residual_nm
             && yaw_res <= config.max_attitude_residual_nm
             && thrust_ok
         {
-            let mode = if healthy == count {
-                FaultRecoveryMode::Nominal
-            } else {
-                FaultRecoveryMode::DegradedHover
-            };
+            let thrusts =
+                solve_bounded_allocation(config, &mixer, mask, w, 4).unwrap_or(ref_thrusts);
+            let ach = compute_achieved_wrench(&mixer, &thrusts, count);
             return Ok(build_result(
-                mode, healthy, thrusts, ach, desired, margin, 0.0, false,
+                FaultRecoveryMode::DegradedHover,
+                healthy,
+                thrusts,
+                ach,
+                desired,
+                margin,
+                0.0,
+                false,
             ));
         }
     }
-    if let Some(thrusts) = solve_bounded_allocation(config, &mixer, mask, w, 3) {
-        let ach = compute_achieved_wrench(&mixer, &thrusts, count);
-        let att_res = attitude_residual_nm(desired, ach);
-        if att_res <= config.max_attitude_residual_nm && ach.thrust_n >= 0.5 * config.hover_thrust_n
+    if let Some(ref_thrusts) = solve_bounded_allocation(config, &mixer, mask, ref_w, 3) {
+        let ref_ach = compute_achieved_wrench(&mixer, &ref_thrusts, count);
+        let att_res = attitude_residual_nm(ref_cmd, ref_ach);
+        if att_res <= config.max_attitude_residual_nm
+            && ref_ach.thrust_n >= 0.5 * config.hover_thrust_n
         {
+            let thrusts =
+                solve_bounded_allocation(config, &mixer, mask, w, 3).unwrap_or(ref_thrusts);
+            let ach = compute_achieved_wrench(&mixer, &thrusts, count);
             return Ok(build_result(
                 FaultRecoveryMode::ControlledSpinDescent,
                 healthy,
@@ -614,17 +645,40 @@ mod tests {
         let cfg = RotorConfig::default();
         let mask = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1111).unwrap();
         let cases = [
-            WrenchCommand { thrust_n: 28.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.7 },
-            WrenchCommand { thrust_n: 80.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 },
-            WrenchCommand { thrust_n: 0.0, roll_nm: 0.0, pitch_nm: 0.0, yaw_nm: 0.0 },
-            WrenchCommand { thrust_n: 28.0, roll_nm: 8.0, pitch_nm: 0.0, yaw_nm: 0.0 },
+            WrenchCommand {
+                thrust_n: 28.0,
+                roll_nm: 0.0,
+                pitch_nm: 0.0,
+                yaw_nm: 0.7,
+            },
+            WrenchCommand {
+                thrust_n: 80.0,
+                roll_nm: 0.0,
+                pitch_nm: 0.0,
+                yaw_nm: 0.0,
+            },
+            WrenchCommand {
+                thrust_n: 0.0,
+                roll_nm: 0.0,
+                pitch_nm: 0.0,
+                yaw_nm: 0.0,
+            },
+            WrenchCommand {
+                thrust_n: 28.0,
+                roll_nm: 8.0,
+                pitch_nm: 0.0,
+                yaw_nm: 0.0,
+            },
         ];
         for cmd in cases {
             let res = evaluate_rotor_fault(&cfg, mask, cmd).unwrap();
             assert_eq!(res.mode, FaultRecoveryMode::Nominal);
             assert!(!res.yaw_authority_lost);
             assert_eq!(res.recommended_descent_mps, 0.0);
-            assert!(res.rotor_thrusts_n.iter().all(|&t| t >= cfg.min_rotor_thrust_n - 1e-6));
+            assert!(res
+                .rotor_thrusts_n
+                .iter()
+                .all(|&t| t >= cfg.min_rotor_thrust_n - 1e-6));
         }
         let yaw_res = evaluate_rotor_fault(&cfg, mask, cases[0]).unwrap();
         assert!(yaw_res.achieved_wrench.yaw_nm > 0.4);
