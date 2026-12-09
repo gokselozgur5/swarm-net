@@ -94,9 +94,18 @@ mod tests {
     #[test]
     fn rejects_invalid_frames() {
         let cfg = ThermalHotspotConfig::default();
-        assert_eq!(detect_hotspot(&[], 0, 0, cfg), Err(ThermalHotspotError::EmptyFrame));
-        assert_eq!(detect_hotspot(&[20.0, 30.0], 2, 2, cfg), Err(ThermalHotspotError::DimensionMismatch));
-        assert_eq!(detect_hotspot(&[20.0, f64::NAN], 2, 1, cfg), Err(ThermalHotspotError::NonFiniteValue));
+        assert_eq!(
+            detect_hotspot(&[], 0, 0, cfg),
+            Err(ThermalHotspotError::EmptyFrame)
+        );
+        assert_eq!(
+            detect_hotspot(&[20.0, 30.0], 2, 2, cfg),
+            Err(ThermalHotspotError::DimensionMismatch)
+        );
+        assert_eq!(
+            detect_hotspot(&[20.0, f64::NAN], 2, 1, cfg),
+            Err(ThermalHotspotError::NonFiniteValue)
+        );
     }
 
     #[test]
