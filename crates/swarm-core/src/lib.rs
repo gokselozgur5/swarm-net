@@ -112,6 +112,7 @@ pub mod mesh_gossip_digest;
 pub mod mesh_qos_queue;
 pub mod mesh_ttl_flood_guard;
 pub mod metrics;
+pub mod min_snap_segment;
 pub mod mission_abort_fsm;
 pub mod mission_checksum;
 pub mod mission_dsl;
