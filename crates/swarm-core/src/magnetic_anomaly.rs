@@ -259,13 +259,28 @@ impl MagneticAnomalyDetector {
         &mut self,
         sample: &MagSample,
     ) -> Result<AnomalyAssessment, MagneticAnomalyError> {
-        let residuals = evaluate_residuals(sample, &self.reference, &self.config)?;
+        if !sample.timestamp_sec.is_finite() {
+            return Err(MagneticAnomalyError::NonFiniteSample);
+        }
         if self
             .last_timestamp_sec
             .is_some_and(|prev| sample.timestamp_sec < prev)
         {
             return Err(MagneticAnomalyError::NonIncreasingTimestamp);
         }
+        let residuals = match evaluate_residuals(sample, &self.reference, &self.config) {
+            Ok(residuals) => residuals,
+            Err(MagneticAnomalyError::ZeroFieldVector | MagneticAnomalyError::NonFiniteSample) => {
+                AnomalyResiduals {
+                    measured_norm: 0.0,
+                    norm_residual_rel: 1.0,
+                    measured_inclination_rad: 0.0,
+                    inclination_residual_rad: self.reference.expected_inclination_rad.abs(),
+                    is_anomalous: true,
+                }
+            }
+            Err(err) => return Err(err),
+        };
         self.last_timestamp_sec = Some(sample.timestamp_sec);
         if residuals.is_anomalous {
             self.clean_streak = 0;
