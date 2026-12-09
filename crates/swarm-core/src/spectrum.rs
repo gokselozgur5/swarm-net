@@ -107,6 +107,9 @@ impl SpectrumAllocator {
 
     /// Computes SNR in dB for a given signal power on a channel.
     pub fn channel_snr_db(&self, channel_id: u16, signal_dbm: f64) -> Result<f64, SpectrumError> {
+        if !signal_dbm.is_finite() {
+            return Err(SpectrumError::InvalidChannel);
+        }
         let ch = self
             .channels
             .get(&channel_id)
