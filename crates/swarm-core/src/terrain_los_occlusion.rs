@@ -59,7 +59,9 @@ pub(crate) fn validate_inputs(
         return Err(TerrainLosError::InvalidInput("wavelength_m must be > 0"));
     }
     if !cfg.required_fresnel_fraction.is_finite() || cfg.required_fresnel_fraction < 0.0 {
-        return Err(TerrainLosError::InvalidInput("required_fresnel_fraction must be >= 0"));
+        return Err(TerrainLosError::InvalidInput(
+            "required_fresnel_fraction must be >= 0",
+        ));
     }
     if !cfg.earth_radius_m.is_finite() || cfg.earth_radius_m <= 0.0 {
         return Err(TerrainLosError::InvalidInput("earth_radius_m must be > 0"));
@@ -68,7 +70,9 @@ pub(crate) fn validate_inputs(
         return Err(TerrainLosError::EmptyProfile);
     }
     if profile.iter().any(|h| !h.is_finite()) {
-        return Err(TerrainLosError::InvalidInput("profile heights must be finite"));
+        return Err(TerrainLosError::InvalidInput(
+            "profile heights must be finite",
+        ));
     }
     Ok(())
 }
@@ -100,7 +104,11 @@ pub fn check_terrain_los(
     let mut worst_frac = 0.0;
 
     for (i, &h) in profile.iter().enumerate() {
-        let frac = if n == 1 { 0.5 } else { i as f64 / (n - 1) as f64 };
+        let frac = if n == 1 {
+            0.5
+        } else {
+            i as f64 / (n - 1) as f64
+        };
         let d1 = frac * horiz_dist;
         let d2 = horiz_dist - d1;
         let bulge = (d1 * d2) / (2.0 * cfg.earth_radius_m);
@@ -125,4 +133,108 @@ pub fn check_terrain_los(
         max_obstruction_m: (-min_clearance).max(0.0),
         worst_fraction: worst_frac,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clear_flat_terrain() {
+        let a = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let b = Point3 {
+            x: 1000.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let res = check_terrain_los(a, b, &[0.0, 0.0, 0.0], &TerrainLosConfig::default()).unwrap();
+        assert!(res.clear);
+        assert!(res.min_clearance_m > 49.0);
+        assert_eq!(res.max_obstruction_m, 0.0);
+    }
+
+    #[test]
+    fn occluded_by_ridge() {
+        let a = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let b = Point3 {
+            x: 1000.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let res = check_terrain_los(a, b, &[0.0, 70.0, 0.0], &TerrainLosConfig::default()).unwrap();
+        assert!(!res.clear);
+        assert!(res.max_obstruction_m >= 20.0);
+        assert!((res.worst_fraction - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fresnel_zone_violation() {
+        let a = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let b = Point3 {
+            x: 1000.0,
+            y: 0.0,
+            z: 50.0,
+        };
+        let res = check_terrain_los(a, b, &[0.0, 49.0, 0.0], &TerrainLosConfig::default()).unwrap();
+        assert!(!res.clear);
+        assert!(res.min_clearance_m > 0.0);
+        assert!(res.worst_fresnel_clearance_m < 0.0);
+    }
+
+    #[test]
+    fn coincident_horizontal_points() {
+        let a = Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 30.0,
+        };
+        let b = Point3 {
+            x: 10.0,
+            y: 20.0,
+            z: 25.0,
+        };
+        let res = check_terrain_los(a, b, &[10.0, 20.0], &TerrainLosConfig::default()).unwrap();
+        assert!(res.clear);
+        assert!((res.min_clearance_m - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let a = Point3 {
+            x: f64::NAN,
+            y: 0.0,
+            z: 10.0,
+        };
+        let b = Point3 {
+            x: 10.0,
+            y: 0.0,
+            z: 10.0,
+        };
+        let cfg = TerrainLosConfig::default();
+        assert!(matches!(
+            check_terrain_los(a, b, &[0.0], &cfg),
+            Err(TerrainLosError::InvalidInput(_))
+        ));
+        let a_ok = Point3 {
+            x: 0.0,
+            y: 0.0,
+            z: 10.0,
+        };
+        assert_eq!(
+            check_terrain_los(a_ok, b, &[], &cfg),
+            Err(TerrainLosError::EmptyProfile)
+        );
+    }
 }
