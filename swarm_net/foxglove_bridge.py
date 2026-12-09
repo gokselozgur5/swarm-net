@@ -34,13 +34,9 @@ def serialize_drone_poses(
     drones: Iterable[DroneState],
     frame_id: str = "map",
 ) -> dict[str, Any]:
-    """Serialize drone states into a PoseArray-compatible JSON payload."""
+    """Serialize drone states into a geometry_msgs/PoseArray payload."""
     poses = [
         {
-            "drone_id": d.drone_id,
-            "alive": d.alive,
-            "battery": round(d.battery, 2),
-            "active_task_id": d.active_task_id,
             "position": {"x": d.position.x, "y": d.position.y, "z": d.position.z},
             "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
         }
@@ -53,35 +49,48 @@ def serialize_tasks(
     tasks: Iterable[Task],
     frame_id: str = "map",
 ) -> dict[str, Any]:
-    """Serialize mission tasks into a Foxglove-friendly marker list payload."""
-    items = [
+    """Serialize mission tasks into a visualization_msgs/MarkerArray payload."""
+    markers = [
         {
-            "task_id": t.task_id,
-            "priority": t.priority,
-            "assigned_to": t.assigned_to,
-            "completed": t.completed,
-            "target": {"x": t.target.x, "y": t.target.y, "z": t.target.z},
+            "header": {"frame_id": frame_id},
+            "ns": "tasks",
+            "id": idx,
+            "type": 2,
+            "action": 0,
+            "pose": {
+                "position": {"x": t.target.x, "y": t.target.y, "z": t.target.z},
+                "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+            },
+            "scale": {"x": 1.0, "y": 1.0, "z": 1.0},
+            "text": t.task_id,
         }
-        for t in tasks
+        for idx, t in enumerate(tasks)
     ]
-    return {"header": {"frame_id": frame_id}, "tasks": items}
+    return {"markers": markers}
 
 
 def serialize_jam_zones(
     zones: Iterable[JamZone],
     frame_id: str = "map",
 ) -> dict[str, Any]:
-    """Serialize spherical RF jamming zones into a Foxglove JSON payload."""
-    items = [
+    """Serialize spherical RF jamming zones into a visualization_msgs/MarkerArray payload."""
+    markers = [
         {
-            "zone_id": z.zone_id,
-            "radius": z.radius,
-            "peak_loss": z.peak_loss,
-            "center": {"x": z.center.x, "y": z.center.y, "z": z.center.z},
+            "header": {"frame_id": frame_id},
+            "ns": "jam_zones",
+            "id": idx,
+            "type": 2,
+            "action": 0,
+            "pose": {
+                "position": {"x": z.center.x, "y": z.center.y, "z": z.center.z},
+                "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+            },
+            "scale": {"x": z.radius * 2.0, "y": z.radius * 2.0, "z": z.radius * 2.0},
+            "text": z.zone_id,
         }
-        for z in zones
+        for idx, z in enumerate(zones)
     ]
-    return {"header": {"frame_id": frame_id}, "jam_zones": items}
+    return {"markers": markers}
 
 
 def serialize_telemetry(snapshot: TelemetrySnapshot) -> dict[str, Any]:
@@ -130,7 +139,8 @@ class FoxgloveBridge:
             rosbridge_publish(c.jam_zones_topic, serialize_jam_zones(jam_zones, c.frame_id)),
         ]
         if telemetry is not None:
-            msgs.append(rosbridge_publish(c.telemetry_topic, serialize_telemetry(telemetry)))
+            payload = {"data": json.dumps(serialize_telemetry(telemetry))}
+            msgs.append(rosbridge_publish(c.telemetry_topic, payload))
         return msgs
 
     def to_json_lines(
