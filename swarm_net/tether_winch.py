@@ -52,6 +52,20 @@ class CatenaryEstimate:
 
 def validate_winch_config(cfg: WinchConfig) -> None:
     """Validate winch limits and physical tether constants."""
+    fields = (
+        cfg.max_tether_length_m,
+        cfg.min_tension_n,
+        cfg.max_tension_n,
+        cfg.linear_mass_kg_per_m,
+        cfg.drag_coeff,
+        cfg.cable_diameter_m,
+        cfg.air_density_kg_m3,
+        cfg.min_ground_clearance_m,
+        cfg.min_elevation_deg,
+        cfg.gravity_mps2,
+    )
+    if not all(math.isfinite(val) for val in fields):
+        raise ValueError("winch config values must be finite")
     if cfg.max_tether_length_m <= 0.0:
         raise ValueError("max_tether_length_m must be positive")
     if cfg.min_tension_n <= 0.0 or cfg.max_tension_n <= cfg.min_tension_n:
@@ -105,8 +119,8 @@ def estimate_catenary_and_tension(
 ) -> CatenaryEstimate:
     """Estimate tether catenary sag, lowest cable clearance, and winch tension."""
     validate_winch_config(cfg)
-    if state.paid_out_length_m < 0.0:
-        raise ValueError("paid_out_length_m must be non-negative")
+    if not math.isfinite(state.paid_out_length_m) or state.paid_out_length_m < 0.0:
+        raise ValueError("paid_out_length_m must be finite and non-negative")
     chord = state.anchor.distance_to(state.drone_pos)
     horiz = math.hypot(state.drone_pos.x - state.anchor.x, state.drone_pos.y - state.anchor.y)
     dz = state.drone_pos.z - state.anchor.z
