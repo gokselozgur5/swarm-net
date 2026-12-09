@@ -61,8 +61,7 @@ impl DtermDynamicBoost {
         let sp_activity = (setpoint_rate.abs() / self.config.setpoint_thresh).clamp(0.0, 1.0);
         let gyro_activity = (gyro_rate.abs() / self.config.gyro_thresh).clamp(0.0, 1.0);
         let activity = sp_activity.max(gyro_activity);
-        let target_gain =
-            self.config.d_min + activity * (self.config.d_max - self.config.d_min);
+        let target_gain = self.config.d_min + activity * (self.config.d_max - self.config.d_min);
         self.current_gain += self.config.smoothing_alpha * (target_gain - self.current_gain);
         Ok(self.current_gain)
     }
@@ -86,16 +85,28 @@ mod tests {
     fn rejects_invalid_config() {
         let mut cfg = default_cfg();
         cfg.d_max = 10.0;
-        assert_eq!(DtermDynamicBoost::new(cfg), Err(DtermBoostError::InvalidBounds));
+        assert_eq!(
+            DtermDynamicBoost::new(cfg),
+            Err(DtermBoostError::InvalidBounds)
+        );
         cfg.d_max = f64::NAN;
-        assert_eq!(DtermDynamicBoost::new(cfg), Err(DtermBoostError::NonFiniteInput));
+        assert_eq!(
+            DtermDynamicBoost::new(cfg),
+            Err(DtermBoostError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn rejects_non_finite_update_inputs() {
         let mut boost = DtermDynamicBoost::new(default_cfg()).unwrap();
-        assert_eq!(boost.update(f64::NAN, 0.0), Err(DtermBoostError::NonFiniteInput));
-        assert_eq!(boost.update(0.0, f64::INFINITY), Err(DtermBoostError::NonFiniteInput));
+        assert_eq!(
+            boost.update(f64::NAN, 0.0),
+            Err(DtermBoostError::NonFiniteInput)
+        );
+        assert_eq!(
+            boost.update(0.0, f64::INFINITY),
+            Err(DtermBoostError::NonFiniteInput)
+        );
     }
 
     #[test]
