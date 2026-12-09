@@ -48,3 +48,20 @@ impl RcRateConfig {
         Ok(())
     }
 }
+
+/// Map a normalized RC stick command (`[-1.0, 1.0]`) to angular velocity in deg/s.
+pub fn apply_rc_rates(stick: f64, cfg: &RcRateConfig) -> Result<f64, RcRateError> {
+    if !stick.is_finite() {
+        return Err(RcRateError::NonFiniteInput);
+    }
+    cfg.validate()?;
+    let clamped = stick.clamp(-1.0, 1.0);
+    let abs_stick = clamped.abs();
+    if abs_stick <= cfg.deadband {
+        return Ok(0.0);
+    }
+    let rescaled = (abs_stick - cfg.deadband) / (1.0 - cfg.deadband);
+    let expo_curve = rescaled * (1.0 - cfg.expo) + rescaled.powi(3) * cfg.expo;
+    let super_factor = 1.0 / (1.0 - cfg.super_rate * rescaled);
+    Ok(clamped.signum() * cfg.rc_rate_deg_s * expo_curve * super_factor)
+}
