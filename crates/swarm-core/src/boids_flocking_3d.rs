@@ -66,7 +66,11 @@ pub fn compute_flocking_velocity(
         if j == idx || !other.is_valid() {
             continue;
         }
-        let d_vec = [me.pos[0] - other.pos[0], me.pos[1] - other.pos[1], me.pos[2] - other.pos[2]];
+        let d_vec = [
+            me.pos[0] - other.pos[0],
+            me.pos[1] - other.pos[1],
+            me.pos[2] - other.pos[2],
+        ];
         let d2 = d_vec[0] * d_vec[0] + d_vec[1] * d_vec[1] + d_vec[2] * d_vec[2];
         let d = d2.sqrt();
         if d > 0.0 && d <= cfg.neighbor_radius {
@@ -85,7 +89,9 @@ pub fn compute_flocking_velocity(
     }
     let mut out = me.vel;
     if sep_n > 0 {
-        for k in 0..3 { out[k] += cfg.sep_weight * (sep[k] / sep_n as f64); }
+        for k in 0..3 {
+            out[k] += cfg.sep_weight * (sep[k] / sep_n as f64);
+        }
     }
     if nbr_n > 0 {
         let n = nbr_n as f64;
@@ -95,4 +101,72 @@ pub fn compute_flocking_velocity(
         }
     }
     Some(clamp_speed(out, cfg.max_speed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> BoidsConfig3d {
+        BoidsConfig3d {
+            neighbor_radius: 10.0,
+            separation_radius: 2.0,
+            sep_weight: 1.5,
+            ali_weight: 0.5,
+            coh_weight: 0.5,
+            max_speed: 5.0,
+        }
+    }
+
+    #[test]
+    fn test_invalid_config_and_nan_guards() {
+        let mut cfg = default_cfg();
+        cfg.max_speed = 0.0;
+        let b = [BoidState3d {
+            pos: [0.0; 3],
+            vel: [1.0, 0.0, 0.0],
+        }];
+        assert!(compute_flocking_velocity(0, &b, &cfg).is_none());
+        let nan_b = [BoidState3d {
+            pos: [f64::NAN, 0.0, 0.0],
+            vel: [0.0; 3],
+        }];
+        assert!(compute_flocking_velocity(0, &nan_b, &default_cfg()).is_none());
+    }
+
+    #[test]
+    fn test_separation_and_speed_clamp() {
+        let cfg = default_cfg();
+        let b = [
+            BoidState3d {
+                pos: [0.0, 0.0, 0.0],
+                vel: [0.0; 3],
+            },
+            BoidState3d {
+                pos: [0.5, 0.0, 0.0],
+                vel: [0.0; 3],
+            },
+        ];
+        let v = compute_flocking_velocity(0, &b, &cfg).unwrap();
+        assert!(v[0] < 0.0);
+        let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        assert!(speed <= cfg.max_speed + 1e-9);
+    }
+
+    #[test]
+    fn test_outside_neighbor_radius_ignored() {
+        let cfg = default_cfg();
+        let b = [
+            BoidState3d {
+                pos: [0.0; 3],
+                vel: [1.0, 0.0, 0.0],
+            },
+            BoidState3d {
+                pos: [50.0, 0.0, 0.0],
+                vel: [0.0, 4.0, 0.0],
+            },
+        ];
+        let v = compute_flocking_velocity(0, &b, &cfg).unwrap();
+        assert!((v[0] - 1.0).abs() < 1e-9 && v[1].abs() < 1e-9 && v[2].abs() < 1e-9);
+    }
 }
