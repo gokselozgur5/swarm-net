@@ -33,6 +33,7 @@ pub mod auction;
 pub mod audit;
 pub mod avoidance;
 pub mod baro;
+pub mod baro_qnh_calibrator;
 pub mod battery;
 pub mod battery_heater;
 pub mod battery_soh_estimator;
