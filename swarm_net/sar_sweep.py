@@ -382,7 +382,13 @@ def replan_remaining_sweep(
         raise ValueError("elapsed_s must be non-negative")
     total_t = prior_plan.metrics.total_time_s
     frac = min(1.0, elapsed_s / total_t) if total_t > 0.0 else 0.0
-    earned_pod = min(0.9999, prior_plan.metrics.cumulative_pod * frac)
+    plan_pod = prior_plan.metrics.pod
+    prior_pod = (
+        max(0.0, 1.0 - (1.0 - prior_plan.metrics.cumulative_pod) / (1.0 - plan_pod))
+        if plan_pod < 1.0
+        else 0.0
+    )
+    earned_pod = min(0.9999, 1.0 - (1.0 - prior_pod) * (1.0 - plan_pod * frac))
     rem_target = spec.target_pod
     if new_target_pod is not None:
         _require_finite(new_target_pod, "new_target_pod")
