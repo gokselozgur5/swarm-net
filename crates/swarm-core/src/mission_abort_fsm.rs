@@ -114,3 +114,40 @@ impl MissionAbortFsm {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn priority_override_prevents_downgrade() {
+        let mut fsm = MissionAbortFsm::new(AbortConfig::default());
+        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 0.0), MissionState::Holding);
+        assert_eq!(fsm.evaluate(AbortTrigger::CriticalBattery, 0.0), MissionState::EmergencyLanding);
+        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 1.0), MissionState::EmergencyLanding);
+        assert_eq!(fsm.active_trigger(), AbortTrigger::CriticalBattery);
+    }
+
+    #[test]
+    fn hold_timeout_escalates_to_rtl() {
+        let cfg = AbortConfig {
+            hold_timeout_s: 5.0,
+            allow_resume_from_hold: true,
+        };
+        let mut fsm = MissionAbortFsm::new(cfg);
+        assert_eq!(fsm.evaluate(AbortTrigger::CommsLoss, 0.0), MissionState::Holding);
+        assert_eq!(fsm.evaluate(AbortTrigger::None, 3.0), MissionState::Holding);
+        assert_eq!(fsm.evaluate(AbortTrigger::None, 2.0), MissionState::ReturningToLaunch);
+    }
+
+    #[test]
+    fn resume_only_allowed_from_holding() {
+        let mut fsm = MissionAbortFsm::new(AbortConfig::default());
+        assert!(fsm.resume().is_err());
+        fsm.evaluate(AbortTrigger::CommsLoss, 0.0);
+        assert_eq!(fsm.resume().unwrap(), MissionState::Active);
+        assert_eq!(fsm.active_trigger(), AbortTrigger::None);
+        fsm.evaluate(AbortTrigger::OperatorAbort, 0.0);
+        assert!(fsm.resume().is_err());
+    }
+}
