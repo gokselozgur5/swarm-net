@@ -1,0 +1,43 @@
+import math
+import pytest
+
+from swarm_net.wind_gust_detector import WindGustConfig, WindGustDetector
+
+
+def test_rejects_invalid_config_and_samples() -> None:
+    with pytest.raises(ValueError):
+        WindGustDetector(WindGustConfig(window_size=0))
+    with pytest.raises(ValueError):
+        WindGustDetector(WindGustConfig(gust_factor_threshold=1.0))
+
+    det = WindGustDetector()
+    with pytest.raises(ValueError):
+        det.update(math.nan)
+    with pytest.raises(ValueError):
+        det.update(-0.5)
+
+
+def test_detects_sustained_gust_and_latches() -> None:
+    cfg = WindGustConfig(
+        window_size=4,
+        gust_factor_threshold=1.5,
+        turbulence_threshold=0.3,
+        sustain_count=2,
+    )
+    det = WindGustDetector(cfg)
+    for speed in (4.0, 4.0, 4.0):
+        st = det.update(speed)
+        assert not st.is_gusting
+        assert not st.alert_latched
+
+    st1 = det.update(12.0)
+    assert st1.is_gusting
+    assert not st1.alert_latched
+
+    st2 = det.update(12.0)
+    assert st2.is_gusting
+    assert st2.alert_latched
+
+    det.clear_latch()
+    st3 = det.update(4.0)
+    assert not st3.alert_latched
