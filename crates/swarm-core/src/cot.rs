@@ -35,6 +35,14 @@ fn escape_xml(input: &str) -> String {
     out
 }
 
+fn sanitize_coord(v: f64) -> f64 {
+    if v.is_finite() {
+        v
+    } else {
+        0.0
+    }
+}
+
 impl CotEvent {
     /// Serializes this event into a CoT XML string.
     pub fn to_xml(&self) -> String {
@@ -51,9 +59,9 @@ impl CotEvent {
             escape_xml(&self.time),
             escape_xml(&self.time),
             escape_xml(&self.stale),
-            self.point.lat,
-            self.point.lon,
-            self.point.hae,
+            sanitize_coord(self.point.lat),
+            sanitize_coord(self.point.lon),
+            sanitize_coord(self.point.hae),
             escape_xml(&self.callsign),
             note_xml,
         )
