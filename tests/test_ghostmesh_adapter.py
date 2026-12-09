@@ -32,3 +32,15 @@ class TestGhostMeshAdapter(unittest.TestCase):
     def test_invalid_magic_raises(self) -> None:
         with self.assertRaises(ValueError):
             decode_wire_frame(b'{"magic":"BAD","type":"beacon","data":{}}')
+
+    def test_rust_beacon_fixture_decodes_and_python_emits_gm01_header(self) -> None:
+        # Shared hex fixture from Rust BeaconAdapter::build_beacon(7, 1).encode().
+        rust_beacon_hex = "474d3031010100000007000000010000"
+        adapter = GhostMeshAdapter()
+        beacon = adapter.decode_beacon(bytes.fromhex(rust_beacon_hex))
+        self.assertEqual(beacon.node_id, "7")
+        self.assertEqual(beacon.seq, 1)
+
+        raw = adapter.encode_drone_state(DroneState("d7", Vec3(1.0, 2.0, 3.0)))
+        self.assertEqual(raw[:6], b"GM01\x01\x01")
+        self.assertEqual(len(raw), 16 + int.from_bytes(raw[14:16], "big"))
