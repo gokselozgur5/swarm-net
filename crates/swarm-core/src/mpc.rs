@@ -216,4 +216,32 @@ mod tests {
         }
         assert!(pos.sub(target).norm() < 0.25);
     }
+
+    #[test]
+    fn rejects_non_finite_config_and_invalid_step_size() {
+        let mut cfg = MpcConfig::default();
+        cfg.pos_weight = f64::NAN;
+        assert!(cfg.validate().is_err());
+
+        let mut cfg = MpcConfig::default();
+        cfg.max_accel = f64::INFINITY;
+        assert!(cfg.validate().is_err());
+
+        let mut cfg = MpcConfig::default();
+        cfg.step_size = 0.0;
+        assert!(cfg.validate().is_err());
+
+        let mut cfg = MpcConfig::default();
+        cfg.step_size = f64::NAN;
+        assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_non_finite_solve_inputs() {
+        let mpc = MpcController::new(MpcConfig::default()).unwrap();
+        let bad = Vec3::new(f64::NAN, 0.0, 0.0);
+        assert!(mpc.solve(bad, Vec3::default(), &[Vec3::default()]).is_err());
+        assert!(mpc.solve(Vec3::default(), bad, &[Vec3::default()]).is_err());
+        assert!(mpc.solve(Vec3::default(), Vec3::default(), &[bad]).is_err());
+    }
 }
