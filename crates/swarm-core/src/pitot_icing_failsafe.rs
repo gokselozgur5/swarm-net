@@ -40,3 +40,57 @@ impl PitotFailsafeConfig {
         Ok(())
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PitotFailsafeOutput {
+    pub airspeed_mps: f64,
+    pub synthetic_airspeed_mps: f64,
+    pub residual_mps: f64,
+    pub status: PitotStatus,
+    pub using_fallback: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct PitotIcingFailsafe {
+    config: PitotFailsafeConfig,
+    status: PitotStatus,
+    anomaly_streak: usize,
+    healthy_streak: usize,
+}
+
+impl PitotIcingFailsafe {
+    pub fn new(config: PitotFailsafeConfig) -> Result<Self, &'static str> {
+        config.validate()?;
+        Ok(Self { config, status: PitotStatus::Healthy, anomaly_streak: 0, healthy_streak: 0 })
+    }
+
+    pub fn synthetic_airspeed(gps_vel: [f64; 2], wind_vel: [f64; 2]) -> Result<f64, &'static str> {
+        if !gps_vel.iter().chain(wind_vel.iter()).all(|v| v.is_finite()) {
+            return Err("velocity components must be finite");
+        }
+        Ok((gps_vel[0] - wind_vel[0]).hypot(gps_vel[1] - wind_vel[1]))
+    }
+
+    pub fn update(&mut self, pitot_ias_mps: f64, gps_vel: [f64; 2], wind_vel: [f64; 2]) -> Result<PitotFailsafeOutput, &'static str> {
+        if !pitot_ias_mps.is_finite() || pitot_ias_mps < 0.0 {
+            return Err("pitot_ias_mps must be finite and non-negative");
+        }
+        let synth = Self::synthetic_airspeed(gps_vel, wind_vel)?;
+        let residual = (pitot_ias_mps - synth).abs();
+        let anomalous = synth >= self.config.min_airspeed_mps && residual > self.config.residual_threshold_mps;
+        if anomalous {
+            self.anomaly_streak += 1;
+            self.healthy_streak = 0;
+            self.status = if self.anomaly_streak >= self.config.trigger_count { PitotStatus::BlockedFallback } else if self.status == PitotStatus::Healthy { PitotStatus::SuspectedIcing } else { self.status };
+        } else {
+            self.anomaly_streak = 0;
+            self.healthy_streak += 1;
+            if (self.status == PitotStatus::BlockedFallback && self.healthy_streak >= self.config.recovery_count) || self.status == PitotStatus::SuspectedIcing {
+                self.status = PitotStatus::Healthy;
+            }
+        }
+        let using_fallback = self.status == PitotStatus::BlockedFallback;
+        let airspeed_mps = if using_fallback { synth } else { pitot_ias_mps };
+        Ok(PitotFailsafeOutput { airspeed_mps, synthetic_airspeed_mps: synth, residual_mps: residual, status: self.status, using_fallback })
+    }
+}
