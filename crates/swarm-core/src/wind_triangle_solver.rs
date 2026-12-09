@@ -131,7 +131,11 @@ mod tests {
         .unwrap();
         assert!(approx_eq(sol.wca_deg, -30.0, 1e-6));
         assert!(approx_eq(sol.required_heading_deg, 330.0, 1e-6));
-        assert!(approx_eq(sol.groundspeed, 100.0 * 30.0_f64.to_radians().cos(), 1e-6));
+        assert!(approx_eq(
+            sol.groundspeed,
+            100.0 * 30.0_f64.to_radians().cos(),
+            1e-6
+        ));
     }
 
     #[test]
