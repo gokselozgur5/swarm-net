@@ -186,4 +186,22 @@ mod tests {
             Err(OrchestratorError::CapacityReached)
         );
     }
+
+    #[test]
+    fn step_does_not_trigger_rtl_for_idle_drones() {
+        let cfg = OrchestratorConfig {
+            max_drones: 4,
+            low_battery_rtl: 1.0,
+        };
+        let mut orch = SwarmOrchestrator::new(cfg);
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        orch.register_drone(2, Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        orch.assign_task(2, 10).unwrap();
+
+        orch.step();
+
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Idle);
+        assert_eq!(orch.drones()[1].phase, MissionPhase::Returning);
+        assert!(orch.assign_task(1, 99).is_ok());
+    }
 }
