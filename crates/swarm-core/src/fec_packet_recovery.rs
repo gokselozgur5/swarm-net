@@ -70,3 +70,35 @@ fn xor_into(dst: &mut [u8], src: &[u8]) {
         *d ^= *s;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_recovers_single_erasure() {
+        let cfg = FecConfig { packet_len: 4 };
+        let p0 = [0x10, 0x20, 0x30, 0x40];
+        let p1 = [0xAA, 0xBB, 0xCC, 0xDD];
+        let p2 = [0x01, 0x02, 0x03, 0x04];
+        let parity = cfg.encode_parity(&[&p0, &p1, &p2]).unwrap();
+        let (idx, rec) = cfg.recover_packet(&[Some(&p0), None, Some(&p2)], &parity).unwrap();
+        assert_eq!(idx, 1);
+        assert_eq!(rec, p1);
+    }
+
+    #[test]
+    fn rejects_empty_and_mismatched_inputs() {
+        let cfg = FecConfig { packet_len: 4 };
+        assert_eq!(cfg.encode_parity(&[]), Err(FecError::EmptyBlock));
+        assert_eq!(cfg.encode_parity(&[&[1, 2]]), Err(FecError::MismatchedLength));
+        assert_eq!(
+            cfg.recover_packet(&[None, None], &[0, 0, 0, 0]),
+            Err(FecError::InvalidMissingIndex)
+        );
+        assert_eq!(
+            cfg.recover_packet(&[None], &[0, 0]),
+            Err(FecError::LengthMismatchWithParity)
+        );
+    }
+}
