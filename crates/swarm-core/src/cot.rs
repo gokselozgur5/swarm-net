@@ -141,4 +141,22 @@ mod tests {
         assert!(xml.contains("callsign=\"SCAN &amp; &lt;1&gt;\""));
         assert!(xml.contains("<remarks>Check &quot;sector&quot;</remarks>"));
     }
+
+    #[test]
+    fn test_non_finite_coordinates_sanitized() {
+        let pt = CotPoint {
+            lat: f64::NAN,
+            lon: f64::INFINITY,
+            hae: f64::NEG_INFINITY,
+        };
+        let ev = CotEvent::drone(
+            "drone-nan",
+            "NAN-1",
+            pt,
+            "2026-01-01T00:00:00Z",
+            "2026-01-01T00:01:00Z",
+        );
+        let xml = ev.to_xml();
+        assert!(xml.contains("lat=\"0.000000\" lon=\"0.000000\" hae=\"0.00\""));
+    }
 }
