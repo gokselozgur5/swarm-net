@@ -116,23 +116,69 @@ mod tests {
     use super::*;
 
     fn cfg() -> QuorumConfig {
-        QuorumConfig { quorum_ratio: 0.67, total_weight: 10.0, expiry_window_s: 5.0 }
+        QuorumConfig {
+            quorum_ratio: 0.67,
+            total_weight: 10.0,
+            expiry_window_s: 5.0,
+        }
     }
 
     fn v(id: &str, choice: bool, weight: f64, ts: f64) -> Vote {
-        Vote { voter_id: id.to_string(), choice, weight, timestamp_s: ts }
+        Vote {
+            voter_id: id.to_string(),
+            choice,
+            weight,
+            timestamp_s: ts,
+        }
     }
 
     #[test]
     fn rejects_invalid_config_and_votes() {
-        assert_eq!(QuorumVoteLatch::new(QuorumConfig { quorum_ratio: f64::NAN, ..cfg() }).unwrap_err(), QuorumError::InvalidThreshold);
-        assert_eq!(QuorumVoteLatch::new(QuorumConfig { quorum_ratio: 0.5, ..cfg() }).unwrap_err(), QuorumError::InvalidThreshold);
-        assert_eq!(QuorumVoteLatch::new(QuorumConfig { total_weight: 0.0, ..cfg() }).unwrap_err(), QuorumError::InvalidTotalWeight);
-        assert_eq!(QuorumVoteLatch::new(QuorumConfig { expiry_window_s: f64::INFINITY, ..cfg() }).unwrap_err(), QuorumError::InvalidExpiryWindow);
+        assert_eq!(
+            QuorumVoteLatch::new(QuorumConfig {
+                quorum_ratio: f64::NAN,
+                ..cfg()
+            })
+            .unwrap_err(),
+            QuorumError::InvalidThreshold
+        );
+        assert_eq!(
+            QuorumVoteLatch::new(QuorumConfig {
+                quorum_ratio: 0.5,
+                ..cfg()
+            })
+            .unwrap_err(),
+            QuorumError::InvalidThreshold
+        );
+        assert_eq!(
+            QuorumVoteLatch::new(QuorumConfig {
+                total_weight: 0.0,
+                ..cfg()
+            })
+            .unwrap_err(),
+            QuorumError::InvalidTotalWeight
+        );
+        assert_eq!(
+            QuorumVoteLatch::new(QuorumConfig {
+                expiry_window_s: f64::INFINITY,
+                ..cfg()
+            })
+            .unwrap_err(),
+            QuorumError::InvalidExpiryWindow
+        );
         let mut q = QuorumVoteLatch::new(cfg()).unwrap();
-        assert_eq!(q.cast_vote(v("", true, 1.0, 1.0)).unwrap_err(), QuorumError::EmptyVoterId);
-        assert_eq!(q.cast_vote(v("a", true, 0.0, 1.0)).unwrap_err(), QuorumError::InvalidVoteWeight);
-        assert_eq!(q.cast_vote(v("a", true, 1.0, -1.0)).unwrap_err(), QuorumError::InvalidTimestamp);
+        assert_eq!(
+            q.cast_vote(v("", true, 1.0, 1.0)).unwrap_err(),
+            QuorumError::EmptyVoterId
+        );
+        assert_eq!(
+            q.cast_vote(v("a", true, 0.0, 1.0)).unwrap_err(),
+            QuorumError::InvalidVoteWeight
+        );
+        assert_eq!(
+            q.cast_vote(v("a", true, 1.0, -1.0)).unwrap_err(),
+            QuorumError::InvalidTimestamp
+        );
     }
 
     #[test]
@@ -141,7 +187,10 @@ mod tests {
         let s1 = q.cast_vote(v("n1", true, 4.0, 1.0)).unwrap();
         assert_eq!(s1.yes_weight, 4.0);
         let s2 = q.cast_vote(v("n1", false, 4.0, 2.0)).unwrap();
-        assert_eq!((s2.yes_weight, s2.no_weight, s2.active_voters), (0.0, 4.0, 1));
+        assert_eq!(
+            (s2.yes_weight, s2.no_weight, s2.active_voters),
+            (0.0, 4.0, 1)
+        );
         let s3 = q.cast_vote(v("n2", true, 4.0, 8.0)).unwrap();
         assert_eq!((s3.yes_weight, s3.no_weight, s3.latched), (4.0, 0.0, None));
         let s4 = q.cast_vote(v("n3", true, 3.0, 9.0)).unwrap();
