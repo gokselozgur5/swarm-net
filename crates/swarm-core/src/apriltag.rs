@@ -50,20 +50,29 @@ pub fn estimate_tag_pose(
     intrinsics: CameraIntrinsics,
     max_hamming: u8,
 ) -> Result<TagPose, AprilTagError> {
-    if intrinsics.fx <= 0.0 || intrinsics.fy <= 0.0 {
+    if !intrinsics.fx.is_finite()
+        || intrinsics.fx <= 0.0
+        || !intrinsics.fy.is_finite()
+        || intrinsics.fy <= 0.0
+        || !intrinsics.cx.is_finite()
+        || !intrinsics.cy.is_finite()
+    {
         return Err(AprilTagError::InvalidIntrinsics);
     }
-    if tag_size_m <= 0.0 {
+    if !tag_size_m.is_finite() || tag_size_m <= 0.0 {
         return Err(AprilTagError::InvalidTagSize);
     }
     if detection.hamming > max_hamming {
         return Err(AprilTagError::InvalidHammingDistance);
     }
     let c = &detection.corners;
+    if c.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(AprilTagError::DegenerateQuad);
+    }
     let top_w = ((c[1][0] - c[0][0]).powi(2) + (c[1][1] - c[0][1]).powi(2)).sqrt();
     let bot_w = ((c[2][0] - c[3][0]).powi(2) + (c[2][1] - c[3][1]).powi(2)).sqrt();
     let mean_px = 0.5 * (top_w + bot_w);
-    if mean_px <= 1e-6 {
+    if !mean_px.is_finite() || mean_px <= 1e-6 {
         return Err(AprilTagError::DegenerateQuad);
     }
     let z = intrinsics.fx * tag_size_m / mean_px;
