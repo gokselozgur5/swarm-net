@@ -29,3 +29,55 @@ pub fn validate_imu_samples(samples: &[f64], sample_rate_hz: f64) -> Result<(), 
     }
     Ok(())
 }
+
+/// Computes overlapping Allan variance and deviation across cluster sizes.
+pub fn compute_overlapping_allan_variance(
+    samples: &[f64],
+    sample_rate_hz: f64,
+    cluster_sizes: Option<&[usize]>,
+) -> Result<AllanVarianceResult, AllanVarianceError> {
+    validate_imu_samples(samples, sample_rate_hz)?;
+    let n = samples.len();
+    let max_m = (n - 1) / 2;
+    let mut prefix = Vec::with_capacity(n + 1);
+    prefix.push(0.0);
+    for &s in samples {
+        prefix.push(prefix.last().unwrap() + s);
+    }
+    let m_list: Vec<usize> = match cluster_sizes {
+        Some(sizes) => sizes.iter().copied().filter(|&m| m >= 1 && m <= max_m).collect(),
+        None => {
+            let mut out = Vec::new();
+            let mut m = 1usize;
+            while m <= max_m {
+                out.push(m);
+                m = (m * 2).max(m + 1);
+            }
+            out
+        }
+    };
+    let mut taus_s = Vec::with_capacity(m_list.len());
+    let mut allan_variances = Vec::with_capacity(m_list.len());
+    let mut allan_deviations = Vec::with_capacity(m_list.len());
+    for &m in &m_list {
+        let count = n - 2 * m;
+        let mf = m as f64;
+        let mut sum_sq = 0.0;
+        for i in 0..count {
+            let y1 = (prefix[i + m] - prefix[i]) / mf;
+            let y2 = (prefix[i + 2 * m] - prefix[i + m]) / mf;
+            let diff = y2 - y1;
+            sum_sq += diff * diff;
+        }
+        let avar = sum_sq / (2.0 * count as f64);
+        taus_s.push(mf / sample_rate_hz);
+        allan_variances.push(avar);
+        allan_deviations.push(avar.sqrt());
+    }
+    Ok(AllanVarianceResult {
+        cluster_sizes: m_list,
+        taus_s,
+        allan_variances,
+        allan_deviations,
+    })
+}
