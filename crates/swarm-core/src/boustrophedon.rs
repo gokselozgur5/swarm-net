@@ -138,4 +138,42 @@ mod tests {
             Err(BoustroError::InvalidSwath)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_and_excessive_lane_inputs() {
+        let base = BoustroConfig {
+            origin: Waypoint2D { x: 0.0, y: 0.0 },
+            width: 100.0,
+            height: 50.0,
+            swath_width: 10.0,
+            angle_rad: 0.0,
+            overshoot: 0.0,
+        };
+        let dim_cases: &[fn(&mut BoustroConfig)] = &[
+            |c| c.width = f64::NAN,
+            |c| c.width = f64::INFINITY,
+            |c| c.height = f64::NAN,
+            |c| c.height = f64::INFINITY,
+            |c| c.origin.x = f64::NAN,
+            |c| c.origin.y = f64::INFINITY,
+            |c| c.angle_rad = f64::NAN,
+            |c| c.overshoot = f64::NAN,
+        ];
+        for mutate in dim_cases {
+            let mut cfg = base;
+            mutate(&mut cfg);
+            assert_eq!(
+                generate_boustrophedon_path(&cfg),
+                Err(BoustroError::InvalidDimensions)
+            );
+        }
+        for swath in [f64::NAN, f64::INFINITY, 1e-300] {
+            let mut cfg = base;
+            cfg.swath_width = swath;
+            assert_eq!(
+                generate_boustrophedon_path(&cfg),
+                Err(BoustroError::InvalidSwath)
+            );
+        }
+    }
 }
