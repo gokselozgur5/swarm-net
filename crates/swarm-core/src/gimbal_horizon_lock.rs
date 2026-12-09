@@ -80,3 +80,39 @@ pub fn compute_horizon_lock(
         clamp_axis(raw_pitch, limits.pitch_min_deg, limits.pitch_max_deg);
     Ok(GimbalCommand { roll_deg, pitch_deg, roll_saturated, pitch_saturated })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_limits_validation() {
+        assert_eq!(GimbalLimits::new(f64::NAN, 30.0, -30.0, 30.0), Err(GimbalError::NonFiniteInput));
+        assert_eq!(GimbalLimits::new(-30.0, 30.0, 10.0, 5.0), Err(GimbalError::InvalidLimits));
+        assert!(GimbalLimits::new(-30.0, 30.0, -45.0, 45.0).is_ok());
+    }
+
+    #[test]
+    fn test_horizon_lock_nominal() {
+        let lim = GimbalLimits::new(-35.0, 35.0, -45.0, 45.0).unwrap();
+        let cmd = compute_horizon_lock(12.0, -8.0, 0.0, -10.0, lim).unwrap();
+        assert_eq!(cmd.roll_deg, -12.0);
+        assert_eq!(cmd.pitch_deg, -2.0);
+        assert!(!cmd.roll_saturated);
+        assert!(!cmd.pitch_saturated);
+    }
+
+    #[test]
+    fn test_horizon_lock_saturation_and_nonfinite() {
+        let lim = GimbalLimits::new(-30.0, 30.0, -25.0, 25.0).unwrap();
+        let cmd = compute_horizon_lock(-40.0, 30.0, 0.0, 0.0, lim).unwrap();
+        assert_eq!(cmd.roll_deg, 30.0);
+        assert_eq!(cmd.pitch_deg, -25.0);
+        assert!(cmd.roll_saturated);
+        assert!(cmd.pitch_saturated);
+        assert_eq!(
+            compute_horizon_lock(f64::INFINITY, 0.0, 0.0, 0.0, lim),
+            Err(GimbalError::NonFiniteInput)
+        );
+    }
+}
