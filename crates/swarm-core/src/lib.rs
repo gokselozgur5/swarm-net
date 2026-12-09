@@ -614,10 +614,10 @@ pub use quad_motor_mixer::{
 pub mod adsb_cpa_tracker;
 pub mod glide_slope_cone;
 pub mod lidar_ground_ransac;
+pub mod mag_inclination_guard;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
-pub mod mag_inclination_guard;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
