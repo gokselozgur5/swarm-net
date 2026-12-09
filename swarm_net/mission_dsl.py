@@ -1,6 +1,7 @@
 """Deterministic mission DSL parser and validator."""
 
 from dataclasses import dataclass, field
+import math
 from typing import List, Tuple
 
 
@@ -31,6 +32,17 @@ VALID_FORMATIONS = {"line", "wedge", "diamond", "circle"}
 VALID_COMMANDS = {"WAYPOINT", "FORMATION", "SPEED", "HOLD", "RTL"}
 
 
+def _parse_finite_float(token: str, line_no: int, label: str) -> float:
+    """Parse a finite float token or raise DslValidationError with line context."""
+    try:
+        value = float(token)
+    except ValueError as exc:
+        raise DslValidationError(f"Line {line_no}: invalid {label} '{token}'") from exc
+    if not math.isfinite(value):
+        raise DslValidationError(f"Line {line_no}: non-finite {label} '{token}'")
+    return value
+
+
 def parse_mission_dsl(source: str) -> MissionPlan:
     """Parse and validate deterministic mission DSL text into a MissionPlan."""
     directives: List[MissionDirective] = []
@@ -50,7 +62,7 @@ def parse_mission_dsl(source: str) -> MissionPlan:
         if cmd == "WAYPOINT":
             if len(args) != 3:
                 raise DslValidationError(f"Line {line_no}: WAYPOINT requires 3 args (x y z)")
-            x, y, z = (float(a) for a in args)
+            x, y, z = (_parse_finite_float(a, line_no, name) for a, name in zip(args, ("x", "y", "z")))
             if not (0.0 <= z <= 500.0):
                 raise DslValidationError(f"Line {line_no}: altitude {z} out of bounds [0, 500]")
             waypoints.append((x, y, z))
@@ -61,12 +73,18 @@ def parse_mission_dsl(source: str) -> MissionPlan:
         elif cmd == "SPEED":
             if len(args) != 1:
                 raise DslValidationError(f"Line {line_no}: SPEED requires 1 arg")
-            speed_mps = float(args[0])
+            speed_mps = _parse_finite_float(args[0], line_no, "speed")
             if not (0.5 <= speed_mps <= 50.0):
                 raise DslValidationError(f"Line {line_no}: speed {speed_mps} out of bounds [0.5, 50.0]")
         elif cmd == "HOLD":
-            if len(args) != 1 or float(args[0]) < 0.0:
+            if len(args) != 1:
+                raise DslValidationError(f"Line {line_no}: HOLD requires 1 arg")
+            hold_s = _parse_finite_float(args[0], line_no, "hold duration")
+            if hold_s < 0.0:
                 raise DslValidationError(f"Line {line_no}: HOLD requires non-negative seconds")
+        elif cmd == "RTL":
+            if args:
+                raise DslValidationError(f"Line {line_no}: RTL takes no arguments")
         directives.append(MissionDirective(command=cmd, args=args, line_no=line_no))
 
     if not directives:
