@@ -146,8 +146,7 @@ pub fn sample_lookahead_profile(
         let ground_elevation_m =
             grid.elevation_at(position.x + dir_x * dist, position.y + dir_y * dist);
         let measured_agl_m = position.z - ground_elevation_m;
-        let valid =
-            ground_elevation_m.is_finite() && measured_agl_m.abs() <= config.radar_max_range_m;
+        let valid = ground_elevation_m.is_finite() && measured_agl_m <= config.radar_max_range_m;
         samples.push(RadarSample {
             distance_ahead_m: dist,
             ground_elevation_m,
