@@ -38,3 +38,37 @@ def test_rejects_out_of_bounds_altitude_and_speed():
 def test_rejects_empty_mission():
     with pytest.raises(DslValidationError, match="no directives"):
         parse_mission_dsl("# comment only\n   \n")
+
+
+@pytest.mark.parametrize(
+    "dsl",
+    [
+        "WAYPOINT nan 0 10",
+        "WAYPOINT 0 inf 10",
+        "WAYPOINT -inf 0 10",
+        "HOLD nan",
+        "HOLD inf",
+        "HOLD -inf",
+    ],
+)
+def test_rejects_non_finite_waypoint_and_hold_values(dsl):
+    with pytest.raises(DslValidationError, match="Line 1:"):
+        parse_mission_dsl(dsl)
+
+
+@pytest.mark.parametrize(
+    "dsl",
+    [
+        "WAYPOINT abc 0 10",
+        "SPEED fast",
+        "HOLD soon",
+    ],
+)
+def test_rejects_non_numeric_tokens_as_dsl_validation_error(dsl):
+    with pytest.raises(DslValidationError, match="Line 1:"):
+        parse_mission_dsl(dsl)
+
+
+def test_rejects_extra_rtl_arguments():
+    with pytest.raises(DslValidationError, match="Line 2:"):
+        parse_mission_dsl("HOLD 1\nRTL now please")
