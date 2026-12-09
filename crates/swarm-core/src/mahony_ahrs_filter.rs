@@ -56,7 +56,12 @@ impl MahonyAhrsFilter {
     }
 
     /// Update attitude quaternion with gyro (rad/s) and accel (m/s^2 or g) over dt (s).
-    pub fn update(&mut self, gyro: [f64; 3], accel: [f64; 3], dt: f64) -> Result<[f64; 4], &'static str> {
+    pub fn update(
+        &mut self,
+        gyro: [f64; 3],
+        accel: [f64; 3],
+        dt: f64,
+    ) -> Result<[f64; 4], &'static str> {
         Self::validate_step(gyro, accel, dt)?;
         let [mut gx, mut gy, mut gz] = gyro;
         let a_norm = (accel[0] * accel[0] + accel[1] * accel[1] + accel[2] * accel[2]).sqrt();
@@ -95,5 +100,52 @@ impl MahonyAhrsFilter {
         let pitch = sinp.asin();
         let yaw = (2.0 * (w * z + x * y)).atan2(1.0 - 2.0 * (y * y + z * z));
         [roll, pitch, yaw]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        assert!(MahonyAhrsFilter::new(MahonyConfig { kp: -0.1, ki: 0.0 }).is_err());
+        assert!(MahonyAhrsFilter::new(MahonyConfig {
+            kp: 1.0,
+            ki: f64::NAN
+        })
+        .is_err());
+        let mut f = MahonyAhrsFilter::new(MahonyConfig::default()).unwrap();
+        assert!(f.update([0.0; 3], [0.0, 0.0, 9.81], 0.0).is_err());
+        assert!(f
+            .update([f64::NAN, 0.0, 0.0], [0.0, 0.0, 9.81], 0.01)
+            .is_err());
+    }
+
+    #[test]
+    fn converges_to_tilted_gravity_and_keeps_unit_norm() {
+        let mut f = MahonyAhrsFilter::new(MahonyConfig { kp: 2.0, ki: 0.1 }).unwrap();
+        let roll_target = 0.3_f64;
+        let accel = [0.0, roll_target.sin() * 9.81, roll_target.cos() * 9.81];
+        for _ in 0..400 {
+            let q = f.update([0.0; 3], accel, 0.01).unwrap();
+            let norm = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+            assert!((norm - 1.0).abs() < 1e-12);
+        }
+        let [roll, pitch, _] = f.euler_rpy();
+        assert!((roll - roll_target).abs() < 0.02);
+        assert!(pitch.abs() < 0.02);
+    }
+
+    #[test]
+    fn compensates_constant_gyro_bias() {
+        let mut f = MahonyAhrsFilter::new(MahonyConfig { kp: 2.0, ki: 0.5 }).unwrap();
+        for _ in 0..600 {
+            f.update([0.05, -0.03, 0.0], [0.0, 0.0, 9.81], 0.01)
+                .unwrap();
+        }
+        let [roll, pitch, _] = f.euler_rpy();
+        assert!(roll.abs() < 0.02);
+        assert!(pitch.abs() < 0.02);
     }
 }
