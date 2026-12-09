@@ -13,15 +13,32 @@ pub enum RtkFixMode {
 /// Errors produced by RTK GPS validation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RtkError {
-    StaleCorrections { age_ms: u64, max_age_ms: u64 },
-    InsufficientSatellites { count: u8, min_required: u8 },
-    ExcessiveHdop { hdop: f64, max_hdop: f64 },
-    BaselineTooLong { baseline_m: f64, max_m: f64 },
+    InsufficientFixMode {
+        mode: RtkFixMode,
+        required: RtkFixMode,
+    },
+    StaleCorrections {
+        age_ms: u64,
+        max_age_ms: u64,
+    },
+    InsufficientSatellites {
+        count: u8,
+        min_required: u8,
+    },
+    ExcessiveHdop {
+        hdop: f64,
+        max_hdop: f64,
+    },
+    BaselineTooLong {
+        baseline_m: f64,
+        max_m: f64,
+    },
 }
 
 /// Configuration thresholds for RTK precision readiness.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RtkConfig {
+    pub min_fix_mode: RtkFixMode,
     pub max_rtcm_age_ms: u64,
     pub min_satellites: u8,
     pub max_hdop: f64,
@@ -31,6 +48,7 @@ pub struct RtkConfig {
 impl Default for RtkConfig {
     fn default() -> Self {
         Self {
+            min_fix_mode: RtkFixMode::RtkFixed,
             max_rtcm_age_ms: 2_000,
             min_satellites: 8,
             max_hdop: 1.5,
@@ -51,6 +69,12 @@ pub struct RtkSolution {
 
 /// Validates an RTK solution against configured precision thresholds.
 pub fn validate_solution(sol: &RtkSolution, cfg: &RtkConfig) -> Result<(), RtkError> {
+    if sol.mode < cfg.min_fix_mode {
+        return Err(RtkError::InsufficientFixMode {
+            mode: sol.mode,
+            required: cfg.min_fix_mode,
+        });
+    }
     if sol.rtcm_age_ms > cfg.max_rtcm_age_ms {
         return Err(RtkError::StaleCorrections {
             age_ms: sol.rtcm_age_ms,
@@ -148,10 +172,21 @@ mod tests {
         ] {
             let mut sol = nominal_solution();
             sol.mode = mode;
-            assert!(
-                validate_solution(&sol, &cfg).is_err(),
-                "expected {mode:?} to be rejected"
+            assert_eq!(
+                validate_solution(&sol, &cfg),
+                Err(RtkError::InsufficientFixMode {
+                    mode,
+                    required: RtkFixMode::RtkFixed,
+                })
             );
         }
+
+        let float_cfg = RtkConfig {
+            min_fix_mode: RtkFixMode::RtkFloat,
+            ..RtkConfig::default()
+        };
+        let mut float_sol = nominal_solution();
+        float_sol.mode = RtkFixMode::RtkFloat;
+        assert_eq!(validate_solution(&float_sol, &float_cfg), Ok(()));
     }
 }
