@@ -640,6 +640,7 @@ pub use imu_temp_compensator::{
 };
 pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
+pub mod accel_six_point_cal;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
