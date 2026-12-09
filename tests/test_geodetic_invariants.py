@@ -1,0 +1,50 @@
+"""Deterministic invariant and boundary tests for geodetic_frame."""
+
+from __future__ import annotations
+
+import math
+import pytest
+
+from swarm_net.geodetic_frame import (
+    WGS84_B_M,
+    EcefPoint,
+    EnuVector,
+    GeodeticFrame,
+    LlaPoint,
+    ecef_chord_distance_m,
+    ecef_to_enu,
+    ecef_to_lla,
+    enu_to_ecef,
+    great_circle_distance_m,
+    lla_to_ecef,
+    wrap_lon_deg,
+)
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "alt"),
+    [
+        (0.0, 0.0, 0.0),
+        (39.92077, 32.85411, 850.0),
+        (-33.8688, 151.2093, 42.5),
+        (64.1466, -21.9426, -15.0),
+        (12.3456, 179.9999, 12000.0),
+    ],
+)
+def test_lla_ecef_roundtrip_precision(lat: float, lon: float, alt: float) -> None:
+    src = LlaPoint(lat_deg=lat, lon_deg=lon, alt_m=alt)
+    dst = ecef_to_lla(lla_to_ecef(src))
+    assert dst.lat_deg == pytest.approx(src.lat_deg, abs=1e-10)
+    assert dst.lon_deg == pytest.approx(wrap_lon_deg(src.lon_deg), abs=1e-10)
+    assert dst.alt_m == pytest.approx(src.alt_m, abs=1e-6)
+
+
+def test_lla_enu_vec3_roundtrip_precision() -> None:
+    origin = LlaPoint(lat_deg=41.0082, lon_deg=28.9784, alt_m=120.0)
+    target = LlaPoint(lat_deg=41.0200, lon_deg=28.9900, alt_m=250.0)
+    frame = GeodeticFrame(origin=origin)
+    vec = frame.to_vec3(target)
+    recovered = frame.vec3_to_lla(vec)
+    assert recovered.lat_deg == pytest.approx(target.lat_deg, abs=1e-10)
+    assert recovered.lon_deg == pytest.approx(target.lon_deg, abs=1e-10)
+    assert recovered.alt_m == pytest.approx(target.alt_m, abs=1e-6)
