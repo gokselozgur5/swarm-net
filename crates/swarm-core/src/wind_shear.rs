@@ -219,4 +219,49 @@ mod tests {
             WindShearAlert::Critical
         );
     }
+
+    #[test]
+    fn total_shear_uses_single_3d_gradient_without_axis_double_counting() {
+        let cfg = ShearConfig::default();
+
+        // Cruise pair: 15 m across, 1.2 m up, dv = 0.4 m/s -> gradient ~0.0266 (Nominal).
+        let a = sample(0.0, 0.0, 50.0, 5.0, 0.0, 0.0);
+        let b_high = sample(15.0, 0.0, 51.2, 5.4, 0.0, 0.0);
+        let b_low = sample(15.0, 0.0, 50.9, 5.4, 0.0, 0.0);
+        assert!((compute_total_shear(&a, &b_high, &cfg) - 0.4 / 226.44_f64.sqrt()).abs() < 1e-6);
+        assert_eq!(
+            evaluate_wind_shear(&[a, b_high], &cfg),
+            WindShearAlert::Nominal
+        );
+        assert_eq!(
+            evaluate_wind_shear(&[a, b_low], &cfg),
+            WindShearAlert::Nominal
+        );
+
+        // Diagonal pair: 5 m up, 5 m across, dv = 1.0 m/s -> gradient ~0.1414 (Advisory).
+        let d1 = sample(0.0, 0.0, 50.0, 5.0, 0.0, 0.0);
+        let d2 = sample(5.0, 0.0, 55.0, 6.0, 0.0, 0.0);
+        assert!((compute_total_shear(&d1, &d2, &cfg) - 1.0 / 50.0_f64.sqrt()).abs() < 1e-6);
+        assert_eq!(
+            evaluate_wind_shear(&[d1, d2], &cfg),
+            WindShearAlert::Advisory
+        );
+
+        // Near-vertical pair: 1 cm horizontal change across 1.0 m threshold must not jump alerts.
+        let v_a = sample(0.0, 0.0, 50.0, 5.0, 0.0, 0.0);
+        let v_b1 = sample(0.99, 0.0, 60.0, 6.0, 0.0, 0.0);
+        let v_b2 = sample(1.00, 0.0, 60.0, 6.0, 0.0, 0.0);
+        assert_eq!(
+            evaluate_wind_shear(&[v_a, v_b1], &cfg),
+            WindShearAlert::Advisory
+        );
+        assert_eq!(
+            evaluate_wind_shear(&[v_a, v_b2], &cfg),
+            WindShearAlert::Advisory
+        );
+        assert!(
+            (compute_total_shear(&v_a, &v_b1, &cfg) - compute_total_shear(&v_a, &v_b2, &cfg)).abs()
+                < 1e-3
+        );
+    }
 }
