@@ -79,3 +79,38 @@ pub fn evaluate_energy_budget(
         feasible,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_cfg() -> EnergyBudgetConfig {
+        EnergyBudgetConfig {
+            battery_capacity_wh: 100.0,
+            reserve_fraction: 0.2,
+            cruise_speed_mps: 20.0,
+            cruise_power_w: 200.0,
+        }
+    }
+
+    #[test]
+    fn feasible_with_headwind_margin() {
+        let rep = evaluate_energy_budget(&sample_cfg(), 0.7, 3600.0, 5.0).unwrap();
+        assert!(rep.feasible);
+        assert!((rep.remaining_energy_wh - 50.0).abs() < 1e-9);
+        assert!((rep.rtl_energy_required_wh - (200.0 * (3600.0 / 15.0) / 3600.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn infeasible_when_below_reserve() {
+        let rep = evaluate_energy_budget(&sample_cfg(), 0.15, 100.0, 0.0).unwrap();
+        assert!(!rep.feasible);
+        assert_eq!(rep.remaining_energy_wh, 0.0);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_excess_headwind() {
+        assert!(evaluate_energy_budget(&sample_cfg(), f64::NAN, 100.0, 0.0).is_err());
+        assert!(evaluate_energy_budget(&sample_cfg(), 0.8, 100.0, 20.0).is_err());
+    }
+}
