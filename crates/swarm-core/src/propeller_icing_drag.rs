@@ -66,8 +66,7 @@ pub fn estimate_icing_drag(
 ) -> Result<IcingDragEstimate, IcingDragError> {
     validate_inputs(lwc_g_m3, exposure_s, temp_c, base_hover_margin)?;
 
-    let in_icing_band =
-        temp_c <= config.icing_temp_upper_c && temp_c >= config.icing_temp_lower_c;
+    let in_icing_band = temp_c <= config.icing_temp_upper_c && temp_c >= config.icing_temp_lower_c;
     let ice_thickness_mm = if in_icing_band {
         config.accretion_rate_coeff * lwc_g_m3 * (exposure_s / 60.0)
     } else {
