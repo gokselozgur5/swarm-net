@@ -219,4 +219,23 @@ mod tests {
             mean_half.dx
         );
     }
+
+    #[test]
+    fn lucas_kanade_rejects_invalid_min_determinant_and_overflow() {
+        let frame = vec![0.0f32; 9];
+        for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            let cfg = FlowConfig {
+                min_determinant: bad,
+                ..FlowConfig::default()
+            };
+            assert_eq!(
+                estimate_flow_lucas_kanade(&frame, &frame, 3, 3, cfg),
+                Err(OpticalFlowError::NonPositiveParameter)
+            );
+        }
+        assert_eq!(
+            estimate_flow_lucas_kanade(&frame, &frame, usize::MAX, 3, FlowConfig::default()),
+            Err(OpticalFlowError::InvalidDimensions)
+        );
+    }
 }
