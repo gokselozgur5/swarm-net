@@ -692,7 +692,7 @@ pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceErr
 pub mod carrot_chasing_path;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
-    CarrotChasingOutput, Point2D,
+    CarrotChasingOutput,
 };
 
 #[cfg(test)]
