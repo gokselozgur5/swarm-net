@@ -57,6 +57,7 @@ pub mod biquad_notch_filter;
 pub mod bitfield_packer;
 pub mod blackbox_ring_buffer;
 pub mod boustrophedon;
+pub mod boustrophedon_survey;
 pub mod butterworth_biquad;
 pub mod buzzer_tone_queue;
 pub mod catmull_rom_spline;
