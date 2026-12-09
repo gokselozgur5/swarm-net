@@ -217,4 +217,23 @@ mod tests {
         assert_eq!(m.dropped_packets, 1);
         assert_eq!(sim.agents[0].state.pos.x, 0.0);
     }
+
+    #[test]
+    fn non_finite_or_negative_dt_does_not_corrupt_positions() {
+        for bad_dt in [f64::NAN, f64::INFINITY, -1.0] {
+            let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0))];
+            let tasks = vec![SimTask {
+                id: 10,
+                pos: Vec3::new(10.0, 0.0, 0.0),
+            }];
+            let cfg = SimConfig {
+                dt: bad_dt,
+                ..SimConfig::default()
+            };
+            let mut sim = SwarmSimulator::new(agents, tasks, JammingFilter::default(), cfg);
+            sim.step();
+            let pos = sim.agents[0].state.pos;
+            assert!(pos.x.is_finite() && pos.x == 0.0);
+        }
+    }
 }
