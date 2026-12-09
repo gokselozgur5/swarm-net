@@ -81,3 +81,42 @@ pub fn compute_overlapping_allan_variance(
         allan_deviations,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            validate_imu_samples(&[0.0, 0.0, 0.0], 0.0),
+            Err(AllanVarianceError::InvalidSampleRate(0.0))
+        );
+        assert_eq!(
+            validate_imu_samples(&[0.0, 0.0], 100.0),
+            Err(AllanVarianceError::InsufficientSamples(2))
+        );
+        assert!(matches!(
+            validate_imu_samples(&[0.0, f64::NAN, 0.0], 100.0),
+            Err(AllanVarianceError::NonFiniteSample { index: 1, .. })
+        ));
+    }
+
+    #[test]
+    fn constant_signal_has_zero_allan_variance() {
+        let samples = vec![1.5; 32];
+        let res = compute_overlapping_allan_variance(&samples, 100.0, None).unwrap();
+        assert_eq!(res.cluster_sizes, vec![1, 2, 4, 8]);
+        assert!(res.allan_variances.iter().all(|&v| v == 0.0));
+        assert!(res.allan_deviations.iter().all(|&d| d == 0.0));
+    }
+
+    #[test]
+    fn alternating_signal_matches_exact_avar() {
+        let samples = vec![1.0, -1.0, 1.0, -1.0, 1.0];
+        let res = compute_overlapping_allan_variance(&samples, 10.0, Some(&[1])).unwrap();
+        assert_eq!(res.taus_s, vec![0.1]);
+        assert!((res.allan_variances[0] - 2.0).abs() < 1e-12);
+        assert!((res.allan_deviations[0] - 2.0_f64.sqrt()).abs() < 1e-12);
+    }
+}
