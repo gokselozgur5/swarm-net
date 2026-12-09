@@ -65,10 +65,16 @@ class QuarantineConfig:
             raise ValueError("quarantine_threshold must be < probation_threshold")
         if self.max_speed_mps <= 0.0 or not math.isfinite(self.max_speed_mps):
             raise ValueError("max_speed_mps must be finite and > 0")
-        if self.position_tolerance_m < 0.0 or self.cooldown_s < 0.0 or self.trust_decay_rate_per_s < 0.0:
-            raise ValueError("tolerance, cooldown, and decay rate must be non-negative")
-        if self.critical_sig_failures < 1 or self.rehab_clean_streak < 1 or self.critical_jump_factor < 1.0:
-            raise ValueError("failure counts >= 1 and critical_jump_factor >= 1.0 required")
+        non_neg = (
+            self.position_tolerance_m,
+            self.cooldown_s,
+            self.trust_decay_rate_per_s,
+            self.stale_grace_s,
+        )
+        if not all(math.isfinite(v) and v >= 0.0 for v in non_neg):
+            raise ValueError("tolerance, cooldown, stale_grace_s, and decay rate must be finite and non-negative")
+        if self.critical_sig_failures < 1 or self.rehab_clean_streak < 1 or not math.isfinite(self.critical_jump_factor) or self.critical_jump_factor < 1.0:
+            raise ValueError("failure counts >= 1 and finite critical_jump_factor >= 1.0 required")
 
 
 @dataclass(frozen=True)
