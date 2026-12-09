@@ -579,6 +579,10 @@ pub mod mag_declination_grid;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
+pub mod parachute_deploy_logic;
+pub use parachute_deploy_logic::{
+    validate_config, validate_telemetry, ChuteDeployConfig, ChuteDeployError, ChuteDeployState,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
