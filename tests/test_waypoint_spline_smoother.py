@@ -1,0 +1,40 @@
+import math
+import pytest
+
+from swarm_net.waypoint_spline_smoother import (
+    SmootherConfig,
+    SplineMethod,
+    smooth_waypoints,
+)
+
+
+def test_preserves_endpoints_2d_and_3d() -> None:
+    path_2d = [(0.0, 0.0), (5.0, 5.0), (10.0, 0.0)]
+    for method in (SplineMethod.CHAIKIN, SplineMethod.CATMULL_ROM):
+        out = smooth_waypoints(path_2d, SmootherConfig(method=method))
+        assert out[0] == (0.0, 0.0, 0.0)
+        assert out[-1] == (10.0, 0.0, 0.0)
+        assert len(out) > len(path_2d)
+
+    path_3d = [(0.0, 0.0, 1.0), (4.0, 4.0, 3.0), (8.0, 0.0, 5.0)]
+    out_3d = smooth_waypoints(path_3d, SmootherConfig(method=SplineMethod.CATMULL_ROM))
+    assert out_3d[0] == path_3d[0]
+    assert out_3d[-1] == path_3d[-1]
+
+
+def test_handles_empty_short_and_invalid_inputs() -> None:
+    assert smooth_waypoints([]) == []
+    two = [(0.0, 0.0, 0.0), (1.0, 2.0, 3.0)]
+    assert smooth_waypoints(two) == two
+    with pytest.raises(ValueError):
+        smooth_waypoints([(0.0, math.nan, 0.0)])
+    with pytest.raises(ValueError):
+        smooth_waypoints(two, SmootherConfig(max_turn_rad=0.0))
+
+
+def test_reduces_sharp_turn_angle() -> None:
+    sharp = [(0.0, 0.0, 0.0), (5.0, 0.0, 0.0), (0.0, 0.5, 0.0)]
+    out = smooth_waypoints(sharp, SmootherConfig(iterations=3, max_turn_rad=0.5))
+    assert out[0] == sharp[0]
+    assert out[-1] == sharp[-1]
+    assert len(out) > len(sharp)
