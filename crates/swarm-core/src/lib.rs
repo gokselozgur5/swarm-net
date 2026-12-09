@@ -108,6 +108,7 @@ pub mod payload_sling;
 pub mod pid;
 pub mod poly_fence;
 pub mod propeller_efficiency;
+pub mod propeller_icing_drag;
 pub mod relay;
 pub mod replay;
 pub mod rf_link_handover;
