@@ -81,6 +81,9 @@ def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
     for idx, wp in enumerate(raw_wps):
         if not isinstance(wp, dict):
             raise ValueError(f"waypoint {idx} must be a JSON object")
+        missing = [axis for axis in ("x", "y", "z") if axis not in wp]
+        if missing:
+            raise ValueError(f"waypoint {idx} missing required coordinates: {', '.join(missing)}")
         x = _parse_float(wp["x"], f"waypoint {idx} x")
         y = _parse_float(wp["y"], f"waypoint {idx} y")
         z = _parse_float(wp["z"], f"waypoint {idx} z")
