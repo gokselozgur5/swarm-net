@@ -118,6 +118,7 @@ pub mod ota;
 pub mod parabolic_landing;
 pub mod path_astar;
 pub mod payload;
+pub mod propeller_thrust_eff;
 pub mod payload_cg_trim;
 pub mod payload_sling;
 pub mod pid;
