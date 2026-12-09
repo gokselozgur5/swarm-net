@@ -54,6 +54,12 @@ class TestCollisionAvoidance(unittest.TestCase):
         vec = compute_separation_vector(me, [near], cfg)
         self.assertAlmostEqual(abs(vec.x), 3.0, places=5)
 
+    def test_non_finite_coordinates_ignored(self) -> None:
+        me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
+        bad = DroneState("d2", Vec3(float("nan"), 0.0, 0.0))
+        vec = compute_separation_vector(me, [bad])
+        self.assertEqual(vec, Vec3(0.0, 0.0, 0.0))
+
 
 if __name__ == "__main__":
     unittest.main()
