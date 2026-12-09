@@ -124,3 +124,11 @@ def test_shared_key_isolates_per_sender_windows_and_binds_mac() -> None:
 
     spoofed = replace(f_b2, sender_id="drone-c")
     assert receiver.verify(spoofed) is False
+
+
+def test_opaque_nonces_bounded_by_capacity() -> None:
+    window = NonceWindow(capacity=64)
+    for idx in range(10000):
+        assert window.accept(f"opaque-{idx}") is True
+    assert len(window._opaque_seen) <= 64
+    assert window.accept("opaque-9999") is False
