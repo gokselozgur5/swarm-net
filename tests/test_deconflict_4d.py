@@ -120,3 +120,19 @@ def test_deconflict_continues_after_unresolvable_pair() -> None:
     assert len(res.residual_conflicts) == 1
     assert {res.residual_conflicts[0].agent_a, res.residual_conflicts[0].agent_b} == {"A", "B"}
 
+
+def test_shared_end_time_conflict_detected_with_non_binary_dt() -> None:
+    a = Trajectory4D(
+        agent_id="A",
+        waypoints=(Waypoint4D(-20.0, 0.0, 0.0, 0.0), Waypoint4D(0.0, 0.0, 0.0, 0.3)),
+    )
+    b = Trajectory4D(
+        agent_id="B",
+        waypoints=(Waypoint4D(20.0, 0.0, 0.0, 0.0), Waypoint4D(0.0, 0.0, 0.0, 0.3)),
+    )
+    conflicts = detect_conflicts([a, b], min_sep=5.0, dt=0.1)
+    assert len(conflicts) == 1
+    assert conflicts[0].t == pytest.approx(0.3)
+    assert conflicts[0].distance == pytest.approx(0.0)
+
+

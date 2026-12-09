@@ -319,4 +319,26 @@ mod tests {
             DeconflictError::UnresolvableConflict("hover".into(), "crosser".into())
         );
     }
+
+    #[test]
+    fn shared_end_time_conflict_detected_with_non_binary_dt() {
+        let cfg = DeconflictConfig {
+            min_separation_m: 5.0,
+            sample_dt_s: 0.1,
+            shift_step_s: 0.5,
+            max_shifts: 4,
+        };
+        let a = Trajectory4D {
+            id: "a".into(),
+            waypoints: vec![wp(-20.0, 0.0, 0.0, 0.0), wp(0.0, 0.0, 0.0, 0.3)],
+        };
+        let b = Trajectory4D {
+            id: "b".into(),
+            waypoints: vec![wp(20.0, 0.0, 0.0, 0.0), wp(0.0, 0.0, 0.0, 0.3)],
+        };
+        let conflicts = detect_conflicts(&[a, b], cfg).unwrap();
+        assert_eq!(conflicts.len(), 1);
+        assert!((conflicts[0].time_s - 0.3).abs() < 1e-9);
+        assert!(conflicts[0].distance_m < 1e-9);
+    }
 }
