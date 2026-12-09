@@ -66,4 +66,25 @@ impl IlosGuidance {
     pub fn reset(&mut self) {
         self.y_int_m = 0.0;
     }
+
+    pub fn step(
+        &mut self,
+        cross_track_m: f64,
+        path_angle_rad: f64,
+        dt_s: f64,
+    ) -> Result<f64, LosGuidanceError> {
+        Self::validate_step(cross_track_m, path_angle_rad, dt_s)?;
+        let delta = self.config.lookahead_m;
+        let shifted = cross_track_m + self.config.kappa * self.y_int_m;
+        let denom = delta * delta + shifted * shifted;
+        let y_int_dot = (delta * cross_track_m) / denom;
+        let raw_int = self.y_int_m + y_int_dot * dt_s;
+        self.y_int_m = raw_int.clamp(-self.config.max_integral_m, self.config.max_integral_m);
+        let los_angle = (cross_track_m + self.config.kappa * self.y_int_m).atan2(delta);
+        Ok(wrap_pi(path_angle_rad - los_angle))
+    }
+}
+
+pub fn wrap_pi(angle_rad: f64) -> f64 {
+    (angle_rad + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
 }
