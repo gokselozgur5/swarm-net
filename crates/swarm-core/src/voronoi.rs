@@ -134,4 +134,20 @@ mod tests {
         let sites = vec![Point2D::new(3.0, 4.0)];
         assert_eq!(lloyd_step(&sites, bounds, 0), sites);
     }
+
+    #[test]
+    fn lloyd_handles_inverted_and_nan_bounds_without_panicking() {
+        let sites = vec![Point2D::new(1.0, 1.0), Point2D::new(2.0, 2.0)];
+        let inverted_y = BoundingBox::new(0.0, 0.0, 100.0, 50.0);
+        assert_eq!(lloyd_step(&sites, inverted_y, 10), sites);
+
+        let inverted_x = BoundingBox::new(10.0, 0.0, 0.0, 10.0);
+        assert_eq!(lloyd_step(&sites[..1], inverted_x, 4), sites[..1]);
+
+        let nan_bounds = BoundingBox::new(0.0, f64::NAN, 0.0, 10.0);
+        assert_eq!(lloyd_relax(&sites[..1], nan_bounds, 4, 1), sites[..1]);
+
+        let inf_bounds = BoundingBox::new(0.0, f64::INFINITY, 0.0, 10.0);
+        assert_eq!(lloyd_step(&sites[..1], inf_bounds, 4), sites[..1]);
+    }
 }
