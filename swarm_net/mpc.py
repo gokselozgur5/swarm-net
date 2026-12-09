@@ -17,6 +17,16 @@ class MPCConfig:
     r_acc: float = 0.1
     max_accel: float = 5.0
 
+    def __post_init__(self) -> None:
+        if self.horizon <= 0:
+            raise ValueError("horizon must be positive")
+        if self.dt <= 0.0:
+            raise ValueError("dt must be positive")
+        if self.r_acc < 0.0:
+            raise ValueError("r_acc must be non-negative")
+        if self.max_accel < 0.0:
+            raise ValueError("max_accel must be non-negative")
+
 
 @dataclass(frozen=True)
 class MPCState:
