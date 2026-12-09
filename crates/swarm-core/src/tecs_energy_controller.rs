@@ -132,3 +132,45 @@ impl TecsEnergyController {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let mut ctrl = TecsEnergyController::new(TecsConfig::default());
+        assert!(ctrl.update(0.0, 20.0, 0.0, 0.0, 0.1).is_err());
+        assert!(ctrl.update(20.0, -1.0, 0.0, 0.0, 0.1).is_err());
+        assert!(ctrl.update(20.0, 20.0, 0.0, 0.0, 0.0).is_err());
+        assert!(ctrl.update(f64::NAN, 20.0, 0.0, 0.0, 0.1).is_err());
+        assert!(ctrl.update(20.0, 20.0, f64::INFINITY, 0.0, 0.1).is_err());
+    }
+
+    #[test]
+    fn test_climb_increases_throttle_and_pitch() {
+        let mut ctrl = TecsEnergyController::new(TecsConfig::default());
+        let out = ctrl.update(20.0, 20.0, 0.0, 2.0, 0.1).unwrap();
+        assert!(out.throttle > 0.0);
+        assert!(out.pitch_rad > 0.0);
+        assert!(out.total_energy_rate_err > 0.0);
+    }
+
+    #[test]
+    fn test_airspeed_increase_increases_throttle_and_lowers_pitch() {
+        let mut ctrl = TecsEnergyController::new(TecsConfig::default());
+        let out = ctrl.update(15.0, 25.0, 0.0, 0.0, 0.5).unwrap();
+        assert!(out.throttle > 0.0);
+        assert!(out.pitch_rad < 0.0);
+    }
+
+    #[test]
+    fn test_reset_clears_integrators() {
+        let mut ctrl = TecsEnergyController::new(TecsConfig::default());
+        let _ = ctrl.update(20.0, 20.0, 0.0, 2.0, 0.1).unwrap();
+        ctrl.reset();
+        let out = ctrl.update(20.0, 20.0, 0.0, 0.0, 0.1).unwrap();
+        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.pitch_rad, 0.0);
+    }
+}
