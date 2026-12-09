@@ -19,6 +19,8 @@ class BaroConfig:
     def __post_init__(self) -> None:
         if not math.isfinite(self.qnh_hpa) or self.qnh_hpa <= 0.0:
             raise ValueError("QNH must be finite and positive")
+        if not math.isfinite(self.vario_alpha) or not (0.0 < self.vario_alpha <= 1.0):
+            raise ValueError("vario_alpha must be finite and in (0.0, 1.0]")
 
 
 @dataclass(frozen=True)
