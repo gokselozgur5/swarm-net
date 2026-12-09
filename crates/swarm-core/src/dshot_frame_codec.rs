@@ -92,21 +92,43 @@ mod tests {
 
     #[test]
     fn rejects_out_of_range_throttle() {
-        assert_eq!(encode_dshot_frame(2048, false), Err(DShotError::ThrottleOutOfRange(2048)));
-        assert_eq!(encode_normalized_throttle(1.01, false), Err(DShotError::NormalizedOutOfRange));
-        assert_eq!(encode_normalized_throttle(f64::NAN, false), Err(DShotError::NormalizedOutOfRange));
+        assert_eq!(
+            encode_dshot_frame(2048, false),
+            Err(DShotError::ThrottleOutOfRange(2048))
+        );
+        assert_eq!(
+            encode_normalized_throttle(1.01, false),
+            Err(DShotError::NormalizedOutOfRange)
+        );
+        assert_eq!(
+            encode_normalized_throttle(f64::NAN, false),
+            Err(DShotError::NormalizedOutOfRange)
+        );
     }
 
     #[test]
     fn rejects_corrupted_crc() {
         let raw = encode_dshot_frame(1000, true).unwrap();
         let corrupted = raw ^ 0x0001;
-        assert!(matches!(decode_dshot_frame(corrupted), Err(DShotError::InvalidCrc { .. })));
+        assert!(matches!(
+            decode_dshot_frame(corrupted),
+            Err(DShotError::InvalidCrc { .. })
+        ));
     }
 
     #[test]
     fn normalized_throttle_mapping() {
-        assert_eq!(decode_dshot_frame(encode_normalized_throttle(0.0, false).unwrap()).unwrap().throttle, 0);
-        assert_eq!(decode_dshot_frame(encode_normalized_throttle(1.0, false).unwrap()).unwrap().throttle, 2047);
+        assert_eq!(
+            decode_dshot_frame(encode_normalized_throttle(0.0, false).unwrap())
+                .unwrap()
+                .throttle,
+            0
+        );
+        assert_eq!(
+            decode_dshot_frame(encode_normalized_throttle(1.0, false).unwrap())
+                .unwrap()
+                .throttle,
+            2047
+        );
     }
 }
