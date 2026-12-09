@@ -622,6 +622,7 @@ pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
 pub mod vtx_channel_deconflict;
+pub mod imu_allan_variance;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
