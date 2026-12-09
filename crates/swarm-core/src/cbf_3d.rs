@@ -35,6 +35,9 @@ pub fn barrier_value(pos: Vec3, obstacle: Vec3, safety_radius: f64) -> f64 {
     diff.dot(diff) - safety_radius * safety_radius
 }
 
+const MAX_PROJECTION_ITERS: usize = 256;
+const CONSTRAINT_TOL: f64 = 1e-9;
+
 /// Project nominal velocity `u_nom` onto the safe half-spaces of all obstacles.
 pub fn filter_velocity(
     pos: Vec3,
@@ -46,18 +49,25 @@ pub fn filter_velocity(
         return Err(CbfError::InvalidConfig("parameters must be positive"));
     }
     let mut u = u_nom;
-    for &obs in obstacles {
-        let diff = pos.sub(obs);
-        let dist_sq = diff.dot(diff);
-        if dist_sq < 1e-12 {
-            continue;
+    for _ in 0..MAX_PROJECTION_ITERS {
+        let mut violated = false;
+        for &obs in obstacles {
+            let diff = pos.sub(obs);
+            let dist_sq = diff.dot(diff);
+            if dist_sq < 1e-12 {
+                continue;
+            }
+            let h = dist_sq - cfg.safety_radius * cfg.safety_radius;
+            let grad_dot_u = 2.0 * diff.dot(u);
+            let rhs = -cfg.alpha * h;
+            if grad_dot_u + CONSTRAINT_TOL < rhs {
+                let step = (rhs - grad_dot_u) / (4.0 * dist_sq);
+                u = u.add(diff.scale(2.0 * step));
+                violated = true;
+            }
         }
-        let h = dist_sq - cfg.safety_radius * cfg.safety_radius;
-        let grad_dot_u = 2.0 * diff.dot(u);
-        let rhs = -cfg.alpha * h;
-        if grad_dot_u < rhs {
-            let step = (rhs - grad_dot_u) / (4.0 * dist_sq);
-            u = u.add(diff.scale(2.0 * step));
+        if !violated {
+            break;
         }
     }
     Ok(u.clamp_norm(cfg.max_speed))
