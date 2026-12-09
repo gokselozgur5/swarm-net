@@ -136,6 +136,7 @@ pub mod rotor_fault;
 pub mod rssi_kalman_smoother;
 pub mod rth_energy_corridor;
 pub mod rtk_gps;
+pub mod runway_takeoff_roll;
 pub mod safe_landing_scorer;
 pub mod sar_grid;
 pub mod sar_probability_map;
