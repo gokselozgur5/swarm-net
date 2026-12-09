@@ -72,11 +72,24 @@ def compute_corridor_slots(
     ]
 
 
+def _validate_agents(agents: Sequence[FormationAgent]) -> None:
+    """Validate that all agent IDs are unique and positions are finite."""
+    seen: set[str] = set()
+    for agent in agents:
+        if agent.agent_id in seen:
+            raise ValueError(f"duplicate agent_id: {agent.agent_id!r}")
+        seen.add(agent.agent_id)
+        pos = agent.position
+        if not (math.isfinite(pos.x) and math.isfinite(pos.y) and math.isfinite(pos.z)):
+            raise ValueError(f"agent position must be finite: {agent.agent_id!r}")
+
+
 def assign_formation_roles(
     agents: Sequence[FormationAgent],
     target_slots: Sequence[Vec3],
 ) -> tuple[dict[str, Vec3], float, tuple[str, ...]]:
     """Assign active agents to target slots with minimum Euclidean cost."""
+    _validate_agents(agents)
     active = [agent for agent in agents if agent.active]
     dropped = tuple(agent.agent_id for agent in agents if not agent.active)
     if not active:
@@ -176,6 +189,7 @@ def morph_formation(
     cfg: MorphConfig = MorphConfig(),
 ) -> MorphPlan:
     """Morph swarm into target formation with minimum-cost assignment and safe waypoints."""
+    _validate_agents(agents)
     active = [agent for agent in agents if agent.active]
     slots = compute_corridor_slots(
         kind, center, len(active), spacing=spacing, heading=heading, corridor_width=cfg.max_corridor_width
