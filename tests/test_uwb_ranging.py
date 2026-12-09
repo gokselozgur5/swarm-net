@@ -47,3 +47,26 @@ def test_trilaterate_3d_exact_and_degenerate() -> None:
     assert trilaterate_3d(anchors[:3]) is None
     coplanar = [(Vec3(float(i), 0.0, 0.0), float(i + 1)) for i in range(4)]
     assert trilaterate_3d(coplanar) is None
+
+
+def test_uwb_ranging_rejects_non_finite_and_negative_inputs():
+    import math
+    import pytest
+    from swarm_net.uwb_ranging import compute_ds_twr_tof
+
+    with pytest.raises(ValueError):
+        compute_ds_twr_tof(float("nan"), 1.0, 1.0, 1.0)
+    with pytest.raises(ValueError):
+        compute_ds_twr_tof(1.0, -0.5, 1.0, 1.0)
+
+    anchors = [
+        (Vec3(0.0, 0.0, 0.0), 1.0),
+        (Vec3(10.0, 0.0, 0.0), 1.0),
+        (Vec3(0.0, 10.0, 0.0), 1.0),
+        (Vec3(0.0, 0.0, 10.0), float("nan")),
+    ]
+    assert trilaterate_3d(anchors) is None
+    anchors[3] = (Vec3(0.0, 0.0, 10.0), -1.0)
+    assert trilaterate_3d(anchors) is None
+    anchors[3] = (Vec3(0.0, 0.0, float("inf")), 1.0)
+    assert trilaterate_3d(anchors) is None
