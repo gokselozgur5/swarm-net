@@ -88,11 +88,69 @@ pub fn encode_sbus(frame: &SbusFrame) -> Result<[u8; SBUS_FRAME_LEN], SbusError>
         }
     }
     let mut flags = 0u8;
-    if frame.ch17 { flags |= FLAG_CH17; }
-    if frame.ch18 { flags |= FLAG_CH18; }
-    if frame.frame_lost { flags |= FLAG_FRAME_LOST; }
-    if frame.failsafe { flags |= FLAG_FAILSAFE; }
+    if frame.ch17 {
+        flags |= FLAG_CH17;
+    }
+    if frame.ch18 {
+        flags |= FLAG_CH18;
+    }
+    if frame.frame_lost {
+        flags |= FLAG_FRAME_LOST;
+    }
+    if frame.failsafe {
+        flags |= FLAG_FAILSAFE;
+    }
     out[23] = flags;
     out[24] = SBUS_FOOTER;
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_channels_and_flags() {
+        let frame = SbusFrame {
+            channels: [
+                172, 992, 1811, 1000, 0, 2047, 512, 1024, 1500, 250, 750, 1250, 1750, 2000, 100,
+                1900,
+            ],
+            ch17: true,
+            ch18: false,
+            frame_lost: true,
+            failsafe: true,
+        };
+        let encoded = encode_sbus(&frame).unwrap();
+        assert_eq!(encoded[0], SBUS_HEADER);
+        assert_eq!(encoded[24], SBUS_FOOTER);
+        assert_eq!(decode_sbus(&encoded).unwrap(), frame);
+    }
+
+    #[test]
+    fn rejects_invalid_frames_and_channels() {
+        assert_eq!(decode_sbus(&[0u8; 24]), Err(SbusError::InvalidLength(24)));
+        let mut bad_hdr = [0u8; 25];
+        bad_hdr[0] = 0xAA;
+        assert_eq!(decode_sbus(&bad_hdr), Err(SbusError::InvalidHeader(0xAA)));
+        let mut bad_ftr = [0u8; 25];
+        bad_ftr[0] = SBUS_HEADER;
+        bad_ftr[24] = 0x01;
+        assert_eq!(decode_sbus(&bad_ftr), Err(SbusError::InvalidFooter(0x01)));
+        let mut bad_ch = SbusFrame {
+            channels: [992; 16],
+            ch17: false,
+            ch18: false,
+            frame_lost: false,
+            failsafe: false,
+        };
+        bad_ch.channels[3] = 2048;
+        assert_eq!(
+            encode_sbus(&bad_ch),
+            Err(SbusError::ChannelOutOfRange {
+                index: 3,
+                value: 2048
+            })
+        );
+    }
 }
