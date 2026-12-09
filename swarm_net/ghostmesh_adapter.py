@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import json
+import math
 import struct
 from typing import Any, Dict, Optional
 import zlib
@@ -104,6 +105,35 @@ def decode_wire_frame(raw: bytes) -> tuple[str, Dict[str, Any]]:
     return frame_type, data
 
 
+def _require_str(data: Dict[str, Any], key: str) -> str:
+    val = data.get(key)
+    if not isinstance(val, str):
+        raise ValueError(f"Field {key!r} must be a string")
+    return val
+
+def _require_int(data: Dict[str, Any], key: str) -> int:
+    val = data.get(key)
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"Field {key!r} must be an integer")
+    return val
+
+def _require_bool(val: Any, key: str) -> bool:
+    if not isinstance(val, bool):
+        raise ValueError(f"Field {key!r} must be a boolean")
+    return val
+
+def _require_finite(val: Any, key: str) -> float:
+    if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+        raise ValueError(f"Field {key!r} must be a finite number")
+    return float(val)
+
+def _require_vec3(data: Dict[str, Any], key: str) -> tuple[float, float, float]:
+    val = data.get(key)
+    if not isinstance(val, list) or len(val) != 3:
+        raise ValueError(f"Field {key!r} must be a 3-element list")
+    return (_require_finite(val[0], key), _require_finite(val[1], key), _require_finite(val[2], key))
+
+
 class GhostMeshAdapter:
     """Bridges swarm-net DroneState and Task models to ghostmesh wire frames."""
 
@@ -134,14 +164,16 @@ class GhostMeshAdapter:
         frame_type, data = decode_wire_frame(raw)
         if frame_type != FRAME_BEACON:
             raise ValueError(f"Expected beacon frame, got {frame_type!r}")
-        pos = data["pos"]
+        neighbors = data.get("neighbors", [])
+        if not isinstance(neighbors, list) or not all(isinstance(n, str) for n in neighbors):
+            raise ValueError("Field 'neighbors' must be a list of strings")
         return GhostBeacon(
-            node_id=str(data["node_id"]),
-            pos=(float(pos[0]), float(pos[1]), float(pos[2])),
-            battery=float(data["battery"]),
-            alive=bool(data["alive"]),
-            seq=int(data["seq"]),
-            neighbors=tuple(str(n) for n in data.get("neighbors", [])),
+            node_id=_require_str(data, "node_id"),
+            pos=_require_vec3(data, "pos"),
+            battery=_require_finite(data.get("battery"), "battery"),
+            alive=_require_bool(data.get("alive"), "alive"),
+            seq=_require_int(data, "seq"),
+            neighbors=tuple(neighbors),
         )
 
 
@@ -161,11 +193,13 @@ class GhostMeshAdapter:
         frame_type, data = decode_wire_frame(raw)
         if frame_type != FRAME_TASK:
             raise ValueError(f"Expected task frame, got {frame_type!r}")
-        target = data["target"]
+        assigned_to = data.get("assigned_to")
+        if assigned_to is not None and not isinstance(assigned_to, str):
+            raise ValueError("Field 'assigned_to' must be a string or None")
         return GhostTaskFrame(
-            task_id=str(data["task_id"]),
-            target=(float(target[0]), float(target[1]), float(target[2])),
-            priority=int(data["priority"]),
-            assigned_to=data.get("assigned_to"),
-            completed=bool(data.get("completed", False)),
+            task_id=_require_str(data, "task_id"),
+            target=_require_vec3(data, "target"),
+            priority=_require_int(data, "priority"),
+            assigned_to=assigned_to,
+            completed=_require_bool(data.get("completed", False), "completed"),
         )
