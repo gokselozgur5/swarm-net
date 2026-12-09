@@ -200,7 +200,7 @@ impl AirspeedCalibrator {
         air_density_kg_m3: f64,
     ) -> Result<AirspeedEstimate, AirspeedCalError> {
         let corrected_dp_pa = correct_differential_pressure_pa(raw_dp_pa, &self.calibration)?;
-        let ias_mps = dp_to_ias_mps(raw_dp_pa.max(0.0))?;
+        let ias_mps = dp_to_ias_mps(corrected_dp_pa)?;
         let cas_mps = dp_to_cas_mps(corrected_dp_pa)?;
         let tas_mps = cas_to_tas_mps(cas_mps, air_density_kg_m3)?;
         Ok(AirspeedEstimate {
