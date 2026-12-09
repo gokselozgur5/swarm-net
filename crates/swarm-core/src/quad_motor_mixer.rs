@@ -48,3 +48,44 @@ pub fn validate_command(cmd: &MixerCommand) -> Result<(), MixerError> {
     }
     Ok(())
 }
+
+/// Mix X-quadrotor commands into four motor PWM values with airmode desaturation.
+pub fn mix_quad_motors(cmd: MixerCommand, cfg: MixerConfig) -> Result<[u16; 4], MixerError> {
+    validate_config(&cfg)?;
+    validate_command(&cmd)?;
+
+    let mut m = [
+        cmd.thrust - cmd.roll + cmd.pitch + cmd.yaw,
+        cmd.thrust - cmd.roll - cmd.pitch - cmd.yaw,
+        cmd.thrust + cmd.roll - cmd.pitch + cmd.yaw,
+        cmd.thrust + cmd.roll + cmd.pitch - cmd.yaw,
+    ];
+
+    let min_v = m.iter().copied().fold(f64::INFINITY, f64::min);
+    let max_v = m.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let span = max_v - min_v;
+
+    if span > 1.0 {
+        for v in &mut m {
+            *v = (*v - min_v) / span;
+        }
+    } else if max_v > 1.0 {
+        let shift = max_v - 1.0;
+        for v in &mut m {
+            *v -= shift;
+        }
+    } else if min_v < 0.0 {
+        for v in &mut m {
+            *v -= min_v;
+        }
+    }
+
+    let pwm_span = (cfg.pwm_max - cfg.pwm_min) as f64;
+    let mut out = [cfg.pwm_min; 4];
+    for (i, v) in m.iter().enumerate() {
+        let clamped = v.clamp(0.0, 1.0);
+        let pwm = (cfg.pwm_min as f64 + clamped * pwm_span).round() as u16;
+        out[i] = pwm.clamp(cfg.pwm_min, cfg.pwm_max);
+    }
+    Ok(out)
+}
