@@ -1,5 +1,7 @@
 """Unit tests for cognitive FHSS spectrum sensing and channel hopping."""
 
+import math
+
 import pytest
 
 from swarm_net.spectrum_hop import SpectrumConfig, SpectrumHopper
@@ -42,3 +44,18 @@ def test_validation_errors() -> None:
     hopper = SpectrumHopper()
     with pytest.raises(ValueError):
         hopper.sense(999, noise_dbm=-80.0)
+
+
+@pytest.mark.parametrize("bad_noise", [math.nan, float("-inf"), float("inf")])
+def test_sense_rejects_non_finite_noise_dbm(bad_noise: float) -> None:
+    cfg = SpectrumConfig(channels=(1, 6, 11), jam_rssi_threshold_dbm=-65.0)
+    hopper = SpectrumHopper(cfg)
+    hopper.sense(1, noise_dbm=-40.0)
+    assert hopper.is_jammed(1)
+    with pytest.raises(ValueError, match="noise_dbm"):
+        hopper.sense(1, noise_dbm=bad_noise)
+    assert hopper.is_jammed(1)
+    for _ in range(5):
+        hopper.sense(1, noise_dbm=-30.0)
+    assert hopper.is_jammed(1)
+    assert hopper.healthy_channels() == [6, 11]
