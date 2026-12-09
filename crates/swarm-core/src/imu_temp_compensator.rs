@@ -48,3 +48,40 @@ impl ImuTempConfig {
         Ok(temp_c - self.ref_temp_c)
     }
 }
+
+fn eval_poly2(c: &[f64; 3], dt: f64) -> Result<f64, ImuTempError> {
+    if !c[0].is_finite() || !c[1].is_finite() || !c[2].is_finite() {
+        return Err(ImuTempError::InvalidConfig);
+    }
+    Ok(c[0] + c[1] * dt + c[2] * dt * dt)
+}
+
+fn compensate_axes(
+    raw: &[f64; 3],
+    bias_poly: &[[f64; 3]; 3],
+    scale_poly: &[[f64; 3]; 3],
+    dt: f64,
+) -> Result<[f64; 3], ImuTempError> {
+    let mut out = [0.0; 3];
+    for i in 0..3 {
+        if !raw[i].is_finite() {
+            return Err(ImuTempError::InvalidSample);
+        }
+        let bias = eval_poly2(&bias_poly[i], dt)?;
+        let scale = eval_poly2(&scale_poly[i], dt)?;
+        out[i] = (raw[i] - bias) * scale;
+    }
+    Ok(out)
+}
+
+/// Apply 2nd-order polynomial temperature bias and scale compensation.
+pub fn compensate_imu(cfg: &ImuTempConfig, sample: &ImuSample) -> Result<ImuSample, ImuTempError> {
+    let dt = cfg.validate_temp(sample.temp_c)?;
+    let gyro = compensate_axes(&sample.gyro, &cfg.gyro_bias, &cfg.gyro_scale, dt)?;
+    let accel = compensate_axes(&sample.accel, &cfg.accel_bias, &cfg.accel_scale, dt)?;
+    Ok(ImuSample {
+        temp_c: sample.temp_c,
+        gyro,
+        accel,
+    })
+}
