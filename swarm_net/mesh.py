@@ -72,13 +72,23 @@ class MeshNetwork:
             if not isinstance(src.neighbors, set):
                 src.neighbors = set()
             src.neighbors.clear()
-            if not src.is_alive() or src_id in self.jammed_nodes or not src.position_is_finite():
+            if (
+                not src.is_alive()
+                or src_id in self.jammed_nodes
+                or (isinstance(src.drone_id, str) and src.drone_id in self.jammed_nodes)
+                or not src.position_is_finite()
+            ):
                 continue
             for dst_id in ids:
                 if src_id == dst_id or dst_id in self.jammed_nodes:
                     continue
                 dst = drones[dst_id]
-                if not isinstance(dst, DroneState) or not dst.is_alive() or not dst.position_is_finite():
+                if (
+                    not isinstance(dst, DroneState)
+                    or not dst.is_alive()
+                    or (isinstance(dst.drone_id, str) and dst.drone_id in self.jammed_nodes)
+                    or not dst.position_is_finite()
+                ):
                     continue
                 span = _opened_number(self.comm_range)
                 if isinstance(span, bool) or not isinstance(span, (int, float)):
@@ -97,4 +107,5 @@ class MeshNetwork:
                         or not isinstance(rolled, (int, float))
                         or rolled >= loss
                     ):
-                        src.neighbors.add(dst_id)
+                        peer_id = dst.drone_id if isinstance(dst.drone_id, str) and dst.drone_id else dst_id
+                        src.neighbors.add(peer_id)
