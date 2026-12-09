@@ -11,10 +11,15 @@ pub struct JamZone {
 impl JamZone {
     /// Create a new jamming zone with clamped loss probability [0.0, 1.0].
     pub fn new(center: Vec3, radius: f64, loss_prob: f64) -> Self {
+        let loss_prob = if loss_prob.is_nan() {
+            0.0
+        } else {
+            loss_prob.clamp(0.0, 1.0)
+        };
         Self {
             center,
             radius: radius.max(0.0),
-            loss_prob: loss_prob.clamp(0.0, 1.0),
+            loss_prob,
         }
     }
 
