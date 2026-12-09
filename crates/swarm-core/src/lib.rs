@@ -89,6 +89,7 @@ pub mod lidar;
 pub mod lidar_ground_plane;
 pub mod link_budget;
 pub mod lipo_cell_imbalance;
+pub mod lipo_dcir_estimator;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
 pub mod mag_cal;
