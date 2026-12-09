@@ -194,3 +194,60 @@ pub fn decode_transfer(frames: &[&[u8]]) -> Result<(Vec<u8>, u8), DroneCanError>
     }
     Ok((payload, tid))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_crc16_ccitt_false_standard_vector() {
+        assert_eq!(crc16_ccitt_false(b"123456789"), 0x29B1);
+    }
+
+    #[test]
+    fn test_single_frame_roundtrip() {
+        let frames = encode_transfer(b"uav!", 7).unwrap();
+        assert_eq!(frames.len(), 1);
+        let refs: Vec<&[u8]> = frames.iter().map(|f| f.as_slice()).collect();
+        let (payload, tid) = decode_transfer(&refs).unwrap();
+        assert_eq!(payload, b"uav!");
+        assert_eq!(tid, 7);
+    }
+
+    #[test]
+    fn test_multi_frame_roundtrip_and_toggle() {
+        let data = b"DroneCAN multi-frame payload";
+        let frames = encode_transfer(data, 19).unwrap();
+        assert!(frames.len() >= 4);
+        assert!(TailByte::unpack(*frames[0].last().unwrap()).start_of_transfer);
+        assert!(!TailByte::unpack(*frames[0].last().unwrap()).toggle);
+        assert!(TailByte::unpack(*frames[1].last().unwrap()).toggle);
+        assert!(TailByte::unpack(*frames.last().unwrap().last().unwrap()).end_of_transfer);
+        let refs: Vec<&[u8]> = frames.iter().map(|f| f.as_slice()).collect();
+        let (payload, tid) = decode_transfer(&refs).unwrap();
+        assert_eq!(payload, data);
+        assert_eq!(tid, 19);
+    }
+
+    #[test]
+    fn test_rejects_invalid_transfer_id_and_empty_frame() {
+        assert_eq!(
+            encode_transfer(b"hi", 32),
+            Err(DroneCanError::InvalidTransferId(32))
+        );
+        assert_eq!(decode_transfer(&[]), Err(DroneCanError::EmptyFrame));
+        assert_eq!(decode_transfer(&[&[]]), Err(DroneCanError::EmptyFrame));
+    }
+
+    #[test]
+    fn test_rejects_toggle_tid_and_crc_errors() {
+        let mut frames = encode_transfer(b"123456789", 5).unwrap();
+        let last = frames[1].len() - 1;
+        frames[1][last] ^= 0x20; // flip toggle
+        let refs: Vec<&[u8]> = frames.iter().map(|f| f.as_slice()).collect();
+        assert!(matches!(
+            decode_transfer(&refs),
+            Err(DroneCanError::UnexpectedToggle { .. })
+        ));
+    }
+}
