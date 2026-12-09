@@ -40,3 +40,30 @@ def test_localize_jammer_edge_cases() -> None:
     ]
     with pytest.raises(ValueError):
         localize_jammer(collinear)
+
+
+def test_localize_jammer_ignores_zero_weight_outlier_any_order() -> None:
+    jx, jy = 40.0, 30.0
+    nodes = [(0.0, 0.0), (100.0, 0.0), (0.0, 100.0), (100.0, 100.0)]
+    good = [RssiMeasurement(x, y, _synth_rssi(x, y, jx, jy)) for x, y in nodes]
+    outlier = RssiMeasurement(20.0, 80.0, -95.0, weight=0.0)
+    est_last = localize_jammer([*good, outlier])
+    est_first = localize_jammer([outlier, *good])
+    assert math.hypot(est_last[0] - jx, est_last[1] - jy) < 1e-4
+    assert math.hypot(est_first[0] - jx, est_first[1] - jy) < 1e-4
+    assert math.isclose(est_first[0], est_last[0], abs_tol=1e-6)
+    assert math.isclose(est_first[1], est_last[1], abs_tol=1e-6)
+
+
+def test_localize_jammer_rejects_non_finite_and_negative_weight() -> None:
+    base = [
+        RssiMeasurement(0.0, 0.0, -40.0),
+        RssiMeasurement(100.0, 0.0, -45.0),
+        RssiMeasurement(0.0, 100.0, -50.0),
+    ]
+    with pytest.raises(ValueError):
+        localize_jammer([RssiMeasurement(0.0, 0.0, math.nan), *base[1:]])
+    with pytest.raises(ValueError):
+        localize_jammer([RssiMeasurement(0.0, 0.0, -40.0, weight=math.inf), *base[1:]])
+    with pytest.raises(ValueError):
+        localize_jammer([RssiMeasurement(0.0, 0.0, -40.0, weight=-1.0), *base[1:]])
