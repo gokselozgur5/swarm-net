@@ -136,3 +136,8 @@ def test_shared_end_time_conflict_detected_with_non_binary_dt() -> None:
     assert conflicts[0].distance == pytest.approx(0.0)
 
 
+def test_detect_conflicts_empty_waypoints() -> None:
+    assert detect_conflicts([Trajectory4D("a", ())]) == []
+    assert detect_conflicts([Trajectory4D("a", ()), Trajectory4D("b", ())]) == []
+
+
