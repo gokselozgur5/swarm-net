@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 import math
 from typing import Optional, Sequence
@@ -43,6 +44,7 @@ class BearingObservation:
     elevation_rad: float = 0.0
     confidence: float = 1.0
     beacon_id: Optional[int] = None
+    timestamp_s: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -422,23 +424,58 @@ class OpticalBeaconTracker:
         self,
         strobe_config: StrobeConfig = StrobeConfig(),
         triangulation_config: TriangulationConfig = TriangulationConfig(),
+        max_bearings_per_observer: int = 16,
+        bearing_ttl_s: Optional[float] = None,
     ) -> None:
         validate_strobe_config(strobe_config)
         validate_triangulation_config(triangulation_config)
+        if isinstance(max_bearings_per_observer, bool) or max_bearings_per_observer < 1:
+            raise ValueError("max_bearings_per_observer must be a positive integer")
+        if bearing_ttl_s is not None and (not math.isfinite(bearing_ttl_s) or bearing_ttl_s <= 0.0):
+            raise ValueError("bearing_ttl_s must be finite and positive when specified")
         self.strobe_config = strobe_config
         self.triangulation_config = triangulation_config
-        self._observations: dict[int, list[BearingObservation]] = {}
+        self.max_bearings_per_observer = max_bearings_per_observer
+        self.bearing_ttl_s = bearing_ttl_s
+        self._observations: dict[int, dict[str, deque[BearingObservation]]] = {}
 
     def add_bearing(self, obs: BearingObservation) -> None:
-        """Record a validated bearing observation associated with a beacon ID."""
+        """Record a validated bearing observation in a bounded per-observer window."""
         validate_bearing_observation(obs)
         if obs.beacon_id is None:
             raise ValueError("tracker observations must carry a beacon_id")
-        self._observations.setdefault(obs.beacon_id, []).append(obs)
+        if self.bearing_ttl_s is not None and obs.timestamp_s is not None:
+            self.prune(obs.timestamp_s - self.bearing_ttl_s, beacon_id=obs.beacon_id)
+        per_obs = self._observations.setdefault(obs.beacon_id, {})
+        per_obs.setdefault(obs.observer_id, deque(maxlen=self.max_bearings_per_observer)).append(obs)
+
+    def clear(self, beacon_id: Optional[int] = None) -> None:
+        """Remove stored bearings for one beacon or all tracked beacons."""
+        self._observations.clear() if beacon_id is None else self._observations.pop(beacon_id, None)
+
+    def prune(self, min_timestamp_s: float, beacon_id: Optional[int] = None) -> int:
+        """Drop timestamped bearings older than min_timestamp_s and return removed count."""
+        removed = 0
+        for bid in ([beacon_id] if beacon_id is not None else list(self._observations)):
+            per_obs = self._observations.get(bid, {})
+            for obs_id in list(per_obs):
+                win = per_obs[obs_id]
+                kept = deque((o for o in win if o.timestamp_s is None or o.timestamp_s >= min_timestamp_s), maxlen=self.max_bearings_per_observer)
+                removed += len(win) - len(kept)
+                if kept:
+                    per_obs[obs_id] = kept
+                else:
+                    del per_obs[obs_id]
+            if bid in self._observations and not per_obs:
+                del self._observations[bid]
+        return removed
+
+    def _beacon_observations(self, beacon_id: int) -> list[BearingObservation]:
+        return [o for win in self._observations.get(beacon_id, {}).values() for o in win]
 
     def localize_beacon(self, beacon_id: int, force_2d: Optional[bool] = None) -> OpticalLocalization:
         """Triangulate a single tracked beacon ID from accumulated bearings."""
-        obs = self._observations.get(beacon_id, ())
+        obs = self._beacon_observations(beacon_id)
         return triangulate_bearings(obs, self.triangulation_config, force_2d=force_2d, beacon_id=beacon_id)
 
     def ingest_strobe(
@@ -452,7 +489,8 @@ class OpticalBeaconTracker:
     ) -> list[StrobeFrame]:
         """Decode valid strobe frames and associate bearing rays with each ID."""
         frames = decode_strobe_stream(samples, self.strobe_config, require_valid_parity=True)
-        for beacon_id in dict.fromkeys(f.beacon_id for f in frames):
+        latest_ts: dict[int, float] = {f.beacon_id: f.frame_start_s for f in frames}
+        for beacon_id, ts in latest_ts.items():
             self.add_bearing(
                 BearingObservation(
                     observer_id=observer_id,
@@ -461,6 +499,7 @@ class OpticalBeaconTracker:
                     elevation_rad=elevation_rad,
                     confidence=confidence,
                     beacon_id=beacon_id,
+                    timestamp_s=ts,
                 )
             )
         return frames
@@ -468,7 +507,8 @@ class OpticalBeaconTracker:
     def localize_all(self, force_2d: Optional[bool] = None) -> dict[int, OpticalLocalization]:
         """Triangulate all tracked beacons that have at least 2 bearing rays."""
         results: dict[int, OpticalLocalization] = {}
-        for bid, obs in sorted(self._observations.items()):
+        for bid in sorted(self._observations.keys()):
+            obs = self._beacon_observations(bid)
             if len(obs) < 2:
                 continue
             try:
