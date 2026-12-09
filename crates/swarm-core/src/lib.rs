@@ -590,6 +590,10 @@ pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
+pub mod mavlink_crc_frame;
+pub use mavlink_crc_frame::{
+    validate_payload, MavlinkCrcError, MavlinkFrameHeader, MavlinkSeqTracker, MAX_PAYLOAD_LEN,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
