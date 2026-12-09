@@ -2,7 +2,13 @@
 
 import unittest
 
-from swarm_net.ghostmesh_adapter import GhostMeshAdapter, decode_wire_frame
+from swarm_net.ghostmesh_adapter import (
+    FRAME_BEACON,
+    FRAME_TASK,
+    GhostMeshAdapter,
+    decode_wire_frame,
+    encode_wire_frame,
+)
 from swarm_net.models import DroneState, Task, Vec3
 
 
@@ -44,3 +50,42 @@ class TestGhostMeshAdapter(unittest.TestCase):
         raw = adapter.encode_drone_state(DroneState("d7", Vec3(1.0, 2.0, 3.0)))
         self.assertEqual(raw[:6], b"GM01\x01\x01")
         self.assertEqual(len(raw), 16 + int.from_bytes(raw[14:16], "big"))
+
+    def test_decode_beacon_rejects_malformed_fields_with_value_error(self) -> None:
+        adapter = GhostMeshAdapter()
+        base = {"node_id": "u", "pos": [1, 2, 3], "battery": 80, "alive": True, "seq": 1}
+        bad_payloads = [
+            {},
+            {**base, "pos": [1]},
+            {**base, "pos": 5},
+            {**base, "pos": [float("nan"), 0.0, 0.0]},
+            {**base, "node_id": None},
+            {**base, "battery": None},
+            {**base, "alive": "false"},
+            {**base, "alive": [False]},
+            {**base, "seq": 1.9},
+            {**base, "neighbors": 5},
+        ]
+        for payload in bad_payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    adapter.decode_beacon(encode_wire_frame(FRAME_BEACON, payload))
+
+    def test_decode_task_rejects_malformed_fields_with_value_error(self) -> None:
+        adapter = GhostMeshAdapter()
+        base = {"task_id": "t1", "target": [1, 2, 3], "priority": 1, "assigned_to": None, "completed": False}
+        bad_payloads = [
+            {},
+            {**base, "target": [1]},
+            {**base, "target": [1, float("nan"), 3]},
+            {**base, "task_id": None},
+            {**base, "priority": 1.5},
+            {**base, "assigned_to": 5},
+            {**base, "assigned_to": ["x"]},
+            {**base, "completed": "false"},
+            {**base, "completed": [False]},
+        ]
+        for payload in bad_payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    adapter.decode_task(encode_wire_frame(FRAME_TASK, payload))
