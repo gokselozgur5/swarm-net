@@ -4,12 +4,16 @@ import math
 from swarm_net.models import Vec3
 
 
-def _validate_formation_args(count: int, spacing: float) -> None:
+def _validate_formation_args(
+    count: int, spacing: float, heading: float = 0.0
+) -> None:
     """Validate common formation parameters."""
     if count < 0:
         raise ValueError("count must be non-negative")
-    if spacing <= 0.0:
-        raise ValueError("spacing must be positive")
+    if not math.isfinite(spacing) or spacing <= 0.0:
+        raise ValueError("spacing must be finite and positive")
+    if not math.isfinite(heading):
+        raise ValueError("heading must be finite")
 
 
 def _rotate_xy(dx: float, dy: float, heading: float) -> tuple[float, float]:
@@ -23,7 +27,7 @@ def line_formation(
     center: Vec3, count: int, spacing: float = 5.0, heading: float = 0.0
 ) -> list[Vec3]:
     """Generate a centered linear formation along the heading axis."""
-    _validate_formation_args(count, spacing)
+    _validate_formation_args(count, spacing, heading)
     if count == 0:
         return []
     half = (count - 1) / 2.0
@@ -42,7 +46,7 @@ def vee_formation(
     Odd-indexed wingmen take +y (leader's left in ENU at heading 0) and
     even-indexed wingmen take -y, matching the Rust core convention.
     """
-    _validate_formation_args(count, spacing)
+    _validate_formation_args(count, spacing, heading)
     if count == 0:
         return []
     points = [center]
@@ -58,7 +62,7 @@ def grid_formation(
     center: Vec3, count: int, spacing: float = 5.0, heading: float = 0.0
 ) -> list[Vec3]:
     """Generate a centered square-ish grid formation."""
-    _validate_formation_args(count, spacing)
+    _validate_formation_args(count, spacing, heading)
     if count == 0:
         return []
     cols = math.ceil(math.sqrt(count))
@@ -77,7 +81,7 @@ def ring_formation(
     center: Vec3, count: int, spacing: float = 5.0, heading: float = 0.0
 ) -> list[Vec3]:
     """Generate a circular ring formation with chord spacing."""
-    _validate_formation_args(count, spacing)
+    _validate_formation_args(count, spacing, heading)
     if count == 0:
         return []
     if count == 1:
