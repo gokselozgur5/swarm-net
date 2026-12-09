@@ -84,3 +84,45 @@ pub fn evaluate_pack_balance(
         bleed_mask,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_and_invalid_voltages() {
+        let cfg = BalancerConfig::default();
+        assert_eq!(
+            evaluate_pack_balance(&[], &cfg),
+            Err(BalancerError::EmptyPack)
+        );
+        assert_eq!(
+            evaluate_pack_balance(&[3.8, f64::NAN], &cfg),
+            Err(BalancerError::InvalidVoltage(1))
+        );
+        assert_eq!(
+            evaluate_pack_balance(&[0.0, 3.8], &cfg),
+            Err(BalancerError::InvalidVoltage(0))
+        );
+    }
+
+    #[test]
+    fn balanced_pack_produces_no_bleed() {
+        let cfg = BalancerConfig::default();
+        let report = evaluate_pack_balance(&[4.10, 4.11, 4.12], &cfg).unwrap();
+        assert_eq!(report.status, BalanceStatus::Balanced);
+        assert_eq!(report.bleed_mask, vec![false, false, false]);
+    }
+
+    #[test]
+    fn balancing_and_critical_masks_bleed_high_cells() {
+        let cfg = BalancerConfig::default();
+        let bal = evaluate_pack_balance(&[3.85, 3.90, 3.86], &cfg).unwrap();
+        assert_eq!(bal.status, BalanceStatus::Balancing);
+        assert_eq!(bal.bleed_mask, vec![false, true, false]);
+
+        let crit = evaluate_pack_balance(&[3.70, 3.85, 3.92], &cfg).unwrap();
+        assert_eq!(crit.status, BalanceStatus::CriticalImbalance);
+        assert_eq!(crit.bleed_mask, vec![false, true, true]);
+    }
+}
