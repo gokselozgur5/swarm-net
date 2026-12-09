@@ -36,3 +36,15 @@ def test_insufficient_mics_raises():
 def test_collinear_mics_raises():
     with pytest.raises(ValueError, match="collinear"):
         estimate_doa([MicNode(0, 0, 0.0), MicNode(1, 0, 0.0), MicNode(2, 0, 0.0)])
+
+
+def test_invalid_inputs_raise():
+    valid = _simulate_mics([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)], 45.0)
+    with pytest.raises(ValueError):
+        estimate_doa(valid, c=0.0)
+    with pytest.raises(ValueError):
+        estimate_doa(valid, c=float("nan"))
+    with pytest.raises(ValueError):
+        estimate_doa([MicNode(0, 0, float("nan")), MicNode(1, 0, 0.0), MicNode(0, 1, 0.0)])
+    with pytest.raises(ValueError):
+        estimate_doa([MicNode(0, 0, 1.0), MicNode(1, 0, 1.0), MicNode(0, 1, 1.0)])
