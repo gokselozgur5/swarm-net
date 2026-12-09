@@ -465,4 +465,17 @@ mod tests {
             Err(DeclinationError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn wrap_helpers_never_return_excluded_upper_bound() {
+        assert_eq!(wrap_heading_deg(-1e-15), 0.0);
+        assert_eq!(wrap_heading_deg(-2.8e-14), 0.0);
+        assert_eq!(wrap_heading_rad(-1e-17), 0.0);
+        let below_neg_pi = f64::from_bits((-PI).to_bits() + 1);
+        assert_eq!(wrap_signed_rad(below_neg_pi), -PI);
+        assert_eq!(true_to_magnetic_deg(5.0, 5.000000000000001), 0.0);
+        assert_eq!(magnetic_to_true_deg(0.0, -1e-15), 0.0);
+        assert_eq!(magnetic_to_true_rad(0.0, -1e-17), 0.0);
+        assert_eq!(true_to_magnetic_rad(0.0, 1e-17), 0.0);
+    }
 }
