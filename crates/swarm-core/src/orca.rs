@@ -13,18 +13,22 @@ pub struct AgentState {
 /// Compute a collision-avoiding velocity using reciprocal repulsion.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
     let mut dv = Vec3::default();
+    let h = horizon.max(0.0);
     let inv_h = 1.0 / horizon.max(1e-3);
     for n in neighbors {
         let rel_pos = n.pos.sub(agent.pos);
         let dist = rel_pos.norm();
-        let min_sep = agent.radius + n.radius;
-        if dist < 1e-9 || dist > min_sep + n.max_speed * horizon {
+        if dist < 1e-9 {
             continue;
         }
-        let overlap = (min_sep - dist).max(0.0);
+        let min_sep = agent.radius + n.radius;
         let dir = rel_pos.scale(1.0 / dist);
         let rel_vel = agent.vel.sub(n.vel);
         let closing = rel_vel.dot(dir).max(0.0);
+        if dist > min_sep + closing * h {
+            continue;
+        }
+        let overlap = (min_sep - dist).max(0.0);
         dv = dv.sub(dir.scale(0.5 * (overlap * inv_h + closing)));
     }
     agent.pref_vel.add(dv).clamp_norm(agent.max_speed)
