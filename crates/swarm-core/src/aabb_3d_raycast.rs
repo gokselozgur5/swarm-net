@@ -59,9 +59,8 @@ impl Ray3d {
     pub fn new(origin: [f64; 3], direction: [f64; 3]) -> Result<Self, RaycastError> {
         validate_vec3(origin)?;
         validate_vec3(direction)?;
-        let len_sq = direction[0] * direction[0]
-            + direction[1] * direction[1]
-            + direction[2] * direction[2];
+        let len_sq =
+            direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2];
         if len_sq == 0.0 {
             return Err(RaycastError::ZeroDirection);
         }
@@ -115,7 +114,12 @@ pub fn raycast_aabb_3d(ray: &Ray3d, aabb: &Aabb3d) -> Option<RaycastHit3d> {
         ray.origin[1] + ray.direction[1] * t_near,
         ray.origin[2] + ray.direction[2] * t_near,
     ];
-    Some(RaycastHit3d { t_near, t_far: t_max, hit_point, normal })
+    Some(RaycastHit3d {
+        t_near,
+        t_far: t_max,
+        hit_point,
+        normal,
+    })
 }
 
 #[cfg(test)]
@@ -124,10 +128,22 @@ mod tests {
 
     #[test]
     fn test_validation_guards() {
-        assert_eq!(Aabb3d::new([1.0, 0.0, 0.0], [0.0, 1.0, 1.0]), Err(RaycastError::InvertedBounds));
-        assert_eq!(Aabb3d::new([f64::NAN, 0.0, 0.0], [1.0, 1.0, 1.0]), Err(RaycastError::NonFiniteInput));
-        assert_eq!(Ray3d::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]), Err(RaycastError::ZeroDirection));
-        assert_eq!(Ray3d::new([f64::INFINITY, 0.0, 0.0], [1.0, 0.0, 0.0]), Err(RaycastError::NonFiniteInput));
+        assert_eq!(
+            Aabb3d::new([1.0, 0.0, 0.0], [0.0, 1.0, 1.0]),
+            Err(RaycastError::InvertedBounds)
+        );
+        assert_eq!(
+            Aabb3d::new([f64::NAN, 0.0, 0.0], [1.0, 1.0, 1.0]),
+            Err(RaycastError::NonFiniteInput)
+        );
+        assert_eq!(
+            Ray3d::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]),
+            Err(RaycastError::ZeroDirection)
+        );
+        assert_eq!(
+            Ray3d::new([f64::INFINITY, 0.0, 0.0], [1.0, 0.0, 0.0]),
+            Err(RaycastError::NonFiniteInput)
+        );
     }
 
     #[test]
