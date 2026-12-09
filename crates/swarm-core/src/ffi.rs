@@ -5,7 +5,7 @@
 use crate::auction::{assign_tasks, Bid};
 use crate::jamming::JammingFilter;
 use crate::orca::{orca_step, AgentState};
-use crate::sim::{SimConfig, SwarmSimulator};
+use crate::sim::{SimAgent, SimConfig, SimTask, SwarmSimulator};
 use crate::vec3::Vec3;
 
 /// C-compatible 3D vector.
@@ -172,6 +172,52 @@ pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
         // SAFETY: Caller guarantees a non-null `handle` was returned by `swarm_sim_new`.
         drop(unsafe { Box::from_raw(handle) });
     }
+}
+
+/// Add an agent to the simulator handle.
+///
+/// # Safety
+/// `handle` must be a valid pointer returned by `swarm_sim_new` and `state` must be non-null.
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_add_agent(
+    handle: *mut SwarmSimHandle,
+    id: u32,
+    state: *const FfiAgentState,
+) -> bool {
+    if handle.is_null() || state.is_null() {
+        return false;
+    }
+    // SAFETY: Caller guarantees `handle` and `state` are valid non-null pointers.
+    let sim = unsafe { &mut (*handle).0 };
+    // SAFETY: Caller guarantees `state` is valid for reads.
+    let agent_state: AgentState = unsafe { *state }.into();
+    sim.agents.push(SimAgent {
+        id,
+        state: agent_state,
+    });
+    true
+}
+
+/// Add a target task to the simulator handle.
+///
+/// # Safety
+/// `handle` must be a valid pointer returned by `swarm_sim_new`.
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_add_task(
+    handle: *mut SwarmSimHandle,
+    id: u32,
+    pos: FfiVec3,
+) -> bool {
+    if handle.is_null() {
+        return false;
+    }
+    // SAFETY: Caller guarantees `handle` is valid for mutable access.
+    let sim = unsafe { &mut (*handle).0 };
+    sim.tasks.push(SimTask {
+        id,
+        pos: pos.into(),
+    });
+    true
 }
 
 /// Advance the simulator by one step and return metrics.
