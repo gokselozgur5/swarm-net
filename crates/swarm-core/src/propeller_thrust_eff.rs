@@ -75,3 +75,79 @@ pub fn estimate_propeller_performance(
         efficiency,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_config() -> PropellerConfig {
+        PropellerConfig {
+            diameter_m: 0.5,
+            ct: 0.1,
+            cp: 0.05,
+        }
+    }
+
+    #[test]
+    fn test_nominal_cruise_estimate() {
+        let state = PropellerState {
+            rpm: 6000.0,
+            airspeed_mps: 25.0,
+            air_density_kg_m3: 1.225,
+        };
+        let est = estimate_propeller_performance(&sample_config(), &state).unwrap();
+        assert!((est.advance_ratio - 0.5).abs() < 1e-9);
+        assert!((est.thrust_n - 76.5625).abs() < 1e-6);
+        assert!((est.shaft_power_w - 1914.0625).abs() < 1e-5);
+        assert!((est.efficiency - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_static_hover_zero_airspeed() {
+        let state = PropellerState {
+            rpm: 3000.0,
+            airspeed_mps: 0.0,
+            air_density_kg_m3: 1.225,
+        };
+        let est = estimate_propeller_performance(&sample_config(), &state).unwrap();
+        assert_eq!(est.advance_ratio, 0.0);
+        assert_eq!(est.efficiency, 0.0);
+        assert!(est.thrust_n > 0.0);
+    }
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let cfg = sample_config();
+        let bad_rpm = PropellerState {
+            rpm: 0.0,
+            airspeed_mps: 10.0,
+            air_density_kg_m3: 1.225,
+        };
+        assert_eq!(
+            estimate_propeller_performance(&cfg, &bad_rpm),
+            Err(PropellerError::InvalidRpm)
+        );
+        let nan_rho = PropellerState {
+            rpm: 3000.0,
+            airspeed_mps: 10.0,
+            air_density_kg_m3: f64::NAN,
+        };
+        assert_eq!(
+            estimate_propeller_performance(&cfg, &nan_rho),
+            Err(PropellerError::InvalidAirDensity)
+        );
+        let inf_d = PropellerConfig {
+            diameter_m: f64::INFINITY,
+            ..cfg
+        };
+        let ok_state = PropellerState {
+            rpm: 3000.0,
+            airspeed_mps: 10.0,
+            air_density_kg_m3: 1.225,
+        };
+        assert_eq!(
+            estimate_propeller_performance(&inf_d, &ok_state),
+            Err(PropellerError::InvalidDiameter)
+        );
+    }
+}
