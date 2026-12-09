@@ -106,3 +106,11 @@ def test_stateful_tracker_holds_last_valid_estimate() -> None:
     assert first.valid and tracker.last_estimate is first
     failed = tracker.update(obs[:1])
     assert not failed.valid and tracker.last_estimate is first
+
+
+def test_config_rejects_non_finite_max_rms_error_rad() -> None:
+    catalog = _sample_catalog()
+    for bad_rms in (float("nan"), float("inf"), float("-inf")):
+        cfg = StarTrackerConfig(max_rms_error_rad=bad_rms)
+        with pytest.raises(ValueError, match="max_rms_error_rad"):
+            LostInSpaceStarTracker(catalog, cfg)
