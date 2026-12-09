@@ -95,3 +95,47 @@ pub fn quat_slew_step(q_cur: Quat, q_target: Quat, max_rate: f64, dt: f64) -> Re
     }
     quat_slerp(q_cur, q_target, (max_rate * dt) / angle)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    #[test]
+    fn test_slerp_midpoint_and_antipodal() {
+        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+        let q1 = Quat { w: -FRAC_PI_2.cos(), x: 0.0, y: 0.0, z: -FRAC_PI_2.sin() };
+        let mid = quat_slerp(q0, q1, 0.5).unwrap();
+        let angle = quat_geodesic_angle(q0, mid).unwrap();
+        assert!((angle - FRAC_PI_2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_slerp_nlerp_fallback() {
+        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+        let q1 = Quat { w: 1.0, x: 1e-5, y: 0.0, z: 0.0 };
+        let res = quat_slerp(q0, q1, 0.5).unwrap();
+        let norm = (res.w * res.w + res.x * res.x + res.y * res.y + res.z * res.z).sqrt();
+        assert!((norm - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_geodesic_angle_and_slew_step() {
+        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+        let q1 = Quat { w: 0.0, x: 0.0, y: 0.0, z: 1.0 };
+        assert!((quat_geodesic_angle(q0, q1).unwrap() - std::f64::consts::PI).abs() < 1e-9);
+        let step = quat_slew_step(q0, q1, 1.0, 0.5).unwrap();
+        assert!((quat_geodesic_angle(q0, step).unwrap() - 0.5).abs() < 1e-6);
+        let done = quat_slew_step(q0, q1, 10.0, 1.0).unwrap();
+        assert!((quat_geodesic_angle(done, q1).unwrap()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_guards_reject_invalid_inputs() {
+        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(normalize_quat(Quat { w: f64::NAN, x: 0.0, y: 0.0, z: 0.0 }), Err(SlerpError::NonFinite));
+        assert_eq!(normalize_quat(Quat { w: 0.0, x: 0.0, y: 0.0, z: 0.0 }), Err(SlerpError::ZeroNorm));
+        assert_eq!(quat_slerp(q0, q0, -0.1), Err(SlerpError::InvalidT));
+        assert_eq!(quat_slew_step(q0, q0, -1.0, 0.1), Err(SlerpError::InvalidSlewParams));
+    }
+}
