@@ -604,4 +604,31 @@ mod tests {
         assert_eq!(final_snap.state, NodeTrustState::Trusted);
         assert!(final_snap.trust >= 0.75);
     }
+
+    #[test]
+    fn unsigned_far_future_frame_does_not_decay_or_poison_timestamps() {
+        let mut reg = SwarmQuarantineRegistry::new();
+        for t in 0..=2 {
+            reg.ingest(obs(5, t as f64, t as f64, true)).unwrap();
+        }
+        let spoof = reg.ingest(obs(5, 1e6, 2.0, false)).unwrap();
+        assert_eq!(spoof.state, NodeTrustState::Suspect);
+        assert!((spoof.trust - 0.55).abs() < 1e-9);
+        assert_eq!(spoof.last_seen_s, 2.0);
+
+        for t in 3..=11 {
+            reg.ingest(obs(5, t as f64, t as f64, true)).unwrap();
+        }
+        reg.decay_idle(611.0).unwrap();
+        assert!(reg.is_quarantined(5));
+
+        let first_spoof = reg.ingest(obs(9, 1e6, 0.0, false)).unwrap();
+        assert_eq!(first_spoof.last_seen_s, 0.0);
+        let mut recovered = first_spoof;
+        for t in 0..30 {
+            recovered = reg.ingest(obs(9, t as f64, t as f64, true)).unwrap();
+        }
+        assert_eq!(recovered.state, NodeTrustState::Trusted);
+        assert!(recovered.trust >= 0.99);
+    }
 }
