@@ -39,3 +39,60 @@ impl BoidsConfig3d {
                 .all(|w| w.is_finite() && *w >= 0.0)
     }
 }
+
+fn clamp_speed(v: [f64; 3], max_speed: f64) -> [f64; 3] {
+    let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if speed > max_speed && speed > 0.0 {
+        let s = max_speed / speed;
+        [v[0] * s, v[1] * s, v[2] * s]
+    } else {
+        v
+    }
+}
+
+/// Computes the next 3D velocity for `boids[idx]` using Reynolds separation, alignment, and cohesion.
+pub fn compute_flocking_velocity(
+    idx: usize,
+    boids: &[BoidState3d],
+    cfg: &BoidsConfig3d,
+) -> Option<[f64; 3]> {
+    if !cfg.is_valid() || idx >= boids.len() || !boids[idx].is_valid() {
+        return None;
+    }
+    let me = boids[idx];
+    let (mut sep, mut ali, mut coh) = ([0.0; 3], [0.0; 3], [0.0; 3]);
+    let (mut sep_n, mut nbr_n) = (0usize, 0usize);
+    for (j, other) in boids.iter().enumerate() {
+        if j == idx || !other.is_valid() {
+            continue;
+        }
+        let d_vec = [me.pos[0] - other.pos[0], me.pos[1] - other.pos[1], me.pos[2] - other.pos[2]];
+        let d2 = d_vec[0] * d_vec[0] + d_vec[1] * d_vec[1] + d_vec[2] * d_vec[2];
+        let d = d2.sqrt();
+        if d > 0.0 && d <= cfg.neighbor_radius {
+            nbr_n += 1;
+            for k in 0..3 {
+                ali[k] += other.vel[k];
+                coh[k] += other.pos[k];
+                if d <= cfg.separation_radius {
+                    sep[k] += d_vec[k] / d2;
+                }
+            }
+            if d <= cfg.separation_radius {
+                sep_n += 1;
+            }
+        }
+    }
+    let mut out = me.vel;
+    if sep_n > 0 {
+        for k in 0..3 { out[k] += cfg.sep_weight * (sep[k] / sep_n as f64); }
+    }
+    if nbr_n > 0 {
+        let n = nbr_n as f64;
+        for k in 0..3 {
+            out[k] += cfg.ali_weight * (ali[k] / n - me.vel[k]);
+            out[k] += cfg.coh_weight * (coh[k] / n - me.pos[k]);
+        }
+    }
+    Some(clamp_speed(out, cfg.max_speed))
+}
