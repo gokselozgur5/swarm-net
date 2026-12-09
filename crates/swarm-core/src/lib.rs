@@ -513,6 +513,8 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
+pub mod gnss_raim_fault;
+pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
