@@ -185,7 +185,7 @@ pub fn adaptive_track_spacing_m(cfg: &SarSweepConfig) -> f64 {
     let req_coverage = -(1.0 - cfg.target_pod.clamp(1e-6, 0.999_999)).ln();
     let req_spacing = cfg.sweep_width_m / req_coverage.max(1e-6);
     let min_spacing = 0.25 * cfg.sweep_width_m;
-    cfg.track_spacing_m.min(req_spacing).max(min_spacing)
+    cfg.track_spacing_m.min(req_spacing.max(min_spacing))
 }
 
 fn wrap_angle_pi(angle_rad: f64) -> f64 {
