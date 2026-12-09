@@ -156,3 +156,39 @@ def test_exact_duplicate_frame_is_ignored_without_penalty() -> None:
     assert not older.accepted and older.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
 
 
+def test_future_dated_unsigned_frame_does_not_lock_out_honest_node() -> None:
+    guard = SwarmQuarantineGuard()
+    for t in range(5):
+        guard.ingest(TelemetryObservation("uav-honest", float(t), (float(t), 0.0, 10.0)))
+    forged = guard.ingest(TelemetryObservation("uav-honest", 1e9, (5.0, 0.0, 10.0), signature_valid=False))
+    snap = guard.snapshot("uav-honest")
+    assert snap is not None and snap.last_seen_s == 4.0 and snap.quarantined_at_s is None
+    assert not forged.accepted and forged.status == NodeStatus.PROBATION
+    for t in range(5, 10):
+        dec = guard.ingest(TelemetryObservation("uav-honest", float(t), (float(t), 0.0, 10.0)))
+    assert dec.accepted and dec.status == NodeStatus.TRUSTED
+
+
+def test_old_dated_anomalous_frame_does_not_skip_cooldown() -> None:
+    guard = SwarmQuarantineGuard()
+    for t in range(100):
+        guard.ingest(TelemetryObservation("uav-cool", float(t), (float(t), 0.0, 10.0)))
+    jump = guard.ingest(TelemetryObservation("uav-cool", 100.0, (500.0, 0.0, 10.0)))
+    assert jump.status == NodeStatus.QUARANTINED
+    guard.ingest(TelemetryObservation("uav-cool", 0.5, (0.5, 0.0, 10.0)))
+    guard.ingest(TelemetryObservation("uav-cool", 0.5, (0.5, 0.0, 10.0), signature_valid=False))
+    snap = guard.snapshot("uav-cool")
+    assert snap is not None and snap.quarantined_at_s == 100.0 and snap.last_seen_s == 100.0
+    for t in range(101, 115):
+        dec = guard.ingest(TelemetryObservation("uav-cool", float(t), (float(t), 0.0, 10.0)))
+        assert dec.status == NodeStatus.QUARANTINED and not dec.accepted
+    rehab_at = None
+    for t in range(115, 130):
+        dec = guard.ingest(TelemetryObservation("uav-cool", float(t), (float(t), 0.0, 10.0)))
+        if dec.rehabilitated:
+            rehab_at = t
+            break
+    assert rehab_at is not None and rehab_at >= 115
+
+
+
