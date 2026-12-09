@@ -619,6 +619,7 @@ pub mod mag_inclination_guard;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
+pub mod vtx_channel_deconflict;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
