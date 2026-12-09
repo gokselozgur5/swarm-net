@@ -37,3 +37,56 @@ impl Default for CrsfLinkConfig {
         }
     }
 }
+
+impl CrsfLinkStats {
+    pub fn unpack(payload: &[u8]) -> Result<Self, CrsfLinkError> {
+        if payload.len() != 10 {
+            return Err(CrsfLinkError::InvalidLength(payload.len()));
+        }
+        if payload[2] > 100 {
+            return Err(CrsfLinkError::InvalidLinkQuality { field: "uplink_lq", value: payload[2] });
+        }
+        if payload[4] > 1 {
+            return Err(CrsfLinkError::InvalidAntenna(payload[4]));
+        }
+        if payload[8] > 100 {
+            return Err(CrsfLinkError::InvalidLinkQuality { field: "downlink_lq", value: payload[8] });
+        }
+        Ok(Self {
+            uplink_rssi_1_dbm: -(payload[0] as i16),
+            uplink_rssi_2_dbm: -(payload[1] as i16),
+            uplink_lq: payload[2],
+            uplink_snr_db: payload[3] as i8,
+            active_antenna: payload[4],
+            rf_mode: payload[5],
+            tx_power: payload[6],
+            downlink_rssi_dbm: -(payload[7] as i16),
+            downlink_lq: payload[8],
+            downlink_snr_db: payload[9] as i8,
+        })
+    }
+
+    pub fn pack(&self) -> Result<[u8; 10], CrsfLinkError> {
+        if self.uplink_lq > 100 {
+            return Err(CrsfLinkError::InvalidLinkQuality { field: "uplink_lq", value: self.uplink_lq });
+        }
+        if self.active_antenna > 1 {
+            return Err(CrsfLinkError::InvalidAntenna(self.active_antenna));
+        }
+        if self.downlink_lq > 100 {
+            return Err(CrsfLinkError::InvalidLinkQuality { field: "downlink_lq", value: self.downlink_lq });
+        }
+        Ok([
+            (-self.uplink_rssi_1_dbm).clamp(0, 255) as u8,
+            (-self.uplink_rssi_2_dbm).clamp(0, 255) as u8,
+            self.uplink_lq,
+            self.uplink_snr_db as u8,
+            self.active_antenna,
+            self.rf_mode,
+            self.tx_power,
+            (-self.downlink_rssi_dbm).clamp(0, 255) as u8,
+            self.downlink_lq,
+            self.downlink_snr_db as u8,
+        ])
+    }
+}
