@@ -33,3 +33,10 @@ def test_position_and_velocity_updates_converge() -> None:
     assert np.allclose(ekf.x[:3], [5.0, -2.0, 1.5], atol=0.1)
     assert np.allclose(ekf.x[3:6], [0.0, 0.0, 0.0], atol=0.1)
     assert np.trace(ekf.P) < init_trace
+
+
+@pytest.mark.parametrize("bad_dt", [float("nan"), float("inf"), float("-inf")])
+def test_predict_rejects_non_finite_dt(bad_dt: float) -> None:
+    ekf = EKF6State()
+    with pytest.raises(ValueError, match="dt must be"):
+        ekf.predict(bad_dt)
