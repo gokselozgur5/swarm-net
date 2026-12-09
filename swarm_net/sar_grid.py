@@ -26,6 +26,8 @@ class SARConfig:
             or self.spacing <= 0
         ):
             raise ValueError("width, height, and spacing must be finite and positive")
+        if not math.isfinite(self.altitude):
+            raise ValueError("altitude must be finite")
 
 
 def plan_lawnmower(config: SARConfig) -> list[Vec3]:
