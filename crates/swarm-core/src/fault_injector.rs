@@ -71,9 +71,9 @@ impl ChaosFaultInjector {
             return FaultDecision::Pass;
         }
         let roll = self.next_f64();
-        let drop_t = self.config.drop_rate.clamp(0.0, 1.0);
-        let corrupt_t = (drop_t + self.config.corrupt_rate.max(0.0)).min(1.0);
-        let delay_t = (corrupt_t + self.config.delay_rate.max(0.0)).min(1.0);
+        let drop_t = sanitize_rate(self.config.drop_rate);
+        let corrupt_t = (drop_t + sanitize_rate(self.config.corrupt_rate)).min(1.0);
+        let delay_t = (corrupt_t + sanitize_rate(self.config.delay_rate)).min(1.0);
         if roll < drop_t {
             self.stats.dropped += 1;
             FaultDecision::Drop
@@ -98,6 +98,14 @@ impl ChaosFaultInjector {
         self.state ^= self.state >> 7;
         self.state ^= self.state << 17;
         (self.state >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+fn sanitize_rate(rate: f64) -> f64 {
+    if rate.is_nan() {
+        0.0
+    } else {
+        rate.clamp(0.0, 1.0)
     }
 }
 
