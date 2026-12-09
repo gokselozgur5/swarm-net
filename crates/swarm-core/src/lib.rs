@@ -648,6 +648,10 @@ pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
 pub mod dshot_frame_codec;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
+pub mod rssi_logdist_trilat;
+pub use rssi_logdist_trilat::{
+    validate_anchors, validate_config, RssiAnchor2D, RssiLogDistConfig, RssiTrilatError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
