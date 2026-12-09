@@ -685,6 +685,8 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod crash_impact_detector;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
+pub mod l1_lateral_guidance;
+pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
