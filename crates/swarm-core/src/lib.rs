@@ -611,6 +611,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod adsb_cpa_tracker;
+pub mod glide_slope_cone;
 pub mod lidar_ground_ransac;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
