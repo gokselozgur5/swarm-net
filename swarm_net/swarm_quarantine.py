@@ -251,6 +251,9 @@ class SwarmQuarantineGuard:
             init_status = NodeStatus.TRUSTED if self._config.initial_trust >= self._config.probation_threshold else NodeStatus.PROBATION
             rec = NodeTrustSnapshot(obs.node_id, self._config.initial_trust, init_status, obs.timestamp_s, None)
         else:
+            if rec.last_valid_obs is not None and obs == rec.last_valid_obs:
+                neutral = AnomalyAssessment(0.0, 0.0, (), 0.0, False)
+                return QuarantineDecision(obs.node_id, False, rec.status, rec.trust, neutral, False)
             rec = _apply_idle_decay(rec, obs.timestamp_s, self._config)
         ev = assess_observation(obs, rec.last_valid_obs, self._config)
         if ev.reasons:
