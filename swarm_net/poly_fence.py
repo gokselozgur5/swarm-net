@@ -2,16 +2,28 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Sequence
 
 Point2D = tuple[float, float]
 
 
-def point_in_polygon(point: Point2D, polygon: Sequence[Point2D]) -> bool:
-    """Return True if point is inside or on the boundary of polygon."""
+def _validate_inputs(point: Point2D, polygon: Sequence[Point2D]) -> None:
+    """Validate that polygon has at least 3 vertices and all coordinates are finite."""
     if len(polygon) < 3:
         raise ValueError("polygon must have at least 3 vertices")
+    px, py = point
+    if not (math.isfinite(px) and math.isfinite(py)):
+        raise ValueError("point coordinates must be finite")
+    for vx, vy in polygon:
+        if not (math.isfinite(vx) and math.isfinite(vy)):
+            raise ValueError("polygon vertex coordinates must be finite")
+
+
+def point_in_polygon(point: Point2D, polygon: Sequence[Point2D]) -> bool:
+    """Return True if point is inside or on the boundary of polygon."""
+    _validate_inputs(point, polygon)
     px, py = point
     inside = False
     n = len(polygon)
@@ -36,8 +48,7 @@ def _on_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float
 
 def project_to_boundary(point: Point2D, polygon: Sequence[Point2D]) -> Point2D:
     """Project point onto the nearest point on the polygon boundary."""
-    if len(polygon) < 3:
-        raise ValueError("polygon must have at least 3 vertices")
+    _validate_inputs(point, polygon)
     px, py = point
     best_pt: Point2D = polygon[0]
     best_dist_sq = float("inf")
