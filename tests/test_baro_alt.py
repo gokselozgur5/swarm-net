@@ -1,5 +1,7 @@
 """Unit tests for barometric altitude and QNH/temp-compensated variometer."""
 
+import math
+
 import pytest
 
 from swarm_net.baro_alt import (
@@ -47,3 +49,34 @@ def test_invalid_inputs_raise_value_error():
         vario.set_qnh(-5.0)
     with pytest.raises(ValueError):
         vario.update(1013.25, 15.0, dt_s=0.0)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_pressure_to_altitude_rejects_non_finite(bad):
+    with pytest.raises(ValueError):
+        pressure_to_altitude(bad, 1013.25, 15.0)
+    with pytest.raises(ValueError):
+        pressure_to_altitude(950.0, bad, 15.0)
+    with pytest.raises(ValueError):
+        pressure_to_altitude(950.0, 1013.25, bad)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_variometer_rejects_non_finite_without_corrupting_state(bad):
+    with pytest.raises(ValueError):
+        BaroConfig(qnh_hpa=bad)
+
+    vario = Variometer(BaroConfig(qnh_hpa=1013.25, vario_alpha=0.25))
+    vario.update(950.0, 10.0, dt_s=0.1)
+
+    for args in [(bad, 10.0, 0.1), (950.0, bad, 0.1), (950.0, 10.0, bad)]:
+        with pytest.raises(ValueError):
+            vario.update(*args)
+
+    with pytest.raises(ValueError):
+        vario.set_qnh(bad)
+
+    for _ in range(5):
+        reading = vario.update(950.0, 10.0, dt_s=0.1)
+        assert math.isfinite(reading.altitude_m)
+        assert math.isfinite(reading.vertical_speed_mps)
