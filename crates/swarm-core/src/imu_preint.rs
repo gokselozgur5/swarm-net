@@ -123,4 +123,56 @@ mod tests {
             Err(ImuPreintError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn rotates_accel_and_composes_rotation_across_samples() {
+        let mut pre = ImuPreintegrator::new(ImuBias::default());
+        for _ in 0..1000 {
+            pre.integrate(ImuSample {
+                dt: 1e-3,
+                accel: [1.0, 0.0, 0.0],
+                gyro: [0.0, 0.0, 1.0],
+            })
+            .unwrap();
+        }
+        assert!((pre.delta_vel[0] - 0.8417).abs() < 1e-3);
+        assert!((pre.delta_vel[1] - 0.4593).abs() < 1e-3);
+        assert!((pre.delta_pos[0] - 0.4598).abs() < 1e-3);
+        assert!((pre.delta_pos[1] - 0.1583).abs() < 1e-3);
+
+        let mut half_turn = ImuPreintegrator::new(ImuBias::default());
+        for _ in 0..1000 {
+            half_turn
+                .integrate(ImuSample {
+                    dt: 1e-3,
+                    accel: [1.0, 0.0, 0.0],
+                    gyro: [0.0, 0.0, core::f64::consts::PI],
+                })
+                .unwrap();
+        }
+        assert!(half_turn.delta_vel[0].abs() < 2e-3);
+        assert!((half_turn.delta_vel[1] - 2.0 / core::f64::consts::PI).abs() < 1e-3);
+
+        let mut composed = ImuPreintegrator::new(ImuBias::default());
+        let half_pi = core::f64::consts::FRAC_PI_2;
+        composed
+            .integrate(ImuSample {
+                dt: 1.0,
+                accel: [0.0; 3],
+                gyro: [half_pi, 0.0, 0.0],
+            })
+            .unwrap();
+        composed
+            .integrate(ImuSample {
+                dt: 1.0,
+                accel: [0.0; 3],
+                gyro: [0.0, half_pi, 0.0],
+            })
+            .unwrap();
+        let angle = (composed.delta_rot[0].powi(2)
+            + composed.delta_rot[1].powi(2)
+            + composed.delta_rot[2].powi(2))
+        .sqrt();
+        assert!((angle - 2.0 * core::f64::consts::FRAC_PI_3).abs() < 1e-9);
+    }
 }
