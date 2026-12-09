@@ -61,3 +61,62 @@ pub fn validate_config(cfg: &L1GuidanceConfig) -> Result<(), L1GuidanceError> {
     }
     Ok(())
 }
+
+/// Computes the adaptive L1 lookahead distance from groundspeed, period, and damping.
+pub fn compute_l1_distance(cfg: &L1GuidanceConfig, groundspeed_mps: f64) -> Result<f64, L1GuidanceError> {
+    validate_config(cfg)?;
+    if !groundspeed_mps.is_finite() || groundspeed_mps <= 0.0 {
+        return Err(L1GuidanceError::InvalidGroundspeed);
+    }
+    let l1_raw = (cfg.damping * cfg.period_sec / PI) * groundspeed_mps;
+    Ok(l1_raw.max(cfg.min_l1_m))
+}
+
+/// Computes Park-Deyst-How nonlinear L1 lateral acceleration and clamped bank angle.
+pub fn compute_l1_guidance(
+    cfg: &L1GuidanceConfig,
+    pos: [f64; 2],
+    vel: [f64; 2],
+    wp_a: [f64; 2],
+    wp_b: [f64; 2],
+) -> Result<L1GuidanceCommand, L1GuidanceError> {
+    for v in [pos[0], pos[1], vel[0], vel[1], wp_a[0], wp_a[1], wp_b[0], wp_b[1]] {
+        if !v.is_finite() {
+            return Err(L1GuidanceError::NonFiniteInput);
+        }
+    }
+    let speed = vel[0].hypot(vel[1]);
+    let l1_dist_m = compute_l1_distance(cfg, speed)?;
+    let seg_x = wp_b[0] - wp_a[0];
+    let seg_y = wp_b[1] - wp_a[1];
+    let seg_len = seg_x.hypot(seg_y);
+    if seg_len <= 1e-9 {
+        return Err(L1GuidanceError::DegenerateSegment);
+    }
+    let ux = seg_x / seg_len;
+    let uy = seg_y / seg_len;
+    let rel_x = pos[0] - wp_a[0];
+    let rel_y = pos[1] - wp_a[1];
+    let along = (rel_x * ux + rel_y * uy).clamp(0.0, seg_len);
+    let proj_x = wp_a[0] + along * ux;
+    let proj_y = wp_a[1] + along * uy;
+    let xtrack_sq = (pos[0] - proj_x).powi(2) + (pos[1] - proj_y).powi(2);
+    let ahead = (l1_dist_m * l1_dist_m - xtrack_sq).max(0.0).sqrt();
+    let target_x = proj_x + ahead * ux;
+    let target_y = proj_y + ahead * uy;
+    let l1_vec_x = target_x - pos[0];
+    let l1_vec_y = target_y - pos[1];
+    let cross = vel[0] * l1_vec_y - vel[1] * l1_vec_x;
+    let dot = vel[0] * l1_vec_x + vel[1] * l1_vec_y;
+    let eta_rad = cross.atan2(dot).clamp(-PI / 2.0, PI / 2.0);
+    let k_l1 = 2.0 * speed * speed / l1_dist_m;
+    let lateral_accel_mps2 = k_l1 * eta_rad.sin();
+    let bank_raw = (lateral_accel_mps2 / GRAVITY_MPS2).atan();
+    let bank_angle_rad = bank_raw.clamp(-cfg.max_bank_rad, cfg.max_bank_rad);
+    Ok(L1GuidanceCommand {
+        l1_dist_m,
+        eta_rad,
+        lateral_accel_mps2,
+        bank_angle_rad,
+    })
+}
