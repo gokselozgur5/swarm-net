@@ -107,3 +107,42 @@ pub fn solve_position_3d(
     }
     Ok(pos)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_anchors(target: [f64; 3]) -> Vec<AnchorMeasurement3d> {
+        let positions = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]];
+        positions
+            .into_iter()
+            .map(|p| {
+                let d = ((p[0] - target[0]).powi(2) + (p[1] - target[1]).powi(2) + (p[2] - target[2]).powi(2)).sqrt();
+                AnchorMeasurement3d { position: p, range: d }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn test_solve_position_3d_converges() {
+        let target = [3.0, 4.0, 5.0];
+        let anchors = sample_anchors(target);
+        let est = solve_position_3d(&anchors, [1.0, 1.0, 1.0], RangingConfig3d::default()).unwrap();
+        for i in 0..3 {
+            assert!((est[i] - target[i]).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn test_insufficient_anchors_rejected() {
+        let anchors = &sample_anchors([1.0, 1.0, 1.0])[..3];
+        assert!(solve_position_3d(anchors, [0.0, 0.0, 0.0], RangingConfig3d::default()).is_err());
+    }
+
+    #[test]
+    fn test_non_finite_input_rejected() {
+        let mut anchors = sample_anchors([1.0, 1.0, 1.0]);
+        anchors[0].range = f64::NAN;
+        assert!(solve_position_3d(&anchors, [0.0, 0.0, 0.0], RangingConfig3d::default()).is_err());
+    }
+}
