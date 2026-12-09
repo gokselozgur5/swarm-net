@@ -52,3 +52,36 @@ pub fn validate_sample(sample: &MagSample) -> Result<(), MagGuardError> {
     }
     Ok(())
 }
+
+pub fn evaluate_mag_sample(
+    sample: &MagSample,
+    cfg: &MagGuardConfig,
+) -> Result<MagGuardResult, MagGuardError> {
+    validate_config(cfg)?;
+    validate_sample(sample)?;
+
+    let horiz = sample.bx.hypot(sample.by);
+    let norm_ut = horiz.hypot(sample.bz);
+    if norm_ut == 0.0 {
+        return Ok(MagGuardResult {
+            norm_ut: 0.0,
+            dip_deg: 0.0,
+            norm_rel_dev: 1.0,
+            dip_dev_deg: cfg.ref_dip_deg.abs(),
+            is_emi_anomaly: true,
+        });
+    }
+
+    let dip_deg = sample.bz.atan2(horiz).to_degrees();
+    let norm_rel_dev = (norm_ut - cfg.ref_norm_ut).abs() / cfg.ref_norm_ut;
+    let dip_dev_deg = (dip_deg - cfg.ref_dip_deg).abs();
+    let is_emi_anomaly = norm_rel_dev > cfg.max_norm_rel_dev || dip_dev_deg > cfg.max_dip_dev_deg;
+
+    Ok(MagGuardResult {
+        norm_ut,
+        dip_deg,
+        norm_rel_dev,
+        dip_dev_deg,
+        is_emi_anomaly,
+    })
+}
