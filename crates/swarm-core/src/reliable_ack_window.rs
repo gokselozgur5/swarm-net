@@ -92,7 +92,10 @@ mod tests {
 
     #[test]
     fn guards_reject_invalid_config() {
-        assert_eq!(ReliableAckWindow::new(0, 100).unwrap_err(), AckWindowError::ZeroWindow);
+        assert_eq!(
+            ReliableAckWindow::new(0, 100).unwrap_err(),
+            AckWindowError::ZeroWindow
+        );
         assert_eq!(
             ReliableAckWindow::new(4, 0).unwrap_err(),
             AckWindowError::NonPositiveTimeout
