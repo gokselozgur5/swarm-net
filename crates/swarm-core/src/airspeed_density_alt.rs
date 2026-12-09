@@ -75,3 +75,44 @@ pub fn evaluate_air_data(sample: &AirDataSample) -> Result<AirDataResult, Densit
         tas_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sea_level_isa_matches_nominal() {
+        let sample = AirDataSample {
+            static_pressure_pa: ISA_SEA_LEVEL_PRESSURE_PA,
+            oat_kelvin: ISA_SEA_LEVEL_TEMP_K,
+            ias_mps: 30.0,
+        };
+        let res = evaluate_air_data(&sample).unwrap();
+        assert!((res.air_density_kg_m3 - ISA_RHO0_KG_M3).abs() < 1e-3);
+        assert!(res.density_altitude_m.abs() < 1.0);
+        assert!((res.tas_mps - 30.0).abs() < 0.02);
+    }
+
+    #[test]
+    fn hot_high_increases_density_altitude_and_tas() {
+        let sample = AirDataSample {
+            static_pressure_pa: 80_000.0,
+            oat_kelvin: 303.15,
+            ias_mps: 25.0,
+        };
+        let res = evaluate_air_data(&sample).unwrap();
+        assert!(res.air_density_kg_m3 < ISA_RHO0_KG_M3);
+        assert!(res.density_altitude_m > 2_000.0);
+        assert!(res.tas_mps > sample.ias_mps);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let bad_p = AirDataSample { static_pressure_pa: 0.0, oat_kelvin: 288.15, ias_mps: 20.0 };
+        assert_eq!(evaluate_air_data(&bad_p), Err(DensityAltError::InvalidPressure));
+        let bad_t = AirDataSample { static_pressure_pa: 101325.0, oat_kelvin: f64::NAN, ias_mps: 20.0 };
+        assert_eq!(evaluate_air_data(&bad_t), Err(DensityAltError::InvalidTemperature));
+        let bad_ias = AirDataSample { static_pressure_pa: 101325.0, oat_kelvin: 288.15, ias_mps: -1.0 };
+        assert_eq!(evaluate_air_data(&bad_ias), Err(DensityAltError::InvalidAirspeed));
+    }
+}
