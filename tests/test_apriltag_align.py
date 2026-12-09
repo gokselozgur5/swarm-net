@@ -1,5 +1,7 @@
 """Unit tests for fiducial precision landing alignment controller."""
 
+import math
+
 import pytest
 
 from swarm_net.apriltag_align import (
@@ -41,3 +43,33 @@ def test_alignment_clamps_velocity_and_gates_descent() -> None:
     near_cmd = ctrl.compute_command(AprilTagObservation(7, 0.1, -0.1, 1.5, -0.1))
     assert near_cmd.aligned is True
     assert near_cmd.vz_mps == pytest.approx(-cfg.descent_speed_mps)
+
+
+@pytest.mark.parametrize("value", [math.nan, -math.nan])
+def test_clamp_rejects_nan_value(value: float) -> None:
+    with pytest.raises(ValueError):
+        clamp(value, 0.6)
+
+
+@pytest.mark.parametrize(
+    "obs",
+    [
+        AprilTagObservation(3, math.nan, 0.0, 2.0, 0.0),
+        AprilTagObservation(3, 0.0, -math.nan, 2.0, 0.0),
+        AprilTagObservation(3, 0.0, 0.0, math.nan, math.nan),
+        AprilTagObservation(3, 0.0, 0.0, math.nan, 0.0),
+        AprilTagObservation(3, 0.0, 0.0, 2.0, math.nan),
+        AprilTagObservation(3, math.inf, 0.0, 2.0, 0.0),
+        AprilTagObservation(3, 0.0, 0.0, math.inf, 0.0),
+    ],
+)
+def test_non_finite_observation_fields_zero_command(obs: AprilTagObservation) -> None:
+    ctrl = AprilTagAlignController()
+    cmd = ctrl.compute_command(obs)
+    assert (cmd.vx_mps, cmd.vy_mps, cmd.vz_mps, cmd.yaw_rate_rps, cmd.aligned) == (
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        False,
+    )
