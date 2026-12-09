@@ -85,3 +85,45 @@ impl ToI32Le for f64 {
         (self as i32).to_le_bytes()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_nav_pvt() {
+        let nav = UbxNavPvt {
+            fix_type: 3,
+            lat_deg: 39.925533,
+            lon_deg: 32.866287,
+            height_m: 850.25,
+            gspeed_mps: 12.34,
+        };
+        let frame = encode_nav_pvt(&nav);
+        let decoded = parse_nav_pvt(&frame).unwrap();
+        assert_eq!(decoded.fix_type, 3);
+        assert!((decoded.lat_deg - nav.lat_deg).abs() < 1e-6);
+        assert!((decoded.lon_deg - nav.lon_deg).abs() < 1e-6);
+        assert!((decoded.height_m - nav.height_m).abs() < 1e-3);
+        assert!((decoded.gspeed_mps - nav.gspeed_mps).abs() < 1e-3);
+    }
+
+    #[test]
+    fn rejects_bad_frames() {
+        let mut frame = encode_nav_pvt(&UbxNavPvt {
+            fix_type: 3,
+            lat_deg: 0.0,
+            lon_deg: 0.0,
+            height_m: 0.0,
+            gspeed_mps: 0.0,
+        });
+        frame[99] ^= 0xFF;
+        assert_eq!(parse_nav_pvt(&frame), Err(UbxError::BadChecksum));
+        frame[4] = 10;
+        assert_eq!(parse_nav_pvt(&frame), Err(UbxError::WrongLength));
+        frame[2] = 0x02;
+        assert_eq!(parse_nav_pvt(&frame), Err(UbxError::WrongClassId));
+        frame[0] = 0x00;
+        assert_eq!(parse_nav_pvt(&frame), Err(UbxError::BadSync));
+    }
+}
