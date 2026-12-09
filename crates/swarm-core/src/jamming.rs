@@ -62,9 +62,12 @@ impl JammingFilter {
 
     /// Return true if any active zone drops the packet at `pos`.
     pub fn should_drop(&self, pos: Vec3, src_id: u64, dst_id: u64, seq: u64) -> bool {
-        self.zones
-            .iter()
-            .any(|zone| is_packet_dropped(zone, pos, src_id, dst_id, seq, self.seed))
+        self.zones.iter().enumerate().any(|(idx, zone)| {
+            let zone_seed = self
+                .seed
+                .wrapping_add((idx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            is_packet_dropped(zone, pos, src_id, dst_id, seq, zone_seed)
+        })
     }
 }
 
