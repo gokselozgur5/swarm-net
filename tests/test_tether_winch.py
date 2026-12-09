@@ -116,3 +116,13 @@ def test_tether_tension_decreases_with_elevation_for_fixed_chord_and_payout() ->
     low_payout = recommended_winch_payout_m(anchor, low_drone)
     low_status = check_tether_envelope(TetherState(anchor, low_drone, paid_out_length_m=low_payout))
     assert "tension_above_max" in low_status.violations
+
+
+def test_tether_winch_rejects_non_finite_inputs() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(0.0, 0.0, 20.0)
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="finite"):
+            validate_winch_config(WinchConfig(max_tether_length_m=bad))
+        with pytest.raises(ValueError, match="finite"):
+            estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=bad))
