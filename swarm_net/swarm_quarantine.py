@@ -191,13 +191,16 @@ def _apply_anomaly(
     status = NodeStatus.QUARANTINED if (rec.status == NodeStatus.QUARANTINED or latch) else (
         NodeStatus.PROBATION if trust < cfg.probation_threshold else NodeStatus.TRUSTED
     )
-    q_at = obs.timestamp_s if status == NodeStatus.QUARANTINED else rec.quarantined_at_s
-    last_decay_s = None if rec.last_decay_s is None else max(rec.last_decay_s, obs.timestamp_s)
+    untrusted_ts = AnomalyReason.INVALID_SIGNATURE in ev.reasons or AnomalyReason.TIMESTAMP_REPLAY in ev.reasons
+    ts = rec.last_seen_s if untrusted_ts else obs.timestamp_s
+    q_at = (ts if rec.quarantined_at_s is None else max(rec.quarantined_at_s, ts)) if status == NodeStatus.QUARANTINED else rec.quarantined_at_s
+    last_seen_s = rec.last_seen_s if untrusted_ts else max(rec.last_seen_s, obs.timestamp_s)
+    last_decay_s = rec.last_decay_s if (untrusted_ts or rec.last_decay_s is None) else max(rec.last_decay_s, obs.timestamp_s)
     return replace(
         rec,
         trust=trust,
         status=status,
-        last_seen_s=max(rec.last_seen_s, obs.timestamp_s),
+        last_seen_s=last_seen_s,
         quarantined_at_s=q_at,
         clean_streak=0,
         invalid_sig_streak=sig_streak,
@@ -247,15 +250,17 @@ class SwarmQuarantineGuard:
     def ingest(self, obs: TelemetryObservation) -> QuarantineDecision:
         """Evaluate an observation, update trust/latch state, and return decision."""
         rec = self._nodes.get(obs.node_id)
+        is_new = rec is None
         if rec is None:
             init_status = NodeStatus.TRUSTED if self._config.initial_trust >= self._config.probation_threshold else NodeStatus.PROBATION
             rec = NodeTrustSnapshot(obs.node_id, self._config.initial_trust, init_status, obs.timestamp_s, None)
-        else:
-            if rec.last_valid_obs is not None and obs == rec.last_valid_obs:
-                neutral = AnomalyAssessment(0.0, 0.0, (), 0.0, False)
-                return QuarantineDecision(obs.node_id, False, rec.status, rec.trust, neutral, False)
-            rec = _apply_idle_decay(rec, obs.timestamp_s, self._config)
+        elif rec.last_valid_obs is not None and obs == rec.last_valid_obs:
+            neutral = AnomalyAssessment(0.0, 0.0, (), 0.0, False)
+            return QuarantineDecision(obs.node_id, False, rec.status, rec.trust, neutral, False)
         ev = assess_observation(obs, rec.last_valid_obs, self._config)
+        untrusted_ts = AnomalyReason.INVALID_SIGNATURE in ev.reasons or AnomalyReason.TIMESTAMP_REPLAY in ev.reasons
+        if not is_new and not untrusted_ts:
+            rec = _apply_idle_decay(rec, obs.timestamp_s, self._config)
         if ev.reasons:
             nxt, rehab = _apply_anomaly(rec, obs, ev, self._config), False
         else:
