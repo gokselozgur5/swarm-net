@@ -562,4 +562,25 @@ mod tests {
             NodeTrustState::Quarantined
         );
     }
+
+    #[test]
+    fn single_jump_glitch_does_not_lock_out_fast_honest_node() {
+        let mut reg = SwarmQuarantineRegistry::new();
+        for t in 0..=2 {
+            let snap = reg.ingest(obs(1, t as f64, (t * 25) as f64, true)).unwrap();
+            assert_eq!(snap.state, NodeTrustState::Trusted);
+        }
+        let glitch = reg.ingest(obs(1, 3.0, 1000.0, true)).unwrap();
+        assert_eq!(glitch.state, NodeTrustState::Quarantined);
+
+        let after = reg.ingest(obs(1, 4.0, 100.0, true)).unwrap();
+        assert_eq!(after.clean_streak, 1);
+
+        let mut final_snap = after;
+        for t in 5..=20 {
+            final_snap = reg.ingest(obs(1, t as f64, (t * 25) as f64, true)).unwrap();
+        }
+        assert_eq!(final_snap.state, NodeTrustState::Trusted);
+        assert!(final_snap.trust >= 0.75);
+    }
 }
