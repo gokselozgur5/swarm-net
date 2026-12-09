@@ -44,3 +44,25 @@ def test_single_bit_tamper_rejected_across_all_fields() -> None:
     for tampered in tampered_frames:
         assert crypto.verify(tampered) is False
     assert crypto.verify(frame) is True
+
+
+def test_replay_window_rejects_duplicates_and_stale_numeric_nonces() -> None:
+    crypto = MeshCrypto("k1", b"super-secret-key", window_capacity=4)
+    f10 = crypto.sign(b"m10", nonce="10", sender_id="node-a")
+    f8 = crypto.sign(b"m8", nonce="8", sender_id="node-a")
+    f5 = crypto.sign(b"m5", nonce="5", sender_id="node-a")
+
+    assert crypto.verify(f10) is True
+    assert crypto.verify(f10) is False
+    assert crypto.verify(f8) is True
+    assert crypto.verify(f8) is False
+    assert crypto.verify(f5) is False
+
+
+def test_replay_window_rejects_duplicate_opaque_nonces() -> None:
+    win = NonceWindow(capacity=2)
+    assert win.accept("op-1") is True
+    assert win.accept("op-1") is False
+    assert win.accept("op-2") is True
+    assert win.accept("op-3") is True
+    assert win.accept("op-1") is True
