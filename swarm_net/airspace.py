@@ -19,10 +19,12 @@ class Corridor4D:
     t_end: float
 
     def __post_init__(self) -> None:
-        if self.radius <= 0:
-            raise ValueError("radius must be positive")
-        if self.t_end <= self.t_start:
-            raise ValueError("t_end must be greater than t_start")
+        if not all(math.isfinite(c) for c in (*self.start, *self.end)):
+            raise ValueError("start and end coordinates must be finite")
+        if not math.isfinite(self.radius) or self.radius <= 0:
+            raise ValueError("radius must be finite and positive")
+        if not math.isfinite(self.t_start) or not math.isfinite(self.t_end) or self.t_end <= self.t_start:
+            raise ValueError("t_end must be finite and greater than finite t_start")
 
     def duration(self) -> float:
         """Return the corridor reservation duration in seconds."""
