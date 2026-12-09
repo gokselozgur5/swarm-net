@@ -119,12 +119,15 @@ impl PayloadController {
                 actual: self.state,
             });
         }
-        if alt_m < self.config.min_release_alt_m || alt_m > self.config.max_release_alt_m {
+        if !alt_m.is_finite()
+            || !(self.config.min_release_alt_m..=self.config.max_release_alt_m).contains(&alt_m)
+        {
             return Err(PayloadError::InterlockFailed(
                 "altitude out of release envelope",
             ));
         }
-        if speed_mps > self.config.max_release_speed_mps {
+        if !speed_mps.is_finite() || !(0.0..=self.config.max_release_speed_mps).contains(&speed_mps)
+        {
             return Err(PayloadError::InterlockFailed(
                 "ground speed exceeds release limit",
             ));
