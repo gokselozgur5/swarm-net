@@ -162,7 +162,11 @@ impl SwarmOrchestrator {
     }
 
     /// Advances a drone to the next mission phase if the transition is valid.
-    pub fn advance_phase(&mut self, drone_id: u32, next: MissionPhase) -> Result<(), OrchestratorError> {
+    pub fn advance_phase(
+        &mut self,
+        drone_id: u32,
+        next: MissionPhase,
+    ) -> Result<(), OrchestratorError> {
         let drone = self.drone_mut(drone_id)?;
         if !Self::is_valid_transition(drone.phase, next) {
             return Err(OrchestratorError::InvalidPhaseTransition);
@@ -274,5 +278,43 @@ mod tests {
         assert_eq!(orch.drones()[0].phase, MissionPhase::Idle);
         assert_eq!(orch.drones()[1].phase, MissionPhase::Returning);
         assert!(orch.assign_task(1, 99).is_ok());
+    }
+
+    #[test]
+    fn telemetry_and_lifecycle_allow_rtl_and_reassignment() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        orch.assign_task(1, 10).unwrap();
+        orch.advance_phase(1, MissionPhase::EnRoute).unwrap();
+        orch.advance_phase(1, MissionPhase::Executing).unwrap();
+        orch.complete_task(1).unwrap();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Returning);
+        assert_eq!(orch.drones()[0].assigned_task, None);
+
+        orch.land(1).unwrap();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Landed);
+        orch.assign_task(1, 11).unwrap();
+        assert_eq!(orch.drones()[0].assigned_task, Some(11));
+
+        let pos = Vec3::new(5.0, 6.0, 7.0);
+        orch.update_telemetry(1, pos, 0.15).unwrap();
+        assert_eq!(orch.drones()[0].position, pos);
+        orch.step();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Returning);
+    }
+
+    #[test]
+    fn invalid_phase_transitions_are_rejected() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        assert_eq!(
+            orch.advance_phase(1, MissionPhase::Executing),
+            Err(OrchestratorError::InvalidPhaseTransition)
+        );
+        assert_eq!(
+            orch.complete_task(1),
+            Err(OrchestratorError::InvalidPhaseTransition)
+        );
+        assert_eq!(orch.land(1), Err(OrchestratorError::InvalidPhaseTransition));
     }
 }
