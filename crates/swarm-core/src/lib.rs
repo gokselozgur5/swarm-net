@@ -503,5 +503,10 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
+pub mod formation_leader_elect;
+pub use formation_leader_elect::{
+    is_valid_candidate, ElectionResult, ElectionWeights, LeaderCandidate,
+};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
