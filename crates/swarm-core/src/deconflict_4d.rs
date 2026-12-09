@@ -169,14 +169,14 @@ pub fn deconflict_trajectories(
     }
     for i in 1..resolved.len() {
         let mut shifts = 0;
-        while resolved[..i]
+        while let Some(conflict) = resolved[..i]
             .iter()
-            .any(|prev| pair_conflict(prev, &resolved[i], cfg).is_some())
+            .find_map(|prev| pair_conflict(prev, &resolved[i], cfg))
         {
             if shifts >= cfg.max_shifts {
                 return Err(DeconflictError::UnresolvableConflict(
-                    resolved[i - 1].id.clone(),
-                    resolved[i].id.clone(),
+                    conflict.traj_a,
+                    conflict.traj_b,
                 ));
             }
             for w in &mut resolved[i].waypoints {
