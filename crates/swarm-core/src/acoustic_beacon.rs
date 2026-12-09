@@ -89,7 +89,7 @@ pub fn speed_of_sound_from_temp_c(temp_c: f64) -> Result<f64, AcousticBeaconErro
     if !temp_c.is_finite() || !(-80.0..=80.0).contains(&temp_c) {
         return Err(AcousticBeaconError::InvalidConfig);
     }
-    Ok(331.3 + 0.606 * temp_c)
+    Ok(331.3 * (1.0 + temp_c / 273.15).sqrt())
 }
 
 /// Converts arrival time difference `(arrival_i_s - arrival_j_s)` to range difference (m).
@@ -374,7 +374,8 @@ mod tests {
         };
         assert_eq!(bad.validate(), Err(AcousticBeaconError::InvalidConfig));
         let c20 = speed_of_sound_from_temp_c(20.0).unwrap();
-        assert!((c20 - 343.42).abs() < 1e-6);
+        let expected_c20 = 331.3 * (1.0 + 20.0 / 273.15_f64).sqrt();
+        assert!((c20 - expected_c20).abs() < 1e-9);
         assert_eq!(
             speed_of_sound_from_temp_c(120.0),
             Err(AcousticBeaconError::InvalidConfig)
