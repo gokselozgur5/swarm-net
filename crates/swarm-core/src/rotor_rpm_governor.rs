@@ -96,3 +96,46 @@ impl RotorRpmGovernor {
         self.integral
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> GovernorConfig {
+        GovernorConfig {
+            kp: 0.01,
+            ki: 0.005,
+            min_throttle: 0.1,
+            max_throttle: 1.0,
+            max_slew_per_sec: 0.5,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        assert_eq!(
+            RotorRpmGovernor::new(GovernorConfig { kp: -1.0, ..cfg() }, 0.5),
+            Err(GovernorError::InvalidConfig)
+        );
+        let mut gov = RotorRpmGovernor::new(cfg(), 0.5).unwrap();
+        assert_eq!(
+            gov.step(f64::NAN, 100.0, 0.5, 0.1),
+            Err(GovernorError::NonFiniteInput)
+        );
+        assert_eq!(
+            gov.step(100.0, 90.0, 0.5, 0.0),
+            Err(GovernorError::InvalidDt)
+        );
+    }
+
+    #[test]
+    fn enforces_slew_rate_and_anti_windup() {
+        let mut gov = RotorRpmGovernor::new(cfg(), 0.2).unwrap();
+        let out = gov.step(2000.0, 1000.0, 0.2, 0.1).unwrap();
+        assert!((out - 0.25).abs() < 1e-9);
+        for _ in 0..20 {
+            gov.step(2000.0, 1000.0, 0.9, 0.1).unwrap();
+        }
+        assert!(gov.integral() <= 0.1);
+    }
+}
