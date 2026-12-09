@@ -74,3 +74,17 @@ def test_altitude_barriers_off_boundary_sign_and_limit():
 
     u_below_ceil = cbf.filter_velocity((0.0, 0.0, 49.0), (0.0, 0.0, 5.0))
     assert math.isclose(u_below_ceil[2], 2.0, abs_tol=1e-9)
+
+
+def test_two_neighbor_wedge_enforces_all_separation_barriers():
+    cfg = CBFConfig()
+    cbf = CBFSafetyFilter(cfg)
+    pos = (0.0, 0.0, 10.0)
+    neighbors = [(1.99, -0.2, 10.0), (-1.99, -0.2, 10.0)]
+    u = cbf.filter_velocity(pos, (0.0, -5.0, 0.0), neighbors=neighbors)
+
+    for nbr in neighbors:
+        diff = (pos[0] - nbr[0], pos[1] - nbr[1], pos[2] - nbr[2])
+        h = diff[0] ** 2 + diff[1] ** 2 + diff[2] ** 2 - cfg.min_separation ** 2
+        lhs = 2.0 * (diff[0] * u[0] + diff[1] * u[1] + diff[2] * u[2]) + cfg.alpha * h
+        assert lhs >= -1e-6
