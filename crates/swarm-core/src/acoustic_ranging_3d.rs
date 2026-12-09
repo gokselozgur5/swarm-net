@@ -40,3 +40,70 @@ pub fn validate_measurements(anchors: &[AnchorMeasurement3d]) -> Result<(), &'st
     }
     Ok(())
 }
+
+/// Solves a 3x3 symmetric positive-definite system via Gaussian elimination.
+fn solve_3x3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> Option<[f64; 3]> {
+    for i in 0..3 {
+        let mut pivot = i;
+        for r in (i + 1)..3 {
+            if a[r][i].abs() > a[pivot][i].abs() {
+                pivot = r;
+            }
+        }
+        a.swap(i, pivot);
+        b.swap(i, pivot);
+        if a[i][i].abs() < 1e-12 {
+            return None;
+        }
+        for r in (i + 1)..3 {
+            let f = a[r][i] / a[i][i];
+            for c in i..3 {
+                a[r][c] -= f * a[i][c];
+            }
+            b[r] -= f * b[i];
+        }
+    }
+    let mut x = [0.0; 3];
+    for i in (0..3).rev() {
+        let sum: f64 = ((i + 1)..3).map(|c| a[i][c] * x[c]).sum();
+        x[i] = (b[i] - sum) / a[i][i];
+    }
+    Some(x)
+}
+
+/// Estimates 3D target position using damped Gauss-Newton multilateration.
+pub fn solve_position_3d(
+    anchors: &[AnchorMeasurement3d],
+    initial: [f64; 3],
+    config: RangingConfig3d,
+) -> Result<[f64; 3], &'static str> {
+    validate_measurements(anchors)?;
+    if initial.iter().any(|v| !v.is_finite()) {
+        return Err("initial guess must be finite");
+    }
+    let mut pos = initial;
+    for _ in 0..config.max_iterations {
+        let mut h = [[config.damping, 0.0, 0.0], [0.0, config.damping, 0.0], [0.0, 0.0, config.damping]];
+        let mut g = [0.0; 3];
+        for anchor in anchors {
+            let d = [pos[0] - anchor.position[0], pos[1] - anchor.position[1], pos[2] - anchor.position[2]];
+            let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-9);
+            let res = dist - anchor.range;
+            let j = [d[0] / dist, d[1] / dist, d[2] / dist];
+            for r in 0..3 {
+                g[r] -= j[r] * res;
+                for c in 0..3 {
+                    h[r][c] += j[r] * j[c];
+                }
+            }
+        }
+        let step = solve_3x3(h, g).ok_or("singular Jacobian matrix")?;
+        for i in 0..3 {
+            pos[i] += step[i];
+        }
+        if step[0] * step[0] + step[1] * step[1] + step[2] * step[2] < config.convergence_tol * config.convergence_tol {
+            break;
+        }
+    }
+    Ok(pos)
+}
