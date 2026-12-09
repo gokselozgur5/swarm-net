@@ -76,7 +76,10 @@ impl Quintic1D {
         let c3 = 10.0 * dp / t3 - 4.0 * dv / t2 + 0.5 * da / t;
         let c4 = -15.0 * dp / t4 + 7.0 * dv / t3 - da / t2;
         let c5 = 6.0 * dp / t5 - 3.0 * dv / t4 + 0.5 * da / t3;
-        Ok(Self { coeffs: [c0, c1, c2, c3, c4, c5], duration })
+        Ok(Self {
+            coeffs: [c0, c1, c2, c3, c4, c5],
+            duration,
+        })
     }
 
     pub fn eval(&self, t: f64) -> Sample1D {
@@ -93,7 +96,12 @@ impl Quintic1D {
 }
 
 impl Quintic3D {
-    pub fn solve(bx: Boundary1D, by: Boundary1D, bz: Boundary1D, duration: f64) -> Result<Self, MinSnapError> {
+    pub fn solve(
+        bx: Boundary1D,
+        by: Boundary1D,
+        bz: Boundary1D,
+        duration: f64,
+    ) -> Result<Self, MinSnapError> {
         Ok(Self {
             x: Quintic1D::solve(bx, duration)?,
             y: Quintic1D::solve(by, duration)?,
@@ -109,5 +117,92 @@ impl Quintic3D {
             acc: [sx.acc, sy.acc, sz.acc],
             jerk: [sx.jerk, sy.jerk, sz.jerk],
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_1d_boundary_conditions() {
+        let b = Boundary1D {
+            p0: 1.0,
+            v0: 0.5,
+            a0: -0.2,
+            p1: 5.0,
+            v1: -0.3,
+            a1: 0.4,
+        };
+        let seg = Quintic1D::solve(b, 2.0).unwrap();
+        let s0 = seg.eval(0.0);
+        let s1 = seg.eval(2.0);
+        assert!((s0.pos - 1.0).abs() < 1e-10);
+        assert!((s0.vel - 0.5).abs() < 1e-10);
+        assert!((s0.acc - (-0.2)).abs() < 1e-10);
+        assert!((s1.pos - 5.0).abs() < 1e-10);
+        assert!((s1.vel - (-0.3)).abs() < 1e-10);
+        assert!((s1.acc - 0.4).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_1d_clamping_and_errors() {
+        let b = Boundary1D {
+            p0: 0.0,
+            v0: 0.0,
+            a0: 0.0,
+            p1: 3.0,
+            v1: 0.0,
+            a1: 0.0,
+        };
+        let seg = Quintic1D::solve(b, 1.5).unwrap();
+        assert_eq!(seg.eval(-1.0).pos, seg.eval(0.0).pos);
+        assert_eq!(seg.eval(5.0).pos, seg.eval(1.5).pos);
+        assert_eq!(Quintic1D::solve(b, 0.0), Err(MinSnapError::InvalidDuration));
+        assert_eq!(
+            Quintic1D::solve(b, f64::NAN),
+            Err(MinSnapError::InvalidDuration)
+        );
+        let bad = Boundary1D {
+            p0: f64::INFINITY,
+            ..b
+        };
+        assert_eq!(
+            Quintic1D::solve(bad, 1.0),
+            Err(MinSnapError::NonFiniteInput)
+        );
+    }
+
+    #[test]
+    fn test_3d_midpoint_and_boundaries() {
+        let bx = Boundary1D {
+            p0: 0.0,
+            v0: 0.0,
+            a0: 0.0,
+            p1: 4.0,
+            v1: 0.0,
+            a1: 0.0,
+        };
+        let by = Boundary1D {
+            p0: 1.0,
+            v0: 0.0,
+            a0: 0.0,
+            p1: 5.0,
+            v1: 0.0,
+            a1: 0.0,
+        };
+        let bz = Boundary1D {
+            p0: 2.0,
+            v0: 0.0,
+            a0: 0.0,
+            p1: 6.0,
+            v1: 0.0,
+            a1: 0.0,
+        };
+        let seg = Quintic3D::solve(bx, by, bz, 2.0).unwrap();
+        let mid = seg.eval(1.0);
+        assert!((mid.pos[0] - 2.0).abs() < 1e-10);
+        assert!((mid.pos[1] - 3.0).abs() < 1e-10);
+        assert!((mid.pos[2] - 4.0).abs() < 1e-10);
     }
 }
