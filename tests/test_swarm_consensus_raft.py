@@ -77,7 +77,7 @@ def test_heartbeat_renewal_read_guard_and_tick_step_down() -> None:
     assert not leader.renew_lease(ack_ids=[], now_s=1.6)
     assert leader.renew_lease(ack_ids=["n2"], now_s=1.6)
     status = leader.lease_status(now_s=2.6)
-    assert status.has_active_lease and status.lease_remaining_s == pytest.approx(0.5)
+    assert status.has_active_lease and status.lease_remaining_s == pytest.approx(0.4)
     assert leader.can_serve_read(now_s=2.6)
 
     assert leader.tick(now_s=3.2)
