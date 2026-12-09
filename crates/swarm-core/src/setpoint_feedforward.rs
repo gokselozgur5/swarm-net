@@ -51,4 +51,45 @@ impl SetpointFeedforward {
         self.prev_setpoint = None;
         self.filtered_ff = 0.0;
     }
+
+    /// Computes feedforward output for normalized stick `setpoint` and step `dt_s`.
+    pub fn update(&mut self, setpoint: f64, dt_s: f64) -> Result<f64, FeedforwardError> {
+        if !setpoint.is_finite() {
+            return Err(FeedforwardError::InvalidSetpoint(setpoint));
+        }
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(FeedforwardError::InvalidDt(dt_s));
+        }
+        let Some(prev) = self.prev_setpoint.replace(setpoint) else {
+            return Ok(0.0);
+        };
+        let delta = setpoint - prev;
+        let mut ff = (delta / dt_s) * self.cfg.gain;
+
+        // Attenuate small stick steps to suppress RC link quantization jitter.
+        if self.cfg.jitter_threshold > 0.0 {
+            let abs_delta = delta.abs();
+            if abs_delta < self.cfg.jitter_threshold {
+                ff *= abs_delta / self.cfg.jitter_threshold;
+            }
+        }
+
+        // Smooth feedforward with a first-order low-pass filter when cutoff > 0.
+        if self.cfg.smooth_cutoff_hz > 0.0 {
+            let rc = 1.0 / (2.0 * std::f64::consts::PI * self.cfg.smooth_cutoff_hz);
+            let alpha = dt_s / (rc + dt_s);
+            self.filtered_ff += alpha * (ff - self.filtered_ff);
+        } else {
+            self.filtered_ff = ff;
+        }
+
+        // Attenuate feedforward near center stick when transition > 0.
+        let mut out = self.filtered_ff;
+        if self.cfg.transition > 0.0 {
+            let abs_sp = setpoint.abs().min(1.0);
+            let scale = (1.0 - self.cfg.transition) + self.cfg.transition * abs_sp;
+            out *= scale;
+        }
+        Ok(out)
+    }
 }
