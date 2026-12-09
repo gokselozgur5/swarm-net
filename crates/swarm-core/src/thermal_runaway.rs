@@ -537,4 +537,27 @@ mod tests {
             RunawayStage::Nominal
         );
     }
+
+    #[test]
+    fn test_single_lsb_step_at_20hz_does_not_latch_emergency() {
+        let mut guard = ThermalRunawayGuard::new(ThermalRunawayConfig::default()).unwrap();
+        let cells = [4.05, 4.04, 4.06, 4.05];
+        assert_eq!(
+            guard.update(0.00, 35.0, &cells).unwrap().stage,
+            RunawayStage::Nominal
+        );
+        let step = guard.update(0.05, 35.1, &cells).unwrap();
+        assert_ne!(step.stage, RunawayStage::EmergencyLand);
+        assert!(!guard.is_emergency_latched());
+        for i in 2..=40 {
+            let t = i as f64 * 0.05;
+            let res = guard.update(t, 35.1, &cells).unwrap();
+            assert_ne!(res.stage, RunawayStage::EmergencyLand);
+            assert!(!guard.is_emergency_latched());
+        }
+        assert_eq!(
+            guard.update(2.05, 35.1, &cells).unwrap().stage,
+            RunawayStage::Nominal
+        );
+    }
 }
