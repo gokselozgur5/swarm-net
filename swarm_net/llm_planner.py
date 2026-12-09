@@ -47,12 +47,28 @@ class MissionPlan:
         }
 
 
+def _parse_int(value: Any, field_name: str) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{field_name} must be an integer") from exc
+
+
+def _parse_float(value: Any, field_name: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{field_name} must be a number") from exc
+
+
 def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
     """Validate raw dictionary against strict MissionPlan bounds."""
+    if not isinstance(payload, dict):
+        raise ValueError("mission plan payload must be a JSON object")
     name = str(payload.get("mission_name", "")).strip()
     if not name:
         raise ValueError("mission_name must be non-empty")
-    count = int(payload.get("drone_count", 0))
+    count = _parse_int(payload.get("drone_count", 0), "drone_count")
     if not 1 <= count <= MAX_DRONES:
         raise ValueError(f"drone_count must be between 1 and {MAX_DRONES}")
     formation = str(payload.get("formation", "")).strip().lower()
@@ -63,14 +79,18 @@ def validate_mission_plan(payload: dict[str, Any]) -> MissionPlan:
         raise ValueError("waypoints must be a non-empty list")
     waypoints: list[WaypointPlan] = []
     for idx, wp in enumerate(raw_wps):
-        x, y, z = float(wp["x"]), float(wp["y"]), float(wp["z"])
+        if not isinstance(wp, dict):
+            raise ValueError(f"waypoint {idx} must be a JSON object")
+        x = _parse_float(wp["x"], f"waypoint {idx} x")
+        y = _parse_float(wp["y"], f"waypoint {idx} y")
+        z = _parse_float(wp["z"], f"waypoint {idx} z")
         if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
             raise ValueError(f"waypoint {idx} coordinates must be finite")
         if abs(x) > MAX_COORD_M or abs(y) > MAX_COORD_M:
             raise ValueError(f"waypoint {idx} x/y exceeds {MAX_COORD_M}m")
         if not 0.0 <= z <= MAX_ALTITUDE_M:
             raise ValueError(f"waypoint {idx} z must be in [0, {MAX_ALTITUDE_M}]m")
-        prio = int(wp.get("priority", 1))
+        prio = _parse_int(wp.get("priority", 1), f"waypoint {idx} priority")
         if not 1 <= prio <= 5:
             raise ValueError(f"waypoint {idx} priority must be in [1, 5]")
         tid = str(wp.get("task_id") or f"wp-{idx + 1}")
@@ -145,7 +165,17 @@ class LLMPlanner:
         try:
             raw = self._query_backend(prompt, endpoint)
             return validate_mission_plan(raw)
-        except (urlerror.URLError, TimeoutError, json.JSONDecodeError, KeyError, ValueError):
+        except (
+            urlerror.URLError,
+            TimeoutError,
+            json.JSONDecodeError,
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            IndexError,
+            OverflowError,
+        ):
             return _offline_parse(prompt)
 
     def _query_backend(self, prompt: str, endpoint: str) -> dict[str, Any]:
