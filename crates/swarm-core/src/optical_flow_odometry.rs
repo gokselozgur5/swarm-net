@@ -100,3 +100,56 @@ impl OpticalFlowOdometry {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_gyro_compensation_and_integration() {
+        let mut odom = OpticalFlowOdometry::new();
+        let s = OpticalFlowSample {
+            flow_x_rad_s: 0.5,
+            flow_y_rad_s: -0.2,
+            gyro_x_rad_s: 0.1,
+            gyro_y_rad_s: 0.05,
+            agl_m: 10.0,
+            dt_s: 0.5,
+        };
+        let st = odom.update(s).unwrap();
+        assert!((st.vx_m_s - 4.0).abs() < 1e-9);
+        assert!((st.vy_m_s - (-2.5)).abs() < 1e-9);
+        assert!((st.pos_x_m - 2.0).abs() < 1e-9);
+        assert!((st.pos_y_m - (-1.25)).abs() < 1e-9);
+        odom.reset();
+        assert_eq!(odom.state(), OpticalFlowState::default());
+    }
+
+    #[test]
+    fn test_validation_guards() {
+        let mut odom = OpticalFlowOdometry::new();
+        let base = OpticalFlowSample {
+            flow_x_rad_s: 0.1,
+            flow_y_rad_s: 0.1,
+            gyro_x_rad_s: 0.0,
+            gyro_y_rad_s: 0.0,
+            agl_m: 5.0,
+            dt_s: 0.1,
+        };
+        assert_eq!(
+            odom.update(OpticalFlowSample { agl_m: 0.0, ..base }),
+            Err(OpticalFlowError::InvalidAltitude)
+        );
+        assert_eq!(
+            odom.update(OpticalFlowSample { dt_s: -0.1, ..base }),
+            Err(OpticalFlowError::InvalidDt)
+        );
+        assert_eq!(
+            odom.update(OpticalFlowSample {
+                flow_x_rad_s: f64::NAN,
+                ..base
+            }),
+            Err(OpticalFlowError::NonFiniteInput)
+        );
+    }
+}
