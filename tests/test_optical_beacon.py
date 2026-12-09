@@ -155,3 +155,44 @@ def test_tracker_bounds_bearing_window_and_recovers_after_beacon_moves() -> None
     tracker.clear(5)
     with pytest.raises(ValueError, match="at least 2"):
         tracker.localize_beacon(5)
+
+
+def test_strobe_mid_frame_and_half_bit_offset_sync() -> None:
+    cfg = StrobeConfig()
+    # Mid-frame capture of ID 10 repeated back-to-back (1 sample/bit)
+    spb_rate = 1.0 / cfg.bit_period_s
+    single = encode_strobe_samples(10, spb_rate, cfg)
+    frame_dur = len(single) * cfg.bit_period_s
+    stream = [
+        p
+        for rep in range(5)
+        for p in encode_strobe_samples(10, spb_rate, cfg, start_s=rep * frame_dur)
+    ]
+    mid_frames = decode_strobe_stream(stream[8:], cfg, require_valid_parity=True)
+    assert len(mid_frames) >= 3
+    assert all(f.beacon_id == 10 and f.parity_valid for f in mid_frames)
+
+    # Half-bit offset (5 of 10 samples into a bit) recovers timing from edges
+    dense = encode_strobe_samples(42, 10.0 / cfg.bit_period_s, cfg)
+    dense_dur = len(dense) * (cfg.bit_period_s / 10.0)
+    dense_rep = dense + encode_strobe_samples(42, 10.0 / cfg.bit_period_s, cfg, start_s=dense_dur)
+    shifted = decode_strobe_stream(dense_rep[5:], cfg, require_valid_parity=True)
+    assert any(f.beacon_id == 42 and f.parity_valid for f in shifted)
+    assert all(f.beacon_id == 42 for f in shifted)
+
+
+def test_strobe_all_ids_mid_frame_no_phantom_ids() -> None:
+    cfg = StrobeConfig()
+    spb_rate = 1.0 / cfg.bit_period_s
+    for bid in (0, 10, 80, 85, 170, 255):
+        single = encode_strobe_samples(bid, spb_rate, cfg)
+        frame_dur = len(single) * cfg.bit_period_s
+        stream = [
+            p
+            for rep in range(4)
+            for p in encode_strobe_samples(bid, spb_rate, cfg, start_s=rep * frame_dur)
+        ]
+        for offset in range(len(single)):
+            frames = decode_strobe_stream(stream[offset:], cfg, require_valid_parity=True)
+            assert frames, f"ID {bid} offset {offset} decoded nothing"
+            assert all(f.beacon_id == bid for f in frames)
