@@ -24,17 +24,31 @@ pub struct ScalarKalmanFilter1D {
 }
 
 pub(crate) fn check_finite(val: f64, name: &'static str) -> Result<f64, Kalman1DError> {
-    if val.is_finite() { Ok(val) } else { Err(Kalman1DError::NonFiniteInput(name)) }
+    if val.is_finite() {
+        Ok(val)
+    } else {
+        Err(Kalman1DError::NonFiniteInput(name))
+    }
 }
 
 pub(crate) fn check_positive(val: f64, name: &'static str) -> Result<f64, Kalman1DError> {
     check_finite(val, name)?;
-    if val > 0.0 { Ok(val) } else { Err(Kalman1DError::NonPositiveValue(name)) }
+    if val > 0.0 {
+        Ok(val)
+    } else {
+        Err(Kalman1DError::NonPositiveValue(name))
+    }
 }
 
 impl ScalarKalmanFilter1D {
     /// Creates a new filter after validating variances, gate, and initial state.
-    pub fn new(init_pos: f64, init_vel: f64, init_pos_var: f64, init_vel_var: f64, config: Kalman1DConfig) -> Result<Self, Kalman1DError> {
+    pub fn new(
+        init_pos: f64,
+        init_vel: f64,
+        init_pos_var: f64,
+        init_vel_var: f64,
+        config: Kalman1DConfig,
+    ) -> Result<Self, Kalman1DError> {
         check_finite(init_pos, "init_pos")?;
         check_finite(init_vel, "init_vel")?;
         let p00 = check_positive(init_pos_var, "init_pos_var")?;
@@ -44,7 +58,11 @@ impl ScalarKalmanFilter1D {
         if let Some(gate) = config.mahalanobis_gate_sq {
             check_positive(gate, "mahalanobis_gate_sq")?;
         }
-        Ok(Self { state: [init_pos, init_vel], cov: [[p00, 0.0], [0.0, p11]], config })
+        Ok(Self {
+            state: [init_pos, init_vel],
+            cov: [[p00, 0.0], [0.0, p11]],
+            config,
+        })
     }
 
     /// Propagates state and covariance forward by `dt` seconds.
@@ -89,5 +107,51 @@ impl ScalarKalmanFilter1D {
             [t10 * a + k1 * r * k0, t10 * c + t11 + k1 * r * k1],
         ];
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg(gate: Option<f64>) -> Kalman1DConfig {
+        Kalman1DConfig {
+            process_accel_var: 0.1,
+            measurement_var: 0.5,
+            mahalanobis_gate_sq: gate,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            ScalarKalmanFilter1D::new(f64::NAN, 0.0, 1.0, 1.0, cfg(None)),
+            Err(Kalman1DError::NonFiniteInput("init_pos"))
+        );
+        assert_eq!(
+            ScalarKalmanFilter1D::new(0.0, 0.0, 0.0, 1.0, cfg(None)),
+            Err(Kalman1DError::NonPositiveValue("init_pos_var"))
+        );
+        let mut kf = ScalarKalmanFilter1D::new(0.0, 0.0, 1.0, 1.0, cfg(None)).unwrap();
+        assert_eq!(kf.predict(0.0), Err(Kalman1DError::NonPositiveValue("dt")));
+        assert_eq!(
+            kf.update(f64::INFINITY),
+            Err(Kalman1DError::NonFiniteInput("measurement"))
+        );
+    }
+
+    #[test]
+    fn tracks_constant_velocity_and_gates_outliers() {
+        let mut kf = ScalarKalmanFilter1D::new(0.0, 2.0, 1.0, 1.0, cfg(Some(9.0))).unwrap();
+        for step in 1..=5 {
+            kf.predict(0.1).unwrap();
+            assert!(kf.update(0.2 * step as f64).unwrap());
+        }
+        assert!((kf.state[0] - 1.0).abs() < 0.2);
+        let snap = kf;
+        assert!(!kf.update(50.0).unwrap());
+        assert_eq!(kf, snap);
+        assert!((kf.cov[0][1] - kf.cov[1][0]).abs() < 1e-12);
+        assert!(kf.cov[0][0] > 0.0 && kf.cov[1][1] > 0.0);
     }
 }
