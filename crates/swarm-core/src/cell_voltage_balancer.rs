@@ -50,3 +50,37 @@ pub fn validate_voltages(voltages: &[f64]) -> Result<(), BalancerError> {
     }
     Ok(())
 }
+
+pub fn evaluate_pack_balance(
+    voltages: &[f64],
+    config: &BalancerConfig,
+) -> Result<BalanceReport, BalancerError> {
+    validate_voltages(voltages)?;
+    let min_v = voltages.iter().copied().fold(f64::INFINITY, f64::min);
+    let max_v = voltages.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let delta_v = max_v - min_v;
+
+    let status = if delta_v >= config.critical_delta_v {
+        BalanceStatus::CriticalImbalance
+    } else if delta_v > config.imbalance_threshold_v && max_v >= config.min_balance_voltage_v {
+        BalanceStatus::Balancing
+    } else {
+        BalanceStatus::Balanced
+    };
+
+    let bleed_mask = match status {
+        BalanceStatus::Balanced => vec![false; voltages.len()],
+        BalanceStatus::Balancing | BalanceStatus::CriticalImbalance => voltages
+            .iter()
+            .map(|&v| v - min_v > config.imbalance_threshold_v && v >= config.min_balance_voltage_v)
+            .collect(),
+    };
+
+    Ok(BalanceReport {
+        min_v,
+        max_v,
+        delta_v,
+        status,
+        bleed_mask,
+    })
+}
