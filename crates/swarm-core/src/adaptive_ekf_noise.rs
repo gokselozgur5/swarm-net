@@ -58,3 +58,36 @@ pub fn validate_config(cfg: &AdaptiveNoiseConfig) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Computes mean normalized innovation squared (NIS) from innovation and diagonal S.
+pub fn compute_nis(innovation: &[f64], s_diag: &[f64]) -> Option<f64> {
+    if innovation.is_empty() || innovation.len() != s_diag.len() {
+        return None;
+    }
+    let mut sum = 0.0;
+    for (&y, &s) in innovation.iter().zip(s_diag.iter()) {
+        if !y.is_finite() || !s.is_finite() || s <= 0.0 {
+            return None;
+        }
+        sum += (y * y) / s;
+    }
+    let nis = sum / (innovation.len() as f64);
+    nis.is_finite().then_some(nis)
+}
+
+/// Updates adaptive Q and R scale factors from a measured NIS value.
+pub fn update_adaptive_noise(
+    state: &mut AdaptiveNoiseState,
+    cfg: &AdaptiveNoiseConfig,
+    nis: f64,
+) -> Result<(f64, f64), &'static str> {
+    validate_config(cfg)?;
+    if !nis.is_finite() || nis < 0.0 {
+        return Err("nis must be finite and >= 0");
+    }
+    state.ema_nis = cfg.alpha * nis + (1.0 - cfg.alpha) * state.ema_nis;
+    let ratio = state.ema_nis / cfg.nominal_nis;
+    state.r_scale = ratio.clamp(cfg.min_scale, cfg.max_scale);
+    state.q_scale = ratio.sqrt().clamp(cfg.min_scale, cfg.max_scale);
+    Ok((state.q_scale, state.r_scale))
+}
