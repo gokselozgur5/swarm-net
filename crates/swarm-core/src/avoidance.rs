@@ -134,4 +134,19 @@ mod tests {
             Vec3::new(0.0, 0.0, 0.0)
         );
     }
+
+    #[test]
+    fn test_non_finite_and_negative_max_force_return_zero() {
+        let cfg = AvoidanceConfig::default();
+        let nan_vec = Vec3::new(f64::NAN, 0.0, 0.0);
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+        assert_eq!(pairwise_repulsion(nan_vec, origin, cfg), origin);
+        assert_eq!(
+            separation_vector(origin, &[Vec3::new(1.0, 0.0, 0.0)], AvoidanceConfig {
+                max_force: -1.0,
+                ..cfg
+            }),
+            origin
+        );
+    }
 }
