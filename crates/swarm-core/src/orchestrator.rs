@@ -317,4 +317,14 @@ mod tests {
         );
         assert_eq!(orch.land(1), Err(OrchestratorError::InvalidPhaseTransition));
     }
+
+    #[test]
+    fn advance_phase_to_landed_clears_assigned_task() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        orch.assign_task(1, 10).unwrap();
+        orch.advance_phase(1, MissionPhase::Landed).unwrap();
+        assert_eq!(orch.drones()[0].assigned_task, None);
+        assert!(orch.assign_task(1, 11).is_ok());
+    }
 }
