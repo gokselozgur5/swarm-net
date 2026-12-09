@@ -93,7 +93,7 @@ impl Trajectory4D {
     pub fn position_at(&self, time_s: f64) -> Option<Vec3> {
         let first = self.waypoints.first()?;
         let last = self.waypoints.last()?;
-        if time_s < first.time_s || time_s > last.time_s {
+        if !(time_s >= first.time_s && time_s <= last.time_s) {
             return None;
         }
         for w in self.waypoints.windows(2) {
