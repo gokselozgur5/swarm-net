@@ -235,7 +235,12 @@ pub fn compute_climb_rate_cmd(
     config: &TerrainFollowingConfig,
 ) -> Result<f64, TerrainFollowingError> {
     config.validate()?;
-    if !current_msl_m.is_finite() || !current_agl_m.is_finite() || !horizontal_speed_mps.is_finite()
+    if !current_msl_m.is_finite()
+        || !current_agl_m.is_finite()
+        || !horizontal_speed_mps.is_finite()
+        || !analysis.required_msl_m.is_finite()
+        || !analysis.ridge_distance_m.is_finite()
+        || !analysis.max_terrain_elevation_m.is_finite()
     {
         return Err(TerrainFollowingError::NonFiniteInput);
     }
