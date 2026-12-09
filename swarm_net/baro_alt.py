@@ -1,6 +1,7 @@
 """Barometric altitude estimation and QNH/temperature-compensated variometer."""
 
 from dataclasses import dataclass
+import math
 
 ISA_SEA_LEVEL_HPA = 1013.25
 ISA_TEMP_KELVIN = 288.15
@@ -14,6 +15,10 @@ class BaroConfig:
 
     qnh_hpa: float = ISA_SEA_LEVEL_HPA
     vario_alpha: float = 0.25
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.qnh_hpa) or self.qnh_hpa <= 0.0:
+            raise ValueError("QNH must be finite and positive")
 
 
 @dataclass(frozen=True)
@@ -32,11 +37,16 @@ def pressure_to_altitude(
     temp_c: float = 15.0,
 ) -> float:
     """Convert static pressure (hPa) to QNH and temperature-compensated altitude (m)."""
-    if pressure_hpa <= 0.0 or qnh_hpa <= 0.0:
-        raise ValueError("Pressure and QNH must be positive")
+    if (
+        not math.isfinite(pressure_hpa)
+        or pressure_hpa <= 0.0
+        or not math.isfinite(qnh_hpa)
+        or qnh_hpa <= 0.0
+    ):
+        raise ValueError("Pressure and QNH must be finite and positive")
     temp_k = temp_c + 273.15
-    if temp_k <= 0.0:
-        raise ValueError("Temperature must be above absolute zero")
+    if not math.isfinite(temp_k) or temp_k <= 0.0:
+        raise ValueError("Temperature must be finite and above absolute zero")
     ratio = pressure_hpa / qnh_hpa
     return (temp_k / LAPSE_RATE_K_PER_M) * (1.0 - ratio**HYPSOMETRIC_EXPONENT)
 
@@ -51,8 +61,8 @@ class Variometer:
 
     def set_qnh(self, qnh_hpa: float) -> None:
         """Update sea-level QNH reference pressure in hPa."""
-        if qnh_hpa <= 0.0:
-            raise ValueError("QNH must be positive")
+        if not math.isfinite(qnh_hpa) or qnh_hpa <= 0.0:
+            raise ValueError("QNH must be finite and positive")
         self.config = BaroConfig(qnh_hpa=qnh_hpa, vario_alpha=self.config.vario_alpha)
 
     def reset(self) -> None:
@@ -62,8 +72,8 @@ class Variometer:
 
     def update(self, pressure_hpa: float, temp_c: float, dt_s: float) -> BaroReading:
         """Compute altitude and filtered vertical speed from a new pressure sample."""
-        if dt_s <= 0.0:
-            raise ValueError("dt_s must be positive")
+        if not math.isfinite(dt_s) or dt_s <= 0.0:
+            raise ValueError("dt_s must be finite and positive")
         alt_m = pressure_to_altitude(pressure_hpa, self.config.qnh_hpa, temp_c)
         if self._last_alt_m is None:
             self._last_alt_m = alt_m
