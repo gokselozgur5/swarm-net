@@ -147,4 +147,35 @@ mod tests {
         }
         assert_eq!(inj.stats().dropped, 10);
     }
+
+    #[test]
+    fn small_seeds_respect_drop_rate_on_first_decision() {
+        let mut first_drops = 0u64;
+        for seed in 1..=10_000u64 {
+            let mut inj = ChaosFaultInjector::new(FaultConfig {
+                enabled: true,
+                drop_rate: 0.01,
+                seed,
+                ..Default::default()
+            });
+            if inj.next_decision() == FaultDecision::Drop {
+                first_drops += 1;
+            }
+        }
+        assert!(
+            (50..=150).contains(&first_drops),
+            "expected ~100 first-decision drops out of 10000, got {first_drops}"
+        );
+    }
+
+    #[test]
+    fn full_drop_rate_never_passes_high_state_seed() {
+        let mut inj = ChaosFaultInjector::new(FaultConfig {
+            enabled: true,
+            drop_rate: 1.0,
+            seed: 0x6a2b_5165_0bc9_9dc4,
+            ..Default::default()
+        });
+        assert_eq!(inj.next_decision(), FaultDecision::Drop);
+    }
 }
