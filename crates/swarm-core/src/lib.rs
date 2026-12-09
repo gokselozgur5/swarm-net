@@ -569,6 +569,12 @@ pub use cell_voltage_balancer::{
 };
 pub mod baro_vario_filter;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
+pub mod airspeed_density_alt;
+>>>>>>> 91bd30d3 (feat(airspeed): add ISA density altitude types and input guards)
+=======
+=======
+pub use airspeed_density_alt::{evaluate_air_data, AirDataResult, AirDataSample, DensityAltError};
+>>>>>>> 6ddf925f (style(airspeed): apply cargo fmt to Rust module)
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
