@@ -33,6 +33,9 @@ pub struct RfLinkBudget {
 
 /// Computes free-space path loss in dB for distance (m) and frequency (MHz).
 pub fn free_space_path_loss_db(distance_m: f64, freq_mhz: f64) -> f64 {
+    if !distance_m.is_finite() || distance_m < 0.0 || !freq_mhz.is_finite() || freq_mhz <= 0.0 {
+        return f64::NAN;
+    }
     let d = distance_m.max(1e-3);
     let f = freq_mhz.max(1e-3);
     20.0 * d.log10() + 20.0 * f.log10() - 27.55
@@ -45,6 +48,16 @@ pub fn log_distance_path_loss_db(
     ref_dist_m: f64,
     exponent: f64,
 ) -> f64 {
+    if !distance_m.is_finite()
+        || distance_m < 0.0
+        || !freq_mhz.is_finite()
+        || freq_mhz <= 0.0
+        || !ref_dist_m.is_finite()
+        || ref_dist_m <= 0.0
+        || !exponent.is_finite()
+    {
+        return f64::NAN;
+    }
     let d0 = ref_dist_m.max(1e-3);
     let d = distance_m.max(d0);
     let pl0 = free_space_path_loss_db(d0, freq_mhz);
