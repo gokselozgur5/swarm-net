@@ -72,3 +72,44 @@ impl RssiKalmanSmoother {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_config() -> RssiKalmanConfig {
+        RssiKalmanConfig {
+            process_noise: 0.5,
+            measurement_noise: 4.0,
+            initial_estimate_dbm: -70.0,
+            initial_variance: 2.0,
+            fade_margin_threshold_dbm: -80.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_configs_and_inputs() {
+        let mut bad = default_config();
+        bad.process_noise = -0.1;
+        assert_eq!(RssiKalmanSmoother::new(bad).unwrap_err(), RssiKalmanError::NegativeVariance);
+
+        bad.process_noise = f64::NAN;
+        assert_eq!(RssiKalmanSmoother::new(bad).unwrap_err(), RssiKalmanError::NonFiniteInput);
+
+        let mut smoother = RssiKalmanSmoother::new(default_config()).unwrap();
+        assert_eq!(smoother.update(f64::INFINITY).unwrap_err(), RssiKalmanError::NonFiniteInput);
+    }
+
+    #[test]
+    fn smooths_noisy_rssi_and_triggers_fade_alert() {
+        let mut smoother = RssiKalmanSmoother::new(default_config()).unwrap();
+        for _ in 0..10 {
+            let est = smoother.update(-85.0).unwrap();
+            assert!(est.rssi_dbm <= -70.0);
+        }
+        let final_est = smoother.current();
+        assert!(final_est.fade_alert);
+        assert!(final_est.rssi_dbm < -80.0);
+        assert!(final_est.variance < 2.0);
+    }
+}
