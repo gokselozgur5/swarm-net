@@ -40,8 +40,12 @@ def point_in_polygon(point: Point2D, polygon: Sequence[Point2D]) -> bool:
 
 
 def _on_segment(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> bool:
-    cross = (px - x1) * (y2 - y1) - (py - y1) * (x2 - x1)
-    if abs(cross) > 1e-9:
+    dx, dy = x2 - x1, y2 - y1
+    seg_len_sq = dx * dx + dy * dy
+    if seg_len_sq == 0.0:
+        return (px - x1) ** 2 + (py - y1) ** 2 <= 1e-18
+    cross = (px - x1) * dy - (py - y1) * dx
+    if cross * cross > 1e-18 * seg_len_sq:
         return False
     return min(x1, x2) - 1e-9 <= px <= max(x1, x2) + 1e-9 and min(y1, y2) - 1e-9 <= py <= max(y1, y2) + 1e-9
 
