@@ -29,6 +29,10 @@ fn generate_line(count: usize, spacing: f64) -> Vec<Vec3> {
         .collect()
 }
 
+/// Generate a V-shaped formation with the leader at the origin.
+///
+/// Odd-indexed wingmen take `+y` (leader's left in ENU at heading 0) and
+/// even-indexed wingmen take `-y`, matching the Python formation layer.
 fn generate_vee(count: usize, spacing: f64) -> Vec<Vec3> {
     let mut out = Vec::with_capacity(count);
     out.push(Vec3::new(0.0, 0.0, 0.0));
