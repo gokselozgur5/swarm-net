@@ -71,7 +71,12 @@ mod tests {
     use super::*;
 
     fn default_cfg() -> RcRateConfig {
-        RcRateConfig { rc_rate_deg_s: 200.0, expo: 0.4, super_rate: 0.7, deadband: 0.05 }
+        RcRateConfig {
+            rc_rate_deg_s: 200.0,
+            expo: 0.4,
+            super_rate: 0.7,
+            deadband: 0.05,
+        }
     }
 
     #[test]
@@ -97,10 +102,22 @@ mod tests {
     #[test]
     fn rejects_non_finite_and_invalid_config() {
         let cfg = default_cfg();
-        assert_eq!(apply_rc_rates(f64::NAN, &cfg), Err(RcRateError::NonFiniteInput));
-        assert_eq!(apply_rc_rates(f64::INFINITY, &cfg), Err(RcRateError::NonFiniteInput));
         assert_eq!(
-            apply_rc_rates(0.5, &RcRateConfig { deadband: 1.0, ..cfg }),
+            apply_rc_rates(f64::NAN, &cfg),
+            Err(RcRateError::NonFiniteInput)
+        );
+        assert_eq!(
+            apply_rc_rates(f64::INFINITY, &cfg),
+            Err(RcRateError::NonFiniteInput)
+        );
+        assert_eq!(
+            apply_rc_rates(
+                0.5,
+                &RcRateConfig {
+                    deadband: 1.0,
+                    ..cfg
+                }
+            ),
             Err(RcRateError::InvalidDeadband)
         );
         assert_eq!(
@@ -108,7 +125,13 @@ mod tests {
             Err(RcRateError::InvalidExpo)
         );
         assert_eq!(
-            apply_rc_rates(0.5, &RcRateConfig { super_rate: 1.0, ..cfg }),
+            apply_rc_rates(
+                0.5,
+                &RcRateConfig {
+                    super_rate: 1.0,
+                    ..cfg
+                }
+            ),
             Err(RcRateError::InvalidRate)
         );
     }
