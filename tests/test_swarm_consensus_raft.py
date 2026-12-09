@@ -4,6 +4,7 @@ import pytest
 
 from swarm_net.swarm_consensus_raft import (
     HeartbeatRequest,
+    HeartbeatResponse,
     RaftConfig,
     RaftRole,
     SwarmConsensusRaft,
@@ -168,5 +169,38 @@ def test_renew_lease_anchors_at_heartbeat_send_time() -> None:
     assert c.can_serve_read(11.5)
     assert not a.can_serve_read(11.5)
     assert a.tick(now_s=11.5)
+
+
+def test_higher_term_heartbeat_response_steps_down_leader_for_readmission() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    a, b, c = SwarmConsensusRaft("a", cfg), SwarmConsensusRaft("b", cfg), SwarmConsensusRaft("c", cfg)
+
+    vote_a = a.start_election(now_s=2.0)
+    assert a.handle_vote_response(b.handle_vote_request(vote_a, now_s=2.0), now_s=2.0)
+    c.start_election(now_s=2.0)
+    c.start_election(now_s=4.0)
+    assert c.role == RaftRole.CANDIDATE and c.current_term == 2
+
+    hb = a.issue_heartbeat(now_s=2.5)
+    resp_b = b.handle_heartbeat(hb, now_s=2.5)
+    resp_c = c.handle_heartbeat(hb, now_s=2.5)
+    assert resp_b.accepted and not resp_c.accepted and resp_c.term == 2
+
+    assert not a.renew_lease([resp_b, resp_c], now_s=2.5)
+    assert a.role == RaftRole.FOLLOWER and a.current_term == 2
+
+    vote_c = c.start_election(now_s=4.5)
+    assert c.handle_vote_response(a.handle_vote_request(vote_c, now_s=4.5), now_s=4.5)
+    assert c.role == RaftRole.LEADER and c.current_term == 3
+
+    hb_c = c.issue_heartbeat(now_s=5.0)
+    assert a.handle_heartbeat(hb_c, now_s=5.0).accepted
+    assert not b.handle_heartbeat(hb_c, now_s=5.0).accepted
+    hb_c2 = c.issue_heartbeat(now_s=5.5)
+    assert b.handle_heartbeat(hb_c2, now_s=5.5).accepted
+    assert a.leader_id == "c" and b.leader_id == "c"
+    assert not c.handle_heartbeat_response(HeartbeatResponse(term=4, follower_id="b", accepted=False))
+    assert c.role == RaftRole.FOLLOWER and c.current_term == 4
+
 
 
