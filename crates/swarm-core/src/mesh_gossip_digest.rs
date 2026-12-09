@@ -47,4 +47,39 @@ impl GossipDigest {
         }
         Ok(Self { entries: map })
     }
+
+    /// Compute pull (missing/stale locally) and push (newer/extra locally) key sets.
+    pub fn compute_delta(&self, remote: &Self) -> DigestDelta {
+        let mut pull_keys = Vec::new();
+        let mut push_keys = Vec::new();
+        for (key, &local_ver) in &self.entries {
+            match remote.entries.get(key) {
+                Some(&remote_ver) if local_ver < remote_ver => pull_keys.push(key.clone()),
+                Some(&remote_ver) if local_ver > remote_ver => push_keys.push(key.clone()),
+                None => push_keys.push(key.clone()),
+                _ => {}
+            }
+        }
+        for key in remote.entries.keys() {
+            if !self.entries.contains_key(key) {
+                pull_keys.push(key.clone());
+            }
+        }
+        pull_keys.sort();
+        push_keys.sort();
+        DigestDelta {
+            pull_keys,
+            push_keys,
+        }
+    }
+
+    /// Merge remote entries into local digest, keeping the maximum version per key.
+    pub fn merge_remote(&mut self, remote: &Self) {
+        for (key, &remote_ver) in &remote.entries {
+            self.entries
+                .entry(key.clone())
+                .and_modify(|v| *v = (*v).max(remote_ver))
+                .or_insert(remote_ver);
+        }
+    }
 }
