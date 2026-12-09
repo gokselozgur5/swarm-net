@@ -38,3 +38,23 @@ def test_lloyd_reduces_coverage_cost() -> None:
         pos = vc.step(pos, gain=0.8)
     c1 = vc.coverage_cost(pos)
     assert c1 < c0
+
+
+def test_shadowed_outside_agent_joins_coverage() -> None:
+    vc = VoronoiCoverage(100.0, 100.0, resolution=20)
+    pos = [(-50.0, 50.0), (-60.0, 50.0)]
+    for _ in range(200):
+        pos = vc.step(pos, gain=0.5)
+    assert all(0.0 <= x <= 100.0 and 0.0 <= y <= 100.0 for x, y in pos)
+    assert vc.coverage_cost(pos) < 1200.0
+
+
+def test_nan_agent_at_index_zero_does_not_freeze_finite_agents() -> None:
+    vc = VoronoiCoverage(100.0, 100.0, resolution=20)
+    pos = [(math.nan, math.nan), (10.0, 10.0), (90.0, 90.0)]
+    for _ in range(20):
+        pos = vc.step(pos, gain=0.5)
+    assert pos[1] != (10.0, 10.0)
+    assert pos[2] != (90.0, 90.0)
+    assert abs(pos[1][0] - 34.17) < 0.5
+    assert abs(pos[2][0] - 67.5) < 0.5
