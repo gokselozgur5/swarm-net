@@ -96,3 +96,43 @@ impl MeshQosQueue {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pkt(id: u64, priority: QosPriority, len: usize) -> QosPacket {
+        QosPacket { id, priority, payload: vec![0xAA; len] }
+    }
+
+    #[test]
+    fn rejects_zero_capacity_and_enforces_limit() {
+        assert!(MeshQosQueue::new(0).is_err());
+        let mut q = MeshQosQueue::new(1).unwrap();
+        assert!(q.enqueue(pkt(1, QosPriority::Command, 4)).is_ok());
+        assert!(q.enqueue(pkt(2, QosPriority::Command, 4)).is_err());
+    }
+
+    #[test]
+    fn strict_priority_dequeue_order() {
+        let mut q = MeshQosQueue::new(4).unwrap();
+        q.enqueue(pkt(1, QosPriority::Bulk, 8)).unwrap();
+        q.enqueue(pkt(2, QosPriority::Telemetry, 8)).unwrap();
+        q.enqueue(pkt(3, QosPriority::Command, 8)).unwrap();
+        assert_eq!(q.dequeue().unwrap().id, 3);
+        assert_eq!(q.dequeue().unwrap().id, 2);
+        assert_eq!(q.dequeue().unwrap().id, 1);
+        assert!(q.dequeue().is_none());
+    }
+
+    #[test]
+    fn byte_budget_limits_batch() {
+        let mut q = MeshQosQueue::new(4).unwrap();
+        q.enqueue(pkt(1, QosPriority::Command, 10)).unwrap();
+        q.enqueue(pkt(2, QosPriority::Telemetry, 10)).unwrap();
+        q.enqueue(pkt(3, QosPriority::Bulk, 10)).unwrap();
+        let batch = q.dequeue_budget(20);
+        assert_eq!(batch.iter().map(|p| p.id).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(q.len(), 1);
+    }
+}
