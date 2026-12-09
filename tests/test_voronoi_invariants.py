@@ -42,3 +42,31 @@ def test_symmetric_initial_sites_remain_symmetric() -> None:
         assert math.isclose(y0 + y2, cov.height, rel_tol=1e-9, abs_tol=1e-9)
         assert math.isclose(x0, x2, rel_tol=1e-9, abs_tol=1e-9)
 
+
+def test_empty_and_duplicate_sites_guards() -> None:
+    cov = VoronoiCoverage(width=10.0, height=10.0, resolution=10)
+    assert cov.centroids([]) == []
+    assert cov.step([]) == []
+    assert math.isinf(cov.coverage_cost([]))
+
+    dup = [(5.0, 5.0), (5.0, 5.0)]
+    stepped = cov.step(dup, gain=0.5)
+    assert len(stepped) == 2
+    assert all(0.0 <= x <= cov.width and 0.0 <= y <= cov.height for x, y in stepped)
+    assert math.isfinite(cov.coverage_cost(stepped))
+
+
+@pytest.mark.parametrize("bad", [(math.nan, 1.0), (1.0, math.inf), (-math.inf, 0.0)])
+def test_non_finite_coordinates_and_invalid_params(bad: tuple[float, float]) -> None:
+    assert math.isinf(VoronoiCoverage._sq_dist((1.0, 1.0), bad))
+    with pytest.raises(ValueError):
+        VoronoiCoverage(width=0.0, height=10.0)
+    with pytest.raises(ValueError):
+        VoronoiCoverage(width=10.0, height=10.0, resolution=1)
+    cov = VoronoiCoverage(width=10.0, height=10.0)
+    with pytest.raises(ValueError):
+        cov.step([(1.0, 1.0)], gain=0.0)
+    with pytest.raises(ValueError):
+        cov.step([(1.0, 1.0)], gain=1.5)
+
+
