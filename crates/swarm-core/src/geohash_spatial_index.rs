@@ -40,4 +40,41 @@ impl GeohashSpatialIndex {
             (y / self.cell_size).floor() as i64,
         ))
     }
+
+    /// Insert a node position into the spatial grid.
+    pub fn insert(&mut self, id: u64, x: f64, y: f64) -> Result<(), SpatialIndexError> {
+        let key = self.cell_coords(x, y)?;
+        self.cells.entry(key).or_default().push((id, x, y));
+        Ok(())
+    }
+
+    /// Remove all indexed points.
+    pub fn clear(&mut self) {
+        self.cells.clear();
+    }
+
+    /// Return sorted node IDs within Euclidean distance `radius` of `(x, y)`.
+    pub fn query_radius(&self, x: f64, y: f64, radius: f64) -> Result<Vec<u64>, SpatialIndexError> {
+        if !radius.is_finite() || radius < 0.0 {
+            return Err(SpatialIndexError::NegativeRadius);
+        }
+        let (cx, cy) = self.cell_coords(x, y)?;
+        let span = (radius / self.cell_size).ceil() as i64;
+        let r2 = radius * radius;
+        let mut hits = Vec::new();
+        for dx in -span..=span {
+            for dy in -span..=span {
+                if let Some(bucket) = self.cells.get(&(cx + dx, cy + dy)) {
+                    for &(id, px, py) in bucket {
+                        let d2 = (px - x) * (px - x) + (py - y) * (py - y);
+                        if d2 <= r2 {
+                            hits.push(id);
+                        }
+                    }
+                }
+            }
+        }
+        hits.sort_unstable();
+        Ok(hits)
+    }
 }
