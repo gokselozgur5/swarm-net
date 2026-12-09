@@ -30,15 +30,25 @@ impl SpectrumChannel {
         bandwidth_mhz: f64,
         noise_floor_dbm: f64,
     ) -> Result<Self, SpectrumError> {
-        if center_freq_mhz <= 0.0 || bandwidth_mhz <= 0.0 {
-            return Err(SpectrumError::InvalidChannel);
-        }
-        Ok(Self {
+        let ch = Self {
             id,
             center_freq_mhz,
             bandwidth_mhz,
             noise_floor_dbm,
-        })
+        };
+        if !ch.is_valid() {
+            return Err(SpectrumError::InvalidChannel);
+        }
+        Ok(ch)
+    }
+
+    /// Returns true if all channel parameters are finite and in valid ranges.
+    fn is_valid(&self) -> bool {
+        self.center_freq_mhz.is_finite()
+            && self.center_freq_mhz > 0.0
+            && self.bandwidth_mhz.is_finite()
+            && self.bandwidth_mhz > 0.0
+            && self.noise_floor_dbm.is_finite()
     }
 
     /// Returns true if two channels overlap in frequency.
@@ -72,6 +82,7 @@ impl SpectrumAllocator {
         let target = self
             .channels
             .get(&channel_id)
+            .filter(|ch| ch.is_valid())
             .ok_or(SpectrumError::InvalidChannel)?;
         let busy = self.allocations.iter().any(|(&other_node, &other_ch)| {
             other_node != node_id
@@ -99,6 +110,7 @@ impl SpectrumAllocator {
         let ch = self
             .channels
             .get(&channel_id)
+            .filter(|ch| ch.is_valid())
             .ok_or(SpectrumError::InvalidChannel)?;
         Ok(signal_dbm - ch.noise_floor_dbm)
     }
