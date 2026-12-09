@@ -669,6 +669,10 @@ pub mod ubx_nav_pvt_parser;
 pub use ubx_nav_pvt_parser::{
     encode_nav_pvt, fletcher8, parse_nav_pvt, validate_ubx_frame, UbxError, UbxNavPvt,
 };
+pub mod throttle_pid_attenuation;
+pub use throttle_pid_attenuation::{
+    validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
