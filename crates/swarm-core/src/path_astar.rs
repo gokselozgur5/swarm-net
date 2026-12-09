@@ -172,4 +172,45 @@ mod tests {
         assert!(plan_path(&grid, GridCell::new(0, 0), GridCell::new(3, 3)).is_none());
         assert!(plan_path(&grid, GridCell::new(-1, 0), GridCell::new(1, 1)).is_none());
     }
+
+    #[test]
+    fn test_blocks_diagonal_corner_cutting_and_squeezing() {
+        let mut grid_2x2 = GridMap::new(2, 2);
+        grid_2x2.set_obstacle(GridCell::new(1, 0));
+        grid_2x2.set_obstacle(GridCell::new(0, 1));
+        assert!(plan_path(&grid_2x2, GridCell::new(0, 0), GridCell::new(1, 1)).is_none());
+
+        let mut grid_wall = GridMap::new(5, 5);
+        for (x, y) in [(0, 4), (1, 3), (2, 2), (3, 1), (4, 0)] {
+            grid_wall.set_obstacle(GridCell::new(x, y));
+        }
+        assert!(plan_path(&grid_wall, GridCell::new(0, 0), GridCell::new(4, 4)).is_none());
+
+        let mut grid_ring = GridMap::new(9, 9);
+        for (x, y) in [
+            (4, 6),
+            (5, 5),
+            (6, 4),
+            (5, 3),
+            (4, 2),
+            (3, 3),
+            (2, 4),
+            (3, 5),
+        ] {
+            grid_ring.set_obstacle(GridCell::new(x, y));
+        }
+        assert!(plan_path(&grid_ring, GridCell::new(4, 4), GridCell::new(0, 0)).is_none());
+
+        let mut grid_corner = GridMap::new(3, 3);
+        grid_corner.set_obstacle(GridCell::new(1, 0));
+        let path = plan_path(&grid_corner, GridCell::new(0, 0), GridCell::new(1, 1)).unwrap();
+        assert_eq!(
+            path,
+            vec![
+                GridCell::new(0, 0),
+                GridCell::new(0, 1),
+                GridCell::new(1, 1)
+            ]
+        );
+    }
 }
