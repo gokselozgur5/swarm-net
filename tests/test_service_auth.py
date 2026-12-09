@@ -12,6 +12,7 @@ from swarm_net.service_auth import (
     TOKEN_ENV_VAR,
     credentials_valid,
     make_ws_process_request,
+    query_token_valid,
     resolve_service_token,
 )
 
@@ -88,3 +89,10 @@ def test_ws_process_request_accepts_query_token_for_browser_clients():
     assert missing[0] == HTTPStatus.UNAUTHORIZED
     assert duplicate[0] == HTTPStatus.UNAUTHORIZED
     assert compare.call_count >= 2
+
+
+def test_empty_token_is_rejected():
+    assert credentials_valid({"Authorization": "Bearer "}, "") is False
+    assert query_token_valid("/?token=", "") is False
+    handler = make_ws_process_request("")
+    assert asyncio.run(handler("/?token=", {}))[0] == HTTPStatus.UNAUTHORIZED
