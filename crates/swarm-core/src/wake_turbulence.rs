@@ -175,7 +175,7 @@ pub fn estimate_circulation_m2s(
 
 fn wake_axis_and_horiz(vel: Vec3) -> (Vec3, f64) {
     let speed = vel.norm();
-    if speed <= 1e-3 {
+    if speed < MIN_WAKE_AIRSPEED_MPS {
         return (Vec3::new(0.0, 0.0, -1.0), 0.0);
     }
     let horiz_frac = (vel.x * vel.x + vel.y * vel.y).sqrt() / speed;
