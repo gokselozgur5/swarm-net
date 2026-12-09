@@ -282,7 +282,11 @@ impl ThermalRunawayGuard {
         let dt_s = timestamp_s - prev_ts;
         if dt_s >= self.config.min_dt_s {
             let inst = compute_thermal_slope(prev_temp, temp_c, dt_s)?;
-            let a = self.config.slope_ema_alpha;
+            let a = if self.config.slope_ema_alpha >= 1.0 {
+                1.0
+            } else {
+                1.0 - (1.0 - self.config.slope_ema_alpha).powf(dt_s)
+            };
             self.filtered_slope_c_per_s = a * inst + (1.0 - a) * self.filtered_slope_c_per_s;
             self.prev_sample = Some((timestamp_s, temp_c));
         }
@@ -311,6 +315,13 @@ impl ThermalRunawayGuard {
             &imbalance,
             &self.config,
         )?;
+        let hard_emergency = temp_c >= self.config.critical_temp_c
+            || imbalance.spread_v >= self.config.critical_cell_imbalance_v
+            || (imbalance.min_v <= self.config.min_cell_voltage_v
+                && self.filtered_slope_c_per_s >= self.config.warn_slope_c_per_s);
+        if stage == RunawayStage::EmergencyLand && !hard_emergency {
+            stage = RunawayStage::EarlyWarning;
+        }
         if stage == RunawayStage::EarlyWarning {
             self.warning_streak = self.warning_streak.saturating_add(1);
             if self.warning_streak >= self.config.sustained_warning_samples {
