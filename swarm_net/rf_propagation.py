@@ -8,18 +8,22 @@ SPEED_OF_LIGHT_MPS = 299_792_458.0
 BOLTZMANN_DBM_HZ = -174.0
 
 
+def _is_positive_finite(value: float) -> bool:
+    return math.isfinite(value) and value > 0.0
+
+
 def friis_path_loss_db(distance_m: float, freq_hz: float) -> float:
     """Compute free-space path loss in dB using the Friis equation."""
-    if distance_m <= 0.0 or freq_hz <= 0.0:
-        raise ValueError("distance_m and freq_hz must be positive")
+    if not (_is_positive_finite(distance_m) and _is_positive_finite(freq_hz)):
+        raise ValueError("distance_m and freq_hz must be positive and finite")
     wavelength = SPEED_OF_LIGHT_MPS / freq_hz
     return 20.0 * math.log10(4.0 * math.pi * distance_m / wavelength)
 
 
 def fresnel_radius_m(d1_m: float, d2_m: float, freq_hz: float, zone: int = 1) -> float:
     """Compute the n-th Fresnel zone radius in meters at point (d1_m, d2_m)."""
-    if d1_m <= 0.0 or d2_m <= 0.0 or freq_hz <= 0.0 or zone < 1:
-        raise ValueError("d1_m, d2_m, freq_hz must be positive and zone >= 1")
+    if not (_is_positive_finite(d1_m) and _is_positive_finite(d2_m) and _is_positive_finite(freq_hz)) or zone < 1:
+        raise ValueError("d1_m, d2_m, freq_hz must be positive finite and zone >= 1")
     wavelength = SPEED_OF_LIGHT_MPS / freq_hz
     return math.sqrt(zone * wavelength * d1_m * d2_m / (d1_m + d2_m))
 
@@ -45,8 +49,8 @@ def snr_link_budget_db(
     noise_figure_db: float = 5.0,
 ) -> float:
     """Compute received SNR in dB from Friis path loss and thermal noise floor."""
-    if bandwidth_hz <= 0.0:
-        raise ValueError("bandwidth_hz must be positive")
+    if not _is_positive_finite(bandwidth_hz):
+        raise ValueError("bandwidth_hz must be positive and finite")
     fspl = friis_path_loss_db(distance_m, freq_hz)
     rx_power_dbm = tx_power_dbm + tx_gain_dbi + rx_gain_dbi - fspl
     noise_floor_dbm = BOLTZMANN_DBM_HZ + 10.0 * math.log10(bandwidth_hz) + noise_figure_db
