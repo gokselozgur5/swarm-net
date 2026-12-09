@@ -88,3 +88,20 @@ def test_two_neighbor_wedge_enforces_all_separation_barriers():
         h = diff[0] ** 2 + diff[1] ** 2 + diff[2] ** 2 - cfg.min_separation ** 2
         lhs = 2.0 * (diff[0] * u[0] + diff[1] * u[1] + diff[2] * u[2]) + cfg.alpha * h
         assert lhs >= -1e-6
+
+
+def test_clamp_speed_non_positive_returns_zero():
+    from swarm_net.cbf_3d import clamp_speed
+
+    assert clamp_speed((3.0, 4.0, 0.0), -5.0) == (0.0, 0.0, 0.0)
+    assert clamp_speed((3.0, 4.0, 0.0), 0.0) == (0.0, 0.0, 0.0)
+
+
+def test_filter_velocity_rejects_non_finite_inputs():
+    import pytest
+
+    cbf = CBFSafetyFilter()
+    with pytest.raises(ValueError, match="finite"):
+        cbf.filter_velocity((float("nan"), 0.0, 5.0), (1.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="finite"):
+        cbf.filter_velocity((0.0, 0.0, 5.0), (float("inf"), 0.0, 0.0))
