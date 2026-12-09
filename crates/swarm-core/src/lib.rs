@@ -118,6 +118,7 @@ pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rtk_gps;
 pub mod safe_landing_scorer;
+pub mod sar_probability_map;
 pub mod sar_grid;
 pub mod sar_sweep;
 pub mod sim;
