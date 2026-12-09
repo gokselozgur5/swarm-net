@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from .models import Vec3
@@ -20,10 +21,16 @@ class CorridorSpec:
     max_alt_m: float | None = None
 
     def __post_init__(self) -> None:
-        if self.radius_m <= 0.0:
-            raise ValueError("radius_m must be positive")
+        if not math.isfinite(self.radius_m) or self.radius_m <= 0.0:
+            raise ValueError("radius_m must be finite and positive")
+        if not (math.isfinite(self.t_start) and math.isfinite(self.t_end)):
+            raise ValueError("t_start and t_end must be finite")
         if self.t_end <= self.t_start:
             raise ValueError("t_end must be greater than t_start")
+        if self.min_alt_m is not None and not math.isfinite(self.min_alt_m):
+            raise ValueError("min_alt_m must be finite")
+        if self.max_alt_m is not None and not math.isfinite(self.max_alt_m):
+            raise ValueError("max_alt_m must be finite")
         if self.min_alt_m is not None and self.max_alt_m is not None:
             if self.min_alt_m > self.max_alt_m:
                 raise ValueError("min_alt_m cannot exceed max_alt_m")
