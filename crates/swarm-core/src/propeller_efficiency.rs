@@ -144,9 +144,10 @@ pub fn cruise_shaft_power_w(
     }
     let weight_n = config.mass_kg * GRAVITY_MPS2;
     let total_disk_area = config.rotor_count as f64 * config.disk_area_per_rotor_m2;
-    let vi_hover = (weight_n / (2.0 * rho * total_disk_area)).sqrt();
-    let induced_w =
-        (weight_n * weight_n) / (2.0 * rho * total_disk_area * airspeed_mps.hypot(vi_hover));
+    let vi_hover_sq = weight_n / (2.0 * rho * total_disk_area);
+    let v_sq = airspeed_mps * airspeed_mps;
+    let vi_sq = (2.0 * vi_hover_sq * vi_hover_sq) / (v_sq.hypot(2.0 * vi_hover_sq) + v_sq);
+    let induced_w = weight_n * vi_sq.sqrt();
     let parasitic_w = 0.5 * rho * config.equivalent_flat_plate_area_m2 * airspeed_mps.powi(3);
     Ok((induced_w / config.figure_of_merit) + (parasitic_w / config.propulsive_efficiency))
 }
