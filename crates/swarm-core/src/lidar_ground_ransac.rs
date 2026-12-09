@@ -29,10 +29,7 @@ pub enum RansacError {
     NoValidPlane,
 }
 
-pub(crate) fn validate_inputs(
-    points: &[[f64; 3]],
-    cfg: RansacConfig,
-) -> Result<(), RansacError> {
+pub(crate) fn validate_inputs(points: &[[f64; 3]], cfg: RansacConfig) -> Result<(), RansacError> {
     if !cfg.distance_threshold.is_finite()
         || cfg.distance_threshold <= 0.0
         || !cfg.min_up_cos.is_finite()
@@ -43,7 +40,10 @@ pub(crate) fn validate_inputs(
     if points.len() < 3 {
         return Err(RansacError::InsufficientPoints);
     }
-    if points.iter().any(|p| !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite()) {
+    if points
+        .iter()
+        .any(|p| !p[0].is_finite() || !p[1].is_finite() || !p[2].is_finite())
+    {
         return Err(RansacError::NonFinitePoint);
     }
     Ok(())
@@ -87,7 +87,11 @@ pub fn fit_ground_ransac(
                 let count = points
                     .iter()
                     .filter(|p| {
-                        (plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d).abs()
+                        (plane.normal[0] * p[0]
+                            + plane.normal[1] * p[1]
+                            + plane.normal[2] * p[2]
+                            + plane.d)
+                            .abs()
                             <= cfg.distance_threshold
                     })
                     .count();
@@ -100,12 +104,74 @@ pub fn fit_ground_ransac(
     let (_, plane) = best.ok_or(RansacError::NoValidPlane)?;
     let (mut inlier_indices, mut obstacle_indices) = (Vec::new(), Vec::new());
     for (idx, p) in points.iter().enumerate() {
-        let dist = (plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d).abs();
+        let dist =
+            (plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d)
+                .abs();
         if dist <= cfg.distance_threshold {
             inlier_indices.push(idx);
         } else {
             obstacle_indices.push(idx);
         }
     }
-    Ok(RansacResult { plane, inlier_indices, obstacle_indices })
+    Ok(RansacResult {
+        plane,
+        inlier_indices,
+        obstacle_indices,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_insufficient_and_non_finite_points() {
+        let cfg = RansacConfig {
+            distance_threshold: 0.1,
+            min_up_cos: 0.8,
+        };
+        assert_eq!(
+            fit_ground_ransac(&[[0.0, 0.0, 0.0]], cfg),
+            Err(RansacError::InsufficientPoints)
+        );
+        let nan_pts = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, f64::NAN, 0.0]];
+        assert_eq!(
+            fit_ground_ransac(&nan_pts, cfg),
+            Err(RansacError::NonFinitePoint)
+        );
+        let inf_pts = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, f64::INFINITY, 0.0]];
+        assert_eq!(
+            fit_ground_ransac(&inf_pts, cfg),
+            Err(RansacError::NonFinitePoint)
+        );
+    }
+
+    #[test]
+    fn rejects_collinear_points() {
+        let cfg = RansacConfig {
+            distance_threshold: 0.1,
+            min_up_cos: 0.8,
+        };
+        let pts = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
+        assert_eq!(fit_ground_ransac(&pts, cfg), Err(RansacError::NoValidPlane));
+    }
+
+    #[test]
+    fn partitions_ground_and_obstacles_deterministically() {
+        let cfg = RansacConfig {
+            distance_threshold: 0.15,
+            min_up_cos: 0.9,
+        };
+        let pts = [
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.02],
+            [0.0, 2.0, -0.02],
+            [2.0, 2.0, 0.01],
+            [1.0, 1.0, 2.5],
+        ];
+        let res = fit_ground_ransac(&pts, cfg).unwrap();
+        assert!(res.plane.normal[2] > 0.95);
+        assert_eq!(res.inlier_indices, vec![0, 1, 2, 3]);
+        assert_eq!(res.obstacle_indices, vec![4]);
+    }
 }
