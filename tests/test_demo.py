@@ -2,6 +2,7 @@
 
 import io
 import unittest
+import xml.etree.ElementTree as ET
 
 from swarm_net.demo import (
     apply_demo_events,
@@ -52,6 +53,19 @@ class TestDemoTui(unittest.TestCase):
         self.assertIn("VISION HANDOFF", output)
         self.assertIn("=== COT XML ===", output)
         self.assertIn("=== JSON SUMMARY ===", output)
+
+    def test_run_demo_emits_parseable_cot_xml_lines(self) -> None:
+        buf = io.StringIO()
+        code = run_demo(steps=1, delay=0.0, stream=buf)
+        self.assertEqual(code, 0)
+        output = buf.getvalue()
+        cot_section = output.split("=== COT XML ===\n", 1)[1].split("\n\n=== JSON SUMMARY ===", 1)[0]
+        lines = [line for line in cot_section.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 14)
+        for line in lines:
+            self.assertTrue(line.startswith("<event "))
+            elem = ET.fromstring(line)
+            self.assertEqual(elem.tag, "event")
 
 
 if __name__ == "__main__":
