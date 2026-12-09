@@ -385,6 +385,30 @@ mod tests {
     }
 
     #[test]
+    fn diagonal_accel_clamps_combined_tilt_magnitude() {
+        let max_tilt = 0.45;
+        let (roll, pitch) = accel_enu_to_tilt_rad(Vec3::new(6.0, 6.0, 0.0), 0.0, 9.80665, max_tilt);
+        assert!(roll.hypot(pitch) <= max_tilt + 1e-12);
+        let combined = (roll.cos() * pitch.cos()).acos();
+        assert!(combined <= max_tilt + 1e-12);
+        assert!((roll - pitch).abs() < 1e-12);
+        assert!((roll + max_tilt / std::f64::consts::SQRT_2).abs() < 1e-9);
+
+        let mut rej = WindGustRejector::new(WindRejectorConfig::default()).unwrap();
+        let meas = WindMeasurement {
+            imu_accel_enu_mps2: Vec3::new(8.0, 8.0, 0.0),
+            ..Default::default()
+        };
+        let mut out = GustRejectionOutput::default();
+        for _ in 0..500 {
+            out = rej.step(&meas, 0.02).unwrap();
+        }
+        assert!(out.roll_comp_rad.hypot(out.pitch_comp_rad) <= max_tilt + 1e-12);
+        let step_combined = (out.roll_comp_rad.cos() * out.pitch_comp_rad.cos()).acos();
+        assert!(step_combined <= max_tilt + 1e-12);
+    }
+
+    #[test]
     fn dob_and_airspeed_converge_to_gust_and_tilt_into_wind() {
         let cfg = WindRejectorConfig::default();
         let mut rej = WindGustRejector::new(cfg).unwrap();
