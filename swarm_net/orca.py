@@ -46,6 +46,8 @@ def _norm(v: Vec3) -> float:
 
 
 def _clamp_speed(v: Vec3, max_speed: float) -> Vec3:
+    if max_speed <= 0.0:
+        return Vec3(0.0, 0.0, 0.0)
     speed = _norm(v)
     if speed <= max_speed or speed == 0.0:
         return v
