@@ -38,4 +38,30 @@ impl MeshTtlFloodGuard {
         }
         Ok(ttl)
     }
+
+    pub fn evaluate(&mut self, origin_id: u32, seq: u64, ttl: u8) -> FloodDecision {
+        if ttl == 0 {
+            return FloodDecision::DropExpired;
+        }
+        let key = (origin_id, seq);
+        if self.seen.contains(&key) {
+            return FloodDecision::DropDuplicate;
+        }
+        if self.order.len() == self.capacity {
+            if let Some(oldest) = self.order.pop_front() {
+                self.seen.remove(&oldest);
+            }
+        }
+        self.order.push_back(key);
+        self.seen.insert(key);
+        FloodDecision::Forward(ttl - 1)
+    }
+
+    pub fn len(&self) -> usize {
+        self.order.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.order.is_empty()
+    }
 }
