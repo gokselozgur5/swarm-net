@@ -130,3 +130,62 @@ impl<T> BlackboxRingBuffer<T> {
         self.buf.iter().collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config() {
+        let zero = BlackboxRingBuffer::<i32>::new(BlackboxConfig {
+            capacity: 0,
+            post_trigger_samples: 0,
+        });
+        assert_eq!(zero.unwrap_err(), BlackboxError::ZeroCapacity);
+        let over = BlackboxRingBuffer::<i32>::new(BlackboxConfig {
+            capacity: 4,
+            post_trigger_samples: 5,
+        });
+        assert_eq!(over.unwrap_err(), BlackboxError::InvalidPostTrigger);
+    }
+
+    #[test]
+    fn overwrites_pre_trigger_and_freezes_after_countdown() {
+        let mut rb = BlackboxRingBuffer::new(BlackboxConfig {
+            capacity: 5,
+            post_trigger_samples: 2,
+        })
+        .unwrap();
+        for i in 1..=7 {
+            assert!(rb.push(i));
+        }
+        assert_eq!(rb.snapshot(), vec![&3, &4, &5, &6, &7]);
+        assert!(rb.trigger());
+        assert!(!rb.trigger());
+        assert_eq!(rb.state(), BlackboxState::PostTriggerCountdown);
+        assert!(rb.push(8));
+        assert_eq!(rb.post_trigger_remaining(), 1);
+        assert!(rb.push(9));
+        assert!(rb.is_frozen());
+        assert!(!rb.push(10));
+        assert_eq!(rb.snapshot(), vec![&5, &6, &7, &8, &9]);
+    }
+
+    #[test]
+    fn zero_post_trigger_freezes_immediately_and_resets() {
+        let mut rb = BlackboxRingBuffer::new(BlackboxConfig {
+            capacity: 3,
+            post_trigger_samples: 0,
+        })
+        .unwrap();
+        rb.push(10);
+        assert!(rb.trigger());
+        assert!(rb.is_frozen());
+        assert!(!rb.push(20));
+        rb.reset();
+        assert_eq!(rb.state(), BlackboxState::Recording);
+        assert!(rb.is_empty());
+        assert!(rb.push(30));
+        assert_eq!(rb.snapshot(), vec![&30]);
+    }
+}
