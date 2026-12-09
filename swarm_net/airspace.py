@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 Point3D = tuple[float, float, float]
@@ -101,6 +102,10 @@ class AirspaceManager:
         self, corridor: Corridor4D, step: float = 5.0, max_shift: float = 300.0
     ) -> Corridor4D | None:
         """Find the earliest conflict-free time-shifted corridor."""
+        if not math.isfinite(step) or step <= 0:
+            raise ValueError("step must be finite and positive")
+        if not math.isfinite(max_shift) or max_shift < 0:
+            raise ValueError("max_shift must be finite and non-negative")
         shift = 0.0
         while shift <= max_shift:
             candidate = Corridor4D(
