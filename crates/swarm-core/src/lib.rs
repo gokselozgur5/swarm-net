@@ -116,6 +116,7 @@ pub mod propeller_efficiency;
 pub mod propeller_icing_drag;
 pub mod relay;
 pub mod relay_chain_placement;
+pub mod reliable_ack_window;
 pub mod replay;
 pub mod rf_link_handover;
 pub mod rf_prop;
