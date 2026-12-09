@@ -143,6 +143,9 @@ mod tests {
     fn reports_insufficient_channels() {
         let cfg = VtxDeconflictConfig::default();
         let err = allocate_vtx_channels(&RACEBAND, 8, cfg).unwrap_err();
-        assert!(matches!(err, VtxDeconflictError::InsufficientChannels { .. }));
+        assert!(matches!(
+            err,
+            VtxDeconflictError::InsufficientChannels { .. }
+        ));
     }
 }
