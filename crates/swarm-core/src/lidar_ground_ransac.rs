@@ -95,7 +95,11 @@ pub fn fit_ground_ransac(
                             <= cfg.distance_threshold
                     })
                     .count();
-                if best.map_or(true, |(b_cnt, _)| count > b_cnt) {
+                let is_better = match best {
+                    None => true,
+                    Some((b_cnt, _)) => count > b_cnt,
+                };
+                if is_better {
                     best = Some((count, plane));
                 }
             }
