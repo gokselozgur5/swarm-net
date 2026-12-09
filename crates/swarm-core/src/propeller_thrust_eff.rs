@@ -51,3 +51,27 @@ pub fn validate_inputs(c: &PropellerConfig, s: &PropellerState) -> Result<(), Pr
     }
     Ok(())
 }
+
+/// Estimate advance ratio J, thrust (N), shaft power (W), and propulsive efficiency.
+pub fn estimate_propeller_performance(
+    config: &PropellerConfig,
+    state: &PropellerState,
+) -> Result<PropellerEstimate, PropellerError> {
+    validate_inputs(config, state)?;
+    let n_rps = state.rpm / 60.0;
+    let d = config.diameter_m;
+    let advance_ratio = state.airspeed_mps / (n_rps * d);
+    let thrust_n = config.ct * state.air_density_kg_m3 * n_rps.powi(2) * d.powi(4);
+    let shaft_power_w = config.cp * state.air_density_kg_m3 * n_rps.powi(3) * d.powi(5);
+    let efficiency = if shaft_power_w > 0.0 {
+        (thrust_n * state.airspeed_mps) / shaft_power_w
+    } else {
+        0.0
+    };
+    Ok(PropellerEstimate {
+        advance_ratio,
+        thrust_n,
+        shaft_power_w,
+        efficiency,
+    })
+}
