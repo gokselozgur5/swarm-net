@@ -54,4 +54,46 @@ impl MahonyAhrsFilter {
         }
         Ok(())
     }
+
+    /// Update attitude quaternion with gyro (rad/s) and accel (m/s^2 or g) over dt (s).
+    pub fn update(&mut self, gyro: [f64; 3], accel: [f64; 3], dt: f64) -> Result<[f64; 4], &'static str> {
+        Self::validate_step(gyro, accel, dt)?;
+        let [mut gx, mut gy, mut gz] = gyro;
+        let a_norm = (accel[0] * accel[0] + accel[1] * accel[1] + accel[2] * accel[2]).sqrt();
+        if a_norm > 1e-12 {
+            let [ax, ay, az] = [accel[0] / a_norm, accel[1] / a_norm, accel[2] / a_norm];
+            let [qw, qx, qy, qz] = self.q;
+            let vx = 2.0 * (qx * qz - qw * qy);
+            let vy = 2.0 * (qw * qx + qy * qz);
+            let vz = qw * qw - qx * qx - qy * qy + qz * qz;
+            let ex = ay * vz - az * vy;
+            let ey = az * vx - ax * vz;
+            let ez = ax * vy - ay * vx;
+            self.e_int[0] += self.config.ki * ex * dt;
+            self.e_int[1] += self.config.ki * ey * dt;
+            self.e_int[2] += self.config.ki * ez * dt;
+            gx += self.config.kp * ex + self.e_int[0];
+            gy += self.config.kp * ey + self.e_int[1];
+            gz += self.config.kp * ez + self.e_int[2];
+        }
+        let [qw, qx, qy, qz] = self.q;
+        let half_dt = 0.5 * dt;
+        let nw = qw + (-qx * gx - qy * gy - qz * gz) * half_dt;
+        let nx = qx + (qw * gx + qy * gz - qz * gy) * half_dt;
+        let ny = qy + (qw * gy - qx * gz + qz * gx) * half_dt;
+        let nz = qz + (qw * gz + qx * gy - qy * gx) * half_dt;
+        let norm = (nw * nw + nx * nx + ny * ny + nz * nz).sqrt();
+        self.q = [nw / norm, nx / norm, ny / norm, nz / norm];
+        Ok(self.q)
+    }
+
+    /// Return [roll, pitch, yaw] in radians (ZYX intrinsic convention).
+    pub fn euler_rpy(&self) -> [f64; 3] {
+        let [w, x, y, z] = self.q;
+        let roll = (2.0 * (w * x + y * z)).atan2(1.0 - 2.0 * (x * x + y * y));
+        let sinp = (2.0 * (w * y - z * x)).clamp(-1.0, 1.0);
+        let pitch = sinp.asin();
+        let yaw = (2.0 * (w * z + x * y)).atan2(1.0 - 2.0 * (y * y + z * z));
+        [roll, pitch, yaw]
+    }
 }
