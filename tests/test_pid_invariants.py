@@ -31,3 +31,15 @@ def test_output_saturation_bounds() -> None:
     pid = AxisPID(PIDGains(kp=10.0, ki=0.0, kd=0.0, output_limit=4.0))
     assert pid.update(setpoint=5.0, measurement=0.0, dt=0.1) == 4.0
     assert pid.update(setpoint=-5.0, measurement=0.0, dt=0.1) == -4.0
+
+
+def test_reset_clears_axis_and_3axis_state() -> None:
+    """Reset clears integral accumulator and previous error on all axes."""
+    gains = PIDGains(kp=1.0, ki=2.0, kd=0.5, integral_limit=5.0)
+    ctrl = PID3Axis(x_gains=gains, y_gains=gains, z_gains=gains)
+    ctrl.update((2.0, -2.0, 1.0), (0.0, 0.0, 0.0), dt=0.5)
+    ctrl.update((3.0, -3.0, 1.5), (0.0, 0.0, 0.0), dt=0.5)
+
+    ctrl.reset()
+    out = ctrl.update((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), dt=0.5)
+    assert out == (0.0, 0.0, 0.0)
