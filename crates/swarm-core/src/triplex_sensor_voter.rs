@@ -66,4 +66,57 @@ impl TriplexVoter {
             isolated: [false; 3],
         })
     }
+
+    /// Votes across three redundant channels and updates fault isolation state.
+    pub fn vote(&mut self, samples: [f64; 3]) -> Result<VoteResult, VoterError> {
+        let mut valid = [0.0_f64; 3];
+        let mut n = 0usize;
+        for (i, &s) in samples.iter().enumerate() {
+            if !self.isolated[i] && s.is_finite() {
+                valid[n] = s;
+                n += 1;
+            }
+        }
+        if n == 0 {
+            return Err(VoterError::NoValidChannels);
+        }
+        valid[..n].sort_by(|a, b| a.total_cmp(b));
+        let value = if n == 2 {
+            0.5 * (valid[0] + valid[1])
+        } else {
+            valid[n / 2]
+        };
+        let mut statuses = [ChannelStatus::Healthy; 3];
+        for (i, &s) in samples.iter().enumerate() {
+            let ok = s.is_finite() && (s - value).abs() <= self.config.max_deviation;
+            if ok {
+                self.fault_counts[i] = 0;
+                if self.isolated[i] {
+                    self.recovery_counts[i] += 1;
+                    if self.recovery_counts[i] >= self.config.recovery_threshold {
+                        self.isolated[i] = false;
+                        self.recovery_counts[i] = 0;
+                    }
+                }
+            } else {
+                self.recovery_counts[i] = 0;
+                self.fault_counts[i] = self.fault_counts[i].saturating_add(1);
+                if self.fault_counts[i] >= self.config.fault_threshold {
+                    self.isolated[i] = true;
+                }
+            }
+            statuses[i] = if self.isolated[i] {
+                ChannelStatus::Isolated
+            } else if self.fault_counts[i] > 0 {
+                ChannelStatus::Suspect
+            } else {
+                ChannelStatus::Healthy
+            };
+        }
+        Ok(VoteResult {
+            value,
+            active_channels: n,
+            statuses,
+        })
+    }
 }
