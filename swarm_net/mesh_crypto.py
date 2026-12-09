@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import secrets
+import struct
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,7 @@ class NonceWindow:
 
     def accept(self, nonce: str) -> bool:
         """Record nonce and return False on replay or out-of-window reuse."""
-        if not nonce:
+        if not nonce or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in nonce):
             return False
         try:
             value = int(nonce)
@@ -125,5 +126,6 @@ class MeshCrypto:
 
     @staticmethod
     def _compute_mac(secret: bytes, key_id: str, sender_id: str, nonce: str, payload: bytes) -> str:
-        msg = key_id.encode("utf-8") + b"\x00" + sender_id.encode("utf-8") + b"\x00" + nonce.encode("utf-8") + b"\x00" + payload
+        parts = (key_id.encode("utf-8"), sender_id.encode("utf-8"), nonce.encode("utf-8"), payload)
+        msg = b"".join(struct.pack(">I", len(part)) + part for part in parts)
         return hmac.new(secret, msg, hashlib.sha256).hexdigest()
