@@ -63,7 +63,9 @@ impl SpiralConfig {
 }
 
 /// Generates expanding Archimedean spiral waypoints with constant arc-step sampling.
-pub fn generate_spiral_waypoints(config: &SpiralConfig) -> Result<Vec<SpiralWaypoint>, SpiralError> {
+pub fn generate_spiral_waypoints(
+    config: &SpiralConfig,
+) -> Result<Vec<SpiralWaypoint>, SpiralError> {
     config.validate()?;
     let b = config.growth_rate();
     let mut theta = 0.0_f64;
