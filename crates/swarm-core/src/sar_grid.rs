@@ -164,4 +164,53 @@ mod tests {
             Err(SarGridError::InvalidAgentCount)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_and_unbounded_grid_configs() {
+        let base = sample_config();
+        let bad_dims = [
+            SarGridConfig {
+                width_m: f64::NAN,
+                ..base
+            },
+            SarGridConfig {
+                height_m: f64::NAN,
+                ..base
+            },
+            SarGridConfig {
+                origin_x: f64::NAN,
+                ..base
+            },
+            SarGridConfig {
+                altitude_m: f64::NAN,
+                ..base
+            },
+            SarGridConfig {
+                width_m: f64::INFINITY,
+                ..base
+            },
+            SarGridConfig {
+                width_m: 10_000.0,
+                height_m: 10_000.0,
+                cell_size_m: 0.001,
+                ..base
+            },
+        ];
+        for cfg in bad_dims {
+            assert_eq!(
+                SarGridPlanner::new(cfg).unwrap_err(),
+                SarGridError::InvalidDimensions
+            );
+        }
+        for cell_size_m in [f64::NAN, f64::INFINITY] {
+            let cfg = SarGridConfig {
+                cell_size_m,
+                ..base
+            };
+            assert_eq!(
+                SarGridPlanner::new(cfg).unwrap_err(),
+                SarGridError::InvalidCellSize
+            );
+        }
+    }
 }
