@@ -85,3 +85,31 @@ impl PeukertBatteryConfig {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        assert_eq!(PeukertBatteryConfig::new(0.0, 1.0, 1.1), Err(PeukertError::InvalidNominalCapacity));
+        assert_eq!(PeukertBatteryConfig::new(10.0, f64::NAN, 1.1), Err(PeukertError::InvalidRatedHours));
+        assert_eq!(PeukertBatteryConfig::new(10.0, 1.0, 0.99), Err(PeukertError::InvalidPeukertExponent));
+        let cfg = PeukertBatteryConfig::new(10.0, 1.0, 1.2).unwrap();
+        assert_eq!(cfg.effective_capacity_ah(-1.0), Err(PeukertError::InvalidCurrentDraw));
+        assert_eq!(cfg.estimate_runtime(5.0, 1.1), Err(PeukertError::InvalidStateOfCharge));
+    }
+
+    #[test]
+    fn computes_peukert_derating_and_runtime() {
+        let cfg = PeukertBatteryConfig::new(10.0, 1.0, 1.2).unwrap();
+        let at_rated = cfg.estimate_runtime(10.0, 1.0).unwrap();
+        assert!((at_rated.effective_capacity_ah - 10.0).abs() < 1e-9);
+        assert!((at_rated.remaining_hours - 1.0).abs() < 1e-9);
+
+        let high_rate = cfg.estimate_runtime(20.0, 0.5).unwrap();
+        let expected_cap = 10.0 * (0.5_f64).powf(0.2);
+        assert!((high_rate.effective_capacity_ah - expected_cap).abs() < 1e-9);
+        assert!((high_rate.remaining_seconds - (expected_cap / 20.0) * 0.5 * 3600.0).abs() < 1e-6);
+    }
+}
