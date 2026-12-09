@@ -47,3 +47,14 @@ def test_target_lock_compensates_body_pitch() -> None:
         state = ctrl.step(0.05, 0.0, body_pitch, desired_yaw_rad=yaw_cmd, desired_pitch_rad=pitch_cmd)
     assert math.isclose(state.pitch_rad, pitch_cmd - body_pitch, abs_tol=1e-3)
     assert math.isclose(state.pitch_rad + body_pitch, pitch_cmd, abs_tol=1e-3)
+
+
+def test_nonfinite_inputs_do_not_corrupt_state() -> None:
+    ctrl = GimbalController()
+    ctrl.step(0.05, 0.1, -0.1, desired_yaw_rad=0.2, desired_pitch_rad=0.1)
+    prev = (ctrl.state.roll_rad, ctrl.state.pitch_rad, ctrl.state.yaw_rad)
+    ctrl.step(float("nan"), 0.1, -0.1)
+    ctrl.step(0.05, float("nan"), float("inf"), desired_yaw_rad=float("nan"))
+    assert (ctrl.state.roll_rad, ctrl.state.pitch_rad, ctrl.state.yaw_rad) == prev
+    yaw_cmd, pitch_cmd = ctrl.compute_target_angles((0.0, 0.0, 0.0), (float("nan"), 1.0, 0.0))
+    assert math.isfinite(yaw_cmd) and math.isfinite(pitch_cmd)
