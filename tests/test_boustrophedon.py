@@ -36,3 +36,26 @@ def test_invalid_inputs_raise():
         generate_boustrophedon_path([(0.0, 0.0), (1.0, 1.0)], spacing=1.0)
     with pytest.raises(ValueError):
         generate_boustrophedon_path([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)], spacing=0.0)
+
+
+def test_non_multiple_height_covers_far_edge():
+    rect = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.9), (0.0, 4.9)]
+    path = generate_boustrophedon_path(rect, spacing=2.0, angle_deg=0.0)
+    assert len(path) == 6
+    lane_ys = sorted({round(y, 6) for _, y in path})
+    assert len(lane_ys) == 3
+    assert lane_ys[-1] >= 4.9 - 1.0 - 1e-9
+
+
+def test_thin_polygon_produces_single_lane():
+    rect = [(0.0, 0.0), (10.0, 0.0), (10.0, 0.9), (0.0, 0.9)]
+    path = generate_boustrophedon_path(rect, spacing=2.0, angle_deg=0.0)
+    assert len(path) == 2
+    assert all(0.0 < y < 0.9 for _, y in path)
+
+
+def test_rotated_non_multiple_width_covers_far_edge():
+    rect = [(0.0, 0.0), (4.9, 0.0), (4.9, 10.0), (0.0, 10.0)]
+    path = generate_boustrophedon_path(rect, spacing=2.0, angle_deg=90.0)
+    assert len(path) == 6
+    assert min(x for x, _ in path) <= 1.0 + 1e-9
