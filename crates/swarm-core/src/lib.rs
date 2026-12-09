@@ -533,9 +533,7 @@ pub mod utm_corridor_booking;
 pub use utm_corridor_booking::{BookingConfig, BookingError, CorridorSlot};
 
 pub mod imu_vibration_monitor;
-pub use imu_vibration_monitor::{
-    is_valid_sample, VibrationConfig, VibrationMonitor, VibrationStatus,
-};
+pub use imu_vibration_monitor::{VibrationConfig, VibrationMonitor, VibrationStatus};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;

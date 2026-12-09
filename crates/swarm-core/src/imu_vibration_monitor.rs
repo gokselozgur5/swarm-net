@@ -118,8 +118,16 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config_and_nan_sample() {
-        assert!(VibrationMonitor::new(VibrationConfig { window_size: 0, ..cfg() }).is_err());
-        assert!(VibrationMonitor::new(VibrationConfig { rms_warn_mps2: f64::NAN, ..cfg() }).is_err());
+        assert!(VibrationMonitor::new(VibrationConfig {
+            window_size: 0,
+            ..cfg()
+        })
+        .is_err());
+        assert!(VibrationMonitor::new(VibrationConfig {
+            rms_warn_mps2: f64::NAN,
+            ..cfg()
+        })
+        .is_err());
         let mut mon = VibrationMonitor::new(cfg()).unwrap();
         assert!(mon.push_sample([0.0, f64::NAN, 0.0]).is_err());
     }
