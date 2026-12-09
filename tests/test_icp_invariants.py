@@ -42,3 +42,21 @@ def test_pure_translation_recovery() -> None:
     assert res.rmse == pytest.approx(0.0, abs=1e-6)
     np.testing.assert_allclose(res.rotation, np.eye(2), atol=1e-6)
     np.testing.assert_allclose(res.translation, shift, atol=1e-6)
+
+
+def test_pure_rotation_recovery_and_orthogonality() -> None:
+    """ICP recovers a small pure 2D rotation and preserves SO(2) invariants."""
+    src = _sample_cloud()
+    theta = np.deg2rad(12.0)
+    rot_true = np.array(
+        [[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]],
+        dtype=float,
+    )
+    tgt = (rot_true @ src.T).T
+    res = icp_2d(src, tgt, ICPConfig(max_iterations=80, tolerance=1e-9))
+    assert res.converged is True
+    assert res.rmse == pytest.approx(0.0, abs=1e-6)
+    np.testing.assert_allclose(res.rotation, rot_true, atol=1e-6)
+    np.testing.assert_allclose(res.translation, np.zeros(2), atol=1e-6)
+    np.testing.assert_allclose(res.rotation.T @ res.rotation, np.eye(2), atol=1e-9)
+    assert np.linalg.det(res.rotation) == pytest.approx(1.0, abs=1e-9)
