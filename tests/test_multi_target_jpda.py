@@ -1,0 +1,34 @@
+"""Unit tests for swarm_net.multi_target_jpda."""
+
+import math
+import pytest
+
+from swarm_net.multi_target_jpda import JpdaConfig, JpdaTracker, TrackState
+
+
+def test_rejects_non_finite_inputs() -> None:
+    tracker = JpdaTracker()
+    with pytest.raises(ValueError):
+        tracker.step([[math.nan, 0.0, 0.0]], 0.1)
+    with pytest.raises(ValueError):
+        tracker.step([[0.0, 0.0, 0.0]], math.inf)
+
+
+def test_confirms_coasts_and_deletes_track() -> None:
+    cfg = JpdaConfig(confirm_hits=2, max_coast_misses=1)
+    tracker = JpdaTracker(cfg)
+    tracker.step([[1.0, 0.0, 0.0]], 0.1)
+    assert tracker.tracks[0].state == TrackState.TENTATIVE
+    tracker.step([[1.1, 0.0, 0.0]], 0.1)
+    assert tracker.tracks[0].state == TrackState.CONFIRMED
+    tracker.step([], 0.1)
+    assert tracker.tracks[0].state == TrackState.COASTED
+    tracker.step([], 0.1)
+    assert tracker.tracks == []
+
+
+def test_out_of_gate_spawns_new_track() -> None:
+    tracker = JpdaTracker()
+    tracker.step([[0.0, 0.0, 0.0]], 0.1)
+    tracker.step([[100.0, 0.0, 0.0]], 0.1)
+    assert len(tracker.tracks) == 2
