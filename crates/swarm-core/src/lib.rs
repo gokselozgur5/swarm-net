@@ -608,6 +608,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod rf_link_budget_fspl;
+pub mod quorum_vote_latch;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
