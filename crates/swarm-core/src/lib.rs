@@ -720,6 +720,8 @@ pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
+pub mod obb_2d_sat_collision;
+pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
