@@ -69,6 +69,8 @@ def detect_conflicts(
     dt: float = 0.5,
 ) -> list[Conflict4D]:
     """Sample all trajectory pairs at dt steps and return 4D separation violations."""
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError(f"dt must be a finite positive number, got {dt}")
     if not trajectories:
         return []
     t_start = min(tr.waypoints[0].t for tr in trajectories if tr.waypoints)
@@ -129,6 +131,14 @@ def deconflict_trajectories(
     speed_scales: tuple[float, ...] = (1.0, 0.85, 0.7, 1.15),
 ) -> DeconflictResult:
     """Resolve 4D conflicts by priority-ordered speed scaling and start-time holds."""
+    if not math.isfinite(dt) or dt <= 0.0:
+        raise ValueError(f"dt must be a finite positive number, got {dt}")
+    if not math.isfinite(delay_step) or delay_step <= 0.0:
+        raise ValueError(f"delay_step must be a finite positive number, got {delay_step}")
+    if not math.isfinite(max_delay) or max_delay < 0.0:
+        raise ValueError(f"max_delay must be a finite non-negative number, got {max_delay}")
+    if not speed_scales:
+        raise ValueError("speed_scales must not be empty")
     ordered = sorted(trajectories, key=lambda tr: (-tr.priority, tr.agent_id))
     accepted: list[Trajectory4D] = []
     shifts: dict[str, float] = {}
