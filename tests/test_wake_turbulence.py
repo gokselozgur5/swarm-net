@@ -1,5 +1,6 @@
 """Unit tests for wake vortex and rotor wash separation guard."""
 
+import math
 import pytest
 
 from swarm_net.wake_turbulence import (
@@ -78,3 +79,30 @@ def test_separation_advisory_and_guard_latch_reset() -> None:
     assert post_reset.hold_latched is False and post_reset.advisory.action == WakeAdvisoryAction.CLEAR
     with pytest.raises(ValueError):
         guard.evaluate(FollowerState("f1", (15.0, 20.0, 75.0)), [heavy], 4.0)
+
+
+def test_wake_cone_vertical_and_steep_flight_radial_distance() -> None:
+    cfg = WakeTurbulenceConfig()
+    climb_2 = WakeSourceState("c2", (0.0, 0.0, 50.0), (0.0, 0.0, 2.0), mass_kg=5.0, wingspan_or_rotor_m=1.0)
+    for drop_m in (2.0, 5.0, 10.0, 20.0):
+        g = compute_wake_cone_geometry(climb_2, FollowerState("f", (0.0, 0.0, 50.0 - drop_m)), cfg)
+        assert g.radial_offset_m == pytest.approx(0.0, abs=1e-9)
+        assert g.inside_cone is True
+    climb_5 = WakeSourceState("c5", (0.0, 0.0, 50.0), (0.0, 0.0, 5.0), mass_kg=5.0, wingspan_or_rotor_m=1.0)
+    for pos in ((0.0, 30.0, 40.0), (30.0, 0.0, 40.0)):
+        g = compute_wake_cone_geometry(climb_5, FollowerState("f", pos), cfg)
+        assert g.radial_offset_m == pytest.approx(30.0, abs=1e-9)
+        assert g.inside_cone is False
+        rep = WakeTurbulenceGuard(cfg).evaluate(FollowerState("f", pos), [climb_5], 1.0)
+        assert rep.advisory.severity == WakeSeverity.NOMINAL
+    ang = math.radians(60.0)
+    steep_climb = WakeSourceState("sc", (0.0, 0.0, 50.0), (6.0 * math.cos(ang), 0.0, 6.0 * math.sin(ang)), 5.0, 1.0)
+    back_pos = (-10.0 * math.cos(ang), 0.0, 50.0 - 10.0 * math.sin(ang))
+    g_climb = compute_wake_cone_geometry(steep_climb, FollowerState("f", back_pos), cfg)
+    assert g_climb.radial_offset_m == pytest.approx(1.0, abs=1e-9)
+    assert g_climb.inside_cone is True
+    steep_desc = WakeSourceState("sd", (0.0, 0.0, 50.0), (6.0 * math.cos(ang), 0.0, -6.0 * math.sin(ang)), 5.0, 1.0)
+    desc_back = (-10.0 * math.cos(ang), 0.0, 50.0 + 10.0 * math.sin(ang))
+    g_desc = compute_wake_cone_geometry(steep_desc, FollowerState("f", desc_back), cfg)
+    assert g_desc.radial_offset_m == pytest.approx(1.0, abs=1e-9)
+    assert g_desc.inside_cone is True
