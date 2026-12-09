@@ -52,3 +52,67 @@ pub fn validate_rdp_inputs(waypoints: &[RdpWaypoint], epsilon: f64) -> Result<()
     }
     Ok(())
 }
+
+/// Computes the Euclidean distance from `point` to the 3D segment `[start, end]`.
+pub fn point_to_segment_distance_3d(
+    point: RdpWaypoint,
+    start: RdpWaypoint,
+    end: RdpWaypoint,
+) -> f64 {
+    let abx = end.x - start.x;
+    let aby = end.y - start.y;
+    let abz = end.z - start.z;
+    let len_sq = abx * abx + aby * aby + abz * abz;
+    if len_sq <= f64::EPSILON {
+        let dx = point.x - start.x;
+        let dy = point.y - start.y;
+        let dz = point.z - start.z;
+        return (dx * dx + dy * dy + dz * dz).sqrt();
+    }
+    let apx = point.x - start.x;
+    let apy = point.y - start.y;
+    let apz = point.z - start.z;
+    let t = ((apx * abx + apy * aby + apz * abz) / len_sq).clamp(0.0, 1.0);
+    let dx = point.x - (start.x + t * abx);
+    let dy = point.y - (start.y + t * aby);
+    let dz = point.z - (start.z + t * abz);
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// Simplifies a 2D/3D waypoint polyline using iterative Ramer-Douglas-Peucker.
+pub fn simplify_rdp_3d(
+    waypoints: &[RdpWaypoint],
+    epsilon: f64,
+) -> Result<Vec<RdpWaypoint>, RdpError> {
+    validate_rdp_inputs(waypoints, epsilon)?;
+    if waypoints.len() <= 2 {
+        return Ok(waypoints.to_vec());
+    }
+    let mut keep = vec![false; waypoints.len()];
+    keep[0] = true;
+    keep[waypoints.len() - 1] = true;
+    let mut stack = vec![(0usize, waypoints.len() - 1)];
+    while let Some((start, end)) = stack.pop() {
+        if end <= start + 1 {
+            continue;
+        }
+        let (mut max_dist, mut max_idx) = (0.0, start);
+        for (i, &wp) in waypoints.iter().enumerate().take(end).skip(start + 1) {
+            let d = point_to_segment_distance_3d(wp, waypoints[start], waypoints[end]);
+            if d > max_dist {
+                max_dist = d;
+                max_idx = i;
+            }
+        }
+        if max_dist > epsilon && max_idx > start {
+            keep[max_idx] = true;
+            stack.push((start, max_idx));
+            stack.push((max_idx, end));
+        }
+    }
+    Ok(waypoints
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &wp)| keep[i].then_some(wp))
+        .collect())
+}
