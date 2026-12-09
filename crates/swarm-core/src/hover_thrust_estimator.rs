@@ -94,3 +94,63 @@ impl HoverThrustEstimator {
         Ok(self.hover_thrust)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converges_to_true_hover_thrust() {
+        let mut est = HoverThrustEstimator::new(HoverThrustConfig::default()).unwrap();
+        for _ in 0..80 {
+            est.update(0.62, 0.0).unwrap();
+        }
+        assert!((est.hover_thrust() - 0.62).abs() < 0.01);
+        assert!(est.variance() < 0.05);
+    }
+
+    #[test]
+    fn clamps_within_configured_bounds() {
+        let mut est = HoverThrustEstimator::new(HoverThrustConfig::default()).unwrap();
+        for _ in 0..50 {
+            est.update(0.99, -9.0).unwrap();
+        }
+        assert!((est.hover_thrust() - 0.9).abs() < 1e-6);
+
+        for _ in 0..50 {
+            est.update(0.05, 9.0).unwrap();
+        }
+        assert!((est.hover_thrust() - 0.1).abs() < 1e-6);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs_and_configs() {
+        let bad_cfg = HoverThrustConfig {
+            min_hover_thrust: 0.8,
+            max_hover_thrust: 0.2,
+            ..HoverThrustConfig::default()
+        };
+        assert_eq!(
+            HoverThrustEstimator::new(bad_cfg),
+            Err(HoverThrustError::InvalidConfig)
+        );
+
+        let mut est = HoverThrustEstimator::new(HoverThrustConfig::default()).unwrap();
+        assert_eq!(
+            est.update(f64::NAN, 0.0),
+            Err(HoverThrustError::NonFiniteInput)
+        );
+        assert_eq!(
+            est.update(0.5, f64::INFINITY),
+            Err(HoverThrustError::NonFiniteInput)
+        );
+        assert_eq!(
+            est.update(0.0, 0.0),
+            Err(HoverThrustError::OutOfBoundsThrust)
+        );
+        assert_eq!(
+            est.update(1.1, 0.0),
+            Err(HoverThrustError::OutOfBoundsThrust)
+        );
+    }
+}
