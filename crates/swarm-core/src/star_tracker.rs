@@ -804,4 +804,29 @@ mod tests {
             Err(StarTrackerError::NoMatchFound)
         );
     }
+
+    #[test]
+    #[rustfmt::skip]
+    fn wahba_refinement_never_returns_fewer_than_min_matched_stars() {
+        let stars: Vec<CatalogStar> = [
+            (1016, -0.019975922731060435, 0.03306019283208686, -0.9992537146095319),
+            (1004, 0.7393941664291139, 0.6715375193740217, -0.04830762593608928),
+            (1000, 0.6241185821943926, 0.643271021277457, 0.44348437237891325),
+        ]
+        .into_iter()
+        .map(|(id, x, y, z)| CatalogStar::new(id, Vec3::new(x, y, z), 1.0).unwrap())
+        .collect();
+        let cat = StarCatalog::from_stars(&stars).unwrap();
+        let obs: Vec<StarObservation> = [
+            (0.34510006868838194, 0.7118782387042765, 0.6162981316841675, 0.05),
+            (-0.1883202738029442, -0.5414069195413121, 0.8203705528548647, 20.0),
+            (-0.4093104859870265, -0.7999082239146014, 0.44145336803111324, 20.0),
+        ]
+        .into_iter()
+        .map(|(x, y, z, w)| StarObservation::new(Vec3::new(x, y, z), w).unwrap())
+        .collect();
+        let cfg = StarTrackerConfig::default();
+        let est = solve_lost_in_space(&cat, &obs, &cfg).unwrap();
+        assert!(est.matches.len() >= cfg.min_matched_stars);
+    }
 }
