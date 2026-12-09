@@ -144,6 +144,8 @@ def analyze_thrust_efficiency(
         raise ValueError("thrust values must be finite")
     if nominal_thrust_n <= 0.0 or actual_thrust_n < 0.0:
         raise ValueError("nominal_thrust_n must be > 0 and actual_thrust_n >= 0")
+    if prev_ema_drop is not None and (not math.isfinite(prev_ema_drop) or prev_ema_drop < 0.0):
+        raise ValueError("prev_ema_drop must be finite and non-negative")
     efficiency = actual_thrust_n / nominal_thrust_n
     drop = max(0.0, 1.0 - efficiency)
     ema = drop if prev_ema_drop is None else cfg.ema_alpha * drop + (1.0 - cfg.ema_alpha) * prev_ema_drop
@@ -182,6 +184,8 @@ def analyze_pitot_residual(
         raise ValueError("airspeed, groundspeed, and wind_head_mps must be finite")
     if pitot_airspeed_mps < 0.0 or groundspeed_mps < 0.0:
         raise ValueError("pitot_airspeed_mps and groundspeed_mps must be non-negative")
+    if prev_ema_residual is not None and (not math.isfinite(prev_ema_residual) or prev_ema_residual < 0.0):
+        raise ValueError("prev_ema_residual must be finite and non-negative")
     expected = max(0.0, groundspeed_mps + wind_head_mps)
     signed_err = pitot_airspeed_mps - expected
     residual = abs(signed_err)
