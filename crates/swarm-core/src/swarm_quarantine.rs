@@ -137,7 +137,7 @@ pub fn score_observation_anomaly(
 ) -> Result<AnomalyReport, QuarantineError> {
     cfg.validate()?;
     validate_observation(obs)?;
-    let timestamp_regression = matches!(prev_ts_s, Some(t) if obs.timestamp_s < t);
+    let timestamp_regression = matches!(prev_ts_s, Some(t) if obs.timestamp_s <= t);
     let (jump_distance_m, max_allowed_m, jump_ratio) = match (prev_pos, prev_ts_s) {
         (Some(prev), Some(prev_t)) => {
             let dt = (obs.timestamp_s - prev_t).max(0.0);
@@ -414,7 +414,7 @@ impl SwarmQuarantineRegistry {
             ),
         };
         let mut report = score_observation_anomaly(prev_pos, prev_pos_s, &obs, &self.config)?;
-        if !report.timestamp_regression && matches!(prev_ts, Some(t) if obs.timestamp_s < t) {
+        if !report.timestamp_regression && matches!(prev_ts, Some(t) if obs.timestamp_s <= t) {
             report.timestamp_regression = true;
             report.anomaly_score = (report.anomaly_score + self.config.signature_penalty)
                 .min(self.config.max_step_penalty);
