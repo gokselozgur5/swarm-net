@@ -87,10 +87,16 @@ def sample_lookahead_profile(
     ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
     horizon = max(cfg.min_lookahead_m, min(cfg.max_lookahead_m, speed * cfg.lookahead_time_s))
     steps = max(1, int(math.ceil(horizon / cfg.sample_step_m)))
-    samples = tuple(
-        ElevationSample(d := min(horizon, i * cfg.sample_step_m), px := pos.x + ux * d, py := pos.y + uy * d, float(elev_fn(px, py)))
-        for i in range(steps + 1)
-    )
+    samples_list: list[ElevationSample] = []
+    for i in range(steps + 1):
+        d = min(horizon, i * cfg.sample_step_m)
+        px = pos.x + ux * d
+        py = pos.y + uy * d
+        elev = float(elev_fn(px, py))
+        if not math.isfinite(elev):
+            raise ValueError(f"terrain elevation sample must be finite (got {elev} at ({px}, {py}))")
+        samples_list.append(ElevationSample(d, px, py, elev))
+    samples = tuple(samples_list)
     local_elev = samples[0].elevation_m
     peak = max(samples, key=lambda s: s.elevation_m)
     slope = (peak.elevation_m - local_elev) / peak.distance_m if peak.distance_m > 1e-6 else 0.0
@@ -119,6 +125,8 @@ def measure_agl_radar(
     if radar_agl_m is not None and not math.isfinite(radar_agl_m):
         raise ValueError("radar_agl_m must be finite")
     raw_agl = radar_agl_m if radar_agl_m is not None else (pos.z - profile.local_elevation_m)
+    if not math.isfinite(raw_agl):
+        raise ValueError("agl_m must be finite")
     in_range = raw_agl <= cfg.max_radar_range_m
     fwd = [s for s in profile.samples if 0.0 < s.distance_m <= cfg.max_radar_range_m]
     if not fwd:
@@ -146,6 +154,8 @@ def evaluate_clearance_guard(
 ) -> ClearanceAlert:
     """Evaluate immediate min-AGL breach and forward ridge climb demand."""
     validate_terrain_following_config(cfg)
+    if not math.isfinite(radar.agl_m) or not math.isfinite(radar.min_forward_clearance_m):
+        raise ValueError("radar AGL and forward clearance must be finite")
     req_climb = 0.0
     speed = profile.ground_speed_mps
     for sample in profile.samples:
