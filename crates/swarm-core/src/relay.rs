@@ -204,4 +204,56 @@ mod tests {
             Err(RelayError::InvalidRange)
         );
     }
+
+    #[test]
+    fn relay_planning_and_selection_enforce_link_budget_thresholds() {
+        let (o, t, far) = (
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(150.0, 0.0, 0.0),
+            Vec3::new(1000.0, 0.0, 0.0),
+        );
+        let mk = |id, x, battery_pct| RelayNode {
+            id,
+            position: Vec3::new(x, 0.0, 0.0),
+            battery_pct,
+        };
+        let cs = [mk(1, 75.0, 60.0), mk(2, 75.0, 90.0), mk(3, 100.0, 100.0)];
+        let base = RelayConfig {
+            max_hop_range_m: 100.0,
+            ..Default::default()
+        };
+        let hi = RelayConfig {
+            min_margin_db: 1000.0,
+            ..base
+        };
+        let steep = RelayConfig {
+            path_loss_exp: 6.0,
+            ..base
+        };
+        let bad = RelayConfig {
+            min_margin_db: f64::NAN,
+            path_loss_exp: -42.0,
+            ..base
+        };
+
+        for (cfg, exp) in [
+            (hi, RelayError::UnreachableTarget),
+            (steep, RelayError::UnreachableTarget),
+            (bad, RelayError::InvalidRange),
+        ] {
+            assert_eq!(select_best_relay(o, t, &cs, &cfg), Err(exp));
+        }
+        assert!(
+            plan_relay_positions(o, far, &steep).unwrap().len()
+                > plan_relay_positions(o, far, &base).unwrap().len()
+        );
+        assert_eq!(
+            plan_relay_positions(o, far, &hi),
+            Err(RelayError::UnreachableTarget)
+        );
+        assert_eq!(
+            plan_relay_positions(o, far, &bad),
+            Err(RelayError::InvalidRange)
+        );
+    }
 }
