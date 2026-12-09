@@ -85,4 +85,48 @@ impl<T> BlackboxRingBuffer<T> {
     pub fn post_trigger_remaining(&self) -> usize {
         self.post_trigger_remaining
     }
+
+    /// Pushes a sample into the ring buffer unless frozen.
+    pub fn push(&mut self, item: T) -> bool {
+        if self.state == BlackboxState::Frozen {
+            return false;
+        }
+        if self.buf.len() == self.config.capacity {
+            self.buf.pop_front();
+        }
+        self.buf.push_back(item);
+        if self.state == BlackboxState::PostTriggerCountdown {
+            self.post_trigger_remaining -= 1;
+            if self.post_trigger_remaining == 0 {
+                self.state = BlackboxState::Frozen;
+            }
+        }
+        true
+    }
+
+    /// Latches the crash trigger, starting post-trigger countdown or freezing immediately.
+    pub fn trigger(&mut self) -> bool {
+        if self.state != BlackboxState::Recording {
+            return false;
+        }
+        if self.config.post_trigger_samples == 0 {
+            self.state = BlackboxState::Frozen;
+        } else {
+            self.post_trigger_remaining = self.config.post_trigger_samples;
+            self.state = BlackboxState::PostTriggerCountdown;
+        }
+        true
+    }
+
+    /// Clears all samples and resets the buffer to recording state.
+    pub fn reset(&mut self) {
+        self.buf.clear();
+        self.state = BlackboxState::Recording;
+        self.post_trigger_remaining = 0;
+    }
+
+    /// Exports stored samples in chronological order (oldest to newest).
+    pub fn snapshot(&self) -> Vec<&T> {
+        self.buf.iter().collect()
+    }
 }
