@@ -267,4 +267,18 @@ mod tests {
             assert!(validate_mission(&steps).is_err());
         }
     }
+
+    #[test]
+    fn parse_rejects_trailing_tokens() {
+        for script in [
+            "TAKEOFF 10.0 20.0",
+            "WAYPOINT 1 2 3 4 5",
+            "HOVER 3.0 extra",
+            "LAND foo",
+            "RTL bar",
+        ] {
+            let err = parse_mission(script).unwrap_err();
+            assert!(matches!(err, DslError::ParseError { line: 1, .. }));
+        }
+    }
 }
