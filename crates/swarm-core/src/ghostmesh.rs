@@ -234,4 +234,33 @@ mod tests {
         adapter.ingest_frame(&frame, 500);
         assert_eq!(adapter.peer_count(), 1);
     }
+
+    #[test]
+    fn late_duplicate_and_replayed_frames_do_not_refresh_liveness() {
+        let mut adapter = BeaconAdapter::new(1_000);
+        adapter.ingest_frame(&BeaconAdapter::build_beacon(7, 50), 0);
+        adapter.ingest_frame(&BeaconAdapter::build_beacon(7, 10), 900);
+        assert_eq!(adapter.prune_expired(1_500), 0);
+
+        let mut dup = BeaconAdapter::new(1_000);
+        dup.ingest_frame(&BeaconAdapter::build_beacon(7, 50), 0);
+        dup.ingest_frame(&BeaconAdapter::build_beacon(7, 50), 900);
+        assert_eq!(dup.prune_expired(1_500), 0);
+
+        let mut hb = BeaconAdapter::new(1_000);
+        hb.ingest_frame(&BeaconAdapter::build_beacon(7, 50), 0);
+        let old_hb = WireFrame {
+            kind: FrameKind::Heartbeat,
+            sender_id: 7,
+            seq: 10,
+            payload: Vec::new(),
+        };
+        hb.ingest_frame(&old_hb, 900);
+        assert_eq!(hb.prune_expired(1_500), 0);
+
+        let mut wrap = BeaconAdapter::new(1_000);
+        wrap.ingest_frame(&BeaconAdapter::build_beacon(7, u32::MAX), 0);
+        wrap.ingest_frame(&BeaconAdapter::build_beacon(7, 0), 900);
+        assert_eq!(wrap.prune_expired(1_500), 1);
+    }
 }
