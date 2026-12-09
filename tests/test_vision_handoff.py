@@ -37,6 +37,18 @@ class VisionHandoffHelperTests(unittest.TestCase):
         self.assertIsNotNone(chosen)
         self.assertEqual(chosen.drone_id, "uav-near")
 
+    def test_select_nearest_drone_skips_nan_position_and_invalid_state(self) -> None:
+        nan = float("nan")
+        drones = {
+            "uav-lost": DroneState("uav-lost", Vec3(nan, nan, nan), battery=90.0),
+            "uav-fake-alive": DroneState("uav-fake-alive", Vec3(0.5, 0.0, 0.0), alive="false", battery=90.0),  # type: ignore[arg-type]
+            "uav-wrapped-bat": DroneState("uav-wrapped-bat", Vec3(20.0, 0.0, 0.0), battery=[90.0]),  # type: ignore[arg-type]
+            "uav-near": DroneState("uav-near", Vec3(1.0, 0.0, 10.0), battery=90.0),
+        }
+        chosen = select_nearest_drone(Vec3(0.0, 0.0, 0.0), drones)
+        self.assertIsNotNone(chosen)
+        self.assertEqual(chosen.drone_id, "uav-near")
+
 
 class VisionHandoffPipelineTests(unittest.TestCase):
     """Tests for end-to-end vision detection handoff and CoT alert generation."""
@@ -69,3 +81,12 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         ]
         results = pipeline.process_batch(detections, drones)
         self.assertEqual([r.reason for r in results], ["below_confidence_threshold", "assigned", "no_eligible_drone"])
+
+    def test_process_detection_rejects_nan_confidence_and_non_finite_target(self) -> None:
+        nan = float("nan")
+        pipeline = VisionHandoffPipeline(HandoffConfig(min_confidence=0.65))
+        drones = {"uav-1": DroneState("uav-1", Vec3(1.0, 0.0, 0.0), battery=90.0)}
+        nan_conf = VisionDetection("d-nan", "person", nan, Vec3(1.0, 0.0, 0.0), "uav-0")
+        nan_target = VisionDetection("d-tgt", "person", 0.9, Vec3(nan, 0.0, 0.0), "uav-0")
+        self.assertFalse(pipeline.process_detection(nan_conf, drones).accepted)
+        self.assertFalse(pipeline.process_detection(nan_target, drones).accepted)
