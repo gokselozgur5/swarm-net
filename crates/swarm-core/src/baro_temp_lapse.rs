@@ -49,3 +49,17 @@ fn validate_inputs(pressure_pa: f64, cfg: BaroTempLapseConfig) -> Result<(), Bar
     }
     Ok(())
 }
+
+/// Convert static barometric pressure (Pa) to MSL altitude (m) using a non-standard lapse rate.
+pub fn pressure_to_msl_m(
+    pressure_pa: f64,
+    cfg: BaroTempLapseConfig,
+) -> Result<f64, BaroTempLapseError> {
+    validate_inputs(pressure_pa, cfg)?;
+    let ratio = pressure_pa / cfg.ref_pressure_pa;
+    if cfg.lapse_rate_k_per_m.abs() < EPS_LAPSE {
+        return Ok((R_AIR * cfg.ref_temp_k / G0) * (1.0 / ratio).ln());
+    }
+    let exp = (R_AIR * cfg.lapse_rate_k_per_m) / G0;
+    Ok((cfg.ref_temp_k / cfg.lapse_rate_k_per_m) * (1.0 - ratio.powf(exp)))
+}
