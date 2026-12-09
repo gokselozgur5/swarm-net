@@ -104,3 +104,21 @@ def test_find_next_slot_shifts_collinear_overlap() -> None:
     assert mgr.reserve("uav-1", reserved) is not None
     slot = mgr.find_next_slot(candidate, step=5.0, max_shift=50.0)
     assert slot is not None and slot.t_start == 20.0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"radius": float("nan")},
+        {"radius": float("inf")},
+        {"t_start": float("nan")},
+        {"t_end": float("inf")},
+        {"start": (float("nan"), 0.0, 0.0)},
+        {"end": (0.0, float("inf"), 0.0)},
+    ],
+)
+def test_corridor_rejects_non_finite_values(kwargs):
+    base = {"start": (0.0, 0.0, 0.0), "end": (10.0, 0.0, 0.0), "radius": 5.0, "t_start": 0.0, "t_end": 10.0}
+    base.update(kwargs)
+    with pytest.raises(ValueError):
+        Corridor4D(**base)
