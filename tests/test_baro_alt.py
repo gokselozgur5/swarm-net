@@ -118,3 +118,15 @@ def test_set_qnh_does_not_create_phantom_vertical_speed():
         reading = vario.update(950.0, 10.0, dt_s=0.1)
         assert reading.vertical_speed_mps == pytest.approx(0.0, abs=1e-6)
         assert reading.altitude_m == pytest.approx(expected_alt, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad_alpha", [math.nan, math.inf, -math.inf, 0.0, -0.5, 1.01, 2.0])
+def test_baro_config_rejects_invalid_vario_alpha(bad_alpha):
+    with pytest.raises(ValueError):
+        BaroConfig(vario_alpha=bad_alpha)
+
+
+@pytest.mark.parametrize("valid_alpha", [0.01, 0.25, 1.0])
+def test_baro_config_accepts_valid_vario_alpha(valid_alpha):
+    cfg = BaroConfig(vario_alpha=valid_alpha)
+    assert cfg.vario_alpha == valid_alpha
