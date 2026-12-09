@@ -22,8 +22,8 @@ pub enum AdsbError {
 pub enum AdsbPayload {
     /// Aircraft identification (TC 1-4): 8-char trimmed callsign.
     Identification { callsign: String },
-    /// Airborne position (TC 9-18): barometric altitude in feet.
-    AirbornePosition { altitude_ft: i32 },
+    /// Airborne position (TC 9-18): barometric altitude in feet, if available.
+    AirbornePosition { altitude_ft: Option<i32> },
     /// Airborne velocity (TC 19): ground speed in knots and heading in degrees.
     AirborneVelocity { speed_kts: f64, heading_deg: f64 },
     /// Other or unsupported Type Code.
@@ -112,15 +112,13 @@ fn decode_callsign(bytes: &[u8]) -> String {
     chars.into_iter().collect::<String>().trim().to_string()
 }
 
-fn decode_altitude_ft(bytes: &[u8]) -> i32 {
-    let raw = ((bytes[0] as u16) << 8) | (bytes[1] as u16);
-    let q_bit = (raw & 0x0010) != 0;
-    let n = (((raw & 0x0FE0) >> 1) | (raw & 0x000F)) as i32;
-    if q_bit {
-        n * 25 - 1000
-    } else {
-        n * 100 - 1000
+fn decode_altitude_ft(bytes: &[u8]) -> Option<i32> {
+    let alt12 = ((bytes[0] as u16) << 4) | ((bytes[1] as u16) >> 4);
+    if alt12 == 0 || (alt12 & 0x010) == 0 {
+        return None;
     }
+    let n = (((alt12 & 0xFE0) >> 1) | (alt12 & 0x00F)) as i32;
+    Some(n * 25 - 1000)
 }
 
 fn decode_velocity(bytes: &[u8]) -> AdsbPayload {
@@ -190,7 +188,11 @@ impl AdsbTracker {
         entry.last_seen_ms = timestamp_ms;
         match &frame.payload {
             AdsbPayload::Identification { callsign } => entry.callsign = Some(callsign.clone()),
-            AdsbPayload::AirbornePosition { altitude_ft } => entry.altitude_ft = Some(*altitude_ft),
+            AdsbPayload::AirbornePosition { altitude_ft } => {
+                if let Some(alt) = altitude_ft {
+                    entry.altitude_ft = Some(*alt);
+                }
+            }
             AdsbPayload::AirborneVelocity {
                 speed_kts,
                 heading_deg,
@@ -286,8 +288,11 @@ mod tests {
 
         let alt_me = [11 << 3, 0x05, 0x10, 0, 0, 0, 0];
         let alt_frame = decode_df17_frame(&build_df17(0xABCDEF, alt_me)).unwrap();
-        assert!(
-            matches!(alt_frame.payload, AdsbPayload::AirbornePosition { altitude_ft } if altitude_ft > 0)
+        assert_eq!(
+            alt_frame.payload,
+            AdsbPayload::AirbornePosition {
+                altitude_ft: Some(-175)
+            }
         );
 
         let vel_me = [19 << 3 | 1, 0, 101, 0, 0x20, 0, 0];
@@ -367,9 +372,29 @@ mod tests {
             assert_eq!(
                 decoded.payload,
                 AdsbPayload::AirbornePosition {
-                    altitude_ft: 38_000
+                    altitude_ft: Some(38_000)
                 }
             );
         }
+
+        // ALT=0 with non-zero T/F/CPR bits and Q=0 frames report no altitude.
+        let no_alt = build_df17(0xABCDEF, [11 << 3, 0x00, 0x0F, 0, 0, 0, 0]);
+        let decoded_none = decode_df17_frame(&no_alt).unwrap();
+        assert_eq!(
+            decoded_none.payload,
+            AdsbPayload::AirbornePosition { altitude_ft: None }
+        );
+        let mut tracker = AdsbTracker::new();
+        tracker.update(&decoded_none, 1_000);
+        assert_eq!(
+            tracker.get(IcaoAddress(0xABCDEF)).unwrap().altitude_ft,
+            None
+        );
+
+        let q0 = build_df17(0xABCDEF, [11 << 3, 0xC2, 0x80, 0, 0, 0, 0]);
+        assert_eq!(
+            decode_df17_frame(&q0).unwrap().payload,
+            AdsbPayload::AirbornePosition { altitude_ft: None }
+        );
     }
 }
