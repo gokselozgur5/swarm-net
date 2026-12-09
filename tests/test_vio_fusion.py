@@ -47,3 +47,22 @@ def test_reset_restores_initial_state() -> None:
     assert state.position == (0.0, 0.0, 0.0)
     assert state.scale == 1.0
     assert state.drift_bias == (0.0, 0.0, 0.0)
+
+
+def test_non_finite_inputs_are_ignored() -> None:
+    filt = VioFusionFilter()
+    s0 = filt.state()
+    nan = float("nan")
+    inf = float("inf")
+    assert filt.update(
+        VioSample(delta_pos=(nan, 0.0, 0.0), dt=0.1, confidence=1.0),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=0.1),
+    ) == s0
+    assert filt.update(
+        VioSample(delta_pos=(1.0, 0.0, 0.0), dt=inf, confidence=1.0),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=0.1),
+    ) == s0
+    assert filt.update(
+        VioSample(delta_pos=(1.0, 0.0, 0.0), dt=0.1, confidence=nan),
+        ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=0.1),
+    ) == s0
