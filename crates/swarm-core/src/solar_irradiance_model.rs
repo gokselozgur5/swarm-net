@@ -102,3 +102,48 @@ pub fn estimate_solar_harvest(
         harvest_power_w: power,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zenith_harvest_is_positive_and_bounded() {
+        let cfg = SolarConfig::default();
+        let est = estimate_solar_harvest(&cfg, 90.0).unwrap();
+        assert!((est.air_mass - 1.0).abs() < 0.01);
+        assert!(est.dni_wm2 > 900.0 && est.dni_wm2 < 1000.0);
+        assert!((est.incidence_cosine - 1.0).abs() < 1e-9);
+        assert!(est.harvest_power_w > 200.0);
+    }
+
+    #[test]
+    fn night_elevation_yields_zero_harvest() {
+        let cfg = SolarConfig::default();
+        let est = estimate_solar_harvest(&cfg, -5.0).unwrap();
+        assert_eq!(est.dni_wm2, 0.0);
+        assert_eq!(est.harvest_power_w, 0.0);
+    }
+
+    #[test]
+    fn invalid_inputs_return_expected_errors() {
+        let mut cfg = SolarConfig::default();
+        cfg.wing_area_m2 = 0.0;
+        assert_eq!(
+            estimate_solar_harvest(&cfg, 45.0),
+            Err(SolarError::InvalidArea)
+        );
+
+        cfg = SolarConfig::default();
+        cfg.panel_efficiency = 1.2;
+        assert_eq!(
+            estimate_solar_harvest(&cfg, 45.0),
+            Err(SolarError::InvalidEfficiency)
+        );
+
+        assert_eq!(
+            estimate_solar_harvest(&SolarConfig::default(), f64::NAN),
+            Err(SolarError::NonFiniteInput)
+        );
+    }
+}
