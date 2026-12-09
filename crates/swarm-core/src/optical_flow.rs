@@ -175,4 +175,43 @@ mod tests {
             Err(OpticalFlowError::NonPositiveParameter)
         );
     }
+
+    #[test]
+    fn average_flow_excludes_border_and_low_texture_pixels() {
+        let (w, h) = (30, 30);
+        let mut prev = vec![0.0f32; w * h];
+        let mut curr = vec![0.0f32; w * h];
+        for y in 0..h {
+            for x in 0..w {
+                let (fx, fy) = (x as f32, y as f32);
+                prev[y * w + x] = (0.4 * fx).sin() + (0.35 * fy).cos();
+                curr[y * w + x] = (0.4 * (fx - 0.3)).sin() + (0.35 * fy).cos();
+            }
+        }
+        let flow = estimate_flow_lucas_kanade(&prev, &curr, w, h, FlowConfig::default()).unwrap();
+        let mean = average_flow(&flow);
+        assert!(
+            (mean.dx - 0.3078).abs() < 0.01,
+            "border pixels biased mean dx: {}",
+            mean.dx
+        );
+        let (vx, _) = estimate_ego_velocity(mean, 10.0, 100.0, 0.1).unwrap();
+        assert!((vx - (-0.308)).abs() < 0.01, "biased vx: {}", vx);
+
+        // Zero out right half to create low-texture region.
+        for y in 0..h {
+            for x in (w / 2)..w {
+                prev[y * w + x] = 0.0;
+                curr[y * w + x] = 0.0;
+            }
+        }
+        let flow_half =
+            estimate_flow_lucas_kanade(&prev, &curr, w, h, FlowConfig::default()).unwrap();
+        let mean_half = average_flow(&flow_half);
+        assert!(
+            mean_half.dx > 0.20,
+            "low-texture pixels biased mean dx: {}",
+            mean_half.dx
+        );
+    }
 }
