@@ -33,3 +33,41 @@ def test_altitude_bounds_enforced() -> None:
     planner = AStarPlanner(AStarConfig(min_z=5.0, max_z=50.0))
     assert planner.plan(Vec3(0.0, 0.0, 2.0), Vec3(3.0, 0.0, 10.0)) is None
     assert planner.plan(Vec3(0.0, 0.0, 10.0), Vec3(3.0, 0.0, 60.0)) is None
+
+
+def _seg_dist(a: Vec3, b: Vec3, p: Vec3) -> float:
+    dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
+    len_sq = dx * dx + dy * dy + dz * dz
+    if len_sq == 0.0:
+        return a.distance_to(p)
+    t = max(0.0, min(1.0, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / len_sq))
+    return Vec3(a.x + t * dx, a.y + t * dy, a.z + t * dz).distance_to(p)
+
+
+def test_diagonal_segment_avoids_voxel_center_obstacle() -> None:
+    planner = AStarPlanner()
+    obs = [SphereObstacle(Vec3(2.5, 2.5, 12.5), 0.3)]
+    path = planner.plan(Vec3(0.0, 0.0, 10.0), Vec3(5.0, 5.0, 15.0), obs)
+    assert path is not None
+    for a, b in zip(path, path[1:]):
+        assert _seg_dist(a, b, obs[0].center) > obs[0].radius + planner.config.safety_margin
+
+
+def test_coarse_resolution_segment_avoids_obstacle() -> None:
+    planner = AStarPlanner(AStarConfig(resolution=5.0))
+    obs = [SphereObstacle(Vec3(2.5, 2.5, 10.0), 3.0)]
+    path = planner.plan(Vec3(0.0, 0.0, 10.0), Vec3(5.0, 5.0, 10.0), obs)
+    assert path is not None
+    for a, b in zip(path, path[1:]):
+        assert _seg_dist(a, b, obs[0].center) > obs[0].radius + planner.config.safety_margin
+
+
+def test_free_goal_with_blocked_rounded_cell_is_reachable() -> None:
+    planner = AStarPlanner()
+    obs = [SphereObstacle(Vec3(2.5, 0.0, 10.0), 0.3)]
+    goal = Vec3(3.4, 0.0, 10.0)
+    path = planner.plan(Vec3(0.0, 0.0, 10.0), goal, obs)
+    assert path is not None
+    assert path[-1] == goal
+    for a, b in zip(path, path[1:]):
+        assert _seg_dist(a, b, obs[0].center) > obs[0].radius + planner.config.safety_margin
