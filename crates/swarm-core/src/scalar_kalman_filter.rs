@@ -46,4 +46,48 @@ impl ScalarKalmanFilter1D {
         }
         Ok(Self { state: [init_pos, init_vel], cov: [[p00, 0.0], [0.0, p11]], config })
     }
+
+    /// Propagates state and covariance forward by `dt` seconds.
+    pub fn predict(&mut self, dt: f64) -> Result<(), Kalman1DError> {
+        let dt = check_positive(dt, "dt")?;
+        self.state[0] += self.state[1] * dt;
+        let p = self.cov;
+        let dt2 = dt * dt;
+        let dt3 = dt2 * dt;
+        let q = self.config.process_accel_var;
+        let p00 = p[0][0] + dt * (p[1][0] + p[0][1]) + dt2 * p[1][1] + 0.25 * q * dt2 * dt2;
+        let p01 = p[0][1] + dt * p[1][1] + 0.5 * q * dt3;
+        let p10 = p[1][0] + dt * p[1][1] + 0.5 * q * dt3;
+        let p11 = p[1][1] + q * dt2;
+        self.cov = [[p00, p01], [p10, p11]];
+        Ok(())
+    }
+
+    /// Updates state with position `z` using Mahalanobis gating and Joseph-form covariance.
+    pub fn update(&mut self, z: f64) -> Result<bool, Kalman1DError> {
+        let z = check_finite(z, "measurement")?;
+        let y = z - self.state[0];
+        let r = self.config.measurement_var;
+        let s = self.cov[0][0] + r;
+        if let Some(gate) = self.config.mahalanobis_gate_sq {
+            if (y * y) / s > gate {
+                return Ok(false);
+            }
+        }
+        let k0 = self.cov[0][0] / s;
+        let k1 = self.cov[1][0] / s;
+        self.state[0] += k0 * y;
+        self.state[1] += k1 * y;
+        let (a, c) = (1.0 - k0, -k1);
+        let p = self.cov;
+        let t00 = a * p[0][0];
+        let t01 = a * p[0][1];
+        let t10 = c * p[0][0] + p[1][0];
+        let t11 = c * p[0][1] + p[1][1];
+        self.cov = [
+            [t00 * a + k0 * r * k0, t00 * c + t01 + k0 * r * k1],
+            [t10 * a + k1 * r * k0, t10 * c + t11 + k1 * r * k1],
+        ];
+        Ok(true)
+    }
 }
