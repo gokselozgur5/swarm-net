@@ -90,3 +90,28 @@ impl CrsfLinkStats {
         ])
     }
 }
+
+impl CrsfLinkStats {
+    pub fn best_uplink_rssi_dbm(&self) -> i16 {
+        self.uplink_rssi_1_dbm.max(self.uplink_rssi_2_dbm)
+    }
+
+    pub fn failsafe_margin_db(&self, cfg: &CrsfLinkConfig) -> i16 {
+        self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm
+    }
+
+    pub fn is_failsafe_risk(&self, cfg: &CrsfLinkConfig) -> bool {
+        self.best_uplink_rssi_dbm() <= cfg.failsafe_rssi_dbm
+            || self.uplink_lq < cfg.failsafe_lq
+            || self.uplink_snr_db < cfg.failsafe_snr_db
+    }
+
+    pub fn link_quality_score(&self, cfg: &CrsfLinkConfig) -> f64 {
+        let lq_norm = f64::from(self.uplink_lq) / 100.0;
+        let rssi_span = f64::from(-50 - cfg.failsafe_rssi_dbm).max(1.0);
+        let rssi_norm = (f64::from(self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm) / rssi_span).clamp(0.0, 1.0);
+        let snr_span = f64::from(10 - cfg.failsafe_snr_db).max(1.0);
+        let snr_norm = (f64::from(self.uplink_snr_db - cfg.failsafe_snr_db) / snr_span).clamp(0.0, 1.0);
+        0.5 * lq_norm + 0.3 * rssi_norm + 0.2 * snr_norm
+    }
+}
