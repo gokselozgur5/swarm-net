@@ -130,4 +130,44 @@ mod tests {
         assert!(bearing.x > 0.8);
         assert!(bearing.y.abs() < 0.4);
     }
+
+    #[test]
+    fn unbiased_bearing_on_asymmetric_and_planar_arrays_and_rejects_non_finite() {
+        let p = |x, y, z| Vec3::new(x, y, z);
+        let cfg = AcousticConfig::default();
+        let arr3d = MicArray::new(
+            vec![p(0., 0., 0.), p(1., 0., 0.), p(0., 1., 0.), p(0., 0., 1.)],
+            cfg,
+        )
+        .unwrap();
+        let s2 = std::f64::consts::FRAC_1_SQRT_2;
+        for (src, exp) in [
+            (p(1e6, 0., 0.), p(1., 0., 0.)),
+            (p(7e5, 7e5, 0.), p(s2, s2, 0.)),
+        ] {
+            let t: Vec<f64> = arr3d
+                .positions
+                .iter()
+                .map(|m| dist(*m, src) / 343.0)
+                .collect();
+            let b = arr3d.estimate_bearing(&t).unwrap();
+            let err = (b.x * exp.x + b.y * exp.y + b.z * exp.z)
+                .clamp(-1.0, 1.0)
+                .acos()
+                .to_degrees();
+            assert!(err < 0.1, "err={err}");
+        }
+        let planar = MicArray::new(vec![p(0., 0., 0.), p(1., 0., 0.), p(0., 1., 0.)], cfg).unwrap();
+        let tp: Vec<f64> = planar
+            .positions
+            .iter()
+            .map(|m| dist(*m, p(1e6, 0., 0.)) / 343.0)
+            .collect();
+        let bp = planar.estimate_bearing(&tp).unwrap();
+        assert!(bp.x.clamp(-1.0, 1.0).acos().to_degrees() < 0.1);
+        assert!(arr3d.estimate_bearing(&[f64::NAN, 0.0, 0.0, 0.0]).is_err());
+        assert!(arr3d
+            .estimate_bearing(&[f64::INFINITY, 0.0, 0.0, 0.0])
+            .is_err());
+    }
 }
