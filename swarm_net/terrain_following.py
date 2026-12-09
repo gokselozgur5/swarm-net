@@ -41,6 +41,14 @@ class TerrainFollowingConfig:
 
 def validate_terrain_following_config(cfg: TerrainFollowingConfig) -> None:
     """Validate AGL targets, lookahead bounds, radar range, and rate limits."""
+    fields = (
+        cfg.target_agl_m, cfg.min_agl_m, cfg.clearance_margin_m,
+        cfg.lookahead_time_s, cfg.min_lookahead_m, cfg.max_lookahead_m,
+        cfg.sample_step_m, cfg.max_radar_range_m, cfg.kp_agl,
+        cfg.max_climb_rate_mps, cfg.max_descent_rate_mps,
+    )
+    if not all(math.isfinite(v) for v in fields):
+        raise ValueError("terrain-following configuration values must be finite")
     if cfg.min_agl_m <= 0.0 or cfg.target_agl_m < cfg.min_agl_m or cfg.clearance_margin_m < 0.0:
         raise ValueError("invalid AGL clearance configuration")
     if cfg.lookahead_time_s <= 0.0 or cfg.sample_step_m <= 0.0 or cfg.min_lookahead_m <= 0.0 or cfg.max_lookahead_m < cfg.min_lookahead_m:
