@@ -137,4 +137,40 @@ mod tests {
         assert!(!sched.can_transmit(50, 9));
         assert!(sched.can_transmit(650, 9));
     }
+
+    #[test]
+    fn slot_at_remains_consistent_past_u32_slot_counter() {
+        let cfg = TdmaConfig {
+            slot_duration_ms: 10,
+            guard_time_ms: 2,
+            frame_slots: 10,
+        };
+        let mut sched = TdmaScheduler::new(cfg).unwrap();
+        for i in 0..10 {
+            sched.assign_slot(i, 100 + i as u32).unwrap();
+        }
+
+        let epoch_ms = 1_796_644_800_000_u64; // 2026-12-07T12:00:00Z
+        assert_eq!(sched.slot_at(epoch_ms), 0);
+        assert!(sched.can_transmit(epoch_ms, 100));
+        assert!(!sched.can_transmit(epoch_ms, 104));
+
+        // Verify continuity across the 2^32 slot boundary (no jump on 32-bit usize).
+        let base_slot = (1_u64 << 32) - 2;
+        let expected = [4, 5, 6, 7];
+        for (offset, &want) in expected.iter().enumerate() {
+            let t = (base_slot + offset as u64) * cfg.slot_duration_ms;
+            assert_eq!(sched.slot_at(t), want);
+        }
+
+        for &(slot_ms, frame_slots, want) in &[(20, 6, 0), (100, 5, 0), (400, 10, 0)] {
+            let s = TdmaScheduler::new(TdmaConfig {
+                slot_duration_ms: slot_ms,
+                guard_time_ms: 2,
+                frame_slots,
+            })
+            .unwrap();
+            assert_eq!(s.slot_at(epoch_ms), want);
+        }
+    }
 }
