@@ -66,7 +66,10 @@ pub fn terminal_velocity_mps(
 ) -> Result<f64, AeroDragError> {
     config.validate()?;
     let denom = config.air_density_kg_m3 * config.drag_coefficient * config.reference_area_m2;
-    if denom <= 0.0 || gravity_mps2 <= 0.0 {
+    if gravity_mps2 <= 0.0 {
+        return Ok(0.0);
+    }
+    if denom <= 0.0 {
         return Ok(f64::INFINITY);
     }
     Ok(((2.0 * config.mass_kg * gravity_mps2) / denom).sqrt())
