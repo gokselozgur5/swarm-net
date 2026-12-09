@@ -613,6 +613,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod adsb_cpa_tracker;
+pub mod aoa_stall_limiter;
 pub mod glide_slope_cone;
 pub mod lidar_ground_ransac;
 pub mod mag_inclination_guard;
