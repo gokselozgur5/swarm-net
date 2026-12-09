@@ -28,6 +28,7 @@ pub struct LidarScan {
     pub ranges: Vec<f32>,
     pub angle_min: f32,
     pub angle_increment: f32,
+    pub range_max: f32,
 }
 
 fn ray_circle_hit(ox: f32, oy: f32, dx: f32, dy: f32, cx: f32, cy: f32, r: f32) -> Option<f32> {
@@ -84,6 +85,7 @@ pub fn simulate_lidar_scan(
         ranges,
         angle_min,
         angle_increment: inc,
+        range_max: config.max_range,
     }
 }
 
@@ -92,6 +94,7 @@ pub fn nearest_obstacle(scan: &LidarScan) -> Option<(f32, f32)> {
     scan.ranges
         .iter()
         .enumerate()
+        .filter(|&(_, &d)| d < scan.range_max)
         .min_by(|a, b| a.1.total_cmp(b.1))
         .map(|(i, &d)| (d, scan.angle_min + i as f32 * scan.angle_increment))
 }
