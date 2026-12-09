@@ -97,3 +97,103 @@ pub fn compute_footprint(
         line_spacing_m,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_cam() -> CameraSpec {
+        CameraSpec {
+            focal_length_mm: 24.0,
+            sensor_width_mm: 36.0,
+            sensor_height_mm: 24.0,
+            image_width_px: 6000,
+            image_height_px: 4000,
+        }
+    }
+
+    #[test]
+    fn nadir_gsd_and_overlap_spacing() {
+        let params = SurveyParams {
+            altitude_agl_m: 100.0,
+            tilt_deg: 0.0,
+            front_overlap: 0.8,
+            side_overlap: 0.7,
+        };
+        let res = compute_footprint(&sample_cam(), &params).unwrap();
+        assert!((res.footprint_width_m - 150.0).abs() < 1e-6);
+        assert!((res.footprint_height_m - 100.0).abs() < 1e-6);
+        assert!((res.gsd_cm_per_px - 2.5).abs() < 1e-6);
+        assert!((res.trigger_interval_m - 20.0).abs() < 1e-6);
+        assert!((res.line_spacing_m - 45.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn oblique_tilt_expands_footprint() {
+        let nadir = SurveyParams {
+            altitude_agl_m: 100.0,
+            tilt_deg: 0.0,
+            front_overlap: 0.7,
+            side_overlap: 0.6,
+        };
+        let oblique = SurveyParams {
+            tilt_deg: 30.0,
+            ..nadir
+        };
+        let r0 = compute_footprint(&sample_cam(), &nadir).unwrap();
+        let r1 = compute_footprint(&sample_cam(), &oblique).unwrap();
+        assert!(r1.footprint_width_m > r0.footprint_width_m);
+        assert!(r1.footprint_height_m > r0.footprint_height_m);
+        assert!(r1.gsd_cm_per_px > r0.gsd_cm_per_px);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let ok = SurveyParams {
+            altitude_agl_m: 50.0,
+            tilt_deg: 0.0,
+            front_overlap: 0.7,
+            side_overlap: 0.7,
+        };
+        assert_eq!(
+            compute_footprint(
+                &sample_cam(),
+                &SurveyParams {
+                    altitude_agl_m: f64::NAN,
+                    ..ok
+                }
+            ),
+            Err(CameraFootprintError::InvalidAltitude)
+        );
+        assert_eq!(
+            compute_footprint(
+                &sample_cam(),
+                &SurveyParams {
+                    tilt_deg: 85.0,
+                    ..ok
+                }
+            ),
+            Err(CameraFootprintError::InvalidTiltAngle)
+        );
+        assert_eq!(
+            compute_footprint(
+                &sample_cam(),
+                &SurveyParams {
+                    front_overlap: 1.0,
+                    ..ok
+                }
+            ),
+            Err(CameraFootprintError::InvalidOverlap)
+        );
+        assert_eq!(
+            compute_footprint(
+                &CameraSpec {
+                    focal_length_mm: 0.0,
+                    ..sample_cam()
+                },
+                &ok
+            ),
+            Err(CameraFootprintError::InvalidCameraSpec)
+        );
+    }
+}
