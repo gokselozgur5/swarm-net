@@ -16,6 +16,8 @@ pub struct RelayConfig {
     pub max_hop_range_m: f64,
     pub min_margin_db: f64,
     pub path_loss_exp: f64,
+    pub tx_power_dbm: f64,
+    pub rx_sensitivity_dbm: f64,
 }
 
 impl Default for RelayConfig {
@@ -24,6 +26,8 @@ impl Default for RelayConfig {
             max_hop_range_m: 500.0,
             min_margin_db: 10.0,
             path_loss_exp: 2.2,
+            tx_power_dbm: 20.0,
+            rx_sensitivity_dbm: -85.0,
         }
     }
 }
@@ -49,27 +53,49 @@ fn distance_m(a: Vec3, b: Vec3) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
+fn validate_config(config: &RelayConfig) -> bool {
+    config.max_hop_range_m.is_finite()
+        && config.max_hop_range_m > 0.0
+        && config.min_margin_db.is_finite()
+        && config.path_loss_exp.is_finite()
+        && config.path_loss_exp > 0.0
+        && config.tx_power_dbm.is_finite()
+        && config.rx_sensitivity_dbm.is_finite()
+}
+
+fn hop_margin_db(dist_m: f64, config: &RelayConfig) -> f64 {
+    let d = dist_m.max(1.0);
+    let path_loss = 40.0 + 10.0 * config.path_loss_exp * d.log10();
+    config.tx_power_dbm - path_loss - config.rx_sensitivity_dbm
+}
+
+fn effective_hop_range_m(config: &RelayConfig) -> Option<f64> {
+    let budget_db = config.tx_power_dbm - config.rx_sensitivity_dbm - 40.0 - config.min_margin_db;
+    if budget_db < 0.0 {
+        return None;
+    }
+    let max_budget_range = 10.0_f64.powf(budget_db / (10.0 * config.path_loss_exp));
+    Some(config.max_hop_range_m.min(max_budget_range))
+}
+
 /// Computes evenly spaced relay positions between `origin` and `target`.
 pub fn plan_relay_positions(
     origin: Vec3,
     target: Vec3,
     config: &RelayConfig,
 ) -> Result<Vec<Vec3>, RelayError> {
-    if !config.max_hop_range_m.is_finite()
-        || config.max_hop_range_m <= 0.0
-        || !is_finite_vec3(origin)
-        || !is_finite_vec3(target)
-    {
+    if !validate_config(config) || !is_finite_vec3(origin) || !is_finite_vec3(target) {
         return Err(RelayError::InvalidRange);
     }
+    let effective_range = effective_hop_range_m(config).ok_or(RelayError::UnreachableTarget)?;
     let dist = distance_m(origin, target);
     if !dist.is_finite() {
         return Err(RelayError::InvalidRange);
     }
-    if dist <= config.max_hop_range_m {
+    if dist <= effective_range {
         return Ok(Vec::new());
     }
-    let hops_f = (dist / config.max_hop_range_m).ceil();
+    let hops_f = (dist / effective_range).ceil();
     if !hops_f.is_finite() || hops_f > MAX_RELAY_HOPS as f64 {
         return Err(RelayError::InvalidRange);
     }
@@ -93,7 +119,7 @@ pub fn select_best_relay(
     candidates: &[RelayNode],
     config: &RelayConfig,
 ) -> Result<RelayNode, RelayError> {
-    if config.max_hop_range_m <= 0.0 {
+    if !validate_config(config) || !is_finite_vec3(origin) || !is_finite_vec3(target) {
         return Err(RelayError::InvalidRange);
     }
     if candidates.is_empty() {
@@ -104,7 +130,9 @@ pub fn select_best_relay(
         let d1 = distance_m(origin, node.position);
         let d2 = distance_m(node.position, target);
         let worst_hop = d1.max(d2);
-        if worst_hop <= config.max_hop_range_m {
+        if worst_hop <= config.max_hop_range_m
+            && hop_margin_db(worst_hop, config) >= config.min_margin_db
+        {
             let score = node.battery_pct - 0.05 * worst_hop;
             if best.map_or(true, |(b_score, _)| score > b_score) {
                 best = Some((score, node));
