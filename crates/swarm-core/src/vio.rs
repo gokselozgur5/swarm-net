@@ -145,4 +145,44 @@ mod tests {
         assert!(vio.state().velocity_mps.x > 3.0);
         assert!(vio.state().confidence > 0.3);
     }
+
+    #[test]
+    fn nan_and_non_finite_inputs_are_ignored() {
+        let mut vio = VioEstimator::new(VioConfig::default());
+        vio.predict_imu(ImuSample {
+            accel_mps2: Vec3::new(0.0, 0.0, 9.80665),
+            gyro_rps: Vec3::new(0.0, 0.0, 0.0),
+            dt_s: f64::NAN,
+        });
+        vio.predict_imu(ImuSample {
+            accel_mps2: Vec3::new(f64::NAN, 0.0, 9.80665),
+            gyro_rps: Vec3::new(0.0, 0.0, 0.0),
+            dt_s: 0.01,
+        });
+        vio.update_visual(
+            VisualFeature {
+                delta_pos_m: Vec3::new(0.01, 0.0, 0.0),
+                quality: f64::NAN,
+                tracked_count: 20,
+            },
+            0.01,
+        );
+        vio.update_visual(
+            VisualFeature {
+                delta_pos_m: Vec3::new(f64::NAN, 0.0, 0.0),
+                quality: 1.0,
+                tracked_count: 20,
+            },
+            0.01,
+        );
+        vio.update_visual(
+            VisualFeature {
+                delta_pos_m: Vec3::new(0.01, 0.0, 0.0),
+                quality: 1.0,
+                tracked_count: 20,
+            },
+            f64::NAN,
+        );
+        assert_eq!(vio.state(), VioState::default());
+    }
 }
