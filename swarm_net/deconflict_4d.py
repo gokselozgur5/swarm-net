@@ -73,8 +73,11 @@ def detect_conflicts(
         raise ValueError(f"dt must be a finite positive number, got {dt}")
     if not trajectories:
         return []
-    t_start = min(tr.waypoints[0].t for tr in trajectories if tr.waypoints)
-    t_end = max(tr.waypoints[-1].t for tr in trajectories if tr.waypoints)
+    non_empty = [tr for tr in trajectories if tr.waypoints]
+    if not non_empty:
+        return []
+    t_start = min(tr.waypoints[0].t for tr in non_empty)
+    t_end = max(tr.waypoints[-1].t for tr in non_empty)
     conflicts: list[Conflict4D] = []
     span = t_end - t_start
     steps = math.floor(span / dt) if span > 0.0 else 0
