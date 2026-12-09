@@ -1,0 +1,55 @@
+"""Vertical TCAS resolution advisory solver for manned-aircraft intruders."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import math
+
+
+class TcasAdvisory(str, Enum):
+    CLEAR = "clear"
+    TRAFFIC_ADVISORY = "traffic_advisory"
+    CLIMB = "climb"
+    DESCEND = "descend"
+    LEVEL_OFF = "level_off"
+
+
+@dataclass(frozen=True)
+class TcasConfig:
+    tau_ta_s: float = 35.0
+    tau_ra_s: float = 20.0
+    dmod_m: float = 150.0
+    zthr_m: float = 100.0
+
+
+def modified_tau_s(range_m: float, range_rate_mps: float, dmod_m: float) -> float:
+    """Compute modified horizontal tau in seconds for a closing intruder."""
+    if range_rate_mps >= -1e-6:
+        return math.inf
+    return max(0.0, range_m - dmod_m) / (-range_rate_mps)
+
+
+def solve_tcas_advisory(
+    range_m: float,
+    range_rate_mps: float,
+    own_alt_m: float,
+    own_vz_mps: float,
+    intruder_alt_m: float,
+    intruder_vz_mps: float,
+    config: TcasConfig = TcasConfig(),
+) -> TcasAdvisory:
+    """Solve for the vertical TCAS resolution advisory."""
+    vals = (range_m, range_rate_mps, own_alt_m, own_vz_mps, intruder_alt_m, intruder_vz_mps)
+    if not all(math.isfinite(v) for v in vals) or range_m < 0.0:
+        return TcasAdvisory.CLEAR
+    tau = modified_tau_s(range_m, range_rate_mps, config.dmod_m)
+    if tau > config.tau_ta_s and range_m > config.dmod_m:
+        return TcasAdvisory.CLEAR
+    if tau > config.tau_ra_s and range_m > config.dmod_m:
+        return TcasAdvisory.TRAFFIC_ADVISORY
+    dz = own_alt_m - intruder_alt_m
+    proj_dz = dz + (own_vz_mps - intruder_vz_mps) * min(tau, config.tau_ra_s)
+    if abs(dz) >= config.zthr_m and abs(proj_dz) >= config.zthr_m and dz * proj_dz > 0.0:
+        return TcasAdvisory.LEVEL_OFF
+    return TcasAdvisory.CLIMB if proj_dz >= 0.0 else TcasAdvisory.DESCEND
