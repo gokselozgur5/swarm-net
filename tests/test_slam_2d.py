@@ -35,3 +35,26 @@ def test_slam_2d_max_range_no_hit():
     slam = Slam2D(grid=grid, max_range=5.0)
     slam.update_scan((0.5, 0.5, 0.0), [(0.0, 5.0)])
     assert slam.occupied_cells(threshold=0.6) == []
+    assert grid.probability(5, 0) < 0.5
+
+
+def test_slam_2d_ignores_invalid_ranges():
+    grid = OccupancyGrid2D(width=20, height=20, resolution=0.5)
+    slam = Slam2D(grid=grid, max_range=8.0)
+    for _ in range(3):
+        slam.update_scan((1.0, 1.0, 0.0), [(0.0, 3.0)])
+    before = [row[:] for row in grid.grid]
+    for invalid in (0.0, -1.0, float("nan"), float("-inf")):
+        for _ in range(5):
+            slam.update_scan((1.0, 1.0, 0.0), [(0.0, invalid)])
+    assert grid.grid == before
+    assert (8, 2) in slam.occupied_cells(threshold=0.7)
+    assert grid.probability(17, 2) == 0.5
+
+
+def test_slam_2d_pos_inf_is_miss_and_marks_endpoint_free():
+    grid = OccupancyGrid2D(width=20, height=20, resolution=1.0)
+    slam = Slam2D(grid=grid, max_range=5.0)
+    slam.update_scan((0.5, 0.5, 0.0), [(0.0, float("inf"))])
+    assert slam.occupied_cells(threshold=0.6) == []
+    assert grid.probability(5, 0) < 0.5
