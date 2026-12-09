@@ -57,6 +57,8 @@ class Variometer:
     def __init__(self, config: BaroConfig | None = None) -> None:
         self.config = config or BaroConfig()
         self._last_alt_m: float | None = None
+        self._last_pressure_hpa: float | None = None
+        self._last_temp_c: float | None = None
         self._filtered_vs_mps: float = 0.0
 
     def set_qnh(self, qnh_hpa: float) -> None:
@@ -64,10 +66,16 @@ class Variometer:
         if not math.isfinite(qnh_hpa) or qnh_hpa <= 0.0:
             raise ValueError("QNH must be finite and positive")
         self.config = BaroConfig(qnh_hpa=qnh_hpa, vario_alpha=self.config.vario_alpha)
+        if self._last_pressure_hpa is not None and self._last_temp_c is not None:
+            self._last_alt_m = pressure_to_altitude(
+                self._last_pressure_hpa, qnh_hpa, self._last_temp_c
+            )
 
     def reset(self) -> None:
         """Reset variometer filter state."""
         self._last_alt_m = None
+        self._last_pressure_hpa = None
+        self._last_temp_c = None
         self._filtered_vs_mps = 0.0
 
     def update(self, pressure_hpa: float, temp_c: float, dt_s: float) -> BaroReading:
@@ -83,6 +91,8 @@ class Variometer:
             alpha = self.config.vario_alpha
             self._filtered_vs_mps = alpha * raw_vs + (1.0 - alpha) * self._filtered_vs_mps
             self._last_alt_m = alt_m
+        self._last_pressure_hpa = pressure_hpa
+        self._last_temp_c = temp_c
         return BaroReading(
             altitude_m=alt_m,
             vertical_speed_mps=self._filtered_vs_mps,
