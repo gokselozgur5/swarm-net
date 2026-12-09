@@ -63,6 +63,23 @@ class TestTelemetry(unittest.TestCase):
         self.assertEqual(events[0]["point"], {"x": 1.0, "y": 2.0, "z": 3.0})
         self.assertEqual(events[0]["detail"]["active_task_id"], "t1")
 
+    def test_export_cot_events_reads_wrapped_values_without_rewriting_them(self) -> None:
+        origin = Vec3(0.0, 0.0, 10.0)
+        battery = [50.0]
+        alive_false = [False]
+        drones = {
+            "d1": DroneState("d1", origin, battery=battery),
+            "d2": DroneState("d2", origin, battery=(60.0,), alive=alive_false),
+            "d3": DroneState("d3", origin, battery=float("nan")),
+        }
+        sim = SwarmSimulation(drones=drones, tasks={})
+        events = export_cot_events(sim)
+        self.assertEqual([e["uid"] for e in events], ["d1", "d3"])
+        self.assertEqual(events[0]["detail"]["battery"], 50.0)
+        self.assertIsNone(events[1]["detail"]["battery"])
+        self.assertIs(drones["d1"].battery, battery)
+        self.assertIs(drones["d2"].alive, alive_false)
+
 
 if __name__ == "__main__":
     unittest.main()
