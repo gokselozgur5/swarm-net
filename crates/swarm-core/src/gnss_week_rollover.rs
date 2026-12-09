@@ -50,3 +50,31 @@ pub fn validate_gnss_inputs(
     }
     Ok(())
 }
+
+/// Resolve a 10-bit truncated GPS week against a reference week.
+pub fn resolve_gps_week(week: i32, reference_week: i32) -> Result<i32, GnssRolloverError> {
+    if reference_week < 0 {
+        return Err(GnssRolloverError::NegativeReferenceWeek);
+    }
+    if week < 0 {
+        return Err(GnssRolloverError::NegativeWeek);
+    }
+    let epoch_base = (reference_week / GPS_WEEK_MODULO) * GPS_WEEK_MODULO;
+    let mut resolved = epoch_base + (week % GPS_WEEK_MODULO);
+    if resolved < reference_week {
+        resolved += GPS_WEEK_MODULO;
+    }
+    Ok(resolved)
+}
+
+/// Convert GPS week and time-of-week (TOW) to UTC Unix seconds.
+pub fn gps_to_utc_unix_sec(
+    week: i32,
+    tow_sec: f64,
+    config: &GnssRolloverConfig,
+) -> Result<f64, GnssRolloverError> {
+    validate_gnss_inputs(week, tow_sec, config)?;
+    let full_week = resolve_gps_week(week, config.reference_week)? as i64;
+    let gps_week_unix = GPS_EPOCH_UNIX_SEC + full_week * SECONDS_PER_WEEK;
+    Ok(gps_week_unix as f64 + tow_sec - config.leap_seconds as f64)
+}
