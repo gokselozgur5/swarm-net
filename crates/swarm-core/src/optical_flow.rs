@@ -135,6 +135,8 @@ pub fn estimate_ego_velocity(
     if !altitude_m.is_finite()
         || !focal_length_px.is_finite()
         || !dt_s.is_finite()
+        || !mean_flow.dx.is_finite()
+        || !mean_flow.dy.is_finite()
         || altitude_m <= 0.0
         || focal_length_px <= 0.0
         || dt_s <= 0.0
