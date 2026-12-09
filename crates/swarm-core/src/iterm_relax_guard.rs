@@ -64,4 +64,33 @@ impl ItermRelaxGuard {
     pub(crate) fn pi() -> f64 {
         PI
     }
+
+    /// Compute relaxed integral error from current setpoint rate, PID error, and timestep.
+    pub fn update(
+        &mut self,
+        setpoint_dps: f64,
+        error: f64,
+        dt_s: f64,
+    ) -> Result<f64, ItermRelaxError> {
+        if !setpoint_dps.is_finite() {
+            return Err(ItermRelaxError::InvalidParameter("setpoint_dps must be finite"));
+        }
+        if !error.is_finite() {
+            return Err(ItermRelaxError::InvalidParameter("error must be finite"));
+        }
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(ItermRelaxError::InvalidParameter("dt_s must be finite and > 0"));
+        }
+        if !self.initialized {
+            self.lpf_setpoint = setpoint_dps;
+            self.initialized = true;
+            return Ok(error);
+        }
+        let rc_term = 2.0 * Self::pi() * self.config.cutoff_hz * dt_s;
+        let alpha = rc_term / (1.0 + rc_term);
+        self.lpf_setpoint += alpha * (setpoint_dps - self.lpf_setpoint);
+        let setpoint_hp = (setpoint_dps - self.lpf_setpoint).abs();
+        let relax_factor = (1.0 - setpoint_hp / self.config.threshold_dps).clamp(0.0, 1.0);
+        Ok(error * relax_factor)
+    }
 }
