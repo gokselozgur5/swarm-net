@@ -53,8 +53,9 @@ def export_cot_events(sim: SwarmSimulation) -> List[Dict[str, Any]]:
     """Export alive drones as Cursor-on-Target (CoT) ready event payloads."""
     events: List[Dict[str, Any]] = []
     for drone in sim.drones.values():
-        if not drone.alive:
+        if not drone.is_alive():
             continue
+        charge = drone.charge()
         events.append(
             {
                 "uid": drone.drone_id,
@@ -67,7 +68,7 @@ def export_cot_events(sim: SwarmSimulation) -> List[Dict[str, Any]]:
                     "z": round(drone.position.z, 3),
                 },
                 "detail": {
-                    "battery": round(drone.battery, 2),
+                    "battery": round(charge, 2) if charge is not None else None,
                     "active_task_id": drone.active_task_id,
                     "neighbor_count": len(drone.neighbors),
                 },
