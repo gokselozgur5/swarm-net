@@ -120,3 +120,38 @@ pub fn analyze_pack(
         severity,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_healthy_and_weakest_cell() {
+        let cfg = CellImbalanceConfig::default();
+        let rep = analyze_pack(&[3.85, 3.83, 3.84, 3.86], Some(&[4.0, 4.2, 4.1, 4.0]), &cfg).unwrap();
+        assert_eq!(rep.weakest_cell_idx, 1);
+        assert_eq!(rep.severity, CellHealthSeverity::Healthy);
+        assert!((rep.delta_v - 0.03).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_warning_and_critical_thresholds() {
+        let cfg = CellImbalanceConfig::default();
+        let warn = analyze_pack(&[3.80, 3.86, 3.82], None, &cfg).unwrap();
+        assert_eq!(warn.severity, CellHealthSeverity::Warning);
+        let crit = analyze_pack(&[3.70, 3.85, 3.82], None, &cfg).unwrap();
+        assert_eq!(crit.severity, CellHealthSeverity::Critical);
+        let ir_crit = analyze_pack(&[3.85, 3.85], Some(&[4.0, 6.5]), &cfg).unwrap();
+        assert_eq!(ir_crit.severity, CellHealthSeverity::Critical);
+    }
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let cfg = CellImbalanceConfig::default();
+        assert!(analyze_pack(&[], None, &cfg).is_err());
+        assert!(analyze_pack(&[3.8, f64::NAN], None, &cfg).is_err());
+        assert!(analyze_pack(&[3.8, 3.8], Some(&[4.0]), &cfg).is_err());
+        let bad = CellImbalanceConfig { warn_delta_v: 0.2, crit_delta_v: 0.1, ..cfg };
+        assert!(analyze_pack(&[3.8, 3.8], None, &bad).is_err());
+    }
+}
