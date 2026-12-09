@@ -74,3 +74,27 @@ def test_altitude_and_time_shift_suggestions() -> None:
     assert fallback is not None and fallback.kind == "time" and fallback.time_shift_s == 15.0
     with pytest.raises(ValueError):
         suggest_deconfliction(mgr, cand, prefer="lateral")
+
+
+def test_corridor_conflict_respects_altitude_bands() -> None:
+    mgr = GeoCorridorManager()
+    low = CorridorSpec(
+        Vec3(0, 0, 50), Vec3(100, 0, 50), radius_m=30.0, t_start=0.0, t_end=600.0,
+        min_alt_m=40.0, max_alt_m=60.0,
+    )
+    high = CorridorSpec(
+        Vec3(0, 0, 100), Vec3(100, 0, 100), radius_m=30.0, t_start=0.0, t_end=600.0,
+        min_alt_m=90.0, max_alt_m=110.0,
+    )
+    high_unbanded = CorridorSpec(
+        Vec3(0, 0, 100), Vec3(100, 0, 100), radius_m=30.0, t_start=0.0, t_end=600.0,
+    )
+
+    assert corridors_conflict(low, high, clearance_m=0.0) is False
+    assert corridors_conflict(low, high, clearance_m=30.0) is True
+    assert corridors_conflict(low, high_unbanded, clearance_m=0.0) is False
+    assert corridors_conflict(low, high_unbanded, clearance_m=10.0) is True
+    assert mgr.reserve("uav-1", low) is not None
+    assert mgr.find_conflicts(high, clearance_m=0.0) == []
+    assert mgr.reserve("uav-2", high) is not None
+
