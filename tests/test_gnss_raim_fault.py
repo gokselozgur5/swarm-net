@@ -1,0 +1,28 @@
+"""Unit tests for swarm_net.gnss_raim_fault."""
+
+import math
+from swarm_net.gnss_raim_fault import RaimConfig, RaimStatus, detect_and_exclude
+
+
+def test_clean_residuals_pass() -> None:
+    res = detect_and_exclude([1, 2, 3, 4, 5, 6], [0.5, -0.4, 0.3, -0.2, 0.1, -0.3])
+    assert res.status == RaimStatus.CLEAN
+    assert res.excluded_prn is None
+
+
+def test_single_fault_is_excluded() -> None:
+    res = detect_and_exclude([1, 2, 3, 4, 5, 6], [0.4, -0.3, 25.0, 0.2, -0.1, 0.3])
+    assert res.status == RaimStatus.FAULT_DETECTED
+    assert res.excluded_prn == 3
+
+
+def test_multi_fault_is_unrecoverable() -> None:
+    res = detect_and_exclude([1, 2, 3, 4, 5, 6], [0.2, 20.0, 25.0, 0.1, -0.2, 0.3])
+    assert res.status == RaimStatus.UNRECOVERABLE
+    assert res.excluded_prn is None
+
+
+def test_insufficient_sats_and_non_finite_guards() -> None:
+    cfg = RaimConfig()
+    assert detect_and_exclude([1, 2, 3, 4], [0.1] * 4, cfg).status == RaimStatus.INSUFFICIENT_SATS
+    assert detect_and_exclude([1, 2, 3, 4, 5], [0.1, math.nan, 0.1, 0.1, 0.1], cfg).status == RaimStatus.UNRECOVERABLE
