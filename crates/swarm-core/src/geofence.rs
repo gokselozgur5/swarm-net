@@ -20,6 +20,25 @@ pub struct Geofence {
     pub shape: GeofenceShape,
 }
 
+fn ordered_bounds(a: f64, b: f64) -> (f64, f64) {
+    if a.is_nan() || b.is_nan() {
+        (f64::NAN, f64::NAN)
+    } else if a <= b {
+        (a, b)
+    } else {
+        (b, a)
+    }
+}
+
+fn safe_clamp(value: f64, a: f64, b: f64) -> f64 {
+    let (lo, hi) = ordered_bounds(a, b);
+    if lo.is_nan() {
+        f64::NAN
+    } else {
+        value.clamp(lo, hi)
+    }
+}
+
 impl Geofence {
     /// Create a new geofence from a shape definition.
     pub fn new(shape: GeofenceShape) -> Self {
@@ -35,17 +54,24 @@ impl Geofence {
                 min_z,
                 max_z,
             } => {
+                let (lo_z, hi_z) = ordered_bounds(min_z, max_z);
                 let dx = point.x - center.x;
                 let dy = point.y - center.y;
-                dx * dx + dy * dy <= radius * radius && point.z >= min_z && point.z <= max_z
+                radius >= 0.0
+                    && dx * dx + dy * dy <= radius * radius
+                    && point.z >= lo_z
+                    && point.z <= hi_z
             }
             GeofenceShape::Aabb { min, max } => {
-                point.x >= min.x
-                    && point.x <= max.x
-                    && point.y >= min.y
-                    && point.y <= max.y
-                    && point.z >= min.z
-                    && point.z <= max.z
+                let (lo_x, hi_x) = ordered_bounds(min.x, max.x);
+                let (lo_y, hi_y) = ordered_bounds(min.y, max.y);
+                let (lo_z, hi_z) = ordered_bounds(min.z, max.z);
+                point.x >= lo_x
+                    && point.x <= hi_x
+                    && point.y >= lo_y
+                    && point.y <= hi_y
+                    && point.z >= lo_z
+                    && point.z <= hi_z
             }
         }
     }
@@ -59,21 +85,22 @@ impl Geofence {
                 min_z,
                 max_z,
             } => {
+                let r = radius.max(0.0);
                 let dx = point.x - center.x;
                 let dy = point.y - center.y;
                 let dist_sq = dx * dx + dy * dy;
-                let (cx, cy) = if dist_sq > radius * radius && dist_sq > 0.0 {
-                    let scale = radius / dist_sq.sqrt();
+                let (cx, cy) = if dist_sq > r * r && dist_sq > 0.0 {
+                    let scale = r / dist_sq.sqrt();
                     (center.x + dx * scale, center.y + dy * scale)
                 } else {
                     (point.x, point.y)
                 };
-                Vec3::new(cx, cy, point.z.clamp(min_z, max_z))
+                Vec3::new(cx, cy, safe_clamp(point.z, min_z, max_z))
             }
             GeofenceShape::Aabb { min, max } => Vec3::new(
-                point.x.clamp(min.x, max.x),
-                point.y.clamp(min.y, max.y),
-                point.z.clamp(min.z, max.z),
+                safe_clamp(point.x, min.x, max.x),
+                safe_clamp(point.y, min.y, max.y),
+                safe_clamp(point.z, min.z, max.z),
             ),
         }
     }
