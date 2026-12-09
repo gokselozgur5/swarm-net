@@ -91,6 +91,7 @@ pub mod mission_checksum;
 pub mod mission_dsl;
 pub mod monte_carlo;
 pub mod mpc;
+pub mod multi_target_jpda;
 pub mod optical_beacon;
 pub mod optical_flow;
 pub mod orca;
