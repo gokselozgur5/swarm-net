@@ -70,6 +70,7 @@ pub mod dubins;
 pub mod ekf;
 pub mod energy_router;
 pub mod esc_thermal_limiter;
+pub mod euler_dcm_rotation;
 pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
