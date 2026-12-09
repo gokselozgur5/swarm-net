@@ -56,3 +56,27 @@ def test_crossing_trajectories_detected_and_resolved() -> None:
     assert res.residual_conflicts == ()
     assert res.time_shifts["a1"] == 0.0
     assert res.speed_scales["a1"] == 1.0
+
+
+def test_empty_trajectory_guard() -> None:
+    empty = Trajectory4D(agent_id="empty", waypoints=())
+    assert detect_conflicts([]) == []
+    assert detect_conflicts([empty]) == []
+    assert apply_speed_hold(empty, delay=2.0, speed_scale=0.5) == empty
+    res = deconflict_trajectories([empty])
+    assert res.residual_conflicts == ()
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_non_finite_parameters_rejected(bad: float) -> None:
+    traj = _line("a1", 0.0, 0.0, 10.0, 0.0)
+    with pytest.raises(ValueError):
+        detect_conflicts([traj], dt=bad)
+    with pytest.raises(ValueError):
+        detect_conflicts([traj], min_sep=bad)
+    with pytest.raises(ValueError):
+        apply_speed_hold(traj, delay=bad)
+    with pytest.raises(ValueError):
+        apply_speed_hold(traj, speed_scale=bad)
+    with pytest.raises(ValueError):
+        deconflict_trajectories([traj], dt=bad)
