@@ -253,7 +253,7 @@ pub use geodetic_frame::{
 pub use geofence::{Geofence, GeofenceShape};
 pub use geofence_3d_poly::{Geofence3DPolyError, Geofence3DPrism};
 pub use ghostmesh::{BeaconAdapter, FrameError, FrameKind, PeerEntry, WireFrame};
-pub use gimbal::{GimbalAngles, GimbalConfig, GimbalController};
+pub use gimbal::{GimbalAngles, GimbalConfig, GimbalConfigError, GimbalController};
 pub use gimbal_stabilizer::{
     boresight_world_vector, clamp_gimbal_angles, compensate_attitude, look_at_enu,
     pointing_error_rad, wrap_angle_rad, ClampedAngles, EulerAngles, GimbalCommand,
