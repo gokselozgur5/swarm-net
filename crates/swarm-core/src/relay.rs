@@ -153,4 +153,38 @@ mod tests {
         let chosen = select_best_relay(origin, target, &candidates, &cfg).unwrap();
         assert_eq!(chosen.id, 2);
     }
+
+    #[test]
+    fn plan_positions_rejects_non_finite_and_excessive_hops() {
+        let cfg = RelayConfig::default();
+        let ok = Vec3::new(1000.0, 0.0, 0.0);
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+
+        assert_eq!(
+            plan_relay_positions(Vec3::new(f64::NAN, 0.0, 0.0), ok, &cfg),
+            Err(RelayError::InvalidRange)
+        );
+        assert_eq!(
+            plan_relay_positions(origin, Vec3::new(f64::INFINITY, 0.0, 0.0), &cfg),
+            Err(RelayError::InvalidRange)
+        );
+
+        let nan_cfg = RelayConfig {
+            max_hop_range_m: f64::NAN,
+            ..Default::default()
+        };
+        assert_eq!(
+            plan_relay_positions(origin, ok, &nan_cfg),
+            Err(RelayError::InvalidRange)
+        );
+
+        let tiny_cfg = RelayConfig {
+            max_hop_range_m: 1e-300,
+            ..Default::default()
+        };
+        assert_eq!(
+            plan_relay_positions(origin, ok, &tiny_cfg),
+            Err(RelayError::InvalidRange)
+        );
+    }
 }
