@@ -56,23 +56,26 @@ For a known historical archive, pass `version=1` or `version=2` to the verificat
 
 ### `swarm_net.sim`
 
-- **Owns:** `SwarmSimulation.step` and kinematics/battery updates.
-- **Must Not:** Reimplement neighbor discovery or auction bidding logic.
-- **Boundary Contract:** `step(dt)` advances `sim_time`, refreshes `last_heartbeat` for alive drones, invokes `mesh.discover_neighbors`, `coordinator.reclaim_stale_tasks`, and `coordinator.allocate_tasks`, then advances assigned drones toward targets at `speed_mps * dt` while draining `0.1 * dt` battery.
+- **Owns:** `SwarmSimulation.step`, pending-mission delivery, order-release and higher-priority preemption passes, walker selection, and kinematics/battery updates.
+- **Must Not:** Reimplement neighbor discovery or general idle-drone auction allocation. Higher-priority preemption in `_release_for_higher_priority` intentionally shares the coordinator's `distance_to(target) / max(battery, 1.0)` bid key to select a busy drone to preempt.
+- **Boundary Contract:** `step(dt)` advances `sim_time`, runs `mesh.discover_neighbors`, delivers pending missions (stamping `last_heartbeat` on the receiving drone), calls `coordinator.reclaim_stale_tasks`, runs order-release and higher-priority preemption passes, calls `coordinator.allocate_tasks`, refreshes `last_heartbeat = sim_time` only for alive, unjammed drones that have neighbors or an active task, runs `_keep_closer_walker`, and advances assigned drones toward targets at `speed_mps * dt` while draining `0.1 * dt` battery.
 
 ## Simulation Step Data Flow
 
-1. `sim_time` increments by `dt` and alive drones record `last_heartbeat = sim_time`.
+1. `sim_time` increments by `dt` after input validation and observation normalization.
 2. `MeshNetwork.discover_neighbors` refreshes `DroneState.neighbors` under range, jam, and packet-loss constraints.
-3. `SwarmCoordinator.reclaim_stale_tasks` frees tasks held by dead or timed-out drones.
-4. `SwarmCoordinator.allocate_tasks` assigns remaining tasks to eligible drones.
-5. `SwarmSimulation._move_drones` advances positions, marks reached tasks completed, and drains battery.
+3. `SwarmSimulation._deliver_pending_mission` assigns pending orders to their named unjammed drones and stamps `last_heartbeat = sim_time` on each receiving drone.
+4. `SwarmCoordinator.reclaim_stale_tasks` frees tasks held by dead or timed-out drones.
+5. Release and preemption passes clear non-finite, lost, spent, blocked, jammed, unwalked, or dead assignments; `_release_for_higher_priority` preempts lower-priority active tasks using the `distance_to(target) / max(battery, 1.0)` bid key and directly assigns the higher-priority task when the winning busy drone has `0 < battery <= 10.0`.
+6. `SwarmCoordinator.allocate_tasks` assigns remaining unassigned tasks to eligible idle drones.
+7. Heartbeat refresh sets `last_heartbeat = sim_time` only for alive, unjammed drones that were heard (`bool(drone.neighbors) or drone.active_task_id is not None`).
+8. `SwarmSimulation._keep_closer_walker` and `SwarmSimulation._move_drones` refine walker ownership, advance positions, mark reached tasks completed, and drain battery.
 
 ## System Invariants
 
 - A completed task (`task.completed == True`) is never reassigned or reclaimed.
-- A drone with `battery <= 10.0` or `alive == False` is never selected as a bidder.
-- Jammed or dead drones always have an empty `neighbors` set after `discover_neighbors`.
+- `SwarmCoordinator.allocate_tasks` never selects a drone with `battery <= 10.0` or `alive == False` as an idle bidder; the sole exception is higher-priority preemption in `SwarmSimulation._release_for_higher_priority`, which may reassign a busy alive drone with `0 < battery <= 10.0` directly to a higher-priority task.
+- Jammed or dead drones always have an empty `neighbors` set after `discover_neighbors`, and jammed or isolated idle drones do not receive a heartbeat refresh in `step()`.
 
 ## ROS 2 Jazzy middleware status
 
