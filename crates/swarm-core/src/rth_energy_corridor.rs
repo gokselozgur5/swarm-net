@@ -83,3 +83,53 @@ pub fn evaluate_rth_corridor(
         must_rth: energy_margin_wh <= 0.0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> RthCorridorConfig {
+        RthCorridorConfig {
+            cruise_airspeed_mps: 15.0,
+            power_draw_watts: 180.0,
+            reserve_fraction: 0.2,
+        }
+    }
+
+    #[test]
+    fn nominal_safe_corridor() {
+        let est = evaluate_rth_corridor(default_cfg(), 1500.0, 0.0, 100.0).unwrap();
+        assert!(!est.must_rth);
+        assert!((est.rth_groundspeed_mps - 15.0).abs() < 1e-9);
+        assert!((est.rth_energy_wh - 5.0).abs() < 1e-9);
+        assert!((est.reserve_wh - 20.0).abs() < 1e-9);
+        assert!((est.energy_margin_wh - 75.0).abs() < 1e-9);
+        assert!(est.point_of_no_return_m > 1500.0);
+    }
+
+    #[test]
+    fn headwind_triggers_mandatory_rth() {
+        let est = evaluate_rth_corridor(default_cfg(), 3600.0, 10.0, 40.0).unwrap();
+        assert!(est.must_rth);
+        assert!((est.rth_groundspeed_mps - 5.0).abs() < 1e-9);
+        assert!(est.energy_margin_wh <= 0.0);
+    }
+
+    #[test]
+    fn rejects_unflyable_headwind() {
+        let err = evaluate_rth_corridor(default_cfg(), 500.0, 15.0, 50.0).unwrap_err();
+        assert_eq!(err, RthCorridorError::HeadwindExceedsAirspeed);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            evaluate_rth_corridor(default_cfg(), f64::NAN, 0.0, 50.0),
+            Err(RthCorridorError::InvalidInput)
+        );
+        assert_eq!(
+            evaluate_rth_corridor(default_cfg(), -1.0, 0.0, 50.0),
+            Err(RthCorridorError::InvalidInput)
+        );
+    }
+}
