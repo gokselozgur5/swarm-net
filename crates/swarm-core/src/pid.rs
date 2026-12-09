@@ -8,20 +8,27 @@ pub struct PidConfig {
     pub kd: f64,
     pub output_min: f64,
     pub output_max: f64,
+    /// Maximum magnitude of the accumulated error integral (in error-seconds).
     pub integral_limit: f64,
 }
 
 impl PidConfig {
-    /// Creates a new PID configuration with symmetric output and integral limits.
+    /// Creates a new PID configuration with symmetric output limits and an
+    /// integral limit scaled to `max_output / |ki|` (unbounded when `ki == 0`).
     pub fn new(kp: f64, ki: f64, kd: f64, max_output: f64) -> Self {
         let limit = max_output.abs();
+        let integral_limit = if ki.abs() > 0.0 {
+            limit / ki.abs()
+        } else {
+            f64::INFINITY
+        };
         Self {
             kp,
             ki,
             kd,
             output_min: -limit,
             output_max: limit,
-            integral_limit: limit,
+            integral_limit,
         }
     }
 }
