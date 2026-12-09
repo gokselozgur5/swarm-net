@@ -1,4 +1,9 @@
-"""Deterministic mission DSL parser and validator."""
+"""Deterministic mission DSL parser and validator.
+
+Implements the Python swarm-planning grammar (spec #286), which is distinct from
+the Rust flight-plan grammar in `crates/swarm-core/src/mission_dsl.rs` (spec #288).
+See `docs/MISSION_DSL.md` for the full grammar comparison.
+"""
 
 from dataclasses import dataclass, field
 import math
