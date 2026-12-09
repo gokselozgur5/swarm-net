@@ -51,6 +51,8 @@ pub struct VioState {
 pub struct VioEstimator {
     config: VioConfig,
     state: VioState,
+    last_visual_pos_m: Vec3,
+    has_imu_since_visual: bool,
 }
 
 impl VioEstimator {
@@ -59,6 +61,8 @@ impl VioEstimator {
         Self {
             config,
             state: VioState::default(),
+            last_visual_pos_m: Vec3::default(),
+            has_imu_since_visual: false,
         }
     }
 
@@ -86,6 +90,7 @@ impl VioEstimator {
             .add(lin_accel.scale(0.5 * sample.dt_s * sample.dt_s));
         self.state.velocity_mps = self.state.velocity_mps.add(lin_accel.scale(sample.dt_s));
         self.state.confidence = (self.state.confidence * 0.98).max(0.05);
+        self.has_imu_since_visual = true;
     }
 
     /// Updates state using a visual feature displacement observation.
@@ -104,7 +109,15 @@ impl VioEstimator {
             .velocity_mps
             .scale(1.0 - gain)
             .add(visual_vel.scale(gain));
-        self.state.position_m = self.state.position_m.add(obs.delta_pos_m.scale(gain));
+        if self.has_imu_since_visual {
+            let predicted_delta = self.state.position_m.sub(self.last_visual_pos_m);
+            let innovation = obs.delta_pos_m.sub(predicted_delta);
+            self.state.position_m = self.state.position_m.add(innovation.scale(gain));
+        } else {
+            self.state.position_m = self.state.position_m.add(obs.delta_pos_m);
+        }
+        self.last_visual_pos_m = self.state.position_m;
+        self.has_imu_since_visual = false;
         self.state.confidence = (self.state.confidence * (1.0 - gain) + gain).clamp(0.0, 1.0);
     }
 }
