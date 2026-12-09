@@ -49,16 +49,33 @@ fn rotate_point(p: Waypoint2D, origin: Waypoint2D, cos_a: f64, sin_a: f64) -> Wa
     }
 }
 
+const MAX_LANES: usize = 1_000_000;
+
 pub fn generate_boustrophedon_path(cfg: &BoustroConfig) -> Result<BoustroPath, BoustroError> {
-    if cfg.width <= 0.0 || cfg.height <= 0.0 {
+    let dims_valid = cfg.width.is_finite()
+        && cfg.height.is_finite()
+        && cfg.width > 0.0
+        && cfg.height > 0.0
+        && cfg.origin.x.is_finite()
+        && cfg.origin.y.is_finite()
+        && cfg.angle_rad.is_finite()
+        && cfg.overshoot.is_finite();
+    if !dims_valid {
         return Err(BoustroError::InvalidDimensions);
     }
-    if cfg.swath_width <= 0.0 {
+    if !cfg.swath_width.is_finite() || cfg.swath_width <= 0.0 {
         return Err(BoustroError::InvalidSwath);
     }
-    let lane_count = ((cfg.height / cfg.swath_width).ceil() as usize).max(1);
+    let lanes_f = (cfg.height / cfg.swath_width).ceil();
+    if !lanes_f.is_finite() || lanes_f > MAX_LANES as f64 {
+        return Err(BoustroError::InvalidSwath);
+    }
+    let lane_count = (lanes_f as usize).max(1);
+    let capacity = lane_count
+        .checked_mul(2)
+        .ok_or(BoustroError::InvalidSwath)?;
     let (sin_a, cos_a) = cfg.angle_rad.sin_cos();
-    let mut waypoints = Vec::with_capacity(lane_count * 2);
+    let mut waypoints = Vec::with_capacity(capacity);
     for i in 0..lane_count {
         let y = ((i as f64 + 0.5) * cfg.swath_width).min(cfg.height);
         let (x0, x1) = if i % 2 == 0 {
