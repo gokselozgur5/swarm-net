@@ -85,3 +85,50 @@ impl CoulombCounter {
         Ok(self.soc)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let mut bad = CoulombCounterConfig::default();
+        bad.capacity_ah = 0.0;
+        assert!(CoulombCounter::new(bad, 0.5).is_err());
+
+        let mut cc = CoulombCounter::new(CoulombCounterConfig::default(), 0.8).unwrap();
+        assert!(cc.step(f64::NAN, 1.0, None).is_err());
+        assert!(cc.step(1.0, 0.0, None).is_err());
+        assert!(cc.step(0.0, 1.0, Some(f64::INFINITY)).is_err());
+    }
+
+    #[test]
+    fn integrates_discharge_and_charge_trapezoidally() {
+        let cfg = CoulombCounterConfig {
+            capacity_ah: 10.0,
+            peukert_exp: 1.0,
+            coulombic_eff: 0.9,
+            rest_current_a: 0.1,
+            ocv_blend_alpha: 0.5,
+        };
+        let mut cc = CoulombCounter::new(cfg, 1.0).unwrap();
+        let s1 = cc.step(10.0, 1800.0, None).unwrap(); // 5 Ah -> 0.5
+        assert!((s1 - 0.5).abs() < 1e-9);
+        let s2 = cc.step(-10.0, 3600.0, None).unwrap(); // avg 0 A -> 0.5
+        assert!((s2 - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn blends_ocv_only_at_rest() {
+        let cfg = CoulombCounterConfig {
+            ocv_blend_alpha: 0.5,
+            rest_current_a: 0.2,
+            ..Default::default()
+        };
+        let mut cc = CoulombCounter::new(cfg, 0.4).unwrap();
+        let active = cc.step(1.0, 1.0, Some(0.9)).unwrap();
+        assert!(active < 0.45);
+        let rested = cc.step(0.0, 1.0, Some(0.9)).unwrap();
+        assert!(rested > 0.6);
+    }
+}
