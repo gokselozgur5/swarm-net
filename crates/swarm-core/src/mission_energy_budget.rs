@@ -1,0 +1,58 @@
+//! Pre-flight and in-flight remaining-range and RTL energy-reserve calculator.
+
+/// Configuration for mission energy budget and RTL reserve calculations.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyBudgetConfig {
+    /// Total usable battery energy in watt-hours.
+    pub battery_capacity_wh: f64,
+    /// Minimum reserve energy fraction required at landing (0.0 to 1.0).
+    pub reserve_fraction: f64,
+    /// Nominal cruise airspeed in meters per second.
+    pub cruise_speed_mps: f64,
+    /// Nominal cruise power draw in watts.
+    pub cruise_power_w: f64,
+}
+
+/// Result of a mission energy budget and RTL feasibility evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EnergyBudgetReport {
+    pub remaining_energy_wh: f64,
+    pub rtl_energy_required_wh: f64,
+    pub max_range_m: f64,
+    pub feasible: bool,
+}
+
+/// Validates that all inputs are finite and physically positive where required.
+pub fn validate_inputs(
+    cfg: &EnergyBudgetConfig,
+    soc_fraction: f64,
+    rtl_distance_m: f64,
+    headwind_mps: f64,
+) -> Result<f64, &'static str> {
+    let vals = [
+        cfg.battery_capacity_wh,
+        cfg.reserve_fraction,
+        cfg.cruise_speed_mps,
+        cfg.cruise_power_w,
+        soc_fraction,
+        rtl_distance_m,
+        headwind_mps,
+    ];
+    if vals.iter().any(|v| !v.is_finite()) {
+        return Err("non-finite input");
+    }
+    if cfg.battery_capacity_wh <= 0.0 || cfg.cruise_power_w <= 0.0 {
+        return Err("capacity and power must be positive");
+    }
+    if !(0.0..=1.0).contains(&cfg.reserve_fraction) || !(0.0..=1.0).contains(&soc_fraction) {
+        return Err("fractions must be within [0.0, 1.0]");
+    }
+    if rtl_distance_m < 0.0 {
+        return Err("rtl_distance_m must be non-negative");
+    }
+    let ground_speed = cfg.cruise_speed_mps - headwind_mps;
+    if ground_speed <= 0.0 {
+        return Err("ground speed must be positive under headwind");
+    }
+    Ok(ground_speed)
+}

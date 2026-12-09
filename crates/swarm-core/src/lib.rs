@@ -91,6 +91,7 @@ pub mod metrics;
 pub mod mission_abort_fsm;
 pub mod mission_checksum;
 pub mod mission_dsl;
+pub mod mission_energy_budget;
 pub mod monte_carlo;
 pub mod mpc;
 pub mod multi_target_jpda;
