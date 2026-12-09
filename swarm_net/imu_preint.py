@@ -76,8 +76,10 @@ class ImuPreintegrator:
     def integrate(self, sample: ImuSample) -> None:
         """Integrate one IMU sample using midpoint/Euler step."""
         dt = sample.dt
-        if dt <= 0.0:
-            raise ValueError("dt must be positive")
+        if not math.isfinite(dt) or dt <= 0.0:
+            raise ValueError("dt must be finite and positive")
+        if not all(math.isfinite(v) for v in (*sample.accel, *sample.gyro)):
+            raise ValueError("accel and gyro components must be finite")
         acc = tuple(a - b for a, b in zip(sample.accel, self.accel_bias))
         gyr = tuple(g - b for g, b in zip(sample.gyro, self.gyro_bias))
         dq_step = quat_from_rotvec((gyr[0] * dt, gyr[1] * dt, gyr[2] * dt))
