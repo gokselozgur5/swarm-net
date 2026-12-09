@@ -305,11 +305,11 @@ class SwarmSimulation:
             drone.last_heartbeat = self.sim_time
 
     def _release_nonfinite_orders(self) -> None:
-        for task in self.tasks.values():
+        for key, task in self.tasks.items():
             if not isinstance(task, Task) or task.is_done() or task.target_is_finite():
                 continue
             owner = named_drone(self.drones, task.assigned_to)
-            if owner is not None and owner.active_task_id == task.task_id:
+            if owner is not None and owner.active_task_id in (key, task.task_id):
                 owner.active_task_id = None
             task.assigned_to = None
 
