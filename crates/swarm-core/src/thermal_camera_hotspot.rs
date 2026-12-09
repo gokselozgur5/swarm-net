@@ -86,3 +86,34 @@ pub fn detect_hotspot(
         pixel_count: count,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_frames() {
+        let cfg = ThermalHotspotConfig::default();
+        assert_eq!(detect_hotspot(&[], 0, 0, cfg), Err(ThermalHotspotError::EmptyFrame));
+        assert_eq!(detect_hotspot(&[20.0, 30.0], 2, 2, cfg), Err(ThermalHotspotError::DimensionMismatch));
+        assert_eq!(detect_hotspot(&[20.0, f64::NAN], 2, 1, cfg), Err(ThermalHotspotError::NonFiniteValue));
+    }
+
+    #[test]
+    fn returns_none_below_threshold() {
+        let frame = [20.0, 30.0, 40.0, 49.9];
+        let res = detect_hotspot(&frame, 2, 2, ThermalHotspotConfig::default()).unwrap();
+        assert_eq!(res, None);
+    }
+
+    #[test]
+    fn computes_weighted_centroid() {
+        let frame = [20.0, 60.0, 20.0, 70.0];
+        let cfg = ThermalHotspotConfig { threshold_c: 50.0 };
+        let spot = detect_hotspot(&frame, 2, 2, cfg).unwrap().unwrap();
+        assert_eq!(spot.pixel_count, 2);
+        assert_eq!(spot.max_temp_c, 70.0);
+        assert!((spot.centroid_x - 1.0).abs() < 1e-9);
+        assert!((spot.centroid_y - (20.0 / 30.0)).abs() < 1e-9);
+    }
+}
