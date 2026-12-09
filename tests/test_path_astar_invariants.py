@@ -35,3 +35,26 @@ def test_detour_around_obstacle_invariants() -> None:
     assert path[0] == start and path[-1] == goal
     assert _path_length(path) > start.distance_to(goal)
     _assert_obstacle_free(planner, path, obs)
+
+
+def test_start_equals_goal_trivial_path() -> None:
+    planner = AStarPlanner()
+    pos = Vec3(3.0, 4.0, 10.0)
+    path = planner.plan(pos, pos, obstacles=[])
+    assert path == [pos, pos]
+    assert _path_length(path) == 0.0
+
+
+def test_blocked_goal_or_start_returns_none() -> None:
+    planner = AStarPlanner(AStarConfig(safety_margin=0.5))
+    obs = [SphereObstacle(center=Vec3(10.0, 0.0, 10.0), radius=1.0)]
+    assert planner.plan(Vec3(0.0, 0.0, 10.0), Vec3(10.0, 0.0, 10.0), obs) is None
+    assert planner.plan(Vec3(10.0, 0.0, 10.0), Vec3(0.0, 0.0, 10.0), obs) is None
+
+
+def test_altitude_bounds_and_invalid_resolution() -> None:
+    planner = AStarPlanner(AStarConfig(min_z=5.0, max_z=20.0))
+    assert planner.plan(Vec3(0.0, 0.0, 4.0), Vec3(5.0, 0.0, 10.0)) is None
+    assert planner.plan(Vec3(0.0, 0.0, 10.0), Vec3(5.0, 0.0, 21.0)) is None
+    with pytest.raises(ValueError):
+        AStarConfig(resolution=0.0)
