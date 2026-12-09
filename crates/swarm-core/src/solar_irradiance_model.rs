@@ -54,3 +54,51 @@ pub fn validate_config(cfg: &SolarConfig) -> Result<(), SolarError> {
     }
     Ok(())
 }
+
+/// Computes Kasten-Young (1989) relative optical air mass for solar elevation in degrees.
+pub fn air_mass_kasten_young(elevation_deg: f64) -> f64 {
+    let elev = elevation_deg.clamp(0.0, 90.0);
+    let zenith = 90.0 - elev;
+    let elev_rad = elev.to_radians();
+    1.0 / (elev_rad.sin() + 0.50572 * (elev + 6.07995).powf(-1.6364))
+        .max(1e-6)
+        .min(40.0 + zenith * 0.0)
+}
+
+/// Computes cosine of incidence angle between sun rays and tilted panel (azimuth-aligned).
+pub fn incidence_cosine(elevation_deg: f64, panel_tilt_deg: f64) -> f64 {
+    if elevation_deg <= 0.0 {
+        return 0.0;
+    }
+    let eff_rad = (elevation_deg + panel_tilt_deg).to_radians();
+    eff_rad.sin().clamp(0.0, 1.0)
+}
+
+/// Estimates clear-sky DNI and UAV wing solar harvest power in watts.
+pub fn estimate_solar_harvest(
+    cfg: &SolarConfig,
+    elevation_deg: f64,
+) -> Result<SolarEstimate, SolarError> {
+    validate_config(cfg)?;
+    if !elevation_deg.is_finite() {
+        return Err(SolarError::NonFiniteInput);
+    }
+    if elevation_deg <= 0.0 {
+        return Ok(SolarEstimate {
+            air_mass: f64::INFINITY,
+            dni_wm2: 0.0,
+            incidence_cosine: 0.0,
+            harvest_power_w: 0.0,
+        });
+    }
+    let am = air_mass_kasten_young(elevation_deg);
+    let dni = cfg.solar_constant_wm2 * 0.7_f64.powf(am.powf(0.678));
+    let cos_inc = incidence_cosine(elevation_deg, cfg.panel_tilt_deg);
+    let power = dni * cos_inc * cfg.wing_area_m2 * cfg.panel_efficiency;
+    Ok(SolarEstimate {
+        air_mass: am,
+        dni_wm2: dni,
+        incidence_cosine: cos_inc,
+        harvest_power_w: power,
+    })
+}
