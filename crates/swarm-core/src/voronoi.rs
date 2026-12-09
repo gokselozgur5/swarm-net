@@ -36,6 +36,15 @@ impl BoundingBox {
         }
     }
 
+    pub fn is_valid(self) -> bool {
+        self.min_x.is_finite()
+            && self.max_x.is_finite()
+            && self.min_y.is_finite()
+            && self.max_y.is_finite()
+            && self.min_x <= self.max_x
+            && self.min_y <= self.max_y
+    }
+
     pub fn clamp(self, p: Point2D) -> Point2D {
         Point2D::new(
             p.x.clamp(self.min_x, self.max_x),
@@ -53,7 +62,7 @@ pub fn nearest_site(point: Point2D, sites: &[Point2D]) -> Option<usize> {
 }
 
 pub fn lloyd_step(sites: &[Point2D], bounds: BoundingBox, grid_res: usize) -> Vec<Point2D> {
-    if sites.is_empty() || grid_res == 0 {
+    if sites.is_empty() || grid_res == 0 || !bounds.is_valid() {
         return sites.to_vec();
     }
     let mut sum_x = vec![0.0_f64; sites.len()];
