@@ -10,6 +10,7 @@ pub enum SarSweepError {
     NonFiniteInput,
     InvalidConfig(&'static str),
     ExcessiveWind,
+    ExcessiveDrift,
 }
 
 impl fmt::Display for SarSweepError {
@@ -18,6 +19,7 @@ impl fmt::Display for SarSweepError {
             Self::NonFiniteInput => write!(f, "SAR sweep inputs must be finite"),
             Self::InvalidConfig(msg) => write!(f, "invalid SAR sweep config: {msg}"),
             Self::ExcessiveWind => write!(f, "wind exceeds cruise airspeed margin"),
+            Self::ExcessiveDrift => write!(f, "drift exceeds achievable intercept groundspeed"),
         }
     }
 }
@@ -292,10 +294,14 @@ fn solve_drifted_leg(
     cfg: &SarSweepConfig,
     leg_pod: f64,
 ) -> Result<(SweepWaypoint, f64), SarSweepError> {
-    let mut dt = base_pos.sub(prev_pos).norm() / cfg.cruise_airspeed_mps;
-    let mut target = base_pos;
+    const MAX_ITERS: usize = 1000;
+    const DT_TOL: f64 = 1e-12;
+    let base_at_prev = base_pos.add(cfg.drift_velocity_mps.scale(prev_eta_s));
+    let mut dt = base_at_prev.sub(prev_pos).norm() / cfg.cruise_airspeed_mps;
+    let mut target = base_at_prev;
     let (mut gs, mut air_h, mut crab) = (cfg.cruise_airspeed_mps, cfg.heading_rad, 0.0);
-    for _ in 0..4 {
+    let mut converged = false;
+    for _ in 0..MAX_ITERS {
         target = base_pos.add(cfg.drift_velocity_mps.scale(prev_eta_s + dt));
         let delta = target.sub(prev_pos);
         if delta.x.hypot(delta.y) <= 1e-6 {
@@ -317,7 +323,20 @@ fn solve_drifted_leg(
             cfg.cruise_airspeed_mps,
             cfg.wind_enu_mps,
         )?;
-        dt = delta.norm() / gs;
+        let dt_next = delta.norm() / gs;
+        if !dt_next.is_finite() {
+            return Err(SarSweepError::ExcessiveDrift);
+        }
+        let err = (dt_next - dt).abs();
+        dt = dt_next;
+        if err <= DT_TOL * (1.0 + dt) {
+            target = base_pos.add(cfg.drift_velocity_mps.scale(prev_eta_s + dt));
+            converged = true;
+            break;
+        }
+    }
+    if !converged {
+        return Err(SarSweepError::ExcessiveDrift);
     }
     let delta = target.sub(prev_pos);
     let wp = SweepWaypoint {
