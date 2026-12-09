@@ -131,3 +131,32 @@ def test_healthy_airframe_saturates_without_mode_change() -> None:
     assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
 
 
+def test_healthy_quad_prioritizes_attitude_over_yaw_and_never_latches_on_saturation() -> None:
+    quad = build_airframe_rotors(AirframeKind.QUAD_X, max_thrust_n=12.0)
+    cfg = RotorFaultConfig()
+    for cmd in (
+        WrenchCommand(57.0, 0.0, 0.0, 0.0),
+        WrenchCommand(50.0, 0.0, 0.0, 0.0),
+        WrenchCommand(48.26, 0.0, 0.0, 0.0),
+        WrenchCommand(20.0, 0.0, 0.0, 1.1),
+        WrenchCommand(20.0, 4.0, 0.0, 0.0),
+    ):
+        dec = allocate_rotor_control(quad, None, cmd, cfg)
+        assert dec.mode == FlightControlMode.NOMINAL_HOVER
+        assert not dec.yaw_authority_lost
+        assert sum(dec.allocation.rotor_thrusts_n) > 0.0
+    prio = allocate_rotor_control(quad, None, WrenchCommand(20.0, 2.0, 0.0, 5.0), cfg)
+    assert prio.mode == FlightControlMode.NOMINAL_HOVER
+    assert abs(prio.allocation.thrust_error_n) <= cfg.thrust_tolerance_n
+    assert abs(prio.allocation.roll_error_nm) <= cfg.moment_tolerance_nm
+    assert abs(prio.allocation.pitch_error_nm) <= cfg.moment_tolerance_nm
+    ctrl = RotorFaultController(quad, cfg)
+    ctrl.step(None, WrenchCommand(60.0, 0.0, 0.0, 0.0), 1.0)
+    r2 = ctrl.step(None, WrenchCommand(60.0, 0.0, 0.0, 0.0), 2.0)
+    assert r2.descent_streak == 0 and not r2.spin_descent_latched
+    r3 = ctrl.step([1.0, 1.0, 1.0, 1.0], WrenchCommand(20.0, 0.0, 0.0, 0.0), 3.0)
+    assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
+    assert all(t == pytest.approx(5.0, abs=1e-4) for t in r3.decision.allocation.rotor_thrusts_n)
+
+
+
