@@ -85,8 +85,7 @@ impl SonarAglFilter {
 
         let cos_tilt = roll_rad.cos() * pitch_rad.cos();
         let agl_m = median_slant_m * cos_tilt;
-        let in_range =
-            slant_m >= self.config.min_range_m && slant_m <= self.config.max_range_m;
+        let in_range = slant_m >= self.config.min_range_m && slant_m <= self.config.max_range_m;
         let tilt_ok = roll_rad.abs() <= self.config.max_tilt_rad
             && pitch_rad.abs() <= self.config.max_tilt_rad
             && cos_tilt > 0.0;
@@ -97,5 +96,52 @@ impl SonarAglFilter {
             agl_m,
             valid: in_range && tilt_ok,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg(window_size: usize) -> SonarAglConfig {
+        SonarAglConfig {
+            window_size,
+            min_range_m: 0.2,
+            max_range_m: 12.0,
+            max_tilt_rad: 0.5,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_inputs() {
+        assert_eq!(
+            SonarAglFilter::new(cfg(0)).unwrap_err(),
+            SonarAglError::InvalidWindowSize
+        );
+        let mut f = SonarAglFilter::new(cfg(3)).unwrap();
+        assert_eq!(
+            f.update(f64::NAN, 0.0, 0.0).unwrap_err(),
+            SonarAglError::NonFiniteInput
+        );
+    }
+
+    #[test]
+    fn rejects_spike_and_applies_tilt_cosine_projection() {
+        let mut f = SonarAglFilter::new(cfg(3)).unwrap();
+        f.update(4.0, 0.0, 0.0).unwrap();
+        f.update(25.0, 0.0, 0.0).unwrap();
+        let out = f.update(4.0, 0.3, 0.2).unwrap();
+        assert!((out.median_slant_m - 4.0).abs() < 1e-9);
+        assert!((out.agl_m - 4.0 * 0.3_f64.cos() * 0.2_f64.cos()).abs() < 1e-9);
+        assert!(out.valid);
+    }
+
+    #[test]
+    fn flags_out_of_range_and_excess_tilt() {
+        let mut f = SonarAglFilter::new(cfg(2)).unwrap();
+        assert!(!f.update(0.1, 0.0, 0.0).unwrap().valid);
+        assert!(!f.update(2.0, 0.8, 0.0).unwrap().valid);
+        f.reset();
+        assert!(f.update(2.0, 0.1, 0.1).unwrap().valid);
     }
 }
