@@ -63,8 +63,8 @@ pub fn compute_takeoff_roll(cfg: &TakeoffConfig) -> Result<TakeoffResult, Takeof
     let v_stall = (2.0 * weight_n / (cfg.air_density_kg_m3 * cfg.wing_area_m2 * cfg.cl_max)).sqrt();
     let liftoff_airspeed_mps = LIFTOFF_STALL_FACTOR * v_stall;
     let ground_speed_mps = (liftoff_airspeed_mps - cfg.headwind_mps).max(0.0);
-    let drag_slope_n = weight_n
-        * (cfg.rolling_friction * cfg.slope_rad.cos() + cfg.slope_rad.sin());
+    let drag_slope_n =
+        weight_n * (cfg.rolling_friction * cfg.slope_rad.cos() + cfg.slope_rad.sin());
     let net_accel_mps2 = (cfg.thrust_n - drag_slope_n) / cfg.mass_kg;
     if net_accel_mps2 <= 0.0 {
         return Err(TakeoffError::InsufficientThrust);
@@ -79,4 +79,54 @@ pub fn compute_takeoff_roll(cfg: &TakeoffConfig) -> Result<TakeoffResult, Takeof
         margin_m,
         is_safe: margin_m >= 0.0,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_cfg() -> TakeoffConfig {
+        TakeoffConfig {
+            mass_kg: 12.0,
+            thrust_n: 45.0,
+            wing_area_m2: 0.65,
+            cl_max: 1.4,
+            air_density_kg_m3: 1.225,
+            rolling_friction: 0.03,
+            headwind_mps: 0.0,
+            slope_rad: 0.0,
+            runway_length_m: 120.0,
+        }
+    }
+
+    #[test]
+    fn nominal_takeoff_is_safe() {
+        let res = compute_takeoff_roll(&base_cfg()).unwrap();
+        assert!(res.is_safe && res.ground_roll_m > 0.0 && res.margin_m > 0.0);
+    }
+
+    #[test]
+    fn headwind_reduces_ground_roll() {
+        let calm = compute_takeoff_roll(&base_cfg()).unwrap();
+        let mut windy = base_cfg();
+        windy.headwind_mps = 5.0;
+        let res = compute_takeoff_roll(&windy).unwrap();
+        assert!(res.ground_roll_m < calm.ground_roll_m);
+    }
+
+    #[test]
+    fn rejects_invalid_and_insufficient_thrust() {
+        let mut bad = base_cfg();
+        bad.mass_kg = f64::NAN;
+        assert_eq!(
+            compute_takeoff_roll(&bad),
+            Err(TakeoffError::InvalidInput("mass_kg"))
+        );
+        let mut weak = base_cfg();
+        weak.thrust_n = 1.0;
+        assert_eq!(
+            compute_takeoff_roll(&weak),
+            Err(TakeoffError::InsufficientThrust)
+        );
+    }
 }
