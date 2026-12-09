@@ -229,6 +229,26 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         self.assertEqual(parse_args([]).host, DEFAULT_LOOPBACK_HOST)
         self.assertEqual(parse_args(["--host", "10.2.0.8"]).host, "10.2.0.8")
 
+    def test_prompt_rejects_non_object_json(self) -> None:
+        from email.message import Message
+        from swarm_net.foxglove_live_server import _serve_prompts
+
+        captured: list[type] = []
+        with patch("swarm_net.foxglove_live_server.ThreadingHTTPServer") as srv:
+            srv.side_effect = lambda _addr, cls: (captured.append(cls), srv.return_value)[1]
+            _serve_prompts({}, "tok")
+        handler = captured[0].__new__(captured[0])
+        handler.path = "/prompt"
+        hdrs = Message()
+        hdrs["Authorization"] = "Bearer tok"
+        hdrs["Content-Type"] = "application/json"
+        handler.headers = hdrs
+        handler._read_json = lambda: []
+        errors: list[int] = []
+        handler.send_error = lambda code, *_a: errors.append(code)
+        handler.do_POST()
+        self.assertEqual(errors, [400])
+
 
 if __name__ == "__main__":
     unittest.main()
