@@ -60,13 +60,19 @@ pub fn estimate_flow_lucas_kanade(
     height: usize,
     config: FlowConfig,
 ) -> Result<Vec<Option<FlowVector>>, OpticalFlowError> {
+    if !config.min_determinant.is_finite() || config.min_determinant <= 0.0 {
+        return Err(OpticalFlowError::NonPositiveParameter);
+    }
     if width < 3 || height < 3 {
         return Err(OpticalFlowError::InvalidDimensions);
     }
-    if prev.len() != width * height || curr.len() != width * height {
+    let pixel_count = width
+        .checked_mul(height)
+        .ok_or(OpticalFlowError::InvalidDimensions)?;
+    if prev.len() != pixel_count || curr.len() != pixel_count {
         return Err(OpticalFlowError::BufferLengthMismatch);
     }
-    let mut flow = vec![None; width * height];
+    let mut flow = vec![None; pixel_count];
     let r = config.window_radius.max(1);
     for y in 1..height - 1 {
         for x in 1..width - 1 {
