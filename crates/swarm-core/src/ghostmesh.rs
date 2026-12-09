@@ -133,16 +133,24 @@ impl BeaconAdapter {
 
     /// Ingest an inbound beacon or heartbeat frame and update peer liveness.
     pub fn ingest_frame(&mut self, frame: &WireFrame, now_ms: u64) {
-        if matches!(frame.kind, FrameKind::Beacon | FrameKind::Heartbeat) {
-            self.peers.insert(
-                frame.sender_id,
-                PeerEntry {
-                    peer_id: frame.sender_id,
-                    last_seq: frame.seq,
-                    last_seen_ms: now_ms,
-                },
-            );
+        if !matches!(frame.kind, FrameKind::Beacon | FrameKind::Heartbeat) {
+            return;
         }
+        if let Some(existing) = self.peers.get_mut(&frame.sender_id) {
+            if (frame.seq.wrapping_sub(existing.last_seq) as i32) > 0 {
+                existing.last_seq = frame.seq;
+                existing.last_seen_ms = now_ms;
+            }
+            return;
+        }
+        self.peers.insert(
+            frame.sender_id,
+            PeerEntry {
+                peer_id: frame.sender_id,
+                last_seq: frame.seq,
+                last_seen_ms: now_ms,
+            },
+        );
     }
 
     /// Remove peers whose last seen timestamp exceeds `ttl_ms` and return active count.
