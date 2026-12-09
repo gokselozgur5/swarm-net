@@ -43,3 +43,19 @@ def test_compute_release_point_compensates_velocity_and_wind() -> None:
 def test_compute_release_point_invalid_drag_factor() -> None:
     with pytest.raises(ValueError):
         compute_release_point((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), 10.0, drag_factor=1.5)
+
+
+@pytest.mark.parametrize("bad_val", [math.nan, math.inf, -math.inf])
+def test_payload_drop_rejects_non_finite_inputs(bad_val: float) -> None:
+    with pytest.raises(ValueError):
+        compute_flight_time(altitude_m=bad_val)
+    with pytest.raises(ValueError):
+        compute_flight_time(altitude_m=10.0, vertical_vel_mps=bad_val)
+    with pytest.raises(ValueError):
+        compute_flight_time(altitude_m=10.0, gravity_mps2=bad_val)
+    with pytest.raises(ValueError):
+        compute_release_point((bad_val, 0.0), (0.0, 0.0), (0.0, 0.0), 10.0)
+    with pytest.raises(ValueError):
+        compute_release_point((0.0, 0.0), (0.0, bad_val), (0.0, 0.0), 10.0)
+    with pytest.raises(ValueError):
+        compute_release_point((0.0, 0.0), (0.0, 0.0), (bad_val, 0.0), 10.0)
