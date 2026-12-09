@@ -10,6 +10,13 @@ pub struct GimbalAngles {
     pub yaw_rad: f64,
 }
 
+/// Errors returned when validating a [`GimbalConfig`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GimbalConfigError {
+    NonFiniteInput,
+    InvalidConfig(&'static str),
+}
+
 /// Mechanical limits and slew-rate configuration for a gimbal.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GimbalConfig {
@@ -18,6 +25,31 @@ pub struct GimbalConfig {
     pub max_pitch_rad: f64,
     pub max_yaw_rad: f64,
     pub max_rate_rad_s: f64,
+}
+
+impl GimbalConfig {
+    /// Validates finite values and non-inverted mechanical angle bounds.
+    pub fn validate(&self) -> Result<(), GimbalConfigError> {
+        let vals = [
+            self.max_roll_rad,
+            self.min_pitch_rad,
+            self.max_pitch_rad,
+            self.max_yaw_rad,
+            self.max_rate_rad_s,
+        ];
+        if vals.iter().any(|v| !v.is_finite()) {
+            return Err(GimbalConfigError::NonFiniteInput);
+        }
+        if self.max_roll_rad < 0.0
+            || self.max_yaw_rad < 0.0
+            || self.min_pitch_rad > self.max_pitch_rad
+        {
+            return Err(GimbalConfigError::InvalidConfig(
+                "invalid mechanical angle bounds",
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Default for GimbalConfig {
@@ -40,11 +72,12 @@ pub struct GimbalController {
 }
 
 impl GimbalController {
-    pub fn new(config: GimbalConfig) -> Self {
-        Self {
+    pub fn new(config: GimbalConfig) -> Result<Self, GimbalConfigError> {
+        config.validate()?;
+        Ok(Self {
             config,
             current: GimbalAngles::default(),
-        }
+        })
     }
 
     pub fn angles(&self) -> GimbalAngles {
@@ -118,7 +151,7 @@ mod tests {
 
     #[test]
     fn test_gimbal_clamps_limits() {
-        let ctrl = GimbalController::new(GimbalConfig::default());
+        let ctrl = GimbalController::new(GimbalConfig::default()).unwrap();
         let clamped = ctrl.clamp_angles(GimbalAngles {
             roll_rad: 3.0,
             pitch_rad: -3.0,
@@ -131,7 +164,7 @@ mod tests {
 
     #[test]
     fn test_gimbal_slew_rate_step() {
-        let mut ctrl = GimbalController::new(GimbalConfig::default());
+        let mut ctrl = GimbalController::new(GimbalConfig::default()).unwrap();
         let out = ctrl.step(
             GimbalAngles {
                 roll_rad: 0.0,
@@ -157,7 +190,7 @@ mod tests {
 
     #[test]
     fn test_gimbal_step_ignores_nan_target_and_recovers() {
-        let mut ctrl = GimbalController::new(GimbalConfig::default());
+        let mut ctrl = GimbalController::new(GimbalConfig::default()).unwrap();
         let init = ctrl.step(
             GimbalAngles {
                 roll_rad: 0.0,
@@ -219,9 +252,7 @@ mod tests {
             },
         ];
         for cfg in invalid_configs {
-            let mut ctrl = GimbalController::new(cfg);
-            let out = ctrl.step(GimbalAngles::default(), 0.1);
-            assert!(out.pitch_rad.is_finite());
+            assert!(GimbalController::new(cfg).is_err());
         }
     }
 }
