@@ -85,3 +85,55 @@ pub fn compensate_imu(cfg: &ImuTempConfig, sample: &ImuSample) -> Result<ImuSamp
         accel,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_cfg() -> ImuTempConfig {
+        ImuTempConfig {
+            ref_temp_c: 25.0,
+            min_temp_c: -40.0,
+            max_temp_c: 85.0,
+            gyro_bias: [[0.1, 0.01, 0.001], [0.0; 3], [0.0; 3]],
+            gyro_scale: [[1.0, 0.002, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+            accel_bias: [[0.0; 3], [0.2, -0.01, 0.0], [0.0; 3]],
+            accel_scale: [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        }
+    }
+
+    #[test]
+    fn compensates_poly2_bias_and_scale() {
+        let cfg = base_cfg();
+        let s = ImuSample {
+            temp_c: 35.0,
+            gyro: [1.3, 0.5, -0.5],
+            accel: [0.0, 1.1, 9.81],
+        };
+        let out = compensate_imu(&cfg, &s).unwrap();
+        assert!((out.gyro[0] - (1.3 - 0.3) * 1.02).abs() < 1e-12);
+        assert!((out.accel[1] - (1.1 - 0.1)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn guards_nan_inf_and_out_of_range() {
+        let cfg = base_cfg();
+        let mut s = ImuSample {
+            temp_c: f64::NAN,
+            gyro: [0.0; 3],
+            accel: [0.0; 3],
+        };
+        assert_eq!(
+            compensate_imu(&cfg, &s),
+            Err(ImuTempError::InvalidTemperature)
+        );
+        s.temp_c = 100.0;
+        assert_eq!(
+            compensate_imu(&cfg, &s),
+            Err(ImuTempError::TemperatureOutOfRange)
+        );
+        s.temp_c = 25.0;
+        s.gyro[0] = f64::INFINITY;
+        assert_eq!(compensate_imu(&cfg, &s), Err(ImuTempError::InvalidSample));
+    }
+}
