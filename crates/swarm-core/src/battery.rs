@@ -138,4 +138,20 @@ mod tests {
         // 5 Ah / 18 A * 3600 = 1000 s
         assert!((bat.remaining_flight_secs() - 1000.0).abs() < 1e-6);
     }
+
+    #[test]
+    fn test_non_finite_inputs_are_guarded() {
+        let bat_inf = BatteryModel::new(BatteryConfig {
+            capacity_mah: f64::INFINITY,
+            ..BatteryConfig::default()
+        });
+        assert_eq!(bat_inf.percentage(), 0.0);
+        assert_eq!(bat_inf.status(), BatteryStatus::Depleted);
+
+        let mut bat = BatteryModel::new(BatteryConfig::default());
+        bat.step(f64::INFINITY, 10.0);
+        assert!((bat.percentage() - 100.0).abs() < 1e-6);
+        bat.step(10.0, f64::INFINITY);
+        assert!(bat.state().current_amps.is_finite());
+    }
 }
