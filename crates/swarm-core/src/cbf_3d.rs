@@ -52,7 +52,21 @@ pub fn filter_velocity(
         || cfg.alpha <= 0.0
         || cfg.max_speed <= 0.0
     {
-        return Err(CbfError::InvalidConfig("parameters must be positive"));
+        return Err(CbfError::InvalidConfig(
+            "parameters must be finite and positive",
+        ));
+    }
+    if !pos.x.is_finite()
+        || !pos.y.is_finite()
+        || !pos.z.is_finite()
+        || !u_nom.x.is_finite()
+        || !u_nom.y.is_finite()
+        || !u_nom.z.is_finite()
+        || obstacles
+            .iter()
+            .any(|o| !o.x.is_finite() || !o.y.is_finite() || !o.z.is_finite())
+    {
+        return Err(CbfError::InvalidConfig("inputs must be finite"));
     }
     let mut u = u_nom;
     for _ in 0..MAX_PROJECTION_ITERS {
@@ -71,6 +85,11 @@ pub fn filter_velocity(
                 u = u.add(diff.scale(2.0 * step));
                 violated = true;
             }
+        }
+        let clamped = u.clamp_norm(cfg.max_speed);
+        if clamped.sub(u).norm() > CONSTRAINT_TOL {
+            u = clamped;
+            violated = true;
         }
         if !violated {
             break;
