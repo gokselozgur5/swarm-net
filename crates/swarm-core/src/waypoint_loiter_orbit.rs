@@ -52,3 +52,37 @@ pub fn validate_config(cfg: &LoiterOrbitConfig) -> Result<(), LoiterOrbitError> 
     }
     Ok(())
 }
+
+fn normalize_angle(angle: f64) -> f64 {
+    angle.sin().atan2(angle.cos())
+}
+
+pub fn compute_loiter_orbit(
+    cfg: &LoiterOrbitConfig,
+    x: f64,
+    y: f64,
+    z: f64,
+) -> Result<LoiterOrbitCommand, LoiterOrbitError> {
+    validate_config(cfg)?;
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        return Err(LoiterOrbitError::NonFiniteInput);
+    }
+    let dx = x - cfg.center_x;
+    let dy = y - cfg.center_y;
+    let d = dx.hypot(dy);
+    let cross_track_error = d - cfg.radius;
+    let phi = if d < 1e-9 { 0.0 } else { dy.atan2(dx) };
+    let dir_sign = match cfg.direction {
+        OrbitDirection::Ccw => 1.0,
+        OrbitDirection::Cw => -1.0,
+    };
+    let approach = (cfg.k_orbit * cross_track_error / cfg.radius).atan();
+    let heading_rad = normalize_angle(phi + dir_sign * (std::f64::consts::FRAC_PI_2 + approach));
+    let vertical_rate = (cfg.k_alt * (cfg.center_z - z)).clamp(-cfg.max_climb_rate, cfg.max_climb_rate);
+    Ok(LoiterOrbitCommand {
+        heading_rad,
+        cross_track_error,
+        vertical_rate,
+        radial_distance: d,
+    })
+}
