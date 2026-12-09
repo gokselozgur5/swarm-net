@@ -1,6 +1,7 @@
 """Search-and-Rescue (SAR) grid coverage planners."""
 
 from dataclasses import dataclass
+import math
 
 from swarm_net.models import Vec3
 
@@ -24,17 +25,15 @@ def plan_lawnmower(config: SARConfig) -> list[Vec3]:
     """Generate a boustrophedon (lawnmower) waypoint list covering a rectangle."""
     waypoints: list[Vec3] = []
     z = config.altitude if config.altitude != 0.0 else config.origin.z
-    y = config.origin.y
-    y_max = config.origin.y + config.height
     x_min = config.origin.x
     x_max = config.origin.x + config.width
-    row = 0
-    while y <= y_max + 1e-9:
+    ratio = config.height / config.spacing
+    row_count = math.floor(ratio + 1e-9 * max(1.0, ratio)) + 1
+    for row in range(row_count):
+        y = config.origin.y + row * config.spacing
         x_start, x_end = (x_min, x_max) if row % 2 == 0 else (x_max, x_min)
         waypoints.append(Vec3(x_start, y, z))
         waypoints.append(Vec3(x_end, y, z))
-        y += config.spacing
-        row += 1
     return waypoints
 
 
