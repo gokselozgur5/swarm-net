@@ -71,3 +71,28 @@ def test_invalid_inputs_raise() -> None:
         NonceWindow(capacity=0)
     with pytest.raises(ValueError):
         MeshCrypto("", b"secret")
+
+
+def test_numeric_bitmap_bounded_by_capacity() -> None:
+    window = NonceWindow(capacity=64)
+    for seq in range(1, 5001):
+        assert window.accept(str(seq)) is True
+    assert window._bitmap.bit_length() <= 64
+
+
+def test_opaque_nonces_released_on_key_eviction() -> None:
+    crypto = MeshCrypto("k1", b"secret-one", window_capacity=16)
+    for idx in range(200):
+        frame = crypto.sign(f"msg:{idx}".encode("utf-8"))
+        assert crypto.verify(frame) is True
+
+    crypto.rotate_key("k2", b"secret-two")
+    crypto.rotate_key("k3", b"secret-three")
+
+    windows = getattr(crypto, "_windows", None)
+    if windows is not None:
+        assert "k1" not in windows
+        total_opaque = sum(len(win._opaque_seen) for win in windows.values())
+    else:
+        total_opaque = len(crypto._nonces._opaque_seen)
+    assert total_opaque == 0
