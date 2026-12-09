@@ -447,4 +447,34 @@ mod tests {
             Err(AcousticBeaconError::SingularGeometry)
         );
     }
+
+    #[test]
+    fn speed_of_sound_matches_ideal_gas_relation_across_range() {
+        for temp_c in [-80.0_f64, -40.0, 0.0, 20.0, 80.0] {
+            let actual = speed_of_sound_from_temp_c(temp_c).unwrap();
+            let expected = 331.3 * (1.0 + temp_c / 273.15).sqrt();
+            assert!(
+                (actual - expected).abs() < 1e-9,
+                "temp_c={temp_c}: actual={actual}, expected={expected}"
+            );
+        }
+
+        let ideal_m40 = 331.3 * (1.0 - 40.0 / 273.15_f64).sqrt();
+        let rx = vec![
+            (1, Vec3::new(0.0, 0.0, 0.0)),
+            (2, Vec3::new(400.0, 0.0, 10.0)),
+            (3, Vec3::new(0.0, 400.0, 20.0)),
+            (4, Vec3::new(400.0, 400.0, 5.0)),
+            (5, Vec3::new(200.0, 200.0, 80.0)),
+            (6, Vec3::new(100.0, 300.0, 40.0)),
+        ];
+        let src = Vec3::new(180.0, 220.0, 25.0);
+        let obs = synth_obs(&rx, src, 1.0, ideal_m40);
+        let cfg = BeaconSolverConfig {
+            speed_of_sound_mps: speed_of_sound_from_temp_c(-40.0).unwrap(),
+            ..Default::default()
+        };
+        let est = localize_acoustic_beacon(&obs, None, &cfg).unwrap();
+        assert!(est.converged && est.position.sub(src).norm() < 1e-3);
+    }
 }
