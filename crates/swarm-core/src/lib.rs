@@ -110,6 +110,7 @@ pub mod pitot_icing_failsafe;
 pub mod poly_fence;
 pub mod propeller_efficiency;
 pub mod relay;
+pub mod relay_chain_placement;
 pub mod replay;
 pub mod rf_link_handover;
 pub mod rf_prop;
