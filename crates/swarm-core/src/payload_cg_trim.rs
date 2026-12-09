@@ -52,3 +52,44 @@ pub(crate) fn validate_config(cfg: CgTrimConfig) -> Result<(), CgTrimError> {
     }
     Ok(())
 }
+
+/// Computes CG shift and pitch/roll trim moments after payload attachment or release.
+pub fn compute_cg_trim(
+    base_mass_kg: f64,
+    base_cg_m: [f64; 3],
+    payload_mass_kg: f64,
+    payload_pos_m: [f64; 3],
+    cfg: CgTrimConfig,
+) -> Result<CgShiftResult, CgTrimError> {
+    validate_config(cfg)?;
+    if !base_mass_kg.is_finite() || !payload_mass_kg.is_finite() {
+        return Err(CgTrimError::NonFiniteInput);
+    }
+    if base_mass_kg <= 0.0 || payload_mass_kg < 0.0 {
+        return Err(CgTrimError::InvalidMass);
+    }
+    validate_finite3(base_cg_m)?;
+    validate_finite3(payload_pos_m)?;
+
+    let total_mass_kg = base_mass_kg + payload_mass_kg;
+    let inv_mass = 1.0 / total_mass_kg;
+    let cg_offset_xyz_m = [
+        (payload_mass_kg * (payload_pos_m[0] - base_cg_m[0])) * inv_mass,
+        (payload_mass_kg * (payload_pos_m[1] - base_cg_m[1])) * inv_mass,
+        (payload_mass_kg * (payload_pos_m[2] - base_cg_m[2])) * inv_mass,
+    ];
+
+    let weight_n = total_mass_kg * cfg.gravity_mps2;
+    let raw_pitch = weight_n * cg_offset_xyz_m[0];
+    let raw_roll = weight_n * cg_offset_xyz_m[1];
+    let max_m = cfg.max_trim_moment_nm;
+    let saturated = raw_pitch.abs() > max_m || raw_roll.abs() > max_m;
+
+    Ok(CgShiftResult {
+        total_mass_kg,
+        cg_offset_xyz_m,
+        pitch_trim_nm: raw_pitch.clamp(-max_m, max_m),
+        roll_trim_nm: raw_roll.clamp(-max_m, max_m),
+        saturated,
+    })
+}
