@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -15,8 +16,8 @@ class ElevationGrid:
     cell_size: float = 1.0
 
     def __post_init__(self) -> None:
-        if self.cell_size <= 0.0:
-            raise ValueError("cell_size must be positive")
+        if not math.isfinite(self.cell_size) or self.cell_size <= 0.0:
+            raise ValueError("cell_size must be positive and finite")
         if not self.elevations or not self.elevations[0]:
             raise ValueError("elevations grid must be non-empty")
         cols = len(self.elevations[0])
@@ -25,6 +26,8 @@ class ElevationGrid:
 
     def elevation_at(self, x: float, y: float) -> float:
         """Return bilinearly interpolated terrain elevation at (x, y)."""
+        if math.isnan(x) or math.isnan(y):
+            raise ValueError("x and y must be finite")
         rows = len(self.elevations)
         cols = len(self.elevations[0])
         gx = min(max((x - self.origin_x) / self.cell_size, 0.0), cols - 1.0)
@@ -55,12 +58,17 @@ class AGLController:
     max_vz: float = 5.0
 
     def __post_init__(self) -> None:
-        if self.min_agl < 0.0:
-            raise ValueError("min_agl must be non-negative")
-        if self.target_agl < self.min_agl:
-            raise ValueError("target_agl must be >= min_agl")
-        if self.kp_z <= 0.0 or self.max_vz <= 0.0:
-            raise ValueError("kp_z and max_vz must be positive")
+        if not math.isfinite(self.min_agl) or self.min_agl < 0.0:
+            raise ValueError("min_agl must be non-negative and finite")
+        if not math.isfinite(self.target_agl) or self.target_agl < self.min_agl:
+            raise ValueError("target_agl must be finite and >= min_agl")
+        if (
+            not math.isfinite(self.kp_z)
+            or self.kp_z <= 0.0
+            or not math.isfinite(self.max_vz)
+            or self.max_vz <= 0.0
+        ):
+            raise ValueError("kp_z and max_vz must be positive and finite")
 
     def agl_at(self, x: float, y: float, z: float) -> float:
         """Return current Above Ground Level clearance at (x, y, z)."""
