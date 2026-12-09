@@ -43,3 +43,21 @@ def test_reset_clears_axis_and_3axis_state() -> None:
     ctrl.reset()
     out = ctrl.update((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), dt=0.5)
     assert out == (0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("bad_dt", [0.0, -0.1, math.nan, math.inf, -math.inf])
+def test_update_rejects_non_positive_or_non_finite_dt(bad_dt: float) -> None:
+    """Update raises ValueError for non-positive or non-finite dt."""
+    pid = AxisPID(PIDGains())
+    with pytest.raises(ValueError, match="dt"):
+        pid.update(setpoint=1.0, measurement=0.0, dt=bad_dt)
+
+
+@pytest.mark.parametrize("bad_val", [math.nan, math.inf, -math.inf])
+def test_update_rejects_non_finite_inputs(bad_val: float) -> None:
+    """Update raises ValueError for non-finite setpoint or measurement."""
+    pid = AxisPID(PIDGains())
+    with pytest.raises(ValueError, match="finite"):
+        pid.update(setpoint=bad_val, measurement=0.0, dt=0.1)
+    with pytest.raises(ValueError, match="finite"):
+        pid.update(setpoint=0.0, measurement=bad_val, dt=0.1)
