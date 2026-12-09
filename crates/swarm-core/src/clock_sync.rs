@@ -305,13 +305,12 @@ impl ClockSyncFilter {
             return Err(ClockSyncError::ExcessiveRtt);
         }
         self.samples.push(sample);
-        let inliers = reject_outliers(&self.samples, self.config)?;
-        if !inliers.last().is_some_and(|last| *last == sample) {
-            self.samples.pop();
-            return Err(ClockSyncError::OutlierRejected);
-        }
         if self.samples.len() > self.config.window_capacity {
             self.samples.remove(0);
+        }
+        let inliers = reject_outliers(&self.samples, self.config)?;
+        if !inliers.last().is_some_and(|last| *last == sample) {
+            return Err(ClockSyncError::OutlierRejected);
         }
         let model = estimate_linear_drift(&inliers, self.config)?;
         self.model = Some(model);
