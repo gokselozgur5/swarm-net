@@ -23,6 +23,8 @@ def calibrate_hard_iron(samples: np.ndarray) -> np.ndarray:
     arr = np.asarray(samples, dtype=float)
     if arr.ndim != 2 or arr.shape[1] != 3 or arr.shape[0] < 2:
         raise ValueError("samples must have shape (N, 3) with N >= 2")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("samples must contain finite values")
     return 0.5 * (np.max(arr, axis=0) + np.min(arr, axis=0))
 
 
@@ -31,8 +33,8 @@ def calibrate_magnetometer(
     target_field: float = 1.0,
 ) -> MagCalibration:
     """Fit hard-iron offset and soft-iron whitening matrix from 3-axis samples."""
-    if target_field <= 0.0:
-        raise ValueError("target_field must be positive")
+    if not np.isfinite(target_field) or target_field <= 0.0:
+        raise ValueError("target_field must be finite and positive")
     arr = np.asarray(samples, dtype=float)
     hard_iron = calibrate_hard_iron(arr)
     if arr.shape[0] < 4:
