@@ -40,6 +40,7 @@ pub mod battery_thermal;
 pub mod bench_sim;
 pub mod boustrophedon;
 pub mod cbf_3d;
+pub mod charging_dispatch_opt;
 pub mod checkpoint;
 pub mod clock_sync;
 pub mod comms_blackout;
