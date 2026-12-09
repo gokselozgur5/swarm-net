@@ -59,3 +59,13 @@ def test_rotated_non_multiple_width_covers_far_edge():
     path = generate_boustrophedon_path(rect, spacing=2.0, angle_deg=90.0)
     assert len(path) == 6
     assert min(x for x, _ in path) <= 1.0 + 1e-9
+
+
+def test_non_finite_inputs_raise():
+    rect = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    for bad_spacing in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            generate_boustrophedon_path(rect, spacing=bad_spacing)
+    for bad_angle in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            generate_boustrophedon_path(rect, spacing=2.0, angle_deg=bad_angle)
