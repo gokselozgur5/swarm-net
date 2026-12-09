@@ -68,3 +68,22 @@ def test_gossip_epidemic_convergence() -> None:
     expected = {"peer-b", "peer-c"}
     for node in nodes:
         assert node.state.elements() == expected
+
+
+def test_lww_rejects_non_finite_timestamps() -> None:
+    import pytest
+
+    s = LWWElementSet[str]()
+    with pytest.raises(ValueError, match="finite"):
+        s.add("a", float("nan"))
+    with pytest.raises(ValueError, match="finite"):
+        s.remove("a", float("inf"))
+    with pytest.raises(ValueError, match="finite"):
+        s.add("a", float("-inf"))
+
+
+def test_select_peers_non_positive_fanout() -> None:
+    nodes = [GossipSyncNode[str](node_id=f"n{i}", fanout=-1) for i in range(3)]
+    assert nodes[0].select_peers(nodes) == []
+    nodes[0].fanout = 0
+    assert nodes[0].select_peers(nodes) == []
