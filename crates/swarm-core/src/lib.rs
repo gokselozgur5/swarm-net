@@ -532,9 +532,7 @@ pub mod lidar_voxel_filter;
 pub use lidar_voxel_filter::{Point3D, VoxelConfig, VoxelFilterError};
 
 pub mod imu_vibration_monitor;
-pub use imu_vibration_monitor::{
-    is_valid_sample, VibrationConfig, VibrationMonitor, VibrationStatus,
-};
+pub use imu_vibration_monitor::{VibrationConfig, VibrationMonitor, VibrationStatus};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
