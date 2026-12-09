@@ -87,4 +87,48 @@ impl TecsEnergyController {
         }
         Ok(())
     }
+
+    /// Compute one TECS update step returning throttle and pitch commands.
+    pub fn update(
+        &mut self,
+        airspeed_mps: f64,
+        airspeed_sp_mps: f64,
+        climb_rate_mps: f64,
+        climb_rate_sp_mps: f64,
+        dt: f64,
+    ) -> Result<TecsOutput, &'static str> {
+        Self::validate_inputs(
+            airspeed_mps,
+            airspeed_sp_mps,
+            climb_rate_mps,
+            climb_rate_sp_mps,
+            dt,
+        )?;
+        let g = self.config.gravity;
+        let spe_rate = climb_rate_mps / airspeed_mps;
+        let spe_rate_sp = climb_rate_sp_mps / airspeed_sp_mps;
+        let ske_rate = (airspeed_sp_mps - airspeed_mps) / (g * dt);
+        let ske_rate_err = ske_rate;
+        let spe_rate_err = spe_rate_sp - spe_rate;
+
+        let total_energy_rate_err = spe_rate_err + ske_rate_err;
+        let w = self.config.pitch_weight.clamp(0.0, 2.0);
+        let energy_balance_rate_err = (2.0 - w) * spe_rate_err - w * ske_rate_err;
+
+        self.throttle_integrator += self.config.ki_throttle * total_energy_rate_err * dt;
+        let raw_throttle =
+            self.config.kp_throttle * total_energy_rate_err + self.throttle_integrator;
+        let throttle = raw_throttle.clamp(self.config.min_throttle, self.config.max_throttle);
+
+        self.pitch_integrator += self.config.ki_pitch * energy_balance_rate_err * dt;
+        let raw_pitch = self.config.kp_pitch * energy_balance_rate_err + self.pitch_integrator;
+        let pitch_rad = raw_pitch.clamp(self.config.min_pitch_rad, self.config.max_pitch_rad);
+
+        Ok(TecsOutput {
+            throttle,
+            pitch_rad,
+            total_energy_rate_err,
+            energy_balance_rate_err,
+        })
+    }
 }
