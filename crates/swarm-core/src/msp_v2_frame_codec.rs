@@ -52,7 +52,11 @@ pub fn crc8_dvb_s2(data: &[u8]) -> u8 {
     for &byte in data {
         crc ^= byte;
         for _ in 0..8 {
-            crc = if (crc & 0x80) != 0 { (crc << 1) ^ 0xD5 } else { crc << 1 };
+            crc = if (crc & 0x80) != 0 {
+                (crc << 1) ^ 0xD5
+            } else {
+                crc << 1
+            };
         }
     }
     crc
@@ -95,7 +99,12 @@ pub fn decode_msp_v2(raw: &[u8]) -> Result<MspV2Frame, MspError> {
     if expected != actual {
         return Err(MspError::BadCrc { expected, actual });
     }
-    Ok(MspV2Frame { direction, flag, function, payload: raw[8..8 + payload_len].to_vec() })
+    Ok(MspV2Frame {
+        direction,
+        flag,
+        function,
+        payload: raw[8..8 + payload_len].to_vec(),
+    })
 }
 
 #[cfg(test)]
