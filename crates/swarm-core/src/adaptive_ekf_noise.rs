@@ -91,3 +91,49 @@ pub fn update_adaptive_noise(
     state.q_scale = ratio.sqrt().clamp(cfg.min_scale, cfg.max_scale);
     Ok((state.q_scale, state.r_scale))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_config_rejects_invalid() {
+        let mut cfg = AdaptiveNoiseConfig::default();
+        assert!(validate_config(&cfg).is_ok());
+        cfg.alpha = 0.0;
+        assert!(validate_config(&cfg).is_err());
+        cfg = AdaptiveNoiseConfig {
+            min_scale: -0.5,
+            ..Default::default()
+        };
+        assert!(validate_config(&cfg).is_err());
+        cfg = AdaptiveNoiseConfig {
+            nominal_nis: f64::NAN,
+            ..Default::default()
+        };
+        assert!(validate_config(&cfg).is_err());
+    }
+
+    #[test]
+    fn test_compute_nis_and_guards() {
+        assert_eq!(compute_nis(&[], &[]), None);
+        assert_eq!(compute_nis(&[1.0], &[1.0, 2.0]), None);
+        assert_eq!(compute_nis(&[1.0], &[0.0]), None);
+        assert_eq!(compute_nis(&[f64::NAN], &[1.0]), None);
+        let nis = compute_nis(&[2.0, 1.0], &[4.0, 1.0]).unwrap();
+        assert!((nis - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_update_adaptive_noise_scales_and_clamps() {
+        let cfg = AdaptiveNoiseConfig::default();
+        let mut state = AdaptiveNoiseState::default();
+        assert!(update_adaptive_noise(&mut state, &cfg, -1.0).is_err());
+        assert!(update_adaptive_noise(&mut state, &cfg, f64::INFINITY).is_err());
+        for _ in 0..30 {
+            update_adaptive_noise(&mut state, &cfg, 100.0).unwrap();
+        }
+        assert_eq!(state.r_scale, cfg.max_scale);
+        assert!(state.q_scale > 1.0 && state.q_scale <= cfg.max_scale);
+    }
+}
