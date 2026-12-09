@@ -57,3 +57,17 @@ def test_return_time_guard_above_charge_threshold(return_time, current, expected
     if return_time is None:
         return_time = battery.remaining_flight_time_s(current)
     assert battery.should_rth(return_time_s=return_time, current_a=current) is expected
+
+
+def test_non_finite_inputs_raise_value_error():
+    import pytest
+
+    cfg = BatteryConfig()
+    battery = BatteryModel(cfg)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            lipo_cell_voltage(bad, cfg)
+        with pytest.raises(ValueError):
+            battery.step(bad)
+        with pytest.raises(ValueError):
+            battery.step(1.0, current_a=bad)
