@@ -59,3 +59,20 @@ def test_expanding_square_validation() -> None:
         plan_expanding_square(center=Vec3(0.0, 0.0, 0.0), spacing=-1.0, rings=1)
     with pytest.raises(ValueError):
         plan_expanding_square(center=Vec3(0.0, 0.0, 0.0), spacing=5.0, rings=0)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_sar_config_rejects_non_finite_dimensions(bad: float) -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        SARConfig(origin=origin, width=bad, height=10.0, spacing=5.0)
+    with pytest.raises(ValueError):
+        SARConfig(origin=origin, width=10.0, height=bad, spacing=5.0)
+    with pytest.raises(ValueError):
+        SARConfig(origin=origin, width=10.0, height=10.0, spacing=bad)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_expanding_square_rejects_non_finite_spacing(bad: float) -> None:
+    with pytest.raises(ValueError):
+        plan_expanding_square(center=Vec3(0.0, 0.0, 0.0), spacing=bad, rings=1)
