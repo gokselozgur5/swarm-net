@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,31 @@ DEFAULT_DIPOLE_MODEL = GeomagneticModel(
         GaussCoefficient(n=1, m=1, g_nt=-1450.0, h_nt=4650.0, g_dot_nt_yr=7.0, h_dot_nt_yr=-25.0),
     ),
 )
+
+_WMM2025_COF_PATH = Path(__file__).resolve().parent.parent / "crates" / "swarm-core" / "src" / "wmm2025.cof"
+
+
+def load_wmm2025_model(cof_path: Path = _WMM2025_COF_PATH) -> GeomagneticModel:
+    """Load the shared WMM2025 degree-12 coefficient table from wmm2025.cof."""
+    lines = cof_path.read_text(encoding="ascii").splitlines()
+    epoch = float(lines[0].split()[0])
+    coeffs: list[GaussCoefficient] = []
+    for line in lines[1:]:
+        parts = line.split()
+        if len(parts) < 6 or parts[0].startswith("9999"):
+            continue
+        coeffs.append(GaussCoefficient(
+            n=int(parts[0]), m=int(parts[1]),
+            g_nt=float(parts[2]), h_nt=float(parts[3]),
+            g_dot_nt_yr=float(parts[4]), h_dot_nt_yr=float(parts[5]),
+        ))
+    return GeomagneticModel(
+        epoch_year=epoch, min_year=1990.0, max_year=2035.0,
+        reference_radius_km=6371.2, coefficients=tuple(coeffs),
+    )
+
+
+DEFAULT_WMM2025_MODEL = load_wmm2025_model()
 
 
 def wrap_deg_360(angle_deg: float) -> float:
@@ -131,7 +157,7 @@ def schmidt_legendre(max_n: int, colat_rad: float) -> tuple[list[list[float]], l
 
 def estimate_magnetic_field(
     lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
-    model: GeomagneticModel = DEFAULT_DIPOLE_MODEL, min_horizontal_nt: float = 100.0,
+    model: GeomagneticModel = DEFAULT_WMM2025_MODEL, min_horizontal_nt: float = 100.0,
 ) -> MagneticFieldEstimate:
     """Estimate geomagnetic field vector, declination, and inclination at (lat, lon, alt, year)."""
     validate_geomagnetic_inputs(lat_deg, lon_deg, alt_km, year, model)
@@ -178,7 +204,7 @@ def true_to_magnetic_heading(true_heading_deg: float, declination_deg: float) ->
 
 def estimate_declination_inclination(
     lat_deg: float, lon_deg: float, alt_km: float = 0.0, year: float = 2025.0,
-    model: GeomagneticModel = DEFAULT_DIPOLE_MODEL,
+    model: GeomagneticModel = DEFAULT_WMM2025_MODEL,
 ) -> tuple[float, float]:
     """Return (declination_deg, inclination_deg) or raise ValueError near magnetic pole."""
     est = estimate_magnetic_field(lat_deg, lon_deg, alt_km, year, model)
@@ -191,7 +217,7 @@ class DeclinationCorrector:
     """Cached position-aware converter between magnetic and true headings."""
 
     def __init__(
-        self, model: GeomagneticModel = DEFAULT_DIPOLE_MODEL, min_horizontal_nt: float = 100.0,
+        self, model: GeomagneticModel = DEFAULT_WMM2025_MODEL, min_horizontal_nt: float = 100.0,
         cache_pos_tol_deg: float = 0.05, cache_alt_tol_km: float = 0.5, cache_year_tol: float = 0.1,
     ) -> None:
         if any(not math.isfinite(v) or v < 0.0 for v in (cache_pos_tol_deg, cache_alt_tol_km, cache_year_tol)):
