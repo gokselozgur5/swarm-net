@@ -143,4 +143,38 @@ mod tests {
         let half_bits = 1usize << (usize::BITS / 2);
         assert!(TerrainGrid::new(0.0, 0.0, 10.0, half_bits, half_bits, vec![]).is_none());
     }
+
+    #[test]
+    fn line_of_sight_rejects_non_finite_and_bounds_tiny_step() {
+        let grid = TerrainGrid::new(0.0, 0.0, 10.0, 3, 3, vec![500.0; 9]).unwrap();
+        let a = Vec3::new(5.0, 5.0, 10.0);
+        assert!(!grid.has_line_of_sight(a, Vec3::new(15.0, 5.0, 10.0), 0.0));
+        assert!(!grid.has_line_of_sight(a, Vec3::new(f64::NAN, 5.0, 10.0), 0.0));
+        assert!(!grid.has_line_of_sight(a, Vec3::new(15.0, 5.0, f64::NAN), 0.0));
+        assert!(!grid.has_line_of_sight(
+            Vec3::new(f64::NAN, 5.0, 10.0),
+            Vec3::new(15.0, 5.0, 10.0),
+            0.0,
+        ));
+        assert!(!grid.has_line_of_sight(
+            Vec3::new(0.0, 0.0, 600.0),
+            Vec3::new(20.0, 0.0, 600.0),
+            f64::NAN,
+        ));
+        assert!(!grid.has_line_of_sight(
+            Vec3::new(0.0, 0.0, 600.0),
+            Vec3::new(20.0, 0.0, 600.0),
+            f64::INFINITY,
+        ));
+        assert!(!grid.has_line_of_sight(
+            Vec3::new(0.0, 0.0, 600.0),
+            Vec3::new(f64::INFINITY, 0.0, 600.0),
+            0.0,
+        ));
+        assert!(grid.has_line_of_sight(
+            Vec3::new(0.0, 0.0, 600.0),
+            Vec3::new(20.0, 0.0, 600.0),
+            1e-12,
+        ));
+    }
 }
