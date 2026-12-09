@@ -106,6 +106,7 @@ pub mod path_astar;
 pub mod payload;
 pub mod payload_sling;
 pub mod pid;
+pub mod pitot_icing_failsafe;
 pub mod poly_fence;
 pub mod propeller_efficiency;
 pub mod relay;
