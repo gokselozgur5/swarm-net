@@ -37,3 +37,26 @@ def test_horizon_one_edge_case() -> None:
     assert -cfg.max_accel <= ax <= cfg.max_accel
     assert -cfg.max_accel <= ay <= cfg.max_accel
     assert ax > 0.0 and ay < 0.0
+
+
+def test_multi_step_convergence_toward_target() -> None:
+    """Closed-loop tracking reduces distance to a stationary target."""
+    tracker = MPCTracker(MPCConfig(horizon=6, dt=0.1, max_accel=5.0))
+    initial = MPCState(x=0.0, y=0.0, vx=0.0, vy=0.0)
+    target = MPCState(x=2.0, y=-1.5, vx=0.0, vy=0.0)
+    ref = [target for _ in range(25)]
+    traj = tracker.track(initial, ref)
+    d0 = math.hypot(target.x - traj[0].x, target.y - traj[0].y)
+    d_end = math.hypot(target.x - traj[-1].x, target.y - traj[-1].y)
+    assert len(traj) == len(ref) + 1
+    assert d_end < d0 * 0.25
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_state_and_accel_rejected(bad: float) -> None:
+    """NaN and infinity values in state or acceleration raise ValueError."""
+    with pytest.raises(ValueError, match="finite"):
+        MPCState(x=bad, y=0.0)
+    tracker = MPCTracker()
+    with pytest.raises(ValueError, match="finite"):
+        tracker.step_dynamics(MPCState(x=0.0, y=0.0), (bad, 0.0))
