@@ -63,8 +63,8 @@ def validate_star_tracker_config(cfg: StarTrackerConfig) -> None:
         raise ValueError("Require 0 < min_triangle_angle_rad < max_triangle_angle_rad <= pi")
     if cfg.min_matched_stars < 3:
         raise ValueError("min_matched_stars must be at least 3")
-    if cfg.max_rms_error_rad <= 0.0:
-        raise ValueError("max_rms_error_rad must be positive")
+    if not math.isfinite(cfg.max_rms_error_rad) or cfg.max_rms_error_rad <= 0.0:
+        raise ValueError("max_rms_error_rad must be positive and finite")
 
 
 def normalize_vector(vec: Sequence[float]) -> Vec3:
