@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Sequence
 
 
@@ -74,7 +75,10 @@ def solve_assignment(cost_matrix: Sequence[Sequence[float]]) -> AssignmentResult
     padded = [[0.0] * size for _ in range(size)]
     for r in range(rows):
         for c in range(cols):
-            padded[r][c] = float(cost_matrix[r][c])
+            val = float(cost_matrix[r][c])
+            if not math.isfinite(val):
+                raise ValueError("cost_matrix entries must be finite")
+            padded[r][c] = val
     row_to_col = _hungarian_square(padded)
     pairs = tuple(
         (r, row_to_col[r])
