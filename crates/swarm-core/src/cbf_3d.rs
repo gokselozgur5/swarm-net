@@ -156,5 +156,30 @@ mod tests {
                 Err(CbfError::InvalidConfig(_))
             ));
         }
+        let nan_vel = Vec3::new(f64::NAN, 0.0, 0.0);
+        assert!(matches!(
+            filter_velocity(Vec3::default(), nan_vel, &[], &CbfConfig::default()),
+            Err(CbfError::InvalidConfig(_))
+        ));
+    }
+
+    #[test]
+    fn clamped_output_preserves_barrier_when_feasible() {
+        let cfg = CbfConfig {
+            safety_radius: 2.0,
+            alpha: 1.0,
+            max_speed: 2.0,
+        };
+        let pos = Vec3::new(1.5, 0.0, 0.0);
+        let obs = Vec3::default();
+        let u_nom = Vec3::new(0.0, 10.0, 0.0);
+        let u = filter_velocity(pos, u_nom, &[obs], &cfg).unwrap();
+        let diff = pos.sub(obs);
+        let h = barrier_value(pos, obs, cfg.safety_radius);
+        let margin = 2.0 * diff.dot(u) + cfg.alpha * h;
+        assert!(
+            margin >= -1e-6,
+            "barrier violated after clamping: margin={margin}, u={u:?}"
+        );
     }
 }
