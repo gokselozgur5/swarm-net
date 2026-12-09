@@ -41,3 +41,25 @@ pub(crate) fn validate_config(cfg: &TurnConfig) -> Result<(), TurnError> {
     }
     Ok(())
 }
+
+/// Compute bank angle, turn radius, load factor, and stall-speed multiplier.
+pub fn compute_coordinated_turn(cfg: &TurnConfig) -> Result<TurnResult, TurnError> {
+    validate_config(cfg)?;
+    let raw_bank = (cfg.airspeed_mps * cfg.turn_rate_rps / GRAVITY_MPS2).atan();
+    let bank_angle_rad = raw_bank.clamp(-cfg.max_bank_rad, cfg.max_bank_rad);
+    let cos_bank = bank_angle_rad.cos();
+    let load_factor_g = 1.0 / cos_bank;
+    let stall_speed_multiplier = load_factor_g.sqrt();
+    let tan_abs = bank_angle_rad.abs().tan();
+    let turn_radius_m = if tan_abs < 1e-12 {
+        f64::INFINITY
+    } else {
+        (cfg.airspeed_mps * cfg.airspeed_mps) / (GRAVITY_MPS2 * tan_abs)
+    };
+    Ok(TurnResult {
+        bank_angle_rad,
+        turn_radius_m,
+        load_factor_g,
+        stall_speed_multiplier,
+    })
+}
