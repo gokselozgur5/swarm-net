@@ -115,10 +115,14 @@ pub fn estimate_turnaround_sec(
     Ok(cfg.landing_overhead_sec + charge_sec + cfg.takeoff_overhead_sec)
 }
 
-/// Orders dock requests by priority descending, then battery margin, SoC, arrival, and drone ID ascending.
+/// Orders critical-margin (<= 0%) requests first, then priority descending,
+/// battery margin, SoC, arrival, and drone ID ascending.
 pub fn compare_dock_requests(a: &DockRequest, b: &DockRequest) -> Ordering {
-    b.priority
-        .cmp(&a.priority)
+    let a_critical = u8::from(a.battery_margin_pct > 0.0);
+    let b_critical = u8::from(b.battery_margin_pct > 0.0);
+    a_critical
+        .cmp(&b_critical)
+        .then_with(|| b.priority.cmp(&a.priority))
         .then_with(|| a.battery_margin_pct.total_cmp(&b.battery_margin_pct))
         .then_with(|| a.soc_pct.total_cmp(&b.soc_pct))
         .then_with(|| a.arrival_sec.total_cmp(&b.arrival_sec))
