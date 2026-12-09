@@ -33,6 +33,14 @@ def _dot(a: Vec3, b: Vec3) -> float:
     return a.x * b.x + a.y * b.y + a.z * b.z
 
 
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return Vec3(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+
+
 def _norm(v: Vec3) -> float:
     return math.sqrt(_dot(v, v))
 
@@ -64,17 +72,36 @@ def _compute_orca_plane(
     rel_vel = _sub(vel_self, vel_other)
     dist_sq = _dot(rel_pos, rel_pos)
     comb_r = 2.0 * cfg.agent_radius
+    comb_r_sq = comb_r * comb_r
     inv_tau = 1.0 / max(cfg.time_horizon, 1e-6)
-    if dist_sq > comb_r * comb_r:
+    if dist_sq > comb_r_sq:
         w = _sub(rel_vel, _scale(rel_pos, inv_tau))
-        w_len = _norm(w)
-        unit_w = _scale(w, 1.0 / w_len) if w_len > 1e-9 else Vec3(1.0, 0.0, 0.0)
-        u = _scale(unit_w, comb_r * inv_tau - w_len)
-        normal = unit_w
+        w_sq = _dot(w, w)
+        dot_product = _dot(w, rel_pos)
+        if dot_product < 0.0 and dot_product * dot_product > comb_r_sq * w_sq:
+            w_len = math.sqrt(w_sq)
+            unit_w = _scale(w, 1.0 / w_len) if w_len > 1e-9 else Vec3(1.0, 0.0, 0.0)
+            normal = unit_w
+            u = _scale(unit_w, comb_r * inv_tau - w_len)
+        else:
+            dist = math.sqrt(dist_sq)
+            leg = math.sqrt(dist_sq - comb_r_sq)
+            axis = _scale(rel_pos, 1.0 / dist)
+            v_perp = _sub(rel_vel, _scale(axis, _dot(rel_vel, axis)))
+            v_perp_len = _norm(v_perp)
+            if v_perp_len > 1e-9:
+                radial = _scale(v_perp, 1.0 / v_perp_len)
+            else:
+                ref = Vec3(0.0, 0.0, 1.0) if abs(axis.z) < 0.9 else Vec3(0.0, 1.0, 0.0)
+                perp = _cross(axis, ref)
+                radial = _scale(perp, 1.0 / _norm(perp))
+            normal = _add(_scale(axis, -comb_r / dist), _scale(radial, leg / dist))
+            u = _scale(normal, -_dot(rel_vel, normal))
     else:
         dist = math.sqrt(dist_sq)
         normal = _scale(rel_pos, -1.0 / dist) if dist > 1e-9 else Vec3(1.0, 0.0, 0.0)
-        u = _scale(normal, (comb_r - dist) * 2.0)
+        sep_speed = comb_r - dist
+        u = _scale(normal, sep_speed - _dot(rel_vel, normal))
     point = _add(vel_self, _scale(u, cfg.responsibility))
     return HalfPlane3D(point=point, normal=normal)
 
