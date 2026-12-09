@@ -99,6 +99,7 @@ pub mod monte_carlo;
 pub mod motor_thermal_derate;
 pub mod mpc;
 pub mod multi_target_jpda;
+pub mod obstacle_cylinder_avoid;
 pub mod optical_beacon;
 pub mod optical_flow;
 pub mod optical_flow_odometry;
