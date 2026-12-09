@@ -94,3 +94,43 @@ impl ItermRelaxGuard {
         Ok(error * relax_factor)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        assert!(ItermRelaxConfig::new(0.0, 40.0).is_err());
+        assert!(ItermRelaxConfig::new(15.0, -5.0).is_err());
+        assert!(ItermRelaxConfig::new(f64::NAN, 40.0).is_err());
+        assert!(ItermRelaxConfig::new(15.0, f64::INFINITY).is_err());
+        let cfg = ItermRelaxConfig::new(15.0, 40.0).unwrap();
+        let mut guard = ItermRelaxGuard::new(cfg);
+        assert!(guard.update(f64::NAN, 1.0, 0.01).is_err());
+        assert!(guard.update(0.0, f64::INFINITY, 0.01).is_err());
+        assert!(guard.update(0.0, 1.0, 0.0).is_err());
+    }
+
+    #[test]
+    fn steady_state_passes_error_through() {
+        let cfg = ItermRelaxConfig::new(15.0, 40.0).unwrap();
+        let mut guard = ItermRelaxGuard::new(cfg);
+        let first = guard.update(10.0, 5.0, 0.002).unwrap();
+        let second = guard.update(10.0, 5.0, 0.002).unwrap();
+        assert!((first - 5.0).abs() < 1e-12);
+        assert!((second - 5.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rapid_flip_attenuates_and_recovers_after_reset() {
+        let cfg = ItermRelaxConfig::new(10.0, 30.0).unwrap();
+        let mut guard = ItermRelaxGuard::new(cfg);
+        let _ = guard.update(0.0, 10.0, 0.001).unwrap();
+        let attenuated = guard.update(500.0, 10.0, 0.001).unwrap();
+        assert!(attenuated.abs() < 1e-12);
+        guard.reset();
+        let after_reset = guard.update(500.0, 10.0, 0.001).unwrap();
+        assert!((after_reset - 10.0).abs() < 1e-12);
+    }
+}
