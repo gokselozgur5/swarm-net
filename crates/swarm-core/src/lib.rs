@@ -126,6 +126,7 @@ pub mod sun_heading;
 pub mod swarm_auction_v2;
 pub mod swarm_consensus_raft;
 pub mod swarm_kpi;
+pub mod swarm_partition_merge;
 pub mod swarm_quarantine;
 pub mod swarm_watchdog;
 pub mod tak_sender;
