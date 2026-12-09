@@ -46,7 +46,12 @@ pub fn compute_crab_angle(
     wind_speed_mps: f64,
     wind_dir_rad: f64,
 ) -> Result<CrabAngleResult, CrabAngleError> {
-    validate_inputs(desired_course_rad, airspeed_mps, wind_speed_mps, wind_dir_rad)?;
+    validate_inputs(
+        desired_course_rad,
+        airspeed_mps,
+        wind_speed_mps,
+        wind_dir_rad,
+    )?;
     let rel_wind = wind_dir_rad - desired_course_rad;
     let v_cross = wind_speed_mps * rel_wind.sin();
     let v_tail = wind_speed_mps * rel_wind.cos();
@@ -62,4 +67,50 @@ pub fn compute_crab_angle(
         ground_speed_mps,
         clamped,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            compute_crab_angle(f64::NAN, 10.0, 2.0, 0.0),
+            Err(CrabAngleError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_crab_angle(0.0, 0.0, 2.0, 0.0),
+            Err(CrabAngleError::InvalidAirspeed)
+        );
+        assert_eq!(
+            compute_crab_angle(0.0, 10.0, -1.0, 0.0),
+            Err(CrabAngleError::InvalidAirspeed)
+        );
+    }
+
+    #[test]
+    fn zero_wind_and_tailwind() {
+        let calm = compute_crab_angle(0.5, 20.0, 0.0, 0.0).unwrap();
+        assert!(!calm.clamped);
+        assert!((calm.crab_angle_rad).abs() < 1e-12);
+        assert!((calm.ground_speed_mps - 20.0).abs() < 1e-12);
+
+        let tail = compute_crab_angle(0.0, 20.0, 5.0, 0.0).unwrap();
+        assert!((tail.ground_speed_mps - 25.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn pure_crosswind_and_clamp() {
+        let res = compute_crab_angle(0.0, 20.0, 10.0, FRAC_PI_2).unwrap();
+        assert!(!res.clamped);
+        assert!((res.crab_angle_rad - (-0.5_f64).asin()).abs() < 1e-12);
+        assert!((res.ground_speed_mps - (20.0_f64 * 20.0 - 100.0).sqrt()).abs() < 1e-12);
+
+        let clamped = compute_crab_angle(0.0, 10.0, 15.0, FRAC_PI_2).unwrap();
+        assert!(clamped.clamped);
+        assert!((clamped.crab_angle_rad + FRAC_PI_2).abs() < 1e-12);
+        assert!((clamped.ground_speed_mps).abs() < 1e-12);
+    }
 }
