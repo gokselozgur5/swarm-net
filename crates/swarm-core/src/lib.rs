@@ -656,6 +656,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
+pub mod nmea_gga_parser;
+pub use nmea_gga_parser::{GgaFix, NmeaError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
