@@ -390,4 +390,13 @@ mod tests {
             Err(TetherWinchError::TensionLimitExceeded { .. })
         ));
     }
+
+    #[test]
+    fn test_inclined_slack_span_detects_ground_clearance_violation() {
+        let cfg = TetherWinchConfig::default();
+        let eval = evaluate_tether_envelope(&cfg, 2.0, 30.0, 0.0, 42.0, 64.0, 20.0, 0.0).unwrap();
+        assert_eq!(eval.status, EnvelopeStatus::GroundClearanceViolation);
+        assert!(!eval.is_safe);
+        assert!(eval.lowest_cable_z_m < 0.0);
+    }
 }
