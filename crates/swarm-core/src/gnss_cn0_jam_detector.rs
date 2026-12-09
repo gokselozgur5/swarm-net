@@ -73,7 +73,11 @@ impl GnssCn0JamDetector {
         })
     }
 
-    pub fn evaluate(&mut self, sats_cn0: &[f64], agc_db: f64) -> Result<GnssCn0Report, &'static str> {
+    pub fn evaluate(
+        &mut self,
+        sats_cn0: &[f64],
+        agc_db: f64,
+    ) -> Result<GnssCn0Report, &'static str> {
         if sats_cn0.is_empty() || !agc_db.is_finite() || sats_cn0.iter().any(|v| !v.is_finite()) {
             return Err("invalid satellite C/N0 or AGC reading");
         }
@@ -111,12 +115,48 @@ impl GnssCn0JamDetector {
     fn classify(&self, cn0_drop: f64, agc_drop: f64, sat_count: usize) -> JamSeverity {
         if cn0_drop >= self.config.cn0_drop_crit_db && agc_drop >= self.config.agc_drop_warn_db {
             JamSeverity::Critical
-        } else if cn0_drop >= self.config.cn0_drop_warn_db && agc_drop >= self.config.agc_drop_warn_db {
+        } else if cn0_drop >= self.config.cn0_drop_warn_db
+            && agc_drop >= self.config.agc_drop_warn_db
+        {
             JamSeverity::Jammed
         } else if cn0_drop >= self.config.cn0_drop_warn_db || sat_count < self.config.min_sats {
             JamSeverity::Suspect
         } else {
             JamSeverity::Clear
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let mut bad = GnssCn0Config::default();
+        bad.window_size = 0;
+        assert!(GnssCn0JamDetector::new(bad).is_err());
+
+        let mut det = GnssCn0JamDetector::new(GnssCn0Config::default()).unwrap();
+        assert!(det.evaluate(&[], 30.0).is_err());
+        assert!(det.evaluate(&[f64::NAN, 42.0], 30.0).is_err());
+        assert!(det.evaluate(&[42.0; 6], f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn detects_jamming_and_freezes_baseline() {
+        let mut det = GnssCn0JamDetector::new(GnssCn0Config::default()).unwrap();
+        let clear = det.evaluate(&[45.0; 6], 35.0).unwrap();
+        assert_eq!(clear.severity, JamSeverity::Clear);
+
+        let suspect = det.evaluate(&[38.0; 6], 34.0).unwrap();
+        assert_eq!(suspect.severity, JamSeverity::Suspect);
+
+        let jammed = det.evaluate(&[38.0; 6], 30.0).unwrap();
+        assert_eq!(jammed.severity, JamSeverity::Jammed);
+
+        let critical = det.evaluate(&[31.0; 6], 29.0).unwrap();
+        assert_eq!(critical.severity, JamSeverity::Critical);
+        assert!((critical.baseline_cn0_db_hz - 45.0).abs() < 1e-6);
     }
 }
