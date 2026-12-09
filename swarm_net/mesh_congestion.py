@@ -263,7 +263,6 @@ class MeshCongestionController:
 
     def _enqueue_tracked(self, packet: MeshPacket) -> Tuple[bool, List[str]]:
         validate_packet(packet)
-        self.bucket.refill(packet.timestamp_s)
         if float(packet.size_bytes) > self.config.burst_bytes:
             self._record_drop(packet, "dropped_budget")
             return False, [packet.packet_id]
