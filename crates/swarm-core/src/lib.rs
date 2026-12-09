@@ -609,6 +609,7 @@ pub use quad_motor_mixer::{
 };
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
+pub mod polygon_geofence_check;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
