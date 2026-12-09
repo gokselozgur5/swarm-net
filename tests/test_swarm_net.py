@@ -3083,16 +3083,17 @@ class TestSwarmNet(unittest.TestCase):
 
     def test_wrapped_priority_is_walked(self) -> None:
         """An order priority stored in a one-item sequence must be walked."""
-        for priority in ([1], (1,)):
-            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
-            order = Task("go", Vec3(40.0, 0.0, 10.0), priority=priority)
-            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
-            sim.step(dt=1.0)
-            self.assertEqual(sim.sim_time, 1.0)
-            self.assertEqual(drones["d1"].position.x, 10.0)
-            self.assertEqual(drones["d1"].position.y, 0.0)
-            self.assertEqual(order.assigned_to, "d1")
-            self.assertFalse(order.completed)
+        for name, priority in (("list", [1]), ("tuple", (1,))):
+            with self.subTest(representation=name):
+                drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+                order = Task("go", Vec3(40.0, 0.0, 10.0), priority=priority)
+                sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+                sim.step(dt=1.0)
+                self.assertEqual(sim.sim_time, 1.0)
+                self.assertEqual(drones["d1"].position.x, 10.0)
+                self.assertEqual(drones["d1"].position.y, 0.0)
+                self.assertEqual(order.assigned_to, "d1")
+                self.assertFalse(order.completed)
         drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
         low = Task("low", Vec3(40.0, 0.0, 10.0), priority=1)
         sim = SwarmSimulation(drones, {"low": low}, speed_mps=10.0)
@@ -3124,16 +3125,17 @@ class TestSwarmNet(unittest.TestCase):
 
     def test_wrapped_speed_is_walked(self) -> None:
         """A speed stored in a one-item sequence must still walk the order."""
-        for speed in ([10.0], (10.0,)):
-            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
-            order = Task("go", Vec3(40.0, 0.0, 10.0))
-            sim = SwarmSimulation(drones, {"go": order}, speed_mps=speed)
-            sim.step(dt=1.0)
-            self.assertEqual(sim.sim_time, 1.0)
-            self.assertEqual(drones["d1"].position.x, 10.0)
-            self.assertEqual(drones["d1"].position.y, 0.0)
-            self.assertEqual(order.assigned_to, "d1")
-            self.assertFalse(order.completed)
+        for name, speed in (("list", [10.0]), ("tuple", (10.0,))):
+            with self.subTest(representation=name):
+                drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+                order = Task("go", Vec3(40.0, 0.0, 10.0))
+                sim = SwarmSimulation(drones, {"go": order}, speed_mps=speed)
+                sim.step(dt=1.0)
+                self.assertEqual(sim.sim_time, 1.0)
+                self.assertEqual(drones["d1"].position.x, 10.0)
+                self.assertEqual(drones["d1"].position.y, 0.0)
+                self.assertEqual(order.assigned_to, "d1")
+                self.assertFalse(order.completed)
         drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
         order = Task("go", Vec3(40.0, 0.0, 10.0))
         sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
@@ -3151,16 +3153,17 @@ class TestSwarmNet(unittest.TestCase):
 
     def test_wrapped_duration_is_walked(self) -> None:
         """A step duration stored in a one-item sequence must still walk the order."""
-        for dt in ([1.0], (1.0,)):
-            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
-            order = Task("go", Vec3(40.0, 0.0, 10.0))
-            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
-            sim.step(dt=dt)
-            self.assertEqual(sim.sim_time, 1.0)
-            self.assertEqual(drones["d1"].position.x, 10.0)
-            self.assertEqual(drones["d1"].position.y, 0.0)
-            self.assertEqual(order.assigned_to, "d1")
-            self.assertFalse(order.completed)
+        for name, dt in (("list", [1.0]), ("tuple", (1.0,))):
+            with self.subTest(representation=name):
+                drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+                order = Task("go", Vec3(40.0, 0.0, 10.0))
+                sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+                sim.step(dt=dt)
+                self.assertEqual(sim.sim_time, 1.0)
+                self.assertEqual(drones["d1"].position.x, 10.0)
+                self.assertEqual(drones["d1"].position.y, 0.0)
+                self.assertEqual(order.assigned_to, "d1")
+                self.assertFalse(order.completed)
         drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
         sim = SwarmSimulation(drones, {})
         with self.assertRaises(ValueError):
