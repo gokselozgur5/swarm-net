@@ -95,8 +95,16 @@ impl CubicBezier3D {
         ];
         let v_norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
         let c_norm = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
-        let curvature = if v_norm > 1e-12 { c_norm / v_norm.powi(3) } else { 0.0 };
-        Ok(BezierSample { position, velocity: v, curvature })
+        let curvature = if v_norm > 1e-12 {
+            c_norm / v_norm.powi(3)
+        } else {
+            0.0
+        };
+        Ok(BezierSample {
+            position,
+            velocity: v,
+            curvature,
+        })
     }
 
     /// Approximates total arc length using composite Simpson's rule.
@@ -109,9 +117,68 @@ impl CubicBezier3D {
         for k in 0..=steps {
             let v = self.velocity(k as f64 * h)?;
             let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-            let weight = if k == 0 || k == steps { 1.0 } else if k % 2 == 1 { 4.0 } else { 2.0 };
+            let weight = if k == 0 || k == steps {
+                1.0
+            } else if k % 2 == 1 {
+                4.0
+            } else {
+                2.0
+            };
             sum += weight * speed;
         }
         Ok(sum * h / 3.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_finite_and_invalid_params() {
+        assert_eq!(
+            CubicBezier3D::new([f64::NAN, 0.0, 0.0], [0.0; 3], [0.0; 3], [1.0; 3]),
+            Err(BezierError::NonFiniteControlPoint)
+        );
+        let c = CubicBezier3D::new([0.0; 3], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 0.0, 0.0])
+            .unwrap();
+        assert_eq!(c.position(-0.1), Err(BezierError::InvalidParameter));
+        assert_eq!(c.position(1.1), Err(BezierError::InvalidParameter));
+        assert_eq!(
+            c.position(f64::INFINITY),
+            Err(BezierError::InvalidParameter)
+        );
+        assert_eq!(c.arc_length(3), Err(BezierError::InvalidSteps));
+        assert_eq!(c.arc_length(0), Err(BezierError::InvalidSteps));
+    }
+
+    #[test]
+    fn straight_line_endpoints_zero_curvature_and_exact_length() {
+        let c = CubicBezier3D::new(
+            [0.0, 0.0, 0.0],
+            [1.0, 2.0, 2.0],
+            [2.0, 4.0, 4.0],
+            [3.0, 6.0, 6.0],
+        )
+        .unwrap();
+        assert_eq!(c.position(0.0).unwrap(), [0.0, 0.0, 0.0]);
+        assert_eq!(c.position(1.0).unwrap(), [3.0, 6.0, 6.0]);
+        let s = c.sample(0.5).unwrap();
+        assert!(s.curvature.abs() < 1e-12);
+        assert!((c.arc_length(10).unwrap() - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn curved_3d_path_has_positive_curvature() {
+        let c = CubicBezier3D::new(
+            [0.0, 0.0, 0.0],
+            [0.0, 2.0, 0.0],
+            [2.0, 2.0, 1.0],
+            [2.0, 0.0, 2.0],
+        )
+        .unwrap();
+        let s = c.sample(0.5).unwrap();
+        assert!(s.curvature > 0.0);
+        assert!(c.arc_length(20).unwrap() > (2.0_f64.powi(2) + 2.0_f64.powi(2)).sqrt());
     }
 }
