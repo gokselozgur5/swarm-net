@@ -53,3 +53,13 @@ def test_snr_link_budget_positive():
 def test_snr_invalid_bandwidth():
     with pytest.raises(ValueError):
         snr_link_budget_db(20.0, 0.0, 0.0, 100.0, 2.4e9, 0.0)
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_inputs_raise_value_error(bad):
+    with pytest.raises(ValueError):
+        friis_path_loss_db(bad, 2.4e9)
+    with pytest.raises(ValueError):
+        fresnel_radius_m(bad, 500.0, 2.4e9)
+    with pytest.raises(ValueError):
+        snr_link_budget_db(20.0, 0.0, 0.0, 100.0, 2.4e9, bad)
