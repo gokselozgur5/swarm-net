@@ -506,4 +506,17 @@ mod tests {
             other => panic!("expected DopplerLimitExceeded, got {other:?}"),
         }
     }
+
+    #[test]
+    fn rejects_python_frame_with_sync_word_not_found() {
+        let modem = AcousticModem::new(AcousticModemConfig::default()).unwrap();
+        // Python build_frame(b"HELLO", seq=7) with Python sync word 0x2DD4.
+        let py_frame: [u8; 13] = [
+            0xaa, 0xaa, 0x2d, 0xd4, 0x07, 0x05, 0x48, 0x45, 0x4c, 0x4c, 0x4f, 0xf3, 0x51,
+        ];
+        assert_eq!(
+            modem.decode_packet(&py_frame),
+            Err(AcousticModemError::SyncWordNotFound)
+        );
+    }
 }
