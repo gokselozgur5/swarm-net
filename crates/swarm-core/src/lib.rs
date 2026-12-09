@@ -130,6 +130,7 @@ pub mod rf_prop;
 pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rssi_kalman_smoother;
+pub mod rth_energy_corridor;
 pub mod rtk_gps;
 pub mod safe_landing_scorer;
 pub mod sar_grid;
