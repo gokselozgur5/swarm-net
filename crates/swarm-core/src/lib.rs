@@ -505,7 +505,8 @@ pub use wind_estimator_ekf::{
 
 pub mod formation_leader_elect;
 pub use formation_leader_elect::{
-    is_valid_candidate, ElectionResult, ElectionWeights, LeaderCandidate,
+    elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
+    LeaderCandidate,
 };
 
 #[cfg(test)]
