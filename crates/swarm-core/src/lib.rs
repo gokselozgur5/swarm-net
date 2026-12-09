@@ -559,6 +559,7 @@ pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
     compute_loiter_orbit, LoiterOrbitCommand, LoiterOrbitConfig, LoiterOrbitError, OrbitDirection,
 };
+<<<<<<< HEAD
 pub mod rf_fresnel_clearance;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
 pub mod terrain_los_occlusion;
@@ -629,6 +630,8 @@ pub mod imu_temp_compensator;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
+pub mod rotor_rpm_governor;
+pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
