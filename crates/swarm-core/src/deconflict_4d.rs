@@ -43,11 +43,43 @@ pub enum DeconflictError {
     UnresolvableConflict(String, String),
 }
 
+impl DeconflictConfig {
+    /// Validates finite positive separation/sample step, and shift parameters when required.
+    pub fn validate(&self, require_shift: bool) -> Result<(), DeconflictError> {
+        if !(self.min_separation_m.is_finite() && self.min_separation_m > 0.0)
+            || !(self.sample_dt_s.is_finite() && self.sample_dt_s > 0.0)
+        {
+            return Err(DeconflictError::InvalidConfig(
+                "separation and sample_dt must be finite and positive",
+            ));
+        }
+        if require_shift
+            && (!(self.shift_step_s.is_finite() && self.shift_step_s > 0.0) || self.max_shifts == 0)
+        {
+            return Err(DeconflictError::InvalidConfig(
+                "shift_step_s and max_shifts must be finite and positive",
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl Trajectory4D {
-    /// Validates that the trajectory is non-empty and strictly time-ordered.
+    /// Validates that the trajectory is non-empty, finite, and time-ordered.
     pub fn validate(&self) -> Result<(), DeconflictError> {
         if self.waypoints.is_empty() {
             return Err(DeconflictError::EmptyTrajectory(self.id.clone()));
+        }
+        for w in &self.waypoints {
+            if !(w.time_s.is_finite()
+                && w.pos.x.is_finite()
+                && w.pos.y.is_finite()
+                && w.pos.z.is_finite())
+            {
+                return Err(DeconflictError::InvalidConfig(
+                    "waypoint time and position must be finite",
+                ));
+            }
         }
         for w in self.waypoints.windows(2) {
             if w[1].time_s < w[0].time_s {
@@ -84,11 +116,7 @@ pub fn detect_conflicts(
     trajectories: &[Trajectory4D],
     cfg: DeconflictConfig,
 ) -> Result<Vec<Conflict4D>, DeconflictError> {
-    if cfg.min_separation_m <= 0.0 || cfg.sample_dt_s <= 0.0 {
-        return Err(DeconflictError::InvalidConfig(
-            "separation and sample_dt must be positive",
-        ));
-    }
+    cfg.validate(false)?;
     for t in trajectories {
         t.validate()?;
     }
@@ -106,12 +134,14 @@ pub fn detect_conflicts(
 fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> Option<Conflict4D> {
     let t_start = a.waypoints.first()?.time_s.max(b.waypoints.first()?.time_s);
     let t_end = a.waypoints.last()?.time_s.min(b.waypoints.last()?.time_s);
-    if t_start > t_end {
+    let span = t_end - t_start;
+    if t_start > t_end || !span.is_finite() {
         return None;
     }
+    let steps = ((span + 1e-9) / cfg.sample_dt_s).floor() as usize;
     let mut best: Option<Conflict4D> = None;
-    let mut t = t_start;
-    while t <= t_end + 1e-9 {
+    for k in 0..=steps {
+        let t = t_start + (k as f64) * cfg.sample_dt_s;
         if let (Some(pa), Some(pb)) = (a.position_at(t), b.position_at(t)) {
             let d = pa.sub(pb).norm();
             if d < cfg.min_separation_m && best.as_ref().is_none_or(|c| d < c.distance_m) {
@@ -123,7 +153,6 @@ fn pair_conflict(a: &Trajectory4D, b: &Trajectory4D, cfg: DeconflictConfig) -> O
                 });
             }
         }
-        t += cfg.sample_dt_s;
     }
     best
 }
@@ -133,11 +162,7 @@ pub fn deconflict_trajectories(
     trajectories: &[Trajectory4D],
     cfg: DeconflictConfig,
 ) -> Result<Vec<Trajectory4D>, DeconflictError> {
-    if cfg.shift_step_s <= 0.0 || cfg.max_shifts == 0 {
-        return Err(DeconflictError::InvalidConfig(
-            "shift_step_s and max_shifts must be positive",
-        ));
-    }
+    cfg.validate(true)?;
     let mut resolved = trajectories.to_vec();
     for t in &resolved {
         t.validate()?;
