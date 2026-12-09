@@ -467,8 +467,14 @@ class OpticalBeaconTracker:
 
     def localize_all(self, force_2d: Optional[bool] = None) -> dict[int, OpticalLocalization]:
         """Triangulate all tracked beacons that have at least 2 bearing rays."""
-        return {
-            bid: triangulate_bearings(obs, self.triangulation_config, force_2d=force_2d, beacon_id=bid)
-            for bid, obs in sorted(self._observations.items())
-            if len(obs) >= 2
-        }
+        results: dict[int, OpticalLocalization] = {}
+        for bid, obs in sorted(self._observations.items()):
+            if len(obs) < 2:
+                continue
+            try:
+                results[bid] = triangulate_bearings(
+                    obs, self.triangulation_config, force_2d=force_2d, beacon_id=bid
+                )
+            except ValueError:
+                continue
+        return results
