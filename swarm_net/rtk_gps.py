@@ -46,6 +46,8 @@ def nmea_checksum(sentence: str) -> int:
 def _dm_to_deg(raw: str, hemi: str) -> float:
     """Convert NMEA ddmm.mmmm or dddmm.mmmm string to signed decimal degrees."""
     dot = raw.index(".")
+    if dot < 2:
+        raise ValueError(f"Invalid NMEA coordinate: {raw!r}")
     deg_digits = dot - 2
     deg = float(raw[:deg_digits])
     minutes = float(raw[deg_digits:])
@@ -88,6 +90,12 @@ def apply_baseline_correction(
 ) -> GgaFix:
     """Apply local NEU baseline offset in meters to a GGA fix."""
     import math
+
+    if not all(
+        math.isfinite(v)
+        for v in (fix.lat_deg, fix.lon_deg, north_m, east_m, up_m)
+    ):
+        raise ValueError("Fix coordinates and baseline offsets must be finite")
 
     earth_r = 6378137.0
     d_lat = math.degrees(north_m / earth_r)
