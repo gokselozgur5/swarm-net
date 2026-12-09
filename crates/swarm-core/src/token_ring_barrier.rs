@@ -94,20 +94,35 @@ mod tests {
     #[test]
     fn rejects_zero_quorum_and_invalid_timeout() {
         assert_eq!(
-            TokenRingBarrier::new(BarrierConfig { quorum_size: 0, timeout_sec: 1.0 }, 0.0)
-                .unwrap_err(),
+            TokenRingBarrier::new(
+                BarrierConfig {
+                    quorum_size: 0,
+                    timeout_sec: 1.0
+                },
+                0.0
+            )
+            .unwrap_err(),
             BarrierError::ZeroQuorum
         );
         assert_eq!(
-            TokenRingBarrier::new(BarrierConfig { quorum_size: 2, timeout_sec: -0.5 }, 0.0)
-                .unwrap_err(),
+            TokenRingBarrier::new(
+                BarrierConfig {
+                    quorum_size: 2,
+                    timeout_sec: -0.5
+                },
+                0.0
+            )
+            .unwrap_err(),
             BarrierError::InvalidTimeout
         );
     }
 
     #[test]
     fn releases_on_quorum_and_advances_phase() {
-        let cfg = BarrierConfig { quorum_size: 2, timeout_sec: 5.0 };
+        let cfg = BarrierConfig {
+            quorum_size: 2,
+            timeout_sec: 5.0,
+        };
         let mut barrier = TokenRingBarrier::new(cfg, 0.0).unwrap();
         assert_eq!(barrier.arrive(1, 1.0), BarrierState::Waiting);
         assert_eq!(barrier.arrive(1, 1.5), BarrierState::Waiting);
@@ -119,7 +134,10 @@ mod tests {
 
     #[test]
     fn releases_on_timeout() {
-        let cfg = BarrierConfig { quorum_size: 3, timeout_sec: 2.0 };
+        let cfg = BarrierConfig {
+            quorum_size: 3,
+            timeout_sec: 2.0,
+        };
         let mut barrier = TokenRingBarrier::new(cfg, 10.0).unwrap();
         assert_eq!(barrier.arrive(1, 11.0), BarrierState::Waiting);
         assert_eq!(barrier.poll(12.0), BarrierState::ReleasedByTimeout);
