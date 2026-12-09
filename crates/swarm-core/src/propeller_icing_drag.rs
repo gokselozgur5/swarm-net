@@ -56,3 +56,34 @@ pub fn validate_inputs(
     }
     Ok(())
 }
+
+pub fn estimate_icing_drag(
+    lwc_g_m3: f64,
+    exposure_s: f64,
+    temp_c: f64,
+    base_hover_margin: f64,
+    config: &IcingDragConfig,
+) -> Result<IcingDragEstimate, IcingDragError> {
+    validate_inputs(lwc_g_m3, exposure_s, temp_c, base_hover_margin)?;
+
+    let in_icing_band =
+        temp_c <= config.icing_temp_upper_c && temp_c >= config.icing_temp_lower_c;
+    let ice_thickness_mm = if in_icing_band {
+        config.accretion_rate_coeff * lwc_g_m3 * (exposure_s / 60.0)
+    } else {
+        0.0
+    };
+
+    let drag_factor = 1.0 + config.drag_penalty_coeff * ice_thickness_mm;
+    let power_penalty_factor = 1.0 + config.power_penalty_coeff * ice_thickness_mm;
+    let effective_hover_margin = (base_hover_margin / power_penalty_factor).max(0.0);
+    let safety_alert = effective_hover_margin < config.min_hover_margin_ratio;
+
+    Ok(IcingDragEstimate {
+        ice_thickness_mm,
+        drag_factor,
+        power_penalty_factor,
+        effective_hover_margin,
+        safety_alert,
+    })
+}
