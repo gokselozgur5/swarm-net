@@ -119,3 +119,10 @@ def test_non_finite_dem_elevations_are_rejected() -> None:
     # Infinite elevation must also be rejected.
     with pytest.raises(ValueError, match="finite"):
         sample_lookahead_profile(lambda _x, _y: float("inf"), Vec3(0.0, 0.0, 125.0), vel, cfg)
+
+
+def test_non_finite_config_values_are_rejected() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        TerrainFollowingController(TerrainFollowingConfig(target_agl_m=float("nan")))
+    with pytest.raises(ValueError, match="finite"):
+        TerrainFollowingController(TerrainFollowingConfig(max_climb_rate_mps=float("inf")))
