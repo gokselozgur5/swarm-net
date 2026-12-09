@@ -572,4 +572,38 @@ mod tests {
         assert_eq!(unrec.mode, FaultRecoveryMode::Unrecoverable);
         assert_eq!(unrec.rotor_thrusts_n, [0.0; 6]);
     }
+
+    #[test]
+    fn rejects_health_mask_from_mismatched_airframe() {
+        let quad_cfg = RotorConfig {
+            airframe: AirframeType::QuadX,
+            hover_thrust_n: 20.0,
+            min_rotor_thrust_n: 0.2,
+            ..RotorConfig::default()
+        };
+        let hex_mask = RotorHealthMask::from_mask(AirframeType::HexX, 0b11_1111).unwrap();
+        let quad_cmd = WrenchCommand {
+            thrust_n: 20.0,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
+        assert!(matches!(
+            evaluate_rotor_fault(&quad_cfg, hex_mask, quad_cmd),
+            Err(RotorFaultError::InvalidMask(_))
+        ));
+
+        let hex_cfg = RotorConfig::default();
+        let quad_mask = RotorHealthMask::from_mask(AirframeType::QuadX, 0b1111).unwrap();
+        let hex_cmd = WrenchCommand {
+            thrust_n: hex_cfg.hover_thrust_n,
+            roll_nm: 0.0,
+            pitch_nm: 0.0,
+            yaw_nm: 0.0,
+        };
+        assert!(matches!(
+            evaluate_rotor_fault(&hex_cfg, quad_mask, hex_cmd),
+            Err(RotorFaultError::InvalidMask(_))
+        ));
+    }
 }
