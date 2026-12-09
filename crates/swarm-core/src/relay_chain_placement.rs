@@ -43,3 +43,49 @@ pub fn validate_inputs(src: Point3D, dst: Point3D, cfg: &RelayConfig) -> Result<
     }
     Ok(())
 }
+
+fn distance_3d(a: Point3D, b: Point3D) -> f64 {
+    let dx = b.x - a.x;
+    let dy = b.y - a.y;
+    let dz = b.z - a.z;
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+pub fn plan_relay_chain(
+    src: Point3D,
+    dst: Point3D,
+    cfg: &RelayConfig,
+) -> Result<RelayPlan, RelayError> {
+    validate_inputs(src, dst, cfg)?;
+    let total_dist = distance_3d(src, dst);
+    if total_dist == 0.0 || total_dist <= cfg.max_hop_distance_m {
+        return Ok(RelayPlan {
+            relays: Vec::new(),
+            hop_count: 1,
+            hop_distance_m: total_dist,
+        });
+    }
+    let hop_count = (total_dist / cfg.max_hop_distance_m).ceil() as usize;
+    let needed = hop_count - 1;
+    if needed > cfg.max_relays {
+        return Err(RelayError::ExceedsMaxRelays {
+            needed,
+            max_relays: cfg.max_relays,
+        });
+    }
+    let relays = (1..hop_count)
+        .map(|i| {
+            let t = (i as f64) / (hop_count as f64);
+            Point3D {
+                x: src.x + (dst.x - src.x) * t,
+                y: src.y + (dst.y - src.y) * t,
+                z: (src.z + (dst.z - src.z) * t).max(cfg.min_altitude_m),
+            }
+        })
+        .collect();
+    Ok(RelayPlan {
+        relays,
+        hop_count,
+        hop_distance_m: total_dist / (hop_count as f64),
+    })
+}
