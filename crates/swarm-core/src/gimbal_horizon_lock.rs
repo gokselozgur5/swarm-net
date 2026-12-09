@@ -43,7 +43,12 @@ impl GimbalLimits {
         if roll_min_deg > roll_max_deg || pitch_min_deg > pitch_max_deg {
             return Err(GimbalError::InvalidLimits);
         }
-        Ok(Self { roll_min_deg, roll_max_deg, pitch_min_deg, pitch_max_deg })
+        Ok(Self {
+            roll_min_deg,
+            roll_max_deg,
+            pitch_min_deg,
+            pitch_max_deg,
+        })
     }
 }
 
@@ -74,11 +79,15 @@ pub fn compute_horizon_lock(
     }
     let raw_roll = target_roll_deg - vehicle_roll_deg;
     let raw_pitch = target_pitch_deg - vehicle_pitch_deg;
-    let (roll_deg, roll_saturated) =
-        clamp_axis(raw_roll, limits.roll_min_deg, limits.roll_max_deg);
+    let (roll_deg, roll_saturated) = clamp_axis(raw_roll, limits.roll_min_deg, limits.roll_max_deg);
     let (pitch_deg, pitch_saturated) =
         clamp_axis(raw_pitch, limits.pitch_min_deg, limits.pitch_max_deg);
-    Ok(GimbalCommand { roll_deg, pitch_deg, roll_saturated, pitch_saturated })
+    Ok(GimbalCommand {
+        roll_deg,
+        pitch_deg,
+        roll_saturated,
+        pitch_saturated,
+    })
 }
 
 #[cfg(test)]
@@ -87,8 +96,14 @@ mod tests {
 
     #[test]
     fn test_limits_validation() {
-        assert_eq!(GimbalLimits::new(f64::NAN, 30.0, -30.0, 30.0), Err(GimbalError::NonFiniteInput));
-        assert_eq!(GimbalLimits::new(-30.0, 30.0, 10.0, 5.0), Err(GimbalError::InvalidLimits));
+        assert_eq!(
+            GimbalLimits::new(f64::NAN, 30.0, -30.0, 30.0),
+            Err(GimbalError::NonFiniteInput)
+        );
+        assert_eq!(
+            GimbalLimits::new(-30.0, 30.0, 10.0, 5.0),
+            Err(GimbalError::InvalidLimits)
+        );
         assert!(GimbalLimits::new(-30.0, 30.0, -45.0, 45.0).is_ok());
     }
 
