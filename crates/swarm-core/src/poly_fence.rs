@@ -113,4 +113,25 @@ mod tests {
         assert!(fence.is_allowed(15.0, 5.0, 20.0));
         assert!(fence.is_allowed(5.0, 5.0, 60.0));
     }
+
+    #[test]
+    fn all_edges_and_vertices_count_as_inside() {
+        let keep_in = square_fence(FenceMode::KeepIn);
+        let keep_out = square_fence(FenceMode::KeepOut);
+        let boundary = [
+            (0.0, 5.0),
+            (5.0, 0.0),
+            (10.0, 5.0),
+            (5.0, 10.0),
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+        ];
+        for (x, y) in boundary {
+            assert!(keep_in.contains_2d(x, y), "contains_2d({x}, {y})");
+            assert!(keep_in.is_allowed(x, y, 20.0), "keep_in({x}, {y})");
+            assert!(!keep_out.is_allowed(x, y, 20.0), "keep_out({x}, {y})");
+        }
+    }
 }
