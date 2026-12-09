@@ -582,6 +582,7 @@ pub use swarm_task_rebalance::{
     swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
     TaskMigration,
 };
+<<<<<<< HEAD
 pub mod mag_declination_grid;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
@@ -621,6 +622,10 @@ pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
 pub mod vtx_channel_deconflict;
+pub mod wind_gust_detector;
+pub use wind_gust_detector::{
+    WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
