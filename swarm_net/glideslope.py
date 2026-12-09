@@ -67,7 +67,11 @@ class ApproachCorridor:
 
 @dataclass(frozen=True)
 class GlideslopeError:
-    """3D glideslope geometry errors relative to the approach corridor."""
+    """3D glideslope geometry errors relative to the approach corridor.
+
+    ``lateral_error_m`` is positive when the aircraft is to the right of the
+    inbound course (matching Rust ``cross_track_err_m``).
+    """
 
     along_track_m: float
     lateral_error_m: float
@@ -84,11 +88,11 @@ def _validate_vec3(v: Vec3, name: str) -> None:
 
 
 def _corridor_axes(heading_rad: float) -> tuple[float, float, float, float]:
-    """Return unit (fwd_x, fwd_y, left_x, left_y) axes for inbound heading."""
+    """Return unit (fwd_x, fwd_y, right_x, right_y) axes for inbound heading."""
     if not math.isfinite(heading_rad):
         raise ValueError("approach_heading_rad must be finite")
     fwd_x, fwd_y = math.cos(heading_rad), math.sin(heading_rad)
-    return fwd_x, fwd_y, -fwd_y, fwd_x
+    return fwd_x, fwd_y, fwd_y, -fwd_x
 
 
 def compute_glideslope_error(
@@ -98,10 +102,10 @@ def compute_glideslope_error(
     validate_glideslope_config(cfg)
     _validate_vec3(pos, "pos")
     _validate_vec3(corridor.touchdown, "touchdown")
-    fwd_x, fwd_y, left_x, left_y = _corridor_axes(corridor.approach_heading_rad)
+    fwd_x, fwd_y, right_x, right_y = _corridor_axes(corridor.approach_heading_rad)
     dx, dy = pos.x - corridor.touchdown.x, pos.y - corridor.touchdown.y
     along_track = -(dx * fwd_x + dy * fwd_y)
-    lateral_err = dx * left_x + dy * left_y
+    lateral_err = dx * right_x + dy * right_y
     height_td = pos.z - corridor.touchdown.z
     nominal_alt = max(0.0, along_track) * math.tan(math.radians(cfg.glideslope_deg))
     angle_err = (
@@ -222,7 +226,7 @@ class GlideslopeController:
     def step(self, pos: Vec3, vel: Vec3) -> GlideslopeCommand:
         """Compute 3D velocity command, approach phase, and go-around status."""
         err = compute_glideslope_error(pos, self.corridor, self.config)
-        fwd_x, fwd_y, left_x, left_y = _corridor_axes(self.corridor.approach_heading_rad)
+        fwd_x, fwd_y, right_x, right_y = _corridor_axes(self.corridor.approach_heading_rad)
         if not self.go_around_latched and err.height_above_touchdown_m <= self.config.touchdown_altitude_m and abs(err.lateral_error_m) <= self.config.max_lateral_error_m and abs(err.along_track_m) <= self.config.max_lateral_error_m:
             return GlideslopeCommand(ApproachPhase.TOUCHDOWN, Vec3(0.0, 0.0, 0.0), 0.0, err, GoAroundStatus(False, None))
         in_flare = 0.0 < err.height_above_touchdown_m <= self.config.flare_altitude_m and err.along_track_m >= -self.config.max_lateral_error_m
@@ -236,6 +240,6 @@ class GlideslopeController:
         vz_cmd = compute_descent_rate_cmd(err, self.config, flare)
         v_lat = -self.config.kp_lateral * err.lateral_error_m
         v_fwd = self.config.approach_speed_mps if err.along_track_m > 0.0 else 0.0
-        v_cmd = Vec3(fwd_x * v_fwd + left_x * v_lat, fwd_y * v_fwd + left_y * v_lat, vz_cmd)
+        v_cmd = Vec3(fwd_x * v_fwd + right_x * v_lat, fwd_y * v_fwd + right_y * v_lat, vz_cmd)
         phase = ApproachPhase.FLARE if in_flare else ApproachPhase.APPROACH
         return GlideslopeCommand(phase, v_cmd, -vz_cmd, err, status)

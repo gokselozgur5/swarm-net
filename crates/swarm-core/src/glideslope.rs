@@ -155,6 +155,7 @@ impl GlideslopeConfig {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GlideslopeErrorMetrics {
     pub along_track_rem_m: f64,
+    /// Signed cross-track error in meters (positive to the right of the inbound course).
     pub cross_track_err_m: f64,
     pub agl_m: f64,
     pub reference_alt_m: f64,
@@ -288,6 +289,7 @@ pub struct GlideslopeCommand {
     pub phase: ApproachPhase,
     pub velocity_cmd: Vec3,
     pub vertical_err_m: f64,
+    /// Signed cross-track error in meters (positive to the right of the inbound course).
     pub cross_track_err_m: f64,
     pub go_around_reason: Option<GoAroundReason>,
 }
