@@ -70,3 +70,14 @@ def test_evaluate_sling_envelope_nominal_and_violation_modes() -> None:
     assert "cable_slack_risk" in wild.violations
     heavy = evaluate_sling_envelope(SlingState(0.0, 0.0, 4.0, 0.0), cfg)
     assert "cable_overload_risk" in heavy.violations
+
+
+def test_validate_sling_config_rejects_nonfinite_fields() -> None:
+    for bad_cfg in (
+        SlingConfig(cable_length_m=math.nan),
+        SlingConfig(payload_mass_kg=math.inf),
+        SlingConfig(angle_gain=math.nan),
+        SlingConfig(rate_gain=math.inf),
+    ):
+        with pytest.raises(ValueError):
+            validate_sling_config(bad_cfg)
