@@ -533,4 +533,20 @@ mod tests {
         assert!(gentle_cmd.climb_rate_mps < 0.0);
         assert!(gentle_cmd.climb_rate_mps >= -cfg.max_descent_rate_mps);
     }
+
+    #[test]
+    fn compute_climb_rate_cmd_rejects_non_finite_analysis_fields() {
+        let cfg = TerrainFollowingConfig::default();
+        let bad_required = ProfileAnalysis {
+            max_terrain_elevation_m: 10.0,
+            ridge_distance_m: 20.0,
+            min_predicted_agl_m: 30.0,
+            required_msl_m: f64::NAN,
+            slope_rad: 0.0,
+        };
+        assert_eq!(
+            compute_climb_rate_cmd(50.0, 40.0, &bad_required, 10.0, &cfg),
+            Err(TerrainFollowingError::NonFiniteInput)
+        );
+    }
 }
