@@ -48,3 +48,64 @@ pub(crate) fn validate_inputs(
     }
     Ok(())
 }
+
+/// Fits a unit-normal plane through three points, orienting normal upward (+Z).
+pub fn fit_plane_triplet(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> Option<GroundPlane> {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let mut n = [
+        ab[1] * ac[2] - ab[2] * ac[1],
+        ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0],
+    ];
+    let norm = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if norm <= 1e-12 {
+        return None;
+    }
+    let sign = if n[2] < 0.0 { -1.0 } else { 1.0 };
+    n = [sign * n[0] / norm, sign * n[1] / norm, sign * n[2] / norm];
+    let d = -(n[0] * a[0] + n[1] * a[1] + n[2] * a[2]);
+    Some(GroundPlane { normal: n, d })
+}
+
+/// Deterministic RANSAC ground-plane fitter and inlier/obstacle classifier.
+pub fn fit_ground_ransac(
+    points: &[[f64; 3]],
+    cfg: RansacConfig,
+) -> Result<RansacResult, RansacError> {
+    validate_inputs(points, cfg)?;
+    let mut best: Option<(usize, GroundPlane)> = None;
+    for i in 0..points.len() {
+        for j in (i + 1)..points.len() {
+            for k in (j + 1)..points.len() {
+                let Some(plane) = fit_plane_triplet(points[i], points[j], points[k]) else {
+                    continue;
+                };
+                if plane.normal[2] < cfg.min_up_cos {
+                    continue;
+                }
+                let count = points
+                    .iter()
+                    .filter(|p| {
+                        (plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d).abs()
+                            <= cfg.distance_threshold
+                    })
+                    .count();
+                if best.map_or(true, |(b_cnt, _)| count > b_cnt) {
+                    best = Some((count, plane));
+                }
+            }
+        }
+    }
+    let (_, plane) = best.ok_or(RansacError::NoValidPlane)?;
+    let (mut inlier_indices, mut obstacle_indices) = (Vec::new(), Vec::new());
+    for (idx, p) in points.iter().enumerate() {
+        let dist = (plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d).abs();
+        if dist <= cfg.distance_threshold {
+            inlier_indices.push(idx);
+        } else {
+            obstacle_indices.push(idx);
+        }
+    }
+    Ok(RansacResult { plane, inlier_indices, obstacle_indices })
+}
