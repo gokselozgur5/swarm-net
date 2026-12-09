@@ -71,4 +71,40 @@ impl LipoDcirEstimator {
             None
         }
     }
+
+    /// Updates the EWMA DCIR estimate with a new load step and returns the snapshot if valid.
+    pub fn update(&mut self, delta_v: f64, delta_i: f64) -> Option<LipoDcirSnapshot> {
+        let r_sample = self.valid_step(delta_v, delta_i)?;
+        let alpha = self.config.ewma_alpha.clamp(0.0, 1.0);
+        let next = match self.ewma_dcir_ohm {
+            Some(prev) => alpha * r_sample + (1.0 - alpha) * prev,
+            None => r_sample,
+        };
+        self.ewma_dcir_ohm = Some(next);
+        self.sample_count += 1;
+        self.snapshot()
+    }
+
+    /// Returns the current DCIR snapshot, or `None` if no valid load step was observed yet.
+    pub fn snapshot(&self) -> Option<LipoDcirSnapshot> {
+        let dcir_ohm = self.ewma_dcir_ohm?;
+        let base = self.config.baseline_dcir_ohm.max(1e-9);
+        let baseline_ratio = dcir_ohm / base;
+        Some(LipoDcirSnapshot {
+            dcir_ohm,
+            baseline_ratio,
+            health: self.classify_health(baseline_ratio),
+            sample_count: self.sample_count,
+        })
+    }
+
+    fn classify_health(&self, ratio: f64) -> DcirHealthState {
+        if ratio >= self.config.critical_ratio {
+            DcirHealthState::Critical
+        } else if ratio >= self.config.degraded_ratio {
+            DcirHealthState::Degraded
+        } else {
+            DcirHealthState::Nominal
+        }
+    }
 }
