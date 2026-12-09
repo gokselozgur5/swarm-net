@@ -104,7 +104,7 @@ impl PidController {
 
     /// Computes the next control output for `setpoint` and `measurement` over `dt` seconds.
     pub fn update(&mut self, setpoint: f64, measurement: f64, dt: f64) -> f64 {
-        if !dt.is_finite() || dt <= 0.0 {
+        if !dt.is_finite() || dt <= 0.0 || !setpoint.is_finite() || !measurement.is_finite() {
             return 0.0;
         }
         let error = setpoint - measurement;
