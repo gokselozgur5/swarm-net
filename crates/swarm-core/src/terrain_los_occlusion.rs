@@ -72,3 +72,57 @@ pub(crate) fn validate_inputs(
     }
     Ok(())
 }
+
+/// Evaluate 3D line-of-sight and Fresnel clearance between `a` and `b` over `profile`.
+pub fn check_terrain_los(
+    a: Point3,
+    b: Point3,
+    profile: &[f64],
+    cfg: &TerrainLosConfig,
+) -> Result<TerrainLosResult, TerrainLosError> {
+    validate_inputs(a, b, profile, cfg)?;
+    let horiz_dist = (b.x - a.x).hypot(b.y - a.y);
+    if horiz_dist == 0.0 {
+        let terrain_max = profile.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let clearance = a.z.min(b.z) - terrain_max;
+        return Ok(TerrainLosResult {
+            clear: clearance >= 0.0,
+            min_clearance_m: clearance,
+            worst_fresnel_clearance_m: clearance,
+            max_obstruction_m: (-clearance).max(0.0),
+            worst_fraction: 0.0,
+        });
+    }
+
+    let n = profile.len();
+    let mut min_clearance = f64::INFINITY;
+    let mut worst_fresnel = f64::INFINITY;
+    let mut worst_frac = 0.0;
+
+    for (i, &h) in profile.iter().enumerate() {
+        let frac = if n == 1 { 0.5 } else { i as f64 / (n - 1) as f64 };
+        let d1 = frac * horiz_dist;
+        let d2 = horiz_dist - d1;
+        let bulge = (d1 * d2) / (2.0 * cfg.earth_radius_m);
+        let los_z = a.z + frac * (b.z - a.z);
+        let clearance = los_z - (h + bulge);
+        let fresnel_r = ((cfg.wavelength_m * d1 * d2) / horiz_dist).sqrt();
+        let fresnel_clearance = clearance - cfg.required_fresnel_fraction * fresnel_r;
+
+        if clearance < min_clearance {
+            min_clearance = clearance;
+        }
+        if fresnel_clearance < worst_fresnel {
+            worst_fresnel = fresnel_clearance;
+            worst_frac = frac;
+        }
+    }
+
+    Ok(TerrainLosResult {
+        clear: worst_fresnel >= 0.0,
+        min_clearance_m: min_clearance,
+        worst_fresnel_clearance_m: worst_fresnel,
+        max_obstruction_m: (-min_clearance).max(0.0),
+        worst_fraction: worst_frac,
+    })
+}

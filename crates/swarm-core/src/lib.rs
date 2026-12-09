@@ -557,7 +557,7 @@ pub mod rf_fresnel_clearance;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
 pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
-    Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
+    check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
 
 #[cfg(test)]
