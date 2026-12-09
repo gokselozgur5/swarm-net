@@ -242,6 +242,33 @@ fn zone_contains(zone: &SafeZone, xy: [f64; 2]) -> Result<bool, LandingError> {
     }
 }
 
+fn polygon_enters_ellipse(ellipse: &DispersionEllipse, verts: &[[f64; 2]]) -> bool {
+    let (a, b) = (
+        ellipse.semi_major_m.max(1e-9),
+        ellipse.semi_minor_m.max(1e-9),
+    );
+    let (sin_o, cos_o) = ellipse.orientation_rad.sin_cos();
+    let to_unit = |p: [f64; 2]| {
+        let (dx, dy) = (p[0] - ellipse.center_xy[0], p[1] - ellipse.center_xy[1]);
+        [
+            (dx * cos_o + dy * sin_o) / a,
+            (-dx * sin_o + dy * cos_o) / b,
+        ]
+    };
+    (0..verts.len()).any(|i| {
+        let (u0, u1) = (to_unit(verts[i]), to_unit(verts[(i + 1) % verts.len()]));
+        let (ex, ey) = (u1[0] - u0[0], u1[1] - u0[1]);
+        let len_sq = ex * ex + ey * ey;
+        let t = if len_sq > 0.0 {
+            (-(u0[0] * ex + u0[1] * ey) / len_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let (px, py) = (u0[0] + t * ex, u0[1] + t * ey);
+        px * px + py * py < 1.0 - 1e-12
+    })
+}
+
 /// Checks whether the full 2-sigma landing footprint stays inside `zone`.
 pub fn is_footprint_safe(
     footprint: &LandingFootprint,
@@ -249,6 +276,11 @@ pub fn is_footprint_safe(
 ) -> Result<bool, LandingError> {
     if !zone_contains(zone, footprint.ellipse.center_xy)? {
         return Ok(false);
+    }
+    if let SafeZone::Polygon(verts) = zone {
+        if polygon_enters_ellipse(&footprint.ellipse, verts) {
+            return Ok(false);
+        }
     }
     const SAMPLES: usize = 64;
     for k in 0..SAMPLES {
