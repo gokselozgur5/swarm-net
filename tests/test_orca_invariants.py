@@ -39,3 +39,31 @@ def test_speed_bound_enforcement(max_speed: float) -> None:
         config=cfg,
     )
     assert _speed(v) <= max_speed + 1e-6
+
+
+def test_stationary_obstacle_avoidance() -> None:
+    """Agent moving toward a stationary neighbor is deflected or slowed."""
+    cfg = OrcaConfig(agent_radius=1.5, time_horizon=3.0, max_speed=10.0)
+    v = clamp_velocity_3d(
+        pos_self=Vec3(0.0, 0.0, 0.0),
+        vel_self=Vec3(6.0, 0.0, 0.0),
+        pref_vel=Vec3(6.0, 0.0, 0.0),
+        neighbors=[(Vec3(4.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))],
+        config=cfg,
+    )
+    assert v.x < 6.0
+    assert _speed(v) <= cfg.max_speed + 1e-6
+
+
+def test_coincident_agent_safety() -> None:
+    """Coincident agents at identical positions produce finite, bounded velocities."""
+    cfg = OrcaConfig(agent_radius=1.5, max_speed=10.0)
+    v = clamp_velocity_3d(
+        pos_self=Vec3(1.0, 2.0, 3.0),
+        vel_self=Vec3(0.0, 0.0, 0.0),
+        pref_vel=Vec3(2.0, 0.0, 0.0),
+        neighbors=[(Vec3(1.0, 2.0, 3.0), Vec3(0.0, 0.0, 0.0))],
+        config=cfg,
+    )
+    assert math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z)
+    assert _speed(v) <= cfg.max_speed + 1e-6
