@@ -72,3 +72,55 @@ pub fn compute_stanley_steer(
     let raw = psi + crosstrack_term + feedforward;
     Ok(raw.clamp(-cfg.max_steer_rad, cfg.max_steer_rad))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> StanleyConfig {
+        StanleyConfig {
+            cross_track_gain: 1.5,
+            softening_speed: 0.5,
+            curvature_gain: 0.2,
+            max_steer_rad: 0.6,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_inputs() {
+        let mut cfg = default_cfg();
+        cfg.cross_track_gain = 0.0;
+        assert_eq!(
+            validate_stanley_config(&cfg),
+            Err(StanleyError::InvalidGain)
+        );
+        cfg.cross_track_gain = f64::NAN;
+        assert_eq!(
+            validate_stanley_config(&cfg),
+            Err(StanleyError::NonFiniteInput)
+        );
+        cfg = default_cfg();
+        cfg.max_steer_rad = 0.0;
+        assert_eq!(
+            validate_stanley_config(&cfg),
+            Err(StanleyError::InvalidMaxSteer)
+        );
+        assert_eq!(
+            compute_stanley_steer(&default_cfg(), f64::INFINITY, 0.0, 1.0, 0.0),
+            Err(StanleyError::NonFiniteInput)
+        );
+    }
+
+    #[test]
+    fn wraps_heading_applies_softening_feedforward_and_clamps() {
+        let cfg = default_cfg();
+        assert!((wrap_angle_rad(2.5 * PI) - 0.5 * PI).abs() < 1e-12);
+        let steer = compute_stanley_steer(&cfg, 0.1, 0.5, 2.5, 0.25).unwrap();
+        let expected = 0.1 + (0.75_f64).atan2(3.0) + 0.05;
+        assert!((steer - expected).abs() < 1e-12);
+        let clamped = compute_stanley_steer(&cfg, 0.5, 5.0, 0.0, 1.0).unwrap();
+        assert_eq!(clamped, cfg.max_steer_rad);
+        let neg_clamped = compute_stanley_steer(&cfg, -0.5, -5.0, 0.0, -1.0).unwrap();
+        assert_eq!(neg_clamped, -cfg.max_steer_rad);
+    }
+}
