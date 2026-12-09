@@ -68,3 +68,23 @@ pub(crate) fn validate_and_crosswind_ratio(
     }
     Ok(ratio)
 }
+
+/// Solve the 2D aviation wind triangle for WCA, required heading, and groundspeed.
+pub fn solve_wind_triangle(
+    input: &WindTriangleInput,
+) -> Result<WindTriangleSolution, WindTriangleError> {
+    let sin_wca = validate_and_crosswind_ratio(input)?;
+    let wca_rad = sin_wca.asin();
+    let wca_deg = wca_rad.to_degrees();
+    let required_heading_deg = normalize_deg(input.desired_track_deg + wca_deg);
+    let wind_angle_rad = (input.wind_from_deg - input.desired_track_deg).to_radians();
+    let groundspeed = input.tas * wca_rad.cos() - input.wind_speed * wind_angle_rad.cos();
+    if groundspeed <= 0.0 {
+        return Err(WindTriangleError::UnachievableTrack);
+    }
+    Ok(WindTriangleSolution {
+        wca_deg,
+        required_heading_deg,
+        groundspeed,
+    })
+}
