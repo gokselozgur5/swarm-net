@@ -47,7 +47,13 @@ impl OccupancyGrid2D {
 impl OccupancyGrid2D {
     /// Converts world coordinates (meters) to grid indices if in bounds.
     pub fn world_to_cell(&self, x: f64, y: f64) -> Option<(usize, usize)> {
-        if x < 0.0 || y < 0.0 || self.resolution <= 0.0 {
+        if !x.is_finite()
+            || !y.is_finite()
+            || !self.resolution.is_finite()
+            || x < 0.0
+            || y < 0.0
+            || self.resolution <= 0.0
+        {
             return None;
         }
         let gx = (x / self.resolution).floor() as usize;
@@ -69,8 +75,11 @@ impl OccupancyGrid2D {
 
     /// Marks scan endpoints (range, angle_rad) from the given pose as occupied.
     pub fn update_scan(&mut self, pose: &Pose2D, ranges: &[(f64, f64)]) {
+        if !pose.x.is_finite() || !pose.y.is_finite() || !pose.theta.is_finite() {
+            return;
+        }
         for &(range, angle) in ranges {
-            if range <= 0.0 {
+            if !range.is_finite() || range <= 0.0 || !angle.is_finite() {
                 continue;
             }
             let wx = pose.x + range * (pose.theta + angle).cos();
