@@ -104,7 +104,11 @@ pub fn diff_param_tables(
                 .map(|_| (*k).to_string())
         })
         .collect();
-    Ok(ParamDiff { added, removed, changed })
+    Ok(ParamDiff {
+        added,
+        removed,
+        changed,
+    })
 }
 
 #[cfg(test)]
@@ -112,7 +116,10 @@ mod tests {
     use super::*;
 
     fn entry(name: &str, value: f64) -> ParamEntry {
-        ParamEntry { name: name.to_string(), value }
+        ParamEntry {
+            name: name.to_string(),
+            value,
+        }
     }
 
     #[test]
@@ -125,7 +132,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_name_and_non_finite() {
-        assert_eq!(validate_params(&[entry("  ", 1.0)]), Err(ParamHashError::EmptyName));
+        assert_eq!(
+            validate_params(&[entry("  ", 1.0)]),
+            Err(ParamHashError::EmptyName)
+        );
         assert_eq!(
             validate_params(&[entry("P1", f64::NAN)]),
             Err(ParamHashError::NonFiniteValue("P1".to_string()))
