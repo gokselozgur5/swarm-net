@@ -504,4 +504,33 @@ mod tests {
             assert!(cmd.ridge_distance_m >= 60.0);
         }
     }
+
+    #[test]
+    fn commands_descent_when_above_target_agl_over_flat_terrain() {
+        let cfg = TerrainFollowingConfig::default();
+        let analysis = ProfileAnalysis {
+            max_terrain_elevation_m: 10.0,
+            ridge_distance_m: 40.0,
+            min_predicted_agl_m: 130.0,
+            required_msl_m: 40.0,
+            slope_rad: 0.0,
+        };
+        let direct_cmd = compute_climb_rate_cmd(140.0, 130.0, &analysis, 10.0, &cfg).unwrap();
+        assert!((direct_cmd + cfg.max_descent_rate_mps).abs() < 1e-9);
+
+        let flat_grid = TerrainGrid::new(0.0, 0.0, 10.0, 11, 3, vec![10.0; 11 * 3]).unwrap();
+        let mut ctrl = TerrainFollowingController::new(cfg).unwrap();
+        let high_cmd = ctrl
+            .step(&flat_grid, Vec3::new(0.0, 10.0, 140.0), 0.0, 10.0)
+            .unwrap();
+        assert_eq!(high_cmd.status, ClearanceStatus::Nominal);
+        assert!((high_cmd.climb_rate_mps + cfg.max_descent_rate_mps).abs() < 1e-9);
+
+        let gentle_cmd = ctrl
+            .step(&flat_grid, Vec3::new(0.0, 10.0, 45.0), 0.0, 10.0)
+            .unwrap();
+        assert_eq!(gentle_cmd.status, ClearanceStatus::Nominal);
+        assert!(gentle_cmd.climb_rate_mps < 0.0);
+        assert!(gentle_cmd.climb_rate_mps >= -cfg.max_descent_rate_mps);
+    }
 }
