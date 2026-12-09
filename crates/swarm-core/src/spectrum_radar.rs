@@ -482,4 +482,19 @@ mod tests {
         let best = select_cleanest_channel(&jammed, &[outside, narrow, wide], &cfg).unwrap();
         assert_eq!(best.map(|s| s.channel_id), Some(2));
     }
+
+    #[test]
+    fn rejects_non_finite_floor_in_score_channel() {
+        let cfg = RadarConfig::default();
+        let sweep = SpectrumSweep::new(1.0, 2400.0, 1.0, vec![-95.0; 10]).unwrap();
+        let ch = SpectrumChannel::new(1, 2405.0, 2.0, -95.0).unwrap();
+        assert_eq!(
+            score_channel(&sweep, &ch, f64::NAN, &cfg),
+            Err(SpectrumRadarError::NonFinitePower)
+        );
+        assert_eq!(
+            score_channel(&sweep, &ch, f64::INFINITY, &cfg),
+            Err(SpectrumRadarError::NonFinitePower)
+        );
+    }
 }
