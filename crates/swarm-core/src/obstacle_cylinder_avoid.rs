@@ -42,17 +42,23 @@ pub fn validate_inputs(
     if pos.iter().chain(vel.iter()).any(|v| !v.is_finite()) {
         return Err(AvoidError::InvalidInput("non-finite position or velocity"));
     }
-    if !obs.cx.is_finite() || !obs.cy.is_finite() || !obs.radius.is_finite()
-        || !obs.min_z.is_finite() || !obs.max_z.is_finite()
+    if !obs.cx.is_finite()
+        || !obs.cy.is_finite()
+        || !obs.radius.is_finite()
+        || !obs.min_z.is_finite()
+        || !obs.max_z.is_finite()
     {
         return Err(AvoidError::InvalidInput("non-finite obstacle parameter"));
     }
     if obs.radius <= 0.0 || obs.min_z > obs.max_z {
         return Err(AvoidError::InvalidInput("invalid cylinder geometry"));
     }
-    if !cfg.safety_margin.is_finite() || cfg.safety_margin < 0.0
-        || !cfg.max_speed.is_finite() || cfg.max_speed <= 0.0
-        || !cfg.tangent_gain.is_finite() || !cfg.radial_gain.is_finite()
+    if !cfg.safety_margin.is_finite()
+        || cfg.safety_margin < 0.0
+        || !cfg.max_speed.is_finite()
+        || cfg.max_speed <= 0.0
+        || !cfg.tangent_gain.is_finite()
+        || !cfg.radial_gain.is_finite()
     {
         return Err(AvoidError::InvalidInput("invalid avoid config"));
     }
@@ -75,7 +81,11 @@ pub fn compute_avoid_velocity(
     if dist >= safe_r {
         return Ok(vel);
     }
-    let (nx, ny) = if dist < 1e-6 { (1.0, 0.0) } else { (dx / dist, dy / dist) };
+    let (nx, ny) = if dist < 1e-6 {
+        (1.0, 0.0)
+    } else {
+        (dx / dist, dy / dist)
+    };
     let (t1x, t1y) = (-ny, nx);
     let (tx, ty) = if vel[0] * t1x + vel[1] * t1y >= 0.0 {
         (t1x, t1y)
@@ -98,14 +108,25 @@ mod tests {
     use super::*;
 
     fn obs() -> CylinderObstacle {
-        CylinderObstacle { cx: 0.0, cy: 0.0, radius: 10.0, min_z: 0.0, max_z: 50.0 }
+        CylinderObstacle {
+            cx: 0.0,
+            cy: 0.0,
+            radius: 10.0,
+            min_z: 0.0,
+            max_z: 50.0,
+        }
     }
 
     #[test]
     fn test_invalid_inputs_rejected() {
         let cfg = AvoidConfig::default();
-        assert!(compute_avoid_velocity([f64::NAN, 0.0, 10.0], [1.0, 0.0, 0.0], &obs(), &cfg).is_err());
-        let bad_obs = CylinderObstacle { radius: -1.0, ..obs() };
+        assert!(
+            compute_avoid_velocity([f64::NAN, 0.0, 10.0], [1.0, 0.0, 0.0], &obs(), &cfg).is_err()
+        );
+        let bad_obs = CylinderObstacle {
+            radius: -1.0,
+            ..obs()
+        };
         assert!(compute_avoid_velocity([0.0, 0.0, 10.0], [1.0, 0.0, 0.0], &bad_obs, &cfg).is_err());
     }
 
@@ -120,7 +141,8 @@ mod tests {
     #[test]
     fn test_tangent_bypass_and_speed_cap() {
         let cfg = AvoidConfig::default();
-        let out = compute_avoid_velocity([-12.0, 1.0, 20.0], [10.0, 0.0, 0.0], &obs(), &cfg).unwrap();
+        let out =
+            compute_avoid_velocity([-12.0, 1.0, 20.0], [10.0, 0.0, 0.0], &obs(), &cfg).unwrap();
         let speed = (out[0] * out[0] + out[1] * out[1] + out[2] * out[2]).sqrt();
         assert!(speed <= cfg.max_speed + 1e-9);
         assert!(out[1] > 0.0);
