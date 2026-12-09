@@ -92,6 +92,7 @@ pub mod mission_abort_fsm;
 pub mod mission_checksum;
 pub mod mission_dsl;
 pub mod monte_carlo;
+pub mod motor_thermal_derate;
 pub mod mpc;
 pub mod multi_target_jpda;
 pub mod optical_beacon;
