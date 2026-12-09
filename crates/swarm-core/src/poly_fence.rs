@@ -24,7 +24,7 @@ pub struct PolygonFence {
 }
 
 impl PolygonFence {
-    /// Returns true if `(x, y)` lies inside the polygon using ray-casting.
+    /// Returns true if `(x, y)` lies inside or on the boundary of the polygon.
     pub fn contains_2d(&self, x: f64, y: f64) -> bool {
         let n = self.vertices.len();
         if n < 3 {
@@ -35,6 +35,9 @@ impl PolygonFence {
         for i in 0..n {
             let vi = self.vertices[i];
             let vj = self.vertices[j];
+            if point_on_segment(x, y, vi, vj) {
+                return true;
+            }
             let intersects = ((vi.y > y) != (vj.y > y))
                 && (x < (vj.x - vi.x) * (y - vi.y) / (vj.y - vi.y) + vi.x);
             if intersects {
@@ -60,6 +63,20 @@ impl PolygonFence {
             FenceMode::KeepOut => !(in_poly && in_alt),
         }
     }
+}
+
+fn point_on_segment(px: f64, py: f64, a: Point2D, b: Point2D) -> bool {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len_sq = dx * dx + dy * dy;
+    let t = if len_sq > 1e-24 {
+        ((px - a.x) * dx + (py - a.y) * dy) / len_sq
+    } else {
+        0.0
+    }
+    .clamp(0.0, 1.0);
+    let qx = a.x + t * dx;
+    let qy = a.y + t * dy;
+    ((px - qx).powi(2) + (py - qy).powi(2)).sqrt() <= 1e-12
 }
 
 #[cfg(test)]
