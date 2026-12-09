@@ -48,3 +48,19 @@ def test_zero_distance_and_invalid_inputs() -> None:
         plan_dubins_path((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), turn_radius=0.0)
     with pytest.raises(ValueError):
         sample_dubins_path((0.0, 0.0, 0.0), path, step_size=-1.0)
+
+
+@pytest.mark.parametrize("bad_val", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_inputs_raise_value_error(bad_val: float) -> None:
+    """Non-finite radius, step_size, or pose values must raise ValueError."""
+    with pytest.raises(ValueError, match="turn_radius"):
+        plan_dubins_path((0.0, 0.0, 0.0), (5.0, 0.0, 0.0), turn_radius=bad_val)
+    with pytest.raises(ValueError, match="finite"):
+        plan_dubins_path((bad_val, 0.0, 0.0), (5.0, 0.0, 0.0), turn_radius=1.0)
+    with pytest.raises(ValueError, match="finite"):
+        plan_dubins_path((0.0, 0.0, 0.0), (5.0, bad_val, 0.0), turn_radius=1.0)
+    path = plan_dubins_path((0.0, 0.0, 0.0), (5.0, 0.0, 0.0), turn_radius=1.0)
+    with pytest.raises(ValueError, match="step_size"):
+        sample_dubins_path((0.0, 0.0, 0.0), path, step_size=bad_val)
+    with pytest.raises(ValueError, match="finite"):
+        sample_dubins_path((0.0, 0.0, bad_val), path, step_size=0.5)
