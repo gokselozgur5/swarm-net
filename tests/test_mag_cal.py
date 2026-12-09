@@ -37,3 +37,25 @@ def test_invalid_inputs_raise() -> None:
         calibrate_magnetometer(np.zeros((5, 3)), target_field=-1.0)
     with pytest.raises(ValueError):
         calibrate_magnetometer(np.ones((6, 3)))
+
+
+def test_non_finite_inputs_raise() -> None:
+    sphere = _fibonacci_sphere(10)
+    nan_samples = sphere.copy()
+    nan_samples[0, 0] = np.nan
+    with pytest.raises(ValueError):
+        calibrate_hard_iron(nan_samples)
+    with pytest.raises(ValueError):
+        calibrate_magnetometer(nan_samples)
+
+    inf_samples = sphere.copy()
+    inf_samples[0, 1] = np.inf
+    with pytest.raises(ValueError):
+        calibrate_hard_iron(inf_samples)
+    with pytest.raises(ValueError):
+        calibrate_magnetometer(inf_samples)
+
+    with pytest.raises(ValueError):
+        calibrate_magnetometer(sphere, target_field=float("nan"))
+    with pytest.raises(ValueError):
+        calibrate_magnetometer(sphere, target_field=float("inf"))
