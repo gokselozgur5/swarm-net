@@ -158,4 +158,23 @@ mod tests {
         let far_scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &far_obs, 1.0, &cfg);
         assert_eq!(nearest_obstacle(&far_scan), None);
     }
+
+    #[test]
+    fn close_obstacle_below_min_range_blocks_beam_and_occludes_farther() {
+        let cfg = LidarConfig::default();
+        let obs = [Vec3::new(1.1, 0.0, 0.0), Vec3::new(6.5, 0.0, 0.0)];
+        let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 1.0, &cfg);
+        assert!(!is_path_clear(&scan, 0.5, 2.0));
+        let (dist, _) = nearest_obstacle(&scan).expect("blocked beam must report obstacle");
+        assert!(dist < cfg.min_range);
+    }
+
+    #[test]
+    fn sensor_inside_obstacle_blocks_all_beams() {
+        let cfg = LidarConfig::default();
+        let obs = [Vec3::new(0.5, 0.0, 0.0)];
+        let scan = simulate_lidar_scan(Vec3::new(0.0, 0.0, 0.0), 0.0, &obs, 1.0, &cfg);
+        assert!(!is_path_clear(&scan, 0.5, 2.0));
+        assert!(scan.ranges.iter().all(|&d| d < cfg.min_range));
+    }
 }
