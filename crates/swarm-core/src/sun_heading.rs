@@ -17,6 +17,7 @@ pub enum SunHeadingError {
     ElevationMismatch,
     DegenerateVector,
     NoObservations,
+    AmbiguousHeading,
 }
 
 /// Geographic coordinates in decimal degrees.
@@ -407,10 +408,35 @@ impl SunCompassEstimator {
         Ok(est)
     }
 
+    /// Returns the circular resultant length `R` in `[0, 1]` as an agreement measure.
+    pub fn resultant_length(&self) -> f64 {
+        if self.count == 0 || self.sum_weight <= 0.0 {
+            return 0.0;
+        }
+        let r = self.sum_sin.hypot(self.sum_cos) / self.sum_weight;
+        if r.is_finite() {
+            r.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// Clears all accumulated observations.
+    pub fn reset(&mut self) {
+        self.sum_sin = 0.0;
+        self.sum_cos = 0.0;
+        self.sum_weight = 0.0;
+        self.count = 0;
+    }
+
     /// Returns the fused True North heading in radians `[0, 2*PI)` and sample count.
     pub fn fused_heading(&self) -> Result<(f64, usize), SunHeadingError> {
         if self.count == 0 || self.sum_weight <= 0.0 {
             return Err(SunHeadingError::NoObservations);
+        }
+        let r = self.sum_sin.hypot(self.sum_cos) / self.sum_weight;
+        if !r.is_finite() || r <= 1e-12 {
+            return Err(SunHeadingError::AmbiguousHeading);
         }
         Ok((wrap_2pi(self.sum_sin.atan2(self.sum_cos)), self.count))
     }
@@ -667,10 +693,15 @@ mod tests {
                 };
                 comp.push_observation(loc, utc, obs).unwrap();
             }
-            assert!(
-                comp.fused_heading().is_err(),
-                "expected error for cancelling headings {headings:?}"
+            assert_eq!(
+                comp.fused_heading(),
+                Err(SunHeadingError::AmbiguousHeading),
+                "expected AmbiguousHeading for cancelling headings {headings:?}"
             );
+            assert!(comp.resultant_length() <= 1e-12);
+            comp.reset();
+            assert_eq!(comp.fused_heading(), Err(SunHeadingError::NoObservations));
+            assert_eq!(comp.resultant_length(), 0.0);
         }
     }
 }
