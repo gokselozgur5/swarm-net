@@ -38,3 +38,40 @@ pub fn validate_glide_config(cfg: &GlideSlopeConfig) -> Result<(), GlideSlopeErr
     }
     Ok(())
 }
+
+/// Computes wind-adjusted glide range, required altitude, and arrival margin.
+pub fn evaluate_glide_cone(
+    cfg: &GlideSlopeConfig,
+    altitude_m: f64,
+    target_distance_m: f64,
+) -> Result<GlideSlopeResult, GlideSlopeError> {
+    validate_glide_config(cfg)?;
+    if !altitude_m.is_finite() || altitude_m <= 0.0 {
+        return Err(GlideSlopeError::InvalidAltitude);
+    }
+    if !target_distance_m.is_finite() || target_distance_m < 0.0 {
+        return Err(GlideSlopeError::InvalidDistance);
+    }
+
+    let groundspeed = (cfg.airspeed_mps - cfg.headwind_mps).max(0.0);
+    let sink_rate = cfg.airspeed_mps / cfg.ld_ratio;
+    let glide_range_m = altitude_m * (groundspeed / sink_rate);
+
+    let required_altitude_m = if target_distance_m == 0.0 {
+        0.0
+    } else if groundspeed <= 0.0 {
+        f64::INFINITY
+    } else {
+        target_distance_m * sink_rate / groundspeed
+    };
+
+    let arrival_margin_m = altitude_m - required_altitude_m;
+    let reachable = arrival_margin_m >= 0.0;
+
+    Ok(GlideSlopeResult {
+        glide_range_m,
+        required_altitude_m,
+        arrival_margin_m,
+        reachable,
+    })
+}
