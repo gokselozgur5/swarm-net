@@ -140,6 +140,26 @@ impl SwarmOrchestrator {
     pub fn drones(&self) -> &[DroneNode] {
         &self.drones
     }
+
+    fn drone_mut(&mut self, drone_id: u32) -> Result<&mut DroneNode, OrchestratorError> {
+        self.drones
+            .iter_mut()
+            .find(|d| d.id == drone_id)
+            .ok_or(OrchestratorError::DroneNotFound(drone_id))
+    }
+
+    /// Updates a registered drone's position and battery state of charge.
+    pub fn update_telemetry(
+        &mut self,
+        drone_id: u32,
+        position: Vec3,
+        battery_soc: f64,
+    ) -> Result<(), OrchestratorError> {
+        let drone = self.drone_mut(drone_id)?;
+        drone.position = position;
+        drone.battery_soc = battery_soc.clamp(0.0, 1.0);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
