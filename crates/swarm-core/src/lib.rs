@@ -197,6 +197,7 @@ pub mod vec3;
 pub mod vision;
 pub mod voltage_sag_predictor;
 pub mod voronoi;
+pub mod vtol_transition_blend;
 pub mod wake_turbulence;
 pub mod waypoint_spline_smoother;
 pub mod wind;
