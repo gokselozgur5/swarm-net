@@ -43,3 +43,23 @@ def test_at_most_one_leader_per_term() -> None:
 
     leaders_t1 = [n for n in nodes if n.role == RaftRole.LEADER and n.current_term == 1]
     assert [n.node_id for n in leaders_t1] == ["n0"]
+
+
+def test_higher_term_steps_down_old_leader() -> None:
+    nodes = _make_cluster(3)
+    req = nodes[0].start_election(now_s=1.0)
+    assert nodes[0].handle_vote_response(nodes[1].handle_vote_request(req, now_s=1.0), now_s=1.0)
+    assert nodes[0].role == RaftRole.LEADER
+
+    # Higher-term heartbeat steps down old leader
+    hb_resp = nodes[0].handle_heartbeat(HeartbeatRequest(term=2, leader_id="n2", now_s=1.5), now_s=1.5)
+    assert not hb_resp.accepted
+    assert nodes[0].role == RaftRole.FOLLOWER
+    assert nodes[0].current_term == 2
+
+    # Higher-term vote response also steps down a leader
+    nodes[1].start_election(now_s=2.0)
+    nodes[1].role = RaftRole.LEADER
+    assert not nodes[1].handle_vote_response(VoteResponse(term=5, voter_id="n2", granted=False), now_s=2.0)
+    assert nodes[1].role == RaftRole.FOLLOWER
+    assert nodes[1].current_term == 5
