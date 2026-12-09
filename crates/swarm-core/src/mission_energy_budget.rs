@@ -56,3 +56,26 @@ pub fn validate_inputs(
     }
     Ok(ground_speed)
 }
+
+/// Evaluates remaining usable energy, RTL energy requirement, max range, and feasibility.
+pub fn evaluate_energy_budget(
+    cfg: &EnergyBudgetConfig,
+    soc_fraction: f64,
+    rtl_distance_m: f64,
+    headwind_mps: f64,
+) -> Result<EnergyBudgetReport, &'static str> {
+    let ground_speed_mps = validate_inputs(cfg, soc_fraction, rtl_distance_m, headwind_mps)?;
+    let usable_fraction = (soc_fraction - cfg.reserve_fraction).max(0.0);
+    let remaining_energy_wh = cfg.battery_capacity_wh * usable_fraction;
+    let rtl_time_h = (rtl_distance_m / ground_speed_mps) / 3600.0;
+    let rtl_energy_required_wh = cfg.cruise_power_w * rtl_time_h;
+    let max_time_h = remaining_energy_wh / cfg.cruise_power_w;
+    let max_range_m = ground_speed_mps * max_time_h * 3600.0;
+    let feasible = remaining_energy_wh >= rtl_energy_required_wh;
+    Ok(EnergyBudgetReport {
+        remaining_energy_wh,
+        rtl_energy_required_wh,
+        max_range_m,
+        feasible,
+    })
+}
