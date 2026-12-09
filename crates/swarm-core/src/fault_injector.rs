@@ -186,4 +186,21 @@ mod tests {
         });
         assert_eq!(inj.next_decision(), FaultDecision::Drop);
     }
+
+    #[test]
+    fn nan_rates_are_treated_as_zero_and_pass() {
+        let mut inj = ChaosFaultInjector::new(FaultConfig {
+            enabled: true,
+            drop_rate: f64::NAN,
+            corrupt_rate: f64::NAN,
+            delay_rate: f64::NAN,
+            seed: 7,
+            ..Default::default()
+        });
+        for _ in 0..10 {
+            assert_eq!(inj.next_decision(), FaultDecision::Pass);
+        }
+        assert_eq!(inj.stats().passed, 10);
+        assert_eq!(inj.stats().corrupted, 0);
+    }
 }
