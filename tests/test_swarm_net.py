@@ -3108,18 +3108,19 @@ class TestSwarmNet(unittest.TestCase):
 
     def test_wrapped_battery_is_walked(self) -> None:
         """A battery stored in a one-item sequence must still walk the order."""
-        for battery in ([50], (50,)):
-            drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
-            drones["d1"].battery = battery
-            order = Task("go", Vec3(40.0, 0.0, 10.0))
-            sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
-            sim.step(dt=1.0)
-            self.assertEqual(sim.sim_time, 1.0)
-            self.assertEqual(drones["d1"].position.x, 10.0)
-            self.assertEqual(drones["d1"].position.y, 0.0)
-            self.assertEqual(order.assigned_to, "d1")
-            self.assertFalse(order.completed)
-            self.assertLess(drones["d1"].battery, 50.0)
+        for name, battery in (("list", [50]), ("tuple", (50,))):
+            with self.subTest(representation=name):
+                drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+                drones["d1"].battery = battery
+                order = Task("go", Vec3(40.0, 0.0, 10.0))
+                sim = SwarmSimulation(drones, {"go": order}, speed_mps=10.0)
+                sim.step(dt=1.0)
+                self.assertEqual(sim.sim_time, 1.0)
+                self.assertEqual(drones["d1"].position.x, 10.0)
+                self.assertEqual(drones["d1"].position.y, 0.0)
+                self.assertEqual(order.assigned_to, "d1")
+                self.assertFalse(order.completed)
+                self.assertLess(drones["d1"].battery, 50.0)
 
     def test_wrapped_speed_is_walked(self) -> None:
         """A speed stored in a one-item sequence must still walk the order."""
