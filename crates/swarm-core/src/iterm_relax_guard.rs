@@ -30,14 +30,19 @@ impl ItermRelaxConfig {
     /// Validate and construct a new [`ItermRelaxConfig`].
     pub fn new(cutoff_hz: f64, threshold_dps: f64) -> Result<Self, ItermRelaxError> {
         if !cutoff_hz.is_finite() || cutoff_hz <= 0.0 {
-            return Err(ItermRelaxError::InvalidParameter("cutoff_hz must be finite and > 0"));
+            return Err(ItermRelaxError::InvalidParameter(
+                "cutoff_hz must be finite and > 0",
+            ));
         }
         if !threshold_dps.is_finite() || threshold_dps <= 0.0 {
             return Err(ItermRelaxError::InvalidParameter(
                 "threshold_dps must be finite and > 0",
             ));
         }
-        Ok(Self { cutoff_hz, threshold_dps })
+        Ok(Self {
+            cutoff_hz,
+            threshold_dps,
+        })
     }
 }
 
@@ -52,7 +57,11 @@ pub struct ItermRelaxGuard {
 impl ItermRelaxGuard {
     /// Create a new [`ItermRelaxGuard`] from validated configuration.
     pub fn new(config: ItermRelaxConfig) -> Self {
-        Self { config, lpf_setpoint: 0.0, initialized: false }
+        Self {
+            config,
+            lpf_setpoint: 0.0,
+            initialized: false,
+        }
     }
 
     /// Reset internal low-pass filter state.
@@ -73,13 +82,17 @@ impl ItermRelaxGuard {
         dt_s: f64,
     ) -> Result<f64, ItermRelaxError> {
         if !setpoint_dps.is_finite() {
-            return Err(ItermRelaxError::InvalidParameter("setpoint_dps must be finite"));
+            return Err(ItermRelaxError::InvalidParameter(
+                "setpoint_dps must be finite",
+            ));
         }
         if !error.is_finite() {
             return Err(ItermRelaxError::InvalidParameter("error must be finite"));
         }
         if !dt_s.is_finite() || dt_s <= 0.0 {
-            return Err(ItermRelaxError::InvalidParameter("dt_s must be finite and > 0"));
+            return Err(ItermRelaxError::InvalidParameter(
+                "dt_s must be finite and > 0",
+            ));
         }
         if !self.initialized {
             self.lpf_setpoint = setpoint_dps;
