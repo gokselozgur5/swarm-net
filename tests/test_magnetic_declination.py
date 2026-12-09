@@ -108,3 +108,18 @@ def test_declination_corrector_caching_and_invalidation() -> None:
 def test_wrap_deg_360_never_returns_upper_bound() -> None:
     assert wrap_deg_360(-1e-15) == 0.0
     assert 0.0 <= wrap_deg_360(-2.8e-14) < 360.0
+
+
+def test_default_model_matches_wmm2025_reference_cities() -> None:
+    reference_cities = [
+        ("Istanbul", 41.0082, 28.9784, 5.99),
+        ("London", 51.5074, -0.1278, 0.90),
+        ("New York", 40.7128, -74.0060, -12.55),
+        ("Tokyo", 35.6762, 139.6503, -7.87),
+        ("Cape Town", -33.9249, 18.4241, -26.39),
+    ]
+    for city, lat, lon, expected_decl in reference_cities:
+        decl, _ = estimate_declination_inclination(lat, lon, 0.0, 2025.0)
+        assert decl == pytest.approx(expected_decl, abs=0.5), f"{city}: got {decl}"
+    true_heading = DeclinationCorrector().to_true_heading(0.0, 41.0082, 28.9784, 0.0, 2025.0)
+    assert true_heading == pytest.approx(5.99, abs=0.5)
