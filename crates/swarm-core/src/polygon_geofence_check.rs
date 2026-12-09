@@ -20,14 +20,20 @@ pub enum GeofenceError {
 }
 
 /// Validates polygon vertices and query point coordinates.
-pub fn validate_geofence_inputs(polygon: &[(f64, f64)], point: (f64, f64)) -> Result<(), GeofenceError> {
+pub fn validate_geofence_inputs(
+    polygon: &[(f64, f64)],
+    point: (f64, f64),
+) -> Result<(), GeofenceError> {
     if polygon.len() < 3 {
         return Err(GeofenceError::TooFewVertices);
     }
     if !point.0.is_finite() || !point.1.is_finite() {
         return Err(GeofenceError::NonFiniteCoordinate);
     }
-    if polygon.iter().any(|&(x, y)| !x.is_finite() || !y.is_finite()) {
+    if polygon
+        .iter()
+        .any(|&(x, y)| !x.is_finite() || !y.is_finite())
+    {
         return Err(GeofenceError::NonFiniteCoordinate);
     }
     Ok(())
@@ -82,4 +88,52 @@ pub fn polygon_geofence_check(
         signed_distance_m,
         violation,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square() -> Vec<(f64, f64)> {
+        vec![(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]
+    }
+
+    #[test]
+    fn inside_keep_in_and_keep_out() {
+        let res_in = polygon_geofence_check(&square(), (5.0, 5.0), GeofenceMode::KeepIn).unwrap();
+        assert!(res_in.inside && !res_in.violation);
+        assert!((res_in.signed_distance_m - 5.0).abs() < 1e-9);
+        let res_out = polygon_geofence_check(&square(), (5.0, 5.0), GeofenceMode::KeepOut).unwrap();
+        assert!(res_out.inside && res_out.violation);
+    }
+
+    #[test]
+    fn outside_keep_in_and_keep_out() {
+        let res_in = polygon_geofence_check(&square(), (12.0, 5.0), GeofenceMode::KeepIn).unwrap();
+        assert!(!res_in.inside && res_in.violation);
+        assert!((res_in.signed_distance_m + 2.0).abs() < 1e-9);
+        let res_out =
+            polygon_geofence_check(&square(), (12.0, 5.0), GeofenceMode::KeepOut).unwrap();
+        assert!(!res_out.inside && !res_out.violation);
+    }
+
+    #[test]
+    fn guards_reject_invalid_inputs() {
+        assert_eq!(
+            polygon_geofence_check(&[(0.0, 0.0), (1.0, 1.0)], (0.5, 0.5), GeofenceMode::KeepIn),
+            Err(GeofenceError::TooFewVertices)
+        );
+        assert_eq!(
+            polygon_geofence_check(&square(), (f64::NAN, 5.0), GeofenceMode::KeepIn),
+            Err(GeofenceError::NonFiniteCoordinate)
+        );
+        assert_eq!(
+            polygon_geofence_check(
+                &[(0.0, 0.0), (f64::INFINITY, 0.0), (0.0, 1.0)],
+                (0.5, 0.5),
+                GeofenceMode::KeepIn
+            ),
+            Err(GeofenceError::NonFiniteCoordinate)
+        );
+    }
 }
