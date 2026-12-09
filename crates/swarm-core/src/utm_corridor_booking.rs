@@ -67,3 +67,31 @@ pub fn book_slot(
     existing.push(candidate);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slot(id: u32, s: f64, e: f64, lo: f64, hi: f64) -> CorridorSlot {
+        CorridorSlot { corridor_id: id, start_s: s, end_s: e, min_alt_m: lo, max_alt_m: hi }
+    }
+
+    #[test]
+    fn rejects_nan_and_inverted_windows() {
+        let mut booked = Vec::new();
+        let cfg = BookingConfig::default();
+        assert_eq!(book_slot(&mut booked, slot(1, f64::NAN, 10.0, 50.0, 80.0), &cfg), Err(BookingError::InvalidInput));
+        assert_eq!(book_slot(&mut booked, slot(1, 20.0, 10.0, 50.0, 80.0), &cfg), Err(BookingError::InvalidInput));
+        assert_eq!(book_slot(&mut booked, slot(1, 0.0, 10.0, 90.0, 80.0), &cfg), Err(BookingError::InvalidInput));
+    }
+
+    #[test]
+    fn detects_conflict_and_allows_separated_slots() {
+        let mut booked = Vec::new();
+        let cfg = BookingConfig { min_sep_s: 5.0, min_alt_sep_m: 10.0 };
+        assert!(book_slot(&mut booked, slot(1, 0.0, 20.0, 50.0, 80.0), &cfg).is_ok());
+        assert_eq!(book_slot(&mut booked, slot(1, 22.0, 30.0, 60.0, 90.0), &cfg), Err(BookingError::Conflict));
+        assert!(book_slot(&mut booked, slot(1, 25.0, 35.0, 60.0, 90.0), &cfg).is_ok());
+        assert!(book_slot(&mut booked, slot(2, 0.0, 20.0, 50.0, 80.0), &cfg).is_ok());
+    }
+}
