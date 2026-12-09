@@ -111,3 +111,21 @@ def test_noise_increases_residual_and_reduces_confidence() -> None:
     assert est_noisy.residual_rms_m > est_clean.residual_rms_m
     assert est_noisy.confidence < est_clean.confidence
     assert compute_localization_confidence(math.nan, 20.0, BeaconConfig()) == 0.0
+
+
+def test_ground_beacon_under_elevated_array_3d() -> None:
+    beacon = Vec3(-144.39, -17.96, 0.0)
+    nodes = [
+        ("n1", Vec3(-103.8, 34.6, 30.4), 20.0),
+        ("n2", Vec3(-32.4, -147.6, 56.4), 20.0),
+        ("n3", Vec3(-58.5, -16.7, 43.3), 20.0),
+        ("n4", Vec3(161.7, -31.7, 56.7), 20.0),
+        ("n5", Vec3(0.7, 12.7, 40.9), 20.0),
+    ]
+    est = localize_acoustic_beacon(_sim_obs(beacon, nodes))
+    assert est.is_3d is True
+    assert est.converged is True
+    assert est.position.distance_to(beacon) < 1e-2
+    assert est.residual_rms_m < 1e-3
+    assert est.confidence > 0.95
+
