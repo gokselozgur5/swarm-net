@@ -461,6 +461,8 @@ class GeofenceManager:
 
     def is_safe(self, pos: Vec3) -> bool:
         """Return True if pos is inside bounds and outside all no-fly zones."""
+        if not _point_is_real(pos):
+            return False
         bounds = self._real_bounds()
         if bounds is not None and bounds.clamp(pos) != pos:
             return False
