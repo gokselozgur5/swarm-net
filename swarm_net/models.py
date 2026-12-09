@@ -8,6 +8,16 @@ from typing import Optional, TypeAlias
 _INVALID_NESTING = object()
 
 
+def _is_finite_number(value: object) -> bool:
+    """Return True when value is a non-bool finite int or float."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _opened_number(value: object) -> object:
     """Return a terminal value or an invalid marker for repeated container identity."""
     if not isinstance(value, (list, tuple, set, frozenset)):
@@ -32,12 +42,7 @@ class Vec3:
 
     def is_finite(self) -> bool:
         """Return True when every component is a finite number."""
-        return all(
-            not isinstance(value, bool)
-            and isinstance(value, (int, float))
-            and math.isfinite(value)
-            for value in (self.x, self.y, self.z)
-        )
+        return all(_is_finite_number(value) for value in (self.x, self.y, self.z))
 
     def distance_to(self, other: "Vec3") -> float:
         """Return Euclidean distance to another 3D point."""
@@ -82,11 +87,7 @@ class Task:
     def priority_is_real(self) -> bool:
         """Return True when priority is a finite number."""
         value = _opened_number(self.priority)
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
+        if not _is_finite_number(value):
             return False
         self.priority = value
         return True
