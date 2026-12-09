@@ -516,6 +516,7 @@ pub mod gps_spoof_detector;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
+<<<<<<< HEAD
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
@@ -554,6 +555,10 @@ pub use waypoint_loiter_orbit::{
 };
 pub mod rf_fresnel_clearance;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
+pub mod terrain_los_occlusion;
+pub use terrain_los_occlusion::{
+    Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
