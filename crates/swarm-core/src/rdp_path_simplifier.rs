@@ -124,7 +124,10 @@ mod tests {
     #[test]
     fn rejects_negative_and_non_finite_inputs() {
         let valid = [RdpWaypoint::new(0.0, 0.0, 0.0)];
-        assert_eq!(simplify_rdp_3d(&valid, -0.1), Err(RdpError::NegativeEpsilon));
+        assert_eq!(
+            simplify_rdp_3d(&valid, -0.1),
+            Err(RdpError::NegativeEpsilon)
+        );
         assert_eq!(
             simplify_rdp_3d(&valid, f64::NAN),
             Err(RdpError::NonFiniteEpsilon)
