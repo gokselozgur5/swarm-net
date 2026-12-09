@@ -97,6 +97,7 @@ pub mod magnetic_declination;
 pub mod mavlink;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
+pub mod mesh_gossip_digest;
 pub mod mesh_qos_queue;
 pub mod mesh_ttl_flood_guard;
 pub mod metrics;
