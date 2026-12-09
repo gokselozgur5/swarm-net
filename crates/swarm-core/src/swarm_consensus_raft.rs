@@ -676,4 +676,37 @@ mod tests {
         assert!(!follower.is_election_timed_out(3.6).unwrap());
         assert!(follower.is_election_timed_out(4.85).unwrap());
     }
+
+    #[test]
+    fn leader_lease_uses_leader_clock_with_drift_margin() {
+        let cfg = RaftConfig::default();
+        let mut n1 = RaftNode::new(1, cfg, 0.0).unwrap();
+        let mut n2 = RaftNode::new(2, cfg, 10.0).unwrap();
+        let mut n3 = RaftNode::new(3, cfg, 10.0).unwrap();
+        let req = n1.start_election(1.5).unwrap();
+        let vote = n2.handle_vote_request(req, 11.55).unwrap();
+        assert_eq!(n1.receive_vote_reply(vote, 1.6).unwrap(), RaftRole::Leader);
+        let hb = n1.emit_heartbeat(2.0, 0).unwrap();
+        let ack2 = n2.receive_heartbeat(hb, 12.05).unwrap();
+        let ack3 = n3.receive_heartbeat(hb, 12.05).unwrap();
+        n1.record_heartbeat_ack(ack2, 2.1).unwrap();
+        let lease = n1.record_heartbeat_ack(ack3, 2.1).unwrap();
+        assert!(lease.is_valid);
+        assert!(lease.remaining_s < cfg.lease_duration_s - 0.1);
+        assert_eq!(n1.tick(3.2).unwrap(), RaftRole::Follower);
+
+        let mut fast = RaftNode::new(1, cfg, 20.0).unwrap();
+        let mut slow2 = RaftNode::new(2, cfg, 0.0).unwrap();
+        let mut slow3 = RaftNode::new(3, cfg, 0.0).unwrap();
+        let req = fast.start_election(21.5).unwrap();
+        let vote = slow2.handle_vote_request(req, 1.55).unwrap();
+        fast.receive_vote_reply(vote, 21.6).unwrap();
+        let hb = fast.emit_heartbeat(22.0, 0).unwrap();
+        let ack2 = slow2.receive_heartbeat(hb, 2.05).unwrap();
+        let ack3 = slow3.receive_heartbeat(hb, 2.05).unwrap();
+        fast.record_heartbeat_ack(ack2, 22.1).unwrap();
+        let lease = fast.record_heartbeat_ack(ack3, 22.1).unwrap();
+        assert!(lease.is_valid);
+        assert_eq!(fast.tick(22.1).unwrap(), RaftRole::Leader);
+    }
 }
