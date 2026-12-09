@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
+import math
 import random
 from typing import Dict, List, Optional
 
@@ -31,6 +32,8 @@ class FaultRule:
 
     def is_active(self, now: float, target_id: Optional[str] = None) -> bool:
         """Return True if this rule applies at timestamp `now` for `target_id`."""
+        if not math.isfinite(now):
+            return False
         if now < self.start_time:
             return False
         if self.duration is not None and now >= self.start_time + self.duration:
@@ -66,6 +69,8 @@ class FaultInjector:
         ]
 
     def _triggers(self, rule: FaultRule) -> bool:
+        if not math.isfinite(rule.probability):
+            return False
         return self._rng.random() < max(0.0, min(1.0, rule.probability))
 
     def should_drop_packet(self, now: float, target_id: Optional[str] = None) -> bool:
@@ -97,7 +102,7 @@ class FaultInjector:
         factor = 1.0
         triggered = False
         for rule in self._matching_rules(FaultType.MOTOR_BROWNOUT, now, target_id):
-            if not self._triggers(rule):
+            if not math.isfinite(rule.brownout_factor) or not self._triggers(rule):
                 continue
             factor *= max(0.0, min(1.0, rule.brownout_factor))
             triggered = True
