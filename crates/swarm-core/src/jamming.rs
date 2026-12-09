@@ -89,4 +89,21 @@ mod tests {
         assert_eq!(first, filter.should_drop(pos, 1, 2, 99));
         assert!(!filter.should_drop(Vec3::new(10.0, 0.0, 0.0), 1, 2, 99));
     }
+
+    #[test]
+    fn overlapping_zones_compound_independently() {
+        let z1 = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 0.5);
+        let z2 = JamZone::new(Vec3::new(1.0, 0.0, 0.0), 10.0, 0.5);
+        let filter = JammingFilter::new(vec![z1, z2], 42);
+        let pos = Vec3::new(0.5, 0.0, 0.0);
+        let total = 20_000u64;
+        let dropped = (0..total)
+            .filter(|&seq| filter.should_drop(pos, 1, 2, seq))
+            .count();
+        let rate = dropped as f64 / total as f64;
+        assert!(
+            (rate - 0.75).abs() < 0.02,
+            "expected combined drop rate near 0.75, got {rate:.4}"
+        );
+    }
 }
