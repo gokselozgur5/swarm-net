@@ -49,4 +49,21 @@ impl DtermDynamicBoost {
     pub fn current_gain(&self) -> f64 {
         self.current_gain
     }
+
+    pub fn reset(&mut self) {
+        self.current_gain = self.config.d_min;
+    }
+
+    pub fn update(&mut self, setpoint_rate: f64, gyro_rate: f64) -> Result<f64, DtermBoostError> {
+        if !setpoint_rate.is_finite() || !gyro_rate.is_finite() {
+            return Err(DtermBoostError::NonFiniteInput);
+        }
+        let sp_activity = (setpoint_rate.abs() / self.config.setpoint_thresh).clamp(0.0, 1.0);
+        let gyro_activity = (gyro_rate.abs() / self.config.gyro_thresh).clamp(0.0, 1.0);
+        let activity = sp_activity.max(gyro_activity);
+        let target_gain =
+            self.config.d_min + activity * (self.config.d_max - self.config.d_min);
+        self.current_gain += self.config.smoothing_alpha * (target_gain - self.current_gain);
+        Ok(self.current_gain)
+    }
 }
