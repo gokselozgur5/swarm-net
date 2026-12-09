@@ -31,3 +31,64 @@ pub fn validate_payload(payload: &[u8]) -> Result<(), MavlinkCrcError> {
     }
     Ok(())
 }
+
+pub fn crc16_mcrf4xx(data: &[u8], crc_extra: Option<u8>) -> u16 {
+    let mut crc: u16 = 0xFFFF;
+    for &b in data.iter().chain(crc_extra.iter()) {
+        let mut tmp = b ^ (crc & 0xFF) as u8;
+        tmp ^= tmp << 4;
+        crc = (crc >> 8) ^ ((tmp as u16) << 8) ^ ((tmp as u16) << 3) ^ ((tmp as u16) >> 4);
+    }
+    crc
+}
+
+impl MavlinkSeqTracker {
+    pub fn record(&mut self, seq: u8) -> u64 {
+        let gap = match self.last_seq {
+            Some(prev) => seq.wrapping_sub(prev).saturating_sub(1) as u64,
+            None => 0,
+        };
+        self.last_seq = Some(seq);
+        self.total_gaps += gap;
+        gap
+    }
+}
+
+pub fn encode_mavlink_frame(
+    hdr: MavlinkFrameHeader,
+    payload: &[u8],
+    crc_extra: u8,
+) -> Result<Vec<u8>, MavlinkCrcError> {
+    validate_payload(payload)?;
+    let mut frame = Vec::with_capacity(6 + payload.len() + 2);
+    frame.extend_from_slice(&[payload.len() as u8, hdr.seq, hdr.sys_id, hdr.comp_id]);
+    frame.extend_from_slice(&hdr.msg_id.to_le_bytes()[..2]);
+    frame.extend_from_slice(payload);
+    let crc = crc16_mcrf4xx(&frame, Some(crc_extra));
+    frame.extend_from_slice(&crc.to_le_bytes());
+    Ok(frame)
+}
+
+pub fn verify_mavlink_frame<'a>(
+    frame: &'a [u8],
+    crc_extra: u8,
+    tracker: &mut MavlinkSeqTracker,
+) -> Result<(MavlinkFrameHeader, &'a [u8], u64), MavlinkCrcError> {
+    if frame.len() < 9 {
+        return Err(MavlinkCrcError::FrameTooShort(frame.len()));
+    }
+    let body = &frame[..frame.len() - 2];
+    let actual = u16::from_le_bytes([frame[frame.len() - 2], frame[frame.len() - 1]]);
+    let expected = crc16_mcrf4xx(body, Some(crc_extra));
+    if actual != expected {
+        return Err(MavlinkCrcError::CrcMismatch { expected, actual });
+    }
+    let hdr = MavlinkFrameHeader {
+        seq: body[1],
+        sys_id: body[2],
+        comp_id: body[3],
+        msg_id: u16::from_le_bytes([body[4], body[5]]) as u32,
+    };
+    let gap = tracker.record(hdr.seq);
+    Ok((hdr, &body[6..], gap))
+}
