@@ -60,7 +60,7 @@ def _segment_distance(p1: Point3D, p2: Point3D, q1: Point3D, q2: Point3D) -> flo
     denom = a * c - b * b
     s = 0.0 if denom < 1e-12 else max(0.0, min(1.0, (b * e - c * d) / denom))
     t = 0.0 if c < 1e-12 else max(0.0, min(1.0, (b * s + e) / c))
-    if denom >= 1e-12 and a > 1e-12:
+    if a > 1e-12:
         s = max(0.0, min(1.0, (b * t - d) / a))
     diff = (w[0] + s * u[0] - t * v[0], w[1] + s * u[1] - t * v[1], w[2] + s * u[2] - t * v[2])
     return _dot(diff, diff) ** 0.5
