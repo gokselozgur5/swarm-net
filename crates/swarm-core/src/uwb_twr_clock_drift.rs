@@ -94,9 +94,15 @@ mod tests {
             t_reply2_s: 1e-3,
         };
         assert_eq!(estimate_tof_s(&bad), None);
-        let neg = DsTwrDelays { t_round1_s: -1.0, ..bad };
+        let neg = DsTwrDelays {
+            t_round1_s: -1.0,
+            ..bad
+        };
         assert_eq!(estimate_tof_s(&neg), None);
-        let inf = DsTwrDelays { t_round1_s: f64::INFINITY, ..bad };
+        let inf = DsTwrDelays {
+            t_round1_s: f64::INFINITY,
+            ..bad
+        };
         assert_eq!(estimate_tof_s(&inf), None);
     }
 }
