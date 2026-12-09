@@ -81,6 +81,11 @@ impl BaroAltimeter {
         if !qnh_hpa.is_finite() || qnh_hpa <= 0.0 {
             return Err(BaroError::InvalidQnh);
         }
+        if let Some(alt) = self.altitude_m {
+            let ratio = (self.config.qnh_hpa / qnh_hpa).powf(0.19029495718);
+            self.altitude_m = Some(44330.0 * (1.0 - ratio) + ratio * alt);
+            self.vertical_speed_mps *= ratio;
+        }
         self.config.qnh_hpa = qnh_hpa;
         Ok(())
     }
