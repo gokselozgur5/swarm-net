@@ -43,3 +43,62 @@ pub struct HeartbeatTimeoutFsm {
     recovery_hits: u32,
     lost_since_s: Option<f64>,
 }
+
+impl HeartbeatTimeoutFsm {
+    pub fn new(config: HeartbeatTimeoutConfig, now_s: f64) -> Result<Self, &'static str> {
+        if !now_s.is_finite() {
+            return Err("now_s must be finite");
+        }
+        Ok(Self {
+            config,
+            state: LinkState::Healthy,
+            last_heartbeat_s: now_s,
+            recovery_hits: 0,
+            lost_since_s: None,
+        })
+    }
+
+    pub fn on_heartbeat(&mut self, now_s: f64) -> Result<LinkState, &'static str> {
+        if !now_s.is_finite() || now_s < self.last_heartbeat_s {
+            return Err("now_s must be finite and monotonic");
+        }
+        self.last_heartbeat_s = now_s;
+        if self.state != LinkState::Healthy {
+            self.recovery_hits += 1;
+            if self.recovery_hits >= self.config.recovery_count {
+                self.state = LinkState::Healthy;
+                self.recovery_hits = 0;
+                self.lost_since_s = None;
+            }
+        }
+        Ok(self.state)
+    }
+
+    pub fn tick(&mut self, now_s: f64) -> Result<LinkState, &'static str> {
+        if !now_s.is_finite() || now_s < self.last_heartbeat_s {
+            return Err("now_s must be finite and monotonic");
+        }
+        let elapsed = now_s - self.last_heartbeat_s;
+        if elapsed >= self.config.lost_timeout_s {
+            if self.state != LinkState::Lost {
+                self.lost_since_s = Some(self.last_heartbeat_s + self.config.lost_timeout_s);
+            }
+            self.state = LinkState::Lost;
+            self.recovery_hits = 0;
+        } else if elapsed >= self.config.degraded_timeout_s && self.state == LinkState::Healthy {
+            self.state = LinkState::Degraded;
+        }
+        Ok(self.state)
+    }
+
+    pub fn state(&self) -> LinkState {
+        self.state
+    }
+
+    pub fn lost_duration_s(&self, now_s: f64) -> f64 {
+        match self.lost_since_s {
+            Some(since) if now_s.is_finite() && now_s >= since => now_s - since,
+            _ => 0.0,
+        }
+    }
+}
