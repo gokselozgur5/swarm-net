@@ -89,6 +89,11 @@ mod tests {
 
     #[test]
     fn vee_grid_and_ring_formations() {
+        let vee_two = generate_formation(FormationKind::Vee, 2, 2.0);
+        assert_eq!(
+            vee_two,
+            vec![Vec3::new(0.0, 0.0, 0.0), Vec3::new(-2.0, 2.0, 0.0)]
+        );
         let vee = generate_formation(FormationKind::Vee, 3, 2.0);
         assert_eq!(
             vee,
