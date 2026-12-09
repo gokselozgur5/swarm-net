@@ -43,6 +43,8 @@ def distance_3d(a: Point3D, b: Point3D) -> float:
 
 def required_relays(total_distance_m: float, max_hop_range_m: float) -> int:
     """Return minimum number of intermediate relay nodes needed."""
+    if not (math.isfinite(total_distance_m) and math.isfinite(max_hop_range_m)):
+        raise ValueError("distances must be finite")
     if max_hop_range_m <= 0:
         raise ValueError("max_hop_range_m must be positive")
     if total_distance_m <= max_hop_range_m:
@@ -65,7 +67,10 @@ def _effective_hop_range_m(cfg: ChainConfig) -> float:
         return 0.0
     if cfg.path_loss_exp <= 0.0:
         return cfg.max_hop_range_m
-    max_budget_range_m = 10.0 ** (budget_db / (10.0 * cfg.path_loss_exp))
+    exponent = budget_db / (10.0 * cfg.path_loss_exp)
+    if exponent > 308.0:
+        return cfg.max_hop_range_m
+    max_budget_range_m = 10.0**exponent
     return min(cfg.max_hop_range_m, max_budget_range_m)
 
 
@@ -108,6 +113,8 @@ def plan_relay_chain(
     """Place intermediate airborne relays evenly along source-to-target."""
     config = cfg or ChainConfig()
     total_dist = distance_3d(source, target)
+    if not math.isfinite(total_dist):
+        raise ValueError("source and target coordinates must be finite")
     effective_range = _effective_hop_range_m(config)
     if effective_range <= 0.0:
         n_relays = required_relays(total_dist, config.max_hop_range_m)
