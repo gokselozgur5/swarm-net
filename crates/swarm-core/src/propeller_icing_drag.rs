@@ -87,3 +87,42 @@ pub fn estimate_icing_drag(
         safety_alert,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_clean_outside_icing_band() {
+        let cfg = IcingDragConfig::default();
+        let est = estimate_icing_drag(1.0, 300.0, 10.0, 0.35, &cfg).unwrap();
+        assert_eq!(est.ice_thickness_mm, 0.0);
+        assert_eq!(est.drag_factor, 1.0);
+        assert_eq!(est.power_penalty_factor, 1.0);
+        assert!(!est.safety_alert);
+    }
+
+    #[test]
+    fn test_icing_degrades_margin_and_alerts() {
+        let cfg = IcingDragConfig::default();
+        let est = estimate_icing_drag(2.0, 600.0, -5.0, 0.22, &cfg).unwrap();
+        assert!(est.ice_thickness_mm > 1.0);
+        assert!(est.drag_factor > 1.0);
+        assert!(est.power_penalty_factor > 1.0);
+        assert!(est.effective_hover_margin < 0.15);
+        assert!(est.safety_alert);
+    }
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let cfg = IcingDragConfig::default();
+        assert_eq!(
+            estimate_icing_drag(f64::NAN, 10.0, -2.0, 0.3, &cfg),
+            Err(IcingDragError::NonFiniteInput)
+        );
+        assert_eq!(
+            estimate_icing_drag(-0.1, 10.0, -2.0, 0.3, &cfg),
+            Err(IcingDragError::NegativeInput)
+        );
+    }
+}
