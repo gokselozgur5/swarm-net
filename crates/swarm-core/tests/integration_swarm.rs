@@ -12,26 +12,79 @@ fn build_fleet_positions(count: usize, spacing: f64) -> Vec<Vec3> {
 
 #[test]
 fn twenty_drone_scale_formation_and_avoidance_step() {
-    let positions = build_fleet_positions(20, 8.0);
+    let positions = build_fleet_positions(20, 3.0);
     assert_eq!(positions.len(), 20);
 
-    let cfg = AvoidanceConfig::default();
-    let agents: Vec<AgentState> = positions
+    let center = positions
         .iter()
-        .map(|&pos| AgentState {
-            pos,
-            vel: Vec3::new(1.0, 0.0, 0.0),
-            pref_vel: Vec3::new(1.0, 0.0, 0.0),
-            max_speed: 5.0,
-            radius: 1.0,
+        .fold(Vec3::default(), |acc, &p| acc.add(p))
+        .scale(1.0 / positions.len() as f64);
+
+    let cfg = AvoidanceConfig::default();
+    let mut outward_sep_count = 0usize;
+    for &pos in &positions {
+        let sep = separation_vector(pos, &positions, cfg);
+        assert!(sep.norm() <= cfg.max_force + 1e-6);
+        let from_center = pos.sub(center);
+        if from_center.norm() > 1.5 {
+            assert!(sep.norm() > 1.0, "perimeter agent should feel separation");
+            assert!(
+                sep.dot(from_center) > 0.0,
+                "separation must push away from grid center"
+            );
+            outward_sep_count += 1;
+        }
+    }
+    assert!(outward_sep_count >= 12);
+
+    let mut agents: Vec<AgentState> = positions
+        .iter()
+        .map(|&pos| {
+            let to_center = center.sub(pos);
+            let dir = if to_center.norm() > 1e-6 {
+                to_center.scale(1.0 / to_center.norm())
+            } else {
+                Vec3::new(1.0, 0.0, 0.0)
+            };
+            let pref = dir.scale(2.0);
+            AgentState {
+                pos,
+                vel: pref,
+                pref_vel: pref,
+                max_speed: 5.0,
+                radius: 1.0,
+            }
         })
         .collect();
 
-    for (i, agent) in agents.iter().enumerate() {
-        let sep = separation_vector(agent.pos, &positions, cfg);
-        let next_vel = orca_step(agent, &agents, 0.1);
-        assert!(sep.norm().is_finite(), "agent {i} separation not finite");
-        assert!(next_vel.norm() <= agent.max_speed + 1e-4);
+    let horizon = 1.0;
+    let dt = 0.05;
+    let mut deflected_count = 0usize;
+    for step in 0..8 {
+        let next_vels: Vec<Vec3> = agents
+            .iter()
+            .map(|agent| orca_step(agent, &agents, horizon))
+            .collect();
+        for (agent, next_vel) in agents.iter_mut().zip(next_vels) {
+            assert!(next_vel.norm() <= agent.max_speed + 1e-4);
+            if step == 0 && next_vel.sub(agent.pref_vel).norm() > 1e-2 {
+                deflected_count += 1;
+            }
+            agent.vel = next_vel;
+            agent.pos = agent.pos.add(next_vel.scale(dt));
+        }
+    }
+    assert!(deflected_count >= 10, "ORCA must deflect converging agents");
+
+    let min_sep = 2.0;
+    for i in 0..agents.len() {
+        for j in (i + 1)..agents.len() {
+            let dist = agents[i].pos.sub(agents[j].pos).norm();
+            assert!(
+                dist >= min_sep - 1e-6,
+                "agents {i} and {j} violated min_sep: {dist}"
+            );
+        }
     }
 }
 
