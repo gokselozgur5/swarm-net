@@ -85,3 +85,49 @@ pub fn evaluate_mag_sample(
         is_emi_anomaly,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> MagGuardConfig {
+        MagGuardConfig {
+            ref_norm_ut: 50.0,
+            max_norm_rel_dev: 0.15,
+            ref_dip_deg: 60.0,
+            max_dip_dev_deg: 10.0,
+        }
+    }
+
+    #[test]
+    fn nominal_sample_passes() {
+        let s = MagSample { bx: 25.0, by: 0.0, bz: 43.30127 };
+        let res = evaluate_mag_sample(&s, &default_cfg()).unwrap();
+        assert!(!res.is_emi_anomaly);
+        assert!((res.norm_ut - 50.0).abs() < 1e-3);
+        assert!((res.dip_deg - 60.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn norm_and_dip_anomalies_flagged() {
+        let high_norm = MagSample { bx: 35.0, by: 0.0, bz: 60.62 };
+        assert!(evaluate_mag_sample(&high_norm, &default_cfg()).unwrap().is_emi_anomaly);
+
+        let bad_dip = MagSample { bx: 45.0, by: 0.0, bz: 21.8 };
+        assert!(evaluate_mag_sample(&bad_dip, &default_cfg()).unwrap().is_emi_anomaly);
+
+        let zero = MagSample { bx: 0.0, by: 0.0, bz: 0.0 };
+        assert!(evaluate_mag_sample(&zero, &default_cfg()).unwrap().is_emi_anomaly);
+    }
+
+    #[test]
+    fn invalid_inputs_rejected() {
+        let nan_s = MagSample { bx: f64::NAN, by: 0.0, bz: 10.0 };
+        assert_eq!(evaluate_mag_sample(&nan_s, &default_cfg()), Err(MagGuardError::InvalidSample));
+
+        let mut bad_cfg = default_cfg();
+        bad_cfg.ref_norm_ut = 0.0;
+        let ok_s = MagSample { bx: 25.0, by: 0.0, bz: 43.3 };
+        assert_eq!(evaluate_mag_sample(&ok_s, &bad_cfg), Err(MagGuardError::InvalidConfig));
+    }
+}
