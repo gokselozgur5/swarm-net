@@ -105,3 +105,24 @@ def test_idle_trust_decay_and_manual_overrides() -> None:
     assert not guard.is_quarantined("uav-6") and snap.status == NodeStatus.TRUSTED
 
 
+def test_frame_before_last_decay_sweep_does_not_redecay() -> None:
+    cfg = QuarantineConfig(stale_grace_s=5.0, trust_decay_rate_per_s=0.02, replay_penalty=0.0, recovery_step=0.0)
+    guard = SwarmQuarantineGuard(cfg)
+    guard.ingest(TelemetryObservation("uav-replay", 0.0, (0.0, 0.0, 0.0)))
+    assert guard.apply_trust_decay(50.0)["uav-replay"] == NodeStatus.PROBATION
+    decayed_trust = guard.snapshot("uav-replay").trust
+
+    replay = guard.ingest(TelemetryObservation("uav-replay", 0.0, (0.0, 0.0, 0.0)))
+    assert replay.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
+    assert guard.apply_trust_decay(50.0)["uav-replay"] == NodeStatus.PROBATION
+    assert guard.snapshot("uav-replay").trust == pytest.approx(decayed_trust)
+
+    guard.ingest(TelemetryObservation("uav-late", 0.0, (0.0, 0.0, 0.0)))
+    guard.apply_trust_decay(50.0)
+    late_trust = guard.snapshot("uav-late").trust
+    late_ok = guard.ingest(TelemetryObservation("uav-late", 30.0, (1.0, 0.0, 0.0)))
+    assert late_ok.accepted
+    assert guard.apply_trust_decay(50.0)["uav-late"] == NodeStatus.PROBATION
+    assert guard.snapshot("uav-late").trust == pytest.approx(late_trust)
+
+
