@@ -78,11 +78,68 @@ pub fn compute_loiter_orbit(
     };
     let approach = (cfg.k_orbit * cross_track_error / cfg.radius).atan();
     let heading_rad = normalize_angle(phi + dir_sign * (std::f64::consts::FRAC_PI_2 + approach));
-    let vertical_rate = (cfg.k_alt * (cfg.center_z - z)).clamp(-cfg.max_climb_rate, cfg.max_climb_rate);
+    let vertical_rate =
+        (cfg.k_alt * (cfg.center_z - z)).clamp(-cfg.max_climb_rate, cfg.max_climb_rate);
     Ok(LoiterOrbitCommand {
         heading_rad,
         cross_track_error,
         vertical_rate,
         radial_distance: d,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn base_cfg(direction: OrbitDirection) -> LoiterOrbitConfig {
+        LoiterOrbitConfig {
+            center_x: 0.0,
+            center_y: 0.0,
+            center_z: 100.0,
+            radius: 50.0,
+            direction,
+            k_orbit: 1.0,
+            k_alt: 0.5,
+            max_climb_rate: 5.0,
+        }
+    }
+
+    #[test]
+    fn on_orbit_tangent_ccw_and_cw() {
+        let ccw = compute_loiter_orbit(&base_cfg(OrbitDirection::Ccw), 50.0, 0.0, 100.0).unwrap();
+        assert!((ccw.heading_rad - FRAC_PI_2).abs() < 1e-9);
+        assert!(ccw.cross_track_error.abs() < 1e-9);
+        let cw = compute_loiter_orbit(&base_cfg(OrbitDirection::Cw), 50.0, 0.0, 100.0).unwrap();
+        assert!((cw.heading_rad + FRAC_PI_2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn radial_convergence_and_altitude_clamp() {
+        let cmd = compute_loiter_orbit(&base_cfg(OrbitDirection::Ccw), 100.0, 0.0, 50.0).unwrap();
+        assert!((cmd.cross_track_error - 50.0).abs() < 1e-9);
+        assert!(cmd.heading_rad > FRAC_PI_2);
+        assert!((cmd.vertical_rate - 5.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let mut cfg = base_cfg(OrbitDirection::Ccw);
+        assert_eq!(
+            compute_loiter_orbit(&cfg, f64::NAN, 0.0, 0.0),
+            Err(LoiterOrbitError::NonFiniteInput)
+        );
+        cfg.radius = 0.0;
+        assert_eq!(
+            compute_loiter_orbit(&cfg, 10.0, 0.0, 0.0),
+            Err(LoiterOrbitError::InvalidRadius)
+        );
+        cfg.radius = 50.0;
+        cfg.k_orbit = 0.0;
+        assert_eq!(
+            compute_loiter_orbit(&cfg, 10.0, 0.0, 0.0),
+            Err(LoiterOrbitError::InvalidGain)
+        );
+    }
 }
