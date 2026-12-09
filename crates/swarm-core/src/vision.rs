@@ -58,7 +58,7 @@ pub fn handoff_detection(
     min_confidence: f64,
 ) -> Option<HandoffTask> {
     if !detection.confidence.is_finite()
-        || detection.confidence < min_confidence
+        || !(detection.confidence >= min_confidence)
         || !is_finite_vec3(&detection.position)
     {
         return None;
