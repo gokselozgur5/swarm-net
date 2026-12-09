@@ -74,4 +74,65 @@ impl MagDeclinationGrid {
             values,
         })
     }
+
+    /// Bilinearly interpolates magnetic declination (degrees) at `(lat, lon)`.
+    pub fn lookup(&self, lat: f64, lon: f64) -> Result<f64, MagDeclinationError> {
+        if !lat.is_finite() || !lon.is_finite() {
+            return Err(MagDeclinationError::NonFiniteValue);
+        }
+        let max_lat = self.min_lat + self.lat_step * (self.rows - 1) as f64;
+        let max_lon = self.min_lon + self.lon_step * (self.cols - 1) as f64;
+        if lat < self.min_lat || lat > max_lat || lon < self.min_lon || lon > max_lon {
+            return Err(MagDeclinationError::OutOfBounds);
+        }
+        let fy = (lat - self.min_lat) / self.lat_step;
+        let fx = (lon - self.min_lon) / self.lon_step;
+        let r0 = (fy.floor() as usize).min(self.rows - 2);
+        let c0 = (fx.floor() as usize).min(self.cols - 2);
+        let ty = fy - r0 as f64;
+        let tx = fx - c0 as f64;
+        let v00 = self.values[r0 * self.cols + c0];
+        let v01 = self.values[r0 * self.cols + c0 + 1];
+        let v10 = self.values[(r0 + 1) * self.cols + c0];
+        let v11 = self.values[(r0 + 1) * self.cols + c0 + 1];
+        let top = v00 + tx * (v01 - v00);
+        let bot = v10 + tx * (v11 - v10);
+        Ok(top + ty * (bot - top))
+    }
+
+    /// Converts magnetic heading (deg) to true heading wrapped to `[0, 360)`.
+    pub fn magnetic_to_true(
+        &self,
+        lat: f64,
+        lon: f64,
+        mag_deg: f64,
+    ) -> Result<f64, MagDeclinationError> {
+        if !mag_deg.is_finite() {
+            return Err(MagDeclinationError::NonFiniteValue);
+        }
+        Ok(wrap_heading_deg(mag_deg + self.lookup(lat, lon)?))
+    }
+
+    /// Converts true heading (deg) to magnetic heading wrapped to `[0, 360)`.
+    pub fn true_to_magnetic(
+        &self,
+        lat: f64,
+        lon: f64,
+        true_deg: f64,
+    ) -> Result<f64, MagDeclinationError> {
+        if !true_deg.is_finite() {
+            return Err(MagDeclinationError::NonFiniteValue);
+        }
+        Ok(wrap_heading_deg(true_deg - self.lookup(lat, lon)?))
+    }
+}
+
+/// Wraps an angle in degrees into `[0.0, 360.0)`.
+pub fn wrap_heading_deg(deg: f64) -> f64 {
+    let wrapped = deg.rem_euclid(360.0);
+    if wrapped >= 360.0 {
+        0.0
+    } else {
+        wrapped
+    }
 }
