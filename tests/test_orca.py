@@ -91,6 +91,11 @@ class TestOrca(unittest.TestCase):
                 dist = math.dist((pos["a"].x, pos["a"].y, pos["a"].z), (pos["b"].x, pos["b"].y, pos["b"].z))
                 self.assertGreaterEqual(dist, min_sep - 1e-3)
 
+    def test_negative_max_speed_clamps_to_zero(self) -> None:
+        cfg = OrcaConfig(max_speed=-5.0)
+        res = clamp_velocity_3d(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(4.0, 3.0, 0.0), [], cfg)
+        self.assertEqual(res, Vec3(0.0, 0.0, 0.0))
+
 
 if __name__ == "__main__":
     unittest.main()
