@@ -190,6 +190,15 @@ class TestLLMPlanner(unittest.TestCase):
         self.assertEqual(plan.mission_name, "recon-gen")
         self.assertEqual(plan.drone_count, 3)
 
+    def test_validate_mission_plan_missing_waypoint_coords_raises_value_error(self) -> None:
+        with self.assertRaisesRegex(ValueError, "missing"):
+            validate_mission_plan({
+                "mission_name": "m",
+                "drone_count": 2,
+                "formation": "grid",
+                "waypoints": [{"x": 1, "y": 2}],
+            })
+
 
 if __name__ == "__main__":
     unittest.main()
