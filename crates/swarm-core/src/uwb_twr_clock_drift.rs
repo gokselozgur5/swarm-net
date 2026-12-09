@@ -40,3 +40,26 @@ pub fn is_valid_delays(delays: &DsTwrDelays) -> bool {
     }
     vals.iter().sum::<f64>() > 0.0
 }
+
+/// Computes clock-drift compensated time-of-flight in seconds using Alt-DS-TWR.
+pub fn estimate_tof_s(delays: &DsTwrDelays) -> Option<f64> {
+    if !is_valid_delays(delays) {
+        return None;
+    }
+    let num = delays.t_round1_s * delays.t_round2_s - delays.t_reply1_s * delays.t_reply2_s;
+    let den = delays.t_round1_s + delays.t_round2_s + delays.t_reply1_s + delays.t_reply2_s;
+    let tof = num / den;
+    if tof.is_finite() && tof >= 0.0 {
+        Some(tof)
+    } else {
+        None
+    }
+}
+
+/// Estimates range distance in meters from DS-TWR delays and configuration.
+pub fn estimate_distance_m(delays: &DsTwrDelays, config: &UwbTwrConfig) -> Option<f64> {
+    if !config.speed_of_light_mps.is_finite() || config.speed_of_light_mps <= 0.0 {
+        return None;
+    }
+    estimate_tof_s(delays).map(|tof| tof * config.speed_of_light_mps)
+}
