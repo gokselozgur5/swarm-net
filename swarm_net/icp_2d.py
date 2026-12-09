@@ -70,6 +70,8 @@ def icp_2d(
     cfg = config or ICPConfig()
     if len(source) == 0 or len(target) == 0:
         raise ValueError("Source and target point clouds must be non-empty")
+    if not (np.all(np.isfinite(source)) and np.all(np.isfinite(target))):
+        raise ValueError("Source and target point clouds must contain only finite values")
     current = np.array(source, dtype=float, copy=True)
     total_rot = np.eye(2)
     total_trans = np.zeros(2)
