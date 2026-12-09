@@ -61,12 +61,26 @@ class TerrainNavFilter:
 
     def predict(self, dx: float, dy: float, process_std: float = 0.5) -> None:
         """Propagate particles with displacement and process noise."""
+        if not (
+            math.isfinite(dx)
+            and math.isfinite(dy)
+            and math.isfinite(process_std)
+            and process_std >= 0.0
+        ):
+            return
         for p in self.particles:
             p[0] += dx + self._rng.gauss(0.0, process_std)
             p[1] += dy + self._rng.gauss(0.0, process_std)
 
     def update(self, baro_alt: float, radar_agl: float, meas_std: float = 1.0) -> None:
         """Update particle weights from barometric minus radar AGL height."""
+        if not (
+            math.isfinite(baro_alt)
+            and math.isfinite(radar_agl)
+            and math.isfinite(meas_std)
+            and meas_std > 0.0
+        ):
+            return
         z_obs = baro_alt - radar_agl
         inv_2var = 1.0 / (2.0 * meas_std * meas_std)
         total = 0.0
@@ -74,7 +88,7 @@ class TerrainNavFilter:
             err = z_obs - self.terrain.height_at(p[0], p[1])
             p[2] *= math.exp(-err * err * inv_2var)
             total += p[2]
-        if total <= 1e-12:
+        if not math.isfinite(total) or total <= 1e-12:
             w = 1.0 / len(self.particles)
             for p in self.particles:
                 p[2] = w
