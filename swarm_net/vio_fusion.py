@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Tuple
 
@@ -68,7 +69,15 @@ class VioFusionFilter:
         return VioState(position=self._pos, scale=self._scale, drift_bias=self._drift_bias)
 
     def update(self, vio: VioSample, imu: ImuDelta) -> VioState:
-        if vio.dt <= 0.0 or imu.dt <= 0.0 or vio.confidence <= 0.0:
+        if (
+            not math.isfinite(vio.dt)
+            or not math.isfinite(imu.dt)
+            or not math.isfinite(vio.confidence)
+            or vio.dt <= 0.0
+            or imu.dt <= 0.0
+            or vio.confidence <= 0.0
+            or not all(math.isfinite(c) for c in (*vio.delta_pos, *imu.delta_pos, *imu.velocity))
+        ):
             return self.state()
 
         vio_norm = _norm(vio.delta_pos)
