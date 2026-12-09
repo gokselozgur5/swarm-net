@@ -84,7 +84,9 @@ class VisionHandoffPipeline:
         now: Optional[datetime] = None,
     ) -> HandoffResult:
         """Filter a detection, task the nearest eligible drone, and emit CoT XML."""
-        if not math.isfinite(detection.confidence) or detection.confidence < self.config.min_confidence:
+        if not math.isfinite(detection.confidence) or not (
+            detection.confidence >= self.config.min_confidence
+        ):
             return HandoffResult(
                 detection_id=detection.detection_id,
                 accepted=False,
