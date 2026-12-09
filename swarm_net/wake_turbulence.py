@@ -109,15 +109,19 @@ def _validate_vec3(vec: tuple[float, float, float], label: str) -> None:
         raise ValueError(f"{label} must be 3 finite numbers")
 
 
+def _validate_source_aerodynamics(source: WakeSourceState) -> None:
+    if not (math.isfinite(source.mass_kg) and source.mass_kg > 0.0):
+        raise ValueError("source.mass_kg must be finite and > 0")
+    if not (math.isfinite(source.wingspan_or_rotor_m) and source.wingspan_or_rotor_m > 0.0):
+        raise ValueError("source.wingspan_or_rotor_m must be finite and > 0")
+
+
 def _validate_states(source: WakeSourceState, follower: FollowerState) -> None:
     _validate_vec3(source.position_m, "source.position_m")
     _validate_vec3(source.velocity_mps, "source.velocity_mps")
     _validate_vec3(follower.position_m, "follower.position_m")
     _validate_vec3(follower.velocity_mps, "follower.velocity_mps")
-    if not (math.isfinite(source.mass_kg) and source.mass_kg > 0.0):
-        raise ValueError("source.mass_kg must be finite and > 0")
-    if not (math.isfinite(source.wingspan_or_rotor_m) and source.wingspan_or_rotor_m > 0.0):
-        raise ValueError("source.wingspan_or_rotor_m must be finite and > 0")
+    _validate_source_aerodynamics(source)
 
 
 def compute_wake_cone_geometry(
@@ -178,6 +182,7 @@ def compute_induced_tangential_velocity(
     """Compute decayed Burnham-Hallock tangential velocity and rotor wash."""
     validate_wake_turbulence_config(cfg)
     _validate_vec3(source.velocity_mps, "source.velocity_mps")
+    _validate_source_aerodynamics(source)
     gravity = 9.80665
     speed = math.sqrt(sum(c * c for c in source.velocity_mps))
     diam = source.wingspan_or_rotor_m
