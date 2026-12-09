@@ -94,3 +94,33 @@ impl BatterySohEstimator {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_fresh_battery_soh() {
+        let est = BatterySohEstimator::new(BatterySohConfig::default()).unwrap();
+        let res = est.estimate(5000.0, 12.0, 0.0).unwrap();
+        assert!((res.soh_combined - 1.0).abs() < 1e-9);
+        assert!(!res.end_of_life);
+    }
+
+    #[test]
+    fn test_degraded_battery_eol() {
+        let est = BatterySohEstimator::new(BatterySohConfig::default()).unwrap();
+        let res = est.estimate(3500.0, 24.0, 300.0).unwrap();
+        assert!(res.soh_combined < 0.80);
+        assert!(res.end_of_life);
+        assert!(res.estimated_rint_mohm >= 24.0);
+    }
+
+    #[test]
+    fn test_rejects_nan_and_negative_inputs() {
+        let est = BatterySohEstimator::new(BatterySohConfig::default()).unwrap();
+        assert!(est.estimate(f64::NAN, 12.0, 10.0).is_err());
+        assert!(est.estimate(5000.0, -1.0, 10.0).is_err());
+        assert!(est.estimate(5000.0, 12.0, f64::INFINITY).is_err());
+    }
+}
