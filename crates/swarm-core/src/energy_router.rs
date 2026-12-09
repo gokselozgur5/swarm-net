@@ -55,6 +55,10 @@ fn validate_config(cfg: &EnergyRouterConfig) -> Result<(), EnergyRouterError> {
     }
 }
 
+fn is_finite_vec3(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
 /// Computes wind-adjusted ground speed (m/s) along the 3D leg vector `delta`.
 pub fn wind_adjusted_ground_speed(
     delta: Vec3,
@@ -62,7 +66,13 @@ pub fn wind_adjusted_ground_speed(
     cfg: &EnergyRouterConfig,
 ) -> Result<f64, EnergyRouterError> {
     validate_config(cfg)?;
+    if !is_finite_vec3(delta) || !is_finite_vec3(wind) {
+        return Err(EnergyRouterError::InvalidState);
+    }
     let dist = delta.norm();
+    if !dist.is_finite() {
+        return Err(EnergyRouterError::InvalidState);
+    }
     if dist <= 1e-9 {
         return Ok(cfg.cruise_airspeed_mps);
     }
@@ -74,6 +84,9 @@ pub fn wind_adjusted_ground_speed(
         return Err(EnergyRouterError::HeadwindExceedsAirspeed);
     }
     let gs = air_along_sq.sqrt() + wind_along;
+    if !gs.is_finite() {
+        return Err(EnergyRouterError::InvalidState);
+    }
     if gs < cfg.min_ground_speed_mps {
         Err(EnergyRouterError::HeadwindExceedsAirspeed)
     } else {
@@ -88,6 +101,9 @@ pub fn estimate_leg_energy_wh(
     wind: Vec3,
     cfg: &EnergyRouterConfig,
 ) -> Result<f64, EnergyRouterError> {
+    if !is_finite_vec3(from) || !is_finite_vec3(to) || !is_finite_vec3(wind) {
+        return Err(EnergyRouterError::InvalidState);
+    }
     let delta = to.sub(from);
     let dist = delta.norm();
     let gs = wind_adjusted_ground_speed(delta, wind, cfg)?;
@@ -114,7 +130,13 @@ pub fn evaluate_agent_energy(
     wind: Vec3,
     cfg: &EnergyRouterConfig,
 ) -> Result<EnergyDecision, EnergyRouterError> {
-    if !agent.remaining_wh.is_finite() || agent.remaining_wh < 0.0 {
+    if !agent.remaining_wh.is_finite()
+        || agent.remaining_wh < 0.0
+        || !is_finite_vec3(agent.position)
+        || !is_finite_vec3(agent.home)
+        || !is_finite_vec3(target)
+        || !is_finite_vec3(wind)
+    {
         return Err(EnergyRouterError::InvalidState);
     }
     let task_cost_wh = estimate_leg_energy_wh(agent.position, target, wind, cfg)?;
