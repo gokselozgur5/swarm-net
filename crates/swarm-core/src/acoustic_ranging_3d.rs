@@ -83,10 +83,18 @@ pub fn solve_position_3d(
     }
     let mut pos = initial;
     for _ in 0..config.max_iterations {
-        let mut h = [[config.damping, 0.0, 0.0], [0.0, config.damping, 0.0], [0.0, 0.0, config.damping]];
+        let mut h = [
+            [config.damping, 0.0, 0.0],
+            [0.0, config.damping, 0.0],
+            [0.0, 0.0, config.damping],
+        ];
         let mut g = [0.0; 3];
         for anchor in anchors {
-            let d = [pos[0] - anchor.position[0], pos[1] - anchor.position[1], pos[2] - anchor.position[2]];
+            let d = [
+                pos[0] - anchor.position[0],
+                pos[1] - anchor.position[1],
+                pos[2] - anchor.position[2],
+            ];
             let dist = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt().max(1e-9);
             let res = dist - anchor.range;
             let j = [d[0] / dist, d[1] / dist, d[2] / dist];
@@ -101,7 +109,9 @@ pub fn solve_position_3d(
         for i in 0..3 {
             pos[i] += step[i];
         }
-        if step[0] * step[0] + step[1] * step[1] + step[2] * step[2] < config.convergence_tol * config.convergence_tol {
+        if step[0] * step[0] + step[1] * step[1] + step[2] * step[2]
+            < config.convergence_tol * config.convergence_tol
+        {
             break;
         }
     }
@@ -113,12 +123,23 @@ mod tests {
     use super::*;
 
     fn sample_anchors(target: [f64; 3]) -> Vec<AnchorMeasurement3d> {
-        let positions = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 0.0, 10.0],
+        ];
         positions
             .into_iter()
             .map(|p| {
-                let d = ((p[0] - target[0]).powi(2) + (p[1] - target[1]).powi(2) + (p[2] - target[2]).powi(2)).sqrt();
-                AnchorMeasurement3d { position: p, range: d }
+                let d = ((p[0] - target[0]).powi(2)
+                    + (p[1] - target[1]).powi(2)
+                    + (p[2] - target[2]).powi(2))
+                .sqrt();
+                AnchorMeasurement3d {
+                    position: p,
+                    range: d,
+                }
             })
             .collect()
     }
