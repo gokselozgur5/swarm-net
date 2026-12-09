@@ -120,3 +120,52 @@ pub fn compute_l1_guidance(
         bank_angle_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn on_track_produces_zero_lateral_accel_and_bank() {
+        let cfg = L1GuidanceConfig::default();
+        let cmd = compute_l1_guidance(&cfg, [50.0, 0.0], [20.0, 0.0], [0.0, 0.0], [500.0, 0.0])
+            .unwrap();
+        assert!(cmd.eta_rad.abs() < 1e-9);
+        assert!(cmd.lateral_accel_mps2.abs() < 1e-9);
+        assert!(cmd.bank_angle_rad.abs() < 1e-9);
+    }
+
+    #[test]
+    fn cross_track_offset_steers_toward_path_and_clamps_bank() {
+        let cfg = L1GuidanceConfig {
+            max_bank_rad: 0.35,
+            ..L1GuidanceConfig::default()
+        };
+        let cmd = compute_l1_guidance(&cfg, [50.0, -80.0], [25.0, 0.0], [0.0, 0.0], [500.0, 0.0])
+            .unwrap();
+        assert!(cmd.eta_rad > 0.0);
+        assert!(cmd.lateral_accel_mps2 > 0.0);
+        assert!((cmd.bank_angle_rad - 0.35).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_non_positive_groundspeed() {
+        let bad_period = L1GuidanceConfig {
+            period_sec: 0.0,
+            ..L1GuidanceConfig::default()
+        };
+        assert_eq!(
+            compute_l1_distance(&bad_period, 15.0),
+            Err(L1GuidanceError::InvalidPeriod)
+        );
+        let cfg = L1GuidanceConfig::default();
+        assert_eq!(
+            compute_l1_distance(&cfg, 0.0),
+            Err(L1GuidanceError::InvalidGroundspeed)
+        );
+        assert_eq!(
+            compute_l1_guidance(&cfg, [f64::NAN, 0.0], [15.0, 0.0], [0.0, 0.0], [10.0, 0.0]),
+            Err(L1GuidanceError::NonFiniteInput)
+        );
+    }
+}
