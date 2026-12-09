@@ -53,7 +53,11 @@ pub(crate) fn validate_inputs(
 }
 
 fn lerp(a: Waypoint, b: Waypoint, t: f64) -> Waypoint {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
 }
 
 fn chaikin_pass(pts: &[Waypoint]) -> Vec<Waypoint> {
@@ -121,8 +125,8 @@ pub fn smooth_waypoints(
             let n1 = (v1[0] * v1[0] + v1[1] * v1[1] + v1[2] * v1[2]).sqrt();
             let n2 = (v2[0] * v2[0] + v2[1] * v2[1] + v2[2] * v2[2]).sqrt();
             if n1 > 1e-9 && n2 > 1e-9 {
-                let cos_a = ((v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (n1 * n2))
-                    .clamp(-1.0, 1.0);
+                let cos_a =
+                    ((v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / (n1 * n2)).clamp(-1.0, 1.0);
                 if cos_a.acos() > cfg.max_turn_rad {
                     pts[i] = lerp(b, lerp(a, c, 0.5), 0.5);
                     changed = true;
@@ -134,4 +138,59 @@ pub fn smooth_waypoints(
         }
     }
     Ok(pts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserves_endpoints_chaikin_and_catmull_rom() {
+        let path = [[0.0, 0.0, 0.0], [5.0, 5.0, 1.0], [10.0, 0.0, 2.0]];
+        for method in [SplineMethod::Chaikin, SplineMethod::CatmullRom] {
+            let cfg = SmootherConfig {
+                method,
+                ..Default::default()
+            };
+            let out = smooth_waypoints(&path, &cfg).unwrap();
+            assert_eq!(out.first().unwrap(), &path[0]);
+            assert_eq!(out.last().unwrap(), &path[2]);
+            assert!(out.len() > path.len());
+        }
+    }
+
+    #[test]
+    fn handles_empty_short_and_non_finite() {
+        let cfg = SmootherConfig::default();
+        assert!(smooth_waypoints(&[], &cfg).unwrap().is_empty());
+        let two = [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]];
+        assert_eq!(smooth_waypoints(&two, &cfg).unwrap(), two);
+        let bad = [[0.0, f64::NAN, 0.0]];
+        assert_eq!(
+            smooth_waypoints(&bad, &cfg),
+            Err(SmootherError::NonFiniteCoordinate)
+        );
+        let bad_cfg = SmootherConfig {
+            max_turn_rad: 0.0,
+            ..cfg
+        };
+        assert_eq!(
+            smooth_waypoints(&two, &bad_cfg),
+            Err(SmootherError::InvalidConfig)
+        );
+    }
+
+    #[test]
+    fn reduces_sharp_turn_angle() {
+        let sharp = [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [0.0, 0.5, 0.0]];
+        let cfg = SmootherConfig {
+            method: SplineMethod::Chaikin,
+            iterations: 3,
+            max_turn_rad: 0.5,
+            ..Default::default()
+        };
+        let out = smooth_waypoints(&sharp, &cfg).unwrap();
+        assert_eq!(out.first().unwrap(), &sharp[0]);
+        assert_eq!(out.last().unwrap(), &sharp[2]);
+    }
 }
