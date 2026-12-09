@@ -117,3 +117,68 @@ pub fn optimize_charging_dispatch(
     }
     plan
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_inputs_return_empty_plan() {
+        let plan = optimize_charging_dispatch(&[], &[], DispatchConfig::default());
+        assert!(plan.assignments.is_empty());
+        assert!(plan.unassigned_drones.is_empty());
+        assert_eq!(plan.total_cost, 0.0);
+    }
+
+    #[test]
+    fn nan_and_high_soc_are_filtered() {
+        let demands = [
+            DroneChargeDemand {
+                drone_id: 1,
+                pos: [f64::NAN, 0.0],
+                soc: 0.2,
+                priority: 1.0,
+            },
+            DroneChargeDemand {
+                drone_id: 2,
+                pos: [0.0, 0.0],
+                soc: 0.8,
+                priority: 1.0,
+            },
+        ];
+        let docks = [ChargingDock {
+            dock_id: 10,
+            pos: [1.0, 0.0],
+            available_slots: 1,
+        }];
+        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default());
+        assert!(plan.assignments.is_empty());
+    }
+
+    #[test]
+    fn priority_weighted_assignment_respects_slots() {
+        let demands = [
+            DroneChargeDemand {
+                drone_id: 1,
+                pos: [0.0, 0.0],
+                soc: 0.3,
+                priority: 1.0,
+            },
+            DroneChargeDemand {
+                drone_id: 2,
+                pos: [0.0, 0.0],
+                soc: 0.1,
+                priority: 5.0,
+            },
+        ];
+        let docks = [ChargingDock {
+            dock_id: 7,
+            pos: [3.0, 4.0],
+            available_slots: 1,
+        }];
+        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default());
+        assert_eq!(plan.assignments.len(), 1);
+        assert_eq!(plan.assignments[0].drone_id, 2);
+        assert_eq!(plan.unassigned_drones, vec![1]);
+    }
+}
