@@ -64,6 +64,13 @@ class TestFormation(unittest.TestCase):
         with self.assertRaises(ValueError):
             generate_formation("line", self.origin, 2, spacing=0.0)
 
+    def test_rejects_non_finite_spacing_and_heading(self) -> None:
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.assertRaises(ValueError):
+                generate_formation("line", self.origin, 2, spacing=bad)
+            with self.assertRaises(ValueError):
+                generate_formation("ring", self.origin, 2, heading=bad)
+
 
 if __name__ == "__main__":
     unittest.main()
