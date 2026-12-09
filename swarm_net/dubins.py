@@ -126,6 +126,8 @@ def plan_dubins_path(
     theta = _mod2pi(math.atan2(dy, dx))
     alpha = _mod2pi(start[2] - theta)
     beta = _mod2pi(goal[2] - theta)
+    if d == 0.0 and math.isclose(_mod2pi(beta - alpha), 0.0, abs_tol=1e-12):
+        return DubinsPath(word=DubinsWord.LSL, lengths=(0.0, 0.0, 0.0), turn_radius=turn_radius)
     best: DubinsPath | None = None
     for word, solver in _WORD_SOLVERS:
         lengths = solver(alpha, beta, d)
