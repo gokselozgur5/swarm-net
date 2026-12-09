@@ -195,4 +195,17 @@ mod tests {
         assert_eq!(pred.risk, RiskLevel::Critical);
         assert!(pred.should_failover);
     }
+
+    #[test]
+    fn ignores_non_finite_samples() {
+        let mut p = PredictiveFailover::new(FailoverConfig::default());
+        p.push_sample(sample(0.0, 40.0, -65.0, 2.0));
+        p.push_sample(sample(10.0, 30.0, -65.0, 2.0));
+        p.push_sample(sample(20.0, f64::NAN, -65.0, 2.0));
+        p.push_sample(sample(f64::INFINITY, 25.0, -65.0, 2.0));
+        assert_eq!(p.sample_count(), 2);
+        let pred = p.evaluate();
+        assert!(pred.battery_slope_per_s.is_finite());
+        assert_eq!(pred.risk, RiskLevel::Degrading);
+    }
 }
