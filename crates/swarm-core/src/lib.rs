@@ -151,6 +151,7 @@ pub mod safe_landing_scorer;
 pub mod sar_grid;
 pub mod sar_probability_map;
 pub mod sar_sweep;
+pub mod sbus_rc_decoder;
 pub mod servo_slew_limiter;
 pub mod sim;
 pub mod slam_2d;
