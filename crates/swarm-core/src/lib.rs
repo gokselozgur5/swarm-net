@@ -147,6 +147,7 @@ pub mod vec3;
 pub mod vision;
 pub mod voronoi;
 pub mod wake_turbulence;
+pub mod waypoint_spline_smoother;
 pub mod wind;
 pub mod wind_gust_rejector;
 pub mod zenoh_bus;
