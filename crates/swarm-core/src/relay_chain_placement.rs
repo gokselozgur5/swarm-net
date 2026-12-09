@@ -89,3 +89,59 @@ pub fn plan_relay_chain(
         hop_distance_m: total_dist / (hop_count as f64),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pt(x: f64, y: f64, z: f64) -> Point3D {
+        Point3D { x, y, z }
+    }
+
+    #[test]
+    fn direct_link_needs_no_relays() {
+        let cfg = RelayConfig {
+            max_hop_distance_m: 100.0,
+            min_altitude_m: 10.0,
+            max_relays: 5,
+        };
+        let plan = plan_relay_chain(pt(0.0, 0.0, 20.0), pt(60.0, 0.0, 20.0), &cfg).unwrap();
+        assert_eq!(plan.hop_count, 1);
+        assert!(plan.relays.is_empty());
+        assert!((plan.hop_distance_m - 60.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn multi_hop_places_relays_with_altitude_clearance() {
+        let cfg = RelayConfig {
+            max_hop_distance_m: 100.0,
+            min_altitude_m: 25.0,
+            max_relays: 5,
+        };
+        let plan = plan_relay_chain(pt(0.0, 0.0, 10.0), pt(300.0, 0.0, 10.0), &cfg).unwrap();
+        assert_eq!(plan.hop_count, 3);
+        assert_eq!(plan.relays.len(), 2);
+        assert!((plan.relays[0].x - 100.0).abs() < 1e-9);
+        assert!((plan.relays[0].z - 25.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_and_excess_relays() {
+        let cfg = RelayConfig {
+            max_hop_distance_m: 50.0,
+            min_altitude_m: 0.0,
+            max_relays: 1,
+        };
+        assert!(matches!(
+            plan_relay_chain(pt(f64::NAN, 0.0, 0.0), pt(10.0, 0.0, 0.0), &cfg),
+            Err(RelayError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            plan_relay_chain(pt(0.0, 0.0, 0.0), pt(200.0, 0.0, 0.0), &cfg),
+            Err(RelayError::ExceedsMaxRelays {
+                needed: 3,
+                max_relays: 1
+            })
+        ));
+    }
+}
