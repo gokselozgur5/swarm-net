@@ -6,6 +6,7 @@ import hmac
 import os
 from http import HTTPStatus
 from typing import Any, Awaitable, Callable, Optional
+from urllib.parse import parse_qs, urlsplit
 
 DEFAULT_LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_FOXGLOVE_PORT = 8765
@@ -38,11 +39,25 @@ def credentials_valid(headers: Any, token: str) -> bool:
     )
 
 
+def query_token_valid(path: str, token: str) -> bool:
+    if not isinstance(path, str):
+        return False
+    values = parse_qs(urlsplit(path).query, keep_blank_values=True).get("token", [])
+    if len(values) != 1:
+        return False
+    return hmac.compare_digest(
+        values[0].encode("utf-8", errors="surrogatepass"),
+        token.encode("utf-8", errors="surrogatepass"),
+    )
+
+
 def make_ws_process_request(
     token: str,
 ) -> Callable[[str, Any], Awaitable[Optional[tuple[HTTPStatus, list[tuple[str, str]], bytes]]]]:
+    """Validate Authorization Bearer header or ?token=<token> query parameter."""
+
     async def process_request(path: str, request_headers: Any):
-        if credentials_valid(request_headers, token):
+        if credentials_valid(request_headers, token) or query_token_valid(path, token):
             return None
         return HTTPStatus.UNAUTHORIZED, [], b"Unauthorized\n"
 
