@@ -9,6 +9,7 @@ pub enum MpcError {
     InvalidTimeStep,
     InvalidWeight,
     EmptyReference,
+    NonFiniteInput,
 }
 
 /// Tuning parameters and physical bounds for `MpcController`.
@@ -50,11 +51,18 @@ impl MpcConfig {
         if !self.dt.is_finite() || self.dt <= 0.0 {
             return Err(MpcError::InvalidTimeStep);
         }
-        let weights_ok = self.pos_weight >= 0.0
+        let weights_ok = self.pos_weight.is_finite()
+            && self.pos_weight >= 0.0
+            && self.vel_weight.is_finite()
             && self.vel_weight >= 0.0
+            && self.accel_weight.is_finite()
             && self.accel_weight > 0.0
+            && self.max_accel.is_finite()
             && self.max_accel > 0.0
-            && self.max_speed > 0.0;
+            && self.max_speed.is_finite()
+            && self.max_speed > 0.0
+            && self.step_size.is_finite()
+            && self.step_size > 0.0;
         if !weights_ok {
             return Err(MpcError::InvalidWeight);
         }
@@ -88,6 +96,10 @@ impl MpcController {
     pub fn solve(&self, pos: Vec3, vel: Vec3, refs: &[Vec3]) -> Result<MpcSolution, MpcError> {
         if refs.is_empty() {
             return Err(MpcError::EmptyReference);
+        }
+        let is_finite = |v: Vec3| v.x.is_finite() && v.y.is_finite() && v.z.is_finite();
+        if !is_finite(pos) || !is_finite(vel) || !refs.iter().copied().all(is_finite) {
+            return Err(MpcError::NonFiniteInput);
         }
         let n = self.config.horizon;
         let mut u = vec![Vec3::default(); n];
