@@ -488,5 +488,8 @@ pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
 
+pub mod acoustic_ranging_3d;
+pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
