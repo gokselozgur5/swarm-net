@@ -154,14 +154,29 @@ def _solve_linear_system(mat: list[list[float]], rhs: list[float]) -> Optional[l
     return sol
 
 
-def _candidate_seeds(observations: Sequence[AcousticObservation]) -> list[Vec3]:
+def _candidate_seeds(observations: Sequence[AcousticObservation], is_3d: bool = False) -> list[Vec3]:
     w_sum = sum(o.weight for o in observations)
     cx = sum(o.position.x * o.weight for o in observations) / w_sum
     cy = sum(o.position.y * o.weight for o in observations) / w_sum
     cz = sum(o.position.z * o.weight for o in observations) / w_sum
     earliest = min(observations, key=lambda o: o.arrival_time_s).position
     dx, dy, dz = earliest.x - cx, earliest.y - cy, earliest.z - cz
-    return [Vec3(cx + s * dx, cy + s * dy, cz + s * dz) for s in (0.1, 1.5, 3.0)]
+    seeds = [Vec3(cx, cy, cz)] + [Vec3(cx + s * dx, cy + s * dy, cz + s * dz) for s in (0.1, 1.5, 3.0)]
+    if is_3d:
+        extent = max(
+            math.sqrt((o.position.x - cx) ** 2 + (o.position.y - cy) ** 2 + (o.position.z - cz) ** 2)
+            for o in observations
+        )
+        z_offset = max(extent, 1.0)
+        seeds.extend(
+            [
+                Vec3(cx, cy, cz - z_offset),
+                Vec3(cx, cy, cz + z_offset),
+                Vec3(earliest.x, earliest.y, cz - z_offset),
+                Vec3(earliest.x, earliest.y, cz + z_offset),
+            ]
+        )
+    return seeds
 
 
 def compute_localization_confidence(
@@ -255,7 +270,7 @@ def localize_acoustic_beacon(
     is_3d = _detect_is_3d([o.position for o in valid], force_2d=force_2d)
     _validate_geometry([o.position for o in valid], is_3d)
     ref, pairs = compute_range_differences(valid, cfg.speed_of_sound_mps)
-    seeds = [initial_guess] if initial_guess is not None else _candidate_seeds(valid)
+    seeds = [initial_guess] if initial_guess is not None else _candidate_seeds(valid, is_3d)
     pos, rms_m, iterations, converged = min(
         (_solve_from_seed(s, ref, pairs, is_3d, cfg) for s in seeds),
         key=lambda res: (res[1], not res[3]),
