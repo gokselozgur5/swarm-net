@@ -39,3 +39,14 @@ def test_estimator_rejects_low_quality_and_resets() -> None:
     assert out.pos_x_m == 0.0
     est.reset()
     assert est.drift_radius_m == 0.0
+
+
+def test_estimator_rejects_non_finite_inputs() -> None:
+    est = OpticalFlowEstimator()
+    out_nan = est.update(OpticalFlowSample(flow_x_rad_s=float("nan"), flow_y_rad_s=0.0))
+    assert out_nan.valid is False
+    assert est.pos_x_m == 0.0
+    assert est.drift_radius_m == 0.0
+    out_inf = est.update(OpticalFlowSample(flow_x_rad_s=1.0, flow_y_rad_s=0.0, dt_s=float("inf")))
+    assert out_inf.valid is False
+    assert est.pos_x_m == 0.0
