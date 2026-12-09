@@ -344,4 +344,13 @@ mod tests {
         assert!((conflicts[0].time_s - 0.3).abs() < 1e-9);
         assert!(conflicts[0].distance_m < 1e-9);
     }
+
+    #[test]
+    fn position_at_returns_none_for_nan() {
+        let traj = Trajectory4D {
+            id: "nan-test".into(),
+            waypoints: vec![wp(0.0, 0.0, 0.0, 0.0), wp(10.0, 0.0, 0.0, 10.0)],
+        };
+        assert_eq!(traj.position_at(f64::NAN), None);
+    }
 }
