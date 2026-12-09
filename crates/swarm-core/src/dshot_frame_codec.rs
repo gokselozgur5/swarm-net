@@ -30,3 +30,47 @@ pub fn validate_throttle(throttle: u16) -> Result<u16, DShotError> {
     }
     Ok(throttle)
 }
+
+/// Compute 4-bit XOR checksum over the 12-bit DShot payload (throttle + telemetry).
+#[inline]
+pub fn compute_crc(payload_12bit: u16) -> u8 {
+    let p = payload_12bit & 0x0FFF;
+    ((p ^ (p >> 4) ^ (p >> 8)) & 0x0F) as u8
+}
+
+/// Encode 11-bit throttle and telemetry bit into a 16-bit DShot frame.
+pub fn encode_dshot_frame(throttle: u16, telemetry: bool) -> Result<u16, DShotError> {
+    let t = validate_throttle(throttle)?;
+    let payload = (t << 1) | u16::from(telemetry);
+    let crc = u16::from(compute_crc(payload));
+    Ok((payload << 4) | crc)
+}
+
+/// Decode and verify a 16-bit DShot frame.
+pub fn decode_dshot_frame(frame: u16) -> Result<DShotFrame, DShotError> {
+    let payload = frame >> 4;
+    let actual = (frame & 0x0F) as u8;
+    let expected = compute_crc(payload);
+    if actual != expected {
+        return Err(DShotError::InvalidCrc { expected, actual });
+    }
+    Ok(DShotFrame {
+        throttle: payload >> 1,
+        telemetry: (payload & 1) == 1,
+        crc: actual,
+    })
+}
+
+/// Map normalized throttle `[0.0, 1.0]` to armed DShot range `[48, 2047]` (`0.0` -> `0`).
+pub fn encode_normalized_throttle(norm: f64, telemetry: bool) -> Result<u16, DShotError> {
+    if !norm.is_finite() || !(0.0..=1.0).contains(&norm) {
+        return Err(DShotError::NormalizedOutOfRange);
+    }
+    let throttle = if norm == 0.0 {
+        0
+    } else {
+        let span = f64::from(DSHOT_MAX_THROTTLE - DSHOT_MIN_ARMED_THROTTLE);
+        DSHOT_MIN_ARMED_THROTTLE + (norm * span).round() as u16
+    };
+    encode_dshot_frame(throttle, telemetry)
+}
