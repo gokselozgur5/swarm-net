@@ -62,3 +62,41 @@ pub(crate) fn validate_sample(s: &OpticalFlowSample) -> Result<(), OpticalFlowEr
     }
     Ok(())
 }
+
+/// Integrates gyro-compensated optical flow into 2D velocity and position.
+#[derive(Debug, Clone, Default)]
+pub struct OpticalFlowOdometry {
+    state: OpticalFlowState,
+}
+
+impl OpticalFlowOdometry {
+    /// Creates a zero-initialized optical flow odometry integrator.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the current velocity and dead-reckoned position state.
+    pub fn state(&self) -> OpticalFlowState {
+        self.state
+    }
+
+    /// Resets velocity and position back to zero.
+    pub fn reset(&mut self) {
+        self.state = OpticalFlowState::default();
+    }
+
+    /// Updates velocity and integrates position from one optical flow sample.
+    pub fn update(
+        &mut self,
+        sample: OpticalFlowSample,
+    ) -> Result<OpticalFlowState, OpticalFlowError> {
+        validate_sample(&sample)?;
+        let comp_x = sample.flow_x_rad_s - sample.gyro_x_rad_s;
+        let comp_y = sample.flow_y_rad_s - sample.gyro_y_rad_s;
+        self.state.vx_m_s = comp_x * sample.agl_m;
+        self.state.vy_m_s = comp_y * sample.agl_m;
+        self.state.pos_x_m += self.state.vx_m_s * sample.dt_s;
+        self.state.pos_y_m += self.state.vy_m_s * sample.dt_s;
+        Ok(self.state)
+    }
+}
