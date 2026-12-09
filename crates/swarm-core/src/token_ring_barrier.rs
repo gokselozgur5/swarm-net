@@ -47,4 +47,42 @@ impl TokenRingBarrier {
             phase_start_sec: start_time_sec,
         })
     }
+
+    /// Returns the current barrier phase index.
+    pub fn phase(&self) -> u64 {
+        self.phase
+    }
+
+    /// Returns the number of distinct nodes arrived in the current phase.
+    pub fn arrived_count(&self) -> usize {
+        self.arrived.len()
+    }
+
+    /// Records a node arrival and evaluates whether the barrier releases.
+    pub fn arrive(&mut self, node_id: u32, now_sec: f64) -> BarrierState {
+        self.arrived.insert(node_id);
+        let state = self.poll(now_sec);
+        if state != BarrierState::Waiting {
+            self.advance_phase(now_sec);
+        }
+        state
+    }
+
+    /// Checks whether quorum or timeout has been reached without adding an arrival.
+    pub fn poll(&self, now_sec: f64) -> BarrierState {
+        if self.arrived.len() >= self.config.quorum_size {
+            return BarrierState::ReleasedByQuorum;
+        }
+        if now_sec - self.phase_start_sec >= self.config.timeout_sec {
+            return BarrierState::ReleasedByTimeout;
+        }
+        BarrierState::Waiting
+    }
+
+    /// Advances to the next phase and clears arrived nodes.
+    pub fn advance_phase(&mut self, now_sec: f64) {
+        self.phase += 1;
+        self.arrived.clear();
+        self.phase_start_sec = now_sec;
+    }
 }
