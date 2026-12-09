@@ -79,3 +79,33 @@ pub struct NlosEstimate {
     pub corrected_range_m: f64,
     pub variance_m2: f64,
 }
+
+pub fn classify_uwb_nlos(
+    reading: &NlosReading,
+    cfg: &NlosConfig,
+) -> Result<NlosEstimate, &'static str> {
+    cfg.validate()?;
+    reading.validate()?;
+
+    let delta_db = (reading.rx_power_dbm - reading.fp_power_dbm).max(0.0);
+    let span = cfg.nlos_delta_db - cfg.los_delta_db;
+    let nlos_prob = ((delta_db - cfg.los_delta_db) / span).clamp(0.0, 1.0);
+
+    let class = if delta_db <= cfg.los_delta_db {
+        NlosClass::Los
+    } else if delta_db >= cfg.nlos_delta_db {
+        NlosClass::Nlos
+    } else {
+        NlosClass::Uncertain
+    };
+
+    let corrected_range_m = (reading.raw_range_m - nlos_prob * cfg.max_bias_m).max(0.0);
+    let variance_m2 = cfg.base_var_m2 * (1.0 + nlos_prob * (cfg.nlos_var_scale - 1.0));
+
+    Ok(NlosEstimate {
+        class,
+        nlos_prob,
+        corrected_range_m,
+        variance_m2,
+    })
+}
