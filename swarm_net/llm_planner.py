@@ -179,8 +179,12 @@ class LLMPlanner:
             return _offline_parse(prompt)
 
     def _query_backend(self, prompt: str, endpoint: str) -> dict[str, Any]:
-        is_ollama = endpoint.endswith("/api/chat") or endpoint.endswith("/api/generate")
-        body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
+        is_generate = endpoint.endswith("/api/generate")
+        is_ollama = endpoint.endswith("/api/chat") or is_generate
+        if is_generate:
+            body: dict[str, Any] = {"model": self.model, "prompt": prompt, "stream": False}
+        else:
+            body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
         headers = {"Content-Type": "application/json"}
         req = urlrequest.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
         if self.api_key and not is_ollama:
@@ -192,5 +196,10 @@ class LLMPlanner:
             sent = urlrequest.urlopen(req, timeout=self.timeout_s)
         with sent as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        content = data["message"]["content"] if "message" in data else data["choices"][0]["message"]["content"]
+        if is_generate:
+            content = data["response"]
+        elif "message" in data:
+            content = data["message"]["content"]
+        else:
+            content = data["choices"][0]["message"]["content"]
         return json.loads(content)
