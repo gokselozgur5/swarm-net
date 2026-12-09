@@ -164,4 +164,28 @@ mod tests {
         assert_eq!(tasks[1].detection_id, 1);
         assert_eq!(tasks[1].drone_id, 2);
     }
+
+    #[test]
+    fn batch_handoff_deduplicates_repeated_drone_ids() {
+        let candidates = vec![
+            drone(1, 100.0, 0.0, true),
+            drone(1, 0.0, 0.0, true),
+            drone(2, 50.0, 0.0, true),
+        ];
+        let detections = vec![det(1, 0.9, 0.0, 0.0), det(2, 0.8, 1.0, 0.0)];
+        let tasks = batch_handoff(&detections, &candidates, 0.5);
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].drone_id, 1);
+        assert_eq!(tasks[1].drone_id, 2);
+
+        let stale_first = vec![
+            drone(1, 100.0, 0.0, false),
+            drone(1, 0.0, 0.0, true),
+            drone(2, 50.0, 0.0, true),
+        ];
+        let tasks = batch_handoff(&detections, &stale_first, 0.5);
+        assert_eq!(tasks.len(), 2);
+        assert_eq!(tasks[0].drone_id, 1);
+        assert_eq!(tasks[1].drone_id, 2);
+    }
 }
