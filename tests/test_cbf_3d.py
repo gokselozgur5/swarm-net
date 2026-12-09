@@ -35,3 +35,42 @@ def test_max_speed_clamping():
     cbf = CBFSafetyFilter(CBFConfig(max_speed=10.0))
     u = cbf.filter_velocity((0.0, 0.0, 10.0), (30.0, 40.0, 0.0))
     assert math.isclose(math.sqrt(u[0] ** 2 + u[1] ** 2 + u[2] ** 2), 10.0, rel_tol=1e-6)
+
+
+def test_obstacle_barrier_off_boundary_sign_and_limit():
+    cbf = CBFSafetyFilter(CBFConfig(alpha=2.0))
+    obs_inside = [Obstacle3D(center=(2.0, 0.0, 10.0), radius=3.0)]
+    u_in = cbf.filter_velocity((0.0, 0.0, 10.0), (5.0, 0.0, 0.0), obstacles=obs_inside)
+    assert math.isclose(u_in[0], -2.5, abs_tol=1e-9)
+
+    obs_outside = [Obstacle3D(center=(4.0, 0.0, 10.0), radius=3.0)]
+    u_out = cbf.filter_velocity((0.0, 0.0, 10.0), (5.0, 0.0, 0.0), obstacles=obs_outside)
+    assert math.isclose(u_out[0], 1.75, abs_tol=1e-9)
+
+    obs_far = [Obstacle3D(center=(20.0, 0.0, 10.0), radius=3.0)]
+    u_far = cbf.filter_velocity((0.0, 0.0, 10.0), (5.0, 0.0, 0.0), obstacles=obs_far)
+    assert u_far == (5.0, 0.0, 0.0)
+
+
+def test_neighbor_barrier_off_boundary_sign_and_limit():
+    cbf = CBFSafetyFilter(CBFConfig(alpha=2.0, min_separation=2.0))
+    u_in = cbf.filter_velocity((0.0, 0.0, 10.0), (4.0, 0.0, 0.0), neighbors=[(1.0, 0.0, 10.0)])
+    assert math.isclose(u_in[0], -3.0, abs_tol=1e-9)
+
+    u_out = cbf.filter_velocity((0.0, 0.0, 10.0), (5.0, 0.0, 0.0), neighbors=[(3.0, 0.0, 10.0)])
+    assert math.isclose(u_out[0], 5.0 / 3.0, abs_tol=1e-9)
+
+
+def test_altitude_barriers_off_boundary_sign_and_limit():
+    cbf = CBFSafetyFilter(CBFConfig(alpha=2.0, min_altitude=1.0, max_altitude=50.0))
+    u_below = cbf.filter_velocity((0.0, 0.0, 0.5), (0.0, 0.0, -5.0))
+    assert math.isclose(u_below[2], 1.0, abs_tol=1e-9)
+
+    u_above_floor = cbf.filter_velocity((0.0, 0.0, 2.0), (0.0, 0.0, -5.0))
+    assert math.isclose(u_above_floor[2], -2.0, abs_tol=1e-9)
+
+    u_above_ceil = cbf.filter_velocity((0.0, 0.0, 50.5), (0.0, 0.0, 5.0))
+    assert math.isclose(u_above_ceil[2], -1.0, abs_tol=1e-9)
+
+    u_below_ceil = cbf.filter_velocity((0.0, 0.0, 49.0), (0.0, 0.0, 5.0))
+    assert math.isclose(u_below_ceil[2], 2.0, abs_tol=1e-9)
