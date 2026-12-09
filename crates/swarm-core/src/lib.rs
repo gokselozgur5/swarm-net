@@ -597,6 +597,11 @@ pub use mavlink_crc_frame::{
 };
 pub mod geoid_undulation_grid;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
+pub mod camera_ground_footprint;
+pub use camera_ground_footprint::{
+    validate_camera_spec, validate_survey_params, CameraFootprintError, CameraSpec,
+    FootprintResult, SurveyParams,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
