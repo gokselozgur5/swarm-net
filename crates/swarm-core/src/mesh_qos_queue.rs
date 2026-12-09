@@ -50,4 +50,49 @@ impl MeshQosQueue {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
+
+    fn queue_mut(&mut self, priority: QosPriority) -> &mut VecDeque<QosPacket> {
+        match priority {
+            QosPriority::Command => &mut self.command,
+            QosPriority::Telemetry => &mut self.telemetry,
+            QosPriority::Bulk => &mut self.bulk,
+        }
+    }
+
+    /// Enqueues a packet into its priority class if capacity allows.
+    pub fn enqueue(&mut self, packet: QosPacket) -> Result<(), &'static str> {
+        let cap = self.max_per_class;
+        let q = self.queue_mut(packet.priority);
+        if q.len() >= cap {
+            return Err("priority queue capacity reached");
+        }
+        q.push_back(packet);
+        Ok(())
+    }
+
+    /// Dequeues the highest-priority packet available.
+    pub fn dequeue(&mut self) -> Option<QosPacket> {
+        self.command
+            .pop_front()
+            .or_else(|| self.telemetry.pop_front())
+            .or_else(|| self.bulk.pop_front())
+    }
+
+    /// Dequeues packets in strict-priority order within the given byte budget.
+    pub fn dequeue_budget(&mut self, max_bytes: usize) -> Vec<QosPacket> {
+        let mut out = Vec::new();
+        let mut used = 0usize;
+        for q in [&mut self.command, &mut self.telemetry, &mut self.bulk] {
+            while let Some(front) = q.front() {
+                if used + front.payload.len() > max_bytes {
+                    return out;
+                }
+                used += front.payload.len();
+                if let Some(pkt) = q.pop_front() {
+                    out.push(pkt);
+                }
+            }
+        }
+        out
+    }
 }
