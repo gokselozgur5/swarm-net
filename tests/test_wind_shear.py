@@ -40,3 +40,27 @@ def test_horizontal_gust_triggers_moderate_and_severe() -> None:
         WindSample3D(11.0, 0.0, 0.0, 100.0, 1.0),
     ]
     assert assess_wind_shear(sev_samples).alert_level is ShearAlertLevel.SEVERE
+
+
+def test_level_flight_altitude_jitter_does_not_raise_alert() -> None:
+    jitter_pair = [
+        WindSample3D(5.0, 0.0, 0.0, 100.00, 0.0),
+        WindSample3D(5.3, 0.0, 0.0, 100.01, 0.1),
+    ]
+    report = assess_wind_shear(jitter_pair)
+    assert report.vertical_shear_s == 0.0
+    assert report.alert_level is ShearAlertLevel.NONE
+
+    level_series = [
+        WindSample3D(5.0 + (0.1 if i % 2 else -0.1), 0.0, 0.0, 100.0 + (i - 5) * 0.01, i * 0.1)
+        for i in range(10)
+    ]
+    series_report = assess_wind_shear(level_series)
+    assert series_report.vertical_shear_s == 0.0
+    assert series_report.alert_level is ShearAlertLevel.NONE
+
+    gust_with_jitter = [
+        WindSample3D(2.0, 0.0, 0.0, 100.00, 0.0),
+        WindSample3D(8.5, 0.0, 0.0, 100.01, 1.0),
+    ]
+    assert assess_wind_shear(gust_with_jitter).alert_level is ShearAlertLevel.MODERATE
