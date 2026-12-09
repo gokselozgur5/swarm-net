@@ -104,3 +104,45 @@ pub fn allocate_vtx_channels(
     }
     Ok(assigned)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RACEBAND: [f64; 8] = [
+        5658.0, 5695.0, 5732.0, 5769.0, 5806.0, 5843.0, 5880.0, 5917.0,
+    ];
+
+    #[test]
+    fn rejects_empty_band_and_invalid_spacing() {
+        let cfg = VtxDeconflictConfig::default();
+        assert_eq!(
+            allocate_vtx_channels(&[], 1, cfg),
+            Err(VtxDeconflictError::EmptyBand)
+        );
+        let bad = VtxDeconflictConfig {
+            min_spacing_mhz: 0.0,
+            imd3_guard_mhz: 20.0,
+        };
+        assert_eq!(
+            allocate_vtx_channels(&RACEBAND, 1, bad),
+            Err(VtxDeconflictError::InvalidSpacing)
+        );
+    }
+
+    #[test]
+    fn avoids_imd3_and_enforces_spacing() {
+        let cfg = VtxDeconflictConfig::default();
+        let ch = allocate_vtx_channels(&RACEBAND, 4, cfg).expect("4 channels");
+        assert_eq!(ch.len(), 4);
+        assert!(is_channel_conflict_free(ch[3], &ch[..3], cfg));
+        assert!(!is_channel_conflict_free(5732.0, &[5658.0, 5695.0], cfg));
+    }
+
+    #[test]
+    fn reports_insufficient_channels() {
+        let cfg = VtxDeconflictConfig::default();
+        let err = allocate_vtx_channels(&RACEBAND, 8, cfg).unwrap_err();
+        assert!(matches!(err, VtxDeconflictError::InsufficientChannels { .. }));
+    }
+}
