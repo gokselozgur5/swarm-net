@@ -89,5 +89,71 @@ pub fn check_prearm(cfg: &PrearmConfig, t: &PrearmTelemetry) -> Result<PrearmRep
         bitmask |= BIT_TILT;
         reasons.push("tilt_exceeded");
     }
-    Ok(PrearmReport { passed: bitmask == 0, bitmask, reasons })
+    Ok(PrearmReport {
+        passed: bitmask == 0,
+        bitmask,
+        reasons,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn healthy_telemetry() -> PrearmTelemetry {
+        PrearmTelemetry {
+            battery_v: 16.2,
+            gps_fix_type: 3,
+            hdop: 1.1,
+            imu_calibrated: true,
+            rc_throttle: 0.0,
+            tilt_deg: 2.5,
+        }
+    }
+
+    #[test]
+    fn all_checks_pass() {
+        let rep = check_prearm(&PrearmConfig::default(), &healthy_telemetry()).unwrap();
+        assert!(rep.passed);
+        assert_eq!(rep.bitmask, 0);
+        assert!(rep.reasons.is_empty());
+    }
+
+    #[test]
+    fn multi_blocker_bitmask_and_reasons() {
+        let t = PrearmTelemetry {
+            battery_v: 13.5,
+            gps_fix_type: 2,
+            hdop: 3.0,
+            imu_calibrated: false,
+            rc_throttle: 0.2,
+            tilt_deg: -20.0,
+        };
+        let rep = check_prearm(&PrearmConfig::default(), &t).unwrap();
+        assert!(!rep.passed);
+        assert_eq!(
+            rep.bitmask,
+            BIT_BATTERY | BIT_GPS | BIT_IMU | BIT_THROTTLE | BIT_TILT
+        );
+        assert_eq!(rep.reasons.len(), 5);
+    }
+
+    #[test]
+    fn invalid_config_rejected() {
+        let mut cfg = PrearmConfig::default();
+        cfg.max_hdop = f64::NAN;
+        assert_eq!(
+            check_prearm(&cfg, &healthy_telemetry()),
+            Err(PrearmError::InvalidConfig("max_hdop"))
+        );
+    }
+
+    #[test]
+    fn non_finite_telemetry_blocked() {
+        let mut t = healthy_telemetry();
+        t.battery_v = f64::NAN;
+        t.tilt_deg = f64::INFINITY;
+        let rep = check_prearm(&PrearmConfig::default(), &t).unwrap();
+        assert_eq!(rep.bitmask, BIT_BATTERY | BIT_TILT);
+    }
 }
