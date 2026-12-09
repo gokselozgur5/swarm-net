@@ -551,12 +551,9 @@ pub mod crosswind_crab_angle;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
-pub mod slope_hazard_detector;
-pub use slope_hazard_detector::{
-    classify_slope_hazard, GroundSample, SlopeHazardConfig, SlopeHazardError, SlopeHazardResult,
-};
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
+<<<<<<< HEAD
 pub mod ca_cfar_detector;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
@@ -627,6 +624,8 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
+pub mod doppler_freq_shift;
+pub use doppler_freq_shift::{DopplerError, DopplerResult, SPEED_OF_LIGHT_MPS};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
