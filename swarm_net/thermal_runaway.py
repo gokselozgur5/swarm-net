@@ -39,6 +39,7 @@ class ThermalRunawayConfig:
     imbalance_critical_v: float = 0.25
     min_cell_critical_v: float = 3.10
     ema_alpha: float = 0.40
+    min_dt_s: float = 1.0
     latch_confirm_steps: int = 2
 
 
@@ -48,7 +49,7 @@ def validate_thermal_runaway_config(cfg: ThermalRunawayConfig) -> None:
         cfg.warn_temp_c, cfg.critical_temp_c, cfg.runaway_temp_c,
         cfg.warn_slope_c_per_s, cfg.critical_slope_c_per_s,
         cfg.imbalance_warn_v, cfg.imbalance_critical_v,
-        cfg.min_cell_critical_v, cfg.ema_alpha,
+        cfg.min_cell_critical_v, cfg.ema_alpha, cfg.min_dt_s,
     )
     if not all(math.isfinite(v) for v in vals):
         raise ValueError("all numeric configuration values must be finite")
@@ -60,6 +61,8 @@ def validate_thermal_runaway_config(cfg: ThermalRunawayConfig) -> None:
         raise ValueError("imbalance thresholds must satisfy 0 < warn < critical")
     if not (0.0 < cfg.min_cell_critical_v < 4.5) or not (0.0 < cfg.ema_alpha <= 1.0):
         raise ValueError("min_cell_critical_v in (0, 4.5) and ema_alpha in (0, 1] required")
+    if cfg.min_dt_s <= 0.0:
+        raise ValueError("min_dt_s must be positive")
     if cfg.latch_confirm_steps < 1:
         raise ValueError("latch_confirm_steps must be >= 1")
 
@@ -228,15 +231,19 @@ class ThermalRunawayGuard:
     def __init__(self, config: ThermalRunawayConfig = ThermalRunawayConfig()) -> None:
         validate_thermal_runaway_config(config)
         self.config = config
-        self._prev_sample: ThermalSample | None = None
-        self._ema_slope: float | None = None
+        self._last_timestamp_s: float | None = None
+        self._slope_anchor: ThermalSample | None = None
+        self._ema_slope = 0.0
+        self._last_slope = ThermalSlopeEstimate(0.0, 0.0, 0.0, 0.0, False, False)
         self._confirm_count = 0
         self.emergency_land_latched = False
 
     def reset(self) -> None:
         """Clear filter history and unlatch emergency landing state."""
-        self._prev_sample = None
-        self._ema_slope = None
+        self._last_timestamp_s = None
+        self._slope_anchor = None
+        self._ema_slope = 0.0
+        self._last_slope = ThermalSlopeEstimate(0.0, 0.0, 0.0, 0.0, False, False)
         self._confirm_count = 0
         self.emergency_land_latched = False
 
@@ -257,20 +264,35 @@ class ThermalRunawayGuard:
             return RunawaySeverity.EMERGENCY_LAND, LandGuardAction.EMERGENCY_LAND, reasons or ("emergency_land_latched",)
         return severity, action, reasons
 
+    def _update_slope(self, sample: ThermalSample) -> ThermalSlopeEstimate:
+        if self._slope_anchor is None:
+            self._slope_anchor = sample
+            return self._last_slope
+        dt_s = sample.timestamp_s - self._slope_anchor.timestamp_s
+        if dt_s < self.config.min_dt_s:
+            return self._last_slope
+        d_temp = sample.pack_temp_c - self._slope_anchor.pack_temp_c
+        raw_slope = d_temp / dt_s
+        alpha = 1.0 if self.config.ema_alpha == 1.0 else 1.0 - (1.0 - self.config.ema_alpha) ** (dt_s / self.config.min_dt_s)
+        ema = alpha * raw_slope + (1.0 - alpha) * self._ema_slope
+        self._ema_slope = ema
+        self._slope_anchor = sample
+        self._last_slope = ThermalSlopeEstimate(
+            dt_s, d_temp, raw_slope, ema, ema >= self.config.warn_slope_c_per_s, ema >= self.config.critical_slope_c_per_s,
+        )
+        return self._last_slope
+
     def evaluate(self, sample: ThermalSample) -> RunawayAssessment:
         """Process one telemetry sample and return the composite guard decision."""
         if not (math.isfinite(sample.timestamp_s) and math.isfinite(sample.pack_temp_c)):
             raise ValueError("sample timestamp_s and pack_temp_c must be finite")
+        if self._last_timestamp_s is not None and sample.timestamp_s <= self._last_timestamp_s:
+            raise ValueError("dt_s must be positive")
         imbalance = analyze_cell_imbalance(sample.cell_voltages_v, self.config)
-        if self._prev_sample is None:
-            slope = ThermalSlopeEstimate(0.0, 0.0, 0.0, 0.0, False, False)
-        else:
-            dt_s = sample.timestamp_s - self._prev_sample.timestamp_s
-            slope = compute_thermal_slope(self._prev_sample.pack_temp_c, sample.pack_temp_c, dt_s, self._ema_slope, self.config)
-            self._ema_slope = slope.ema_slope_c_per_s
+        slope = self._update_slope(sample)
         severity, action, reasons = classify_runaway_risk(sample.pack_temp_c, slope, imbalance, self.config)
         severity, action, reasons = self._apply_latch(sample.pack_temp_c, severity, action, reasons)
-        self._prev_sample = sample
+        self._last_timestamp_s = sample.timestamp_s
         eta = estimate_time_to_runaway_s(sample.pack_temp_c, slope.ema_slope_c_per_s, self.config.runaway_temp_c)
         return RunawayAssessment(
             severity, action, reasons, sample.pack_temp_c, slope.ema_slope_c_per_s,
