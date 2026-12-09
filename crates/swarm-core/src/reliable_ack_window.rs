@@ -85,3 +85,43 @@ impl ReliableAckWindow {
         self.seen_rx.insert(seq)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guards_reject_invalid_config() {
+        assert_eq!(ReliableAckWindow::new(0, 100).unwrap_err(), AckWindowError::ZeroWindow);
+        assert_eq!(
+            ReliableAckWindow::new(4, 0).unwrap_err(),
+            AckWindowError::NonPositiveTimeout
+        );
+    }
+
+    #[test]
+    fn send_ack_and_window_full() {
+        let mut win = ReliableAckWindow::new(2, 100).unwrap();
+        let s0 = win.send(10, 0).unwrap();
+        let s1 = win.send(11, 10).unwrap();
+        assert_eq!(win.send(12, 20).unwrap_err(), AckWindowError::WindowFull);
+        assert!(win.ack(s0));
+        assert!(!win.ack(s0));
+        assert_eq!(win.in_flight_len(), 1);
+        assert!(win.ack(s1));
+        assert_eq!(win.in_flight_len(), 0);
+    }
+
+    #[test]
+    fn retransmit_and_duplicate_rx_filter() {
+        let mut win = ReliableAckWindow::new(4, 50).unwrap();
+        let s0 = win.send(99, 100).unwrap();
+        assert!(win.collect_retransmits(149).is_empty());
+        let due = win.collect_retransmits(150);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].seq, s0);
+        assert_eq!(due[0].retries, 1);
+        assert!(win.accept_rx(7));
+        assert!(!win.accept_rx(7));
+    }
+}
