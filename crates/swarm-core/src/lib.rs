@@ -494,5 +494,8 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 pub mod acoustic_ranging_3d;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 
+pub mod wind_estimator_ekf;
+pub use wind_estimator_ekf::{WindConfig, WindSample};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
