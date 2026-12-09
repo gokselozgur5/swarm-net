@@ -40,3 +40,40 @@ pub fn validate_anchors(anchors: &[RssiAnchor2D]) -> Result<(), RssiTrilatError>
     }
     Ok(())
 }
+
+pub fn rssi_to_range_m(rssi_dbm: f64, cfg: &RssiLogDistConfig) -> Result<f64, RssiTrilatError> {
+    validate_config(cfg)?;
+    if !rssi_dbm.is_finite() {
+        return Err(RssiTrilatError::NonFiniteInput);
+    }
+    let exp = (cfg.tx_power_1m_dbm - rssi_dbm) / (10.0 * cfg.path_loss_exp);
+    Ok(10.0_f64.powf(exp))
+}
+
+pub fn trilaterate_2d_rssi(
+    anchors: &[RssiAnchor2D],
+    cfg: &RssiLogDistConfig,
+) -> Result<(f64, f64), RssiTrilatError> {
+    validate_config(cfg)?;
+    validate_anchors(anchors)?;
+    let d0 = rssi_to_range_m(anchors[0].rssi_dbm, cfg)?;
+    let (x0, y0) = (anchors[0].x_m, anchors[0].y_m);
+    let (mut ata00, mut ata01, mut ata11) = (0.0, 0.0, 0.0);
+    let (mut atb0, mut atb1) = (0.0, 0.0);
+    for a in &anchors[1..] {
+        let di = rssi_to_range_m(a.rssi_dbm, cfg)?;
+        let ax = a.x_m - x0;
+        let ay = a.y_m - y0;
+        let b = 0.5 * (a.x_m * a.x_m - x0 * x0 + a.y_m * a.y_m - y0 * y0 - di * di + d0 * d0);
+        ata00 += ax * ax;
+        ata01 += ax * ay;
+        ata11 += ay * ay;
+        atb0 += ax * b;
+        atb1 += ay * b;
+    }
+    let det = ata00 * ata11 - ata01 * ata01;
+    if det.abs() < 1e-12 {
+        return Err(RssiTrilatError::SingularGeometry);
+    }
+    Ok(((ata11 * atb0 - ata01 * atb1) / det, (ata00 * atb1 - ata01 * atb0) / det))
+}
