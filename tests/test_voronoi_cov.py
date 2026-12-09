@@ -58,3 +58,17 @@ def test_nan_agent_at_index_zero_does_not_freeze_finite_agents() -> None:
     assert pos[2] != (90.0, 90.0)
     assert abs(pos[1][0] - 34.17) < 0.5
     assert abs(pos[2][0] - 67.5) < 0.5
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        (math.nan, 10.0),
+        (10.0, math.nan),
+        (math.inf, 10.0),
+        (10.0, math.inf),
+    ],
+)
+def test_non_finite_bounds_raise_value_error(width: float, height: float) -> None:
+    with pytest.raises(ValueError):
+        VoronoiCoverage(width, height)
