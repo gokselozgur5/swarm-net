@@ -486,4 +486,31 @@ mod tests {
             Err(ClockSyncError::InsufficientSamples)
         );
     }
+
+    #[test]
+    fn test_filter_adopts_lasting_offset_step_and_recovers_after_bad_start() {
+        let mut filter = ClockSyncFilter::new(ClockSyncConfig::default()).unwrap();
+        for i in 0..10 {
+            filter.ingest(make_exchange(i as f64, 5.0, 0.01)).unwrap();
+        }
+        let mut accepted_after_step = 0;
+        for i in 10..40 {
+            if filter.ingest(make_exchange(i as f64, 5.5, 0.01)).is_ok() {
+                accepted_after_step += 1;
+            }
+        }
+        assert!(accepted_after_step > 0);
+        assert!((filter.predict_offset(40.0).unwrap() - 5.5).abs() < 1e-6);
+
+        let mut bad_start = ClockSyncFilter::new(ClockSyncConfig::default()).unwrap();
+        for i in 0..2 {
+            bad_start
+                .ingest(make_exchange(i as f64, 9.0, 0.01))
+                .unwrap();
+        }
+        for i in 2..12 {
+            let _ = bad_start.ingest(make_exchange(i as f64, 1.0, 0.01));
+        }
+        assert!((bad_start.predict_offset(12.0).unwrap() - 1.0).abs() < 1e-6);
+    }
 }
