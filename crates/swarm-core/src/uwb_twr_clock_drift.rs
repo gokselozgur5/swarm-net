@@ -63,3 +63,40 @@ pub fn estimate_distance_m(delays: &DsTwrDelays, config: &UwbTwrConfig) -> Optio
     }
     estimate_tof_s(delays).map(|tof| tof * config.speed_of_light_mps)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nominal_and_drifted_ranging() {
+        let tof = 15.0 / SPEED_OF_LIGHT_MPS;
+        let d_a = 1.0 + 20e-6;
+        let d_b = 1.0 - 15e-6;
+        let reply1 = 500e-6;
+        let reply2 = 450e-6;
+        let delays = DsTwrDelays {
+            t_round1_s: (2.0 * tof + reply1) * d_a,
+            t_reply1_s: reply1 * d_b,
+            t_round2_s: (2.0 * tof + reply2) * d_b,
+            t_reply2_s: reply2 * d_a,
+        };
+        let dist = estimate_distance_m(&delays, &UwbTwrConfig::default()).unwrap();
+        assert!((dist - 15.0).abs() < 1e-3, "got {dist}");
+    }
+
+    #[test]
+    fn rejects_invalid_delays() {
+        let bad = DsTwrDelays {
+            t_round1_s: f64::NAN,
+            t_reply1_s: 1e-3,
+            t_round2_s: 1e-3,
+            t_reply2_s: 1e-3,
+        };
+        assert_eq!(estimate_tof_s(&bad), None);
+        let neg = DsTwrDelays { t_round1_s: -1.0, ..bad };
+        assert_eq!(estimate_tof_s(&neg), None);
+        let inf = DsTwrDelays { t_round1_s: f64::INFINITY, ..bad };
+        assert_eq!(estimate_tof_s(&inf), None);
+    }
+}
