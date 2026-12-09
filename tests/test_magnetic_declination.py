@@ -52,8 +52,8 @@ def test_dipole_field_hemispheres_altitude_and_secular_drift() -> None:
     south = estimate_magnetic_field(-45.0, 0.0, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
     assert north.valid and north.inclination_deg > 50.0
     assert south.valid and south.inclination_deg < -50.0
-    low = estimate_magnetic_field(0.0, 32.8, 0.0, 2025.0)
-    high = estimate_magnetic_field(0.0, 32.8, 500.0, 2025.0)
+    low = estimate_magnetic_field(0.0, 32.8, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
+    high = estimate_magnetic_field(0.0, 32.8, 500.0, 2025.0, DEFAULT_DIPOLE_MODEL)
     assert high.total_nt < low.total_nt
     r0, _, _ = geodetic_to_geocentric(0.0, 0.0)
     r1, _, _ = geodetic_to_geocentric(0.0, 500.0)
