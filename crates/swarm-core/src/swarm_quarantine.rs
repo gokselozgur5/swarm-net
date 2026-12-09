@@ -642,4 +642,42 @@ mod tests {
         assert_eq!(recovered.state, NodeTrustState::Trusted);
         assert!(recovered.trust >= 0.99);
     }
+
+    #[test]
+    fn equal_timestamp_duplicates_do_not_rehabilitate_or_keep_silent_node_trusted() {
+        let cfg = QuarantineConfig::default();
+        let dup = score_observation_anomaly(
+            Some(Vec3::new(0.0, 0.0, 0.0)),
+            Some(5.0),
+            &obs(1, 5.0, 0.0, true),
+            &cfg,
+        )
+        .unwrap();
+        assert!(dup.timestamp_regression && dup.anomaly_score >= cfg.signature_penalty);
+
+        let mut reg = SwarmQuarantineRegistry::new();
+        reg.ingest(obs(7, 0.0, 0.0, true)).unwrap();
+        assert_eq!(
+            reg.ingest(obs(7, 1.0, 500.0, true)).unwrap().state,
+            NodeTrustState::Quarantined
+        );
+        let mut last = reg.ingest(obs(7, 2.0, 10.0, true)).unwrap();
+        for _ in 0..7 {
+            last = reg.ingest(obs(7, 2.0, 10.0, true)).unwrap();
+        }
+        assert_eq!(last.state, NodeTrustState::Quarantined);
+        assert_eq!(last.clean_streak, 0);
+
+        let mut silent = SwarmQuarantineRegistry::new();
+        for t in 0..=10 {
+            silent.ingest(obs(8, t as f64, t as f64, true)).unwrap();
+        }
+        silent.decay_idle(60.0).unwrap();
+        assert!(silent.is_quarantined(8));
+        for sec in 61..=68 {
+            silent.decay_idle(sec as f64).unwrap();
+            let s = silent.ingest(obs(8, 10.0, 10.0, true)).unwrap();
+            assert_eq!(s.state, NodeTrustState::Quarantined);
+        }
+    }
 }
