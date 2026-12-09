@@ -103,3 +103,8 @@ def test_declination_corrector_caching_and_invalidation() -> None:
     assert corr.to_magnetic_heading(true_h, 39.9, 32.8, 0.5, 2025.0) == pytest.approx(123.4, abs=1e-9)
     with pytest.raises(ValueError):
         corr.field_at(90.02, 32.8, 0.5, 2025.0)
+
+
+def test_wrap_deg_360_never_returns_upper_bound() -> None:
+    assert wrap_deg_360(-1e-15) == 0.0
+    assert 0.0 <= wrap_deg_360(-2.8e-14) < 360.0
