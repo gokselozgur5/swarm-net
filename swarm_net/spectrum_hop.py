@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import math
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,8 @@ class SpectrumHopper:
         """Update channel EMA metrics and evaluate jamming status."""
         if channel not in self._metrics:
             raise ValueError(f"unknown channel: {channel}")
+        if not math.isfinite(noise_dbm):
+            raise ValueError("noise_dbm must be finite")
         if not 0.0 <= loss_rate <= 1.0:
             raise ValueError("loss_rate must be in [0, 1]")
         metric = self._metrics[channel]
