@@ -117,3 +117,43 @@ pub fn raycast_aabb_3d(ray: &Ray3d, aabb: &Aabb3d) -> Option<RaycastHit3d> {
     ];
     Some(RaycastHit3d { t_near, t_far: t_max, hit_point, normal })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validation_guards() {
+        assert_eq!(Aabb3d::new([1.0, 0.0, 0.0], [0.0, 1.0, 1.0]), Err(RaycastError::InvertedBounds));
+        assert_eq!(Aabb3d::new([f64::NAN, 0.0, 0.0], [1.0, 1.0, 1.0]), Err(RaycastError::NonFiniteInput));
+        assert_eq!(Ray3d::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]), Err(RaycastError::ZeroDirection));
+        assert_eq!(Ray3d::new([f64::INFINITY, 0.0, 0.0], [1.0, 0.0, 0.0]), Err(RaycastError::NonFiniteInput));
+    }
+
+    #[test]
+    fn test_raycast_hit_and_normal() {
+        let aabb = Aabb3d::new([1.0, -1.0, -1.0], [3.0, 1.0, 1.0]).unwrap();
+        let ray = Ray3d::new([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]).unwrap();
+        let hit = raycast_aabb_3d(&ray, &aabb).expect("expected hit");
+        assert!((hit.t_near - 1.0).abs() < 1e-9);
+        assert!((hit.t_far - 3.0).abs() < 1e-9);
+        assert_eq!(hit.hit_point, [1.0, 0.0, 0.0]);
+        assert_eq!(hit.normal, [-1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn test_raycast_miss_and_inside() {
+        let aabb = Aabb3d::new([-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]).unwrap();
+        let miss_ray = Ray3d::new([0.0, 2.0, 0.0], [1.0, 0.0, 0.0]).unwrap();
+        assert!(raycast_aabb_3d(&miss_ray, &aabb).is_none());
+
+        let behind_ray = Ray3d::new([2.0, 0.0, 0.0], [1.0, 0.0, 0.0]).unwrap();
+        assert!(raycast_aabb_3d(&behind_ray, &aabb).is_none());
+
+        let inside_ray = Ray3d::new([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]).unwrap();
+        let hit = raycast_aabb_3d(&inside_ray, &aabb).expect("expected hit from inside");
+        assert!((hit.t_near - 0.0).abs() < 1e-9);
+        assert!((hit.t_far - 1.0).abs() < 1e-9);
+        assert_eq!(hit.normal, [0.0, 0.0, 0.0]);
+    }
+}
