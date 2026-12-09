@@ -1,9 +1,10 @@
 """Unit tests for HMAC-SHA256 frame signing, replay-nonce window, and key rotation."""
 
 from dataclasses import replace
+import struct
 import pytest
 
-from swarm_net.mesh_crypto import MeshCrypto, NonceWindow
+from swarm_net.mesh_crypto import MeshCrypto, NonceWindow, SignedFrame
 
 
 def test_sign_and_verify_roundtrip() -> None:
@@ -132,3 +133,29 @@ def test_opaque_nonces_bounded_by_capacity() -> None:
         assert window.accept(f"opaque-{idx}") is True
     assert len(window._opaque_seen) <= 64
     assert window.accept("opaque-9999") is False
+
+
+def test_boundary_shifted_payload_into_nonce_rejected() -> None:
+    sender = MeshCrypto("k1", b"secret-one")
+    receiver = MeshCrypto("k1", b"secret-one")
+    frame = sender.sign(b"\x01\x00GOTO 120.0 40.0 30.0")
+    assert receiver.verify(frame) is True
+    assert receiver.verify(frame) is False
+
+    forged = SignedFrame("k1", frame.nonce + "\x00\x01", b"GOTO 120.0 40.0 30.0", frame.mac)
+    assert receiver.verify(forged) is False
+
+    packed = struct.pack("<If", 7, 12.5)
+    f41 = sender.sign(packed, nonce="41")
+    f42 = sender.sign(b"ok", nonce="42")
+    assert receiver.verify(f41) is True
+    assert receiver.verify(f42) is True
+    shifted = SignedFrame("k1", "41\x00\x07", packed[2:], f41.mac)
+    assert receiver.verify(shifted) is False
+
+
+def test_control_char_nonces_rejected() -> None:
+    window = NonceWindow(capacity=16)
+    assert window.accept("bad\x00nonce") is False
+    assert window.accept("bad\nnonce") is False
+    assert window.accept("bad\x7fnonce") is False
