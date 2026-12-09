@@ -89,6 +89,7 @@ pub mod gossip;
 pub mod health;
 pub mod heartbeat_timeout_fsm;
 pub mod helix_climb_planner;
+pub mod hex_grid_coverage;
 pub mod hungarian;
 pub mod icing_guard;
 pub mod icp;
