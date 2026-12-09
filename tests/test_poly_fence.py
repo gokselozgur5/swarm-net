@@ -66,3 +66,10 @@ def test_non_finite_polygon_vertex_raises() -> None:
         point_in_polygon((1.0, 1.0), bad_poly)
     with pytest.raises(ValueError):
         project_to_boundary((1.0, 1.0), bad_poly)
+
+
+def test_on_segment_scale_invariant() -> None:
+    large_tri = ((0.0, 0.0), (1e6, 1e6), (0.0, 1e6))
+    assert point_in_polygon((500000.0 + 1e-10, 500000.0), large_tri) is True
+    tiny_tri = ((0.0, 0.0), (1e-6, 0.0), (0.0, 1e-6))
+    assert point_in_polygon((8e-7, 8e-7), tiny_tri) is False
