@@ -546,4 +546,42 @@ mod tests {
         };
         assert!((adaptive_track_spacing_m(&wide_high_target) - 10.0).abs() < 1e-9);
     }
+
+    #[test]
+    fn drifted_waypoints_match_datum_at_eta_and_reject_unreachable_drift() {
+        let cfg = SarSweepConfig {
+            pattern: SweepPattern::ExpandingSquare,
+            sweep_width_m: 40.0,
+            track_spacing_m: 40.0,
+            cruise_airspeed_mps: 10.0,
+            drift_velocity_mps: Vec3::new(9.0, 0.0, 0.0),
+            adaptive_refinement: false,
+            max_waypoints: 12,
+            ..SarSweepConfig::default()
+        };
+        let plan = plan_sar_sweep(&cfg).expect("intercept exists when drift < airspeed");
+        let base_pts = generate_expanding_square_local(40.0, cfg.search_radius_m, 12);
+        for (wp, local) in plan.waypoints.iter().zip(base_pts.iter()) {
+            let expected = Vec3::new(
+                cfg.datum_enu_m.x + local[0] + cfg.drift_velocity_mps.x * wp.eta_s,
+                cfg.datum_enu_m.y + local[1] + cfg.drift_velocity_mps.y * wp.eta_s,
+                cfg.datum_enu_m.z + cfg.drift_velocity_mps.z * wp.eta_s,
+            );
+            assert!(
+                wp.position_enu_m.sub(expected).norm() < 1e-6,
+                "waypoint missed drifted datum at eta={}",
+                wp.eta_s
+            );
+        }
+
+        let no_intercept = SarSweepConfig {
+            cruise_airspeed_mps: 6.0,
+            wind_enu_mps: Vec3::new(-3.0, 0.0, 0.0),
+            drift_velocity_mps: Vec3::new(3.5, 0.0, 0.0),
+            adaptive_refinement: false,
+            max_waypoints: 12,
+            ..SarSweepConfig::default()
+        };
+        assert!(plan_sar_sweep(&no_intercept).is_err());
+    }
 }
