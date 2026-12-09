@@ -64,6 +64,9 @@ pub fn find_correspondences(
     target: &[Point2D],
     max_dist: f64,
 ) -> Vec<(Point2D, Point2D)> {
+    if max_dist < 0.0 || max_dist.is_nan() {
+        return Vec::new();
+    }
     let max_d2 = max_dist * max_dist;
     let mut pairs = Vec::with_capacity(source.len());
     for &sp in source {
