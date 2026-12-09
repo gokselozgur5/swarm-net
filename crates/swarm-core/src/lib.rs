@@ -697,6 +697,10 @@ pub use carrot_chasing_path::{
 };
 pub mod los_guidance_law;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
+pub mod trapezoid_vel_profile;
+pub use trapezoid_vel_profile::{
+    TrapezoidConfig, TrapezoidError, TrapezoidProfile, TrapezoidState,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
