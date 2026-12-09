@@ -569,6 +569,13 @@ pub use cell_voltage_balancer::{
 };
 pub mod baro_vario_filter;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
+pub mod airspeed_density_alt;
+pub use airspeed_density_alt::{
+    AirDataResult, AirDataSample, DensityAltError,
+};
+<<<<<<< HEAD
+=======
+>>>>>>> 91bd30d3 (feat(airspeed): add ISA density altitude types and input guards)
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
