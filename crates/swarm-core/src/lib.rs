@@ -156,6 +156,7 @@ pub mod terrain_following;
 pub mod terrain_nav;
 pub mod tether_winch;
 pub mod thermal;
+pub mod thermal_camera_hotspot;
 pub mod thermal_runaway;
 pub mod triplex_sensor_voter;
 pub mod uwb;
