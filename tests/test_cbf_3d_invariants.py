@@ -47,3 +47,18 @@ def test_coincident_agent_guard_returns_finite_velocity() -> None:
     pos = (0.0, 0.0, 10.0)
     u_safe = filt.filter_velocity(pos, (2.0, 1.0, 0.0), neighbors=[pos])
     assert all(math.isfinite(x) for x in u_safe)
+
+
+@pytest.mark.parametrize(
+    ("pos", "u_nom"),
+    [
+        ((math.nan, 0.0, 10.0), (1.0, 0.0, 0.0)),
+        ((0.0, math.inf, 10.0), (1.0, 0.0, 0.0)),
+        ((0.0, 0.0, 10.0), (0.0, -math.inf, 0.0)),
+    ],
+)
+def test_nan_and_inf_inputs_rejected(pos: tuple[float, float, float], u_nom: tuple[float, float, float]) -> None:
+    """Non-finite position or nominal velocity raises ValueError."""
+    filt = CBFSafetyFilter()
+    with pytest.raises(ValueError, match="finite"):
+        filt.filter_velocity(pos, u_nom)
