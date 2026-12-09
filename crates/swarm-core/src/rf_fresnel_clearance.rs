@@ -103,18 +103,30 @@ mod tests {
     fn test_fresnel_rejects_invalid_inputs() {
         let mut cfg = base_cfg();
         cfg.frequency_hz = 0.0;
-        assert_eq!(compute_fresnel_clearance(&cfg), Err(FresnelError::InvalidFrequency));
+        assert_eq!(
+            compute_fresnel_clearance(&cfg),
+            Err(FresnelError::InvalidFrequency)
+        );
 
         cfg = base_cfg();
         cfg.d1_m = f64::NAN;
-        assert_eq!(compute_fresnel_clearance(&cfg), Err(FresnelError::InvalidDistance));
+        assert_eq!(
+            compute_fresnel_clearance(&cfg),
+            Err(FresnelError::InvalidDistance)
+        );
 
         cfg = base_cfg();
         cfg.obstacle_clearance_m = f64::INFINITY;
-        assert_eq!(compute_fresnel_clearance(&cfg), Err(FresnelError::InvalidObstacleClearance));
+        assert_eq!(
+            compute_fresnel_clearance(&cfg),
+            Err(FresnelError::InvalidObstacleClearance)
+        );
 
         cfg = base_cfg();
         cfg.k_factor = -1.0;
-        assert_eq!(compute_fresnel_clearance(&cfg), Err(FresnelError::InvalidKFactor));
+        assert_eq!(
+            compute_fresnel_clearance(&cfg),
+            Err(FresnelError::InvalidKFactor)
+        );
     }
 }
