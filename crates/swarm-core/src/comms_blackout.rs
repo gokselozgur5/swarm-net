@@ -125,6 +125,22 @@ pub fn classify_blackout_phase(
     }
 }
 
+fn validate_jam_zones(jam_zones: &[JamZone]) -> Result<(), BlackoutError> {
+    for zone in jam_zones {
+        if zone.loss_prob.is_nan() {
+            return Err(BlackoutError::InvalidInput);
+        }
+        if zone.loss_prob > 0.0
+            && (!is_finite_vec3(zone.center)
+                || zone.radius.is_nan()
+                || zone.radius == f64::NEG_INFINITY)
+        {
+            return Err(BlackoutError::InvalidInput);
+        }
+    }
+    Ok(())
+}
+
 fn rally_clearance_margin(
     rally: &RallyPoint,
     drift_radius_m: f64,
@@ -138,10 +154,10 @@ fn rally_clearance_margin(
         return None;
     }
     let mut min_margin = rally.safe_radius_m;
-    for zone in jam_zones
-        .iter()
-        .filter(|z| z.loss_prob > 0.0 && is_finite_vec3(z.center) && z.radius.is_finite())
-    {
+    for zone in jam_zones.iter().filter(|z| z.loss_prob > 0.0) {
+        if zone.radius.is_infinite() {
+            return None;
+        }
         let edge_dist = rally.position.sub(zone.center).norm() - zone.radius.max(0.0);
         min_margin = min_margin.min(edge_dist - drift_radius_m);
     }
@@ -160,6 +176,7 @@ pub fn select_nearest_safe_rally(
     if !is_finite_vec3(estimated_pos) || !drift_radius_m.is_finite() || drift_radius_m < 0.0 {
         return Err(BlackoutError::InvalidInput);
     }
+    validate_jam_zones(jam_zones)?;
     let mut best: Option<RallySelection> = None;
     for rally in rallies {
         let Some(margin) =
@@ -428,7 +445,11 @@ mod tests {
             select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[nan_center], &cfg),
             Err(BlackoutError::InvalidInput)
         );
-        let nan_radius = JamZone::new(Vec3::default(), f64::NAN, 1.0);
+        let nan_radius = JamZone {
+            center: Vec3::default(),
+            radius: f64::NAN,
+            loss_prob: 1.0,
+        };
         assert_eq!(
             select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[nan_radius], &cfg),
             Err(BlackoutError::InvalidInput)
