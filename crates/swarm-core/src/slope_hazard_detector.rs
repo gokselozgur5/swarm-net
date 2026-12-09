@@ -71,9 +71,13 @@ pub fn classify_slope_hazard(
         let vx = b.x - p0.x;
         let vy = b.y - p0.y;
         let vz = b.z - p0.z;
-        acc[0] += uy * vz - uz * vy;
-        acc[1] += uz * vx - ux * vz;
-        acc[2] += ux * vy - uy * vx;
+        let cx = uy * vz - uz * vy;
+        let cy = uz * vx - ux * vz;
+        let cz = ux * vy - uy * vx;
+        let sign = if cz < 0.0 { -1.0 } else { 1.0 };
+        acc[0] += sign * cx;
+        acc[1] += sign * cy;
+        acc[2] += sign * cz;
     }
     let norm = (acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]).sqrt();
     if !norm.is_finite() || norm < config.min_normal_norm {
@@ -91,4 +95,58 @@ pub fn classify_slope_hazard(
         tilt_deg,
         is_hazard: tilt_deg > config.max_safe_tilt_deg,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pt(x: f64, y: f64, z: f64) -> GroundSample {
+        GroundSample { x, y, z }
+    }
+
+    #[test]
+    fn flat_ground_is_safe() {
+        let samples = [pt(0.0, 0.0, 0.0), pt(1.0, 0.0, 0.0), pt(0.0, 1.0, 0.0)];
+        let res = classify_slope_hazard(&samples, SlopeHazardConfig::default()).unwrap();
+        assert!(!res.is_hazard);
+        assert!(res.tilt_deg.abs() < 1e-9);
+        assert!((res.normal[2] - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn steep_slope_triggers_hazard() {
+        let samples = [
+            pt(0.0, 0.0, 0.0),
+            pt(1.0, 0.0, 1.0),
+            pt(0.0, 1.0, 0.0),
+            pt(1.0, 1.0, 1.0),
+        ];
+        let res = classify_slope_hazard(&samples, SlopeHazardConfig::default()).unwrap();
+        assert!(res.is_hazard);
+        assert!((res.tilt_deg - 45.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn guards_reject_invalid_inputs() {
+        let cfg = SlopeHazardConfig::default();
+        assert_eq!(
+            classify_slope_hazard(&[pt(0.0, 0.0, 0.0), pt(1.0, 0.0, 0.0)], cfg),
+            Err(SlopeHazardError::InsufficientSamples)
+        );
+        assert_eq!(
+            classify_slope_hazard(
+                &[pt(0.0, 0.0, f64::NAN), pt(1.0, 0.0, 0.0), pt(0.0, 1.0, 0.0)],
+                cfg
+            ),
+            Err(SlopeHazardError::NonFiniteCoordinate)
+        );
+        assert_eq!(
+            classify_slope_hazard(
+                &[pt(0.0, 0.0, 0.0), pt(1.0, 1.0, 0.0), pt(2.0, 2.0, 0.0)],
+                cfg
+            ),
+            Err(SlopeHazardError::DegeneratePlane)
+        );
+    }
 }
