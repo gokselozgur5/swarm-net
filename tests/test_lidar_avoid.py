@@ -45,12 +45,20 @@ def test_repulsive_field_pushes_away_from_front_obstacle() -> None:
 
 
 def test_repulsive_field_zero_when_clear() -> None:
-    """Obstacles beyond influence_radius produce zero repulsive force."""
-    scan = LaserScan(ranges=[5.0] * 8)
+    """Asymmetric obstacle beyond influence_radius produces exact zero force."""
+    scan = LaserScan(ranges=[5.0] + [math.inf] * 7)
     sectors = bin_sectors(scan, num_sectors=8)
     force = compute_repulsive_field(sectors, influence_radius=3.0, gain=1.0)
-    assert force.x == pytest.approx(0.0)
-    assert force.y == pytest.approx(0.0)
+    assert (force.x, force.y, force.z) == (0.0, 0.0, 0.0)
+
+
+def test_repulsive_field_pushes_away_just_inside_influence_radius() -> None:
+    """An asymmetric obstacle just inside influence_radius pushes away."""
+    scan = LaserScan(ranges=[2.9] + [math.inf] * 7)
+    sectors = bin_sectors(scan, num_sectors=8)
+    force = compute_repulsive_field(sectors, influence_radius=3.0, gain=1.0)
+    assert force.x < 0.0
+    assert force.y < 0.0
     assert force.z == 0.0
 
 
