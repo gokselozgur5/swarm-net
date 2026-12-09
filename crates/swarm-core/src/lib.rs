@@ -237,6 +237,7 @@ pub mod spectrum;
 pub mod spectrum_radar;
 pub mod stall_envelope_guard;
 pub mod star_tracker;
+pub mod stanley_path_tracker;
 pub mod status_led_pattern;
 pub mod streaming_histogram;
 pub mod sun_heading;
