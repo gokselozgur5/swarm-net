@@ -703,6 +703,8 @@ pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
     TrapezoidConfig, TrapezoidError, TrapezoidProfile, TrapezoidState,
 };
+pub mod rdp_path_simplifier;
+pub use rdp_path_simplifier::{validate_rdp_inputs, RdpError, RdpWaypoint};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
