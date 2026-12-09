@@ -62,6 +62,12 @@ _HEARTBEAT_FMT = "<IBBBBB"
 _COMMAND_LONG_FMT = "<fffffffHBBB"
 
 
+def _unpack_padded(fmt: str, payload: bytes) -> tuple[object, ...]:
+    """Zero-pad short MAVLink v2 payloads and ignore trailing extension bytes."""
+    size = struct.calcsize(fmt)
+    return struct.unpack(fmt, payload[:size].ljust(size, b"\x00"))
+
+
 def encode_heartbeat(
     custom_mode: int = 0,
     mav_type: int = 2,
@@ -80,7 +86,7 @@ def encode_heartbeat(
 
 def decode_heartbeat(payload: bytes) -> dict[str, int]:
     """Decode a HEARTBEAT payload into a dictionary of fields."""
-    fields = struct.unpack(_HEARTBEAT_FMT, payload)
+    fields = _unpack_padded(_HEARTBEAT_FMT, payload)
     keys = ("custom_mode", "mav_type", "autopilot", "base_mode", "system_status", "mavlink_version")
     return dict(zip(keys, fields, strict=True))
 
@@ -102,7 +108,7 @@ def encode_command_long(
 
 def decode_command_long(payload: bytes) -> dict[str, float | int | tuple[float, ...]]:
     """Decode a COMMAND_LONG payload into command, targets, confirmation, and params."""
-    *params, command, target_system, target_component, confirmation = struct.unpack(_COMMAND_LONG_FMT, payload)
+    *params, command, target_system, target_component, confirmation = _unpack_padded(_COMMAND_LONG_FMT, payload)
     return {
         "command": command,
         "target_system": target_system,
@@ -147,7 +153,7 @@ def encode_set_position_target_local_ned(
 
 def decode_set_position_target_local_ned(payload: bytes) -> dict[str, float | int]:
     """Decode a SET_POSITION_TARGET_LOCAL_NED payload into a field dictionary."""
-    fields = struct.unpack(_POS_TARGET_LOCAL_NED_FMT, payload)
+    fields = _unpack_padded(_POS_TARGET_LOCAL_NED_FMT, payload)
     keys = (
         "time_boot_ms", "x", "y", "z", "vx", "vy", "vz",
         "afx", "afy", "afz", "yaw", "yaw_rate",
