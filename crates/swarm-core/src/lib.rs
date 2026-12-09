@@ -604,7 +604,7 @@ pub use camera_ground_footprint::{
 };
 pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
-    mix_quad_motors, validate_command, validate_config, MixerCommand, MixerConfig, MixerError,
+    mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 
 #[cfg(test)]
