@@ -58,4 +58,41 @@ impl RotorRpmGovernor {
         self.last_throttle = throttle.clamp(self.config.min_throttle, self.config.max_throttle);
         Ok(())
     }
+
+    /// Advances the closed-loop RPM governor by `dt` seconds and returns clamped throttle.
+    pub fn step(
+        &mut self,
+        target_rpm: f64,
+        measured_rpm: f64,
+        base_throttle: f64,
+        dt: f64,
+    ) -> Result<f64, GovernorError> {
+        if !target_rpm.is_finite() || !measured_rpm.is_finite() || !base_throttle.is_finite() {
+            return Err(GovernorError::NonFiniteInput);
+        }
+        if !dt.is_finite() || dt <= 0.0 {
+            return Err(GovernorError::InvalidDt);
+        }
+        let error = target_rpm - measured_rpm;
+        let next_integral = self.integral + error * dt;
+        let candidate = base_throttle + self.config.kp * error + self.config.ki * next_integral;
+        let saturating_high = candidate > self.config.max_throttle && error > 0.0;
+        let saturating_low = candidate < self.config.min_throttle && error < 0.0;
+        if !saturating_high && !saturating_low {
+            self.integral = next_integral;
+        }
+        let raw = base_throttle + self.config.kp * error + self.config.ki * self.integral;
+        let max_delta = self.config.max_slew_per_sec * dt;
+        let slewed = raw.clamp(
+            self.last_throttle - max_delta,
+            self.last_throttle + max_delta,
+        );
+        self.last_throttle = slewed.clamp(self.config.min_throttle, self.config.max_throttle);
+        Ok(self.last_throttle)
+    }
+
+    /// Returns the current integrator state.
+    pub fn integral(&self) -> f64 {
+        self.integral
+    }
 }
