@@ -303,6 +303,8 @@ pub fn advise_wake_separation(
     let safe_lat = g.cone_radius_m + config.lateral_margin_m;
     let safe_vert = g.cone_radius_m + config.vertical_margin_m;
     let active = severity != WakeSeverity::Clear;
+    let (axis, _) = wake_axis_and_horiz(leader.velocity_mps);
+    let vertical_axis = axis.z.abs() >= std::f64::consts::FRAC_1_SQRT_2;
     Ok(SeparationAdvisory {
         severity,
         in_wake_cone: g.in_wake_cone,
@@ -317,7 +319,7 @@ pub fn advise_wake_separation(
         } else {
             0.0
         },
-        recommended_climb_m: if active {
+        recommended_climb_m: if active && !vertical_axis {
             (safe_vert - g.vertical_offset_m).max(0.0)
         } else {
             0.0
@@ -482,7 +484,7 @@ mod tests {
                 "expected follower in cone for vel {vel:?}"
             );
             assert_eq!(adv.severity, baseline.severity);
-            assert!(adv.recommended_lateral_shift_m > 0.0 && adv.recommended_climb_m > 0.0);
+            assert!(adv.recommended_lateral_shift_m > 0.0 && adv.recommended_climb_m == 0.0);
         }
     }
 
