@@ -25,9 +25,12 @@ impl Default for AvoidanceConfig {
 
 /// Computes the 3D repulsion vector pushing `agent` away from `neighbor`.
 pub fn pairwise_repulsion(agent: Vec3, neighbor: Vec3, config: AvoidanceConfig) -> Vec3 {
+    if !config.separation_radius.is_finite() || !config.repulsion_gain.is_finite() {
+        return Vec3::new(0.0, 0.0, 0.0);
+    }
     let diff = agent.sub(neighbor);
     let dist = diff.norm();
-    if dist <= 1e-6 || dist >= config.separation_radius {
+    if !dist.is_finite() || dist <= 1e-6 || dist >= config.separation_radius {
         return Vec3::new(0.0, 0.0, 0.0);
     }
     let strength = config.repulsion_gain * (config.separation_radius - dist) / dist;
@@ -55,6 +58,9 @@ pub fn pairwise_repulsion_with_ids(
 
 /// Computes the clamped 3D separation vector for `agent` across all `neighbors`.
 pub fn separation_vector(agent: Vec3, neighbors: &[Vec3], config: AvoidanceConfig) -> Vec3 {
+    if !config.max_force.is_finite() || config.max_force <= 0.0 {
+        return Vec3::new(0.0, 0.0, 0.0);
+    }
     let mut total = Vec3::new(0.0, 0.0, 0.0);
     for &neighbor in neighbors {
         total = total.add(pairwise_repulsion(agent, neighbor, config));
@@ -142,10 +148,14 @@ mod tests {
         let origin = Vec3::new(0.0, 0.0, 0.0);
         assert_eq!(pairwise_repulsion(nan_vec, origin, cfg), origin);
         assert_eq!(
-            separation_vector(origin, &[Vec3::new(1.0, 0.0, 0.0)], AvoidanceConfig {
-                max_force: -1.0,
-                ..cfg
-            }),
+            separation_vector(
+                origin,
+                &[Vec3::new(1.0, 0.0, 0.0)],
+                AvoidanceConfig {
+                    max_force: -1.0,
+                    ..cfg
+                }
+            ),
             origin
         );
     }
