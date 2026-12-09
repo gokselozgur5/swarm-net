@@ -208,6 +208,9 @@ def _serve_prompts(state: dict[str, Any], token: str) -> None:
             except (ValueError, RecursionError):
                 self.send_error(400)
                 return
+            if not isinstance(body, dict):
+                self.send_error(400)
+                return
             prompt = body.get("prompt")
             if not isinstance(prompt, str) or not prompt.strip():
                 self.send_error(400)
