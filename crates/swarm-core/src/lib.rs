@@ -165,6 +165,7 @@ pub mod servo_slew_limiter;
 pub mod sim;
 pub mod slam_2d;
 pub mod solar_endurance_planner;
+pub mod setpoint_feedforward;
 pub mod solar_mppt;
 pub mod spectrum;
 pub mod spectrum_radar;
