@@ -53,6 +53,7 @@ pub mod compass_soft_iron;
 pub mod consensus;
 pub mod coop_ugv;
 pub mod coordinated_turn_bank;
+pub mod corridor_crosstrack_err;
 pub mod cot;
 pub mod coulomb_counter_soc;
 pub mod deconflict_4d;
