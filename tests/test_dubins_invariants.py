@@ -51,3 +51,30 @@ def test_endpoint_pose_accuracy(
     assert math.isclose(end_x, goal[0], abs_tol=1e-6)
     assert math.isclose(end_y, goal[1], abs_tol=1e-6)
     assert _angle_diff(end_yaw, goal[2]) < 1e-6
+
+
+@pytest.mark.parametrize("k_start,k_goal", [(1, -1), (-2, 3), (4, 0)])
+def test_angle_wrapping_invariance(k_start: int, k_goal: int) -> None:
+    base_start = (1.0, -2.0, 0.4)
+    base_goal = (9.0, 5.0, -1.1)
+    wrapped_start = (base_start[0], base_start[1], base_start[2] + 2.0 * math.pi * k_start)
+    wrapped_goal = (base_goal[0], base_goal[1], base_goal[2] + 2.0 * math.pi * k_goal)
+    p_base = plan_dubins_path(base_start, base_goal, turn_radius=2.0)
+    p_wrap = plan_dubins_path(wrapped_start, wrapped_goal, turn_radius=2.0)
+    assert p_base.word == p_wrap.word
+    assert math.isclose(p_base.total_length, p_wrap.total_length, rel_tol=1e-9, abs_tol=1e-9)
+
+
+@pytest.mark.parametrize("scale", [0.5, 2.5, 10.0])
+def test_scale_invariance_with_turn_radius(scale: float) -> None:
+    start = (1.5, -1.0, 0.3)
+    goal = (7.5, 4.0, 1.9)
+    radius = 2.0
+    p_base = plan_dubins_path(start, goal, radius)
+    p_scaled = plan_dubins_path(
+        (start[0] * scale, start[1] * scale, start[2]),
+        (goal[0] * scale, goal[1] * scale, goal[2]),
+        radius * scale,
+    )
+    assert p_base.word == p_scaled.word
+    assert math.isclose(p_scaled.total_length, p_base.total_length * scale, rel_tol=1e-9)
