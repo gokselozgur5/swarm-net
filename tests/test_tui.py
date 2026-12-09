@@ -168,3 +168,40 @@ def test_preview_failure_is_visible_and_quit_stops_worker(monkeypatch, capsys) -
     monkeypatch.setattr("builtins.input", eof)
     tui.run_tui(endpoint=None)
     assert opened[1].stopped.is_set() and live == []
+
+
+def test_apply_prompt_offline_schema_hint_and_home_target(monkeypatch) -> None:
+    """Offline parser receives bare prompt, home targets (0,0,1.5), and hint uses v_formation."""
+    from swarm_net.foxglove_live_server import build_mission_state
+    from swarm_net.llm_planner import LLMPlanner
+
+    assert '"v_formation"' in tui._SCHEMA_HINT
+    assert "v_wedge" not in tui._SCHEMA_HINT
+
+    planner = LLMPlanner(endpoint=None)
+    state = build_mission_state("patrol")
+
+    res_home = tui.apply_prompt_to_state(planner, "return home", state)
+    assert res_home["target"] == (0.0, 0.0, 1.5)
+    assert state["goal"] == "return"
+    active = state["sim"].tasks["active"].target
+    assert (active.x, active.y, active.z) == (0.0, 0.0, 1.5)
+
+    assert tui.apply_prompt_to_state(planner, "grid search with 4 drones", state)["formation"] == "grid"
+    assert tui.apply_prompt_to_state(planner, "v formation sweep with 6 drones", state)["formation"] == "v_formation"
+
+    res_every = tui.apply_prompt_to_state(planner, "survey every sector at 40 m", state)
+    assert state["goal"] != "return"
+    assert res_every["target"] != (0.0, 0.0, 1.5)
+
+    seen_prompts: list[str] = []
+    backend = LLMPlanner(endpoint="http://127.0.0.1:11434/v1/chat/completions")
+
+    def fake_query(prompt: str, _ep: str) -> dict:
+        seen_prompts.append(prompt)
+        raise ValueError("simulated backend error")
+
+    monkeypatch.setattr(backend, "_query_backend", fake_query)
+    res_fb = tui.apply_prompt_to_state(backend, "grid search with 4 drones", state)
+    assert seen_prompts == [tui._SCHEMA_HINT + "grid search with 4 drones"]
+    assert res_fb["formation"] == "grid"
