@@ -2,6 +2,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Fractional clock-drift safety margin subtracted from leader lease duration.
+const LEADER_LEASE_DRIFT_FACTOR: f64 = 0.05;
+
 /// Errors returned by Raft election and lease operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RaftError {
@@ -387,7 +390,7 @@ impl RaftNode {
                 accepted: false,
                 term: self.current_term,
                 follower_id: self.node_id,
-                ack_time_s: now_s,
+                ack_time_s: hb.timestamp_s,
             });
         }
         if self.role == RaftRole::Leader
@@ -397,7 +400,7 @@ impl RaftNode {
                 accepted: false,
                 term: self.current_term,
                 follower_id: self.node_id,
-                ack_time_s: now_s,
+                ack_time_s: hb.timestamp_s,
             });
         }
         if self.role == RaftRole::Candidate {
@@ -411,7 +414,7 @@ impl RaftNode {
             accepted: true,
             term: self.current_term,
             follower_id: self.node_id,
-            ack_time_s: now_s,
+            ack_time_s: hb.timestamp_s,
         })
     }
 }
@@ -438,15 +441,18 @@ impl RaftNode {
         if !ack.accepted {
             return self.lease_status(now_s);
         }
+        let echoed_send_s = ack.ack_time_s.min(now_s);
         self.lease_acks
             .entry(ack.follower_id)
-            .and_modify(|t| *t = t.max(ack.ack_time_s))
-            .or_insert(ack.ack_time_s);
+            .and_modify(|t| *t = t.max(echoed_send_s))
+            .or_insert(echoed_send_s);
         let quorum = self.config.quorum_size();
         if self.lease_acks.len() >= quorum {
             let mut times: Vec<f64> = self.lease_acks.values().copied().collect();
             times.sort_by(|a, b| b.total_cmp(a));
-            self.lease_deadline_s = Some(times[quorum - 1] + self.config.lease_duration_s);
+            let effective_lease_s =
+                self.config.lease_duration_s * (1.0 - LEADER_LEASE_DRIFT_FACTOR);
+            self.lease_deadline_s = Some(times[quorum - 1] + effective_lease_s);
         }
         self.lease_status(now_s)
     }
