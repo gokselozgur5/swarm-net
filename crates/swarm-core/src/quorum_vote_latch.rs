@@ -60,4 +60,53 @@ impl QuorumVoteLatch {
             latched: None,
         })
     }
+
+    pub fn cast_vote(&mut self, vote: Vote) -> Result<QuorumStatus, QuorumError> {
+        if vote.voter_id.trim().is_empty() {
+            return Err(QuorumError::EmptyVoterId);
+        }
+        if !vote.weight.is_finite() || vote.weight <= 0.0 {
+            return Err(QuorumError::InvalidVoteWeight);
+        }
+        if !vote.timestamp_s.is_finite() || vote.timestamp_s < 0.0 {
+            return Err(QuorumError::InvalidTimestamp);
+        }
+        if self.latched.is_some() {
+            return Ok(self.status());
+        }
+        let cutoff = vote.timestamp_s - self.config.expiry_window_s;
+        self.votes.retain(|_, v| v.timestamp_s >= cutoff);
+        match self.votes.get(&vote.voter_id) {
+            Some(existing) if existing.timestamp_s > vote.timestamp_s => {}
+            _ => {
+                self.votes.insert(vote.voter_id.clone(), vote);
+            }
+        }
+        let status = self.status();
+        let threshold = self.config.quorum_ratio * self.config.total_weight;
+        if status.yes_weight >= threshold {
+            self.latched = Some(true);
+        } else if status.no_weight >= threshold {
+            self.latched = Some(false);
+        }
+        Ok(self.status())
+    }
+
+    pub fn status(&self) -> QuorumStatus {
+        let mut yes_weight = 0.0;
+        let mut no_weight = 0.0;
+        for vote in self.votes.values() {
+            if vote.choice {
+                yes_weight += vote.weight;
+            } else {
+                no_weight += vote.weight;
+            }
+        }
+        QuorumStatus {
+            latched: self.latched,
+            yes_weight,
+            no_weight,
+            active_voters: self.votes.len(),
+        }
+    }
 }
