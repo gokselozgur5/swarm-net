@@ -74,7 +74,7 @@ impl TdmaScheduler {
 
     /// Returns the slot index active at `now_ms`.
     pub fn slot_at(&self, now_ms: u64) -> usize {
-        ((now_ms / self.config.slot_duration_ms) as usize) % self.config.frame_slots
+        ((now_ms / self.config.slot_duration_ms) % self.config.frame_slots as u64) as usize
     }
 
     /// Returns true if `now_ms` falls within the active TX window (outside guard time).
