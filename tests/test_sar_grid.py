@@ -29,6 +29,20 @@ def test_lawnmower_invalid_config() -> None:
         SARConfig(origin=Vec3(0.0, 0.0, 0.0), width=0.0, height=10.0, spacing=5.0)
 
 
+def test_lawnmower_preserves_top_edge_at_large_origin() -> None:
+    origin_zero = SARConfig(
+        origin=Vec3(0.0, 0.0, 10.0), width=100.0, height=22.0, spacing=2.2
+    )
+    large_origin = SARConfig(
+        origin=Vec3(0.0, 4_500_000.0, 10.0), width=100.0, height=22.0, spacing=2.2
+    )
+    wps_zero = plan_lawnmower(origin_zero)
+    wps_large = plan_lawnmower(large_origin)
+    assert len(wps_zero) == 22
+    assert len(wps_large) == len(wps_zero)
+    assert wps_large[-1].y == pytest.approx(4_500_022.0)
+
+
 def test_expanding_square_geometry() -> None:
     wps = plan_expanding_square(center=Vec3(0.0, 0.0, 20.0), spacing=10.0, rings=2)
     assert len(wps) == 5
