@@ -192,4 +192,49 @@ mod tests {
             Err(TerrainNavError::InvalidConfig)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_config_and_altitude() {
+        let grid = sample_grid();
+        let base = TerrainNavConfig {
+            target_agl_m: 30.0,
+            min_agl_m: 10.0,
+            max_climb_rate_mps: 5.0,
+            gain: 1.0,
+        };
+        let bad_configs = [
+            TerrainNavConfig {
+                max_climb_rate_mps: f64::NAN,
+                ..base
+            },
+            TerrainNavConfig {
+                target_agl_m: f64::NAN,
+                ..base
+            },
+            TerrainNavConfig {
+                min_agl_m: f64::NAN,
+                ..base
+            },
+            TerrainNavConfig {
+                gain: f64::NAN,
+                ..base
+            },
+            TerrainNavConfig {
+                gain: f64::INFINITY,
+                ..base
+            },
+        ];
+        for cfg in &bad_configs {
+            assert_eq!(
+                compute_terrain_guidance(&grid, 5.0, 5.0, 40.0, cfg),
+                Err(TerrainNavError::InvalidConfig)
+            );
+        }
+        for alt in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                compute_terrain_guidance(&grid, 5.0, 5.0, alt, &base),
+                Err(TerrainNavError::InvalidConfig)
+            );
+        }
+    }
 }
