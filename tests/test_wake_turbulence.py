@@ -106,3 +106,13 @@ def test_wake_cone_vertical_and_steep_flight_radial_distance() -> None:
     g_desc = compute_wake_cone_geometry(steep_desc, FollowerState("f", desc_back), cfg)
     assert g_desc.radial_offset_m == pytest.approx(1.0, abs=1e-9)
     assert g_desc.inside_cone is True
+
+
+def test_compute_induced_tangential_velocity_rejects_invalid_source_params() -> None:
+    cfg = WakeTurbulenceConfig()
+    valid_src = WakeSourceState("s1", (0.0, 0.0, 20.0), (10.0, 0.0, 0.0), mass_kg=4.0, wingspan_or_rotor_m=1.2)
+    geom = compute_wake_cone_geometry(valid_src, FollowerState("f1", (-10.0, 0.0, 20.0)), cfg)
+    for bad_mass, bad_span in ((0.0, 1.2), (-2.0, 1.2), (math.nan, 1.2), (4.0, 0.0), (4.0, -1.0)):
+        bad_src = WakeSourceState("s1", (0.0, 0.0, 20.0), (10.0, 0.0, 0.0), mass_kg=bad_mass, wingspan_or_rotor_m=bad_span)
+        with pytest.raises(ValueError):
+            compute_induced_tangential_velocity(bad_src, geom, cfg)
