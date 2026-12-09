@@ -531,6 +531,8 @@ pub mod utm_corridor_booking;
 pub use utm_corridor_booking::{BookingConfig, BookingError, CorridorSlot};
 pub mod lidar_voxel_filter;
 pub use lidar_voxel_filter::{Point3D, VoxelConfig, VoxelFilterError};
+pub mod hover_thrust_estimator;
+pub use hover_thrust_estimator::{HoverThrustConfig, HoverThrustError, HoverThrustEstimator};
 
 pub mod imu_vibration_monitor;
 pub use imu_vibration_monitor::{VibrationConfig, VibrationMonitor, VibrationStatus};
