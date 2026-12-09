@@ -48,3 +48,26 @@ def test_lla_enu_vec3_roundtrip_precision() -> None:
     assert recovered.lat_deg == pytest.approx(target.lat_deg, abs=1e-10)
     assert recovered.lon_deg == pytest.approx(target.lon_deg, abs=1e-10)
     assert recovered.alt_m == pytest.approx(target.alt_m, abs=1e-6)
+
+
+@pytest.mark.parametrize("lat_deg", [90.0, -90.0])
+def test_pole_lla_ecef_roundtrip(lat_deg: float) -> None:
+    src = LlaPoint(lat_deg=lat_deg, lon_deg=45.0, alt_m=150.0)
+    ecef = lla_to_ecef(src)
+    assert math.hypot(ecef.x_m, ecef.y_m) < 1e-9
+    dst = ecef_to_lla(ecef)
+    assert dst.lat_deg == pytest.approx(lat_deg, abs=1e-12)
+    assert dst.alt_m == pytest.approx(150.0, abs=1e-6)
+    assert abs(ecef.z_m) == pytest.approx(WGS84_B_M + 150.0, abs=1e-6)
+
+
+def test_equator_and_antimeridian_continuity() -> None:
+    eq = lla_to_ecef(LlaPoint(lat_deg=0.0, lon_deg=0.0, alt_m=0.0))
+    assert eq.z_m == pytest.approx(0.0, abs=1e-12)
+    east = LlaPoint(lat_deg=15.0, lon_deg=180.0, alt_m=500.0)
+    west = LlaPoint(lat_deg=15.0, lon_deg=-180.0, alt_m=500.0)
+    assert ecef_chord_distance_m(east, west) == pytest.approx(0.0, abs=1e-8)
+    assert great_circle_distance_m(east, west) == pytest.approx(0.0, abs=1e-8)
+    assert wrap_lon_deg(180.0) == -180.0
+    assert wrap_lon_deg(-180.0) == -180.0
+    assert wrap_lon_deg(540.0) == -180.0
