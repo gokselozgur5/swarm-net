@@ -134,6 +134,9 @@ pub fn point_at(origin: Vec3, target: Vec3) -> GimbalAngles {
     let dx = target.x - origin.x;
     let dy = target.y - origin.y;
     let dz = target.z - origin.z;
+    if !dx.is_finite() || !dy.is_finite() || !dz.is_finite() {
+        return GimbalAngles::default();
+    }
     let horiz = (dx * dx + dy * dy).sqrt();
     if horiz < 1e-9 && dz.abs() < 1e-9 {
         return GimbalAngles::default();
@@ -260,8 +263,9 @@ mod tests {
     fn point_at_non_finite_returns_default() {
         let nan_vec = Vec3::new(f64::NAN, 1.0, 2.0);
         let inf_vec = Vec3::new(f64::INFINITY, 0.0, 0.0);
-        assert_eq!(point_at(nan_vec, Vec3::ZERO), GimbalAngles::default());
-        assert_eq!(point_at(Vec3::ZERO, nan_vec), GimbalAngles::default());
+        let zero = Vec3::default();
+        assert_eq!(point_at(nan_vec, zero), GimbalAngles::default());
+        assert_eq!(point_at(zero, nan_vec), GimbalAngles::default());
         assert_eq!(point_at(inf_vec, inf_vec), GimbalAngles::default());
     }
 }
