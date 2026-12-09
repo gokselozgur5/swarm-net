@@ -38,3 +38,52 @@ pub enum PurePursuitError {
     InvalidConfig(&'static str),
     InvalidInput(&'static str),
 }
+
+/// Compute speed-adaptive lookahead distance clamped to configured bounds.
+pub fn adaptive_lookahead(speed_mps: f64, cfg: &PurePursuitConfig) -> Result<f64, PurePursuitError> {
+    if !speed_mps.is_finite() || speed_mps < 0.0 {
+        return Err(PurePursuitError::InvalidInput("speed must be finite and non-negative"));
+    }
+    if !cfg.min_lookahead_m.is_finite() || cfg.min_lookahead_m <= 0.0 || cfg.max_lookahead_m < cfg.min_lookahead_m || cfg.max_curvature <= 0.0 {
+        return Err(PurePursuitError::InvalidConfig("invalid lookahead or curvature bounds"));
+    }
+    let raw = cfg.base_lookahead_m + cfg.lookahead_gain_s * speed_mps;
+    Ok(raw.clamp(cfg.min_lookahead_m, cfg.max_lookahead_m))
+}
+
+fn circle_segment_intersection(c: [f64; 2], r: f64, a: [f64; 2], b: [f64; 2]) -> Option<[f64; 2]> {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let f = [a[0] - c[0], a[1] - c[1]];
+    let aa = d[0] * d[0] + d[1] * d[1];
+    if aa <= 1e-12 { return None; }
+    let bb = 2.0 * (f[0] * d[0] + f[1] * d[1]);
+    let cc = f[0] * f[0] + f[1] * f[1] - r * r;
+    let disc = bb * bb - 4.0 * aa * cc;
+    if disc < 0.0 { return None; }
+    let sq = disc.sqrt();
+    for t in [(-bb + sq) / (2.0 * aa), (-bb - sq) / (2.0 * aa)] {
+        if (0.0..=1.0).contains(&t) {
+            return Some([a[0] + t * d[0], a[1] + t * d[1]]);
+        }
+    }
+    None
+}
+
+/// Compute 2D Pure Pursuit curvature and yaw-rate command over a polyline path.
+pub fn compute_pure_pursuit(pos: [f64; 2], heading_rad: f64, speed_mps: f64, path: &[[f64; 2]], cfg: &PurePursuitConfig) -> Result<PurePursuitCommand, PurePursuitError> {
+    if path.is_empty() { return Err(PurePursuitError::EmptyPath); }
+    if !pos[0].is_finite() || !pos[1].is_finite() || !heading_rad.is_finite() {
+        return Err(PurePursuitError::InvalidInput("pose must be finite"));
+    }
+    if path.iter().any(|p| !p[0].is_finite() || !p[1].is_finite()) {
+        return Err(PurePursuitError::InvalidInput("path contains non-finite coordinate"));
+    }
+    let ld = adaptive_lookahead(speed_mps, cfg)?;
+    let target = path.windows(2).rev().find_map(|w| circle_segment_intersection(pos, ld, w[0], w[1])).unwrap_or(*path.last().unwrap());
+    let dx = target[0] - pos[0];
+    let dy = target[1] - pos[1];
+    let dist_sq = dx * dx + dy * dy;
+    let local_y = -heading_rad.sin() * dx + heading_rad.cos() * dy;
+    let kappa = if dist_sq <= 1e-12 { 0.0 } else { (2.0 * local_y / dist_sq).clamp(-cfg.max_curvature, cfg.max_curvature) };
+    Ok(PurePursuitCommand { curvature_rad_per_m: kappa, yaw_rate_rad_s: kappa * speed_mps, lookahead_point: target, lookahead_distance_m: ld })
+}
