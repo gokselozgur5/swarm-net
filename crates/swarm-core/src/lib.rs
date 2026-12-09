@@ -676,6 +676,8 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
+pub mod antigravity_iterm_boost;
+pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
