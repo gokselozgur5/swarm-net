@@ -104,6 +104,7 @@ pub mod ota;
 pub mod parabolic_landing;
 pub mod path_astar;
 pub mod payload;
+pub mod payload_cg_trim;
 pub mod payload_sling;
 pub mod pid;
 pub mod poly_fence;
