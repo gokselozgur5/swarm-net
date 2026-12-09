@@ -107,6 +107,16 @@ mod tests {
                 Vec3::new(-2.0, -2.0, 0.0)
             ]
         );
+        let vee_four = generate_formation(FormationKind::Vee, 4, 2.0);
+        assert_eq!(
+            vee_four,
+            vec![
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(-2.0, 2.0, 0.0),
+                Vec3::new(-2.0, -2.0, 0.0),
+                Vec3::new(-4.0, 4.0, 0.0)
+            ]
+        );
 
         let grid = generate_formation(FormationKind::Grid, 4, 2.0);
         assert_eq!(grid.len(), 4);
