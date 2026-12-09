@@ -166,9 +166,16 @@ pub fn accel_enu_to_tilt_rad(
     let a_fwd = accel_enu.x * cy + accel_enu.y * sy;
     let a_left = -accel_enu.x * sy + accel_enu.y * cy;
     let g = gravity_mps2.max(1e-6);
-    let roll = (-a_left.atan2(g)).clamp(-max_tilt_rad, max_tilt_rad);
-    let pitch = (-a_fwd.atan2(g)).clamp(-max_tilt_rad, max_tilt_rad);
-    (roll, pitch)
+    let roll = -a_left.atan2(g);
+    let pitch = -a_fwd.atan2(g);
+    let limit = max_tilt_rad.max(0.0);
+    let mag = roll.hypot(pitch);
+    if mag > limit && mag > 0.0 {
+        let scale = limit / mag;
+        (roll * scale, pitch * scale)
+    } else {
+        (roll, pitch)
+    }
 }
 
 /// Disturbance-observer wind gust rejector and attitude tilt compensator.
