@@ -142,3 +142,70 @@ impl RfLinkHandover {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_rejects_invalid_values() {
+        assert!(RfLinkHandover::new(HandoverConfig {
+            hysteresis_db: -1.0,
+            ..Default::default()
+        })
+        .is_err());
+        assert!(RfLinkHandover::new(HandoverConfig {
+            ttt_s: f64::NAN,
+            ..Default::default()
+        })
+        .is_err());
+        assert!(RfLinkHandover::new(HandoverConfig {
+            min_rssi_dbm: f64::NEG_INFINITY,
+            ..Default::default()
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn update_rejects_invalid_dt() {
+        let mut ctrl = RfLinkHandover::new(HandoverConfig::default()).unwrap();
+        assert!(ctrl.update(&[-70.0], -0.1).is_err());
+        assert!(ctrl.update(&[-70.0], f64::NAN).is_err());
+        assert!(ctrl.update(&[-70.0], f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn hysteresis_and_ttt_prevent_ping_pong() {
+        let cfg = HandoverConfig {
+            hysteresis_db: 3.0,
+            ttt_s: 1.0,
+            min_rssi_dbm: -95.0,
+        };
+        let mut ctrl = RfLinkHandover::new(cfg).unwrap();
+        let d0 = ctrl.update(&[f64::NAN, -70.0, -72.0], 0.5).unwrap();
+        assert_eq!(d0.active_relay, Some(1));
+        assert!(d0.switched);
+
+        let d1 = ctrl.update(&[-68.0, -70.0, -72.0], 0.6).unwrap();
+        assert_eq!(d1.active_relay, Some(1));
+        assert!(!d1.switched);
+
+        let d2 = ctrl.update(&[-65.0, -70.0, -72.0], 0.6).unwrap();
+        assert_eq!(d2.active_relay, Some(1));
+        assert_eq!(d2.pending_relay, Some(0));
+        assert!(!d2.switched);
+
+        let d3 = ctrl.update(&[-65.0, -70.0, -72.0], 0.5).unwrap();
+        assert_eq!(d3.active_relay, Some(0));
+        assert!(d3.switched);
+    }
+
+    #[test]
+    fn all_relays_lost_resets_state() {
+        let mut ctrl = RfLinkHandover::new(HandoverConfig::default()).unwrap();
+        ctrl.update(&[-70.0, -80.0], 0.1).unwrap();
+        let d = ctrl.update(&[-100.0, f64::NAN], 0.1).unwrap();
+        assert_eq!(d.active_relay, None);
+        assert!(!d.switched);
+    }
+}
