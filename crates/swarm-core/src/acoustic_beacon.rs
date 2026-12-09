@@ -301,7 +301,39 @@ fn solve_normal_step(
     }
 }
 
-/// Localizes an acoustic emergency beacon using iterative damped Gauss-Newton TDOA.
+fn run_lm_seed(
+    mut pos: Vec3,
+    observations: &[ReceiverObservation],
+    ref_idx: usize,
+    config: &BeaconSolverConfig,
+) -> Result<(Vec3, f64, usize, bool), AcousticBeaconError> {
+    let mut rms = compute_rms_residual(pos, observations, ref_idx, config.speed_of_sound_mps);
+    let mut lambda = config.damping;
+    let mut iterations = 0usize;
+    let mut converged = false;
+    for iter in 1..=config.max_iterations {
+        iterations = iter;
+        let (mat, rhs) =
+            accumulate_normal_system(pos, observations, ref_idx, config.speed_of_sound_mps);
+        let delta = solve_normal_step(mat, rhs, config.mode, lambda)?.clamp_norm(50.0);
+        let cand = pos.add(delta);
+        let cand_rms = compute_rms_residual(cand, observations, ref_idx, config.speed_of_sound_mps);
+        if cand_rms < rms {
+            pos = cand;
+            rms = cand_rms;
+            lambda = (lambda * 0.5).max(config.damping);
+        } else {
+            lambda = (lambda * 10.0).max(1e-3).min(1e9);
+        }
+        if delta.norm() <= config.convergence_tol_m {
+            converged = true;
+            break;
+        }
+    }
+    Ok((pos, rms, iterations, converged))
+}
+
+/// Localizes an acoustic emergency beacon using multi-seed Levenberg-Marquardt TDOA.
 pub fn localize_acoustic_beacon(
     observations: &[ReceiverObservation],
     initial_guess: Option<Vec3>,
@@ -313,22 +345,24 @@ pub fn localize_acoustic_beacon(
         SolverMode::Spatial3D => 4,
     };
     let ref_idx = validate_observations(observations, min_req)?;
-    let mut pos = initial_position(observations, initial_guess)?;
-    let mut iterations = 0usize;
-    let mut converged = false;
-    for iter in 1..=config.max_iterations {
-        iterations = iter;
-        let (mat, rhs) =
-            accumulate_normal_system(pos, observations, ref_idx, config.speed_of_sound_mps);
-        let delta = solve_normal_step(mat, rhs, config.mode, config.damping)?.clamp_norm(50.0);
-        pos = pos.add(delta);
-        if delta.norm() <= config.convergence_tol_m {
-            converged = true;
-            break;
+    let base = initial_position(observations, initial_guess)?;
+    let dir = observations[ref_idx].position.sub(base);
+    let seeds = if initial_guess.is_some() {
+        vec![base]
+    } else {
+        vec![base, base.add(dir.scale(1.5)), base.add(dir.scale(3.0))]
+    };
+    let mut best: Option<(Vec3, f64, usize, bool)> = None;
+    let mut last_err = AcousticBeaconError::SingularGeometry;
+    for seed in seeds {
+        match run_lm_seed(seed, observations, ref_idx, config) {
+            Ok(res) if best.map_or(true, |b| res.1 < b.1) => best = Some(res),
+            Ok(_) => {}
+            Err(e) => last_err = e,
         }
     }
-    let rms_residual_m =
-        compute_rms_residual(pos, observations, ref_idx, config.speed_of_sound_mps);
+    let (pos, rms_residual_m, iterations, raw_conv) = best.ok_or(last_err)?;
+    let converged = raw_conv && rms_residual_m <= config.residual_scale_m * 2.0;
     let confidence = compute_residual_confidence(
         rms_residual_m,
         observations.len(),
