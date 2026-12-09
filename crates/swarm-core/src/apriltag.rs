@@ -132,4 +132,35 @@ mod tests {
             Err(AprilTagError::DegenerateQuad)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_inputs() {
+        let valid_det = TagDetection {
+            id: 7,
+            family: TagFamily::Tag36h11,
+            hamming: 0,
+            corners: [
+                [290.0, 210.0],
+                [350.0, 210.0],
+                [350.0, 270.0],
+                [290.0, 270.0],
+            ],
+        };
+        let mut bad_intrinsics = sample_intrinsics();
+        bad_intrinsics.fx = f64::NAN;
+        assert_eq!(
+            estimate_tag_pose(&valid_det, 0.2, bad_intrinsics, 1),
+            Err(AprilTagError::InvalidIntrinsics)
+        );
+        assert_eq!(
+            estimate_tag_pose(&valid_det, f64::INFINITY, sample_intrinsics(), 1),
+            Err(AprilTagError::InvalidTagSize)
+        );
+        let mut bad_det = valid_det;
+        bad_det.corners[0][0] = f64::NAN;
+        assert_eq!(
+            estimate_tag_pose(&bad_det, 0.2, sample_intrinsics(), 1),
+            Err(AprilTagError::DegenerateQuad)
+        );
+    }
 }
