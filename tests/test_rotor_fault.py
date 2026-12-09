@@ -96,3 +96,22 @@ def test_rotor_fault_controller_latch_reset_and_monotonic_time() -> None:
     assert r4.spin_descent_latched is False and r4.decision.mode == FlightControlMode.NOMINAL_HOVER
     with pytest.raises(ValueError):
         ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 4.0)
+
+
+def test_rotor_fault_controller_rejected_step_does_not_record_timestamp() -> None:
+    quad = build_airframe_rotors(AirframeKind.QUAD_X, arm_length_m=0.25, max_thrust_n=14.0)
+    ctrl = RotorFaultController(quad)
+    hover = WrenchCommand(thrust_n=20.0)
+    with pytest.raises(ValueError):
+        ctrl.step([1.0, 1.0, 1.0], hover, 1.0)
+    r1 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 1.0)
+    assert r1.decision.mode == FlightControlMode.NOMINAL_HOVER
+    with pytest.raises(ValueError):
+        ctrl.step([1.0, 1.0, 1.0, 1.0], WrenchCommand(thrust_n=float("nan")), 100.0)
+    r2 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 2.0)
+    assert r2.decision.mode == FlightControlMode.NOMINAL_HOVER
+    with pytest.raises(ValueError):
+        ctrl.step([1.5, 1.0, 1.0, 1.0], hover, 50.0)
+    r3 = ctrl.step([1.0, 1.0, 1.0, 1.0], hover, 3.0)
+    assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
+
