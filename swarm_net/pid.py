@@ -40,8 +40,10 @@ class AxisPID:
 
     def update(self, setpoint: float, measurement: float, dt: float) -> float:
         """Compute PID control output for a single timestep."""
-        if dt <= 0.0:
-            raise ValueError("dt must be positive")
+        if not math.isfinite(dt) or dt <= 0.0:
+            raise ValueError("dt must be finite and positive")
+        if not math.isfinite(setpoint) or not math.isfinite(measurement):
+            raise ValueError("setpoint and measurement must be finite")
         error = setpoint - measurement
         self._integral = max(
             -self.gains.integral_limit,
