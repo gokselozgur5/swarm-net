@@ -57,6 +57,7 @@ pub mod dock_scheduler;
 pub mod dubins;
 pub mod ekf;
 pub mod energy_router;
+pub mod esc_thermal_limiter;
 pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
