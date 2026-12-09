@@ -359,4 +359,38 @@ mod tests {
         assert_eq!(m2.step_index, 2);
         unsafe { swarm_sim_free(handle) };
     }
+
+    #[test]
+    fn ffi_sim_populates_steps_and_reads_positions() {
+        let handle = swarm_sim_new(0.1, 1.5);
+        let agent = FfiAgentState {
+            pos: FfiVec3::default(),
+            vel: FfiVec3::default(),
+            pref_vel: FfiVec3::default(),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let task = FfiVec3 {
+            x: 10.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert!(unsafe { swarm_sim_add_agent(handle, 1, &agent) });
+        assert!(unsafe { swarm_sim_add_task(handle, 100, task) });
+        let mut last = FfiSimMetrics {
+            step_index: 0,
+            assignments: 0,
+            dropped_packets: 0,
+        };
+        for _ in 0..3 {
+            last = unsafe { swarm_sim_step(handle) };
+            assert_eq!(last.assignments, 1);
+        }
+        assert_eq!(last.step_index, 3);
+        let mut out = [FfiVec3::default(); 2];
+        let count = unsafe { swarm_sim_agent_positions(handle, out.as_mut_ptr(), out.len()) };
+        assert_eq!(count, 1);
+        assert!(out[0].x > 0.0);
+        unsafe { swarm_sim_free(handle) };
+    }
 }
