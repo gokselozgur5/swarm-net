@@ -350,7 +350,7 @@ pub use payload_sling::{
     PayloadSlingConfig, PayloadSlingController, PayloadSlingError, SlingDampingCommand,
     SlingEnvelopeEvaluation, SlingEnvelopeStatus, SlingState,
 };
-pub use pid::{PidConfig, PidController};
+pub use pid::{PidConfig, PidController, PidError};
 pub use poly_fence::{FenceMode, Point2D, PolygonFence};
 pub use propeller_efficiency::{
     cruise_shaft_power_w, density_ratio_sigma, estimate_performance, hover_shaft_power_w,
