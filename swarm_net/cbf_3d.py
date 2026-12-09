@@ -62,6 +62,15 @@ def clamp_speed(v: Vec3, max_speed: float) -> Vec3:
     return (v[0] * scale, v[1] * scale, v[2] * scale)
 
 
+def _is_feasible(
+    u: Vec3,
+    constraints: list[tuple[Vec3, float]],
+    tol: float = 1e-6,
+) -> bool:
+    """Return True if u satisfies every half-space constraint within tol."""
+    return all(_dot(normal, u) >= rhs - tol for normal, rhs in constraints)
+
+
 class CBFSafetyFilter:
     """Projects nominal 3D velocity onto safe CBF half-spaces."""
 
@@ -78,17 +87,26 @@ class CBFSafetyFilter:
         """Return minimally modified safe 3D velocity."""
         u = u_nom
         cfg = self.config
-        obs_list = obstacles or []
-        nbr_list = neighbors or []
-        for _ in range(cfg.iterations):
-            for obs in obs_list:
-                diff = _sub(pos, obs.center)
-                h = _norm_sq(diff) - obs.radius * obs.radius
-                u = project_halfspace(u, (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h)
-            for nbr in nbr_list:
-                diff = _sub(pos, nbr)
-                h = _norm_sq(diff) - cfg.min_separation * cfg.min_separation
-                u = project_halfspace(u, (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h)
-            u = project_halfspace(u, (0.0, 0.0, 1.0), -cfg.alpha * (pos[2] - cfg.min_altitude))
-            u = project_halfspace(u, (0.0, 0.0, -1.0), -cfg.alpha * (cfg.max_altitude - pos[2]))
-        return clamp_speed(u, cfg.max_speed)
+        constraints: list[tuple[Vec3, float]] = []
+        for obs in obstacles or []:
+            diff = _sub(pos, obs.center)
+            h = _norm_sq(diff) - obs.radius * obs.radius
+            constraints.append(((2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h))
+        for nbr in neighbors or []:
+            diff = _sub(pos, nbr)
+            h = _norm_sq(diff) - cfg.min_separation * cfg.min_separation
+            constraints.append(((2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2]), -cfg.alpha * h))
+        constraints.append(((0.0, 0.0, 1.0), -cfg.alpha * (pos[2] - cfg.min_altitude)))
+        constraints.append(((0.0, 0.0, -1.0), -cfg.alpha * (cfg.max_altitude - pos[2])))
+
+        max_iters = max(cfg.iterations, 1024)
+        for _ in range(max_iters):
+            if _is_feasible(u, constraints):
+                break
+            for normal, rhs in constraints:
+                u = project_halfspace(u, normal, rhs)
+
+        u = clamp_speed(u, cfg.max_speed)
+        if not _is_feasible(u, constraints) and _is_feasible((0.0, 0.0, 0.0), constraints):
+            return (0.0, 0.0, 0.0)
+        return u
