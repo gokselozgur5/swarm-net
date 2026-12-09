@@ -44,6 +44,7 @@ pub mod charging_dispatch_opt;
 pub mod checkpoint;
 pub mod clock_sync;
 pub mod comms_blackout;
+pub mod compass_soft_iron;
 pub mod consensus;
 pub mod coop_ugv;
 pub mod cot;
