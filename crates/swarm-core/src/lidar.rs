@@ -36,6 +36,9 @@ fn ray_circle_hit(ox: f32, oy: f32, dx: f32, dy: f32, cx: f32, cy: f32, r: f32) 
     let fy = oy - cy;
     let b = 2.0 * (fx * dx + fy * dy);
     let c = fx * fx + fy * fy - r * r;
+    if c <= 0.0 {
+        return Some(0.0);
+    }
     let disc = b * b - 4.0 * c;
     if disc < 0.0 {
         return None;
@@ -74,10 +77,13 @@ pub fn simulate_lidar_scan(
                 obs.y as f32,
                 obstacle_radius,
             ) {
-                if d >= config.min_range && d < best {
+                if d < best {
                     best = d;
                 }
             }
+        }
+        if best < config.min_range {
+            best = 0.0;
         }
         ranges.push(best);
     }
