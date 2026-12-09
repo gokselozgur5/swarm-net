@@ -78,3 +78,51 @@ pub fn gps_to_utc_unix_sec(
     let gps_week_unix = GPS_EPOCH_UNIX_SEC + full_week * SECONDS_PER_WEEK;
     Ok(gps_week_unix as f64 + tow_sec - config.leap_seconds as f64)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_rollover_after_reference_week() {
+        assert_eq!(resolve_gps_week(250, 2295).unwrap(), 2298);
+        assert_eq!(resolve_gps_week(0, 2048).unwrap(), 2048);
+        assert_eq!(resolve_gps_week(10, 2060).unwrap(), 3082);
+    }
+
+    #[test]
+    fn converts_gps_to_utc_unix_seconds() {
+        let cfg = GnssRolloverConfig {
+            reference_week: 2048,
+            leap_seconds: 18,
+        };
+        let utc = gps_to_utc_unix_sec(0, 100.5, &cfg).unwrap();
+        let expected = (GPS_EPOCH_UNIX_SEC + 2048 * SECONDS_PER_WEEK) as f64 + 100.5 - 18.0;
+        assert!((utc - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let cfg = GnssRolloverConfig::default();
+        assert_eq!(
+            validate_gnss_inputs(-1, 0.0, &cfg),
+            Err(GnssRolloverError::NegativeWeek)
+        );
+        assert_eq!(
+            validate_gnss_inputs(10, -0.1, &cfg),
+            Err(GnssRolloverError::TowOutOfRange)
+        );
+        assert_eq!(
+            validate_gnss_inputs(10, SECONDS_PER_WEEK as f64, &cfg),
+            Err(GnssRolloverError::TowOutOfRange)
+        );
+        let bad_cfg = GnssRolloverConfig {
+            reference_week: -5,
+            leap_seconds: 18,
+        };
+        assert_eq!(
+            validate_gnss_inputs(10, 0.0, &bad_cfg),
+            Err(GnssRolloverError::NegativeReferenceWeek)
+        );
+    }
+}
