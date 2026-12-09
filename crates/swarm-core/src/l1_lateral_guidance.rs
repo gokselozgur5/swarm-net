@@ -63,7 +63,10 @@ pub fn validate_config(cfg: &L1GuidanceConfig) -> Result<(), L1GuidanceError> {
 }
 
 /// Computes the adaptive L1 lookahead distance from groundspeed, period, and damping.
-pub fn compute_l1_distance(cfg: &L1GuidanceConfig, groundspeed_mps: f64) -> Result<f64, L1GuidanceError> {
+pub fn compute_l1_distance(
+    cfg: &L1GuidanceConfig,
+    groundspeed_mps: f64,
+) -> Result<f64, L1GuidanceError> {
     validate_config(cfg)?;
     if !groundspeed_mps.is_finite() || groundspeed_mps <= 0.0 {
         return Err(L1GuidanceError::InvalidGroundspeed);
@@ -80,7 +83,9 @@ pub fn compute_l1_guidance(
     wp_a: [f64; 2],
     wp_b: [f64; 2],
 ) -> Result<L1GuidanceCommand, L1GuidanceError> {
-    for v in [pos[0], pos[1], vel[0], vel[1], wp_a[0], wp_a[1], wp_b[0], wp_b[1]] {
+    for v in [
+        pos[0], pos[1], vel[0], vel[1], wp_a[0], wp_a[1], wp_b[0], wp_b[1],
+    ] {
         if !v.is_finite() {
             return Err(L1GuidanceError::NonFiniteInput);
         }
@@ -128,8 +133,8 @@ mod tests {
     #[test]
     fn on_track_produces_zero_lateral_accel_and_bank() {
         let cfg = L1GuidanceConfig::default();
-        let cmd = compute_l1_guidance(&cfg, [50.0, 0.0], [20.0, 0.0], [0.0, 0.0], [500.0, 0.0])
-            .unwrap();
+        let cmd =
+            compute_l1_guidance(&cfg, [50.0, 0.0], [20.0, 0.0], [0.0, 0.0], [500.0, 0.0]).unwrap();
         assert!(cmd.eta_rad.abs() < 1e-9);
         assert!(cmd.lateral_accel_mps2.abs() < 1e-9);
         assert!(cmd.bank_angle_rad.abs() < 1e-9);
