@@ -126,6 +126,7 @@ pub mod sar_probability_map;
 pub mod sar_sweep;
 pub mod sim;
 pub mod slam_2d;
+pub mod solar_endurance_planner;
 pub mod solar_mppt;
 pub mod spectrum;
 pub mod spectrum_radar;
