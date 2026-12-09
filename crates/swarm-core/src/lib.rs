@@ -52,6 +52,7 @@ pub mod compass_soft_iron;
 pub mod consensus;
 pub mod coop_ugv;
 pub mod cot;
+pub mod coulomb_counter_soc;
 pub mod deconflict_4d;
 pub mod dock;
 pub mod dock_scheduler;
