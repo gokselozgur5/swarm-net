@@ -1,0 +1,41 @@
+"""Deterministic invariant and boundary tests for 3D ORCA collision avoidance."""
+
+import math
+import pytest
+
+from swarm_net.models import Vec3
+from swarm_net.orca import OrcaConfig, clamp_velocity_3d, resolve_swarm_velocities
+
+
+def _speed(v: Vec3) -> float:
+    return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+
+
+def test_head_on_two_agent_avoidance_symmetry() -> None:
+    """Two identical agents approaching head-on receive opposite symmetric velocities."""
+    cfg = OrcaConfig(agent_radius=1.5, time_horizon=3.0, max_speed=10.0)
+    positions = {"a": Vec3(-4.0, 0.0, 0.0), "b": Vec3(4.0, 0.0, 0.0)}
+    velocities = {"a": Vec3(5.0, 0.0, 0.0), "b": Vec3(-5.0, 0.0, 0.0)}
+    preferred = {"a": Vec3(5.0, 0.0, 0.0), "b": Vec3(-5.0, 0.0, 0.0)}
+
+    resolved = resolve_swarm_velocities(positions, velocities, preferred, cfg)
+    va, vb = resolved["a"], resolved["b"]
+
+    assert va.x == pytest.approx(-vb.x, abs=1e-6)
+    assert va.y == pytest.approx(-vb.y, abs=1e-6)
+    assert va.z == pytest.approx(-vb.z, abs=1e-6)
+    assert va.x < 5.0
+
+
+@pytest.mark.parametrize("max_speed", [0.0, 2.5, 12.0])
+def test_speed_bound_enforcement(max_speed: float) -> None:
+    """Resolved velocity magnitude never exceeds configured max_speed."""
+    cfg = OrcaConfig(max_speed=max_speed)
+    v = clamp_velocity_3d(
+        pos_self=Vec3(0.0, 0.0, 0.0),
+        vel_self=Vec3(0.0, 0.0, 0.0),
+        pref_vel=Vec3(30.0, -40.0, 50.0),
+        neighbors=[(Vec3(3.5, 0.0, 0.0), Vec3(-4.0, 0.0, 0.0))],
+        config=cfg,
+    )
+    assert _speed(v) <= max_speed + 1e-6
