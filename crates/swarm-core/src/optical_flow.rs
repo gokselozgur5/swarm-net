@@ -50,20 +50,23 @@ impl fmt::Display for OpticalFlowError {
 impl std::error::Error for OpticalFlowError {}
 
 /// Estimates dense Lucas-Kanade optical flow between two grayscale frames.
+///
+/// Returns `None` for border pixels and pixels whose structure-tensor
+/// determinant is below `config.min_determinant`.
 pub fn estimate_flow_lucas_kanade(
     prev: &[f32],
     curr: &[f32],
     width: usize,
     height: usize,
     config: FlowConfig,
-) -> Result<Vec<FlowVector>, OpticalFlowError> {
+) -> Result<Vec<Option<FlowVector>>, OpticalFlowError> {
     if width < 3 || height < 3 {
         return Err(OpticalFlowError::InvalidDimensions);
     }
     if prev.len() != width * height || curr.len() != width * height {
         return Err(OpticalFlowError::BufferLengthMismatch);
     }
-    let mut flow = vec![FlowVector { dx: 0.0, dy: 0.0 }; width * height];
+    let mut flow = vec![None; width * height];
     let r = config.window_radius.max(1);
     for y in 1..height - 1 {
         for x in 1..width - 1 {
@@ -88,27 +91,28 @@ pub fn estimate_flow_lucas_kanade(
             }
             let det = sxx * syy - sxy * sxy;
             if det.abs() >= config.min_determinant {
-                flow[y * width + x] = FlowVector {
+                flow[y * width + x] = Some(FlowVector {
                     dx: (-syy * sxt + sxy * syt) / det,
                     dy: (sxy * sxt - sxx * syt) / det,
-                };
+                });
             }
         }
     }
     Ok(flow)
 }
 
-/// Computes the mean flow vector across a flow field.
-pub fn average_flow(flow: &[FlowVector]) -> FlowVector {
-    if flow.is_empty() {
-        return FlowVector { dx: 0.0, dy: 0.0 };
-    }
-    let (mut sx, mut sy) = (0.0f32, 0.0f32);
-    for v in flow {
+/// Computes the mean flow vector across valid estimates in a flow field.
+pub fn average_flow(flow: &[Option<FlowVector>]) -> FlowVector {
+    let (mut sx, mut sy, mut count) = (0.0f32, 0.0f32, 0usize);
+    for v in flow.iter().flatten() {
         sx += v.dx;
         sy += v.dy;
+        count += 1;
     }
-    let n = flow.len() as f32;
+    if count == 0 {
+        return FlowVector { dx: 0.0, dy: 0.0 };
+    }
+    let n = count as f32;
     FlowVector {
         dx: sx / n,
         dy: sy / n,
@@ -156,8 +160,9 @@ mod tests {
             }
         }
         let flow = estimate_flow_lucas_kanade(&prev, &curr, w, h, FlowConfig::default()).unwrap();
-        assert!(flow[3 * w + 3].dx > 0.1);
-        assert!(flow[3 * w + 3].dy.abs() < 0.1);
+        let center = flow[3 * w + 3].expect("center pixel should have valid flow");
+        assert!(center.dx > 0.1);
+        assert!(center.dy.abs() < 0.1);
     }
 
     #[test]
