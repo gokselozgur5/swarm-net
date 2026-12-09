@@ -51,3 +51,36 @@ def test_motor_brownout_scales_thrust_and_lists_active() -> None:
     assert injector.apply_motor_brownout(100.0, now=0.0, target_id="uav-2") == 40.0
     assert injector.apply_motor_brownout(100.0, now=0.0, target_id="uav-1") == 100.0
     assert len(injector.active_faults(now=0.0, target_id="uav-2")) == 1
+
+
+def test_gps_spoof_and_brownout_respect_zero_probability() -> None:
+    injector = FaultInjector(seed=7)
+    injector.add_rule(
+        FaultRule("spoof-0", FaultType.GPS_SPOOF, probability=0.0, spoof_offset=Vec3(50.0, 0.0, 0.0))
+    )
+    injector.add_rule(
+        FaultRule("brownout-0", FaultType.MOTOR_BROWNOUT, probability=0.0, brownout_factor=0.1)
+    )
+    origin = Vec3(0.0, 0.0, 0.0)
+    for _ in range(100):
+        assert injector.apply_gps_spoof(origin, now=1.0) == origin
+        assert injector.apply_motor_brownout(100.0, now=1.0) == 100.0
+    assert injector.counts[FaultType.GPS_SPOOF] == 0
+    assert injector.counts[FaultType.MOTOR_BROWNOUT] == 0
+
+
+def test_gps_spoof_and_brownout_respect_partial_probability() -> None:
+    injector = FaultInjector(seed=7)
+    injector.add_rule(
+        FaultRule("spoof-p", FaultType.GPS_SPOOF, probability=0.3, spoof_offset=Vec3(50.0, 0.0, 0.0))
+    )
+    injector.add_rule(
+        FaultRule("brownout-p", FaultType.MOTOR_BROWNOUT, probability=0.3, brownout_factor=0.1)
+    )
+    origin = Vec3(0.0, 0.0, 0.0)
+    spoofed = sum(injector.apply_gps_spoof(origin, now=1.0) != origin for _ in range(1000))
+    brownouts = sum(injector.apply_motor_brownout(100.0, now=1.0) < 100.0 for _ in range(1000))
+    assert 200 < spoofed < 400
+    assert 200 < brownouts < 400
+    assert injector.counts[FaultType.GPS_SPOOF] == spoofed
+    assert injector.counts[FaultType.MOTOR_BROWNOUT] == brownouts
