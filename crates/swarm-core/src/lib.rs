@@ -87,6 +87,7 @@ pub mod magnetic_declination;
 pub mod mavlink;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
+pub mod mesh_qos_queue;
 pub mod metrics;
 pub mod mission_abort_fsm;
 pub mod mission_checksum;
