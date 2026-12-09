@@ -92,12 +92,27 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config_and_inputs() {
-        assert_eq!(PeukertBatteryConfig::new(0.0, 1.0, 1.1), Err(PeukertError::InvalidNominalCapacity));
-        assert_eq!(PeukertBatteryConfig::new(10.0, f64::NAN, 1.1), Err(PeukertError::InvalidRatedHours));
-        assert_eq!(PeukertBatteryConfig::new(10.0, 1.0, 0.99), Err(PeukertError::InvalidPeukertExponent));
+        assert_eq!(
+            PeukertBatteryConfig::new(0.0, 1.0, 1.1),
+            Err(PeukertError::InvalidNominalCapacity)
+        );
+        assert_eq!(
+            PeukertBatteryConfig::new(10.0, f64::NAN, 1.1),
+            Err(PeukertError::InvalidRatedHours)
+        );
+        assert_eq!(
+            PeukertBatteryConfig::new(10.0, 1.0, 0.99),
+            Err(PeukertError::InvalidPeukertExponent)
+        );
         let cfg = PeukertBatteryConfig::new(10.0, 1.0, 1.2).unwrap();
-        assert_eq!(cfg.effective_capacity_ah(-1.0), Err(PeukertError::InvalidCurrentDraw));
-        assert_eq!(cfg.estimate_runtime(5.0, 1.1), Err(PeukertError::InvalidStateOfCharge));
+        assert_eq!(
+            cfg.effective_capacity_ah(-1.0),
+            Err(PeukertError::InvalidCurrentDraw)
+        );
+        assert_eq!(
+            cfg.estimate_runtime(5.0, 1.1),
+            Err(PeukertError::InvalidStateOfCharge)
+        );
     }
 
     #[test]
