@@ -25,6 +25,17 @@ class TestFormation(unittest.TestCase):
         self.assertAlmostEqual(pts[1].x, pts[2].x)
         self.assertAlmostEqual(pts[1].y, -pts[2].y)
 
+    def test_vee_formation_side_convention_parity(self) -> None:
+        zero = Vec3(0.0, 0.0, 0.0)
+        self.assertEqual(
+            generate_formation("vee", zero, 2, spacing=2.0, heading=0.0),
+            [Vec3(0.0, 0.0, 0.0), Vec3(-2.0, 2.0, 0.0)],
+        )
+        self.assertEqual(
+            generate_formation("vee", zero, 3, spacing=2.0, heading=0.0),
+            [Vec3(0.0, 0.0, 0.0), Vec3(-2.0, 2.0, 0.0), Vec3(-2.0, -2.0, 0.0)],
+        )
+
     def test_grid_and_ring_formations(self) -> None:
         grid = generate_formation("grid", self.origin, 4, spacing=6.0)
         self.assertEqual(len(grid), 4)
