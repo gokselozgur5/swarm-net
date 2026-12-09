@@ -2,7 +2,7 @@
 
 import pytest
 
-from swarm_net.monte_carlo import MonteCarloConfig, run_monte_carlo
+from swarm_net.monte_carlo import MonteCarloConfig, _run_single_trial, run_monte_carlo
 
 
 def test_monte_carlo_is_deterministic() -> None:
@@ -43,3 +43,43 @@ def test_higher_packet_loss_reduces_delivery() -> None:
 def test_config_validation_rejects_invalid_values(kwargs: dict[str, float | int]) -> None:
     with pytest.raises(ValueError):
         MonteCarloConfig(**kwargs)
+
+
+class _FixedStepDeliveryRng:
+    """Delivers an exact number of packets per step when packet_loss_prob=0.5."""
+
+    def __init__(self, num_nodes: int, deliver_per_step: int) -> None:
+        self._num_nodes = num_nodes
+        self._deliver_per_step = deliver_per_step
+        self._step_pos = 0
+
+    def random(self) -> float:
+        pos = self._step_pos
+        self._step_pos = (pos + 1) % self._num_nodes
+        return 0.9 if pos < self._deliver_per_step else 0.0
+
+
+@pytest.mark.parametrize(
+    ("num_nodes", "quorum_ratio", "expected_threshold"),
+    [
+        (8, 0.6, 5),
+        (25, 0.28, 7),
+        (10, 0.75, 8),
+    ],
+)
+def test_quorum_threshold_rounds_up_without_float_overshoot(
+    num_nodes: int,
+    quorum_ratio: float,
+    expected_threshold: int,
+) -> None:
+    cfg = MonteCarloConfig(
+        num_trials=1,
+        num_nodes=num_nodes,
+        packet_loss_prob=0.5,
+        steps_per_trial=3,
+        quorum_ratio=quorum_ratio,
+    )
+    below = _run_single_trial(0, cfg, _FixedStepDeliveryRng(num_nodes, expected_threshold - 1))
+    at_threshold = _run_single_trial(0, cfg, _FixedStepDeliveryRng(num_nodes, expected_threshold))
+    assert below.quorum_reached is False
+    assert at_threshold.quorum_reached is True
