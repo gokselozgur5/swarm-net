@@ -46,3 +46,51 @@ pub enum StallEnvelopeError {
     BankExceedsLimit,
     NegativeAirspeed,
 }
+
+fn validate_config(cfg: &StallEnvelopeConfig) -> Result<(), StallEnvelopeError> {
+    if !cfg.stall_speed_1g_mps.is_finite()
+        || !cfg.safety_factor.is_finite()
+        || !cfg.max_bank_rad.is_finite()
+    {
+        return Err(StallEnvelopeError::NonFiniteInput);
+    }
+    if cfg.stall_speed_1g_mps <= 0.0 {
+        return Err(StallEnvelopeError::InvalidStallSpeed);
+    }
+    if cfg.safety_factor < 1.0 {
+        return Err(StallEnvelopeError::InvalidSafetyFactor);
+    }
+    if cfg.max_bank_rad < 0.0 || cfg.max_bank_rad >= std::f64::consts::FRAC_PI_2 {
+        return Err(StallEnvelopeError::InvalidMaxBank);
+    }
+    Ok(())
+}
+
+/// Evaluates bank-angle load factor, accelerated stall speed, and airspeed margin.
+pub fn evaluate_stall_envelope(
+    cfg: &StallEnvelopeConfig,
+    airspeed_mps: f64,
+    bank_rad: f64,
+) -> Result<StallEnvelopeStatus, StallEnvelopeError> {
+    validate_config(cfg)?;
+    if !airspeed_mps.is_finite() || !bank_rad.is_finite() {
+        return Err(StallEnvelopeError::NonFiniteInput);
+    }
+    if airspeed_mps < 0.0 {
+        return Err(StallEnvelopeError::NegativeAirspeed);
+    }
+    if bank_rad.abs() > cfg.max_bank_rad {
+        return Err(StallEnvelopeError::BankExceedsLimit);
+    }
+    let load_factor = 1.0 / bank_rad.cos();
+    let stall_speed_mps = cfg.stall_speed_1g_mps * load_factor.sqrt();
+    let min_safe_airspeed_mps = cfg.safety_factor * stall_speed_mps;
+    let margin_mps = airspeed_mps - min_safe_airspeed_mps;
+    Ok(StallEnvelopeStatus {
+        load_factor,
+        stall_speed_mps,
+        min_safe_airspeed_mps,
+        margin_mps,
+        in_envelope_violation: margin_mps < 0.0,
+    })
+}
