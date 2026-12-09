@@ -260,4 +260,12 @@ mod tests {
         assert!(est.position.y.abs() < 1e-2, "y={}", est.position.y);
         assert!(est.uncertainty_m < 1.0, "unc={}", est.uncertainty_m);
     }
+
+    #[test]
+    fn test_estimate_distance_overflow_returns_err() {
+        assert_eq!(
+            estimate_distance_m(-10_000.0, 0.0, 0.001),
+            Err(JammerLocError::InvalidModelParams)
+        );
+    }
 }
