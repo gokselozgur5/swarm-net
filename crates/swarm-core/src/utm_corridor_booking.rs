@@ -40,3 +40,30 @@ pub fn validate_slot(slot: &CorridorSlot) -> Result<(), BookingError> {
     }
     Ok(())
 }
+
+pub fn slots_conflict(a: &CorridorSlot, b: &CorridorSlot, cfg: &BookingConfig) -> bool {
+    if a.corridor_id != b.corridor_id {
+        return false;
+    }
+    let sep_t = cfg.min_sep_s.max(0.0);
+    let sep_a = cfg.min_alt_sep_m.max(0.0);
+    let time_overlap = a.start_s < b.end_s + sep_t && b.start_s < a.end_s + sep_t;
+    let alt_overlap = a.min_alt_m < b.max_alt_m + sep_a && b.min_alt_m < a.max_alt_m + sep_a;
+    time_overlap && alt_overlap
+}
+
+pub fn book_slot(
+    existing: &mut Vec<CorridorSlot>,
+    candidate: CorridorSlot,
+    cfg: &BookingConfig,
+) -> Result<(), BookingError> {
+    validate_slot(&candidate)?;
+    if !cfg.min_sep_s.is_finite() || !cfg.min_alt_sep_m.is_finite() {
+        return Err(BookingError::InvalidInput);
+    }
+    if existing.iter().any(|s| slots_conflict(s, &candidate, cfg)) {
+        return Err(BookingError::Conflict);
+    }
+    existing.push(candidate);
+    Ok(())
+}
