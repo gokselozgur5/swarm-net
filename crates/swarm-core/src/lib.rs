@@ -136,6 +136,7 @@ pub mod terrain_nav;
 pub mod tether_winch;
 pub mod thermal;
 pub mod thermal_runaway;
+pub mod triplex_sensor_voter;
 pub mod uwb;
 pub mod uxrce;
 pub mod vec3;
