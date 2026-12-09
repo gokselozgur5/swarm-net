@@ -58,27 +58,35 @@ def hop_margin_db(distance_m: float, cfg: ChainConfig) -> float:
     return rx_power_dbm - cfg.rx_sensitivity_dbm
 
 
-def plan_relay_chain(
+def _effective_hop_range_m(cfg: ChainConfig) -> float:
+    """Return per-hop distance limit satisfying both range and 0 dB margin."""
+    budget_db = cfg.tx_power_dbm - cfg.rx_sensitivity_dbm - 40.0
+    if budget_db < 0.0:
+        return 0.0
+    if cfg.path_loss_exp <= 0.0:
+        return cfg.max_hop_range_m
+    max_budget_range_m = 10.0 ** (budget_db / (10.0 * cfg.path_loss_exp))
+    return min(cfg.max_hop_range_m, max_budget_range_m)
+
+
+def _build_plan(
     source: Point3D,
     target: Point3D,
-    cfg: ChainConfig | None = None,
+    config: ChainConfig,
+    n_relays: int,
 ) -> RelayPlan:
-    """Place intermediate airborne relays evenly along source-to-target."""
-    config = cfg or ChainConfig()
-    total_dist = distance_3d(source, target)
-    n_relays = required_relays(total_dist, config.max_hop_range_m)
     segments = n_relays + 1
-    relays: list[Point3D] = []
-    for i in range(1, segments):
-        t = i / segments
-        z = max(source.z + t * (target.z - source.z), config.min_altitude_m)
-        relays.append(
-            Point3D(
-                x=source.x + t * (target.x - source.x),
-                y=source.y + t * (target.y - source.y),
-                z=z,
-            )
+    relays = [
+        Point3D(
+            x=source.x + (i / segments) * (target.x - source.x),
+            y=source.y + (i / segments) * (target.y - source.y),
+            z=max(
+                source.z + (i / segments) * (target.z - source.z),
+                config.min_altitude_m,
+            ),
         )
+        for i in range(1, segments)
+    ]
     chain = [source, *relays, target]
     hop_dists = [distance_3d(chain[i], chain[i + 1]) for i in range(len(chain) - 1)]
     margins = [hop_margin_db(d, config) for d in hop_dists]
@@ -90,3 +98,29 @@ def plan_relay_chain(
         min_margin_db=min_margin,
         is_feasible=feasible,
     )
+
+
+def plan_relay_chain(
+    source: Point3D,
+    target: Point3D,
+    cfg: ChainConfig | None = None,
+) -> RelayPlan:
+    """Place intermediate airborne relays evenly along source-to-target."""
+    config = cfg or ChainConfig()
+    total_dist = distance_3d(source, target)
+    effective_range = _effective_hop_range_m(config)
+    if effective_range <= 0.0:
+        n_relays = required_relays(total_dist, config.max_hop_range_m)
+        return _build_plan(source, target, config, n_relays)
+    n_relays = required_relays(total_dist, effective_range)
+    plan = _build_plan(source, target, config, n_relays)
+    max_dz = max(
+        0.0,
+        config.min_altitude_m - source.z,
+        config.min_altitude_m - target.z,
+    )
+    if not plan.is_feasible and max_dz < effective_range:
+        while not plan.is_feasible:
+            n_relays += 1
+            plan = _build_plan(source, target, config, n_relays)
+    return plan
