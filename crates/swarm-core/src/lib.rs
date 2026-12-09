@@ -671,7 +671,7 @@ pub use ubx_nav_pvt_parser::{
 };
 pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
-    validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
+    apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
 
 #[cfg(test)]
