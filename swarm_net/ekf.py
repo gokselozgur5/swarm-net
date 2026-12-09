@@ -28,7 +28,7 @@ class EKF6State:
 
     def predict(self, dt: float, accel: np.ndarray | None = None) -> np.ndarray:
         """Propagate state and covariance forward by dt seconds."""
-        if dt <= 0.0:
+        if not np.isfinite(dt) or dt <= 0.0:
             raise ValueError("dt must be positive")
         F = np.eye(6, dtype=float)
         F[0:3, 3:6] = np.eye(3, dtype=float) * dt
