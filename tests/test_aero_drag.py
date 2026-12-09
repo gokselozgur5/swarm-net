@@ -38,3 +38,15 @@ def test_thrust_to_weight_and_climb_power() -> None:
     assert p_hover > 0.0
     assert p_climb > p_hover
     assert p_fast > p_hover
+
+
+def test_non_finite_inputs_raise() -> None:
+    with pytest.raises(ValueError):
+        AeroParams(mass_kg=float("nan"))
+    with pytest.raises(ValueError):
+        AeroParams(mass_kg=float("inf"))
+    params = AeroParams(mass_kg=2.0)
+    with pytest.raises(ValueError):
+        climb_power_watts(float("nan"), 0.0, params)
+    with pytest.raises(ValueError):
+        climb_power_watts(0.0, float("nan"), params)
