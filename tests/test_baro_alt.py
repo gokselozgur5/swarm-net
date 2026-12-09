@@ -80,3 +80,28 @@ def test_variometer_rejects_non_finite_without_corrupting_state(bad):
         reading = vario.update(950.0, 10.0, dt_s=0.1)
         assert math.isfinite(reading.altitude_m)
         assert math.isfinite(reading.vertical_speed_mps)
+
+
+@pytest.mark.parametrize(
+    ("expected_alt_m", "temp_c"),
+    [
+        (120.0, 14.22),
+        (500.0, 11.75),
+        (1000.0, 8.50),
+        (2000.0, 2.00),
+        (3000.0, -4.50),
+        (5000.0, -17.50),
+    ],
+)
+def test_standard_atmosphere_with_local_air_temperature(expected_alt_m, temp_c):
+    t0 = 288.15
+    lapse = 0.0065
+    exp = 1.0 / 0.1902632365084836
+    pressure_hpa = ISA_SEA_LEVEL_HPA * (1.0 - lapse * expected_alt_m / t0) ** exp
+    alt = pressure_to_altitude(pressure_hpa, ISA_SEA_LEVEL_HPA, temp_c)
+    assert alt == pytest.approx(expected_alt_m, abs=0.05)
+
+
+def test_variometer_3000m_standard_atmosphere():
+    reading = Variometer().update(701.0854, -4.5, dt_s=1.0)
+    assert reading.altitude_m == pytest.approx(3000.0, abs=0.5)
