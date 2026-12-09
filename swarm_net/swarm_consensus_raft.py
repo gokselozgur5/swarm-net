@@ -205,6 +205,7 @@ class SwarmConsensusRaft:
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         if req.term > self.current_term:
             self.step_down(req.term)
+            self.last_heartbeat_s = now_s
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         if self.role == RaftRole.LEADER:
             if req.leader_id != self.node_id:
