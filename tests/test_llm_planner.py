@@ -109,6 +109,28 @@ class TestLLMPlanner(unittest.TestCase):
                 secure._query_backend("ping", secure.endpoint)
             self.assertEqual([url for url, _auth in calls], ["https://models.example/v1/chat/completions"])
 
+    def test_validate_and_plan_reject_nan_coordinates(self) -> None:
+        base = {"mission_name": "m", "drone_count": 2, "formation": "grid"}
+        for wp in (
+            {"x": float("nan"), "y": 0.0, "z": 10.0},
+            {"x": 0.0, "y": "nan", "z": 10.0},
+            {"x": float("inf"), "y": 0.0, "z": 10.0},
+            {"x": 0.0, "y": 0.0, "z": float("nan")},
+        ):
+            with self.assertRaises(ValueError):
+                validate_mission_plan({**base, "waypoints": [wp]})
+
+        nan_body = '{"mission_name":"m","drone_count":2,"formation":"grid","waypoints":[{"x":NaN,"y":NaN,"z":10}]}'
+        payload = {"message": {"content": nan_body}}
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps(payload).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+        planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/chat")
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+            plan = planner.plan("Deploy 3 drones in line")
+        self.assertEqual(plan.mission_name, "offline-mission")
+        self.assertEqual(plan.drone_count, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
