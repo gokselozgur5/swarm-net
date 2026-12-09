@@ -50,4 +50,68 @@ impl CubicBezier3D {
         }
         Ok(())
     }
+
+    /// Evaluates the 3D position at parameter `t`.
+    pub fn position(&self, t: f64) -> Result<[f64; 3], BezierError> {
+        Self::validate_t(t)?;
+        let u = 1.0 - t;
+        let (b0, b1, b2, b3) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+        Ok(std::array::from_fn(|i| {
+            b0 * self.p0[i] + b1 * self.p1[i] + b2 * self.p2[i] + b3 * self.p3[i]
+        }))
+    }
+
+    /// Evaluates the first derivative (tangent velocity) at parameter `t`.
+    pub fn velocity(&self, t: f64) -> Result<[f64; 3], BezierError> {
+        Self::validate_t(t)?;
+        let u = 1.0 - t;
+        let (c0, c1, c2) = (3.0 * u * u, 6.0 * u * t, 3.0 * t * t);
+        Ok(std::array::from_fn(|i| {
+            c0 * (self.p1[i] - self.p0[i])
+                + c1 * (self.p2[i] - self.p1[i])
+                + c2 * (self.p3[i] - self.p2[i])
+        }))
+    }
+
+    /// Evaluates the second derivative (acceleration) at parameter `t`.
+    pub fn acceleration(&self, t: f64) -> Result<[f64; 3], BezierError> {
+        Self::validate_t(t)?;
+        let u = 1.0 - t;
+        Ok(std::array::from_fn(|i| {
+            6.0 * u * (self.p2[i] - 2.0 * self.p1[i] + self.p0[i])
+                + 6.0 * t * (self.p3[i] - 2.0 * self.p2[i] + self.p1[i])
+        }))
+    }
+
+    /// Evaluates position, velocity, and curvature kappa at parameter `t`.
+    pub fn sample(&self, t: f64) -> Result<BezierSample, BezierError> {
+        let position = self.position(t)?;
+        let v = self.velocity(t)?;
+        let a = self.acceleration(t)?;
+        let cross = [
+            v[1] * a[2] - v[2] * a[1],
+            v[2] * a[0] - v[0] * a[2],
+            v[0] * a[1] - v[1] * a[0],
+        ];
+        let v_norm = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        let c_norm = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
+        let curvature = if v_norm > 1e-12 { c_norm / v_norm.powi(3) } else { 0.0 };
+        Ok(BezierSample { position, velocity: v, curvature })
+    }
+
+    /// Approximates total arc length using composite Simpson's rule.
+    pub fn arc_length(&self, steps: usize) -> Result<f64, BezierError> {
+        if steps < 2 || steps % 2 != 0 {
+            return Err(BezierError::InvalidSteps);
+        }
+        let h = 1.0 / steps as f64;
+        let mut sum = 0.0;
+        for k in 0..=steps {
+            let v = self.velocity(k as f64 * h)?;
+            let speed = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            let weight = if k == 0 || k == steps { 1.0 } else if k % 2 == 1 { 4.0 } else { 2.0 };
+            sum += weight * speed;
+        }
+        Ok(sum * h / 3.0)
+    }
 }
