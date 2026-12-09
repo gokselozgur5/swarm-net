@@ -242,4 +242,14 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn rejects_non_finite_dem_elevations() {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                DemGrid::new(2, 2, 10.0, vec![0.0, bad, 1.0, 2.0]),
+                Err(TerrainNavError::InvalidConfig)
+            );
+        }
+    }
 }
