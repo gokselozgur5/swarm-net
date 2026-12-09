@@ -92,3 +92,28 @@ def test_null_cylinder_limits_use_the_defaults_for_omitted_limits() -> None:
     capped = GeofenceManager(zones=[{**geometry, "min_z": None, "max_z": 0}], safety_margin=0)
     assert not capped.is_safe(Vec3(0, 0, 0))
     assert capped.is_safe(Vec3(0, 0, 1))
+
+
+def test_intersects_segment_expands_swapped_box_and_cylinder_by_margin() -> None:
+    """Swapped bounds must expand by margin before clipping segments."""
+    swapped_box = NoFlyBox(Vec3(10, 10, 10), Vec3(0, 0, 0))
+    ordered_box = NoFlyBox(Vec3(0, 0, 0), Vec3(10, 10, 10))
+    start, end = Vec3(-5, 1, 5), Vec3(15, 1, 5)
+    assert swapped_box.intersects_segment(start, end, margin=2.0) is True
+    assert swapped_box.intersects_segment(start, end, margin=2.0) == ordered_box.intersects_segment(
+        start, end, margin=2.0
+    )
+
+    swapped_cyl = NoFlyCylinder(0, 0, 5, min_z=50, max_z=0)
+    ordered_cyl = NoFlyCylinder(0, 0, 5, min_z=0, max_z=50)
+    c_start, c_end = Vec3(-10, 0, 1), Vec3(10, 0, 1)
+    assert swapped_cyl.intersects_segment(c_start, c_end, margin=2.0) is True
+    assert swapped_cyl.intersects_segment(c_start, c_end, margin=2.0) == ordered_cyl.intersects_segment(
+        c_start, c_end, margin=2.0
+    )
+
+    mgr = GeofenceManager(zones=[swapped_box], safety_margin=2.0)
+    route = mgr.reroute_waypoint(start, end)
+    assert len(route) > 1
+    assert route[-1] == end
+
