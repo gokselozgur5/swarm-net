@@ -34,6 +34,10 @@ jobs:
         run: cargo test --locked --manifest-path crates/swarm-core/Cargo.toml
       - name: Run Clippy correctness and suspicious
         run: cargo clippy --locked --manifest-path crates/swarm-core/Cargo.toml --all-targets -- -D clippy::correctness -D clippy::suspicious
+      - name: Build cdylib and run ctypes FFI smoke test
+        run: |
+          cargo build --locked --lib --manifest-path crates/swarm-core/Cargo.toml
+          python3 crates/swarm-core/tests/ffi_ctypes_smoke.py
 
   rust-msrv:
     runs-on: ubuntu-latest
