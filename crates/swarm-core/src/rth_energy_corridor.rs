@@ -55,3 +55,31 @@ fn validate_inputs(
     }
     Ok(())
 }
+
+/// Evaluates wind-adjusted RTH energy requirements, PNR distance, and RTH trigger.
+pub fn evaluate_rth_corridor(
+    cfg: RthCorridorConfig,
+    distance_to_home_m: f64,
+    headwind_mps: f64,
+    available_energy_wh: f64,
+) -> Result<RthCorridorEstimate, RthCorridorError> {
+    validate_inputs(cfg, distance_to_home_m, headwind_mps, available_energy_wh)?;
+    let rth_groundspeed_mps = cfg.cruise_airspeed_mps - headwind_mps;
+    let rth_time_h = (distance_to_home_m / rth_groundspeed_mps) / 3600.0;
+    let rth_energy_wh = cfg.power_draw_watts * rth_time_h;
+    let reserve_wh = available_energy_wh * cfg.reserve_fraction;
+    let required_wh = rth_energy_wh + reserve_wh;
+    let energy_margin_wh = available_energy_wh - required_wh;
+    let usable_wh = available_energy_wh * (1.0 - cfg.reserve_fraction);
+    let point_of_no_return_m = (usable_wh / cfg.power_draw_watts) * 3600.0 * rth_groundspeed_mps;
+
+    Ok(RthCorridorEstimate {
+        rth_groundspeed_mps,
+        rth_energy_wh,
+        reserve_wh,
+        required_wh,
+        energy_margin_wh,
+        point_of_no_return_m,
+        must_rth: energy_margin_wh <= 0.0,
+    })
+}
