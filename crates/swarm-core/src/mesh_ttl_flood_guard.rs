@@ -65,3 +65,36 @@ impl MeshTtlFloodGuard {
         self.order.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_capacity_and_zero_ttl() {
+        assert_eq!(MeshTtlFloodGuard::new(0).unwrap_err(), FloodGuardError::ZeroCapacity);
+        assert_eq!(MeshTtlFloodGuard::validate_ttl(0).unwrap_err(), FloodGuardError::ZeroTtl);
+        assert_eq!(MeshTtlFloodGuard::validate_ttl(3).unwrap(), 3);
+    }
+
+    #[test]
+    fn forwards_and_drops_duplicates_and_expired() {
+        let mut guard = MeshTtlFloodGuard::new(4).unwrap();
+        assert!(guard.is_empty());
+        assert_eq!(guard.evaluate(1, 10, 3), FloodDecision::Forward(2));
+        assert_eq!(guard.evaluate(1, 10, 3), FloodDecision::DropDuplicate);
+        assert_eq!(guard.evaluate(2, 20, 0), FloodDecision::DropExpired);
+        assert_eq!(guard.len(), 1);
+    }
+
+    #[test]
+    fn evicts_oldest_in_fifo_order() {
+        let mut guard = MeshTtlFloodGuard::new(2).unwrap();
+        assert_eq!(guard.evaluate(1, 1, 2), FloodDecision::Forward(1));
+        assert_eq!(guard.evaluate(1, 2, 2), FloodDecision::Forward(1));
+        assert_eq!(guard.evaluate(1, 3, 2), FloodDecision::Forward(1));
+        assert_eq!(guard.len(), 2);
+        assert_eq!(guard.evaluate(1, 1, 2), FloodDecision::Forward(1));
+        assert_eq!(guard.evaluate(1, 3, 2), FloodDecision::DropDuplicate);
+    }
+}
