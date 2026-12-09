@@ -67,3 +67,34 @@ pub fn validate_link_config(cfg: &LinkBudgetConfig) -> Result<(), LinkBudgetErro
     }
     Ok(())
 }
+
+pub fn compute_fspl_db(distance_m: f64, freq_hz: f64) -> Result<f64, LinkBudgetError> {
+    if !distance_m.is_finite() || !freq_hz.is_finite() {
+        return Err(LinkBudgetError::NonFiniteInput);
+    }
+    if freq_hz <= 0.0 {
+        return Err(LinkBudgetError::NonPositiveFrequency);
+    }
+    if distance_m <= 0.0 {
+        return Err(LinkBudgetError::NonPositiveDistance);
+    }
+    let ratio = 4.0 * std::f64::consts::PI * distance_m * freq_hz / SPEED_OF_LIGHT_MPS;
+    Ok(20.0 * ratio.log10())
+}
+
+pub fn compute_link_budget(cfg: &LinkBudgetConfig) -> Result<LinkBudgetResult, LinkBudgetError> {
+    validate_link_config(cfg)?;
+    let fspl_db = compute_fspl_db(cfg.distance_m, cfg.freq_hz)?;
+    let eirp_plus_rx = cfg.tx_power_dbm + cfg.tx_gain_dbi + cfg.rx_gain_dbi - cfg.cable_loss_db;
+    let rx_power_dbm = eirp_plus_rx - fspl_db;
+    let fade_margin_db = rx_power_dbm - cfg.rx_sensitivity_dbm;
+    let max_fspl_db = eirp_plus_rx - cfg.rx_sensitivity_dbm;
+    let max_range_m =
+        (SPEED_OF_LIGHT_MPS / (4.0 * std::f64::consts::PI * cfg.freq_hz)) * 10f64.powf(max_fspl_db / 20.0);
+    Ok(LinkBudgetResult {
+        fspl_db,
+        rx_power_dbm,
+        fade_margin_db,
+        max_range_m,
+    })
+}
