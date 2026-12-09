@@ -107,3 +107,18 @@ def test_dm_to_deg_rejects_short_field() -> None:
 
     with pytest.raises(ValueError, match="Invalid NMEA coordinate"):
         _dm_to_deg("1.5", "N")
+
+
+def test_is_rtk_fixed_rejects_negative_hdop() -> None:
+    from swarm_net.rtk_gps import GgaFix
+
+    fix = GgaFix(
+        utc_time="123519",
+        lat_deg=41.0,
+        lon_deg=29.0,
+        quality=FixQuality.RTK_FIXED,
+        satellites=12,
+        hdop=-0.5,
+        alt_m=10.0,
+    )
+    assert is_rtk_fixed(fix) is False
