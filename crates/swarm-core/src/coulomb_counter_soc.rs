@@ -48,4 +48,40 @@ impl CoulombCounter {
     pub fn soc(&self) -> f64 {
         self.soc
     }
+
+    pub fn step(
+        &mut self,
+        current_a: f64,
+        dt_s: f64,
+        ocv_soc: Option<f64>,
+    ) -> Result<f64, &'static str> {
+        if !current_a.is_finite() || !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err("current_a must be finite and dt_s must be finite and positive");
+        }
+        let avg_i = match self.prev_current_a {
+            Some(prev) => 0.5 * (prev + current_a),
+            None => current_a,
+        };
+        self.prev_current_a = Some(current_a);
+
+        let eff_i = if avg_i >= 0.0 {
+            avg_i.powf(self.config.peukert_exp)
+        } else {
+            avg_i * self.config.coulombic_eff
+        };
+        let delta_ah = eff_i * dt_s / 3600.0;
+        self.soc = (self.soc - delta_ah / self.config.capacity_ah).clamp(0.0, 1.0);
+
+        if current_a.abs() <= self.config.rest_current_a {
+            if let Some(target) = ocv_soc {
+                if !target.is_finite() {
+                    return Err("ocv_soc must be finite");
+                }
+                let alpha = self.config.ocv_blend_alpha.clamp(0.0, 1.0);
+                let clamped = target.clamp(0.0, 1.0);
+                self.soc = ((1.0 - alpha) * self.soc + alpha * clamped).clamp(0.0, 1.0);
+            }
+        }
+        Ok(self.soc)
+    }
 }
