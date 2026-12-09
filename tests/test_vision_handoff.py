@@ -98,3 +98,8 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         valid = VisionDetection("d-ok", "person", 0.9, Vec3(1.0, 0.0, 0.0), "uav-0")
         self.assertFalse(pipeline.process_detection(valid, drones).accepted)
         self.assertEqual(filter_detections([valid], min_confidence=nan), [])
+
+    def test_filter_detections_rejects_infinite_confidence(self) -> None:
+        inf_det = VisionDetection("d-inf", "vehicle", float("inf"), Vec3(1.0, 2.0, 0.0), "s1")
+        valid = VisionDetection("d-ok", "vehicle", 0.8, Vec3(1.0, 2.0, 0.0), "s1")
+        self.assertEqual(filter_detections([inf_det, valid], min_confidence=0.5), [valid])
