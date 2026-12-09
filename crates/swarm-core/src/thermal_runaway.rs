@@ -571,4 +571,20 @@ mod tests {
             RunawayStage::Nominal
         );
     }
+
+    #[test]
+    fn test_classify_runaway_stage_rejects_non_finite_imbalance() {
+        let cfg = ThermalRunawayConfig::default();
+        let nan_imbalance = CellImbalanceReport {
+            min_v: f64::NAN,
+            max_v: 3.8,
+            spread_v: f64::NAN,
+            mean_v: 3.8,
+            weakest_cell: 0,
+        };
+        assert_eq!(
+            classify_runaway_stage(30.0, 0.0, &nan_imbalance, &cfg),
+            Err(ThermalRunawayError::NonFiniteInput)
+        );
+    }
 }
