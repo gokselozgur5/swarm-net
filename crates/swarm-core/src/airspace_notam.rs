@@ -504,4 +504,39 @@ mod tests {
             .unwrap()
             .is_none());
     }
+
+    #[test]
+    fn advise_reroute_legs_clear_tfr_or_report_no_clear_detour() {
+        let mut reg = NotamRegistry::new();
+        reg.add_notice(NotamNotice {
+            id: "BIG".to_string(),
+            severity: NotamSeverity::Prohibited,
+            window: TimeWindow::new(0.0, 500.0).unwrap(),
+            volume: TfrVolume::Cylinder {
+                center: Vec3::new(0.0, 0.0, 0.0),
+                radius_m: 1000.0,
+                min_alt_m: 0.0,
+                max_alt_m: 500.0,
+            },
+            reason: "Large TFR".to_string(),
+        })
+        .unwrap();
+        let start = Vec3::new(-2000.0, 0.0, 100.0);
+        let end = Vec3::new(2000.0, 0.0, 100.0);
+        let adv = reg
+            .advise_reroute(start, end, 100.0, 50.0, 100.0)
+            .unwrap()
+            .expect("clear detour");
+        assert!(reg
+            .check_segment_conflicts(start, adv.waypoint, 100.0, 50.0)
+            .unwrap()
+            .is_empty());
+        assert!(reg
+            .check_segment_conflicts(adv.waypoint, end, 100.0, 50.0)
+            .unwrap()
+            .is_empty());
+        assert!(reg
+            .advise_reroute(Vec3::new(0.0, 0.0, 100.0), end, 100.0, 50.0, 100.0)
+            .is_err());
+    }
 }
