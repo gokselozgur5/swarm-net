@@ -307,4 +307,23 @@ mod tests {
             Err(PropellerError::InvalidSpeed)
         );
     }
+
+    #[test]
+    fn cruise_induced_power_matches_glauert_momentum_solution() {
+        let cfg = PropellerConfig {
+            figure_of_merit: 1.0,
+            equivalent_flat_plate_area_m2: 0.0,
+            ..quad_config()
+        };
+        let rho = SEA_LEVEL_DENSITY_KG_M3;
+        let weight_n = cfg.mass_kg * GRAVITY_MPS2;
+        let area = cfg.rotor_count as f64 * cfg.disk_area_per_rotor_m2;
+        let vh_sq = weight_n / (2.0 * rho * area);
+        for &v in &[0.0, 3.0, 5.592, 8.0, 12.0, 30.0] {
+            let p_w = cruise_shaft_power_w(&cfg, rho, v).unwrap();
+            let vi = p_w / weight_n;
+            let residual = (vi * v.hypot(vi) - vh_sq).abs();
+            assert!(residual < 1e-9, "v={v}: vi={vi}, residual={residual}");
+        }
+    }
 }
