@@ -15,7 +15,10 @@ pub enum AllanVarianceError {
     NonFiniteSample { index: usize, value: f64 },
 }
 
-pub fn validate_imu_samples(samples: &[f64], sample_rate_hz: f64) -> Result<(), AllanVarianceError> {
+pub fn validate_imu_samples(
+    samples: &[f64],
+    sample_rate_hz: f64,
+) -> Result<(), AllanVarianceError> {
     if !sample_rate_hz.is_finite() || sample_rate_hz <= 0.0 {
         return Err(AllanVarianceError::InvalidSampleRate(sample_rate_hz));
     }
@@ -45,7 +48,11 @@ pub fn compute_overlapping_allan_variance(
         prefix.push(prefix.last().unwrap() + s);
     }
     let m_list: Vec<usize> = match cluster_sizes {
-        Some(sizes) => sizes.iter().copied().filter(|&m| m >= 1 && m <= max_m).collect(),
+        Some(sizes) => sizes
+            .iter()
+            .copied()
+            .filter(|&m| m >= 1 && m <= max_m)
+            .collect(),
         None => {
             let mut out = Vec::new();
             let mut m = 1usize;
