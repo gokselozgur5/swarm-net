@@ -141,6 +141,7 @@ pub mod prearm_safety_checker;
 pub mod propeller_efficiency;
 pub mod propeller_icing_drag;
 pub mod propeller_thrust_eff;
+pub mod pure_pursuit_curve;
 pub mod rc_expo_rates;
 pub mod relay;
 pub mod relay_chain_placement;
