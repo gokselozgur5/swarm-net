@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -15,6 +16,9 @@ class FixQuality(IntEnum):
     PPS = 3
     RTK_FIXED = 4
     RTK_FLOAT = 5
+    ESTIMATED = 6
+    MANUAL = 7
+    SIMULATION = 8
 
 
 @dataclass(frozen=True)
@@ -61,14 +65,18 @@ def parse_gga(sentence: str) -> GgaFix:
     fields = payload.split(",")
     if len(fields) < 10 or not fields[0].endswith("GGA"):
         raise ValueError("Invalid GGA sentence")
+    quality = FixQuality(int(fields[6])) if fields[6] else FixQuality.INVALID
+    has_pos = bool(fields[2] and fields[3] and fields[4] and fields[5])
+    if not has_pos and quality != FixQuality.INVALID:
+        raise ValueError("GGA sentence claims a fix with missing position")
     return GgaFix(
         utc_time=fields[1],
-        lat_deg=_dm_to_deg(fields[2], fields[3]),
-        lon_deg=_dm_to_deg(fields[4], fields[5]),
-        quality=FixQuality(int(fields[6])),
-        satellites=int(fields[7]),
-        hdop=float(fields[8]),
-        alt_m=float(fields[9]),
+        lat_deg=_dm_to_deg(fields[2], fields[3]) if has_pos else math.nan,
+        lon_deg=_dm_to_deg(fields[4], fields[5]) if has_pos else math.nan,
+        quality=quality,
+        satellites=int(fields[7]) if fields[7] else 0,
+        hdop=float(fields[8]) if fields[8] else math.nan,
+        alt_m=float(fields[9]) if fields[9] else math.nan,
     )
 
 
