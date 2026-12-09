@@ -67,3 +67,45 @@ impl DtermDynamicBoost {
         Ok(self.current_gain)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> DtermBoostConfig {
+        DtermBoostConfig {
+            d_min: 20.0,
+            d_max: 40.0,
+            setpoint_thresh: 100.0,
+            gyro_thresh: 50.0,
+            smoothing_alpha: 0.5,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        let mut cfg = default_cfg();
+        cfg.d_max = 10.0;
+        assert_eq!(DtermDynamicBoost::new(cfg), Err(DtermBoostError::InvalidBounds));
+        cfg.d_max = f64::NAN;
+        assert_eq!(DtermDynamicBoost::new(cfg), Err(DtermBoostError::NonFiniteInput));
+    }
+
+    #[test]
+    fn rejects_non_finite_update_inputs() {
+        let mut boost = DtermDynamicBoost::new(default_cfg()).unwrap();
+        assert_eq!(boost.update(f64::NAN, 0.0), Err(DtermBoostError::NonFiniteInput));
+        assert_eq!(boost.update(0.0, f64::INFINITY), Err(DtermBoostError::NonFiniteInput));
+    }
+
+    #[test]
+    fn scales_and_smooths_gain_on_activity() {
+        let mut boost = DtermDynamicBoost::new(default_cfg()).unwrap();
+        let g1 = boost.update(100.0, 0.0).unwrap();
+        assert!((g1 - 30.0).abs() < 1e-9);
+        let g2 = boost.update(0.0, 50.0).unwrap();
+        assert!((g2 - 35.0).abs() < 1e-9);
+        boost.reset();
+        assert!((boost.current_gain() - 20.0).abs() < 1e-9);
+    }
+}
