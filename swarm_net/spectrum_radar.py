@@ -109,8 +109,8 @@ def _sorted_median(ordered: Sequence[float]) -> float:
 
 def estimate_noise_floor(powers_dbm: Sequence[float], quantile: float = 0.25) -> float:
     """Estimate RF noise floor in dBm using a robust lower quantile."""
-    if not powers_dbm:
-        raise ValueError("powers_dbm must not be empty")
+    if not powers_dbm or not all(math.isfinite(p) for p in powers_dbm):
+        raise ValueError("powers_dbm must be non-empty and finite")
     if not 0.0 < quantile <= 0.9:
         raise ValueError("quantile must be in (0, 0.9]")
     ordered = sorted(powers_dbm)
@@ -123,8 +123,8 @@ def estimate_noise_floor(powers_dbm: Sequence[float], quantile: float = 0.25) ->
 
 def estimate_noise_mad_db(powers_dbm: Sequence[float]) -> float:
     """Estimate robust noise spread in dB using scaled median absolute deviation."""
-    if not powers_dbm:
-        raise ValueError("powers_dbm must not be empty")
+    if not powers_dbm or not all(math.isfinite(p) for p in powers_dbm):
+        raise ValueError("powers_dbm must be non-empty and finite")
     ordered = sorted(powers_dbm)
     med = _sorted_median(ordered)
     devs = sorted(abs(val - med) for val in ordered)
@@ -137,8 +137,13 @@ def classify_jammer_span(
     cfg: RadarConfig = RadarConfig(),
 ) -> str:
     """Classify an interference band as narrowband or wideband."""
-    if bandwidth_hz <= 0.0 or total_span_hz <= 0.0:
-        raise ValueError("bandwidth_hz and total_span_hz must be positive")
+    if (
+        not math.isfinite(bandwidth_hz)
+        or not math.isfinite(total_span_hz)
+        or bandwidth_hz <= 0.0
+        or total_span_hz <= 0.0
+    ):
+        raise ValueError("bandwidth_hz and total_span_hz must be finite and positive")
     duty = bandwidth_hz / total_span_hz
     if bandwidth_hz >= cfg.wideband_min_hz or duty >= cfg.wideband_duty_ratio:
         return "wideband"
