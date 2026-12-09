@@ -531,6 +531,8 @@ pub use uwb_twr_clock_drift::{
 
 pub mod utm_corridor_booking;
 pub use utm_corridor_booking::{BookingConfig, BookingError, CorridorSlot};
+pub mod geohash_spatial_index;
+pub use geohash_spatial_index::{GeohashSpatialIndex, SpatialIndexError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
