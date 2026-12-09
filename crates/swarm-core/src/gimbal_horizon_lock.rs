@@ -46,3 +46,37 @@ impl GimbalLimits {
         Ok(Self { roll_min_deg, roll_max_deg, pitch_min_deg, pitch_max_deg })
     }
 }
+
+fn clamp_axis(value: f64, min_val: f64, max_val: f64) -> (f64, bool) {
+    if value < min_val {
+        (min_val, true)
+    } else if value > max_val {
+        (max_val, true)
+    } else {
+        (value, false)
+    }
+}
+
+/// Computes compensating gimbal roll/pitch angles for horizon-lock stabilization.
+pub fn compute_horizon_lock(
+    vehicle_roll_deg: f64,
+    vehicle_pitch_deg: f64,
+    target_roll_deg: f64,
+    target_pitch_deg: f64,
+    limits: GimbalLimits,
+) -> Result<GimbalCommand, GimbalError> {
+    if !vehicle_roll_deg.is_finite()
+        || !vehicle_pitch_deg.is_finite()
+        || !target_roll_deg.is_finite()
+        || !target_pitch_deg.is_finite()
+    {
+        return Err(GimbalError::NonFiniteInput);
+    }
+    let raw_roll = target_roll_deg - vehicle_roll_deg;
+    let raw_pitch = target_pitch_deg - vehicle_pitch_deg;
+    let (roll_deg, roll_saturated) =
+        clamp_axis(raw_roll, limits.roll_min_deg, limits.roll_max_deg);
+    let (pitch_deg, pitch_saturated) =
+        clamp_axis(raw_pitch, limits.pitch_min_deg, limits.pitch_max_deg);
+    Ok(GimbalCommand { roll_deg, pitch_deg, roll_saturated, pitch_saturated })
+}
