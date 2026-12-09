@@ -98,3 +98,19 @@ def test_corridor_conflict_respects_altitude_bands() -> None:
     assert mgr.find_conflicts(high, clearance_m=0.0) == []
     assert mgr.reserve("uav-2", high) is not None
 
+
+def test_corridor_spec_rejects_non_finite_bounds() -> None:
+    p0, p1 = Vec3(0, 0, 50), Vec3(100, 0, 50)
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            CorridorSpec(p0, p1, radius_m=bad, t_start=0.0, t_end=10.0)
+        with pytest.raises(ValueError):
+            CorridorSpec(p0, p1, radius_m=10.0, t_start=bad, t_end=10.0)
+        with pytest.raises(ValueError):
+            CorridorSpec(p0, p1, radius_m=10.0, t_start=0.0, t_end=bad)
+        with pytest.raises(ValueError):
+            CorridorSpec(p0, p1, radius_m=10.0, t_start=0.0, t_end=10.0, min_alt_m=bad)
+        with pytest.raises(ValueError):
+            CorridorSpec(p0, p1, radius_m=10.0, t_start=0.0, t_end=10.0, max_alt_m=bad)
+
+
