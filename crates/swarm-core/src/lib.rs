@@ -99,6 +99,7 @@ pub mod mpc;
 pub mod multi_target_jpda;
 pub mod optical_beacon;
 pub mod optical_flow;
+pub mod optical_flow_odometry;
 pub mod orca;
 pub mod orchestrator;
 pub mod ota;
