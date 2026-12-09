@@ -61,3 +61,19 @@ def test_plan_relay_chain_sizes_after_altitude_clamp() -> None:
     assert plan.is_feasible is True
     assert all(d <= 110.0 for d in plan.hop_distances_m)
 
+
+def test_relay_chain_non_finite_and_exponent_overflow() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="finite"):
+        required_relays(float("inf"), 100.0)
+    with pytest.raises(ValueError, match="finite"):
+        required_relays(100.0, float("nan"))
+    with pytest.raises(ValueError, match="finite"):
+        plan_relay_chain(Point3D(0.0, 0.0, 0.0), Point3D(float("inf"), 0.0, 0.0))
+
+    cfg = ChainConfig(max_hop_range_m=500.0, path_loss_exp=1e-6)
+    plan = plan_relay_chain(Point3D(0.0, 0.0, 100.0), Point3D(400.0, 0.0, 100.0), cfg)
+    assert plan.is_feasible is True
+    assert plan.relays == []
+
