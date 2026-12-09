@@ -68,3 +68,57 @@ impl ThermalConfig {
         Ok(())
     }
 }
+
+/// Lumped-thermal motor estimator and smooth thrust derating limiter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MotorThermalModel {
+    config: ThermalConfig,
+    temp_c: f64,
+}
+
+impl MotorThermalModel {
+    /// Create a new thermal model initialized at `initial_temp_c`.
+    pub fn new(config: ThermalConfig, initial_temp_c: f64) -> Result<Self, ThermalError> {
+        config.validate()?;
+        if !initial_temp_c.is_finite() {
+            return Err(ThermalError::NonFiniteInput);
+        }
+        Ok(Self { config, temp_c: initial_temp_c })
+    }
+
+    /// Current estimated winding temperature in Celsius.
+    pub fn temp_c(&self) -> f64 {
+        self.temp_c
+    }
+
+    /// Compute smoothstep derating factor in `[min_derate_factor, 1.0]`.
+    pub fn derate_factor(&self) -> f64 {
+        let t0 = self.config.t_derate_start_c;
+        let t1 = self.config.t_derate_full_c;
+        if self.temp_c <= t0 {
+            return 1.0;
+        }
+        if self.temp_c >= t1 {
+            return self.config.min_derate_factor;
+        }
+        let u = (self.temp_c - t0) / (t1 - t0);
+        let smooth = u * u * (3.0 - 2.0 * u);
+        1.0 - smooth * (1.0 - self.config.min_derate_factor)
+    }
+
+    /// Advance the thermal state by `dt_s` seconds and return limited thrust.
+    pub fn step(&mut self, current_a: f64, ambient_c: f64, dt_s: f64, thrust_cmd: f64) -> Result<f64, ThermalError> {
+        if ![current_a, ambient_c, dt_s, thrust_cmd].iter().all(|v| v.is_finite()) {
+            return Err(ThermalError::NonFiniteInput);
+        }
+        if dt_s < 0.0 {
+            return Err(ThermalError::InvalidParameter("dt_s_must_be_non_negative"));
+        }
+        let r_eff = self.config.copper_resistance_ohm
+            * (1.0 + self.config.temp_coeff_per_k * (self.temp_c - self.config.t_ref_c)).max(0.0);
+        let p_loss = current_a * current_a * r_eff;
+        let p_cool = (self.temp_c - ambient_c) / self.config.thermal_resistance_k_per_w;
+        self.temp_c += ((p_loss - p_cool) / self.config.thermal_capacitance_j_per_k) * dt_s;
+        Ok(thrust_cmd * self.derate_factor())
+    }
+}
