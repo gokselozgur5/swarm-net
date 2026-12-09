@@ -186,7 +186,17 @@ pub fn evaluate_tether_envelope(
     let tension_n = estimate_tension_n(config, deployed_m, base_pull_n, wind_speed_mps)?;
     let catenary_sag_m =
         estimate_catenary_sag_m(config, span_m, deployed_m, tension_n, wind_speed_mps)?;
-    let lowest_cable_z_m = 0.5 * (anchor_z_m + vehicle_z_m) - catenary_sag_m;
+    let (lowest_cable_z_m, has_interior_dip) = if catenary_sag_m > 0.0 {
+        let s_star = 0.5 - dz_m / (8.0 * catenary_sag_m);
+        if s_star > 0.0 && s_star < 1.0 {
+            let z_min = anchor_z_m + dz_m * s_star - 4.0 * catenary_sag_m * s_star * (1.0 - s_star);
+            (z_min, true)
+        } else {
+            (anchor_z_m.min(vehicle_z_m), false)
+        }
+    } else {
+        (anchor_z_m.min(vehicle_z_m), false)
+    };
     let status = if dz_m < config.min_altitude_m {
         EnvelopeStatus::BelowMinAltitude
     } else if dz_m > config.max_altitude_m {
@@ -197,7 +207,7 @@ pub fn evaluate_tether_envelope(
         EnvelopeStatus::InsufficientCable
     } else if tension_n > config.max_tension_n {
         EnvelopeStatus::TensionExceeded
-    } else if lowest_cable_z_m < config.min_ground_clearance_m {
+    } else if has_interior_dip && lowest_cable_z_m < config.min_ground_clearance_m {
         EnvelopeStatus::GroundClearanceViolation
     } else {
         EnvelopeStatus::Safe
@@ -350,7 +360,7 @@ mod tests {
     #[test]
     fn test_envelope_safe_and_boundary_violations() {
         let cfg = TetherWinchConfig::default();
-        let safe = evaluate_tether_envelope(&cfg, 0.5, 10.0, 0.0, 20.5, 25.0, 30.0, 5.0).unwrap();
+        let safe = evaluate_tether_envelope(&cfg, 0.5, 10.0, 0.0, 20.5, 23.0, 30.0, 5.0).unwrap();
         assert!(safe.is_safe);
         assert_eq!(safe.status, EnvelopeStatus::Safe);
 
@@ -374,8 +384,8 @@ mod tests {
     fn test_controller_enforces_length_and_tension_caps() {
         let cfg = TetherWinchConfig::default();
         let mut ctrl = TetherWinchController::new(cfg).unwrap();
-        assert!(ctrl.set_deployed_length(30.0, 25.0, 6.0).is_ok());
-        assert_eq!(ctrl.deployed_m(), 30.0);
+        assert!(ctrl.set_deployed_length(23.0, 25.0, 6.0).is_ok());
+        assert_eq!(ctrl.deployed_m(), 23.0);
         let eval = ctrl
             .evaluate_vehicle(0.5, 10.0, 0.0, 20.5, 25.0, 6.0)
             .unwrap();
