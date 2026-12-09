@@ -145,4 +145,47 @@ mod tests {
         assert!(est.position.y.abs() < 1e-6);
         assert!(est.confidence > 0.5);
     }
+
+    #[test]
+    fn test_localize_jammer_rejects_non_finite_inputs() {
+        let base = SensorObservation {
+            sensor_pos: Vec3::new(0.0, 0.0, 0.0),
+            rssi_dbm: -50.0,
+            snr_db: 10.0,
+        };
+        let second = SensorObservation {
+            sensor_pos: Vec3::new(10.0, 0.0, 0.0),
+            ..base
+        };
+        let nan_pos = [
+            base,
+            second,
+            SensorObservation {
+                sensor_pos: Vec3::new(f64::NAN, 0.0, 0.0),
+                ..base
+            },
+        ];
+        assert!(localize_jammer(&nan_pos, -40.0, 2.0).is_err());
+
+        let inf_pos = [
+            base,
+            second,
+            SensorObservation {
+                sensor_pos: Vec3::new(f64::INFINITY, 0.0, 0.0),
+                ..base
+            },
+        ];
+        assert!(localize_jammer(&inf_pos, -40.0, 2.0).is_err());
+
+        let nan_snr = [
+            base,
+            second,
+            SensorObservation {
+                sensor_pos: Vec3::new(0.0, 10.0, 0.0),
+                snr_db: f64::NAN,
+                ..base
+            },
+        ];
+        assert!(localize_jammer(&nan_snr, -40.0, 2.0).is_err());
+    }
 }
