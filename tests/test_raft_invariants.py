@@ -63,3 +63,24 @@ def test_higher_term_steps_down_old_leader() -> None:
     assert not nodes[1].handle_vote_response(VoteResponse(term=5, voter_id="n2", granted=False), now_s=2.0)
     assert nodes[1].role == RaftRole.FOLLOWER
     assert nodes[1].current_term == 5
+
+
+def test_stale_term_vote_rejected() -> None:
+    node = SwarmConsensusRaft(node_id="n0", config=RaftConfig(cluster_size=3), current_term=4)
+    resp = node.handle_vote_request(VoteRequest(term=3, candidate_id="n1", now_s=1.0), now_s=1.0)
+    assert not resp.granted
+    assert resp.reason == "stale_term"
+    assert resp.term == 4
+
+
+def test_log_index_monotonicity_and_freshness() -> None:
+    assert is_log_fresh(cand_term=2, cand_idx=1, local_term=1, local_idx=99)
+    assert not is_log_fresh(cand_term=1, cand_idx=99, local_term=2, local_idx=1)
+    assert is_log_fresh(cand_term=2, cand_idx=5, local_term=2, local_idx=5)
+
+    follower = SwarmConsensusRaft(node_id="n1", config=RaftConfig(cluster_size=3), current_term=2)
+    assert follower.handle_heartbeat(HeartbeatRequest(term=2, leader_id="n0", commit_index=5, now_s=1.0), now_s=1.0).accepted
+    assert follower.commit_index == 5
+    # Out-of-order lower commit_index must not regress commit_index
+    assert follower.handle_heartbeat(HeartbeatRequest(term=2, leader_id="n0", commit_index=2, now_s=1.5), now_s=1.5).accepted
+    assert follower.commit_index == 5
