@@ -123,3 +123,61 @@ pub fn calibrate_six_point(
     }
     Ok(params)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_readings(bias: [f64; 3], scale: [f64; 3], g: f64) -> SixPointReadings {
+        let enc = |v: [f64; 3]| {
+            [
+                v[0] / scale[0] + bias[0],
+                v[1] / scale[1] + bias[1],
+                v[2] / scale[2] + bias[2],
+            ]
+        };
+        SixPointReadings {
+            pos_x: enc([g, 0.0, 0.0]),
+            neg_x: enc([-g, 0.0, 0.0]),
+            pos_y: enc([0.0, g, 0.0]),
+            neg_y: enc([0.0, -g, 0.0]),
+            pos_z: enc([0.0, 0.0, g]),
+            neg_z: enc([0.0, 0.0, -g]),
+        }
+    }
+
+    #[test]
+    fn nominal_calibration_and_apply() {
+        let cfg = AccelSixPointConfig::default();
+        let r = make_readings([0.12, -0.08, 0.25], [1.02, 0.98, 1.05], cfg.gravity_mps2);
+        let p = calibrate_six_point(&r, &cfg).unwrap();
+        assert!((p.bias[0] - 0.12).abs() < 1e-9);
+        assert!((p.scale[1] - 0.98).abs() < 1e-9);
+        assert!(p.max_residual_mps2 < 1e-9);
+        let c = apply_accel_cal(&p, r.pos_z).unwrap();
+        assert!((c[2] - cfg.gravity_mps2).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_non_finite_degenerate_and_residual() {
+        let cfg = AccelSixPointConfig::default();
+        let mut r = make_readings([0.0; 3], [1.0; 3], cfg.gravity_mps2);
+        r.pos_x[0] = f64::NAN;
+        assert_eq!(
+            calibrate_six_point(&r, &cfg),
+            Err(AccelCalError::NonFiniteInput)
+        );
+        r.pos_x[0] = 1.0;
+        r.neg_x[0] = 0.0;
+        assert_eq!(
+            calibrate_six_point(&r, &cfg),
+            Err(AccelCalError::DegenerateSpan)
+        );
+        r = make_readings([0.0; 3], [1.0; 3], cfg.gravity_mps2);
+        r.pos_x[1] = 2.5;
+        assert_eq!(
+            calibrate_six_point(&r, &cfg),
+            Err(AccelCalError::ResidualExceeded)
+        );
+    }
+}
