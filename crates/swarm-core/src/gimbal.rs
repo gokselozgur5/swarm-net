@@ -68,7 +68,12 @@ impl GimbalController {
 
     /// Advances gimbal angles toward `target` within `dt_s` respecting slew-rate and limits.
     pub fn step(&mut self, target: GimbalAngles, dt_s: f64) -> GimbalAngles {
-        if dt_s <= 0.0 || !dt_s.is_finite() {
+        if dt_s <= 0.0
+            || !dt_s.is_finite()
+            || !target.roll_rad.is_finite()
+            || !target.pitch_rad.is_finite()
+            || !target.yaw_rad.is_finite()
+        {
             return self.current;
         }
         let max_step = self.config.max_rate_rad_s.max(0.0) * dt_s;
