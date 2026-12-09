@@ -40,7 +40,7 @@ def predict_rendezvous(
     uav: CarrierPose, ugv: CarrierPose, uav_speed: float, max_time_s: float = 120.0
 ) -> RendezvousPlan:
     """Predict intercept point for a UAV chasing a constant-velocity UGV."""
-    if uav_speed <= 0.0:
+    if not math.isfinite(uav_speed) or uav_speed <= 0.0 or not math.isfinite(max_time_s) or max_time_s <= 0.0:
         return RendezvousPlan(ugv.x, ugv.y, 0.0, False)
     dx, dy = ugv.x - uav.x, ugv.y - uav.y
     a = ugv.vx * ugv.vx + ugv.vy * ugv.vy - uav_speed * uav_speed
@@ -82,7 +82,12 @@ class CarrierSyncController:
         self, uav: CarrierPose, ugv: CarrierPose, uav_speed: float, battery_pct: float
     ) -> tuple[RendezvousState, tuple[float, float, float]]:
         """Advance sync state and return (state, (vx_cmd, vy_cmd, vz_cmd))."""
-        if battery_pct < self.min_battery_pct and self.state != RendezvousState.DOCKED:
+        if not math.isfinite(battery_pct) or (
+            battery_pct < self.min_battery_pct and self.state != RendezvousState.DOCKED
+        ):
+            self.state = RendezvousState.ABORTED
+            return self.state, (0.0, 0.0, 0.0)
+        if not math.isfinite(uav_speed) or uav_speed <= 0.0:
             self.state = RendezvousState.ABORTED
             return self.state, (0.0, 0.0, 0.0)
         dx, dy, dz = ugv.x - uav.x, ugv.y - uav.y, ugv.z - uav.z
