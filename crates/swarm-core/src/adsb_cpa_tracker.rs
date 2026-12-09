@@ -63,3 +63,63 @@ pub fn validate_config(cfg: &CpaConfig) -> Result<(), CpaError> {
     }
     Ok(())
 }
+
+/// Closest-point-of-approach evaluation result.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CpaResult {
+    pub time_to_cpa_s: f64,
+    pub horizontal_miss_m: f64,
+    pub vertical_miss_m: f64,
+    pub severity: TrafficAlertSeverity,
+}
+
+/// Compute 3D CPA time, horizontal/vertical miss distance, and alert severity.
+pub fn evaluate_cpa(
+    own_pos: [f64; 3],
+    own_vel: [f64; 3],
+    intruder_pos: [f64; 3],
+    intruder_vel: [f64; 3],
+    cfg: &CpaConfig,
+) -> Result<CpaResult, CpaError> {
+    validate_kinematics(own_pos, own_vel)?;
+    validate_kinematics(intruder_pos, intruder_vel)?;
+    validate_config(cfg)?;
+
+    let dp = [
+        intruder_pos[0] - own_pos[0],
+        intruder_pos[1] - own_pos[1],
+        intruder_pos[2] - own_pos[2],
+    ];
+    let dv = [
+        intruder_vel[0] - own_vel[0],
+        intruder_vel[1] - own_vel[1],
+        intruder_vel[2] - own_vel[2],
+    ];
+    let dv_sq = dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2];
+    let raw_t = if dv_sq > 1e-12 {
+        -(dp[0] * dv[0] + dp[1] * dv[1] + dp[2] * dv[2]) / dv_sq
+    } else {
+        0.0
+    };
+    let t_cpa = raw_t.clamp(0.0, cfg.lookahead_s);
+    let rx = dp[0] + dv[0] * t_cpa;
+    let ry = dp[1] + dv[1] * t_cpa;
+    let rz = dp[2] + dv[2] * t_cpa;
+    let h_miss = (rx * rx + ry * ry).sqrt();
+    let v_miss = rz.abs();
+
+    let severity = if h_miss <= cfg.ra_horizontal_m && v_miss <= cfg.ra_vertical_m {
+        TrafficAlertSeverity::ResolutionAdvisory
+    } else if h_miss <= cfg.ta_horizontal_m && v_miss <= cfg.ta_vertical_m {
+        TrafficAlertSeverity::TrafficAdvisory
+    } else {
+        TrafficAlertSeverity::Clear
+    };
+
+    Ok(CpaResult {
+        time_to_cpa_s: t_cpa,
+        horizontal_miss_m: h_miss,
+        vertical_miss_m: v_miss,
+        severity,
+    })
+}
