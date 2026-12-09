@@ -42,6 +42,7 @@ pub mod battery_soh_estimator;
 pub mod battery_thermal;
 pub mod bench_sim;
 pub mod biquad_notch_filter;
+pub mod blackbox_ring_buffer;
 pub mod boustrophedon;
 pub mod cbf_3d;
 pub mod charging_dispatch_opt;
