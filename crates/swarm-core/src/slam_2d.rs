@@ -104,4 +104,21 @@ mod tests {
         assert_eq!(grid.cell(2, 4), Some(100));
         assert_eq!(grid.cell(0, 0), Some(-1));
     }
+
+    #[test]
+    fn grid_rejects_non_finite_coords_pose_and_ranges() {
+        let mut grid = OccupancyGrid2D::new(10, 10, 0.5);
+        assert_eq!(grid.world_to_cell(f64::NAN, f64::NAN), None);
+        assert_eq!(grid.world_to_cell(f64::NAN, 2.0), None);
+        assert_eq!(grid.world_to_cell(f64::INFINITY, 2.0), None);
+
+        let nan_res = OccupancyGrid2D::new(10, 10, f64::NAN);
+        assert_eq!(nan_res.world_to_cell(1.0, 1.0), None);
+
+        grid.update_scan(&Pose2D::new(3.0, 3.0, 0.0), &[(f64::NAN, 0.3)]);
+        grid.update_scan(&Pose2D::new(3.0, 3.0, f64::NAN), &[(1.0, 0.0)]);
+        grid.update_scan(&Pose2D::new(f64::NAN, 3.0, 0.0), &[(1.0, 0.0)]);
+        assert_eq!(grid.cell(0, 0), Some(-1));
+        assert_eq!(grid.cell(0, 6), Some(-1));
+    }
 }
