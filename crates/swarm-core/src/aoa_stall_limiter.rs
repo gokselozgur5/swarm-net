@@ -87,3 +87,44 @@ pub fn evaluate_aoa_limiter(
         clamped_pitch_deg: pitch_cmd_deg.min(max_allowed),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> AoaConfig {
+        AoaConfig {
+            warn_aoa_deg: 10.0,
+            crit_aoa_deg: 14.0,
+            max_pitch_up_deg: 20.0,
+            pitch_down_override_deg: -5.0,
+        }
+    }
+
+    #[test]
+    fn nominal_warning_and_critical_clamp() {
+        let cfg = default_cfg();
+        let nom = evaluate_aoa_limiter(5.0, 15.0, &cfg).unwrap();
+        assert_eq!(nom.level, StallLevel::Normal);
+        assert_eq!(nom.clamped_pitch_deg, 15.0);
+        let warn = evaluate_aoa_limiter(11.0, 15.0, &cfg).unwrap();
+        assert_eq!(warn.level, StallLevel::Warning);
+        assert_eq!(warn.clamped_pitch_deg, 10.0);
+        let crit = evaluate_aoa_limiter(15.0, 15.0, &cfg).unwrap();
+        assert_eq!(crit.level, StallLevel::Critical);
+        assert_eq!(crit.clamped_pitch_deg, -5.0);
+    }
+
+    #[test]
+    fn guards_reject_nan_and_invalid_thresholds() {
+        let mut cfg = default_cfg();
+        assert_eq!(
+            evaluate_aoa_limiter(f64::NAN, 0.0, &cfg),
+            Err(AoaError::NonFiniteInput)
+        );
+        cfg.warn_aoa_deg = 15.0;
+        assert_eq!(validate_config(&cfg), Err(AoaError::InvalidThresholds));
+        assert!(estimate_aoa_deg(20.0, 0.0).unwrap().abs() < 1e-9);
+        assert_eq!(estimate_aoa_deg(0.0, 1.0), Err(AoaError::InvalidThresholds));
+    }
+}
