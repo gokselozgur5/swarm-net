@@ -105,14 +105,21 @@ _WORD_SOLVERS = (
 )
 
 
+def _validate_pose(pose: tuple[float, float, float], name: str) -> None:
+    if not all(math.isfinite(v) for v in pose):
+        raise ValueError(f"{name} pose must be finite")
+
+
 def plan_dubins_path(
     start: tuple[float, float, float],
     goal: tuple[float, float, float],
     turn_radius: float,
 ) -> DubinsPath:
     """Compute the shortest 2D Dubins path between two SE(2) poses."""
-    if turn_radius <= 0.0:
-        raise ValueError("turn_radius must be positive")
+    if not math.isfinite(turn_radius) or turn_radius <= 0.0:
+        raise ValueError("turn_radius must be positive and finite")
+    _validate_pose(start, "start")
+    _validate_pose(goal, "goal")
     dx = goal[0] - start[0]
     dy = goal[1] - start[1]
     d = math.hypot(dx, dy) / turn_radius
@@ -148,8 +155,9 @@ def sample_dubins_path(
     start: tuple[float, float, float], path: DubinsPath, step_size: float
 ) -> list[tuple[float, float, float]]:
     """Sample SE(2) poses along a DubinsPath at fixed metric step_size."""
-    if step_size <= 0.0:
-        raise ValueError("step_size must be positive")
+    if not math.isfinite(step_size) or step_size <= 0.0:
+        raise ValueError("step_size must be positive and finite")
+    _validate_pose(start, "start")
     total = path.total_length
     if total == 0.0:
         return [(start[0], start[1], _mod2pi(start[2]))]
