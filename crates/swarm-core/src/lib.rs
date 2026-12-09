@@ -538,6 +538,10 @@ pub mod crosswind_crab_angle;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
+pub mod slope_hazard_detector;
+pub use slope_hazard_detector::{
+    classify_slope_hazard, GroundSample, SlopeHazardConfig, SlopeHazardError, SlopeHazardResult,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
