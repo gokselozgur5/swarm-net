@@ -369,6 +369,26 @@ class SafeZoneAssessment:
     reason: str
 
 
+def _point_to_ellipse_distance(ellipse: DispersionEllipse, px: float, py: float) -> float:
+    a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
+    cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
+    dx, dy = px - ellipse.center_x_m, py - ellipse.center_y_m
+    u, v = abs(dx * cos_a + dy * sin_a), abs(-dx * sin_a + dy * cos_a)
+    if (u / a) ** 2 + (v / b) ** 2 <= 1.0:
+        return 0.0
+    a2, b2 = a * a, b * b
+    lo, hi = 0.0, math.hypot(a * u, b * v)
+    for _ in range(56):
+        mid = 0.5 * (lo + hi)
+        val = (a * u / (mid + a2)) ** 2 + (b * v / (mid + b2)) ** 2
+        if val > 1.0:
+            lo = mid
+        else:
+            hi = mid
+    t = 0.5 * (lo + hi)
+    return math.hypot(u - a2 * u / (t + a2), v - b2 * v / (t + b2))
+
+
 def _polygon_enters_ellipse(ellipse: DispersionEllipse, vertices: tuple[tuple[float, float], ...]) -> bool:
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
     cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
@@ -387,11 +407,10 @@ def evaluate_landing_safety(
     cx, cy = prediction.landing_center.x, prediction.landing_center.y
     pts = prediction.dispersion.sample_boundary(boundary_samples) + ((cx, cy),)
     min_hz = min(
-        (hz.clearance_from(px, py) for hz in hazard_zones for px, py in pts),
+        (_point_to_ellipse_distance(prediction.dispersion, hz.center_x_m, hz.center_y_m) - hz.radius_m for hz in hazard_zones),
         default=float("inf"),
     )
-    hz_inside_ellipse = any(prediction.dispersion.contains_point(hz.center_x_m, hz.center_y_m) for hz in hazard_zones)
-    hazard_overlap = hz_inside_ellipse or min_hz < 0.0
+    hazard_overlap = min_hz < 0.0
     if not safe_zones:
         return SafeZoneAssessment(False, False, False, hazard_overlap, None, min_hz if hazard_zones else float("-inf"), "no_safe_zones")
     def _zone_clr(z: SafeCircleZone | SafePolygonZone) -> float:
