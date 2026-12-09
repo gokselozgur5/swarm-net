@@ -57,7 +57,12 @@ pub fn compute_gimbal_lead_pursuit(
     {
         return Err(GimbalLeadError::InvalidConfig);
     }
-    if target.pos_m.iter().chain(target.vel_mps.iter()).any(|v| !v.is_finite()) {
+    if target
+        .pos_m
+        .iter()
+        .chain(target.vel_mps.iter())
+        .any(|v| !v.is_finite())
+    {
         return Err(GimbalLeadError::NonFiniteInput);
     }
     let px = target.pos_m[0] + target.vel_mps[0] * cfg.lead_time_s;
@@ -86,4 +91,61 @@ pub fn compute_gimbal_lead_pursuit(
         elevation_rate_rad_s: el_rate,
         slant_range_m: r,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stationary_target_points_with_zero_rate() {
+        let target = TargetState3d {
+            pos_m: [100.0, 0.0, 0.0],
+            vel_mps: [0.0; 3],
+        };
+        let cmd = compute_gimbal_lead_pursuit(target, GimbalLeadConfig::default()).unwrap();
+        assert!(cmd.azimuth_rad.abs() < 1e-9);
+        assert!(cmd.elevation_rad.abs() < 1e-9);
+        assert_eq!(cmd.azimuth_rate_rad_s, 0.0);
+        assert_eq!(cmd.elevation_rate_rad_s, 0.0);
+        assert!((cmd.slant_range_m - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn moving_target_applies_lead_and_rate() {
+        let cfg = GimbalLeadConfig {
+            lead_time_s: 0.5,
+            max_rate_rad_s: 2.0,
+            min_range_m: 1e-3,
+        };
+        let target = TargetState3d {
+            pos_m: [100.0, 0.0, 0.0],
+            vel_mps: [0.0, 20.0, 10.0],
+        };
+        let cmd = compute_gimbal_lead_pursuit(target, cfg).unwrap();
+        assert!((cmd.azimuth_rad - 10.0_f64.atan2(100.0)).abs() < 1e-9);
+        assert!(cmd.azimuth_rate_rad_s > 0.0);
+        assert!(cmd.elevation_rate_rad_s > 0.0);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_zero_range() {
+        let cfg = GimbalLeadConfig::default();
+        let nan_target = TargetState3d {
+            pos_m: [f64::NAN, 1.0, 0.0],
+            vel_mps: [0.0; 3],
+        };
+        assert_eq!(
+            compute_gimbal_lead_pursuit(nan_target, cfg),
+            Err(GimbalLeadError::NonFiniteInput)
+        );
+        let zero_target = TargetState3d {
+            pos_m: [0.0; 3],
+            vel_mps: [0.0; 3],
+        };
+        assert_eq!(
+            compute_gimbal_lead_pursuit(zero_target, cfg),
+            Err(GimbalLeadError::ZeroRange)
+        );
+    }
 }
