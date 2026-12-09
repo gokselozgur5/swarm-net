@@ -1,0 +1,30 @@
+import math
+import pytest
+
+from swarm_net.coulomb_counter_soc import CoulombCounter, CoulombCounterConfig
+
+
+def test_rejects_invalid_config_and_inputs() -> None:
+    with pytest.raises(ValueError):
+        CoulombCounter(CoulombCounterConfig(capacity_ah=0.0), 0.5)
+    cc = CoulombCounter(CoulombCounterConfig(), 0.8)
+    with pytest.raises(ValueError):
+        cc.step(math.nan, 1.0)
+    with pytest.raises(ValueError):
+        cc.step(1.0, 0.0)
+    with pytest.raises(ValueError):
+        cc.step(0.0, 1.0, ocv_soc=math.inf)
+
+
+def test_integrates_discharge_and_charge_trapezoidally() -> None:
+    cfg = CoulombCounterConfig(capacity_ah=10.0, peukert_exp=1.0, coulombic_eff=0.9)
+    cc = CoulombCounter(cfg, 1.0)
+    assert cc.step(10.0, 1800.0) == pytest.approx(0.5)
+    assert cc.step(-10.0, 3600.0) == pytest.approx(0.5)
+
+
+def test_blends_ocv_only_at_rest() -> None:
+    cfg = CoulombCounterConfig(ocv_blend_alpha=0.5, rest_current_a=0.2)
+    cc = CoulombCounter(cfg, 0.4)
+    assert cc.step(1.0, 1.0, ocv_soc=0.9) < 0.45
+    assert cc.step(0.0, 1.0, ocv_soc=0.9) > 0.6
