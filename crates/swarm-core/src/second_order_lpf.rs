@@ -100,3 +100,58 @@ impl SecondOrderLpf {
         self.state2
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_params() {
+        for bad in [0.0, -5.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                SecondOrderLpf::new(bad, 0.001),
+                Err(SecondOrderLpfError::InvalidCutoffHz(bad))
+            );
+            assert_eq!(
+                SecondOrderLpf::new(100.0, bad),
+                Err(SecondOrderLpfError::InvalidDtSec(bad))
+            );
+        }
+    }
+
+    #[test]
+    fn step_response_converges_without_overshoot() {
+        let mut lpf = SecondOrderLpf::new(100.0, 0.0005).unwrap();
+        let mut prev = 0.0;
+        for _ in 0..200 {
+            let out = lpf.step(100.0);
+            assert!(out >= prev && out <= 100.0);
+            prev = out;
+        }
+        assert!((lpf.output() - 100.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn dynamic_retune_preserves_state_and_updates_gain() {
+        let mut lpf = SecondOrderLpf::new(80.0, 0.0005).unwrap();
+        let k_low = lpf.gain();
+        let mid = lpf.step(50.0);
+        assert!(lpf.set_cutoff_hz(200.0).is_ok());
+        assert!(lpf.gain() > k_low);
+        assert_eq!(lpf.output(), mid);
+        assert_eq!(
+            lpf.set_cutoff_hz(-1.0),
+            Err(SecondOrderLpfError::InvalidCutoffHz(-1.0))
+        );
+    }
+
+    #[test]
+    fn ignores_non_finite_input_and_resets() {
+        let mut lpf = SecondOrderLpf::new(100.0, 0.001).unwrap();
+        let v = lpf.step(25.0);
+        assert_eq!(lpf.step(f64::NAN), v);
+        assert_eq!(lpf.step(f64::INFINITY), v);
+        lpf.reset(42.0);
+        assert_eq!(lpf.output(), 42.0);
+    }
+}
