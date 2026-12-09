@@ -23,6 +23,17 @@ class TestCollisionAvoidance(unittest.TestCase):
         vec = compute_pairwise_repulsion(Vec3(1.0, 1.0, 0.0), Vec3(1.0, 1.0, 0.0), cfg)
         self.assertEqual(vec, Vec3(8.0, 0.0, 0.0))
 
+    def test_coincident_pair_receives_opposite_deterministic_separation(self) -> None:
+        cfg = AvoidanceConfig(max_force=8.0)
+        a = DroneState("a", Vec3(10.0, 10.0, 5.0))
+        b = DroneState("b", Vec3(10.0, 10.0, 5.0))
+        sep_a = compute_separation_vector(a, [b], cfg)
+        sep_b = compute_separation_vector(b, [a], cfg)
+        self.assertEqual(sep_a, Vec3(8.0, 0.0, 0.0))
+        self.assertEqual(sep_b, Vec3(-8.0, 0.0, 0.0))
+        self.assertEqual(compute_separation_vector(a, [b], cfg), sep_a)
+        self.assertEqual(compute_separation_vector(b, [a], cfg), sep_b)
+
     def test_separation_ignores_self_and_dead_drones(self) -> None:
         me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
         dead = DroneState("d2", Vec3(1.0, 0.0, 0.0), alive=False)
