@@ -90,3 +90,29 @@ def test_check_tether_envelope_detects_all_violation_modes() -> None:
     assert "tension_below_min" in snag.violations
     over_len = check_tether_envelope(TetherState(anchor, Vec3(0.0, 0.0, 50.0), paid_out_length_m=130.0))
     assert "max_tether_length_exceeded" in over_len.violations
+
+
+def test_vertical_tether_at_recommended_payout_passes_tension_check() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(0.0, 0.0, 100.0)
+    payout = recommended_winch_payout_m(anchor, drone)
+    status = check_tether_envelope(TetherState(anchor, drone, paid_out_length_m=payout))
+    assert status.safe is True
+    assert status.violations == ()
+    assert math.isclose(status.estimate.estimated_tension_n, status.estimate.tether_weight_n, rel_tol=1e-3)
+
+
+def test_tether_tension_decreases_with_elevation_for_fixed_chord_and_payout() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    tensions = []
+    for deg in (0.0, 15.0, 45.0, 75.0, 90.0):
+        rad = math.radians(deg)
+        drone = Vec3(80.0 * math.cos(rad), 0.0, 80.0 * math.sin(rad))
+        est = estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=80.1))
+        tensions.append(est.estimated_tension_n)
+    assert tensions[0] > tensions[2] > tensions[3] > tensions[4]
+    assert tensions[1] > tensions[2]
+    low_drone = Vec3(90.0 * math.cos(math.radians(15.0)), 0.0, 90.0 * math.sin(math.radians(15.0)))
+    low_payout = recommended_winch_payout_m(anchor, low_drone)
+    low_status = check_tether_envelope(TetherState(anchor, low_drone, paid_out_length_m=low_payout))
+    assert "tension_above_max" in low_status.violations
