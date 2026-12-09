@@ -58,6 +58,28 @@ class AStarPlanner:
         margin = self.config.safety_margin
         return any(pos.distance_to(o.center) <= o.radius + margin for o in obstacles)
 
+    def _segment_blocked(self, a: Vec3, b: Vec3, obs: List[SphereObstacle]) -> bool:
+        dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
+        len_sq, margin = dx * dx + dy * dy + dz * dz, self.config.safety_margin
+        for o in obs:
+            t = 0.0 if len_sq == 0.0 else max(
+                0.0, min(1.0, ((o.center.x - a.x) * dx + (o.center.y - a.y) * dy + (o.center.z - a.z) * dz) / len_sq)
+            )
+            if Vec3(a.x + t * dx, a.y + t * dy, a.z + t * dz).distance_to(o.center) <= o.radius + margin:
+                return True
+        return False
+
+    def _nearest_free_cell(self, pos: Vec3, obs: List[SphereObstacle]) -> Optional[GridIdx]:
+        res = self.config.resolution
+        bx, by, bz = _to_grid(pos, res)
+        cells = [(bx, by, bz)] + [(bx + dx, by + dy, bz + dz) for dx, dy, dz in _DIRS_3D]
+        cells.sort(key=lambda idx: _to_world(idx, res).distance_to(pos))
+        for idx in cells:
+            pt = _to_world(idx, res)
+            if not self._is_blocked(pt, obs) and not self._segment_blocked(pos, pt, obs):
+                return idx
+        return None
+
     def plan(
         self, start: Vec3, goal: Vec3, obstacles: Optional[List[SphereObstacle]] = None
     ) -> Optional[List[Vec3]]:
@@ -65,8 +87,13 @@ class AStarPlanner:
         obs = obstacles or []
         if self._is_blocked(start, obs) or self._is_blocked(goal, obs):
             return None
+        if not self._segment_blocked(start, goal, obs):
+            return [start, goal]
         res = self.config.resolution
-        start_idx, goal_idx = _to_grid(start, res), _to_grid(goal, res)
+        start_idx = self._nearest_free_cell(start, obs)
+        goal_idx = self._nearest_free_cell(goal, obs)
+        if start_idx is None or goal_idx is None:
+            return None
         open_heap: List[Tuple[float, GridIdx]] = [(0.0, start_idx)]
         came_from: Dict[GridIdx, GridIdx] = {}
         g_score: Dict[GridIdx, float] = {start_idx: 0.0}
@@ -76,17 +103,23 @@ class AStarPlanner:
             _, cur = heapq.heappop(open_heap)
             if cur == goal_idx:
                 path = [goal]
+                goal_pos = _to_world(cur, res)
+                if goal_pos != goal:
+                    path.append(goal_pos)
                 while cur in came_from:
                     cur = came_from[cur]
-                    if cur != start_idx:
-                        path.append(_to_world(cur, res))
-                path.append(start)
+                    pt = _to_world(cur, res)
+                    if pt != start and pt != path[-1]:
+                        path.append(pt)
+                if path[-1] != start:
+                    path.append(start)
                 return list(reversed(path))
             expansions += 1
+            cur_pos = _to_world(cur, res)
             for dx, dy, dz in _DIRS_3D:
                 nxt = (cur[0] + dx, cur[1] + dy, cur[2] + dz)
                 nxt_pos = _to_world(nxt, res)
-                if self._is_blocked(nxt_pos, obs):
+                if self._is_blocked(nxt_pos, obs) or self._segment_blocked(cur_pos, nxt_pos, obs):
                     continue
                 tentative_g = g_score[cur] + math.sqrt(dx * dx + dy * dy + dz * dz) * res
                 if tentative_g < g_score.get(nxt, float("inf")):
