@@ -136,6 +136,7 @@ pub mod solar_endurance_planner;
 pub mod solar_mppt;
 pub mod spectrum;
 pub mod spectrum_radar;
+pub mod stall_envelope_guard;
 pub mod star_tracker;
 pub mod sun_heading;
 pub mod swarm_auction_v2;
