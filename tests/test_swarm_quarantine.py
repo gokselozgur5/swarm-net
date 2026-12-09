@@ -126,3 +126,33 @@ def test_frame_before_last_decay_sweep_does_not_redecay() -> None:
     assert guard.snapshot("uav-late").trust == pytest.approx(late_trust)
 
 
+def test_exact_duplicate_frame_is_ignored_without_penalty() -> None:
+    guard = SwarmQuarantineGuard()
+    obs = TelemetryObservation("uav-dup", 1.0, (0.0, 0.0, 10.0))
+    first = guard.ingest(obs)
+    assert first.accepted and first.status == NodeStatus.TRUSTED
+    snap_before = guard.snapshot("uav-dup")
+
+    for _ in range(3):
+        dup = guard.ingest(obs)
+        assert not dup.accepted
+        assert dup.assessment.reasons == ()
+        assert dup.assessment.penalty == 0.0
+        assert dup.status == NodeStatus.TRUSTED
+        assert dup.trust == pytest.approx(1.0)
+        assert guard.snapshot("uav-dup") == snap_before
+
+    for step in range(2, 7):
+        frame = TelemetryObservation("uav-dup", float(step), (float(step), 0.0, 10.0))
+        d_first = guard.ingest(frame)
+        d_second = guard.ingest(frame)
+        assert d_first.accepted and d_first.status == NodeStatus.TRUSTED
+        assert not d_second.accepted and d_second.assessment.reasons == ()
+        assert d_second.trust == pytest.approx(1.0)
+
+    equiv = guard.ingest(TelemetryObservation("uav-dup", 6.0, (9.0, 0.0, 10.0)))
+    assert not equiv.accepted and equiv.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
+    older = guard.ingest(TelemetryObservation("uav-dup", 5.0, (5.0, 0.0, 10.0)))
+    assert not older.accepted and older.assessment.reasons == (AnomalyReason.TIMESTAMP_REPLAY,)
+
+
