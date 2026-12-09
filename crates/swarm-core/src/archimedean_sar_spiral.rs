@@ -95,3 +95,49 @@ pub fn total_path_length(waypoints: &[SpiralWaypoint]) -> f64 {
         .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
         .sum()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_config() -> SpiralConfig {
+        SpiralConfig {
+            center_x: 10.0,
+            center_y: -5.0,
+            lane_spacing_m: 12.0,
+            max_radius_m: 30.0,
+            arc_step_m: 2.0,
+            initial_angle_rad: 0.0,
+        }
+    }
+
+    #[test]
+    fn test_validation_errors() {
+        let mut cfg = sample_config();
+        cfg.center_x = f64::NAN;
+        assert_eq!(cfg.validate(), Err(SpiralError::NonFiniteParameter));
+        cfg = sample_config();
+        cfg.lane_spacing_m = 0.0;
+        assert_eq!(cfg.validate(), Err(SpiralError::NonPositiveSpacing));
+        cfg = sample_config();
+        cfg.max_radius_m = -1.0;
+        assert_eq!(cfg.validate(), Err(SpiralError::NonPositiveMaxRadius));
+        cfg = sample_config();
+        cfg.arc_step_m = 0.0;
+        assert_eq!(cfg.validate(), Err(SpiralError::NonPositiveArcStep));
+    }
+
+    #[test]
+    fn test_spiral_generation_and_length() {
+        let cfg = sample_config();
+        let wps = generate_spiral_waypoints(&cfg).expect("valid config");
+        assert!(wps.len() > 10);
+        assert!((wps[0].x - 10.0).abs() < 1e-9);
+        assert!((wps[0].y + 5.0).abs() < 1e-9);
+        assert!(wps.last().unwrap().radius_m <= cfg.max_radius_m + 1e-9);
+        for pair in wps.windows(2) {
+            assert!(pair[1].radius_m >= pair[0].radius_m);
+        }
+        assert!(total_path_length(&wps) > cfg.max_radius_m);
+    }
+}
