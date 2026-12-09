@@ -51,7 +51,9 @@ pub fn evaluate_dop(sats: &[SatGeometry]) -> Result<DopMetrics, DopError> {
     }
     let inv = invert_4x4(n).ok_or(DopError::SingularGeometry)?;
     Ok(DopMetrics {
-        gdop: (inv[0][0] + inv[1][1] + inv[2][2] + inv[3][3]).max(0.0).sqrt(),
+        gdop: (inv[0][0] + inv[1][1] + inv[2][2] + inv[3][3])
+            .max(0.0)
+            .sqrt(),
         pdop: (inv[0][0] + inv[1][1] + inv[2][2]).max(0.0).sqrt(),
         hdop: (inv[0][0] + inv[1][1]).max(0.0).sqrt(),
         vdop: inv[2][2].max(0.0).sqrt(),
@@ -91,4 +93,63 @@ fn invert_4x4(mut a: [[f64; 4]; 4]) -> Option<[[f64; 4]; 4]> {
         }
     }
     Some(inv)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_fewer_than_four_satellites() {
+        let sats = [SatGeometry {
+            elevation_deg: 45.0,
+            azimuth_deg: 0.0,
+        }; 3];
+        assert_eq!(evaluate_dop(&sats), Err(DopError::InsufficientSatellites));
+    }
+
+    #[test]
+    fn rejects_non_finite_angles() {
+        let mut sats = [SatGeometry {
+            elevation_deg: 30.0,
+            azimuth_deg: 0.0,
+        }; 4];
+        sats[2].azimuth_deg = f64::NAN;
+        assert_eq!(evaluate_dop(&sats), Err(DopError::NonFiniteInput));
+    }
+
+    #[test]
+    fn rejects_singular_constellation() {
+        let sats = [SatGeometry {
+            elevation_deg: 45.0,
+            azimuth_deg: 90.0,
+        }; 4];
+        assert_eq!(evaluate_dop(&sats), Err(DopError::SingularGeometry));
+    }
+
+    #[test]
+    fn computes_valid_dop_hierarchy() {
+        let sats = [
+            SatGeometry {
+                elevation_deg: 90.0,
+                azimuth_deg: 0.0,
+            },
+            SatGeometry {
+                elevation_deg: 15.0,
+                azimuth_deg: 0.0,
+            },
+            SatGeometry {
+                elevation_deg: 15.0,
+                azimuth_deg: 120.0,
+            },
+            SatGeometry {
+                elevation_deg: 15.0,
+                azimuth_deg: 240.0,
+            },
+        ];
+        let dop = evaluate_dop(&sats).unwrap();
+        assert!(dop.gdop > dop.pdop && dop.pdop > dop.hdop);
+        let p2 = dop.hdop * dop.hdop + dop.vdop * dop.vdop;
+        assert!((dop.pdop * dop.pdop - p2).abs() < 1e-12);
+    }
 }
