@@ -115,3 +115,31 @@ def test_follower_timers_use_local_receipt_time() -> None:
     local_expiry = 10.0 + cfg.lease_duration_s
     assert follower.handle_vote_request(request, now_s=local_expiry + 0.1).granted
     assert follower.last_heartbeat_s == local_expiry + 0.1
+
+
+def test_higher_term_heartbeat_step_down_resets_election_timer() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, lease_duration_s=1.5)
+    leader = SwarmConsensusRaft("a", cfg)
+    voter = SwarmConsensusRaft("b", cfg)
+    follower = SwarmConsensusRaft("c", cfg, last_heartbeat_s=0.0)
+
+    req = leader.start_election(now_s=2.0)
+    resp = voter.handle_vote_request(req, now_s=2.0)
+    assert leader.handle_vote_response(resp, now_s=2.0)
+
+    first_hb = leader.issue_heartbeat(now_s=2.5)
+    first_ack = follower.handle_heartbeat(first_hb, now_s=2.5)
+    assert not first_ack.accepted
+    assert follower.current_term == 1
+    assert follower.leader_id is None
+    assert follower.last_heartbeat_s == 2.5
+
+    assert not follower.tick(now_s=2.6)
+    assert follower.role == RaftRole.FOLLOWER
+    assert follower.current_term == 1
+
+    second_hb = leader.issue_heartbeat(now_s=3.0)
+    second_ack = follower.handle_heartbeat(second_hb, now_s=3.0)
+    assert second_ack.accepted
+    assert follower.leader_id == "a"
+
