@@ -288,6 +288,10 @@ def _within_tolerances(alloc: AllocationResult, cfg: RotorFaultConfig, check_yaw
     return abs(alloc.yaw_error_nm) <= cfg.yaw_tolerance_nm if check_yaw else True
 
 
+def _attitude_error_norm(alloc: AllocationResult) -> float:
+    return alloc.thrust_error_n**2 + alloc.roll_error_nm**2 + alloc.pitch_error_nm**2
+
+
 def allocate_rotor_control(
     rotors: tuple[RotorSpec, ...],
     health_mask: tuple[float, ...] | list[float] | None,
@@ -302,7 +306,12 @@ def allocate_rotor_control(
     margin = avail - target.thrust_n
     all_nom = all(h >= cfg.nominal_health_threshold for h in health)
     if all_nom:
-        return ControlDecision(FlightControlMode.NOMINAL_HOVER, alloc4, avail, margin, False, healthy_cnt)
+        chosen = alloc4
+        if not _within_tolerances(alloc4, cfg, check_yaw=False):
+            alloc3 = solve_bounded_allocation(rotors, health, target, cfg, include_yaw=False)
+            if _attitude_error_norm(alloc3) < _attitude_error_norm(alloc4):
+                chosen = alloc3
+        return ControlDecision(FlightControlMode.NOMINAL_HOVER, chosen, avail, margin, False, healthy_cnt)
     if _within_tolerances(alloc4, cfg, check_yaw=True):
         return ControlDecision(FlightControlMode.DEGRADED_HOVER, alloc4, avail, margin, False, healthy_cnt)
     descent_cmd = WrenchCommand(target.thrust_n * cfg.spin_descent_thrust_ratio, target.roll_nm, target.pitch_nm, 0.0)
