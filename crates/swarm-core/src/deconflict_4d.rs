@@ -292,4 +292,31 @@ mod tests {
             assert!(tr.validate().is_err());
         }
     }
+
+    #[test]
+    fn unresolvable_conflict_names_actual_earlier_trajectory() {
+        let cfg = DeconflictConfig {
+            min_separation_m: 5.0,
+            sample_dt_s: 0.5,
+            shift_step_s: 1.0,
+            max_shifts: 3,
+        };
+        let hover = Trajectory4D {
+            id: "hover".into(),
+            waypoints: vec![wp(0.0, 0.0, 10.0, 0.0), wp(0.0, 0.0, 10.0, 1000.0)],
+        };
+        let far = Trajectory4D {
+            id: "far".into(),
+            waypoints: vec![wp(500.0, 500.0, 10.0, 0.0), wp(600.0, 500.0, 10.0, 10.0)],
+        };
+        let crosser = Trajectory4D {
+            id: "crosser".into(),
+            waypoints: vec![wp(-50.0, 0.0, 10.0, 0.0), wp(50.0, 0.0, 10.0, 10.0)],
+        };
+        let err = deconflict_trajectories(&[hover, far, crosser], cfg).unwrap_err();
+        assert_eq!(
+            err,
+            DeconflictError::UnresolvableConflict("hover".into(), "crosser".into())
+        );
+    }
 }
