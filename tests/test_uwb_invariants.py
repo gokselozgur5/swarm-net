@@ -45,3 +45,39 @@ def test_trilaterate_3d_translation_invariance():
     assert res_orig is not None and res_shift is not None
     assert res_shift.position.distance_to(shifted_target) < 1e-9
     assert abs(res_shift.position.x - (res_orig.position.x + shift.x)) < 1e-9
+
+
+def test_collinear_anchors_return_none():
+    """Collinear anchors yield a singular matrix and return None."""
+    target = Vec3(2.0, 2.0, 2.0)
+    collinear = [
+        Vec3(0.0, 0.0, 0.0),
+        Vec3(2.0, 0.0, 0.0),
+        Vec3(5.0, 0.0, 0.0),
+        Vec3(9.0, 0.0, 0.0),
+    ]
+    assert trilaterate_3d(_make_anchors(target, collinear)) is None
+
+
+@pytest.mark.parametrize("bad_dist", [-0.1, math.nan, math.inf, -math.inf])
+def test_trilaterate_rejects_negative_and_non_finite_ranges(bad_dist):
+    """Negative, NaN, or infinite distances are rejected with None."""
+    anchors = [
+        (Vec3(0.0, 0.0, 0.0), 1.0),
+        (Vec3(5.0, 0.0, 0.0), 1.0),
+        (Vec3(0.0, 5.0, 0.0), 1.0),
+        (Vec3(0.0, 0.0, 5.0), bad_dist),
+    ]
+    assert trilaterate_3d(anchors) is None
+
+
+@pytest.mark.parametrize("bad_coord", [math.nan, math.inf, -math.inf])
+def test_trilaterate_rejects_non_finite_anchor_coords(bad_coord):
+    """Non-finite anchor coordinates are rejected with None."""
+    anchors = [
+        (Vec3(0.0, 0.0, 0.0), 1.0),
+        (Vec3(5.0, 0.0, 0.0), 1.0),
+        (Vec3(0.0, 5.0, 0.0), 1.0),
+        (Vec3(0.0, 0.0, bad_coord), 1.0),
+    ]
+    assert trilaterate_3d(anchors) is None
