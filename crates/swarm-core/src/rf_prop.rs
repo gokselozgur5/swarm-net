@@ -109,4 +109,40 @@ mod tests {
         assert!(evaluate_link_budget(100.0, &cfg).viable);
         assert!(!evaluate_link_budget(50_000.0, &cfg).viable);
     }
+
+    #[test]
+    fn invalid_distance_or_frequency_is_not_viable() {
+        let base = RfLinkConfig {
+            tx_power_dbm: 20.0,
+            tx_gain_dbi: 2.0,
+            rx_gain_dbi: 2.0,
+            freq_mhz: 2400.0,
+            noise_floor_dbm: -95.0,
+            min_snr_db: 10.0,
+            model: RfModel::FreeSpace,
+        };
+        let log_cfg = RfLinkConfig {
+            model: RfModel::LogDistance {
+                ref_dist_m: 1.0,
+                exponent: 3.0,
+            },
+            ..base
+        };
+
+        for dist in [f64::NAN, -100.0, f64::INFINITY, f64::NEG_INFINITY] {
+            let fs = evaluate_link_budget(dist, &base);
+            assert!(!fs.viable, "free-space distance {dist} must not be viable");
+            let ld = evaluate_link_budget(dist, &log_cfg);
+            assert!(!ld.viable, "log-distance {dist} must not be viable");
+        }
+
+        for freq in [f64::NAN, 0.0, -2400.0, f64::INFINITY] {
+            let bad_freq = RfLinkConfig {
+                freq_mhz: freq,
+                ..base
+            };
+            let res = evaluate_link_budget(5000.0, &bad_freq);
+            assert!(!res.viable, "freq_mhz {freq} must not be viable");
+        }
+    }
 }
