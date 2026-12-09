@@ -499,7 +499,7 @@ pub mod boids_flocking_3d;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
-pub use wind_estimator_ekf::{WindConfig, WindSample};
+pub use wind_estimator_ekf::{WindConfig, WindEstimatorEkf, WindSample, WindState};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
