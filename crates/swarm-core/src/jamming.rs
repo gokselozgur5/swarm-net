@@ -109,4 +109,10 @@ mod tests {
             "expected combined drop rate near 0.75, got {rate:.4}"
         );
     }
+
+    #[test]
+    fn jam_zone_sanitizes_nan_loss_prob() {
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, f64::NAN);
+        assert_eq!(z.loss_prob, 0.0);
+    }
 }
