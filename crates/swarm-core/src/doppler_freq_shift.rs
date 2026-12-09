@@ -75,3 +75,68 @@ pub fn compute_doppler_shift(
         precomp_tx_freq_hz: carrier_hz - shift,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn approaching_and_receding_shifts() {
+        let f0 = 2.4e9;
+        let app = compute_doppler_shift(
+            [0.0, 0.0, 0.0],
+            [50.0, 0.0, 0.0],
+            [1000.0, 0.0, 0.0],
+            [-50.0, 0.0, 0.0],
+            f0,
+        )
+        .unwrap();
+        assert!((app.radial_velocity_mps - 100.0).abs() < 1e-9);
+        assert!(app.doppler_shift_hz > 0.0);
+        assert!((app.received_freq_hz - (f0 + app.doppler_shift_hz)).abs() < 1e-6);
+        assert!((app.precomp_tx_freq_hz - (f0 - app.doppler_shift_hz)).abs() < 1e-6);
+
+        let rec = compute_doppler_shift(
+            [0.0, 0.0, 0.0],
+            [-30.0, 0.0, 0.0],
+            [1000.0, 0.0, 0.0],
+            [20.0, 0.0, 0.0],
+            f0,
+        )
+        .unwrap();
+        assert!((rec.radial_velocity_mps + 50.0).abs() < 1e-9);
+        assert!(rec.doppler_shift_hz < 0.0);
+    }
+
+    #[test]
+    fn transverse_and_error_guards() {
+        let f0 = 5.8e9;
+        let tr = compute_doppler_shift(
+            [0.0, 0.0, 0.0],
+            [0.0, 40.0, 0.0],
+            [500.0, 0.0, 0.0],
+            [0.0, -20.0, 0.0],
+            f0,
+        )
+        .unwrap();
+        assert!(tr.doppler_shift_hz.abs() < 1e-12);
+        assert_eq!(
+            compute_doppler_shift(
+                [f64::NAN, 0.0, 0.0],
+                [0.0; 3],
+                [1.0, 0.0, 0.0],
+                [0.0; 3],
+                f0
+            ),
+            Err(DopplerError::NonFiniteInput)
+        );
+        assert_eq!(
+            compute_doppler_shift([0.0; 3], [0.0; 3], [1.0, 0.0, 0.0], [0.0; 3], 0.0),
+            Err(DopplerError::InvalidCarrierFreq)
+        );
+        assert_eq!(
+            compute_doppler_shift([1.0, 2.0, 3.0], [0.0; 3], [1.0, 2.0, 3.0], [0.0; 3], f0),
+            Err(DopplerError::ZeroSeparation)
+        );
+    }
+}
