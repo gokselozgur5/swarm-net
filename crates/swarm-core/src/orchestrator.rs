@@ -125,7 +125,10 @@ impl SwarmOrchestrator {
                 BatteryStatus::Nominal
             };
             if drone.needs_rtl(threshold, status)
-                && !matches!(drone.phase, MissionPhase::Landed | MissionPhase::Emergency)
+                && !matches!(
+                    drone.phase,
+                    MissionPhase::Idle | MissionPhase::Landed | MissionPhase::Emergency
+                )
             {
                 drone.phase = MissionPhase::Returning;
             }
