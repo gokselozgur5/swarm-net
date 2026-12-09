@@ -88,7 +88,7 @@ pub fn batch_handoff(
     let mut tasks = Vec::new();
     for det in ordered {
         if let Some(task) = handoff_detection(det, &pool, min_confidence) {
-            if let Some(used) = pool.iter_mut().find(|c| c.drone_id == task.drone_id) {
+            for used in pool.iter_mut().filter(|c| c.drone_id == task.drone_id) {
                 used.available = false;
             }
             tasks.push(task);
