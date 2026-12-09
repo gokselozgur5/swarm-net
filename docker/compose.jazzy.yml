@@ -34,6 +34,7 @@ services:
     environment:
       - RMW_IMPLEMENTATION=rmw_zenoh_cpp
       - ZENOH_ROUTER_CHECK_ATTEMPTS=5
+      - 'ZENOH_CONFIG_OVERRIDE=mode="client";connect/endpoints=["tcp/zenoh-router:7447"]'
     depends_on:
       - zenoh-router
       - micro-xrce-agent
