@@ -482,5 +482,10 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
+pub mod gps_spoof_detector;
+pub use gps_spoof_detector::{
+    is_valid_sample, GpsSample, SpoofConfig, SpoofStatus,
+};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
