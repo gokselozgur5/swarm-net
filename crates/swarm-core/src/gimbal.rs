@@ -149,4 +149,42 @@ mod tests {
         let zero = Vec3::new(0.0, 0.0, 0.0);
         assert_eq!(point_at(zero, zero), GimbalAngles::default());
     }
+
+    #[test]
+    fn test_gimbal_step_ignores_nan_target_and_recovers() {
+        let mut ctrl = GimbalController::new(GimbalConfig::default());
+        let init = ctrl.step(
+            GimbalAngles {
+                roll_rad: 0.0,
+                pitch_rad: -0.1,
+                yaw_rad: 0.1,
+            },
+            0.1,
+        );
+        assert!((init.pitch_rad - (-0.1)).abs() < 1e-9);
+
+        let after_nan = ctrl.step(
+            GimbalAngles {
+                roll_rad: 0.0,
+                pitch_rad: f64::NAN,
+                yaw_rad: 0.1,
+            },
+            0.1,
+        );
+        assert_eq!(after_nan, init);
+
+        let mut out = after_nan;
+        for _ in 0..5 {
+            out = ctrl.step(
+                GimbalAngles {
+                    roll_rad: 0.0,
+                    pitch_rad: -0.3,
+                    yaw_rad: 0.1,
+                },
+                10.0,
+            );
+        }
+        assert!(out.pitch_rad.is_finite());
+        assert!((out.pitch_rad - (-0.3)).abs() < 1e-9);
+    }
 }
