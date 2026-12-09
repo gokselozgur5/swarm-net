@@ -41,6 +41,15 @@ def step_thermal_state(
     dt_s: float,
 ) -> ThermalState:
     """Advance battery temperature by dt_s using a single-node RC model."""
+    if not (
+        math.isfinite(dt_s)
+        and math.isfinite(power_loss_w)
+        and math.isfinite(state.temp_c)
+        and math.isfinite(state.ambient_c)
+        and math.isfinite(state.heat_capacity_j_per_k)
+        and math.isfinite(state.thermal_resistance_k_per_w)
+    ):
+        raise ValueError("thermal inputs must be finite")
     if dt_s <= 0.0:
         raise ValueError("dt_s must be positive")
     if state.heat_capacity_j_per_k <= 0.0 or state.thermal_resistance_k_per_w <= 0.0:
