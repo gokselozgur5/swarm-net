@@ -695,6 +695,8 @@ pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
+pub mod los_guidance_law;
+pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
