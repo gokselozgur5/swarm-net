@@ -205,3 +205,21 @@ def test_apply_prompt_offline_schema_hint_and_home_target(monkeypatch) -> None:
     res_fb = tui.apply_prompt_to_state(backend, "grid search with 4 drones", state)
     assert seen_prompts == [tui._SCHEMA_HINT + "grid search with 4 drones"]
     assert res_fb["formation"] == "grid"
+
+
+def test_apply_prompt_to_state_empty_waypoints() -> None:
+    """Home commands tolerate empty waypoints; non-home commands raise ValueError."""
+    from types import SimpleNamespace
+    import pytest
+
+    class _EmptyPlanner:
+        def plan(self, _prompt: str, schema_hint: str = "") -> SimpleNamespace:
+            return SimpleNamespace(mission_name="empty", formation="grid", waypoints=[])
+
+    state: dict = {"goal": "patrol", "formation": "grid", "target_x": 0.0, "target_y": 0.0, "target_z": 1.0}
+    home_res = tui.apply_prompt_to_state(_EmptyPlanner(), "return home", state)
+    assert home_res["target"] == (0.0, 0.0, 1.5)
+    assert state["goal"] == "return"
+
+    with pytest.raises(ValueError, match="no waypoints"):
+        tui.apply_prompt_to_state(_EmptyPlanner(), "patrol sector", state)
