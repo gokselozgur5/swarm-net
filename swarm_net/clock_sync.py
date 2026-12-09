@@ -9,6 +9,7 @@ from typing import Iterable, List, Optional, Sequence, Tuple
 
 DEFAULT_MAD_SIGMA = 3.5
 DEFAULT_MAX_HISTORY = 64
+DEFAULT_MIN_MAD_FLOOR_S = 1e-4
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class ClockFilterConfig:
     mad_sigma: float = DEFAULT_MAD_SIGMA
     max_history: int = DEFAULT_MAX_HISTORY
     min_samples_for_drift: int = 2
+    min_mad_floor_s: float = DEFAULT_MIN_MAD_FLOOR_S
 
 
 def _require_finite(value: float, name: str) -> float:
@@ -75,6 +77,8 @@ def validate_filter_config(config: ClockFilterConfig) -> None:
         or config.min_samples_for_drift < 2
     ):
         raise ValueError("min_samples_for_drift must be an integer >= 2")
+    if not (math.isfinite(config.min_mad_floor_s) and config.min_mad_floor_s >= 0.0):
+        raise ValueError("min_mad_floor_s must be finite and non-negative")
 
 
 def validate_exchange(exchange: SyncExchange) -> None:
@@ -128,12 +132,15 @@ def reject_outliers(
     samples: Iterable[ClockSample],
     max_rtt_s: Optional[float] = None,
     mad_sigma: float = DEFAULT_MAD_SIGMA,
+    min_mad_floor_s: float = DEFAULT_MIN_MAD_FLOOR_S,
 ) -> Tuple[List[ClockSample], List[ClockSample]]:
     """Filter samples by RTT gate and MAD z-score; return (inliers, rejected)."""
     if max_rtt_s is not None and not (math.isfinite(max_rtt_s) and max_rtt_s >= 0.0):
         raise ValueError("max_rtt_s must be finite and non-negative")
     if not (math.isfinite(mad_sigma) and mad_sigma > 0.0):
         raise ValueError("mad_sigma must be finite and positive")
+    if not (math.isfinite(min_mad_floor_s) and min_mad_floor_s >= 0.0):
+        raise ValueError("min_mad_floor_s must be finite and non-negative")
     candidates: List[ClockSample] = []
     rejected: List[ClockSample] = []
     for sample in samples:
@@ -146,7 +153,7 @@ def reject_outliers(
         return candidates, rejected
     med = statistics.median(s.offset_s for s in candidates)
     mad = statistics.median(abs(s.offset_s - med) for s in candidates)
-    scale = mad / 0.6744897501960817
+    scale = max(mad / 0.6744897501960817, min_mad_floor_s)
     inliers: List[ClockSample] = []
     for sample in candidates:
         diff = abs(sample.offset_s - med)
@@ -162,7 +169,12 @@ def estimate_skew_drift(
     """Reject outliers and fit a linear offset-plus-drift model anchored at latest t_local."""
     cfg = config or ClockFilterConfig()
     validate_filter_config(cfg)
-    inliers, rejected = reject_outliers(samples, max_rtt_s=cfg.max_rtt_s, mad_sigma=cfg.mad_sigma)
+    inliers, rejected = reject_outliers(
+        samples,
+        max_rtt_s=cfg.max_rtt_s,
+        mad_sigma=cfg.mad_sigma,
+        min_mad_floor_s=cfg.min_mad_floor_s,
+    )
     if not inliers:
         raise ValueError("no valid inlier clock samples available")
     ordered = sorted(inliers, key=lambda s: s.t_local)
@@ -236,7 +248,12 @@ class SwarmClock:
         self._samples.append(sample)
         if len(self._samples) > self.config.max_history:
             self._samples = self._samples[-self.config.max_history :]
-        inliers, _ = reject_outliers(self._samples, self.config.max_rtt_s, self.config.mad_sigma)
+        inliers, _ = reject_outliers(
+            self._samples,
+            self.config.max_rtt_s,
+            self.config.mad_sigma,
+            self.config.min_mad_floor_s,
+        )
         if inliers:
             self._estimate = estimate_skew_drift(self._samples, self.config)
         return self._estimate
