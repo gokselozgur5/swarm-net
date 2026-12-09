@@ -219,4 +219,35 @@ mod tests {
         ctrl.trigger_fault();
         assert_eq!(ctrl.state(), PayloadState::Fault);
     }
+
+    #[test]
+    fn test_release_rejects_nan_and_negative_speed() {
+        let mut ctrl = PayloadController::new(PayloadConfig::default());
+        ctrl.load(PayloadSpec {
+            id: 1,
+            mass_kg: 1.0,
+            fragile: false,
+        })
+        .unwrap();
+        ctrl.arm().unwrap();
+
+        let invalid_cases = [
+            (f64::NAN, f64::NAN),
+            (f64::NAN, 0.5),
+            (10.0, f64::NAN),
+            (10.0, -50.0),
+            (10.0, f64::NEG_INFINITY),
+        ];
+
+        for (alt_m, speed_mps) in invalid_cases {
+            assert!(
+                matches!(
+                    ctrl.release(alt_m, speed_mps),
+                    Err(PayloadError::InterlockFailed(_))
+                ),
+                "expected InterlockFailed for alt_m={alt_m}, speed_mps={speed_mps}"
+            );
+            assert_eq!(ctrl.state(), PayloadState::Armed);
+        }
+    }
 }
