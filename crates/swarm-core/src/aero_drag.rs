@@ -115,4 +115,11 @@ mod tests {
         };
         assert_eq!(bad.validate(), Err(AeroDragError::InvalidMass));
     }
+
+    #[test]
+    fn terminal_velocity_is_zero_when_gravity_is_non_positive() {
+        let cfg = sample_config();
+        assert_eq!(terminal_velocity_mps(&cfg, 0.0).unwrap(), 0.0);
+        assert_eq!(terminal_velocity_mps(&cfg, -9.81).unwrap(), 0.0);
+    }
 }
