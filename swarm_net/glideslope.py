@@ -41,6 +41,24 @@ class GlideslopeConfig:
 
 def validate_glideslope_config(cfg: GlideslopeConfig) -> None:
     """Validate glideslope angles, speeds, gains, and safety thresholds."""
+    fields = (
+        cfg.glideslope_deg,
+        cfg.approach_speed_mps,
+        cfg.flare_altitude_m,
+        cfg.flare_tau_s,
+        cfg.touchdown_sink_mps,
+        cfg.max_descent_rate_mps,
+        cfg.max_climb_rate_mps,
+        cfg.go_around_climb_mps,
+        cfg.kp_vertical,
+        cfg.kp_lateral,
+        cfg.max_vertical_error_m,
+        cfg.max_lateral_error_m,
+        cfg.max_sink_rate_mps,
+        cfg.touchdown_altitude_m,
+    )
+    if not all(math.isfinite(val) for val in fields):
+        raise ValueError("all glideslope config values must be finite")
     if not (0.0 < cfg.glideslope_deg <= 45.0):
         raise ValueError("glideslope_deg must be in (0, 45]")
     if cfg.approach_speed_mps <= 0.0 or cfg.flare_altitude_m <= 0.0 or cfg.flare_tau_s <= 0.0:
@@ -138,6 +156,8 @@ def compute_flare_profile(
 ) -> FlareProfile:
     """Compute exponential final flare target sink rate from height above touchdown."""
     validate_glideslope_config(cfg)
+    if not math.isfinite(height_above_td_m):
+        raise ValueError("height_above_td_m must be finite")
     h = max(0.0, min(cfg.flare_altitude_m, height_above_td_m))
     nominal_sink = cfg.approach_speed_mps * math.tan(math.radians(cfg.glideslope_deg))
     entry_sink = max(cfg.touchdown_sink_mps, min(cfg.max_descent_rate_mps, nominal_sink))
