@@ -373,6 +373,25 @@ class TestSwarmNet(unittest.TestCase):
         self.assertAlmostEqual(pos.x, held.x)
         self.assertGreater(pos.y, held.y)
 
+    def test_nonfinite_order_under_different_key_releases_drone(self) -> None:
+        """A drone must be unbound when a task stored under a distinct key turns non-finite."""
+        drones = {"d1": DroneState("d1", Vec3(0.0, 0.0, 10.0))}
+        tasks = {"k1": Task("order-1", Vec3(50.0, 0.0, 10.0))}
+        sim = SwarmSimulation(drones, tasks, speed_mps=5.0)
+        sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "k1")
+        self.assertAlmostEqual(drones["d1"].position.x, 5.0)
+        tasks["k1"].target = Vec3(float("nan"), 0.0, 10.0)
+        sim.step(dt=1.0)
+        self.assertIsNone(drones["d1"].active_task_id)
+        self.assertIsNone(tasks["k1"].assigned_to)
+        tasks["k2"] = Task("order-2", Vec3(0.0, 30.0, 10.0))
+        for _ in range(5):
+            sim.step(dt=1.0)
+        self.assertEqual(drones["d1"].active_task_id, "k2")
+        self.assertEqual(tasks["k2"].assigned_to, "d1")
+        self.assertGreater(drones["d1"].position.y, 0.0)
+
     def test_higher_priority_order_retargets_from_the_current_position(self) -> None:
         """A higher-priority order turns the drone from where it already is."""
         drones = {
