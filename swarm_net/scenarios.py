@@ -73,10 +73,12 @@ def run_jamming_failover(max_steps: int = 80) -> ScenarioResult:
         [JamZone("jam-0", Vec3(60.0, 20.0, 50.0), radius=45.0, peak_loss=0.9)]
     )
     sim = SwarmSimulation(drones, tasks, speed_mps=15.0)
-    sim.step(dt=1.0)
-    if jammer.link_loss(drones["drone-0"].position, tasks["relay-0"].target) > 0.0:
-        drones["drone-0"].alive = False
-    steps = 1 + _run_until_done(sim, max_steps - 1)
+    steps = 0
+    if max_steps > 0:
+        sim.step(dt=1.0)
+        if jammer.link_loss(drones["drone-0"].position, tasks["relay-0"].target) > 0.0:
+            drones["drone-0"].alive = False
+        steps = 1 + _run_until_done(sim, max_steps - 1)
     return ScenarioResult(
         name="jamming_failover",
         steps=steps,
