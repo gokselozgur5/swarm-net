@@ -127,6 +127,13 @@ mod tests {
     }
 
     #[test]
+    fn rejects_nan_confidence_and_non_finite_target() {
+        let candidates = vec![drone(1, 0.0, 0.0, true)];
+        assert!(handoff_detection(&det(12, f64::NAN, 0.0, 0.0), &candidates, 0.5).is_none());
+        assert!(handoff_detection(&det(13, 0.9, f64::NAN, 0.0), &candidates, 0.5).is_none());
+    }
+
+    #[test]
     fn batch_handoff_assigns_distinct_drones_by_confidence() {
         let candidates = vec![drone(1, 0.0, 0.0, true), drone(2, 10.0, 0.0, true)];
         let detections = vec![det(1, 0.7, 1.0, 0.0), det(2, 0.95, 0.5, 0.0)];
