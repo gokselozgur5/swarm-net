@@ -38,12 +38,18 @@ impl SetpointFeedforward {
             return Err(FeedforwardError::InvalidCutoff(cfg.smooth_cutoff_hz));
         }
         if !cfg.jitter_threshold.is_finite() || cfg.jitter_threshold < 0.0 {
-            return Err(FeedforwardError::InvalidJitterThreshold(cfg.jitter_threshold));
+            return Err(FeedforwardError::InvalidJitterThreshold(
+                cfg.jitter_threshold,
+            ));
         }
         if !cfg.transition.is_finite() || !(0.0..=1.0).contains(&cfg.transition) {
             return Err(FeedforwardError::InvalidTransition(cfg.transition));
         }
-        Ok(Self { cfg, prev_setpoint: None, filtered_ff: 0.0 })
+        Ok(Self {
+            cfg,
+            prev_setpoint: None,
+            filtered_ff: 0.0,
+        })
     }
 
     /// Resets internal derivative and filter state.
@@ -91,5 +97,80 @@ impl SetpointFeedforward {
             out *= scale;
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_cfg() -> FeedforwardConfig {
+        FeedforwardConfig {
+            gain: 0.5,
+            smooth_cutoff_hz: 0.0,
+            jitter_threshold: 0.0,
+            transition: 0.0,
+        }
+    }
+
+    #[test]
+    fn guards_reject_invalid_params_and_inputs() {
+        assert!(matches!(
+            SetpointFeedforward::new(FeedforwardConfig {
+                gain: -0.1,
+                ..base_cfg()
+            }),
+            Err(FeedforwardError::InvalidGain(_))
+        ));
+        assert!(matches!(
+            SetpointFeedforward::new(FeedforwardConfig {
+                transition: 1.2,
+                ..base_cfg()
+            }),
+            Err(FeedforwardError::InvalidTransition(_))
+        ));
+        let mut ff = SetpointFeedforward::new(base_cfg()).unwrap();
+        assert!(matches!(
+            ff.update(f64::NAN, 0.01),
+            Err(FeedforwardError::InvalidSetpoint(_))
+        ));
+        assert!(matches!(
+            ff.update(0.1, 0.0),
+            Err(FeedforwardError::InvalidDt(_))
+        ));
+    }
+
+    #[test]
+    fn derivative_jitter_lpf_and_transition_work() {
+        let mut ff = SetpointFeedforward::new(base_cfg()).unwrap();
+        assert_eq!(ff.update(0.0, 0.01).unwrap(), 0.0);
+        assert!((ff.update(0.1, 0.01).unwrap() - 5.0).abs() < 1e-9);
+
+        let mut jitter = SetpointFeedforward::new(FeedforwardConfig {
+            jitter_threshold: 0.1,
+            ..base_cfg()
+        })
+        .unwrap();
+        jitter.update(0.0, 0.01).unwrap();
+        assert!((jitter.update(0.05, 0.01).unwrap() - 1.25).abs() < 1e-9);
+
+        let mut trans = SetpointFeedforward::new(FeedforwardConfig {
+            transition: 0.5,
+            ..base_cfg()
+        })
+        .unwrap();
+        trans.update(-0.1, 0.01).unwrap();
+        assert!((trans.update(0.0, 0.01).unwrap() - 2.5).abs() < 1e-9);
+
+        let mut lpf = SetpointFeedforward::new(FeedforwardConfig {
+            smooth_cutoff_hz: 20.0,
+            ..base_cfg()
+        })
+        .unwrap();
+        lpf.update(0.0, 0.01).unwrap();
+        let out = lpf.update(0.1, 0.01).unwrap();
+        assert!(out > 0.0 && out < 5.0);
+        lpf.reset();
+        assert_eq!(lpf.update(0.2, 0.01).unwrap(), 0.0);
     }
 }
