@@ -65,4 +65,59 @@ impl BaroQnhCalibrator {
             None
         }
     }
+
+    /// Return current QNH sea-level pressure in Pascals.
+    pub fn qnh_pa(&self) -> f64 {
+        self.qnh_pa
+    }
+
+    /// Return current estimated GPS-altitude bias in meters.
+    pub fn gps_bias_m(&self) -> f64 {
+        self.gps_bias_m
+    }
+
+    /// Convert static pressure to altitude in meters using a reference sea-level pressure.
+    pub fn altitude_from_pressure(pressure_pa: f64, ref_pa: f64) -> Option<f64> {
+        let p = Self::valid_pressure(pressure_pa)?;
+        let r = Self::valid_pressure(ref_pa)?;
+        Some(44_330.77 * (1.0 - (p / r).powf(0.190_263_236_5)))
+    }
+
+    /// Calibrate QNH sea-level pressure from static pressure and known reference altitude.
+    pub fn calibrate_qnh(&mut self, pressure_pa: f64, ref_alt_m: f64) -> Option<f64> {
+        let p = Self::valid_pressure(pressure_pa)?;
+        if !ref_alt_m.is_finite() {
+            return None;
+        }
+        let base = 1.0 - 2.255_77e-5 * ref_alt_m;
+        if base <= 0.0 {
+            return None;
+        }
+        let qnh = p / base.powf(5.255_88);
+        if qnh.is_finite() && qnh > 0.0 {
+            self.qnh_pa = qnh;
+            Some(qnh)
+        } else {
+            None
+        }
+    }
+
+    /// Update slow GPS-altitude drift bias using EMA against QNH-calibrated baro altitude.
+    pub fn update_gps_bias(&mut self, pressure_pa: f64, gps_alt_m: f64) -> Option<f64> {
+        if !gps_alt_m.is_finite() {
+            return None;
+        }
+        let baro_alt = Self::altitude_from_pressure(pressure_pa, self.qnh_pa)?;
+        let residual = gps_alt_m - baro_alt;
+        let alpha = self.config.bias_alpha;
+        let next = (1.0 - alpha) * self.gps_bias_m + alpha * residual;
+        self.gps_bias_m = next.clamp(-self.config.max_bias_m, self.config.max_bias_m);
+        Some(self.gps_bias_m)
+    }
+
+    /// Compute QNH- and bias-corrected altitude in meters.
+    pub fn corrected_altitude(&self, pressure_pa: f64) -> Option<f64> {
+        let baro_alt = Self::altitude_from_pressure(pressure_pa, self.qnh_pa)?;
+        Some(baro_alt + self.gps_bias_m)
+    }
 }
