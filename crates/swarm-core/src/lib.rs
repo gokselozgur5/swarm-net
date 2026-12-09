@@ -710,7 +710,9 @@ pub use trapezoid_vel_profile::{
 pub mod rdp_path_simplifier;
 pub use rdp_path_simplifier::{simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint};
 pub mod quat_slerp_interp;
-pub use quat_slerp_interp::{normalize_quat, validate_t, Quat, SlerpError};
+pub use quat_slerp_interp::{
+    normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
