@@ -62,6 +62,7 @@ pub mod geo_corridor;
 pub mod geodetic_frame;
 pub mod geofence;
 pub mod geofence_3d_poly;
+pub mod geofence_repulsion;
 pub mod ghostmesh;
 pub mod gimbal;
 pub mod gimbal_stabilizer;
