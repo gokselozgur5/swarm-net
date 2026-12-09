@@ -53,3 +53,62 @@ impl WindSample {
             && self.pitch_rad.is_finite()
     }
 }
+
+/// Estimated 3D wind vector state and per-axis variance.
+#[derive(Debug, Clone, Copy)]
+pub struct WindState {
+    pub wind: [f64; 3],
+    pub variance: [f64; 3],
+    pub sample_count: u64,
+}
+
+/// 2D/3D wind vector estimator combining EKF variance tracking and EMA smoothing.
+#[derive(Debug, Clone)]
+pub struct WindEstimatorEkf {
+    config: WindConfig,
+    state: WindState,
+}
+
+impl WindEstimatorEkf {
+    /// Creates a new estimator with the given configuration.
+    pub fn new(config: WindConfig) -> Self {
+        Self {
+            config,
+            state: WindState {
+                wind: [0.0; 3],
+                variance: [1.0; 3],
+                sample_count: 0,
+            },
+        }
+    }
+
+    /// Updates the wind estimate with a new measurement; returns `None` on invalid input.
+    pub fn update(&mut self, sample: WindSample) -> Option<[f64; 3]> {
+        if !self.config.is_valid() || !sample.is_valid() {
+            return None;
+        }
+        let cp = sample.pitch_rad.cos();
+        let air_vel = [
+            sample.airspeed * cp * sample.heading_rad.cos(),
+            sample.airspeed * cp * sample.heading_rad.sin(),
+            sample.airspeed * sample.pitch_rad.sin(),
+        ];
+        for i in 0..3 {
+            let obs = sample.ground_vel[i] - air_vel[i];
+            let p_pred = self.state.variance[i] + self.config.process_noise;
+            let k = p_pred / (p_pred + self.config.measurement_noise);
+            let ekf_est = self.state.wind[i] + k * (obs - self.state.wind[i]);
+            let blended = (1.0 - self.config.alpha) * ekf_est + self.config.alpha * obs;
+            self.state.wind[i] =
+                blended.clamp(-self.config.max_wind_speed, self.config.max_wind_speed);
+            self.state.variance[i] = (1.0 - k) * p_pred;
+        }
+        self.state.sample_count += 1;
+        Some(self.state.wind)
+    }
+
+    /// Returns the current wind state.
+    pub fn state(&self) -> WindState {
+        self.state
+    }
+}
