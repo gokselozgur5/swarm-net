@@ -155,6 +155,7 @@ pub mod uwb;
 pub mod uxrce;
 pub mod vec3;
 pub mod vision;
+pub mod voltage_sag_predictor;
 pub mod voronoi;
 pub mod wake_turbulence;
 pub mod waypoint_spline_smoother;
