@@ -51,4 +51,24 @@ impl RssiKalmanSmoother {
             config,
         })
     }
+
+    pub fn update(&mut self, measurement_dbm: f64) -> Result<RssiEstimate, RssiKalmanError> {
+        if !measurement_dbm.is_finite() {
+            return Err(RssiKalmanError::NonFiniteInput);
+        }
+        let predicted_variance = self.variance + self.config.process_noise;
+        let kalman_gain =
+            predicted_variance / (predicted_variance + self.config.measurement_noise);
+        self.estimate_dbm += kalman_gain * (measurement_dbm - self.estimate_dbm);
+        self.variance = (1.0 - kalman_gain) * predicted_variance;
+        Ok(self.current())
+    }
+
+    pub fn current(&self) -> RssiEstimate {
+        RssiEstimate {
+            rssi_dbm: self.estimate_dbm,
+            variance: self.variance,
+            fade_alert: self.estimate_dbm < self.config.fade_margin_threshold_dbm,
+        }
+    }
 }
