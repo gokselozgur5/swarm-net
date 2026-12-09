@@ -1,6 +1,7 @@
 """Unit tests for ATAK/TAK Cursor-on-Target (CoT) XML serializer."""
 
 from datetime import datetime, timezone
+import math
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -45,3 +46,18 @@ class CoTSerializerTests(unittest.TestCase):
         events = swarm_to_cot_xml(drones, tasks=tasks)
         self.assertEqual(len(events), 3)
         self.assertTrue(all(ET.fromstring(ev).tag == "event" for ev in events))
+
+    def test_local_to_wgs84_rejects_non_finite_inputs(self) -> None:
+        cfg = CoTConfig()
+        with self.assertRaises(ValueError):
+            local_to_wgs84(Vec3(math.nan, 0.0, 0.0), cfg)
+        with self.assertRaises(ValueError):
+            local_to_wgs84(Vec3(0.0, 0.0, 0.0), CoTConfig(origin_lat=math.inf))
+
+    def test_local_to_wgs84_pole_guard_returns_finite_lon(self) -> None:
+        cfg = CoTConfig(origin_lat=90.0, origin_lon=29.0, origin_hae=100.0)
+        lat, lon, hae = local_to_wgs84(Vec3(10.0, 0.0, 0.0), cfg)
+        self.assertTrue(math.isfinite(lat))
+        self.assertTrue(math.isfinite(lon))
+        self.assertTrue(math.isfinite(hae))
+        self.assertEqual(lon, 29.0)
