@@ -99,3 +99,26 @@ def test_swarm_clock_tracks_exchanges_and_bounded_history() -> None:
         assert est is not None
     assert len(clock.samples) == 3
     assert math.isclose(clock.to_local(clock.to_swarm(50.0)), 50.0, rel_tol=1e-12)
+
+
+def test_zero_mad_keeps_near_identical_offsets_and_tracks_drift() -> None:
+    offsets = [2.0, 2.0, 2.0, 2.000001, 2.000002]
+    samples = [ClockSample(t_local=float(i), offset_s=o, rtt_s=0.01) for i, o in enumerate(offsets)]
+    inliers, rejected = reject_outliers(samples, mad_sigma=3.5)
+    assert len(inliers) == 5
+    assert rejected == []
+
+    clock = SwarmClock()
+    drift = 2e-6
+    delay = 0.0045
+    est = None
+    for sec in range(200):
+        t1 = round(float(sec), 4)
+        t2 = round(t1 + delay + drift * (t1 + delay), 4)
+        t4 = round(t1 + 2.0 * delay, 4)
+        est = clock.ingest_exchange(SyncExchange(t1=t1, t2=t2, t3=t2, t4=t4))
+    assert est is not None
+    assert est.sample_count == 64
+    assert est.rejected_count == 0
+    assert est.skew_ppm > 1.0
+
