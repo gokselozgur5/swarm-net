@@ -289,6 +289,9 @@ pub fn score_channel(
     floor_dbm: f64,
     config: &RadarConfig,
 ) -> Result<ChannelScore, SpectrumRadarError> {
+    if !floor_dbm.is_finite() {
+        return Err(SpectrumRadarError::NonFinitePower);
+    }
     let half_bw = channel.bandwidth_mhz * 0.5;
     let ch_start = channel.center_freq_mhz - half_bw;
     let ch_end = channel.center_freq_mhz + half_bw;
