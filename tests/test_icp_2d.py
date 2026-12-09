@@ -38,3 +38,11 @@ def test_icp_2d_aligns_rotated_translated_scan() -> None:
 def test_icp_2d_empty_raises() -> None:
     with pytest.raises(ValueError, match="non-empty"):
         icp_2d(np.empty((0, 2)), np.array([[0.0, 0.0]]))
+
+
+def test_icp_2d_rejects_non_finite():
+    valid = np.array([[0.0, 0.0], [1.0, 0.0]])
+    with pytest.raises(ValueError, match="finite"):
+        icp_2d(np.array([[np.nan, 0.0], [1.0, 0.0]]), valid)
+    with pytest.raises(ValueError, match="finite"):
+        icp_2d(valid, np.array([[0.0, np.inf], [1.0, 0.0]]))
