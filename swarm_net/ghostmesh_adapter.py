@@ -61,7 +61,7 @@ def encode_wire_frame(
     kind = _KIND_BY_TYPE.get(frame_type)
     if kind is None:
         raise ValueError(f"Unsupported ghostmesh frame type: {frame_type!r}")
-    body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    body = json.dumps(payload, separators=(",", ":"), allow_nan=False).encode("utf-8")
     if len(body) > 0xFFFF:
         raise ValueError("Ghostmesh payload exceeds u16 length limit")
     header = _HEADER_STRUCT.pack(
