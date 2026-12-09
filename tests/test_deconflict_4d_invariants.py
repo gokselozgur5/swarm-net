@@ -1,0 +1,45 @@
+"""Deterministic spatiotemporal invariant and boundary tests for 4D deconfliction."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from swarm_net.deconflict_4d import (
+    Trajectory4D,
+    Waypoint4D,
+    apply_speed_hold,
+    deconflict_trajectories,
+    detect_conflicts,
+)
+
+
+def _line(agent_id: str, x0: float, y0: float, x1: float, y1: float, t0: float = 0.0, t1: float = 10.0, priority: int = 0) -> Trajectory4D:
+    return Trajectory4D(
+        agent_id=agent_id,
+        waypoints=(Waypoint4D(x0, y0, 0.0, t0), Waypoint4D(x1, y1, 0.0, t1)),
+        priority=priority,
+    )
+
+
+def test_well_separated_trajectories_conflict_free() -> None:
+    trajs = [
+        _line("a1", 0.0, 0.0, 20.0, 0.0),
+        _line("a2", 0.0, 15.0, 20.0, 15.0),
+    ]
+    assert detect_conflicts(trajs, min_sep=5.0, dt=0.5) == []
+    res = deconflict_trajectories(trajs, min_sep=5.0, dt=0.5)
+    assert res.residual_conflicts == ()
+    assert res.time_shifts == {"a1": 0.0, "a2": 0.0}
+    assert res.speed_scales == {"a1": 1.0, "a2": 1.0}
+
+
+def test_time_disjoint_trajectories_conflict_free() -> None:
+    trajs = [
+        _line("a1", 0.0, 0.0, 10.0, 0.0, t0=0.0, t1=5.0),
+        _line("a2", 0.0, 0.0, 10.0, 0.0, t0=10.0, t1=15.0),
+    ]
+    assert detect_conflicts(trajs, min_sep=5.0, dt=0.5) == []
+    res = deconflict_trajectories(trajs, min_sep=5.0, dt=0.5)
+    assert res.residual_conflicts == ()
