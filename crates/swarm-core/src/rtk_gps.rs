@@ -87,13 +87,21 @@ pub fn validate_solution(sol: &RtkSolution, cfg: &RtkConfig) -> Result<(), RtkEr
             min_required: cfg.min_satellites,
         });
     }
-    if sol.hdop > cfg.max_hdop {
+    if !(sol.hdop.is_finite()
+        && cfg.max_hdop.is_finite()
+        && sol.hdop >= 0.0
+        && sol.hdop <= cfg.max_hdop)
+    {
         return Err(RtkError::ExcessiveHdop {
             hdop: sol.hdop,
             max_hdop: cfg.max_hdop,
         });
     }
-    if sol.baseline_m > cfg.max_baseline_m {
+    if !(sol.baseline_m.is_finite()
+        && cfg.max_baseline_m.is_finite()
+        && sol.baseline_m >= 0.0
+        && sol.baseline_m <= cfg.max_baseline_m)
+    {
         return Err(RtkError::BaselineTooLong {
             baseline_m: sol.baseline_m,
             max_m: cfg.max_baseline_m,
@@ -104,6 +112,9 @@ pub fn validate_solution(sol: &RtkSolution, cfg: &RtkConfig) -> Result<(), RtkEr
 
 /// Estimates horizontal accuracy in meters from fix mode and HDOP.
 pub fn estimated_accuracy_m(mode: RtkFixMode, hdop: f64) -> f64 {
+    if !hdop.is_finite() || hdop < 0.0 {
+        return f64::INFINITY;
+    }
     let base = match mode {
         RtkFixMode::RtkFixed => 0.015,
         RtkFixMode::RtkFloat => 0.25,
