@@ -98,3 +98,49 @@ impl SarProbabilityMap {
         (best_idx / self.cols, best_idx % self.cols, best_p)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validation_guards() {
+        assert!(SarProbabilityMap::new(0, 3).is_err());
+        assert!(SarProbabilityMap::new(3, 0).is_err());
+        let mut map = SarProbabilityMap::new(2, 2).unwrap();
+        let nan_sensor = SensorModel {
+            p_detect: f64::NAN,
+            p_false_alarm: 0.1,
+        };
+        assert!(map.update(0, 0, true, nan_sensor).is_err());
+        let bad_sensor = SensorModel {
+            p_detect: 1.2,
+            p_false_alarm: 0.1,
+        };
+        assert!(map.update(0, 0, true, bad_sensor).is_err());
+        let ok_sensor = SensorModel {
+            p_detect: 0.9,
+            p_false_alarm: 0.1,
+        };
+        assert!(map.update(2, 0, true, ok_sensor).is_err());
+    }
+
+    #[test]
+    fn test_bayesian_update_and_highest_cell() {
+        let mut map = SarProbabilityMap::new(2, 2).unwrap();
+        let sensor = SensorModel {
+            p_detect: 0.9,
+            p_false_alarm: 0.1,
+        };
+        map.update(1, 0, true, sensor).unwrap();
+        let (r, c, p) = map.highest_prob_cell();
+        assert_eq!((r, c), (1, 0));
+        assert!(p > 0.7);
+        let sum: f64 = map.probabilities().iter().sum();
+        assert!((sum - 1.0).abs() < 1e-9);
+
+        map.update(1, 0, false, sensor).unwrap();
+        let (_, _, p_after) = map.highest_prob_cell();
+        assert!((p_after - 0.25).abs() < 1e-9);
+    }
+}
