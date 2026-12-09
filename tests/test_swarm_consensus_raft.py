@@ -143,3 +143,30 @@ def test_higher_term_heartbeat_step_down_resets_election_timer() -> None:
     assert second_ack.accepted
     assert follower.leader_id == "a"
 
+
+def test_renew_lease_anchors_at_heartbeat_send_time() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    a, b, c = SwarmConsensusRaft("a", cfg), SwarmConsensusRaft("b", cfg), SwarmConsensusRaft("c", cfg)
+
+    vote_req = a.start_election(now_s=9.0)
+    assert a.handle_vote_response(b.handle_vote_request(vote_req, now_s=9.0), now_s=9.0)
+    assert c.handle_vote_request(vote_req, now_s=9.0).granted
+
+    hb1 = a.issue_heartbeat(now_s=9.5)
+    assert b.handle_heartbeat(hb1, now_s=9.5).accepted
+    assert c.handle_heartbeat(hb1, now_s=9.5).accepted
+    assert a.renew_lease(["b", "c"], now_s=9.5)
+
+    hb2 = a.issue_heartbeat(now_s=10.0)
+    assert b.handle_heartbeat(hb2, now_s=10.0).accepted
+    assert a.renew_lease(["b"], now_s=10.4)
+    assert a.lease_expires_s == pytest.approx(11.5)
+
+    assert c.tick(now_s=11.5)
+    c_vote = VoteRequest(c.current_term, c.node_id, now_s=11.5)
+    assert c.handle_vote_response(b.handle_vote_request(c_vote, now_s=11.5), now_s=11.5)
+    assert c.can_serve_read(11.5)
+    assert not a.can_serve_read(11.5)
+    assert a.tick(now_s=11.5)
+
+
