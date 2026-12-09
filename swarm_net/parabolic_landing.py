@@ -369,6 +369,14 @@ class SafeZoneAssessment:
     reason: str
 
 
+def _polygon_enters_ellipse(ellipse: DispersionEllipse, vertices: tuple[tuple[float, float], ...]) -> bool:
+    a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
+    cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
+    unit = [(((vx - ellipse.center_x_m) * cos_a + (vy - ellipse.center_y_m) * sin_a) / a,
+             (-(vx - ellipse.center_x_m) * sin_a + (vy - ellipse.center_y_m) * cos_a) / b) for vx, vy in vertices]
+    return any(_point_to_segment_distance(0.0, 0.0, *unit[i], *unit[(i + 1) % len(unit)]) < 1.0 - 1e-9 for i in range(len(unit)))
+
+
 def evaluate_landing_safety(
     prediction: LandingPrediction,
     safe_zones: Sequence[SafeCircleZone | SafePolygonZone],
@@ -386,8 +394,11 @@ def evaluate_landing_safety(
     hazard_overlap = hz_inside_ellipse or min_hz < 0.0
     if not safe_zones:
         return SafeZoneAssessment(False, False, False, hazard_overlap, None, min_hz if hazard_zones else float("-inf"), "no_safe_zones")
-    best_zone = max(safe_zones, key=lambda z: min(z.signed_clearance(px, py) for px, py in pts))
-    best_fp_clr = min(best_zone.signed_clearance(px, py) for px, py in pts)
+    def _zone_clr(z: SafeCircleZone | SafePolygonZone) -> float:
+        clr = min(z.signed_clearance(px, py) for px, py in pts)
+        return min(clr, -1e-6) if isinstance(z, SafePolygonZone) and _polygon_enters_ellipse(prediction.dispersion, z.vertices) else clr
+    best_zone = max(safe_zones, key=_zone_clr)
+    best_fp_clr = _zone_clr(best_zone)
     center_ok = any(z.signed_clearance(cx, cy) >= 0.0 for z in safe_zones)
     ellipse_ok = best_fp_clr >= 0.0
     clearance = min(best_fp_clr, min_hz) if hazard_zones else best_fp_clr
