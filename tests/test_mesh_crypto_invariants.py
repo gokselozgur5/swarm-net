@@ -26,3 +26,21 @@ def test_empty_and_control_nonce_and_truncated_mac_rejected() -> None:
     assert crypto.verify(empty_nonce) is False
     ctrl_nonce = crypto.sign(b"hello", nonce="bad\x00nonce", sender_id="node-a")
     assert crypto.verify(ctrl_nonce) is False
+
+
+def test_single_bit_tamper_rejected_across_all_fields() -> None:
+    crypto = MeshCrypto("k1", b"super-secret-key")
+    frame = crypto.sign(b"critical-command", nonce="100", sender_id="node-a")
+
+    flipped_payload = bytes([frame.payload[0] ^ 0x01]) + frame.payload[1:]
+    flipped_mac_char = "0" if frame.mac[0] != "0" else "1"
+    tampered_frames = [
+        SignedFrame(frame.key_id, frame.nonce, flipped_payload, frame.mac, frame.sender_id),
+        SignedFrame(frame.key_id, frame.nonce, frame.payload, flipped_mac_char + frame.mac[1:], frame.sender_id),
+        SignedFrame(frame.key_id, "101", frame.payload, frame.mac, frame.sender_id),
+        SignedFrame(frame.key_id, frame.nonce, frame.payload, frame.mac, "node-b"),
+        SignedFrame("k2", frame.nonce, frame.payload, frame.mac, frame.sender_id),
+    ]
+    for tampered in tampered_frames:
+        assert crypto.verify(tampered) is False
+    assert crypto.verify(frame) is True
