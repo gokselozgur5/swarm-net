@@ -110,23 +110,26 @@ def estimate_catenary_and_tension(
     chord = state.anchor.distance_to(state.drone_pos)
     horiz = math.hypot(state.drone_pos.x - state.anchor.x, state.drone_pos.y - state.anchor.y)
     dz = state.drone_pos.z - state.anchor.z
-    elev_deg = math.degrees(math.atan2(dz, horiz))
+    elev_rad = math.atan2(dz, horiz)
+    elev_deg = math.degrees(elev_rad)
     slack = max(0.0, state.paid_out_length_m - chord)
     weight = cfg.linear_mass_kg_per_m * cfg.gravity_mps2 * state.paid_out_length_m
+    weight_perp = weight * math.cos(elev_rad)
+    weight_along = weight * max(0.0, math.sin(elev_rad))
     wind_force = compute_wind_drag_n(
         state.paid_out_length_m, state.anchor, state.drone_pos, state.wind_mps, cfg
     )
-    eff_load = math.hypot(weight, wind_force)
+    eff_load = math.hypot(weight_perp, wind_force)
     raw_sag = 0.5 * state.paid_out_length_m if chord <= 1e-6 else math.sqrt(0.375 * chord * slack)
     sag = min(0.5 * state.paid_out_length_m, raw_sag)
-    v_sag = sag * (weight / eff_load) if eff_load > 1e-9 else sag
+    v_sag = sag * (weight_perp / eff_load) if eff_load > 1e-9 else sag
     min_z = _min_parabolic_cable_z(state.anchor.z, state.drone_pos.z, v_sag)
     if state.paid_out_length_m <= 1e-9:
         tension = 0.0
     elif state.paid_out_length_m < chord:
-        tension = eff_load + cfg.min_tension_n + 2500.0 * (chord - state.paid_out_length_m)
+        tension = eff_load + weight_along + cfg.min_tension_n + 2500.0 * (chord - state.paid_out_length_m)
     else:
-        tension = (eff_load * state.paid_out_length_m) / (8.0 * max(sag, 0.02))
+        tension = (eff_load * state.paid_out_length_m) / (8.0 * max(sag, 0.02)) + weight_along
     return CatenaryEstimate(
         chord, horiz, dz, elev_deg, slack, wind_force, weight, sag, min_z, tension
     )
