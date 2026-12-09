@@ -52,8 +52,8 @@ pub fn compute_air_density_kg_m3(static_pressure_pa: f64, oat_kelvin: f64) -> f6
 
 /// Compute ISA density altitude in meters from air density in kg/m^3.
 pub fn compute_density_altitude_m(air_density_kg_m3: f64) -> f64 {
-    let exponent =
-        (R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M) / (GRAVITY_MPS2 - R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M);
+    let exponent = (R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M)
+        / (GRAVITY_MPS2 - R_AIR_J_PER_KG_K * ISA_LAPSE_RATE_K_PER_M);
     let ratio = air_density_kg_m3 / ISA_RHO0_KG_M3;
     (ISA_SEA_LEVEL_TEMP_K / ISA_LAPSE_RATE_K_PER_M) * (1.0 - ratio.powf(exponent))
 }
@@ -108,11 +108,32 @@ mod tests {
 
     #[test]
     fn rejects_invalid_inputs() {
-        let bad_p = AirDataSample { static_pressure_pa: 0.0, oat_kelvin: 288.15, ias_mps: 20.0 };
-        assert_eq!(evaluate_air_data(&bad_p), Err(DensityAltError::InvalidPressure));
-        let bad_t = AirDataSample { static_pressure_pa: 101325.0, oat_kelvin: f64::NAN, ias_mps: 20.0 };
-        assert_eq!(evaluate_air_data(&bad_t), Err(DensityAltError::InvalidTemperature));
-        let bad_ias = AirDataSample { static_pressure_pa: 101325.0, oat_kelvin: 288.15, ias_mps: -1.0 };
-        assert_eq!(evaluate_air_data(&bad_ias), Err(DensityAltError::InvalidAirspeed));
+        let bad_p = AirDataSample {
+            static_pressure_pa: 0.0,
+            oat_kelvin: 288.15,
+            ias_mps: 20.0,
+        };
+        assert_eq!(
+            evaluate_air_data(&bad_p),
+            Err(DensityAltError::InvalidPressure)
+        );
+        let bad_t = AirDataSample {
+            static_pressure_pa: 101325.0,
+            oat_kelvin: f64::NAN,
+            ias_mps: 20.0,
+        };
+        assert_eq!(
+            evaluate_air_data(&bad_t),
+            Err(DensityAltError::InvalidTemperature)
+        );
+        let bad_ias = AirDataSample {
+            static_pressure_pa: 101325.0,
+            oat_kelvin: 288.15,
+            ias_mps: -1.0,
+        };
+        assert_eq!(
+            evaluate_air_data(&bad_ias),
+            Err(DensityAltError::InvalidAirspeed)
+        );
     }
 }
