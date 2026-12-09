@@ -516,7 +516,6 @@ pub mod gps_spoof_detector;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-<<<<<<< HEAD
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
