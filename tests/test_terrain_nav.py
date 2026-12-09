@@ -44,3 +44,31 @@ def test_filter_recovers_from_outlier_measurement() -> None:
     trn.update(baro_alt=1000.0, radar_agl=10.0, meas_std=0.5)
     ex, ey, _ = trn.estimate()
     assert math.isfinite(ex) and math.isfinite(ey)
+
+
+def test_filter_skips_nan_measurements_and_converges() -> None:
+    tmap = _sample_terrain()
+    trn = TerrainNavFilter(tmap, init_x=10.0, init_y=10.0, init_std=1.0, num_particles=100, seed=3)
+    trn.update(baro_alt=100.0, radar_agl=math.nan)
+    trn.update(baro_alt=math.nan, radar_agl=10.0)
+    trn.update(baro_alt=100.0, radar_agl=10.0, meas_std=math.nan)
+    tx, ty = 10.0, 10.0
+    for _ in range(10):
+        tx += 0.4
+        ty += 0.2
+        trn.predict(0.4, 0.2, process_std=0.15)
+        baro = 100.0
+        trn.update(baro_alt=baro, radar_agl=baro - tmap.height_at(tx, ty), meas_std=0.6)
+    ex, ey, spread = trn.estimate()
+    assert all(math.isfinite(v) for v in (ex, ey, spread))
+    assert math.hypot(ex - tx, ey - ty) < 1.5
+
+
+def test_filter_skips_non_finite_predict_displacement() -> None:
+    tmap = _sample_terrain()
+    trn = TerrainNavFilter(tmap, init_x=10.0, init_y=10.0, init_std=1.0, num_particles=50, seed=3)
+    trn.predict(math.nan, 0.0)
+    trn.predict(0.0, math.inf)
+    trn.update(baro_alt=100.0, radar_agl=100.0 - tmap.height_at(10.0, 10.0))
+    ex, ey, spread = trn.estimate()
+    assert all(math.isfinite(v) for v in (ex, ey, spread))
