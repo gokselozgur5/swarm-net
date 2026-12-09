@@ -31,6 +31,8 @@ def generate_boustrophedon_path(
     angle_deg: float = 0.0,
 ) -> list[Point2D]:
     """Generate a boustrophedon sweep path covering a 2D polygon."""
+    if not math.isfinite(spacing) or not math.isfinite(angle_deg):
+        raise ValueError("spacing and angle_deg must be finite")
     if len(polygon) < 3 or spacing <= 0.0:
         raise ValueError("polygon must have >= 3 vertices and spacing must be > 0")
     rad = math.radians(angle_deg)
