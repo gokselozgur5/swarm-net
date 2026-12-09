@@ -284,4 +284,33 @@ mod tests {
             Err(RelayError::InvalidRange)
         );
     }
+
+    #[test]
+    fn select_best_relay_skips_non_finite_candidates() {
+        let cfg = RelayConfig {
+            max_hop_range_m: 100.0,
+            ..Default::default()
+        };
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+        let target = Vec3::new(120.0, 0.0, 0.0);
+        let candidates = [
+            RelayNode {
+                id: 1,
+                position: Vec3::new(60.0, 0.0, 0.0),
+                battery_pct: f64::NAN,
+            },
+            RelayNode {
+                id: 2,
+                position: Vec3::new(f64::NAN, 0.0, 0.0),
+                battery_pct: 95.0,
+            },
+            RelayNode {
+                id: 3,
+                position: Vec3::new(60.0, 0.0, 0.0),
+                battery_pct: 80.0,
+            },
+        ];
+        let chosen = select_best_relay(origin, target, &candidates, &cfg).unwrap();
+        assert_eq!(chosen.id, 3);
+    }
 }
