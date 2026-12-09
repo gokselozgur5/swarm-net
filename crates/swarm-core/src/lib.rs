@@ -566,6 +566,8 @@ pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
+pub mod baro_vario_filter;
+pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
