@@ -1,5 +1,8 @@
 """Unit tests for ROS 2 Jazzy QoS profile and Twist/PoseStamped adapters."""
 
+import math
+import pytest
+
 from swarm_net.ros2_bridge import (
     DEFAULT_TELEMETRY_QOS,
     JazzyQoSProfile,
@@ -40,3 +43,16 @@ def test_pose_stamped_to_dict() -> None:
     assert msg["header"]["stamp"] == {"sec": 2, "nanosec": 500_000_000}
     assert msg["pose"]["position"] == {"x": 10.0, "y": 20.0, "z": 3.5}
     assert msg["pose"]["orientation"]["w"] == 0.707
+
+
+def test_ros2_bridge_rejects_invalid_inputs() -> None:
+    with pytest.raises(ValueError, match="depth"):
+        JazzyQoSProfile(depth=0)
+    with pytest.raises(ValueError, match="finite"):
+        twist_to_dict((math.nan, 0.0, 0.0), (0.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="stamp_ns"):
+        pose_stamped_to_dict("map", -1, (0.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="frame_id"):
+        pose_stamped_to_dict(" ", 0, (0.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="finite"):
+        pose_stamped_to_dict("map", 0, (math.inf, 0.0, 0.0))
