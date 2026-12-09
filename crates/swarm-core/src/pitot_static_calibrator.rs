@@ -48,7 +48,10 @@ impl PitotStaticCalibrator {
     }
 
     /// Updates zero-offset bias from the mean of finite static pressure samples.
-    pub fn calibrate_zero_offset(&mut self, static_samples_pa: &[f64]) -> Result<f64, PitotCalibratorError> {
+    pub fn calibrate_zero_offset(
+        &mut self,
+        static_samples_pa: &[f64],
+    ) -> Result<f64, PitotCalibratorError> {
         if static_samples_pa.is_empty() || static_samples_pa.iter().any(|v| !v.is_finite()) {
             return Err(PitotCalibratorError::NonFiniteParameter);
         }
@@ -58,7 +61,10 @@ impl PitotStaticCalibrator {
     }
 
     /// Returns zero-offset corrected and non-negative clamped dynamic pressure in Pascals.
-    pub fn corrected_dynamic_pressure_pa(&self, raw_diff_pa: f64) -> Result<f64, PitotCalibratorError> {
+    pub fn corrected_dynamic_pressure_pa(
+        &self,
+        raw_diff_pa: f64,
+    ) -> Result<f64, PitotCalibratorError> {
         if !raw_diff_pa.is_finite() {
             return Err(PitotCalibratorError::NonFiniteParameter);
         }
@@ -73,7 +79,68 @@ impl PitotStaticCalibrator {
 
     /// Computes calibrated airspeed (CAS) in m/s with installation-error scale factor.
     pub fn calibrated_airspeed_mps(&self, raw_diff_pa: f64) -> Result<f64, PitotCalibratorError> {
-        let q_pa = self.corrected_dynamic_pressure_pa(raw_diff_pa)? * self.config.installation_scale;
+        let q_pa =
+            self.corrected_dynamic_pressure_pa(raw_diff_pa)? * self.config.installation_scale;
         Ok((2.0 * q_pa / self.config.air_density_kg_m3).sqrt())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_parameters() {
+        assert_eq!(
+            PitotStaticCalibrator::new(PitotCalibratorConfig {
+                air_density_kg_m3: 0.0,
+                ..Default::default()
+            }),
+            Err(PitotCalibratorError::InvalidAirDensity)
+        );
+        assert_eq!(
+            PitotStaticCalibrator::new(PitotCalibratorConfig {
+                installation_scale: -1.0,
+                ..Default::default()
+            }),
+            Err(PitotCalibratorError::InvalidScaleFactor)
+        );
+        assert_eq!(
+            PitotStaticCalibrator::new(PitotCalibratorConfig {
+                zero_offset_pa: f64::NAN,
+                ..Default::default()
+            }),
+            Err(PitotCalibratorError::NonFiniteParameter)
+        );
+    }
+
+    #[test]
+    fn calibrates_zero_offset_clamps_and_converts_ias_cas() {
+        let mut cal = PitotStaticCalibrator::new(PitotCalibratorConfig {
+            air_density_kg_m3: 1.225,
+            installation_scale: 1.04,
+            zero_offset_pa: 0.0,
+        })
+        .unwrap();
+        let bias = cal.calibrate_zero_offset(&[10.0, 14.0, 12.0]).unwrap();
+        assert!((bias - 12.0).abs() < 1e-12);
+        assert_eq!(cal.corrected_dynamic_pressure_pa(5.0).unwrap(), 0.0);
+        let ias = cal.indicated_airspeed_mps(624.5).unwrap();
+        let cas = cal.calibrated_airspeed_mps(624.5).unwrap();
+        assert!((ias - (2.0 * 612.5 / 1.225_f64).sqrt()).abs() < 1e-9);
+        assert!((cas - (2.0 * 612.5 * 1.04 / 1.225_f64).sqrt()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_non_finite_runtime_inputs() {
+        let mut cal = PitotStaticCalibrator::new(PitotCalibratorConfig::default()).unwrap();
+        assert_eq!(
+            cal.calibrate_zero_offset(&[]),
+            Err(PitotCalibratorError::NonFiniteParameter)
+        );
+        assert_eq!(
+            cal.corrected_dynamic_pressure_pa(f64::INFINITY),
+            Err(PitotCalibratorError::NonFiniteParameter)
+        );
     }
 }
