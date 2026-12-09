@@ -35,13 +35,20 @@ fn euclidean_distance(a: &Vec3, b: &Vec3) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
+fn is_finite_vec3(v: &Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
 /// Select the nearest available drone to `target`.
 pub fn select_nearest_drone(target: &Vec3, candidates: &[DroneCandidate]) -> Option<(u32, f64)> {
+    if !is_finite_vec3(target) {
+        return None;
+    }
     candidates
         .iter()
-        .filter(|c| c.available)
+        .filter(|c| c.available && is_finite_vec3(&c.position))
         .map(|c| (c.drone_id, euclidean_distance(target, &c.position)))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .min_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)))
 }
 
 /// Assign a single detection to the nearest available drone above `min_confidence`.
@@ -50,7 +57,10 @@ pub fn handoff_detection(
     candidates: &[DroneCandidate],
     min_confidence: f64,
 ) -> Option<HandoffTask> {
-    if detection.confidence < min_confidence {
+    if !detection.confidence.is_finite()
+        || detection.confidence < min_confidence
+        || !is_finite_vec3(&detection.position)
+    {
         return None;
     }
     let (drone_id, distance) = select_nearest_drone(&detection.position, candidates)?;

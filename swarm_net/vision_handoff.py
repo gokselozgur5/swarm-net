@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import math
 from typing import Optional
 
 from swarm_net.cot import CoTConfig, task_to_cot_xml
@@ -54,14 +55,20 @@ def select_nearest_drone(
     min_battery: float = 20.0,
 ) -> Optional[DroneState]:
     """Select the nearest alive, idle drone with sufficient battery."""
+    if not target.is_finite():
+        return None
     candidates = [
         drone
         for drone in drones.values()
-        if drone.alive and drone.battery >= min_battery and drone.active_task_id is None
+        if drone.is_alive()
+        and drone.position_is_finite()
+        and (charge := drone.charge()) is not None
+        and charge >= min_battery
+        and drone.active_task_id is None
     ]
     if not candidates:
         return None
-    return min(candidates, key=lambda d: d.position.distance_to(target))
+    return min(candidates, key=lambda d: (d.position.distance_to(target), d.drone_id))
 
 
 class VisionHandoffPipeline:
@@ -77,11 +84,17 @@ class VisionHandoffPipeline:
         now: Optional[datetime] = None,
     ) -> HandoffResult:
         """Filter a detection, task the nearest eligible drone, and emit CoT XML."""
-        if detection.confidence < self.config.min_confidence:
+        if not math.isfinite(detection.confidence) or detection.confidence < self.config.min_confidence:
             return HandoffResult(
                 detection_id=detection.detection_id,
                 accepted=False,
                 reason="below_confidence_threshold",
+            )
+        if not detection.target.is_finite():
+            return HandoffResult(
+                detection_id=detection.detection_id,
+                accepted=False,
+                reason="invalid_target",
             )
         drone = select_nearest_drone(
             detection.target, drones, min_battery=self.config.min_battery
