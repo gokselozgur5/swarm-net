@@ -88,4 +88,49 @@ impl TouchdownLandDetector {
     pub fn state(&self) -> LandState {
         self.state
     }
+
+    pub fn reset(&mut self) {
+        self.state = LandState::Airborne;
+        self.dwell_s = 0.0;
+    }
+
+    pub fn update(
+        &mut self,
+        vz_mps: f64,
+        vxy_mps: f64,
+        throttle: f64,
+        dt_s: f64,
+    ) -> Result<LandState, LandDetectorError> {
+        if !vz_mps.is_finite() || !vxy_mps.is_finite() || !throttle.is_finite() {
+            return Err(LandDetectorError::InvalidSample(
+                "sensor sample must be finite",
+            ));
+        }
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(LandDetectorError::InvalidSample(
+                "dt_s must be finite and positive",
+            ));
+        }
+        let in_envelope = vz_mps.abs() <= self.config.max_vz_mps
+            && vxy_mps <= self.config.max_vxy_mps
+            && throttle <= self.config.max_throttle;
+        if !in_envelope {
+            self.reset();
+            return Ok(self.state);
+        }
+        self.dwell_s += dt_s;
+        let t_gc = self.config.ground_contact_dwell_s;
+        let t_ml = t_gc + self.config.maybe_landed_dwell_s;
+        let t_ld = t_ml + self.config.landed_dwell_s;
+        self.state = if self.dwell_s >= t_ld {
+            LandState::Landed
+        } else if self.dwell_s >= t_ml {
+            LandState::MaybeLanded
+        } else if self.dwell_s >= t_gc {
+            LandState::GroundContact
+        } else {
+            LandState::Airborne
+        };
+        Ok(self.state)
+    }
 }
