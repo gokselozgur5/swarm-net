@@ -56,6 +56,7 @@ pub mod coordinated_turn_bank;
 pub mod corridor_crosstrack_err;
 pub mod cot;
 pub mod coulomb_counter_soc;
+pub mod crsf_link_stats;
 pub mod deconflict_4d;
 pub mod dock;
 pub mod dock_scheduler;
