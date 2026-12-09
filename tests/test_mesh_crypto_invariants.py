@@ -66,3 +66,23 @@ def test_replay_window_rejects_duplicate_opaque_nonces() -> None:
     assert win.accept("op-2") is True
     assert win.accept("op-3") is True
     assert win.accept("op-1") is True
+
+
+def test_key_rotation_retains_previous_and_evicts_older_keys() -> None:
+    crypto = MeshCrypto("k1", b"secret-1")
+    f_k1 = crypto.sign(b"p1", nonce="1", sender_id="node-a")
+
+    crypto.rotate_key("k2", b"secret-2")
+    f_k2 = crypto.sign(b"p2", nonce="2", sender_id="node-a")
+    assert crypto.verify(f_k1) is True
+    assert crypto.verify(f_k2) is True
+
+    crypto.rotate_key("k3", b"secret-3")
+    f_k1_late = crypto.sign(b"p1b", nonce="3", sender_id="node-a")
+    assert crypto.verify(f_k1) is False
+    assert crypto.verify(SignedFrame("k1", "3", b"p1b", f_k1_late.mac, "node-a")) is False
+
+    with pytest.raises(ValueError):
+        crypto.rotate_key("k3", b"secret-3-dup")
+    with pytest.raises(ValueError):
+        crypto.rotate_key("", b"secret-4")
