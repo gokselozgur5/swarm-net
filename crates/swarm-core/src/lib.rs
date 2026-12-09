@@ -86,6 +86,7 @@ pub mod mavlink;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
 pub mod metrics;
+pub mod mission_abort_fsm;
 pub mod mission_checksum;
 pub mod mission_dsl;
 pub mod monte_carlo;
