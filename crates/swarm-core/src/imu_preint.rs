@@ -22,13 +22,14 @@ pub enum ImuPreintError {
     NonFiniteInput,
 }
 
-/// Pre-integrated IMU delta state in body frame.
+/// Pre-integrated IMU delta state in keyframe start frame.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImuPreintegrator {
     pub bias: ImuBias,
     pub delta_pos: [f64; 3],
     pub delta_vel: [f64; 3],
     pub delta_rot: [f64; 3],
+    pub delta_q: [f64; 4],
     pub dt_total: f64,
     pub sample_count: usize,
 }
@@ -40,6 +41,7 @@ impl ImuPreintegrator {
             delta_pos: [0.0; 3],
             delta_vel: [0.0; 3],
             delta_rot: [0.0; 3],
+            delta_q: [1.0, 0.0, 0.0, 0.0],
             dt_total: 0.0,
             sample_count: 0,
         }
@@ -48,6 +50,49 @@ impl ImuPreintegrator {
     pub fn reset(&mut self, bias: ImuBias) {
         *self = Self::new(bias);
     }
+}
+
+fn quat_mul(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
+    [
+        a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
+        a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+        a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
+        a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
+    ]
+}
+
+fn quat_from_rotvec(rv: [f64; 3]) -> [f64; 4] {
+    let angle = (rv[0] * rv[0] + rv[1] * rv[1] + rv[2] * rv[2]).sqrt();
+    if angle < 1e-12 {
+        return [1.0, 0.5 * rv[0], 0.5 * rv[1], 0.5 * rv[2]];
+    }
+    let half = 0.5 * angle;
+    let s = half.sin() / angle;
+    [half.cos(), rv[0] * s, rv[1] * s, rv[2] * s]
+}
+
+fn quat_rotate(q: [f64; 4], v: [f64; 3]) -> [f64; 3] {
+    let [qw, qx, qy, qz] = q;
+    let [vx, vy, vz] = v;
+    let tx = 2.0 * (qy * vz - qz * vy);
+    let ty = 2.0 * (qz * vx - qx * vz);
+    let tz = 2.0 * (qx * vy - qy * vx);
+    [
+        vx + qw * tx + (qy * tz - qz * ty),
+        vy + qw * ty + (qz * tx - qx * tz),
+        vz + qw * tz + (qx * ty - qy * tx),
+    ]
+}
+
+fn rotvec_from_quat(q: [f64; 4]) -> [f64; 3] {
+    let sign = if q[0] < 0.0 { -1.0 } else { 1.0 };
+    let (w, x, y, z) = (q[0] * sign, q[1] * sign, q[2] * sign, q[3] * sign);
+    let v_norm = (x * x + y * y + z * z).sqrt();
+    if v_norm < 1e-12 {
+        return [2.0 * x, 2.0 * y, 2.0 * z];
+    }
+    let scale = 2.0 * v_norm.atan2(w) / v_norm;
+    [x * scale, y * scale, z * scale]
 }
 
 impl ImuPreintegrator {
@@ -66,13 +111,24 @@ impl ImuPreintegrator {
             return Err(ImuPreintError::NonPositiveDt);
         }
         let dt = sample.dt;
+        let acc = [
+            sample.accel[0] - self.bias.accel[0],
+            sample.accel[1] - self.bias.accel[1],
+            sample.accel[2] - self.bias.accel[2],
+        ];
+        let gyr = [
+            sample.gyro[0] - self.bias.gyro[0],
+            sample.gyro[1] - self.bias.gyro[1],
+            sample.gyro[2] - self.bias.gyro[2],
+        ];
+        let acc_world = quat_rotate(self.delta_q, acc);
         for i in 0..3 {
-            let a = sample.accel[i] - self.bias.accel[i];
-            let g = sample.gyro[i] - self.bias.gyro[i];
-            self.delta_pos[i] += self.delta_vel[i] * dt + 0.5 * a * dt * dt;
-            self.delta_vel[i] += a * dt;
-            self.delta_rot[i] += g * dt;
+            self.delta_pos[i] += self.delta_vel[i] * dt + 0.5 * acc_world[i] * dt * dt;
+            self.delta_vel[i] += acc_world[i] * dt;
         }
+        let dq_step = quat_from_rotvec([gyr[0] * dt, gyr[1] * dt, gyr[2] * dt]);
+        self.delta_q = quat_mul(self.delta_q, dq_step);
+        self.delta_rot = rotvec_from_quat(self.delta_q);
         self.dt_total += dt;
         self.sample_count += 1;
         Ok(())
@@ -98,8 +154,10 @@ mod tests {
         pre.integrate(sample).unwrap();
         assert!((pre.dt_total - 1.0).abs() < 1e-12);
         assert_eq!(pre.sample_count, 2);
-        assert!((pre.delta_vel[0] - 2.0).abs() < 1e-12);
-        assert!((pre.delta_pos[0] - 1.0).abs() < 1e-12);
+        assert!((pre.delta_vel[0] - (1.0 + 0.1_f64.cos())).abs() < 1e-12);
+        assert!((pre.delta_vel[1] - 0.1_f64.sin()).abs() < 1e-12);
+        assert!((pre.delta_pos[0] - (0.75 + 0.25 * 0.1_f64.cos())).abs() < 1e-12);
+        assert!((pre.delta_pos[1] - 0.25 * 0.1_f64.sin()).abs() < 1e-12);
         assert!((pre.delta_rot[2] - 0.2).abs() < 1e-12);
     }
 
