@@ -105,3 +105,16 @@ def test_standard_atmosphere_with_local_air_temperature(expected_alt_m, temp_c):
 def test_variometer_3000m_standard_atmosphere():
     reading = Variometer().update(701.0854, -4.5, dt_s=1.0)
     assert reading.altitude_m == pytest.approx(3000.0, abs=0.5)
+
+
+def test_set_qnh_does_not_create_phantom_vertical_speed():
+    vario = Variometer(BaroConfig(qnh_hpa=1013.25, vario_alpha=0.25))
+    for _ in range(30):
+        vario.update(950.0, 10.0, dt_s=0.1)
+
+    vario.set_qnh(1015.25)
+    expected_alt = pressure_to_altitude(950.0, 1015.25, 10.0)
+    for _ in range(12):
+        reading = vario.update(950.0, 10.0, dt_s=0.1)
+        assert reading.vertical_speed_mps == pytest.approx(0.0, abs=1e-6)
+        assert reading.altitude_m == pytest.approx(expected_alt, abs=1e-6)
