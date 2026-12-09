@@ -478,4 +478,31 @@ mod tests {
         let est = localize_acoustic_beacon(&obs, None, &cfg).unwrap();
         assert!(est.converged && est.position.sub(src).norm() < 1e-3);
     }
+
+    #[test]
+    fn localizes_beacons_outside_square_array_hull() {
+        let rx_2d = vec![
+            (1, Vec3::new(0.0, 0.0, 10.0)),
+            (2, Vec3::new(100.0, 0.0, 10.0)),
+            (3, Vec3::new(0.0, 100.0, 10.0)),
+            (4, Vec3::new(100.0, 100.0, 10.0)),
+        ];
+        let cfg_2d = BeaconSolverConfig {
+            mode: SolverMode::Plan2D,
+            ..Default::default()
+        };
+        for src in [
+            Vec3::new(200.0, 200.0, 10.0),
+            Vec3::new(400.0, 400.0, 10.0),
+            Vec3::new(-300.0, -300.0, 10.0),
+        ] {
+            let obs = synth_obs(&rx_2d, src, 5.0, DEFAULT_SPEED_OF_SOUND_MPS);
+            let est = localize_acoustic_beacon(&obs, None, &cfg_2d).unwrap();
+            let err_m = est.position.sub(src).norm();
+            assert!(
+                est.converged && err_m < 0.05 && est.rms_residual_m < 0.02,
+                "src={src:?} est={est:?} err_m={err_m}"
+            );
+        }
+    }
 }
