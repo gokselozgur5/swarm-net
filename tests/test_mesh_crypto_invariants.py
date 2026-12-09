@@ -1,0 +1,28 @@
+"""Invariant and boundary tests for swarm_net.mesh_crypto."""
+
+from __future__ import annotations
+
+import pytest
+
+from swarm_net.mesh_crypto import MeshCrypto, NonceWindow, SignedFrame
+
+
+def test_sign_verify_roundtrip_fidelity() -> None:
+    crypto = MeshCrypto("k1", b"super-secret-key")
+    for payload in (b"", b"\x00\xff" * 16, b"telemetry-frame"):
+        frame = crypto.sign(payload, sender_id="node-a")
+        assert frame.key_id == "k1"
+        assert frame.sender_id == "node-a"
+        assert frame.payload == payload
+        assert crypto.verify(frame) is True
+
+
+def test_empty_and_control_nonce_and_truncated_mac_rejected() -> None:
+    crypto = MeshCrypto("k1", b"super-secret-key")
+    valid = crypto.sign(b"hello", nonce="42", sender_id="node-a")
+    truncated_mac = SignedFrame(valid.key_id, valid.nonce, valid.payload, valid.mac[:-2], valid.sender_id)
+    assert crypto.verify(truncated_mac) is False
+    empty_nonce = crypto.sign(b"hello", nonce="", sender_id="node-a")
+    assert crypto.verify(empty_nonce) is False
+    ctrl_nonce = crypto.sign(b"hello", nonce="bad\x00nonce", sender_id="node-a")
+    assert crypto.verify(ctrl_nonce) is False
