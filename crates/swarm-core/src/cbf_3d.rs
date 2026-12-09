@@ -45,7 +45,13 @@ pub fn filter_velocity(
     obstacles: &[Vec3],
     cfg: &CbfConfig,
 ) -> Result<Vec3, CbfError> {
-    if cfg.safety_radius <= 0.0 || cfg.alpha <= 0.0 || cfg.max_speed <= 0.0 {
+    if !cfg.safety_radius.is_finite()
+        || !cfg.alpha.is_finite()
+        || !cfg.max_speed.is_finite()
+        || cfg.safety_radius <= 0.0
+        || cfg.alpha <= 0.0
+        || cfg.max_speed <= 0.0
+    {
         return Err(CbfError::InvalidConfig("parameters must be positive"));
     }
     let mut u = u_nom;
