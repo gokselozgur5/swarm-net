@@ -539,7 +539,7 @@ pub use hover_thrust_estimator::{HoverThrustConfig, HoverThrustError, HoverThrus
 pub mod imu_vibration_monitor;
 pub use imu_vibration_monitor::{VibrationConfig, VibrationMonitor, VibrationStatus};
 pub mod crosswind_crab_angle;
-pub use crosswind_crab_angle::{CrabAngleError, CrabAngleResult};
+pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
