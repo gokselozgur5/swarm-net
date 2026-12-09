@@ -65,10 +65,13 @@ class FaultInjector:
             if r.fault_type == fault_type and r.is_active(now, target_id)
         ]
 
+    def _triggers(self, rule: FaultRule) -> bool:
+        return self._rng.random() < max(0.0, min(1.0, rule.probability))
+
     def should_drop_packet(self, now: float, target_id: Optional[str] = None) -> bool:
         """Return True if a packet should be dropped under active rules."""
         for rule in self._matching_rules(FaultType.PACKET_DROP, now, target_id):
-            if self._rng.random() < max(0.0, min(1.0, rule.probability)):
+            if self._triggers(rule):
                 self.counts[FaultType.PACKET_DROP] += 1
                 return True
         return False
@@ -79,6 +82,8 @@ class FaultInjector:
         """Return position perturbed by any active GPS spoof rules."""
         x, y, z = position.x, position.y, position.z
         for rule in self._matching_rules(FaultType.GPS_SPOOF, now, target_id):
+            if not self._triggers(rule):
+                continue
             x += rule.spoof_offset.x
             y += rule.spoof_offset.y
             z += rule.spoof_offset.z
@@ -92,6 +97,8 @@ class FaultInjector:
         factor = 1.0
         triggered = False
         for rule in self._matching_rules(FaultType.MOTOR_BROWNOUT, now, target_id):
+            if not self._triggers(rule):
+                continue
             factor *= max(0.0, min(1.0, rule.brownout_factor))
             triggered = True
         if triggered:
