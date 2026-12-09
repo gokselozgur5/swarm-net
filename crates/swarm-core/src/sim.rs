@@ -132,8 +132,13 @@ impl SwarmSimulator {
             let orca_v = orca_step(&next_states[i], &neighbors, self.config.orca_horizon);
             let rep = separation_vector(next_states[i].pos, &neighbor_pos, self.config.avoidance);
             let vel = orca_v.add(rep).clamp_norm(agent.state.max_speed);
+            let dt = if self.config.dt.is_finite() && self.config.dt > 0.0 {
+                self.config.dt
+            } else {
+                0.0
+            };
             next_states[i].vel = vel;
-            next_states[i].pos = next_states[i].pos.add(vel.scale(self.config.dt));
+            next_states[i].pos = next_states[i].pos.add(vel.scale(dt));
         }
         for (agent, st) in self.agents.iter_mut().zip(next_states) {
             agent.state = st;
