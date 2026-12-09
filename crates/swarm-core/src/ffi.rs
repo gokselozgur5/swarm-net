@@ -220,6 +220,30 @@ pub unsafe extern "C" fn swarm_sim_add_task(
     true
 }
 
+/// Copy current agent positions into `out_ptr` (up to `out_cap`) and return the count written.
+///
+/// # Safety
+/// `handle` must be a valid pointer returned by `swarm_sim_new` and `out_ptr` valid for `out_cap` writes.
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_agent_positions(
+    handle: *const SwarmSimHandle,
+    out_ptr: *mut FfiVec3,
+    out_cap: usize,
+) -> usize {
+    if handle.is_null() || out_ptr.is_null() || out_cap == 0 {
+        return 0;
+    }
+    // SAFETY: Caller guarantees `handle` is valid for shared access.
+    let sim = unsafe { &(*handle).0 };
+    let count = sim.agents.len().min(out_cap);
+    // SAFETY: Caller guarantees `out_ptr` is valid for `out_cap` writes and `count <= out_cap`.
+    let out = unsafe { std::slice::from_raw_parts_mut(out_ptr, count) };
+    for (dst, agent) in out.iter_mut().zip(sim.agents.iter().take(count)) {
+        *dst = agent.state.pos.into();
+    }
+    count
+}
+
 /// Advance the simulator by one step and return metrics.
 ///
 /// # Safety
