@@ -593,7 +593,7 @@ pub use gnss_week_rollover::{
 pub mod mavlink_crc_frame;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
-    MavlinkFrameHeader, MavlinkSeqTracker, MAX_PAYLOAD_LEN,
+    MavlinkFrameHeader, MavlinkSeqTracker,
 };
 
 #[cfg(test)]
