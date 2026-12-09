@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 from typing import Dict, Generic, Hashable, Iterable, List, Optional, Set, TypeVar
@@ -18,11 +19,15 @@ class LWWElementSet(Generic[T]):
 
     def add(self, element: T, timestamp: float) -> None:
         """Record an element addition if timestamp is newer."""
+        if not math.isfinite(timestamp):
+            raise ValueError(f"timestamp must be finite, got {timestamp}")
         if timestamp >= self.add_set.get(element, float("-inf")):
             self.add_set[element] = timestamp
 
     def remove(self, element: T, timestamp: float) -> None:
         """Record an element removal if timestamp is newer."""
+        if not math.isfinite(timestamp):
+            raise ValueError(f"timestamp must be finite, got {timestamp}")
         if timestamp >= self.remove_set.get(element, float("-inf")):
             self.remove_set[element] = timestamp
 
@@ -69,6 +74,8 @@ class GossipSyncNode(Generic[T]):
 
     def select_peers(self, peers: Iterable[GossipSyncNode[T]]) -> List[GossipSyncNode[T]]:
         """Select up to `fanout` distinct peers excluding self."""
+        if self.fanout <= 0:
+            return []
         candidates = [p for p in peers if p.node_id != self.node_id]
         if len(candidates) <= self.fanout:
             return candidates
