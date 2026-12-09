@@ -24,9 +24,15 @@ class CoTConfig:
 
 def local_to_wgs84(pos: Vec3, cfg: CoTConfig) -> tuple[float, float, float]:
     """Convert local ENU meters (x=east, y=north, z=up) to WGS84 lat/lon/hae."""
+    if not all(
+        math.isfinite(v)
+        for v in (pos.x, pos.y, pos.z, cfg.origin_lat, cfg.origin_lon, cfg.origin_hae)
+    ):
+        raise ValueError("CoT coordinates must be finite")
     lat_rad = math.radians(cfg.origin_lat)
     d_lat = math.degrees(pos.y / EARTH_RADIUS_M)
-    d_lon = math.degrees(pos.x / (EARTH_RADIUS_M * math.cos(lat_rad)))
+    cos_lat = math.cos(lat_rad)
+    d_lon = 0.0 if abs(cos_lat) < 1e-12 else math.degrees(pos.x / (EARTH_RADIUS_M * cos_lat))
     return (cfg.origin_lat + d_lat, cfg.origin_lon + d_lon, cfg.origin_hae + pos.z)
 
 
