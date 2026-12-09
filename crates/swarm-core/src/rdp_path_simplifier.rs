@@ -116,3 +116,58 @@ pub fn simplify_rdp_3d(
         .filter_map(|(i, &wp)| keep[i].then_some(wp))
         .collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_negative_and_non_finite_inputs() {
+        let valid = [RdpWaypoint::new(0.0, 0.0, 0.0)];
+        assert_eq!(simplify_rdp_3d(&valid, -0.1), Err(RdpError::NegativeEpsilon));
+        assert_eq!(
+            simplify_rdp_3d(&valid, f64::NAN),
+            Err(RdpError::NonFiniteEpsilon)
+        );
+        let bad_wp = [
+            RdpWaypoint::new(0.0, 0.0, 0.0),
+            RdpWaypoint::new(1.0, f64::INFINITY, 0.0),
+        ];
+        assert_eq!(
+            simplify_rdp_3d(&bad_wp, 0.5),
+            Err(RdpError::NonFiniteWaypoint { index: 1 })
+        );
+    }
+
+    #[test]
+    fn handles_empty_single_and_two_points() {
+        assert_eq!(simplify_rdp_3d(&[], 1.0).unwrap(), vec![]);
+        let one = [RdpWaypoint::new(1.0, 2.0, 3.0)];
+        assert_eq!(simplify_rdp_3d(&one, 1.0).unwrap(), one);
+        let two = [one[0], RdpWaypoint::new(4.0, 5.0, 6.0)];
+        assert_eq!(simplify_rdp_3d(&two, 1.0).unwrap(), two);
+    }
+
+    #[test]
+    fn simplifies_collinear_3d_line() {
+        let pts = [
+            RdpWaypoint::new(0.0, 0.0, 0.0),
+            RdpWaypoint::new(1.0, 1.0, 1.0),
+            RdpWaypoint::new(2.0, 2.0, 2.0),
+            RdpWaypoint::new(3.0, 3.0, 3.0),
+        ];
+        let out = simplify_rdp_3d(&pts, 0.01).unwrap();
+        assert_eq!(out, vec![pts[0], pts[3]]);
+    }
+
+    #[test]
+    fn preserves_sharp_3d_peak_above_epsilon() {
+        let pts = [
+            RdpWaypoint::new(0.0, 0.0, 0.0),
+            RdpWaypoint::new(5.0, 0.0, 2.5),
+            RdpWaypoint::new(10.0, 0.0, 0.0),
+        ];
+        assert_eq!(simplify_rdp_3d(&pts, 1.0).unwrap(), pts);
+        assert_eq!(simplify_rdp_3d(&pts, 3.0).unwrap(), vec![pts[0], pts[2]]);
+    }
+}
