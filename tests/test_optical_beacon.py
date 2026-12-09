@@ -120,3 +120,21 @@ def test_optical_beacon_tracker_end_to_end() -> None:
     assert set(results.keys()) == {17, 99}
     assert results[17].position.distance_to(beacon_a) < 1e-6
     assert results[99].position.distance_to(beacon_b) < 1e-6
+
+
+def test_localize_all_skips_ill_conditioned_beacons() -> None:
+    tracker = OpticalBeaconTracker()
+    target = Vec3(50.0, 50.0, 0.0)
+    pos_a, pos_b = Vec3(0.0, 0.0, 0.0), Vec3(100.0, 0.0, 0.0)
+    tracker.add_bearing(BearingObservation("a", pos_a, *_bearing_to(pos_a, target), beacon_id=7))
+    tracker.add_bearing(BearingObservation("b", pos_b, *_bearing_to(pos_b, target), beacon_id=7))
+    # Repro 1: duplicate observer position (baseline below min_baseline_m)
+    tracker.add_bearing(BearingObservation("a", pos_a, 0.5, beacon_id=9))
+    tracker.add_bearing(BearingObservation("a", pos_a, 0.6, beacon_id=9))
+    # Repro 2: nearly parallel rays from separated observers
+    tracker.add_bearing(BearingObservation("a", Vec3(0.0, 0.0, 0.0), 0.0, beacon_id=10))
+    tracker.add_bearing(BearingObservation("b", Vec3(0.0, 10.0, 0.0), 0.0, beacon_id=10))
+
+    results = tracker.localize_all()
+    assert set(results.keys()) == {7}
+    assert results[7].position.distance_to(target) < 1e-6
