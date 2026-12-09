@@ -189,4 +189,48 @@ mod tests {
         float_sol.mode = RtkFixMode::RtkFloat;
         assert_eq!(validate_solution(&float_sol, &float_cfg), Ok(()));
     }
+
+    #[test]
+    fn test_validate_solution_rejects_non_finite_and_negative_metrics() {
+        let cfg = RtkConfig::default();
+        for hdop in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -3.0] {
+            let mut sol = nominal_solution();
+            sol.hdop = hdop;
+            assert!(matches!(
+                validate_solution(&sol, &cfg),
+                Err(RtkError::ExcessiveHdop { .. })
+            ));
+        }
+        for baseline_m in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -5.0] {
+            let mut sol = nominal_solution();
+            sol.baseline_m = baseline_m;
+            assert!(matches!(
+                validate_solution(&sol, &cfg),
+                Err(RtkError::BaselineTooLong { .. })
+            ));
+        }
+        let nan_hdop_cfg = RtkConfig {
+            max_hdop: f64::NAN,
+            ..cfg
+        };
+        assert!(matches!(
+            validate_solution(&nominal_solution(), &nan_hdop_cfg),
+            Err(RtkError::ExcessiveHdop { .. })
+        ));
+        let nan_base_cfg = RtkConfig {
+            max_baseline_m: f64::NAN,
+            ..cfg
+        };
+        assert!(matches!(
+            validate_solution(&nominal_solution(), &nan_base_cfg),
+            Err(RtkError::BaselineTooLong { .. })
+        ));
+    }
+
+    #[test]
+    fn test_estimated_accuracy_rejects_non_finite_and_negative_hdop() {
+        for hdop in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -3.0] {
+            assert!(estimated_accuracy_m(RtkFixMode::RtkFixed, hdop).is_infinite());
+        }
+    }
 }
