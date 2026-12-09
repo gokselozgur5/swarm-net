@@ -152,7 +152,10 @@ def deconflict_trajectories(
             delay = 0.0
             while delay <= max_delay + 1e-9:
                 cand = apply_speed_hold(traj, delay=delay, speed_scale=scale)
-                if not detect_conflicts([*accepted, cand], min_sep=min_sep, dt=dt):
+                if not any(
+                    detect_conflicts([other, cand], min_sep=min_sep, dt=dt)
+                    for other in accepted
+                ):
                     chosen, chosen_delay, chosen_scale = cand, delay, scale
                     solved = True
                     break
