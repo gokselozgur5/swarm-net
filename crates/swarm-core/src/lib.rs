@@ -602,6 +602,10 @@ pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
 };
+pub mod quad_motor_mixer;
+pub use quad_motor_mixer::{
+    validate_command, validate_config, MixerCommand, MixerConfig, MixerError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
