@@ -134,3 +134,50 @@ impl TouchdownLandDetector {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_samples() {
+        let mut cfg = LandDetectorConfig::default();
+        cfg.max_vz_mps = f64::NAN;
+        assert!(matches!(
+            TouchdownLandDetector::new(cfg),
+            Err(LandDetectorError::InvalidConfig(_))
+        ));
+        let mut det = TouchdownLandDetector::new(LandDetectorConfig::default()).unwrap();
+        assert!(matches!(
+            det.update(f64::INFINITY, 0.0, 0.1, 0.1),
+            Err(LandDetectorError::InvalidSample(_))
+        ));
+        assert!(matches!(
+            det.update(0.0, 0.0, 0.1, 0.0),
+            Err(LandDetectorError::InvalidSample(_))
+        ));
+    }
+
+    #[test]
+    fn transitions_through_all_states_and_resets_on_takeoff() {
+        let mut det = TouchdownLandDetector::new(LandDetectorConfig::default()).unwrap();
+        assert_eq!(det.state(), LandState::Airborne);
+        assert_eq!(
+            det.update(0.1, 0.1, 0.1, 0.20).unwrap(),
+            LandState::Airborne
+        );
+        assert_eq!(
+            det.update(0.1, 0.1, 0.1, 0.10).unwrap(),
+            LandState::GroundContact
+        );
+        assert_eq!(
+            det.update(0.1, 0.1, 0.1, 0.50).unwrap(),
+            LandState::MaybeLanded
+        );
+        assert_eq!(det.update(0.1, 0.1, 0.1, 0.80).unwrap(), LandState::Landed);
+        assert_eq!(
+            det.update(1.0, 0.1, 0.1, 0.10).unwrap(),
+            LandState::Airborne
+        );
+    }
+}
