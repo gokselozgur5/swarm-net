@@ -42,3 +42,15 @@ def test_3axis_independence() -> None:
     assert out == pytest.approx((1.0, 2.0, 6.0))
     ctrl.reset()
     assert ctrl.update((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.1) == pytest.approx((0.0, 0.0, 0.0))
+
+
+@pytest.mark.parametrize("bad_limit", [-5.0, float("nan"), float("inf"), float("-inf")])
+def test_invalid_output_limit_raises(bad_limit: float) -> None:
+    with pytest.raises(ValueError):
+        PIDGains(kp=1.0, output_limit=bad_limit)
+
+
+@pytest.mark.parametrize("bad_limit", [-10.0, float("nan"), float("inf"), float("-inf")])
+def test_invalid_integral_limit_raises(bad_limit: float) -> None:
+    with pytest.raises(ValueError):
+        PIDGains(kp=0.0, ki=1.0, integral_limit=bad_limit)
