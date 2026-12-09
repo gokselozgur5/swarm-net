@@ -67,3 +67,43 @@ impl MagCalibrator {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_cfg() -> MagCalibrationConfig {
+        MagCalibrationConfig {
+            hard_iron: [10.0, -5.0, 2.0],
+            soft_iron: [[1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 0.5]],
+            expected_norm_ut: 50.0,
+            max_norm_dev_ut: 5.0,
+        }
+    }
+
+    #[test]
+    fn calibrates_and_detects_anomaly() {
+        let cal = MagCalibrator::new(base_cfg()).unwrap();
+        let res = cal.calibrate([40.0, 15.0, 2.0]).unwrap();
+        assert!((res.calibrated[0] - 30.0).abs() < 1e-9);
+        assert!((res.calibrated[1] - 40.0).abs() < 1e-9);
+        assert!((res.norm_ut - 50.0).abs() < 1e-9);
+        assert!(!res.anomaly);
+
+        let anom = cal.calibrate([80.0, 15.0, 2.0]).unwrap();
+        assert!(anom.anomaly);
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_input() {
+        let mut bad = base_cfg();
+        bad.expected_norm_ut = 0.0;
+        assert_eq!(MagCalibrator::new(bad), Err(MagCalError::InvalidConfig));
+
+        let cal = MagCalibrator::new(base_cfg()).unwrap();
+        assert_eq!(
+            cal.calibrate([f64::NAN, 0.0, 0.0]),
+            Err(MagCalError::NonFiniteInput)
+        );
+    }
+}
