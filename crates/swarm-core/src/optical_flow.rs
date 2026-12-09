@@ -268,5 +268,15 @@ mod tests {
                 Err(OpticalFlowError::NonPositiveParameter)
             );
         }
+        let nan_flow = FlowVector { dx: f32::NAN, dy: 0.0 };
+        let inf_flow = FlowVector { dx: 0.0, dy: f32::INFINITY };
+        assert_eq!(
+            estimate_ego_velocity(nan_flow, 10.0, 500.0, 0.1),
+            Err(OpticalFlowError::NonPositiveParameter)
+        );
+        assert_eq!(
+            estimate_ego_velocity(inf_flow, 10.0, 500.0, 0.1),
+            Err(OpticalFlowError::NonPositiveParameter)
+        );
     }
 }
