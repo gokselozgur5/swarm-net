@@ -58,3 +58,21 @@ def test_slam_2d_pos_inf_is_miss_and_marks_endpoint_free():
     slam.update_scan((0.5, 0.5, 0.0), [(0.0, float("inf"))])
     assert slam.occupied_cells(threshold=0.6) == []
     assert grid.probability(5, 0) < 0.5
+
+
+def test_occupancy_grid_rejects_invalid_resolution_or_dimensions():
+    import pytest
+
+    with pytest.raises(ValueError):
+        OccupancyGrid2D(width=10, height=10, resolution=0.0)
+    with pytest.raises(ValueError):
+        OccupancyGrid2D(width=0, height=10, resolution=1.0)
+
+
+def test_slam_2d_skips_non_finite_pose_and_angle():
+    grid = OccupancyGrid2D(width=10, height=10, resolution=1.0)
+    slam = Slam2D(grid=grid, max_range=5.0)
+    before = [row[:] for row in grid.grid]
+    slam.update_scan((float("nan"), 0.5, 0.0), [(0.0, 2.0)])
+    slam.update_scan((0.5, 0.5, 0.0), [(float("nan"), 2.0), (float("inf"), 2.0)])
+    assert grid.grid == before
