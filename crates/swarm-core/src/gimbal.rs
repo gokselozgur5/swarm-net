@@ -255,4 +255,13 @@ mod tests {
             assert!(GimbalController::new(cfg).is_err());
         }
     }
+
+    #[test]
+    fn point_at_non_finite_returns_default() {
+        let nan_vec = Vec3::new(f64::NAN, 1.0, 2.0);
+        let inf_vec = Vec3::new(f64::INFINITY, 0.0, 0.0);
+        assert_eq!(point_at(nan_vec, Vec3::ZERO), GimbalAngles::default());
+        assert_eq!(point_at(Vec3::ZERO, nan_vec), GimbalAngles::default());
+        assert_eq!(point_at(inf_vec, inf_vec), GimbalAngles::default());
+    }
 }
