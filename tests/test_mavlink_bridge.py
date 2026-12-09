@@ -74,3 +74,44 @@ def test_encode_payload_length_boundary() -> None:
     assert decode_frame(encode_frame(0, payload))[-1] == payload
     with pytest.raises(ValueError):
         encode_frame(0, bytes(256))
+
+
+def test_decode_command_long_zero_trimmed_payload() -> None:
+    full_payload = decode_frame(
+        encode_command_long(command=400, target_system=1, target_component=1, confirmation=0, params=(1.0,) + (0.0,) * 6)
+    )[-1]
+    trimmed_32 = full_payload.rstrip(b"\x00")
+    assert len(trimmed_32) == 32
+    _, _, _, msg_id, payload = decode_frame(encode_frame(MSG_COMMAND_LONG, trimmed_32))
+    assert msg_id == MSG_COMMAND_LONG
+    decoded = decode_command_long(payload)
+    assert decoded["command"] == 400
+    assert decoded["target_system"] == 1
+    assert decoded["target_component"] == 1
+    assert decoded["confirmation"] == 0
+    assert decoded["params"] == pytest.approx((1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
+
+    broadcast_full = decode_frame(
+        encode_command_long(command=22, target_system=1, target_component=0, confirmation=0)
+    )[-1]
+    trimmed_31 = broadcast_full.rstrip(b"\x00")
+    assert len(trimmed_31) == 31
+    decoded_bcast = decode_command_long(trimmed_31)
+    assert decoded_bcast["command"] == 22
+    assert decoded_bcast["target_component"] == 0
+    assert decoded_bcast["confirmation"] == 0
+
+
+def test_decode_zero_trimmed_and_extended_payloads() -> None:
+    hb_trimmed = decode_frame(encode_heartbeat(custom_mode=7, mav_type=2, autopilot=3, base_mode=0, system_status=0, mavlink_version=0))[-1].rstrip(b"\x00")
+    hb = decode_heartbeat(hb_trimmed)
+    assert hb["custom_mode"] == 7
+    assert hb["mavlink_version"] == 0
+
+    pos_trimmed = decode_frame(encode_set_position_target_local_ned(time_boot_ms=50, x=1.0, y=0.0, z=0.0, type_mask=0, target_system=0, target_component=0, coordinate_frame=0))[-1].rstrip(b"\x00")
+    pos = decode_set_position_target_local_ned(pos_trimmed)
+    assert pos["time_boot_ms"] == 50
+    assert pos["coordinate_frame"] == 0
+
+    extended = decode_frame(encode_heartbeat(custom_mode=9))[-1] + b"\xaa\xbb"
+    assert decode_heartbeat(extended)["custom_mode"] == 9
