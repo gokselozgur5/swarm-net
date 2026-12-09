@@ -123,6 +123,13 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
             if !grid.is_walkable(next) {
                 continue;
             }
+            if dx != 0
+                && dy != 0
+                && (!grid.is_walkable(GridCell::new(current.cell.x + dx, current.cell.y))
+                    || !grid.is_walkable(GridCell::new(current.cell.x, current.cell.y + dy)))
+            {
+                continue;
+            }
             let tentative_g = current.g_cost + step_cost;
             if tentative_g < *g_score.get(&next).unwrap_or(&i32::MAX) {
                 came_from.insert(next, current.cell);
