@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -14,6 +15,14 @@ class PIDGains:
     kd: float = 0.0
     integral_limit: float = 10.0
     output_limit: float | None = None
+
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.integral_limit) or self.integral_limit < 0.0:
+            raise ValueError("integral_limit must be finite and non-negative")
+        if self.output_limit is not None and (
+            not math.isfinite(self.output_limit) or self.output_limit < 0.0
+        ):
+            raise ValueError("output_limit must be finite and non-negative")
 
 
 class AxisPID:
