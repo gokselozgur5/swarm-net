@@ -689,6 +689,10 @@ pub mod crash_impact_detector;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
+pub mod carrot_chasing_path;
+pub use carrot_chasing_path::{
+    CarrotChasingConfig, CarrotChasingError, CarrotChasingOutput, Point2D,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
