@@ -72,3 +72,16 @@ def test_rejects_non_numeric_tokens_as_dsl_validation_error(dsl):
 def test_rejects_extra_rtl_arguments():
     with pytest.raises(DslValidationError, match="Line 2:"):
         parse_mission_dsl("HOLD 1\nRTL now please")
+
+
+def test_grammar_split_is_documented_and_rust_commands_are_rejected():
+    from pathlib import Path
+
+    doc_path = Path(__file__).resolve().parents[1] / "docs" / "MISSION_DSL.md"
+    assert doc_path.is_file(), "docs/MISSION_DSL.md must document the Python/Rust DSL split"
+    text = doc_path.read_text(encoding="utf-8")
+    for token in ("swarm_net/mission_dsl.py", "crates/swarm-core/src/mission_dsl.rs", "TAKEOFF", "FORMATION"):
+        assert token in text
+
+    with pytest.raises(DslValidationError, match="Line 1: unknown command 'TAKEOFF'"):
+        parse_mission_dsl("TAKEOFF 10\nWAYPOINT 10 20 30 5\nLAND")
