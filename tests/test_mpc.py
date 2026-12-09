@@ -2,6 +2,8 @@
 
 import math
 
+import pytest
+
 from swarm_net.mpc import MPCConfig, MPCState, MPCTracker
 
 
@@ -31,3 +33,14 @@ def test_track_converges_toward_target() -> None:
     final_dist = math.hypot(traj[-1].x - 5.0, traj[-1].y - 3.0)
     init_dist = math.hypot(initial.x - 5.0, initial.y - 3.0)
     assert final_dist < init_dist * 0.25
+
+
+def test_config_rejects_invalid_bounds() -> None:
+    with pytest.raises(ValueError):
+        MPCConfig(horizon=0)
+    with pytest.raises(ValueError):
+        MPCConfig(dt=0.0)
+    with pytest.raises(ValueError):
+        MPCConfig(max_accel=-1.0)
+    with pytest.raises(ValueError):
+        MPCConfig(r_acc=-0.1)
