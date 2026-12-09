@@ -46,3 +46,53 @@ pub fn evaluate_slot_drift(config: &TdmaSlotDriftConfig) -> Result<TdmaSlotDrift
         collides,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nominal_margin_does_not_collide() {
+        let cfg = TdmaSlotDriftConfig {
+            slot_duration_ms: 20.0,
+            guard_band_ms: 2.0,
+            max_drift_ppm: 20.0,
+            sync_interval_s: 10.0,
+        };
+        let rep = evaluate_slot_drift(&cfg).unwrap();
+        assert!((rep.worst_case_drift_ms - 0.4).abs() < 1e-9);
+        assert!((rep.remaining_margin_ms - 1.6).abs() < 1e-9);
+        assert!(!rep.collides);
+    }
+
+    #[test]
+    fn excessive_drift_triggers_collision() {
+        let cfg = TdmaSlotDriftConfig {
+            slot_duration_ms: 10.0,
+            guard_band_ms: 1.0,
+            max_drift_ppm: 50.0,
+            sync_interval_s: 15.0,
+        };
+        let rep = evaluate_slot_drift(&cfg).unwrap();
+        assert!(rep.remaining_margin_ms < 0.0);
+        assert!(rep.collides);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let bad = TdmaSlotDriftConfig {
+            slot_duration_ms: 0.0,
+            guard_band_ms: 1.0,
+            max_drift_ppm: 10.0,
+            sync_interval_s: 1.0,
+        };
+        assert!(evaluate_slot_drift(&bad).is_err());
+        let nan_cfg = TdmaSlotDriftConfig {
+            slot_duration_ms: 10.0,
+            guard_band_ms: f64::NAN,
+            max_drift_ppm: 10.0,
+            sync_interval_s: 1.0,
+        };
+        assert!(evaluate_slot_drift(&nan_cfg).is_err());
+    }
+}
