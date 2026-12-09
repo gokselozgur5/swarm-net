@@ -1,5 +1,8 @@
 """Unit tests for ADS-B / RemoteID broadcast and CPA conflict alert."""
 
+import math
+import pytest
+
 from swarm_net.adsb import (
     AdsbBroadcast,
     compute_cpa,
@@ -40,3 +43,10 @@ def test_cpa_zero_relative_velocity():
     t_cpa, d_cpa = compute_cpa(Vec3(0.0, 0.0, 0.0), Vec3(5.0, 0.0, 0.0), Vec3(0.0, 12.0, 0.0), Vec3(5.0, 0.0, 0.0))
     assert t_cpa == 0.0
     assert abs(d_cpa - 12.0) < 1e-6
+
+
+def test_cpa_rejects_nonfinite_inputs():
+    with pytest.raises(ValueError, match="finite"):
+        compute_cpa(Vec3(math.nan, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="finite"):
+        compute_cpa(Vec3(0.0, 0.0, 0.0), Vec3(0.0, math.inf, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))
