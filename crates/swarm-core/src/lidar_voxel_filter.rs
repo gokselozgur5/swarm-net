@@ -51,7 +51,79 @@ pub fn downsample_voxel_grid(
         .into_values()
         .map(|(sx, sy, sz, n)| {
             let denom = n as f64;
-            Point3D { x: sx / denom, y: sy / denom, z: sz / denom }
+            Point3D {
+                x: sx / denom,
+                y: sy / denom,
+                z: sz / denom,
+            }
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_voxel_size() {
+        let pts = [Point3D {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        }];
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let err = downsample_voxel_grid(&pts, VoxelConfig { voxel_size: bad }).unwrap_err();
+            assert_eq!(err, VoxelFilterError::InvalidVoxelSize);
+        }
+    }
+
+    #[test]
+    fn downsamples_centroids_and_filters_non_finite() {
+        let pts = [
+            Point3D {
+                x: 0.1,
+                y: 0.2,
+                z: 0.3,
+            },
+            Point3D {
+                x: 0.3,
+                y: 0.4,
+                z: 0.5,
+            },
+            Point3D {
+                x: f64::NAN,
+                y: 0.0,
+                z: 0.0,
+            },
+            Point3D {
+                x: 1.5,
+                y: 1.5,
+                z: f64::INFINITY,
+            },
+            Point3D {
+                x: 1.2,
+                y: 1.4,
+                z: 1.6,
+            },
+        ];
+        let out = downsample_voxel_grid(&pts, VoxelConfig { voxel_size: 1.0 }).unwrap();
+        assert_eq!(out.len(), 2);
+        assert!((out[0].x - 0.2).abs() < 1e-12);
+        assert!((out[0].y - 0.3).abs() < 1e-12);
+        assert!((out[0].z - 0.4).abs() < 1e-12);
+        assert_eq!(
+            out[1],
+            Point3D {
+                x: 1.2,
+                y: 1.4,
+                z: 1.6
+            }
+        );
+    }
+
+    #[test]
+    fn empty_input_returns_empty() {
+        let out = downsample_voxel_grid(&[], VoxelConfig { voxel_size: 0.5 }).unwrap();
+        assert!(out.is_empty());
+    }
 }
