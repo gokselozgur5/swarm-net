@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import logging
 import os
+import re
 import readline  # noqa: F401 - enables arrow-key history in input()
 import threading
 from typing import Any
@@ -23,27 +24,31 @@ DEFAULT_ENDPOINT: str | None = None
 DEFAULT_MODEL = "qwen3-coder:30b"
 _SCHEMA_HINT = (
     'Return ONLY valid JSON (no markdown, no backticks) matching: '
-    '{"mission_name": str, "drone_count": int, "formation": "grid"|"v_wedge"|"circle"|"line", '
+    '{"mission_name": str, "drone_count": int, "formation": "grid"|"v_formation"|"circle"|"line", '
     '"waypoints": [{"task_id": str, "x": float, "y": float, "z": float, "priority": int}]}. '
     "Use (0, 0, 1.5) for home/return commands. Mission: "
 )
+_HOME_INTENT_RE = re.compile(r"\b(?:home|return|rtb|eve)\b")
+_HOME_TARGET = (0.0, 0.0, 1.5)
 
 
 def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any]) -> dict[str, Any]:
     """Query Thor LLMPlanner and update shared Foxglove mission state in place."""
-    plan = planner.plan(_SCHEMA_HINT + prompt)
+    plan = planner.plan(prompt, schema_hint=_SCHEMA_HINT)
     wp = plan.waypoints[0]
     lower_p = prompt.lower()
+    is_home = bool(_HOME_INTENT_RE.search(lower_p))
     formation = "line" if "line" in lower_p else ("circle" if "circle" in lower_p or "orbit" in lower_p else plan.formation)
-    state["goal"] = "return" if "home" in lower_p or "eve" in lower_p else plan.mission_name
+    tx, ty, tz = _HOME_TARGET if is_home else (wp.x, wp.y, wp.z)
+    state["goal"] = "return" if is_home else plan.mission_name
     state["formation"] = formation
-    state["target_x"] = wp.x
-    state["target_y"] = wp.y
-    state["target_z"] = wp.z
+    state["target_x"] = tx
+    state["target_y"] = ty
+    state["target_z"] = tz
     if state.get("sim") is not None:
         from swarm_net.models import Task, Vec3
-        state["sim"].tasks["active"] = Task(task_id="active", target=Vec3(wp.x, wp.y, wp.z))
-    return {"mission": plan.mission_name, "formation": formation, "target": (wp.x, wp.y, wp.z)}
+        state["sim"].tasks["active"] = Task(task_id="active", target=Vec3(tx, ty, tz))
+    return {"mission": plan.mission_name, "formation": formation, "target": (tx, ty, tz)}
 
 
 async def _serve_ws(

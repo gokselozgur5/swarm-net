@@ -155,7 +155,7 @@ class LLMPlanner:
         self.api_key = api_key
         self.timeout_s = timeout_s
 
-    def plan(self, prompt: str) -> MissionPlan:
+    def plan(self, prompt: str, schema_hint: str = "") -> MissionPlan:
         """Convert natural language prompt into a validated MissionPlan."""
         if not prompt or not prompt.strip():
             raise ValueError("prompt must be non-empty")
@@ -163,7 +163,7 @@ class LLMPlanner:
         if not endpoint:
             return _offline_parse(prompt)
         try:
-            raw = self._query_backend(prompt, endpoint)
+            raw = self._query_backend(schema_hint + prompt, endpoint)
             return validate_mission_plan(raw)
         except (
             urlerror.URLError,
