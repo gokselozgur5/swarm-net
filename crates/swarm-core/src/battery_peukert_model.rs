@@ -55,3 +55,33 @@ impl PeukertBatteryConfig {
         })
     }
 }
+
+impl PeukertBatteryConfig {
+    /// Returns effective capacity in ampere-hours under `current_draw_a`.
+    pub fn effective_capacity_ah(&self, current_draw_a: f64) -> Result<f64, PeukertError> {
+        if !current_draw_a.is_finite() || current_draw_a <= 0.0 {
+            return Err(PeukertError::InvalidCurrentDraw);
+        }
+        let rated_current_a = self.nominal_capacity_ah / self.rated_hours;
+        let ratio = rated_current_a / current_draw_a;
+        Ok(self.nominal_capacity_ah * ratio.powf(self.peukert_exponent - 1.0))
+    }
+
+    /// Estimates effective capacity and remaining runtime for `soc` in `[0.0, 1.0]`.
+    pub fn estimate_runtime(
+        &self,
+        current_draw_a: f64,
+        soc: f64,
+    ) -> Result<PeukertEstimate, PeukertError> {
+        if !soc.is_finite() || !(0.0..=1.0).contains(&soc) {
+            return Err(PeukertError::InvalidStateOfCharge);
+        }
+        let effective_capacity_ah = self.effective_capacity_ah(current_draw_a)?;
+        let remaining_hours = (effective_capacity_ah / current_draw_a) * soc;
+        Ok(PeukertEstimate {
+            effective_capacity_ah,
+            remaining_hours,
+            remaining_seconds: remaining_hours * 3600.0,
+        })
+    }
+}
