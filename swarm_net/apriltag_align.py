@@ -8,8 +8,10 @@ import math
 
 def clamp(value: float, limit: float) -> float:
     """Clamp value symmetrically to [-limit, limit]."""
-    if limit < 0.0:
-        raise ValueError("limit must be non-negative")
+    if not math.isfinite(limit) or limit < 0.0:
+        raise ValueError("limit must be finite and non-negative")
+    if math.isnan(value):
+        raise ValueError("value must not be NaN")
     return max(-limit, min(limit, value))
 
 
@@ -56,7 +58,8 @@ class AprilTagAlignController:
 
     def compute_command(self, obs: AprilTagObservation) -> AlignCommand:
         """Compute bounded velocity and yaw-rate command from observation."""
-        if not obs.valid or obs.altitude_m <= 0.0:
+        fields = (obs.dx_m, obs.dy_m, obs.altitude_m, obs.yaw_err_rad)
+        if not obs.valid or not all(math.isfinite(v) for v in fields) or obs.altitude_m <= 0.0:
             return AlignCommand(0.0, 0.0, 0.0, 0.0, aligned=False)
 
         vx = clamp(self.config.kp_xy * obs.dx_m, self.config.max_vel_mps)
