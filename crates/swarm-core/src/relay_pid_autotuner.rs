@@ -43,3 +43,44 @@ impl RelayConfig {
         Ok(())
     }
 }
+
+pub fn synthesize_gains(ku: f64, tu: f64, rule: TuningRule) -> PidGains {
+    let (kp, ki, kd) = match rule {
+        TuningRule::ZieglerNichols => (0.6 * ku, 1.2 * ku / tu, 0.075 * ku * tu),
+        TuningRule::TyreusLuyben => {
+            let kp = ku / 2.2;
+            (kp, kp / (2.2 * tu), kp * (tu / 6.3))
+        }
+    };
+    PidGains { kp, ki, kd, ku, tu }
+}
+
+pub fn autotune_relay(samples: &[(f64, f64)], cfg: RelayConfig) -> Result<PidGains, AutotuneError> {
+    cfg.validate()?;
+    let mut high = false;
+    let mut crossings = Vec::new();
+    let (mut min_y, mut max_y) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &(t, y) in samples {
+        if !t.is_finite() || !y.is_finite() {
+            return Err(AutotuneError::InvalidConfig);
+        }
+        min_y = min_y.min(y);
+        max_y = max_y.max(y);
+        if !high && y > cfg.hysteresis {
+            high = true;
+            crossings.push(t);
+        } else if high && y < -cfg.hysteresis {
+            high = false;
+        }
+    }
+    if crossings.len() < cfg.min_cycles + 1 {
+        return Err(AutotuneError::InsufficientCycles);
+    }
+    let a = 0.5 * (max_y - min_y);
+    if a <= 0.0 {
+        return Err(AutotuneError::ZeroAmplitude);
+    }
+    let tu = (crossings[crossings.len() - 1] - crossings[0]) / (crossings.len() - 1) as f64;
+    let ku = (4.0 * cfg.relay_amplitude) / (std::f64::consts::PI * a);
+    Ok(synthesize_gains(ku, tu, cfg.rule))
+}
