@@ -153,6 +153,8 @@ def compute_cold_derating(
 ) -> float:
     """Compute piecewise-linear discharge derating factor in [min_derate_factor, 1.0]."""
     validate_battery_heater_config(cfg)
+    if not math.isfinite(temp_c):
+        raise ValueError("temp_c must be finite")
     if temp_c >= cfg.derate_below_temp_c:
         return 1.0
     if temp_c <= cfg.severe_cold_temp_c:
@@ -171,6 +173,8 @@ def step_heater_thermal_plant(
 ) -> float:
     """Advance pack temperature over dt_s using a single-node RC thermal model."""
     validate_battery_heater_config(cfg)
+    if not all(math.isfinite(v) for v in (temp_c, ambient_c, heater_power_w, dt_s)):
+        raise ValueError("temp_c, ambient_c, heater_power_w, and dt_s must be finite")
     if dt_s <= 0.0 or heater_power_w < 0.0:
         raise ValueError("dt_s must be positive and heater_power_w non-negative")
     cooling_w = (temp_c - ambient_c) / cfg.thermal_resistance_k_per_w
