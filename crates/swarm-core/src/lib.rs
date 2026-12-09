@@ -171,7 +171,9 @@ pub use apriltag::{
 };
 pub use auction::{assign_tasks, Bid, TaskAssignment};
 pub use audit::{AuditEntry, AuditLog, AuditSeverity};
-pub use avoidance::{pairwise_repulsion, separation_vector, AvoidanceConfig};
+pub use avoidance::{
+    pairwise_repulsion, pairwise_repulsion_with_ids, separation_vector, AvoidanceConfig,
+};
 pub use baro::{
     calibrate_qnh, pressure_to_altitude, BaroAltimeter, BaroConfig, BaroError, BaroReading,
     ISA_SEA_LEVEL_HPA,
