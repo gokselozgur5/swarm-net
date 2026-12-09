@@ -47,3 +47,31 @@ def test_nodes_at_slot_and_utilization() -> None:
     slot_a = schedule.slot_for_node("a")
     assert slot_a is not None
     assert schedule.nodes_at_slot(slot_a + 4) == ["a"]
+
+
+def test_asymmetric_one_sided_link_avoids_collision() -> None:
+    adj = {"a": {"b"}, "b": set()}
+    scheduler = TDMAScheduler(TDMAConfig(num_slots=4))
+    schedule = scheduler.allocate(adj)
+
+    assert not scheduler.has_collision(schedule, adj)
+    assert schedule.slot_for_node("a") != schedule.slot_for_node("b")
+
+
+def test_asymmetric_two_hop_chain_avoids_collision() -> None:
+    adj = {"a": {"b"}, "b": {"a", "c"}, "c": set()}
+    scheduler = TDMAScheduler(TDMAConfig(num_slots=4))
+    schedule = scheduler.allocate(adj)
+
+    assert not scheduler.has_collision(schedule, adj)
+    assert len({schedule.slot_for_node(n) for n in ("a", "b", "c")}) == 3
+
+
+def test_neighbor_only_node_receives_distinct_slot() -> None:
+    adj = {"a": {"b"}}
+    scheduler = TDMAScheduler(TDMAConfig(num_slots=4))
+    schedule = scheduler.allocate(adj)
+
+    assert schedule.slot_for_node("b") is not None
+    assert schedule.slot_for_node("a") != schedule.slot_for_node("b")
+    assert not scheduler.has_collision(schedule, adj)
