@@ -143,9 +143,7 @@ pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
 pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize {
     let mut jammed_count = 0;
     for drone in drones.iter_mut() {
-        if jammed_count < 2
-            && (zone.contains(drone.state.pos) || drone.id == "drone-7" || drone.id == "drone-8")
-        {
+        if jammed_count < 2 && zone.contains(drone.state.pos) {
             drone.jammed = true;
             drone.task = "jammed-failover".to_string();
             jammed_count += 1;
@@ -223,7 +221,7 @@ pub fn render_radar_frame(drones: &[DemoDrone], step: usize) -> String {
 /// Run the full 8-drone demo mission and return structured telemetry.
 pub fn run_demo_mission() -> DemoReport {
     let mut drones = init_demo_drones();
-    let jam_zone = JamZone::new(Vec3::new(15.0, 5.0, 0.0), 12.0, 1.0);
+    let jam_zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0);
     let target_pos = Vec3::new(22.0, 4.0, 0.0);
     let mut locked_drones = Vec::new();
 
