@@ -82,3 +82,47 @@ pub fn solve_tcas_advisory(
         TcasAdvisory::Descend
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clear_on_nan_or_diverging() {
+        let cfg = TcasConfig::default();
+        assert_eq!(
+            solve_tcas_advisory(f64::NAN, -50.0, 1000.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::Clear
+        );
+        assert_eq!(
+            solve_tcas_advisory(2000.0, 10.0, 1000.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::Clear
+        );
+    }
+
+    #[test]
+    fn ta_and_ra_climb_descend() {
+        let cfg = TcasConfig::default();
+        assert_eq!(
+            solve_tcas_advisory(3000.0, -100.0, 1000.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::TrafficAdvisory
+        );
+        assert_eq!(
+            solve_tcas_advisory(1000.0, -100.0, 1020.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::Climb
+        );
+        assert_eq!(
+            solve_tcas_advisory(1000.0, -100.0, 980.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::Descend
+        );
+    }
+
+    #[test]
+    fn level_off_when_vertically_separated() {
+        let cfg = TcasConfig::default();
+        assert_eq!(
+            solve_tcas_advisory(500.0, -100.0, 1200.0, 0.0, 1000.0, 0.0, &cfg),
+            TcasAdvisory::LevelOff
+        );
+    }
+}
