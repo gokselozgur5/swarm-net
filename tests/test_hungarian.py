@@ -1,5 +1,7 @@
 """Unit tests for the Hungarian task-to-drone assignment solver."""
 
+import math
+
 import pytest
 
 from swarm_net.hungarian import AssignmentResult, solve_assignment
@@ -46,3 +48,18 @@ def test_rectangular_more_tasks_than_drones() -> None:
 def test_ragged_matrix_raises() -> None:
     with pytest.raises(ValueError, match="rectangular"):
         solve_assignment([[1.0, 2.0], [3.0]])
+
+
+@pytest.mark.parametrize(
+    "matrix",
+    [
+        [[1.0, 2.0], [math.nan, 3.0]],
+        [[-math.inf]],
+        [[math.inf]],
+        [[1.0, 2.0], [math.nan, math.nan]],
+        [[math.inf, 1.0], [math.inf, 2.0]],
+    ],
+)
+def test_non_finite_cost_matrix_raises(matrix: list[list[float]]) -> None:
+    with pytest.raises(ValueError, match="finite"):
+        solve_assignment(matrix)
