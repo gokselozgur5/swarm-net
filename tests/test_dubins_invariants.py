@@ -78,3 +78,27 @@ def test_scale_invariance_with_turn_radius(scale: float) -> None:
     )
     assert p_base.word == p_scaled.word
     assert math.isclose(p_scaled.total_length, p_base.total_length * scale, rel_tol=1e-9)
+
+
+def test_coincident_poses_degenerate_cases() -> None:
+    pose = (3.0, -4.0, 0.8)
+    same = plan_dubins_path(pose, pose, turn_radius=2.0)
+    assert math.isclose(same.total_length, 0.0, abs_tol=1e-9)
+    samples = sample_dubins_path(pose, same, step_size=0.5)
+    assert len(samples) == 1
+    assert math.isclose(samples[0][0], pose[0], abs_tol=1e-9)
+    assert math.isclose(samples[0][1], pose[1], abs_tol=1e-9)
+
+    flipped = (pose[0], pose[1], pose[2] + math.pi)
+    turn_in_place = plan_dubins_path(pose, flipped, turn_radius=2.0)
+    assert turn_in_place.total_length > 0.0
+    end_x, end_y, end_yaw = sample_dubins_path(pose, turn_in_place, step_size=0.2)[-1]
+    assert math.isclose(end_x, flipped[0], abs_tol=1e-6)
+    assert math.isclose(end_y, flipped[1], abs_tol=1e-6)
+    assert _angle_diff(end_yaw, flipped[2]) < 1e-6
+
+
+@pytest.mark.parametrize("bad_radius", [0.0, -1.0, float("nan"), float("inf")])
+def test_invalid_turn_radius_raises(bad_radius: float) -> None:
+    with pytest.raises(ValueError, match="turn_radius"):
+        plan_dubins_path((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), bad_radius)
