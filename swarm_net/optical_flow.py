@@ -69,6 +69,19 @@ class OpticalFlowEstimator:
 
     def update(self, sample: OpticalFlowSample) -> FlowEstimate:
         """Integrate one optical flow sample if quality meets threshold."""
+        if not all(
+            math.isfinite(v)
+            for v in (
+                sample.flow_x_rad_s,
+                sample.flow_y_rad_s,
+                sample.gyro_x_rad_s,
+                sample.gyro_y_rad_s,
+                sample.altitude_m,
+                sample.quality,
+                sample.dt_s,
+            )
+        ):
+            return FlowEstimate(0.0, 0.0, self.pos_x_m, self.pos_y_m, self.drift_radius_m, False)
         if sample.quality < self.min_quality or sample.dt_s <= 0.0:
             return FlowEstimate(0.0, 0.0, self.pos_x_m, self.pos_y_m, self.drift_radius_m, False)
         vx, vy = estimate_velocity(sample)
