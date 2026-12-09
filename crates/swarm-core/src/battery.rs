@@ -61,7 +61,10 @@ impl BatteryModel {
     }
 
     pub fn percentage(&self) -> f64 {
-        if self.config.capacity_mah <= 0.0 {
+        if !self.config.capacity_mah.is_finite() || self.config.capacity_mah <= 0.0 {
+            return 0.0;
+        }
+        if !self.state.remaining_mah.is_finite() {
             return 0.0;
         }
         ((self.state.remaining_mah / self.config.capacity_mah) * 100.0).clamp(0.0, 100.0)
@@ -81,6 +84,9 @@ impl BatteryModel {
     }
 
     pub fn step(&mut self, dt_secs: f64, load_amps: f64) -> BatteryStatus {
+        if !dt_secs.is_finite() || !load_amps.is_finite() {
+            return self.status();
+        }
         let amps = load_amps.max(0.0);
         let consumed_mah = amps * (dt_secs.max(0.0) / 3600.0) * 1000.0;
         self.state.remaining_mah = (self.state.remaining_mah - consumed_mah).max(0.0);
@@ -90,7 +96,11 @@ impl BatteryModel {
 
     pub fn remaining_flight_secs(&self) -> f64 {
         let amps = self.state.current_amps.max(self.config.hover_draw_amps);
-        if amps <= 0.0 || self.state.remaining_mah <= 0.0 {
+        if !amps.is_finite()
+            || !self.state.remaining_mah.is_finite()
+            || amps <= 0.0
+            || self.state.remaining_mah <= 0.0
+        {
             return 0.0;
         }
         (self.state.remaining_mah / 1000.0) / amps * 3600.0
