@@ -148,4 +148,49 @@ mod tests {
         let clamped = fence.clamp_position(Vec3::new(8.0, -10.0, 15.0));
         assert_eq!(clamped, Vec3::new(5.0, -5.0, 10.0));
     }
+
+    #[test]
+    fn clamp_and_contains_handle_inverted_nan_and_negative_bounds() {
+        let swapped_aabb = Geofence::new(GeofenceShape::Aabb {
+            min: Vec3::new(5.0, -5.0, 0.0),
+            max: Vec3::new(-5.0, 5.0, 10.0),
+        });
+        assert!(swapped_aabb.contains(Vec3::new(0.0, 0.0, 5.0)));
+        assert_eq!(
+            swapped_aabb.clamp_position(Vec3::new(0.0, 0.0, 5.0)),
+            Vec3::new(0.0, 0.0, 5.0)
+        );
+
+        let inverted_cyl = Geofence::new(GeofenceShape::Cylinder {
+            center: Vec3::new(0.0, 0.0, 0.0),
+            radius: 10.0,
+            min_z: 50.0,
+            max_z: 0.0,
+        });
+        assert!(inverted_cyl.contains(Vec3::new(0.0, 0.0, 25.0)));
+        assert_eq!(
+            inverted_cyl.clamp_position(Vec3::new(0.0, 0.0, 25.0)),
+            Vec3::new(0.0, 0.0, 25.0)
+        );
+
+        let nan_aabb = Geofence::new(GeofenceShape::Aabb {
+            min: Vec3::new(f64::NAN, -5.0, 0.0),
+            max: Vec3::new(5.0, 5.0, 10.0),
+        });
+        let nan_clamped = nan_aabb.clamp_position(Vec3::new(0.0, 0.0, 5.0));
+        assert!(nan_clamped.x.is_nan());
+        assert_eq!((nan_clamped.y, nan_clamped.z), (0.0, 5.0));
+
+        let neg_cyl = Geofence::new(GeofenceShape::Cylinder {
+            center: Vec3::new(0.0, 0.0, 0.0),
+            radius: -10.0,
+            min_z: 0.0,
+            max_z: 10.0,
+        });
+        assert!(!neg_cyl.contains(Vec3::new(5.0, 0.0, 5.0)));
+        assert_eq!(
+            neg_cyl.clamp_position(Vec3::new(20.0, 0.0, 5.0)),
+            Vec3::new(0.0, 0.0, 5.0)
+        );
+    }
 }
