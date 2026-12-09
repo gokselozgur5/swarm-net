@@ -524,5 +524,8 @@ pub use formation_leader_elect::{
 pub mod gnss_raim_fault;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 
+pub mod utm_corridor_booking;
+pub use utm_corridor_booking::{BookingConfig, BookingError, CorridorSlot};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
