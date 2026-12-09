@@ -125,8 +125,8 @@ pub struct WrenchCommand {
 /// Bitmask tracking operational status for up to six airframe rotors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RotorHealthMask {
+    airframe: AirframeType,
     mask: u8,
-    rotor_count: usize,
 }
 
 impl RotorHealthMask {
@@ -138,20 +138,17 @@ impl RotorHealthMask {
                 "mask sets bits outside airframe",
             ));
         }
-        Ok(Self {
-            mask,
-            rotor_count: airframe.rotor_count(),
-        })
+        Ok(Self { airframe, mask })
     }
 
     /// Returns true if the indexed rotor is healthy.
     pub fn is_healthy(&self, idx: usize) -> bool {
-        idx < self.rotor_count && ((self.mask >> idx) & 1) == 1
+        idx < self.airframe.rotor_count() && ((self.mask >> idx) & 1) == 1
     }
 
     /// Returns the number of healthy rotors.
     pub fn healthy_count(&self) -> usize {
-        (self.mask & ((1u8 << self.rotor_count) - 1)).count_ones() as usize
+        (self.mask & self.airframe.full_mask()).count_ones() as usize
     }
 
     /// Returns the underlying raw bitmask.
@@ -381,6 +378,11 @@ pub fn evaluate_rotor_fault(
     desired: WrenchCommand,
 ) -> Result<AllocationResult, RotorFaultError> {
     config.validate()?;
+    if mask.airframe != config.airframe {
+        return Err(RotorFaultError::InvalidMask(
+            "mask airframe does not match config",
+        ));
+    }
     let w = [
         desired.thrust_n,
         desired.roll_nm,
