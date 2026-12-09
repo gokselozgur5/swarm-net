@@ -306,6 +306,8 @@ def validate_bearing_observation(obs: BearingObservation) -> None:
         raise ValueError(f"bearing observation from {obs.observer_id!r} confidence must be > 0")
     if abs(obs.elevation_rad) > 0.5 * math.pi + 1e-9:
         raise ValueError(f"bearing observation from {obs.observer_id!r} elevation out of range")
+    if obs.timestamp_s is not None and not math.isfinite(obs.timestamp_s):
+        raise ValueError(f"bearing observation from {obs.observer_id!r} timestamp_s must be finite")
 
 
 def _geometry_spread(observations: Sequence[BearingObservation], rays: Sequence[Vec3]) -> tuple[float, float]:
@@ -482,6 +484,8 @@ class OpticalBeaconTracker:
 
     def prune(self, min_timestamp_s: float, beacon_id: Optional[int] = None) -> int:
         """Drop timestamped bearings older than min_timestamp_s and return removed count."""
+        if not math.isfinite(min_timestamp_s):
+            raise ValueError("min_timestamp_s must be finite")
         removed = 0
         for bid in ([beacon_id] if beacon_id is not None else list(self._observations)):
             per_obs = self._observations.get(bid, {})
