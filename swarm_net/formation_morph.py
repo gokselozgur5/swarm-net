@@ -51,8 +51,8 @@ def compute_corridor_slots(
     corridor_width: float | None = None,
 ) -> list[Vec3]:
     """Generate formation slots laterally compressed to fit corridor_width if set."""
-    if corridor_width is not None and corridor_width <= 0.0:
-        raise ValueError("corridor_width must be positive")
+    if corridor_width is not None and (not math.isfinite(corridor_width) or corridor_width <= 0.0):
+        raise ValueError("corridor_width must be finite and positive")
     slots = generate_formation(kind, center, count, spacing=spacing, heading=heading)
     if corridor_width is None or len(slots) <= 1:
         return slots
@@ -155,8 +155,8 @@ def plan_transition_waypoints(
     """Generate collision-free linear or smoothstep transition waypoints."""
     if steps < 1:
         raise ValueError("steps must be >= 1")
-    if min_separation < 0.0:
-        raise ValueError("min_separation must be non-negative")
+    if not math.isfinite(min_separation) or min_separation < 0.0:
+        raise ValueError("min_separation must be finite and non-negative")
     ids = sorted(targets)
     if not ids:
         return {}, math.inf
