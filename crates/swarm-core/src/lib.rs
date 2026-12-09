@@ -666,7 +666,9 @@ pub use dronecan_crc_frame::{
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
 };
 pub mod ubx_nav_pvt_parser;
-pub use ubx_nav_pvt_parser::{fletcher8, validate_ubx_frame, UbxError, UbxNavPvt};
+pub use ubx_nav_pvt_parser::{
+    encode_nav_pvt, fletcher8, parse_nav_pvt, validate_ubx_frame, UbxError, UbxNavPvt,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
