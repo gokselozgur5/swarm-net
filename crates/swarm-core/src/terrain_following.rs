@@ -252,13 +252,13 @@ pub fn compute_climb_rate_cmd(
         let time_to_ridge = analysis.ridge_distance_m / horizontal_speed_mps;
         let floor_msl =
             analysis.max_terrain_elevation_m + config.min_agl_m + config.ridge_safety_margin_m;
-        ((floor_msl - current_msl_m) / time_to_ridge).max(0.0)
+        let needed_rate = (floor_msl - current_msl_m) / time_to_ridge;
+        (needed_rate > 0.0).then_some(needed_rate)
     } else {
-        0.0
+        None
     };
-    Ok(track_cmd
-        .max(ridge_ff)
-        .clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
+    let raw_cmd = ridge_ff.map_or(track_cmd, |ff| track_cmd.max(ff));
+    Ok(raw_cmd.clamp(-config.max_descent_rate_mps, config.max_climb_rate_mps))
 }
 
 /// Stateful terrain-following controller combining radar lookahead and AGL guarding.
