@@ -47,10 +47,17 @@ fn parse_f64(token: Option<&str>, name: &str, line: usize) -> Result<f64, DslErr
         line,
         message: format!("missing {name}"),
     })?;
-    raw.parse::<f64>().map_err(|_| DslError::ParseError {
+    let val = raw.parse::<f64>().map_err(|_| DslError::ParseError {
         line,
         message: format!("invalid {name}: '{raw}'"),
-    })
+    })?;
+    if !val.is_finite() {
+        return Err(DslError::ParseError {
+            line,
+            message: format!("non-finite {name}: '{raw}'"),
+        });
+    }
+    Ok(val)
 }
 
 /// Parse a multi-line mission DSL script into typed steps.
@@ -108,19 +115,32 @@ pub fn validate_mission(steps: &[MissionStep]) -> Result<(), DslError> {
     }
     for step in steps {
         match step {
-            MissionStep::Takeoff { altitude_m } if *altitude_m <= 0.0 => {
+            MissionStep::Takeoff { altitude_m }
+                if !altitude_m.is_finite() || !(*altitude_m > 0.0) =>
+            {
                 return Err(DslError::ValidationError(
-                    "takeoff altitude must be positive".into(),
+                    "takeoff altitude must be finite and positive".into(),
                 ));
             }
-            MissionStep::Waypoint { speed_mps, .. } if *speed_mps <= 0.0 => {
+            MissionStep::Waypoint { x, y, z, .. }
+                if !x.is_finite() || !y.is_finite() || !z.is_finite() =>
+            {
                 return Err(DslError::ValidationError(
-                    "waypoint speed must be positive".into(),
+                    "waypoint coordinates must be finite".into(),
                 ));
             }
-            MissionStep::Hover { duration_s } if *duration_s <= 0.0 => {
+            MissionStep::Waypoint { speed_mps, .. }
+                if !speed_mps.is_finite() || !(*speed_mps > 0.0) =>
+            {
                 return Err(DslError::ValidationError(
-                    "hover duration must be positive".into(),
+                    "waypoint speed must be finite and positive".into(),
+                ));
+            }
+            MissionStep::Hover { duration_s }
+                if !duration_s.is_finite() || !(*duration_s > 0.0) =>
+            {
+                return Err(DslError::ValidationError(
+                    "hover duration must be finite and positive".into(),
                 ));
             }
             _ => {}
