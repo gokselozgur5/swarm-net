@@ -658,6 +658,10 @@ pub use rssi_logdist_trilat::{
 };
 pub mod nmea_gga_parser;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
+pub mod dronecan_crc_frame;
+pub use dronecan_crc_frame::{
+    validate_frame_bytes, validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
