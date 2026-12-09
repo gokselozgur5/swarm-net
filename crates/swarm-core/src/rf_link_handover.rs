@@ -63,4 +63,82 @@ impl RfLinkHandover {
             pending_elapsed_s: 0.0,
         })
     }
+
+    /// Return the currently active relay index, if any.
+    pub fn active_relay(&self) -> Option<usize> {
+        self.active_relay
+    }
+
+    /// Reset active and pending handover state.
+    pub fn reset(&mut self) {
+        self.active_relay = None;
+        self.pending_relay = None;
+        self.pending_elapsed_s = 0.0;
+    }
+
+    /// Evaluate relay RSSI measurements over `dt_s` seconds and return a handover decision.
+    pub fn update(
+        &mut self,
+        rssi_dbm: &[f64],
+        dt_s: f64,
+    ) -> Result<HandoverDecision, &'static str> {
+        if !dt_s.is_finite() || dt_s < 0.0 {
+            return Err("dt_s must be finite and non-negative");
+        }
+        let best = rssi_dbm
+            .iter()
+            .enumerate()
+            .filter(|(_, &r)| r.is_finite() && r >= self.config.min_rssi_dbm)
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .map(|(i, &r)| (i, r));
+
+        let Some((best_idx, best_rssi)) = best else {
+            self.reset();
+            return Ok(self.decision(false));
+        };
+
+        let Some(curr_idx) = self.active_relay else {
+            self.active_relay = Some(best_idx);
+            return Ok(self.decision(true));
+        };
+
+        let curr_rssi = rssi_dbm.get(curr_idx).copied().filter(|r| r.is_finite());
+        let trigger = match curr_rssi {
+            Some(c) if c >= self.config.min_rssi_dbm => {
+                best_idx != curr_idx && best_rssi > c + self.config.hysteresis_db
+            }
+            _ => true,
+        };
+
+        if !trigger {
+            self.pending_relay = None;
+            self.pending_elapsed_s = 0.0;
+            return Ok(self.decision(false));
+        }
+
+        if self.pending_relay == Some(best_idx) {
+            self.pending_elapsed_s += dt_s;
+        } else {
+            self.pending_relay = Some(best_idx);
+            self.pending_elapsed_s = dt_s;
+        }
+
+        if self.pending_elapsed_s >= self.config.ttt_s {
+            self.active_relay = Some(best_idx);
+            self.pending_relay = None;
+            self.pending_elapsed_s = 0.0;
+            return Ok(self.decision(true));
+        }
+
+        Ok(self.decision(false))
+    }
+
+    fn decision(&self, switched: bool) -> HandoverDecision {
+        HandoverDecision {
+            active_relay: self.active_relay,
+            switched,
+            pending_relay: self.pending_relay,
+            pending_elapsed_s: self.pending_elapsed_s,
+        }
+    }
 }
