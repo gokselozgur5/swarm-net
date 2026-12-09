@@ -57,7 +57,11 @@ pub fn calibrate_qnh(pressure_hpa: f64, known_altitude_m: f64) -> Result<f64, Ba
     if !ratio.is_finite() || ratio <= 0.0 {
         return Err(BaroError::InvalidQnh);
     }
-    Ok(pressure_hpa / ratio.powf(1.0 / 0.19029495718))
+    let qnh = pressure_hpa / ratio.powf(1.0 / 0.19029495718);
+    if !qnh.is_finite() || qnh <= 0.0 {
+        return Err(BaroError::InvalidQnh);
+    }
+    Ok(qnh)
 }
 
 /// Stateful barometric altimeter with EMA altitude and variometer filtering.
@@ -169,9 +173,6 @@ mod tests {
 
     #[test]
     fn calibrate_qnh_rejects_overflow_near_tropopause() {
-        assert_eq!(
-            calibrate_qnh(f64::MAX, 40000.0),
-            Err(BaroError::InvalidQnh)
-        );
+        assert_eq!(calibrate_qnh(f64::MAX, 40000.0), Err(BaroError::InvalidQnh));
     }
 }
