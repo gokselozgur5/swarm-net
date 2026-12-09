@@ -585,6 +585,11 @@ pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
+pub mod gnss_week_rollover;
+pub use gnss_week_rollover::{
+    validate_gnss_inputs, GnssRolloverConfig, GnssRolloverError, GPS_EPOCH_UNIX_SEC,
+    GPS_WEEK_MODULO, SECONDS_PER_WEEK,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
