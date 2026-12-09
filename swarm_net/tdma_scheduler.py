@@ -60,24 +60,37 @@ class TDMAScheduler:
 
     def allocate(self, adjacency: dict[str, set[str]]) -> TDMASchedule:
         """Assign collision-free slots using two-hop greedy coloring."""
+        symmetric = self._symmetrize(adjacency)
         assignments: dict[str, int] = {}
-        nodes = sorted(adjacency.keys(), key=lambda n: (-len(adjacency[n]), n))
+        nodes = sorted(symmetric.keys(), key=lambda n: (-len(symmetric[n]), n))
         for node in nodes:
-            forbidden = self._two_hop_slots(node, adjacency, assignments)
+            forbidden = self._two_hop_slots(node, symmetric, assignments)
             slot = self._first_available_slot(forbidden)
             assignments[node] = slot
         return TDMASchedule(config=self.config, assignments=assignments)
 
     def has_collision(self, schedule: TDMASchedule, adjacency: dict[str, set[str]]) -> bool:
         """Verify whether any one-hop or two-hop neighbors share a slot."""
-        for node in adjacency:
+        symmetric = self._symmetrize(adjacency)
+        for node in symmetric:
             slot = schedule.slot_for_node(node)
             if slot is None:
                 continue
-            for other in self._two_hop_neighbors(node, adjacency):
+            for other in self._two_hop_neighbors(node, symmetric):
                 if schedule.slot_for_node(other) == slot:
                     return True
         return False
+
+    @staticmethod
+    def _symmetrize(adjacency: dict[str, set[str]]) -> dict[str, set[str]]:
+        normalized: dict[str, set[str]] = {n: set() for n in adjacency}
+        for node, neighbors in adjacency.items():
+            for neighbor in neighbors:
+                if neighbor == node:
+                    continue
+                normalized.setdefault(neighbor, set()).add(node)
+                normalized[node].add(neighbor)
+        return normalized
 
     def _two_hop_neighbors(self, node: str, adjacency: dict[str, set[str]]) -> set[str]:
         one_hop = adjacency.get(node, set())
