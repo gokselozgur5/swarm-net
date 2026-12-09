@@ -17,8 +17,15 @@ class SARConfig:
     altitude: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.width <= 0 or self.height <= 0 or self.spacing <= 0:
-            raise ValueError("width, height, and spacing must be positive")
+        if (
+            not math.isfinite(self.width)
+            or not math.isfinite(self.height)
+            or not math.isfinite(self.spacing)
+            or self.width <= 0
+            or self.height <= 0
+            or self.spacing <= 0
+        ):
+            raise ValueError("width, height, and spacing must be finite and positive")
 
 
 def plan_lawnmower(config: SARConfig) -> list[Vec3]:
@@ -48,8 +55,8 @@ def plan_expanding_square(
     center: Vec3, spacing: float, rings: int
 ) -> list[Vec3]:
     """Generate an expanding-square SAR pattern outward from center."""
-    if spacing <= 0:
-        raise ValueError("spacing must be positive")
+    if not math.isfinite(spacing) or spacing <= 0:
+        raise ValueError("spacing must be finite and positive")
     if rings < 1:
         raise ValueError("rings must be at least 1")
     waypoints: list[Vec3] = [center]
