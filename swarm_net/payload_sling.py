@@ -35,6 +35,20 @@ class SlingState:
 
 def validate_sling_config(cfg: SlingConfig) -> None:
     """Validate physical sling parameters, tension limits, and gains."""
+    values = (
+        cfg.cable_length_m,
+        cfg.payload_mass_kg,
+        cfg.max_swing_deg,
+        cfg.max_rate_deg_s,
+        cfg.min_tension_n,
+        cfg.max_tension_n,
+        cfg.angle_gain,
+        cfg.rate_gain,
+        cfg.max_accel_cmd_mps2,
+        cfg.gravity_mps2,
+    )
+    if not all(math.isfinite(v) for v in values):
+        raise ValueError("all sling config fields must be finite")
     if cfg.cable_length_m <= 0.0 or cfg.payload_mass_kg <= 0.0 or cfg.gravity_mps2 <= 0.0:
         raise ValueError("cable_length_m, payload_mass_kg, and gravity_mps2 must be positive")
     if not (0.0 < cfg.max_swing_deg < 90.0) or cfg.max_rate_deg_s <= 0.0:
