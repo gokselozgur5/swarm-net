@@ -144,6 +144,16 @@ mod tests {
     }
 
     #[test]
+    fn rejects_nan_threshold_consistently_across_single_and_batch() {
+        let candidates = vec![drone(1, 0.0, 0.0, true)];
+        let valid = det(14, 0.9, 1.0, 0.0);
+        let nan_det = det(7, f64::NAN, 1.0, 0.0);
+        assert!(handoff_detection(&valid, &candidates, f64::NAN).is_none());
+        assert!(batch_handoff(&[valid], &candidates, f64::NAN).is_empty());
+        assert!(batch_handoff(&[nan_det], &candidates, 0.7).is_empty());
+    }
+
+    #[test]
     fn batch_handoff_assigns_distinct_drones_by_confidence() {
         let candidates = vec![drone(1, 0.0, 0.0, true), drone(2, 10.0, 0.0, true)];
         let detections = vec![det(1, 0.7, 1.0, 0.0), det(2, 0.95, 0.5, 0.0)];

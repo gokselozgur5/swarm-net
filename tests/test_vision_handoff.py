@@ -90,3 +90,11 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         nan_target = VisionDetection("d-tgt", "person", 0.9, Vec3(nan, 0.0, 0.0), "uav-0")
         self.assertFalse(pipeline.process_detection(nan_conf, drones).accepted)
         self.assertFalse(pipeline.process_detection(nan_target, drones).accepted)
+
+    def test_process_detection_rejects_nan_min_confidence(self) -> None:
+        nan = float("nan")
+        pipeline = VisionHandoffPipeline(HandoffConfig(min_confidence=nan))
+        drones = {"uav-1": DroneState("uav-1", Vec3(1.0, 0.0, 0.0), battery=90.0)}
+        valid = VisionDetection("d-ok", "person", 0.9, Vec3(1.0, 0.0, 0.0), "uav-0")
+        self.assertFalse(pipeline.process_detection(valid, drones).accepted)
+        self.assertEqual(filter_detections([valid], min_confidence=nan), [])
