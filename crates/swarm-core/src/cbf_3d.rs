@@ -128,4 +128,27 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn rejects_non_finite_config() {
+        for cfg in [
+            CbfConfig {
+                safety_radius: f64::NAN,
+                ..Default::default()
+            },
+            CbfConfig {
+                alpha: f64::INFINITY,
+                ..Default::default()
+            },
+            CbfConfig {
+                max_speed: f64::NAN,
+                ..Default::default()
+            },
+        ] {
+            assert!(matches!(
+                filter_velocity(Vec3::default(), Vec3::default(), &[], &cfg),
+                Err(CbfError::InvalidConfig(_))
+            ));
+        }
+    }
 }
