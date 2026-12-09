@@ -38,9 +38,14 @@ class TestCollisionAvoidance(unittest.TestCase):
         me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
         dead = DroneState("d2", Vec3(1.0, 0.0, 0.0), alive=False)
         near = DroneState("d3", Vec3(2.0, 0.0, 0.0), alive=True)
+        self.assertEqual(compute_separation_vector(me, [me]), Vec3(0.0, 0.0, 0.0))
+        self.assertEqual(compute_separation_vector(me, [dead]), Vec3(0.0, 0.0, 0.0))
+        expected = compute_separation_vector(me, [near])
         vec = compute_separation_vector(me, [me, dead, near])
+        self.assertEqual(vec, expected)
         self.assertLess(vec.x, 0.0)
         self.assertEqual(vec.y, 0.0)
+        self.assertEqual(vec.z, 0.0)
 
     def test_separation_clamps_to_max_force(self) -> None:
         cfg = AvoidanceConfig(safe_distance=10.0, repulsion_gain=50.0, max_force=3.0)
