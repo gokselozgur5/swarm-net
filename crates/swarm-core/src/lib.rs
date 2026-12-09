@@ -595,6 +595,8 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
+pub mod geoid_undulation_grid;
+pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
