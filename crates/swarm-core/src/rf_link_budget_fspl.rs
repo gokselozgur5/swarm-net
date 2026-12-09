@@ -89,12 +89,73 @@ pub fn compute_link_budget(cfg: &LinkBudgetConfig) -> Result<LinkBudgetResult, L
     let rx_power_dbm = eirp_plus_rx - fspl_db;
     let fade_margin_db = rx_power_dbm - cfg.rx_sensitivity_dbm;
     let max_fspl_db = eirp_plus_rx - cfg.rx_sensitivity_dbm;
-    let max_range_m =
-        (SPEED_OF_LIGHT_MPS / (4.0 * std::f64::consts::PI * cfg.freq_hz)) * 10f64.powf(max_fspl_db / 20.0);
+    let max_range_m = (SPEED_OF_LIGHT_MPS / (4.0 * std::f64::consts::PI * cfg.freq_hz))
+        * 10f64.powf(max_fspl_db / 20.0);
     Ok(LinkBudgetResult {
         fspl_db,
         rx_power_dbm,
         fade_margin_db,
         max_range_m,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_cfg() -> LinkBudgetConfig {
+        LinkBudgetConfig {
+            tx_power_dbm: 20.0,
+            tx_gain_dbi: 2.0,
+            rx_gain_dbi: 5.0,
+            cable_loss_db: 1.0,
+            rx_sensitivity_dbm: -95.0,
+            freq_hz: 2.4e9,
+            distance_m: 1000.0,
+        }
+    }
+
+    #[test]
+    fn test_fspl_2_4ghz_1km() {
+        let fspl = compute_fspl_db(1000.0, 2.4e9).unwrap();
+        assert!((fspl - 100.044).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_link_budget_and_max_range_roundtrip() {
+        let cfg = sample_cfg();
+        let res = compute_link_budget(&cfg).unwrap();
+        assert!((res.rx_power_dbm - (26.0 - res.fspl_db)).abs() < 1e-9);
+        assert!((res.fade_margin_db - (res.rx_power_dbm - cfg.rx_sensitivity_dbm)).abs() < 1e-9);
+        let at_max = compute_fspl_db(res.max_range_m, cfg.freq_hz).unwrap();
+        assert!(((26.0 - at_max) - cfg.rx_sensitivity_dbm).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_invalid_inputs() {
+        let mut cfg = sample_cfg();
+        cfg.freq_hz = 0.0;
+        assert_eq!(
+            compute_link_budget(&cfg),
+            Err(LinkBudgetError::NonPositiveFrequency)
+        );
+        cfg.freq_hz = 2.4e9;
+        cfg.distance_m = -10.0;
+        assert_eq!(
+            compute_link_budget(&cfg),
+            Err(LinkBudgetError::NonPositiveDistance)
+        );
+        cfg.distance_m = 100.0;
+        cfg.cable_loss_db = -0.5;
+        assert_eq!(
+            compute_link_budget(&cfg),
+            Err(LinkBudgetError::NegativeCableLoss)
+        );
+        cfg.cable_loss_db = 1.0;
+        cfg.tx_power_dbm = f64::NAN;
+        assert_eq!(
+            compute_link_budget(&cfg),
+            Err(LinkBudgetError::NonFiniteInput)
+        );
+    }
 }
