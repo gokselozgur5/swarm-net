@@ -79,3 +79,52 @@ pub fn apply_tpa(
         multiplier,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn below_breakpoint_returns_unity() {
+        let cfg = TpaConfig::default();
+        assert!((tpa_multiplier(0.0, &cfg).unwrap() - 1.0).abs() < 1e-12);
+        assert!((tpa_multiplier(0.65, &cfg).unwrap() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn above_breakpoint_scales_linearly() {
+        let cfg = TpaConfig {
+            breakpoint: 0.5,
+            rate: 0.4,
+            ..Default::default()
+        };
+        assert!((tpa_multiplier(0.75, &cfg).unwrap() - 0.8).abs() < 1e-12);
+        assert!((tpa_multiplier(1.0, &cfg).unwrap() - 0.6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn apply_tpa_scales_d_only_by_default_and_optional_p_i() {
+        let cfg = TpaConfig {
+            breakpoint: 0.5,
+            rate: 0.5,
+            apply_to_p: false,
+            apply_to_i: false,
+        };
+        let s = apply_tpa(10.0, 4.0, 2.0, 1.0, &cfg).unwrap();
+        assert!((s.multiplier - 0.5).abs() < 1e-12);
+        assert!((s.p - 10.0).abs() < 1e-12);
+        assert!((s.i - 4.0).abs() < 1e-12);
+        assert!((s.d - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_out_of_range_inputs() {
+        let bad_bp = TpaConfig { breakpoint: f64::NAN, ..Default::default() };
+        assert_eq!(validate_tpa_config(&bad_bp), Err(TpaError::InvalidBreakpoint(bad_bp.breakpoint)));
+        let bad_rate = TpaConfig { rate: 1.2, ..Default::default() };
+        assert_eq!(validate_tpa_config(&bad_rate), Err(TpaError::InvalidRate(1.2)));
+        let cfg = TpaConfig::default();
+        assert_eq!(tpa_multiplier(-0.1, &cfg), Err(TpaError::InvalidThrottle(-0.1)));
+        assert_eq!(apply_tpa(f64::INFINITY, 1.0, 1.0, 0.5, &cfg), Err(TpaError::InvalidPidTerms));
+    }
+}
