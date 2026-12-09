@@ -93,3 +93,47 @@ impl AntiGravityBooster {
         Ok(self.boost_factor)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let bad = AntiGravityConfig {
+            cutoff_hz: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            AntiGravityBooster::new(bad).unwrap_err(),
+            AntiGravityError::InvalidConfig
+        );
+        let mut b = AntiGravityBooster::new(AntiGravityConfig::default()).unwrap();
+        assert_eq!(
+            b.update(f64::NAN, 0.01).unwrap_err(),
+            AntiGravityError::InvalidInput
+        );
+        assert_eq!(
+            b.update(0.5, 0.0).unwrap_err(),
+            AntiGravityError::InvalidInput
+        );
+    }
+
+    #[test]
+    fn steady_throttle_stays_unboosted_and_punch_boosts_then_decays() {
+        let mut b = AntiGravityBooster::new(AntiGravityConfig::default()).unwrap();
+        assert_eq!(b.update(0.3, 0.01).unwrap(), 1.0);
+        assert_eq!(b.update(0.3, 0.01).unwrap(), 1.0);
+
+        let boosted = b.update(0.9, 0.01).unwrap();
+        assert!(boosted > 1.0 && boosted <= 4.0);
+
+        let mut prev = boosted;
+        for _ in 0..50 {
+            prev = b.update(0.9, 0.01).unwrap();
+        }
+        assert!(prev < boosted && prev >= 1.0);
+        b.reset();
+        assert_eq!(b.current_boost(), 1.0);
+    }
+}
