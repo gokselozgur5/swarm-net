@@ -290,11 +290,15 @@ pub fn score_channel(
     config: &RadarConfig,
 ) -> Result<ChannelScore, SpectrumRadarError> {
     let half_bw = channel.bandwidth_mhz * 0.5;
+    let ch_start = channel.center_freq_mhz - half_bw;
+    let ch_end = channel.center_freq_mhz + half_bw;
     let mut sum = 0.0;
     let mut peak = f64::NEG_INFINITY;
     let mut count = 0usize;
     for (idx, &pwr) in sweep.powers_dbm.iter().enumerate() {
-        if (sweep.bin_center_freq_mhz(idx) - channel.center_freq_mhz).abs() <= half_bw {
+        let bin_start = sweep.start_freq_mhz + idx as f64 * sweep.bin_width_mhz;
+        let bin_end = bin_start + sweep.bin_width_mhz;
+        if bin_end > ch_start && bin_start < ch_end {
             sum += pwr;
             peak = peak.max(pwr);
             count += 1;
@@ -328,7 +332,11 @@ pub fn score_channels(
     let floor_dbm = estimate_noise_floor_dbm(&sweep.powers_dbm, config.noise_percentile)?;
     let mut scores = Vec::with_capacity(channels.len());
     for ch in channels {
-        scores.push(score_channel(sweep, ch, floor_dbm, config)?);
+        match score_channel(sweep, ch, floor_dbm, config) {
+            Ok(score) => scores.push(score),
+            Err(SpectrumRadarError::InvalidFrequencyRange) => continue,
+            Err(err) => return Err(err),
+        }
     }
     scores.sort_by(|a, b| b.score.total_cmp(&a.score));
     Ok(scores)
