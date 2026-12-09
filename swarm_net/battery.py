@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -31,6 +32,8 @@ class BatteryState:
 
 def lipo_cell_voltage(soc: float, cfg: BatteryConfig) -> float:
     """Compute single-cell LiPo voltage from state of charge in [0, 1]."""
+    if not math.isfinite(soc):
+        raise ValueError("soc must be finite")
     clamped = max(0.0, min(1.0, soc))
     if clamped >= 0.2:
         t = (clamped - 0.2) / 0.8
@@ -49,6 +52,10 @@ class BatteryModel:
 
     def step(self, dt_s: float, current_a: float | None = None) -> BatteryState:
         """Advance discharge simulation by dt_s seconds at current_a amperes."""
+        if not math.isfinite(dt_s):
+            raise ValueError("dt_s must be finite")
+        if current_a is not None and not math.isfinite(current_a):
+            raise ValueError("current_a must be finite")
         if dt_s <= 0.0:
             return self.state
         draw_a = self.config.hover_current_a if current_a is None else max(0.0, current_a)
