@@ -60,3 +60,51 @@ pub fn validate_config(cfg: &SolarEnduranceConfig) -> Result<(), SolarPlannerErr
     }
     Ok(())
 }
+
+/// Evaluates diurnal solar harvest, daytime balance, and overnight battery margin.
+pub fn evaluate_diurnal_balance(
+    cfg: &SolarEnduranceConfig,
+    mean_irradiance_w_m2: f64,
+    initial_soc_fraction: f64,
+) -> Result<SolarEnduranceReport, SolarPlannerError> {
+    validate_config(cfg)?;
+    if !mean_irradiance_w_m2.is_finite() || !initial_soc_fraction.is_finite() {
+        return Err(SolarPlannerError::NonFiniteInput);
+    }
+    if mean_irradiance_w_m2 < 0.0 || !(0.0..=1.0).contains(&initial_soc_fraction) {
+        return Err(SolarPlannerError::OutOfRange("invalid irradiance or initial SOC"));
+    }
+    let harvest_w = mean_irradiance_w_m2 * cfg.wing_area_m2 * cfg.panel_efficiency * cfg.mppt_efficiency;
+    let harvested_wh = harvest_w * cfg.daylight_hours;
+    let total_power_w = cfg.cruise_power_w + cfg.avionics_power_w;
+    let day_load_wh = total_power_w * cfg.daylight_hours;
+    let night_load_wh = total_power_w * (24.0 - cfg.daylight_hours);
+    let initial_wh = initial_soc_fraction * cfg.battery_capacity_wh;
+    let end_of_day_wh = (initial_wh + harvested_wh - day_load_wh).clamp(0.0, cfg.battery_capacity_wh);
+    let dawn_margin_wh = end_of_day_wh - night_load_wh - cfg.reserve_fraction * cfg.battery_capacity_wh;
+    Ok(SolarEnduranceReport {
+        harvested_wh,
+        day_load_wh,
+        night_load_wh,
+        end_of_day_wh,
+        dawn_margin_wh,
+        overnight_sustainable: dawn_margin_wh >= 0.0,
+    })
+}
+
+/// Computes maximum 24-hour energy-neutral cruise power in watts.
+pub fn max_sustainable_cruise_power_w(
+    cfg: &SolarEnduranceConfig,
+    mean_irradiance_w_m2: f64,
+) -> Result<f64, SolarPlannerError> {
+    validate_config(cfg)?;
+    if !mean_irradiance_w_m2.is_finite() {
+        return Err(SolarPlannerError::NonFiniteInput);
+    }
+    if mean_irradiance_w_m2 < 0.0 {
+        return Err(SolarPlannerError::OutOfRange("irradiance cannot be negative"));
+    }
+    let harvested_wh =
+        mean_irradiance_w_m2 * cfg.wing_area_m2 * cfg.panel_efficiency * cfg.mppt_efficiency * cfg.daylight_hours;
+    Ok((harvested_wh / 24.0 - cfg.avionics_power_w).max(0.0))
+}
