@@ -106,3 +106,43 @@ pub fn diff_param_tables(
         .collect();
     Ok(ParamDiff { added, removed, changed })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(name: &str, value: f64) -> ParamEntry {
+        ParamEntry { name: name.to_string(), value }
+    }
+
+    #[test]
+    fn order_independent_hash_and_empty_table() {
+        let a = vec![entry("BATT_CAPACITY", 5200.0), entry("ATC_RAT_RLL_P", 0.15)];
+        let b = vec![entry("ATC_RAT_RLL_P", 0.15), entry("BATT_CAPACITY", 5200.0)];
+        assert_eq!(compute_param_table_hash(&a), compute_param_table_hash(&b));
+        assert_eq!(compute_param_table_hash(&[]).unwrap(), FNV_OFFSET_BASIS);
+    }
+
+    #[test]
+    fn rejects_empty_name_and_non_finite() {
+        assert_eq!(validate_params(&[entry("  ", 1.0)]), Err(ParamHashError::EmptyName));
+        assert_eq!(
+            validate_params(&[entry("P1", f64::NAN)]),
+            Err(ParamHashError::NonFiniteValue("P1".to_string()))
+        );
+        assert_eq!(
+            validate_params(&[entry("P2", f64::INFINITY)]),
+            Err(ParamHashError::NonFiniteValue("P2".to_string()))
+        );
+    }
+
+    #[test]
+    fn diff_detects_added_removed_changed() {
+        let local = vec![entry("A", 1.0), entry("B", 2.0), entry("C", 3.0)];
+        let remote = vec![entry("B", 2.5), entry("C", 3.0), entry("D", 4.0)];
+        let diff = diff_param_tables(&local, &remote).unwrap();
+        assert_eq!(diff.added, vec!["D"]);
+        assert_eq!(diff.removed, vec!["A"]);
+        assert_eq!(diff.changed, vec!["B"]);
+    }
+}
