@@ -50,3 +50,24 @@ pub fn validate_config(cfg: &FresnelConfig) -> Result<(), FresnelError> {
     }
     Ok(())
 }
+
+/// Computes first Fresnel zone radius, Earth-bulge drop, and 60% clearance margin.
+pub fn compute_fresnel_clearance(cfg: &FresnelConfig) -> Result<FresnelResult, FresnelError> {
+    validate_config(cfg)?;
+    let wavelength_m = SPEED_OF_LIGHT_MPS / cfg.frequency_hz;
+    let total_distance_m = cfg.d1_m + cfg.d2_m;
+    let radius_m = (wavelength_m * cfg.d1_m * cfg.d2_m / total_distance_m).sqrt();
+    let earth_bulge_m = (cfg.d1_m * cfg.d2_m) / (2.0 * cfg.k_factor * EARTH_RADIUS_M);
+    let required_clearance_m = MIN_CLEARANCE_FRACTION * radius_m;
+    let effective_clearance_m = cfg.obstacle_clearance_m - earth_bulge_m;
+    let clearance_ratio = effective_clearance_m / radius_m;
+    let has_60pct_clearance = clearance_ratio >= MIN_CLEARANCE_FRACTION;
+    Ok(FresnelResult {
+        radius_m,
+        earth_bulge_m,
+        required_clearance_m,
+        effective_clearance_m,
+        clearance_ratio,
+        has_60pct_clearance,
+    })
+}
