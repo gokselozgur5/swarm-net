@@ -41,3 +41,49 @@ pub fn validate_framing_and_checksum(sentence: &str) -> Result<&str, NmeaError> 
     }
     Ok(payload)
 }
+
+/// Converts NMEA `DDMM.MMMM` (or `DDDMM.MMMM`) coordinate with hemisphere to signed degrees.
+pub fn ddmm_to_decimal_deg(raw: &str, hemi: &str) -> Result<f64, NmeaError> {
+    let val: f64 = raw.parse().map_err(|_| NmeaError::InvalidCoordinate)?;
+    if !val.is_finite() || val < 0.0 {
+        return Err(NmeaError::InvalidCoordinate);
+    }
+    let degrees = (val / 100.0).floor();
+    let minutes = val - degrees * 100.0;
+    if minutes >= 60.0 {
+        return Err(NmeaError::InvalidCoordinate);
+    }
+    let dec = degrees + minutes / 60.0;
+    match hemi {
+        "N" | "E" => Ok(dec),
+        "S" | "W" => Ok(-dec),
+        _ => Err(NmeaError::InvalidCoordinate),
+    }
+}
+
+/// Parses and verifies a `$GPGGA` or `$GNGGA` NMEA-0183 sentence.
+pub fn parse_nmea_gga(sentence: &str) -> Result<GgaFix, NmeaError> {
+    let payload = validate_framing_and_checksum(sentence)?;
+    let fields: Vec<&str> = payload.split(',').collect();
+    if fields.len() < 15 {
+        return Err(NmeaError::InvalidFieldCount);
+    }
+    if fields[0] != "GPGGA" && fields[0] != "GNGGA" {
+        return Err(NmeaError::UnsupportedTalker);
+    }
+    let latitude_deg = ddmm_to_decimal_deg(fields[2], fields[3])?;
+    let longitude_deg = ddmm_to_decimal_deg(fields[4], fields[5])?;
+    let fix_quality: u8 = fields[6].parse().map_err(|_| NmeaError::InvalidNumericField)?;
+    let satellites: u8 = fields[7].parse().map_err(|_| NmeaError::InvalidNumericField)?;
+    let hdop: f64 = fields[8].parse().map_err(|_| NmeaError::InvalidNumericField)?;
+    let altitude_m: f64 = fields[9].parse().map_err(|_| NmeaError::InvalidNumericField)?;
+    Ok(GgaFix {
+        utc_time: fields[1].to_string(),
+        latitude_deg,
+        longitude_deg,
+        fix_quality,
+        satellites,
+        hdop,
+        altitude_m,
+    })
+}
