@@ -167,6 +167,29 @@ class TestLLMPlanner(unittest.TestCase):
             self.assertEqual(plan.mission_name, "offline-mission")
             self.assertEqual(plan.drone_count, 3)
 
+    def test_ollama_generate_endpoint_sends_prompt_and_reads_response(self) -> None:
+        captured: list[dict[str, object]] = []
+        plan_json = json.dumps({
+            "mission_name": "recon-gen",
+            "drone_count": 3,
+            "formation": "line",
+            "waypoints": [{"x": 10, "y": 20, "z": 50}],
+        })
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = json.dumps({"response": plan_json, "done": True}).encode("utf-8")
+        mock_resp.__enter__.return_value = mock_resp
+
+        def fake_urlopen(req, timeout=None):
+            captured.append(json.loads(req.data.decode("utf-8")))
+            return mock_resp
+
+        planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/generate", model="qwen2.5:7b")
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=fake_urlopen):
+            plan = planner.plan("recon mission with 3 drones")
+        self.assertEqual(captured, [{"model": "qwen2.5:7b", "prompt": "recon mission with 3 drones", "stream": False}])
+        self.assertEqual(plan.mission_name, "recon-gen")
+        self.assertEqual(plan.drone_count, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
