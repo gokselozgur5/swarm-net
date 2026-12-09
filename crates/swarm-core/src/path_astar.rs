@@ -53,8 +53,8 @@ impl GridMap {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct OpenNode {
     cell: GridCell,
-    f_cost: i32,
-    g_cost: i32,
+    f_cost: i64,
+    g_cost: i64,
 }
 
 impl Ord for OpenNode {
@@ -72,9 +72,9 @@ impl PartialOrd for OpenNode {
     }
 }
 
-fn octile_heuristic(a: GridCell, b: GridCell) -> i32 {
-    let dx = (a.x - b.x).abs();
-    let dy = (a.y - b.y).abs();
+fn octile_heuristic(a: GridCell, b: GridCell) -> i64 {
+    let dx = (a.x as i64 - b.x as i64).abs();
+    let dy = (a.y as i64 - b.y as i64).abs();
     let (min_d, max_d) = if dx < dy { (dx, dy) } else { (dy, dx) };
     14 * min_d + 10 * (max_d - min_d)
 }
@@ -96,7 +96,7 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
     }
     let mut open = BinaryHeap::new();
     let mut came_from: HashMap<GridCell, GridCell> = HashMap::new();
-    let mut g_score: HashMap<GridCell, i32> = HashMap::from([(start, 0)]);
+    let mut g_score: HashMap<GridCell, i64> = HashMap::from([(start, 0)]);
     open.push(OpenNode {
         cell: start,
         f_cost: octile_heuristic(start, goal),
@@ -106,7 +106,7 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
         if current.cell == goal {
             return Some(reconstruct_path(&came_from, goal));
         }
-        if current.g_cost > *g_score.get(&current.cell).unwrap_or(&i32::MAX) {
+        if current.g_cost > *g_score.get(&current.cell).unwrap_or(&i64::MAX) {
             continue;
         }
         for (dx, dy, step_cost) in [
@@ -131,7 +131,7 @@ pub fn plan_path(grid: &GridMap, start: GridCell, goal: GridCell) -> Option<Vec<
                 continue;
             }
             let tentative_g = current.g_cost + step_cost;
-            if tentative_g < *g_score.get(&next).unwrap_or(&i32::MAX) {
+            if tentative_g < *g_score.get(&next).unwrap_or(&i64::MAX) {
                 came_from.insert(next, current.cell);
                 g_score.insert(next, tentative_g);
                 let f_cost = tentative_g + octile_heuristic(next, goal);
