@@ -545,6 +545,8 @@ pub use slope_hazard_detector::{
 };
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
+pub mod ca_cfar_detector;
+pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
