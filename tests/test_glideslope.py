@@ -116,3 +116,19 @@ def test_lateral_error_sign_matches_rust_cross_track_convention() -> None:
     assert err.along_track_m == pytest.approx(100.0)
     assert err.vertical_error_m == pytest.approx(4.0)
     assert err.lateral_error_m == pytest.approx(3.0)
+
+
+def test_go_around_triggers_when_low_and_far_out_within_flare_height() -> None:
+    """Too-low glide path error triggers go-around even within flare altitude."""
+    cfg = GlideslopeConfig()
+    corridor = ApproachCorridor(Vec3(0.0, 0.0, 0.0), 0.0)
+    pos = Vec3(-200.0, 0.0, 2.5)
+    vel = Vec3(10.0, 0.0, -1.0)
+    err = compute_glideslope_error(pos, corridor, cfg)
+    status = evaluate_go_around(err, vel, in_flare=True, cfg=cfg)
+    assert status.triggered is True
+    assert status.reason == "vertical_error"
+    cmd = GlideslopeController(corridor, cfg).step(pos, vel)
+    assert cmd.phase == ApproachPhase.GO_AROUND
+    assert cmd.go_around.triggered is True
+    assert cmd.go_around.reason == "vertical_error"
