@@ -29,7 +29,7 @@ class NonceWindow:
         self._mask = (1 << capacity) - 1
         self._highest: int | None = None
         self._bitmap: int = 0
-        self._opaque_seen: set[str] = set()
+        self._opaque_seen: dict[str, None] = {}
 
     def accept(self, nonce: str) -> bool:
         """Record nonce and return False on replay or out-of-window reuse."""
@@ -62,7 +62,9 @@ class NonceWindow:
     def _accept_opaque(self, nonce: str) -> bool:
         if nonce in self._opaque_seen:
             return False
-        self._opaque_seen.add(nonce)
+        if len(self._opaque_seen) >= self._capacity:
+            del self._opaque_seen[next(iter(self._opaque_seen))]
+        self._opaque_seen[nonce] = None
         return True
 
 
