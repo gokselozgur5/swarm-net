@@ -41,3 +41,24 @@ pub fn validate_inputs(signal: &[f64], config: &CfarConfig) -> Result<(), CfarEr
     }
     Ok(())
 }
+
+/// Run 1D Cell-Averaging CFAR detection over a power/magnitude signal.
+pub fn detect_ca_cfar(signal: &[f64], config: &CfarConfig) -> Result<Vec<CfarDetection>, CfarError> {
+    validate_inputs(signal, config)?;
+    let half_win = config.guard_cells + config.training_cells;
+    if signal.len() < 2 * half_win + 1 {
+        return Ok(Vec::new());
+    }
+    let n_train = 2 * config.training_cells;
+    let alpha = alpha_factor(n_train, config.pfa);
+    let mut detections = Vec::new();
+    for i in half_win..(signal.len() - half_win) {
+        let left_sum: f64 = signal[i - half_win..i - config.guard_cells].iter().sum();
+        let right_sum: f64 = signal[i + config.guard_cells + 1..=i + half_win].iter().sum();
+        let threshold = alpha * (left_sum + right_sum) / (n_train as f64);
+        if signal[i] > threshold {
+            detections.push(CfarDetection { index: i, signal: signal[i], threshold });
+        }
+    }
+    Ok(detections)
+}
