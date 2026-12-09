@@ -1,6 +1,7 @@
 """Unit tests for prebuilt swarm scenario runners."""
 
 import unittest
+from unittest.mock import patch
 
 from swarm_net.scenarios import (
     ScenarioResult,
@@ -8,6 +9,7 @@ from swarm_net.scenarios import (
     run_dynamic_formation,
     run_jamming_failover,
 )
+from swarm_net.sim import SwarmSimulation
 
 
 class ScenarioRunnerTests(unittest.TestCase):
@@ -31,6 +33,29 @@ class ScenarioRunnerTests(unittest.TestCase):
         self.assertEqual(result.completed_tasks, 4)
         self.assertEqual(result.total_tasks, 4)
         self.assertEqual(result.alive_drones, 4)
+
+    def test_dynamic_formation_uses_distinct_slots_for_more_than_four_drones(
+        self,
+    ) -> None:
+        captured: list[SwarmSimulation] = []
+
+        def _capture_sim(*args, **kwargs) -> SwarmSimulation:
+            sim = SwarmSimulation(*args, **kwargs)
+            captured.append(sim)
+            return sim
+
+        with patch("swarm_net.scenarios.SwarmSimulation", side_effect=_capture_sim):
+            result = run_dynamic_formation(drone_count=8, radius=50.0, max_steps=60)
+
+        self.assertEqual(result.completed_tasks, 8)
+        self.assertEqual(result.total_tasks, 8)
+        self.assertEqual(len(captured), 1)
+        sim = captured[0]
+        final_positions = {
+            (round(d.position.x, 3), round(d.position.y, 3), round(d.position.z, 3))
+            for d in sim.drones.values()
+        }
+        self.assertEqual(len(final_positions), 8)
 
 
 if __name__ == "__main__":
