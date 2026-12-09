@@ -161,3 +161,39 @@ def test_non_convex_notch_between_boundary_samples_is_unsafe() -> None:
     assert not res.is_safe
     assert not res.ellipse_fully_contained
     assert res.min_boundary_clearance_m < 0.0
+
+
+def test_small_hazard_between_boundary_samples_is_detected() -> None:
+    pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 150.0), Vec3(0.0, 0.0, 0.0)))
+    cx, cy = pred.landing_center.x, pred.landing_center.y
+    r = pred.dispersion.semi_major_m
+    angle = math.pi / 64.0
+    pole = HazardCircleZone("pole", cx + (r + 0.4) * math.cos(angle), cy + (r + 0.4) * math.sin(angle), 3.0)
+    safe = SafeCircleZone("pad", cx, cy, r + 20.0)
+    res = evaluate_landing_safety(pred, [safe], [pole])
+    assert not res.is_safe
+    assert res.hazard_overlap
+    assert res.reason == "hazard_overlap"
+    assert res.min_boundary_clearance_m == pytest.approx(-2.6, abs=0.05)
+
+
+def test_east_slit_in_safe_polygon_between_samples_is_unsafe() -> None:
+    pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 150.0), Vec3(0.0, 0.0, 0.0)))
+    cx, cy = pred.landing_center.x, pred.landing_center.y
+    slit = SafePolygonZone(
+        "slit_pad",
+        (
+            (cx - 200.0, cy - 200.0),
+            (cx + 200.0, cy - 200.0),
+            (cx + 200.0, cy + 3.0),
+            (cx + 50.0, cy + 3.0),
+            (cx + 50.0, cy + 6.0),
+            (cx + 200.0, cy + 6.0),
+            (cx + 200.0, cy + 200.0),
+            (cx - 200.0, cy + 200.0),
+        ),
+    )
+    res = evaluate_landing_safety(pred, [slit])
+    assert not res.is_safe
+    assert not res.ellipse_fully_contained
+    assert res.min_boundary_clearance_m < 0.0
