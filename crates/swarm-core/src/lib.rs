@@ -118,7 +118,6 @@ pub mod ota;
 pub mod parabolic_landing;
 pub mod path_astar;
 pub mod payload;
-pub mod wind_triangle_solver;
 pub mod payload_cg_trim;
 pub mod payload_sling;
 pub mod pid;
@@ -182,6 +181,7 @@ pub mod wake_turbulence;
 pub mod waypoint_spline_smoother;
 pub mod wind;
 pub mod wind_gust_rejector;
+pub mod wind_triangle_solver;
 pub mod zenoh_bus;
 
 pub use acoustic_beacon::{
