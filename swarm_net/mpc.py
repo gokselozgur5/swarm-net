@@ -1,5 +1,6 @@
 """Model Predictive Control (MPC) trajectory tracker for swarm agents."""
 
+import math
 from dataclasses import dataclass
 from typing import Sequence, Tuple
 
@@ -37,6 +38,10 @@ class MPCState:
     vx: float = 0.0
     vy: float = 0.0
 
+    def __post_init__(self) -> None:
+        if not all(math.isfinite(v) for v in (self.x, self.y, self.vx, self.vy)):
+            raise ValueError("MPCState fields must be finite")
+
 
 class MPCTracker:
     """Receding-horizon quadratic trajectory tracker."""
@@ -56,6 +61,8 @@ class MPCTracker:
         )
 
     def _clamp_accel(self, accel: Vec2) -> Vec2:
+        if not (math.isfinite(accel[0]) and math.isfinite(accel[1])):
+            raise ValueError("acceleration must be finite")
         lim = self.config.max_accel
         return (
             max(-lim, min(lim, accel[0])),
