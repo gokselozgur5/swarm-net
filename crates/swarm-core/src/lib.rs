@@ -571,7 +571,8 @@ pub mod baro_vario_filter;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
-    validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask, TaskMigration,
+    swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
+    TaskMigration,
 };
 
 #[cfg(test)]
