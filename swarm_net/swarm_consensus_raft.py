@@ -227,14 +227,38 @@ class SwarmConsensusRaft:
         self.commit_index = max(self.commit_index, req.commit_index)
         return HeartbeatResponse(self.current_term, self.node_id, True, self.lease_expires_s)
 
-    def renew_lease(self, ack_ids: Iterable[str], now_s: float, sent_at_s: float | None = None) -> bool:
+    def handle_heartbeat_response(self, resp: HeartbeatResponse) -> bool:
+        """Step down on a higher-term heartbeat reply; return True if ack is valid."""
+        if resp.term > self.current_term:
+            self.step_down(resp.term)
+            return False
+        return resp.accepted and self.role == RaftRole.LEADER and resp.term == self.current_term
+
+    def renew_lease(
+        self,
+        ack_ids: Iterable[str | HeartbeatResponse],
+        now_s: float,
+        sent_at_s: float | None = None,
+    ) -> bool:
         """Extend leader lease anchored at heartbeat send time when quorum acknowledges."""
         if self.role != RaftRole.LEADER:
             return False
         if not self.has_valid_lease(now_s):
             self.step_down(self.current_term)
             return False
-        voters = {vid for vid in ack_ids if vid} | {self.node_id}
+        voters = {self.node_id}
+        highest_term = self.current_term
+        for item in ack_ids:
+            if isinstance(item, HeartbeatResponse):
+                if item.term > highest_term:
+                    highest_term = item.term
+                elif item.accepted and item.term == self.current_term and item.follower_id:
+                    voters.add(item.follower_id)
+            elif item:
+                voters.add(item)
+        if highest_term > self.current_term:
+            self.step_down(highest_term)
+            return False
         if len(voters) < quorum_size(self.config.cluster_size):
             return False
         anchor_s = sent_at_s if sent_at_s is not None else self.last_heartbeat_sent_s
