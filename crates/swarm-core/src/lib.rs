@@ -53,6 +53,7 @@ pub mod cold_soak_preheat;
 pub mod comms_blackout;
 pub mod compass_soft_iron;
 pub mod consensus;
+pub mod convex_hull_2d;
 pub mod coop_ugv;
 pub mod coordinated_turn_bank;
 pub mod corridor_crosstrack_err;
