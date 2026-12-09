@@ -132,3 +132,19 @@ def test_go_around_triggers_when_low_and_far_out_within_flare_height() -> None:
     assert cmd.phase == ApproachPhase.GO_AROUND
     assert cmd.go_around.triggered is True
     assert cmd.go_around.reason == "vertical_error"
+
+
+def test_glideslope_rejects_non_finite_config_and_flare_height() -> None:
+    """Non-finite config fields and flare height must raise ValueError."""
+    import math
+    import pytest
+
+    from swarm_net.glideslope import compute_flare_profile, validate_glideslope_config
+
+    for bad in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError):
+            validate_glideslope_config(GlideslopeConfig(approach_speed_mps=bad))
+        with pytest.raises(ValueError):
+            validate_glideslope_config(GlideslopeConfig(kp_vertical=bad))
+        with pytest.raises(ValueError):
+            compute_flare_profile(bad)
