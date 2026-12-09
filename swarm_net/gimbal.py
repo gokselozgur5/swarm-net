@@ -46,6 +46,10 @@ class GimbalController:
         self, gimbal_pos: tuple[float, float, float], target_pos: tuple[float, float, float]
     ) -> tuple[float, float]:
         """Return desired (yaw_rad, pitch_rad) to point at target_pos."""
+        if not all(math.isfinite(v) for v in (*gimbal_pos, *target_pos)):
+            return wrap_angle(self.state.yaw_rad), clamp(
+                self.state.pitch_rad, -self.config.max_pitch_rad, self.config.max_pitch_rad
+            )
         dx = target_pos[0] - gimbal_pos[0]
         dy = target_pos[1] - gimbal_pos[1]
         dz = target_pos[2] - gimbal_pos[2]
@@ -63,7 +67,11 @@ class GimbalController:
         desired_pitch_rad: float | None = None,
     ) -> GimbalState:
         """Advance gimbal stabilization and optional target lock by dt seconds."""
-        if dt <= 0.0:
+        if not (math.isfinite(dt) and dt > 0.0 and math.isfinite(body_roll_rad) and math.isfinite(body_pitch_rad)):
+            return self.state
+        if (desired_yaw_rad is not None and not math.isfinite(desired_yaw_rad)) or (
+            desired_pitch_rad is not None and not math.isfinite(desired_pitch_rad)
+        ):
             return self.state
         target_roll = clamp(-body_roll_rad, -self.config.max_roll_rad, self.config.max_roll_rad)
         base_pitch = desired_pitch_rad - body_pitch_rad if desired_pitch_rad is not None else -body_pitch_rad
