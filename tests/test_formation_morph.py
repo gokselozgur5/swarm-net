@@ -98,3 +98,15 @@ def test_duplicate_agent_ids_and_non_finite_positions_rejected() -> None:
         assign_formation_roles(non_finite, [Vec3(0.0, 0.0, 10.0)])
     with pytest.raises(ValueError, match="finite"):
         morph_formation(non_finite, "line", Vec3(0.0, 0.0, 10.0))
+
+
+def test_non_finite_corridor_width_and_min_separation_rejected() -> None:
+    for bad in (math.nan, math.inf, -math.inf):
+        with pytest.raises(ValueError, match="corridor_width"):
+            compute_corridor_slots("line", Vec3(0.0, 0.0, 0.0), 3, corridor_width=bad)
+        with pytest.raises(ValueError, match="min_separation"):
+            plan_transition_waypoints(
+                {"a": Vec3(0.0, 0.0, 0.0)},
+                {"a": Vec3(1.0, 0.0, 0.0)},
+                min_separation=bad,
+            )
