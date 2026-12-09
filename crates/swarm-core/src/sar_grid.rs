@@ -39,18 +39,38 @@ pub struct SarGridPlanner {
     sectors: Vec<SarSector>,
 }
 
+/// Maximum number of sectors permitted in a single SAR grid.
+pub const MAX_GRID_SECTORS: usize = 1_000_000;
+
 impl SarGridPlanner {
     /// Builds a SAR grid from `config`, validating dimensions and cell size.
     pub fn new(config: SarGridConfig) -> Result<Self, SarGridError> {
-        if config.width_m <= 0.0 || config.height_m <= 0.0 {
+        if !config.origin_x.is_finite()
+            || !config.origin_y.is_finite()
+            || !config.altitude_m.is_finite()
+            || !config.width_m.is_finite()
+            || !config.height_m.is_finite()
+            || config.width_m <= 0.0
+            || config.height_m <= 0.0
+        {
             return Err(SarGridError::InvalidDimensions);
         }
-        if config.cell_size_m <= 0.0 {
+        if !config.cell_size_m.is_finite() || config.cell_size_m <= 0.0 {
             return Err(SarGridError::InvalidCellSize);
         }
-        let cols = (config.width_m / config.cell_size_m).ceil() as usize;
-        let rows = (config.height_m / config.cell_size_m).ceil() as usize;
-        let mut sectors = Vec::with_capacity(rows * cols);
+        let cols_f = (config.width_m / config.cell_size_m).ceil();
+        let rows_f = (config.height_m / config.cell_size_m).ceil();
+        let max_f = MAX_GRID_SECTORS as f64;
+        if !cols_f.is_finite() || !rows_f.is_finite() || cols_f > max_f || rows_f > max_f {
+            return Err(SarGridError::InvalidDimensions);
+        }
+        let cols = cols_f as usize;
+        let rows = rows_f as usize;
+        let total = rows
+            .checked_mul(cols)
+            .filter(|&n| n > 0 && n <= MAX_GRID_SECTORS)
+            .ok_or(SarGridError::InvalidDimensions)?;
+        let mut sectors = Vec::with_capacity(total);
         for row in 0..rows {
             for col in 0..cols {
                 let id = row * cols + col;
