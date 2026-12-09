@@ -351,7 +351,6 @@ class RotorFaultController:
             raise ValueError("timestamp_s must be finite")
         if self._last_ts is not None and timestamp_s <= self._last_ts:
             raise ValueError("timestamp_s must strictly increase")
-        self._last_ts = timestamp_s
         decision = allocate_rotor_control(self._rotors, health_mask, target, self._cfg)
         is_descent = decision.mode in (FlightControlMode.CONTROLLED_SPIN_DESCENT, FlightControlMode.EMERGENCY_CUTOFF)
         self._descent_streak = self._descent_streak + 1 if is_descent else 0
@@ -361,4 +360,5 @@ class RotorFaultController:
             descent_cmd = WrenchCommand(target.thrust_n * self._cfg.spin_descent_thrust_ratio, target.roll_nm, target.pitch_nm, 0.0)
             alloc3 = solve_bounded_allocation(self._rotors, health_mask, descent_cmd, self._cfg, include_yaw=False)
             decision = ControlDecision(FlightControlMode.CONTROLLED_SPIN_DESCENT, alloc3, decision.available_thrust_n, decision.thrust_margin_n, True, decision.healthy_rotor_count)
+        self._last_ts = timestamp_s
         return ControllerStepReport(timestamp_s, decision, self._descent_streak, self._latched)
