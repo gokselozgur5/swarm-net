@@ -17,7 +17,11 @@ pub struct TaskAssignment {
 
 /// Greedy highest-score auction solver ensuring 1-to-1 agent-task matching.
 pub fn assign_tasks(bids: &[Bid]) -> Vec<TaskAssignment> {
-    let mut sorted = bids.to_vec();
+    let mut sorted: Vec<Bid> = bids
+        .iter()
+        .copied()
+        .filter(|b| b.score.is_finite())
+        .collect();
     sorted.sort_by(|a, b| b.score.total_cmp(&a.score));
     let mut used_agents = HashSet::new();
     let mut used_tasks = HashSet::new();
