@@ -127,3 +127,30 @@ def test_time_estimator_rejects_missing_input(field: str, bad: float) -> None:
     values[field] = bad
     with pytest.raises(ValueError, match=field):
         estimate_time_to_runaway_s(**values)
+
+
+@pytest.mark.parametrize("rate_hz", [10.0, 100.0])
+def test_guard_ignores_quantized_step_at_high_telemetry_rates(rate_hz: float) -> None:
+    guard = ThermalRunawayGuard()
+    dt = 1.0 / rate_hz
+    healthy = (3.90, 3.90, 3.90, 3.90)
+    guard.evaluate(ThermalSample(0.0, 40.0, healthy))
+    for step in range(1, int(rate_hz * 2) + 1):
+        out = guard.evaluate(ThermalSample(step * dt, 40.1, healthy))
+        assert out.action == LandGuardAction.CONTINUE
+        assert "warn_slope" not in out.reasons and "critical_slope" not in out.reasons
+
+
+def test_guard_ignores_quantization_jitter_and_does_not_false_latch() -> None:
+    healthy = (3.90, 3.90, 3.90, 3.90)
+    guard = ThermalRunawayGuard()
+    for step in range(50):
+        temp = 40.0 if step % 2 == 0 else 40.1
+        out = guard.evaluate(ThermalSample(step * 0.1, temp, healthy))
+        assert out.action == LandGuardAction.CONTINUE
+    low_cells = (3.05, 3.05, 3.05, 3.05)
+    guard.reset()
+    guard.evaluate(ThermalSample(0.0, 40.0, low_cells))
+    for step in range(1, 25):
+        out = guard.evaluate(ThermalSample(step * 0.1, 40.1, low_cells))
+        assert out.emergency_land_latched is False
