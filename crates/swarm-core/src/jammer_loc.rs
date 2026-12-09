@@ -11,6 +11,8 @@ pub enum JammerLocError {
     InvalidModelParams,
     /// Observations are geometrically degenerate or weights sum to zero.
     DegenerateGeometry,
+    /// A sensor position component or SNR value is non-finite.
+    NonFiniteInput,
 }
 
 /// A single sensor observation of a suspected jammer.
@@ -59,6 +61,13 @@ pub fn localize_jammer(
     let mut acc = Vec3::new(0.0, 0.0, 0.0);
     let mut min_dist = f64::INFINITY;
     for obs in observations {
+        if !obs.sensor_pos.x.is_finite()
+            || !obs.sensor_pos.y.is_finite()
+            || !obs.sensor_pos.z.is_finite()
+            || !obs.snr_db.is_finite()
+        {
+            return Err(JammerLocError::NonFiniteInput);
+        }
         let d = estimate_distance_m(obs.rssi_dbm, tx_power_1m_dbm, path_loss_exp)?;
         let snr_factor = (obs.snr_db.max(0.0) + 1.0).min(30.0);
         let w = snr_factor / (d * d);
@@ -77,6 +86,9 @@ pub fn localize_jammer(
     }
     let inv = 1.0 / sum_w;
     let position = Vec3::new(acc.x * inv, acc.y * inv, acc.z * inv);
+    if !position.x.is_finite() || !position.y.is_finite() || !position.z.is_finite() {
+        return Err(JammerLocError::DegenerateGeometry);
+    }
     let confidence = (observations.len() as f64 / 6.0).clamp(0.1, 1.0);
     Ok(JammerEstimate {
         position,
@@ -165,7 +177,10 @@ mod tests {
                 ..base
             },
         ];
-        assert!(localize_jammer(&nan_pos, -40.0, 2.0).is_err());
+        assert_eq!(
+            localize_jammer(&nan_pos, -40.0, 2.0),
+            Err(JammerLocError::NonFiniteInput)
+        );
 
         let inf_pos = [
             base,
@@ -175,7 +190,10 @@ mod tests {
                 ..base
             },
         ];
-        assert!(localize_jammer(&inf_pos, -40.0, 2.0).is_err());
+        assert_eq!(
+            localize_jammer(&inf_pos, -40.0, 2.0),
+            Err(JammerLocError::NonFiniteInput)
+        );
 
         let nan_snr = [
             base,
@@ -186,6 +204,9 @@ mod tests {
                 ..base
             },
         ];
-        assert!(localize_jammer(&nan_snr, -40.0, 2.0).is_err());
+        assert_eq!(
+            localize_jammer(&nan_snr, -40.0, 2.0),
+            Err(JammerLocError::NonFiniteInput)
+        );
     }
 }
