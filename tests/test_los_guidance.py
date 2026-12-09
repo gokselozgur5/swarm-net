@@ -47,6 +47,23 @@ def test_l1_los_guidance_arrival_zeros_commands() -> None:
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
 
 
+def test_l1_los_guidance_antiparallel_velocity_commands_saturated_turn() -> None:
+    cfg = LOSConfig()
+    cases = [
+        (Vec3(50.0, 0.0, 0.0), Vec3(-10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(100.0, 0.0, 0.0)),
+        (Vec3(1.0, 0.0, 0.0), Vec3(-10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(100.0, 0.0, 0.0)),
+        (Vec3(0.0, 0.0, 50.0), Vec3(0.0, 0.0, -5.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 100.0)),
+    ]
+    for pos, vel, seg_start, seg_end in cases:
+        cmd = l1_los_guidance(pos, vel, seg_start, seg_end, cfg)
+        accel_mag = math.hypot(cmd.accel_cmd.x, cmd.accel_cmd.y, cmd.accel_cmd.z)
+        v_mag = math.hypot(vel.x, vel.y, vel.z)
+        expected_mag = min(2.0 * v_mag * v_mag / cfg.lookahead_distance_m, cfg.max_accel_mps2)
+        assert accel_mag == pytest.approx(expected_mag)
+        dot_v = cmd.accel_cmd.x * vel.x + cmd.accel_cmd.y * vel.y + cmd.accel_cmd.z * vel.z
+        assert dot_v == pytest.approx(0.0, abs=1e-9)
+
+
 def test_pn_intercept_collinear_collision_course() -> None:
     cmd = pn_intercept_guidance(
         Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
