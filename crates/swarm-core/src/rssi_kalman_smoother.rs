@@ -57,8 +57,7 @@ impl RssiKalmanSmoother {
             return Err(RssiKalmanError::NonFiniteInput);
         }
         let predicted_variance = self.variance + self.config.process_noise;
-        let kalman_gain =
-            predicted_variance / (predicted_variance + self.config.measurement_noise);
+        let kalman_gain = predicted_variance / (predicted_variance + self.config.measurement_noise);
         self.estimate_dbm += kalman_gain * (measurement_dbm - self.estimate_dbm);
         self.variance = (1.0 - kalman_gain) * predicted_variance;
         Ok(self.current())
@@ -91,13 +90,22 @@ mod tests {
     fn rejects_invalid_configs_and_inputs() {
         let mut bad = default_config();
         bad.process_noise = -0.1;
-        assert_eq!(RssiKalmanSmoother::new(bad).unwrap_err(), RssiKalmanError::NegativeVariance);
+        assert_eq!(
+            RssiKalmanSmoother::new(bad).unwrap_err(),
+            RssiKalmanError::NegativeVariance
+        );
 
         bad.process_noise = f64::NAN;
-        assert_eq!(RssiKalmanSmoother::new(bad).unwrap_err(), RssiKalmanError::NonFiniteInput);
+        assert_eq!(
+            RssiKalmanSmoother::new(bad).unwrap_err(),
+            RssiKalmanError::NonFiniteInput
+        );
 
         let mut smoother = RssiKalmanSmoother::new(default_config()).unwrap();
-        assert_eq!(smoother.update(f64::INFINITY).unwrap_err(), RssiKalmanError::NonFiniteInput);
+        assert_eq!(
+            smoother.update(f64::INFINITY).unwrap_err(),
+            RssiKalmanError::NonFiniteInput
+        );
     }
 
     #[test]
