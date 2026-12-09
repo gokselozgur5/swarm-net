@@ -49,6 +49,7 @@ def compute_pairwise_repulsion(
     origin: Vec3,
     neighbor: Vec3,
     config: AvoidanceConfig = AvoidanceConfig(),
+    fallback_sign: float = 1.0,
 ) -> Vec3:
     """Compute repulsion vector pushing origin away from a single neighbor."""
     diff = _sub(origin, neighbor)
@@ -56,7 +57,7 @@ def compute_pairwise_repulsion(
     if dist >= config.safe_distance:
         return Vec3(0.0, 0.0, 0.0)
     if dist < config.epsilon:
-        return Vec3(config.max_force, 0.0, 0.0)
+        return Vec3(fallback_sign * config.max_force, 0.0, 0.0)
     strength = config.repulsion_gain * (1.0 / dist - 1.0 / config.safe_distance)
     unit_dir = _scale(diff, 1.0 / dist)
     return _scale(unit_dir, strength)
@@ -72,8 +73,9 @@ def compute_separation_vector(
     for other in neighbors:
         if other.drone_id == self_drone.drone_id or not other.alive:
             continue
+        fallback_sign = 1.0 if self_drone.drone_id < other.drone_id else -1.0
         repulsion = compute_pairwise_repulsion(
-            self_drone.position, other.position, config
+            self_drone.position, other.position, config, fallback_sign=fallback_sign
         )
         total = _add(total, repulsion)
     return _clamp(total, config.max_force)

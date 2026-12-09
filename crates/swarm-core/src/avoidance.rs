@@ -34,6 +34,25 @@ pub fn pairwise_repulsion(agent: Vec3, neighbor: Vec3, config: AvoidanceConfig) 
     diff.scale(strength)
 }
 
+/// Computes the 3D repulsion vector with deterministic ID-based tie-breaking for coincident pairs.
+pub fn pairwise_repulsion_with_ids(
+    agent_id: &str,
+    agent: Vec3,
+    neighbor_id: &str,
+    neighbor: Vec3,
+    config: AvoidanceConfig,
+) -> Vec3 {
+    if agent_id == neighbor_id {
+        return Vec3::new(0.0, 0.0, 0.0);
+    }
+    let dist = agent.sub(neighbor).norm();
+    if dist < 1e-6 {
+        let sign = if agent_id < neighbor_id { 1.0 } else { -1.0 };
+        return Vec3::new(sign * config.max_force, 0.0, 0.0);
+    }
+    pairwise_repulsion(agent, neighbor, config)
+}
+
 /// Computes the clamped 3D separation vector for `agent` across all `neighbors`.
 pub fn separation_vector(agent: Vec3, neighbors: &[Vec3], config: AvoidanceConfig) -> Vec3 {
     let mut total = Vec3::new(0.0, 0.0, 0.0);
@@ -97,5 +116,22 @@ mod tests {
         let neighbors = [Vec3::new(5.0, 0.0, 0.0), Vec3::new(-5.0, 0.0, 0.0)];
         let sep = separation_vector(agent, &neighbors, cfg);
         assert!(sep.norm() < 1e-6);
+    }
+
+    #[test]
+    fn test_coincident_pair_receives_opposite_deterministic_repulsion() {
+        let cfg = AvoidanceConfig {
+            max_force: 8.0,
+            ..AvoidanceConfig::default()
+        };
+        let pos = Vec3::new(10.0, 10.0, 5.0);
+        let rep_a = pairwise_repulsion_with_ids("a", pos, "b", pos, cfg);
+        let rep_b = pairwise_repulsion_with_ids("b", pos, "a", pos, cfg);
+        assert_eq!(rep_a, Vec3::new(8.0, 0.0, 0.0));
+        assert_eq!(rep_b, Vec3::new(-8.0, 0.0, 0.0));
+        assert_eq!(
+            pairwise_repulsion_with_ids("a", pos, "a", pos, cfg),
+            Vec3::new(0.0, 0.0, 0.0)
+        );
     }
 }
