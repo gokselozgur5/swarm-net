@@ -37,10 +37,31 @@ class TestFoxgloveBridge(unittest.TestCase):
         self.assertEqual(len(lines), 4)
         parsed = [json.loads(line) for line in lines]
         self.assertEqual(parsed[0]["msg"]["header"]["frame_id"], "world")
-        self.assertEqual(parsed[0]["msg"]["poses"][0]["drone_id"], "d1")
-        self.assertEqual(parsed[1]["msg"]["tasks"][0]["task_id"], "t1")
-        self.assertEqual(parsed[2]["msg"]["jam_zones"][0]["zone_id"], "jz1")
-        self.assertEqual(parsed[3]["msg"]["avg_battery"], 87.5)
+        self.assertEqual(set(parsed[0]["msg"]["poses"][0].keys()), {"position", "orientation"})
+        self.assertEqual(parsed[1]["msg"]["markers"][0]["text"], "t1")
+        self.assertEqual(parsed[2]["msg"]["markers"][0]["text"], "jz1")
+        self.assertEqual(json.loads(parsed[3]["msg"]["data"])["avg_battery"], 87.5)
+
+    def test_publish_payloads_match_advertised_ros_schemas(self) -> None:
+        advertised = {a["topic"]: a["type"] for a in self.bridge.advertise_all()}
+        published = self.bridge.publish_frame(
+            self.drones, self.tasks, self.zones, self.telemetry
+        )
+        schema_keys = {
+            "geometry_msgs/PoseArray": {"header", "poses"},
+            "visualization_msgs/MarkerArray": {"markers"},
+            "std_msgs/String": {"data"},
+        }
+        for pub in published:
+            msg_type = advertised[pub["topic"]]
+            msg = pub["msg"]
+            self.assertEqual(set(msg.keys()), schema_keys[msg_type])
+            if msg_type == "geometry_msgs/PoseArray":
+                for pose in msg["poses"]:
+                    self.assertEqual(set(pose.keys()), {"position", "orientation"})
+            elif msg_type == "std_msgs/String":
+                self.assertIsInstance(msg["data"], str)
+                self.assertIn("avg_battery", json.loads(msg["data"]))
 
     def test_publish_frame_without_telemetry(self) -> None:
         msgs = self.bridge.publish_frame(self.drones)
