@@ -1,0 +1,32 @@
+import math
+import pytest
+
+from swarm_net.gnss_cn0_jam_detector import (
+    GnssCn0Config,
+    GnssCn0JamDetector,
+    JamSeverity,
+)
+
+
+def test_rejects_invalid_config_and_inputs() -> None:
+    with pytest.raises(ValueError):
+        GnssCn0JamDetector(GnssCn0Config(window_size=0))
+
+    det = GnssCn0JamDetector()
+    with pytest.raises(ValueError):
+        det.evaluate([], 30.0)
+    with pytest.raises(ValueError):
+        det.evaluate([math.nan, 42.0], 30.0)
+    with pytest.raises(ValueError):
+        det.evaluate([42.0] * 6, math.inf)
+
+
+def test_detects_jamming_and_freezes_baseline() -> None:
+    det = GnssCn0JamDetector()
+    assert det.evaluate([45.0] * 6, 35.0).severity is JamSeverity.CLEAR
+    assert det.evaluate([38.0] * 6, 34.0).severity is JamSeverity.SUSPECT
+    assert det.evaluate([38.0] * 6, 30.0).severity is JamSeverity.JAMMED
+
+    crit = det.evaluate([31.0] * 6, 29.0)
+    assert crit.severity is JamSeverity.CRITICAL
+    assert crit.baseline_cn0_db_hz == pytest.approx(45.0)
