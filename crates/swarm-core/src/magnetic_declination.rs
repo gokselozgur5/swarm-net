@@ -493,4 +493,46 @@ mod tests {
         assert_eq!(magnetic_to_true_rad(0.0, -1e-17), 0.0);
         assert_eq!(true_to_magnetic_rad(0.0, 1e-17), 0.0);
     }
+
+    #[test]
+    fn matches_wmm2025_reference_cities_and_validity_window() {
+        let cases = [
+            (47.6, -122.3, 0.0, 2025.0, 15.08),
+            (37.77, -122.42, 0.0, 2025.0, 12.99),
+            (40.015, -105.27, 0.0, 2025.0, 7.67),
+            (35.68, 139.77, 0.0, 2025.0, -7.87),
+            (41.01, 28.98, 0.0, 2025.0, 5.99),
+            (43.0, 93.0, 65_000.0, 2025.0, 0.50),
+            (-50.0, -103.0, 3_000.0, 2025.0, 27.96),
+            (33.0, -118.0, 44_000.0, 2025.5, 11.10),
+        ];
+        for (lat_deg, lon_deg, alt_m, decimal_year, expected_deg) in cases {
+            let est = estimate_declination(GeoMagneticQuery {
+                lat_deg,
+                lon_deg,
+                alt_m,
+                decimal_year,
+            })
+            .unwrap();
+            assert!(
+                (est.declination_deg - expected_deg).abs() < 0.05,
+                "lat={lat_deg} lon={lon_deg}: got {:.3}, expected {expected_deg:.2}",
+                est.declination_deg
+            );
+        }
+        assert_eq!(
+            estimate_declination(GeoMagneticQuery {
+                decimal_year: 2024.9,
+                ..sample_query(47.6, -122.3)
+            }),
+            Err(DeclinationError::InvalidYear)
+        );
+        assert_eq!(
+            estimate_declination(GeoMagneticQuery {
+                decimal_year: 2030.1,
+                ..sample_query(47.6, -122.3)
+            }),
+            Err(DeclinationError::InvalidYear)
+        );
+    }
 }
