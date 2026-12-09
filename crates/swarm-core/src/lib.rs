@@ -498,5 +498,8 @@ pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod boids_flocking_3d;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
+pub mod wind_estimator_ekf;
+pub use wind_estimator_ekf::{WindConfig, WindSample};
+
 #[cfg(test)]
 pub(crate) mod test_alloc;
