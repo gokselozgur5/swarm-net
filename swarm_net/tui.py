@@ -35,11 +35,16 @@ _HOME_TARGET = (0.0, 0.0, 1.5)
 def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any]) -> dict[str, Any]:
     """Query Thor LLMPlanner and update shared Foxglove mission state in place."""
     plan = planner.plan(prompt, schema_hint=_SCHEMA_HINT)
-    wp = plan.waypoints[0]
     lower_p = prompt.lower()
     is_home = bool(_HOME_INTENT_RE.search(lower_p))
     formation = "line" if "line" in lower_p else ("circle" if "circle" in lower_p or "orbit" in lower_p else plan.formation)
-    tx, ty, tz = _HOME_TARGET if is_home else (wp.x, wp.y, wp.z)
+    if is_home:
+        tx, ty, tz = _HOME_TARGET
+    else:
+        if not plan.waypoints:
+            raise ValueError("plan returned no waypoints")
+        wp = plan.waypoints[0]
+        tx, ty, tz = wp.x, wp.y, wp.z
     state["goal"] = "return" if is_home else plan.mission_name
     state["formation"] = formation
     state["target_x"] = tx
