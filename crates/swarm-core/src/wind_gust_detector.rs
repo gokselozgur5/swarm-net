@@ -129,3 +129,59 @@ impl WindGustDetector {
         self.gust_streak = 0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_samples() {
+        let mut bad_win = WindGustConfig::default();
+        bad_win.window_size = 0;
+        assert_eq!(
+            WindGustDetector::new(bad_win).unwrap_err(),
+            WindGustError::InvalidWindowSize
+        );
+
+        let mut bad_thr = WindGustConfig::default();
+        bad_thr.gust_factor_threshold = 1.0;
+        assert_eq!(
+            WindGustDetector::new(bad_thr).unwrap_err(),
+            WindGustError::InvalidThreshold
+        );
+
+        let mut det = WindGustDetector::new(WindGustConfig::default()).unwrap();
+        assert_eq!(
+            det.update(f64::NAN).unwrap_err(),
+            WindGustError::InvalidSample
+        );
+        assert_eq!(det.update(-0.1).unwrap_err(), WindGustError::InvalidSample);
+    }
+
+    #[test]
+    fn detects_sustained_gust_and_latches() {
+        let cfg = WindGustConfig {
+            window_size: 4,
+            gust_factor_threshold: 1.5,
+            turbulence_threshold: 0.3,
+            sustain_count: 2,
+        };
+        let mut det = WindGustDetector::new(cfg).unwrap();
+        for &s in &[4.0, 4.0, 4.0] {
+            let st = det.update(s).unwrap();
+            assert!(!st.is_gusting);
+            assert!(!st.alert_latched);
+        }
+        let st1 = det.update(12.0).unwrap();
+        assert!(st1.is_gusting);
+        assert!(!st1.alert_latched);
+
+        let st2 = det.update(12.0).unwrap();
+        assert!(st2.is_gusting);
+        assert!(st2.alert_latched);
+
+        det.clear_latch();
+        let st3 = det.update(4.0).unwrap();
+        assert!(!st3.alert_latched);
+    }
+}
