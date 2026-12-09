@@ -132,4 +132,13 @@ mod tests {
         assert_eq!(classify_alert(49.9, &cfg), ThermalAlert::Nominal);
         assert_eq!(classify_alert(f64::NAN, &cfg), ThermalAlert::Invalid);
     }
+
+    #[test]
+    fn test_step_thermal_ignores_non_finite_inputs() {
+        let cfg = BatteryThermalConfig::default();
+        assert_eq!(step_thermal(25.0, f64::NAN, 10.0, 1.0, &cfg), 25.0);
+        assert_eq!(step_thermal(25.0, 25.0, f64::NAN, 1.0, &cfg), 25.0);
+        assert_eq!(step_thermal(25.0, 25.0, 10.0, f64::NAN, &cfg), 25.0);
+        assert_eq!(step_thermal(25.0, 25.0, 10.0, f64::INFINITY, &cfg), 25.0);
+    }
 }
