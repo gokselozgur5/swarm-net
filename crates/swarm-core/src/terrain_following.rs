@@ -483,4 +483,26 @@ mod tests {
             Err(TerrainFollowingError::OutOfEnvelope)
         );
     }
+
+    #[test]
+    fn tall_wall_above_radar_range_triggers_critical_pull_up() {
+        let cfg = TerrainFollowingConfig::default();
+        for wall_elev_m in [400.0, 1000.0] {
+            let mut elev = Vec::with_capacity(11 * 3);
+            for _y in 0..3 {
+                for x in 0..11 {
+                    elev.push(if x >= 6 { wall_elev_m } else { 10.0 });
+                }
+            }
+            let grid = TerrainGrid::new(0.0, 0.0, 10.0, 11, 3, elev).unwrap();
+            let mut ctrl = TerrainFollowingController::new(cfg).unwrap();
+            let cmd = ctrl
+                .step(&grid, Vec3::new(0.0, 10.0, 40.0), 0.0, 10.0)
+                .unwrap();
+            assert_eq!(cmd.status, ClearanceStatus::CriticalFloor);
+            assert!(!cmd.clearance_ok);
+            assert!((cmd.climb_rate_mps - cfg.max_climb_rate_mps).abs() < 1e-9);
+            assert!(cmd.ridge_distance_m >= 60.0);
+        }
+    }
 }
