@@ -43,3 +43,16 @@ def test_time_disjoint_trajectories_conflict_free() -> None:
     assert detect_conflicts(trajs, min_sep=5.0, dt=0.5) == []
     res = deconflict_trajectories(trajs, min_sep=5.0, dt=0.5)
     assert res.residual_conflicts == ()
+
+
+def test_crossing_trajectories_detected_and_resolved() -> None:
+    trajs = [
+        _line("a1", 0.0, 0.0, 20.0, 0.0, t0=0.0, t1=10.0, priority=10),
+        _line("a2", 10.0, -10.0, 10.0, 10.0, t0=0.0, t1=10.0, priority=0),
+    ]
+    conflicts = detect_conflicts(trajs, min_sep=5.0, dt=0.5)
+    assert len(conflicts) > 0
+    res = deconflict_trajectories(trajs, min_sep=5.0, dt=0.5)
+    assert res.residual_conflicts == ()
+    assert res.time_shifts["a1"] == 0.0
+    assert res.speed_scales["a1"] == 1.0
