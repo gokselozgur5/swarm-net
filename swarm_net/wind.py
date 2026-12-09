@@ -25,6 +25,13 @@ class WindField:
 
     def sample(self, position: Vec3, time_s: float) -> Vec3:
         """Return wind velocity vector (m/s) at a 3D position and time."""
+        if not (
+            math.isfinite(position.x)
+            and math.isfinite(position.y)
+            and math.isfinite(position.z)
+            and math.isfinite(time_s)
+        ):
+            raise ValueError("position and time_s must be finite")
         cfg = self.config
         omega = 2.0 * math.pi * cfg.gust_frequency_hz
         scale = max(cfg.spatial_scale_m, 1e-6)
@@ -52,13 +59,21 @@ class DriftCompensator:
         time_s: float,
     ) -> Vec3:
         """Return wind-compensated airspeed command clamped to max speed."""
+        if not (
+            math.isfinite(desired_velocity.x)
+            and math.isfinite(desired_velocity.y)
+            and math.isfinite(desired_velocity.z)
+        ):
+            raise ValueError("desired_velocity must be finite")
         wind = self.field.sample(position, time_s)
         vx = desired_velocity.x - self.gain * wind.x
         vy = desired_velocity.y - self.gain * wind.y
         vz = desired_velocity.z - self.gain * wind.z
         speed = math.sqrt(vx * vx + vy * vy + vz * vz)
-        limit = self.field.config.max_compensation_speed
-        if speed > limit > 0.0:
+        limit = max(0.0, self.field.config.max_compensation_speed)
+        if limit == 0.0:
+            return Vec3(0.0, 0.0, 0.0)
+        if speed > limit:
             scale = limit / speed
             return Vec3(vx * scale, vy * scale, vz * scale)
         return Vec3(vx, vy, vz)
