@@ -320,8 +320,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        build_agents, parse_args, run_bench, run_demo_mission, run_swarm_step, CliCommand,
-        DRONE_COUNT,
+        apply_jamming_failover, build_agents, init_demo_drones, parse_args, run_bench,
+        run_demo_mission, run_swarm_step, CliCommand, JamZone, Vec3, DRONE_COUNT,
     };
 
     #[test]
@@ -379,5 +379,27 @@ mod tests {
         assert_eq!(report.jammed_drones, 2);
         assert_eq!(report.locked_drones.len(), 2);
         assert!(report.cot_xml.contains("<event"));
+    }
+
+    #[test]
+    fn apply_jamming_failover_jams_only_drones_inside_zone() {
+        let mut drones = init_demo_drones();
+        let zone = JamZone::new(Vec3::new(15.0, 5.0, 0.0), 12.0, 1.0);
+        let jammed = apply_jamming_failover(&mut drones, &zone);
+        let expected_inside = drones
+            .iter()
+            .filter(|d| zone.contains(d.state.pos))
+            .count()
+            .min(2);
+        assert_eq!(jammed, expected_inside);
+        for drone in &drones {
+            if !zone.contains(drone.state.pos) {
+                assert!(
+                    !drone.jammed,
+                    "{} at {:?} is outside jam zone",
+                    drone.id, drone.state.pos
+                );
+            }
+        }
     }
 }
