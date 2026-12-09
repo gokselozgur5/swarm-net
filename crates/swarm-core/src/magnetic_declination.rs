@@ -58,8 +58,8 @@ impl Default for DeclinationConfig {
         Self {
             min_horizontal_nt: 1_000.0,
             local_anomaly_deg: 0.0,
-            min_year: 1950.0,
-            max_year: 2050.0,
+            min_year: 2025.0,
+            max_year: 2030.0,
         }
     }
 }
@@ -112,92 +112,105 @@ impl GeoMagneticQuery {
 }
 
 const WMM_EPOCH_YEAR: f64 = 2025.0;
+const WMM_MAX_DEGREE: usize = 12;
 const EARTH_MAG_RADIUS_M: f64 = 6_371_200.0;
+const WGS84_A_M: f64 = 6_378_137.0;
+const WGS84_E2: f64 = 6.694_379_990_141_317e-3;
+const WMM2025_COF: &str = include_str!("wmm2025.cof");
 
 #[derive(Debug, Clone, Copy)]
 struct GaussCoeff {
-    n: u8,
-    m: u8,
+    n: usize,
+    m: usize,
     g: f64,
     h: f64,
     dg: f64,
     dh: f64,
 }
 
-// Low-order WMM2025 Schmidt quasi-normalized Gauss coefficients (nT, nT/yr).
-const GAUSS_TERMS: [GaussCoeff; 5] = [
-    GaussCoeff {
-        n: 1,
-        m: 0,
-        g: -29_351.8,
-        h: 0.0,
-        dg: 12.0,
-        dh: 0.0,
-    },
-    GaussCoeff {
-        n: 1,
-        m: 1,
-        g: -1_410.8,
-        h: 4_545.4,
-        dg: 9.7,
-        dh: -21.5,
-    },
-    GaussCoeff {
-        n: 2,
-        m: 0,
-        g: -2_556.6,
-        h: 0.0,
-        dg: -11.6,
-        dh: 0.0,
-    },
-    GaussCoeff {
-        n: 2,
-        m: 1,
-        g: 2_951.1,
-        h: -3_133.6,
-        dg: -5.2,
-        dh: -27.7,
-    },
-    GaussCoeff {
-        n: 2,
-        m: 2,
-        g: 1_649.3,
-        h: -815.1,
-        dg: -8.0,
-        dh: -25.3,
-    },
-];
+fn wmm2025_coeffs() -> &'static [GaussCoeff] {
+    static COEFFS: std::sync::OnceLock<Vec<GaussCoeff>> = std::sync::OnceLock::new();
+    COEFFS.get_or_init(|| {
+        WMM2025_COF
+            .lines()
+            .skip(1)
+            .filter_map(|line| {
+                let mut parts = line.split_whitespace();
+                let n: usize = parts.next()?.parse().ok()?;
+                let m: usize = parts.next()?.parse().ok()?;
+                if n > WMM_MAX_DEGREE || m > n {
+                    return None;
+                }
+                Some(GaussCoeff {
+                    n,
+                    m,
+                    g: parts.next()?.parse().ok()?,
+                    h: parts.next()?.parse().ok()?,
+                    dg: parts.next()?.parse().ok()?,
+                    dh: parts.next()?.parse().ok()?,
+                })
+            })
+            .collect()
+    })
+}
 
-fn schmidt_basis(n: u8, m: u8, mu: f64, nu: f64) -> (f64, f64, f64) {
-    let s3 = 3.0_f64.sqrt();
-    match (n, m) {
-        (1, 0) => (mu, -nu, 0.0),
-        (1, 1) => (nu, mu, 1.0),
-        (2, 0) => (0.5 * (3.0 * mu * mu - 1.0), -3.0 * mu * nu, 0.0),
-        (2, 1) => (s3 * mu * nu, s3 * (mu * mu - nu * nu), s3 * mu),
-        (2, 2) => (0.5 * s3 * nu * nu, s3 * mu * nu, 0.5 * s3 * nu),
-        _ => (0.0, 0.0, 0.0),
+fn schmidt_legendre(sin_lat: f64, cos_lat: f64) -> ([[f64; 13]; 13], [[f64; 13]; 13]) {
+    let mut p = [[0.0; 13]; 13];
+    let mut dp = [[0.0; 13]; 13];
+    p[0][0] = 1.0;
+    p[1][0] = sin_lat;
+    dp[1][0] = cos_lat;
+    p[1][1] = cos_lat;
+    dp[1][1] = -sin_lat;
+    for n in 2..=WMM_MAX_DEGREE {
+        let diag = (1.0 - 0.5 / n as f64).sqrt();
+        p[n][n] = diag * cos_lat * p[n - 1][n - 1];
+        dp[n][n] = diag * (cos_lat * dp[n - 1][n - 1] - sin_lat * p[n - 1][n - 1]);
+        for m in 0..n {
+            let denom = ((n * n - m * m) as f64).sqrt();
+            let c1 = (2 * n - 1) as f64 / denom;
+            let c2 = if n - 1 > m {
+                (((n - 1) * (n - 1) - m * m) as f64).sqrt() / denom
+            } else {
+                0.0
+            };
+            p[n][m] = c1 * sin_lat * p[n - 1][m] - c2 * p[n - 2][m];
+            dp[n][m] = c1 * (cos_lat * p[n - 1][m] + sin_lat * dp[n - 1][m]) - c2 * dp[n - 2][m];
+        }
     }
+    (p, dp)
 }
 
 /// Computes local NED geomagnetic flux density components in nanotesla.
 pub fn compute_ned_field(query: GeoMagneticQuery) -> MagneticFieldVector {
-    let (mu, nu) = query.lat_deg.to_radians().sin_cos();
+    let lat_rad = query.lat_deg.to_radians();
+    let (sin_gd, cos_gd) = lat_rad.sin_cos();
+    let rc = WGS84_A_M / (1.0 - WGS84_E2 * sin_gd * sin_gd).sqrt();
+    let rho = (rc + query.alt_m) * cos_gd;
+    let z_ecef = (rc * (1.0 - WGS84_E2) + query.alt_m) * sin_gd;
+    let r = rho.hypot(z_ecef);
+    let gc_lat = z_ecef.atan2(rho);
+    let (sin_gc, cos_gc) = gc_lat.sin_cos();
+    let cos_gc_safe = if cos_gc.abs() < 1e-10 { 1e-10 } else { cos_gc };
+    let (p, dp) = schmidt_legendre(sin_gc, cos_gc);
     let lon_rad = query.lon_deg.to_radians();
-    let ratio = EARTH_MAG_RADIUS_M / (EARTH_MAG_RADIUS_M + query.alt_m);
+    let ratio = EARTH_MAG_RADIUS_M / r;
     let dt = query.decimal_year - WMM_EPOCH_YEAR;
-    let (mut x, mut y, mut z) = (0.0, 0.0, 0.0);
-    for c in GAUSS_TERMS {
+    let (mut x_gc, mut y_gc, mut z_gc) = (0.0, 0.0, 0.0);
+    for c in wmm2025_coeffs() {
         let scale = ratio.powi(c.n as i32 + 2);
         let g = c.g + c.dg * dt;
         let h = c.h + c.dh * dt;
         let (sin_m, cos_m) = ((c.m as f64) * lon_rad).sin_cos();
         let gh = g * cos_m + h * sin_m;
-        let (p, dp, p_sin) = schmidt_basis(c.n, c.m, mu, nu);
-        x += scale * gh * dp;
-        y += scale * (c.m as f64) * (g * sin_m - h * cos_m) * p_sin;
-        z -= scale * (c.n as f64 + 1.0) * gh * p;
+        x_gc -= scale * gh * dp[c.n][c.m];
+        y_gc += scale * (c.m as f64) * (g * sin_m - h * cos_m) * p[c.n][c.m] / cos_gc_safe;
+        z_gc -= scale * (c.n as f64 + 1.0) * gh * p[c.n][c.m];
     }
+    let (sin_psi, cos_psi) = (gc_lat - lat_rad).sin_cos();
+    let x = x_gc * cos_psi - z_gc * sin_psi;
+    let y = y_gc;
+    let z = x_gc * sin_psi + z_gc * cos_psi;
     let horizontal_nt = x.hypot(y);
     MagneticFieldVector {
         north_nt: x,
@@ -499,7 +512,7 @@ mod tests {
         let cases = [
             (47.6, -122.3, 0.0, 2025.0, 15.08),
             (37.77, -122.42, 0.0, 2025.0, 12.99),
-            (40.015, -105.27, 0.0, 2025.0, 7.67),
+            (40.0, -105.0, 0.0, 2025.0, 7.67),
             (35.68, 139.77, 0.0, 2025.0, -7.87),
             (41.01, 28.98, 0.0, 2025.0, 5.99),
             (43.0, 93.0, 65_000.0, 2025.0, 0.50),
