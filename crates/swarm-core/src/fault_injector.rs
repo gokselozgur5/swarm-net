@@ -54,7 +54,8 @@ pub struct ChaosFaultInjector {
 impl ChaosFaultInjector {
     /// Creates a new injector with the given configuration.
     pub fn new(config: FaultConfig) -> Self {
-        let state = if config.seed == 0 { 1 } else { config.seed };
+        let mixed = splitmix64(config.seed);
+        let state = if mixed == 0 { 1 } else { mixed };
         Self {
             config,
             state,
@@ -96,8 +97,15 @@ impl ChaosFaultInjector {
         self.state ^= self.state << 13;
         self.state ^= self.state >> 7;
         self.state ^= self.state << 17;
-        (self.state as f64) / (u64::MAX as f64)
+        (self.state >> 11) as f64 / (1u64 << 53) as f64
     }
+}
+
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^ (x >> 31)
 }
 
 #[cfg(test)]
