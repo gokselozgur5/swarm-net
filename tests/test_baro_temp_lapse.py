@@ -16,8 +16,8 @@ def test_sea_level_returns_zero() -> None:
 
 
 def test_isa_troposphere_matches_reference() -> None:
-    alt = pressure_to_msl_m(54_048.0)
-    assert abs(alt - 5000.0) < 2.0
+    alt = pressure_to_msl_m(54_019.9)
+    assert abs(alt - 5000.0) < 1.0
 
 
 def test_isothermal_branch_matches_hypsometric_formula() -> None:
