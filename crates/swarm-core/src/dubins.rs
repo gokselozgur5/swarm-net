@@ -5,6 +5,7 @@ use std::f64::consts::TAU;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DubinsError {
     InvalidRadius,
+    InvalidPose,
     NoPathFound,
 }
 
@@ -30,6 +31,12 @@ pub struct Pose2D {
     pub x: f64,
     pub y: f64,
     pub yaw: f64,
+}
+
+impl Pose2D {
+    fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite() && self.yaw.is_finite()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -119,6 +126,9 @@ pub fn plan_dubins_path(
 ) -> Result<DubinsPath, DubinsError> {
     if !radius.is_finite() || radius <= 0.0 {
         return Err(DubinsError::InvalidRadius);
+    }
+    if !start.is_finite() || !goal.is_finite() {
+        return Err(DubinsError::InvalidPose);
     }
     let dx = goal.x - start.x;
     let dy = goal.y - start.y;
