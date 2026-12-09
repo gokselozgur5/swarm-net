@@ -105,22 +105,46 @@ mod tests {
     #[test]
     fn test_encode_verify_and_seq_wrap() {
         let mut tracker = MavlinkSeqTracker::default();
-        let h1 = MavlinkFrameHeader { seq: 254, sys_id: 1, comp_id: 1, msg_id: 30 };
+        let h1 = MavlinkFrameHeader {
+            seq: 254,
+            sys_id: 1,
+            comp_id: 1,
+            msg_id: 30,
+        };
         let f1 = encode_mavlink_frame(h1, b"ok", 50).unwrap();
         let (_, p1, gap1) = verify_mavlink_frame(&f1, 50, &mut tracker).unwrap();
         assert_eq!((p1, gap1), (b"ok".as_slice(), 0));
 
-        let h2 = MavlinkFrameHeader { seq: 1, sys_id: 1, comp_id: 1, msg_id: 30 };
+        let h2 = MavlinkFrameHeader {
+            seq: 1,
+            sys_id: 1,
+            comp_id: 1,
+            msg_id: 30,
+        };
         let f2 = encode_mavlink_frame(h2, b"ok", 50).unwrap();
         let (_, _, gap2) = verify_mavlink_frame(&f2, 50, &mut tracker).unwrap();
         assert_eq!((gap2, tracker.total_gaps), (2, 2));
-        assert!(matches!(verify_mavlink_frame(&f2, 51, &mut tracker), Err(MavlinkCrcError::CrcMismatch { .. })));
+        assert!(matches!(
+            verify_mavlink_frame(&f2, 51, &mut tracker),
+            Err(MavlinkCrcError::CrcMismatch { .. })
+        ));
     }
 
     #[test]
     fn test_payload_guards() {
-        let hdr = MavlinkFrameHeader { seq: 0, sys_id: 1, comp_id: 1, msg_id: 0 };
-        assert_eq!(encode_mavlink_frame(hdr, b"", 0), Err(MavlinkCrcError::EmptyPayload));
-        assert_eq!(encode_mavlink_frame(hdr, &[0u8; 256], 0), Err(MavlinkCrcError::PayloadTooLarge(256)));
+        let hdr = MavlinkFrameHeader {
+            seq: 0,
+            sys_id: 1,
+            comp_id: 1,
+            msg_id: 0,
+        };
+        assert_eq!(
+            encode_mavlink_frame(hdr, b"", 0),
+            Err(MavlinkCrcError::EmptyPayload)
+        );
+        assert_eq!(
+            encode_mavlink_frame(hdr, &[0u8; 256], 0),
+            Err(MavlinkCrcError::PayloadTooLarge(256))
+        );
     }
 }
