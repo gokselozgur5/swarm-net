@@ -91,3 +91,32 @@ def test_deconflict_trajectories_rejects_invalid_step_and_delay_params() -> None
             deconflict_trajectories([a, b], max_delay=bad_max)
     with pytest.raises(ValueError, match="speed_scales"):
         deconflict_trajectories([a, b], speed_scales=())
+
+
+def test_deconflict_continues_after_unresolvable_pair() -> None:
+    a = Trajectory4D(
+        agent_id="A",
+        waypoints=(Waypoint4D(0.0, 0.0, 10.0, 0.0), Waypoint4D(0.0, 0.0, 10.0, 100.0)),
+        priority=3,
+    )
+    b = Trajectory4D(
+        agent_id="B",
+        waypoints=(Waypoint4D(-50.0, 0.0, 10.0, 0.0), Waypoint4D(50.0, 0.0, 10.0, 10.0)),
+        priority=2,
+    )
+    d = Trajectory4D(
+        agent_id="D",
+        waypoints=(Waypoint4D(1000.0, 0.0, 10.0, 0.0), Waypoint4D(1100.0, 0.0, 10.0, 10.0)),
+        priority=1,
+    )
+    c = Trajectory4D(
+        agent_id="C",
+        waypoints=(Waypoint4D(1050.0, -50.0, 10.0, 0.0), Waypoint4D(1050.0, 50.0, 10.0, 10.0)),
+        priority=0,
+    )
+    res = deconflict_trajectories([a, b, d, c], min_sep=5.0, max_delay=2.0)
+    assert res.time_shifts["C"] == pytest.approx(1.0)
+    assert res.speed_scales["C"] == pytest.approx(1.0)
+    assert len(res.residual_conflicts) == 1
+    assert {res.residual_conflicts[0].agent_a, res.residual_conflicts[0].agent_b} == {"A", "B"}
+
