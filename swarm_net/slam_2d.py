@@ -42,6 +42,10 @@ class OccupancyGrid2D:
     grid: list[list[float]] = field(init=False)
 
     def __post_init__(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError("Grid width and height must be positive")
+        if not math.isfinite(self.resolution) or self.resolution <= 0.0:
+            raise ValueError("Grid resolution must be positive and finite")
         self.grid = [[0.0] * self.width for _ in range(self.height)]
 
     def world_to_grid(self, x: float, y: float) -> tuple[int, int]:
@@ -76,9 +80,11 @@ class Slam2D:
     ) -> None:
         """Integrate a 2D LiDAR scan [(angle_rad, range_m), ...] at pose (x, y, theta)."""
         px, py, theta = pose
+        if not (math.isfinite(px) and math.isfinite(py) and math.isfinite(theta)):
+            return
         gx0, gy0 = self.grid.world_to_grid(px, py)
         for angle, rng in scan:
-            if math.isnan(rng) or rng <= 0.0:
+            if not math.isfinite(angle) or math.isnan(rng) or rng <= 0.0:
                 continue
             hit = rng < self.max_range
             dist = rng if hit else self.max_range
