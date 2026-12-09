@@ -94,3 +94,45 @@ pub fn evaluate_stall_envelope(
         in_envelope_violation: margin_mps < 0.0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_flight_matches_1g_stall_speed() {
+        let cfg = StallEnvelopeConfig::default();
+        let st = evaluate_stall_envelope(&cfg, 20.0, 0.0).unwrap();
+        assert!((st.load_factor - 1.0).abs() < 1e-9);
+        assert!((st.stall_speed_mps - 12.0).abs() < 1e-9);
+        assert!((st.min_safe_airspeed_mps - 15.0).abs() < 1e-9);
+        assert!(!st.in_envelope_violation);
+    }
+
+    #[test]
+    fn sixty_deg_bank_doubles_load_factor_and_triggers_violation() {
+        let cfg = StallEnvelopeConfig::default();
+        let bank_60 = std::f64::consts::FRAC_PI_3;
+        let st = evaluate_stall_envelope(&cfg, 20.0, bank_60).unwrap();
+        assert!((st.load_factor - 2.0).abs() < 1e-9);
+        assert!((st.stall_speed_mps - 12.0 * 2.0_f64.sqrt()).abs() < 1e-9);
+        assert!(st.in_envelope_violation);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_out_of_bounds_inputs() {
+        let cfg = StallEnvelopeConfig::default();
+        assert_eq!(
+            evaluate_stall_envelope(&cfg, f64::NAN, 0.0),
+            Err(StallEnvelopeError::NonFiniteInput)
+        );
+        assert_eq!(
+            evaluate_stall_envelope(&cfg, -1.0, 0.0),
+            Err(StallEnvelopeError::NegativeAirspeed)
+        );
+        assert_eq!(
+            evaluate_stall_envelope(&cfg, 20.0, 1.3),
+            Err(StallEnvelopeError::BankExceedsLimit)
+        );
+    }
+}
