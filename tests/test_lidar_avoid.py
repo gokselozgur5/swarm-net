@@ -8,7 +8,12 @@ from swarm_net.lidar_avoid import LaserScan, bin_sectors, compute_repulsive_fiel
 
 def test_bin_sectors_filters_invalid_and_picks_minimum() -> None:
     """Invalid/out-of-range readings are ignored; minimum per sector wins."""
-    ranges = [math.inf, 0.05, 5.0, 2.0, 35.0, 1.5, 4.0, math.nan]
+    ranges = [
+        math.inf, 0.05, math.nan,
+        2.0, 5.0, 3.5,
+        4.0, 1.5, 35.0,
+        6.0, 4.0, 8.0,
+    ]
     scan = LaserScan(ranges=ranges, range_min=0.1, range_max=30.0)
     sectors = bin_sectors(scan, num_sectors=4)
     assert len(sectors) == 4
@@ -16,6 +21,18 @@ def test_bin_sectors_filters_invalid_and_picks_minimum() -> None:
     assert sectors[1].min_range == pytest.approx(2.0)
     assert sectors[2].min_range == pytest.approx(1.5)
     assert sectors[3].min_range == pytest.approx(4.0)
+
+
+def test_bin_sectors_earlier_minimum_drives_repulsive_field() -> None:
+    """An earlier minimum in a sector is not overwritten by a later reading."""
+    ranges = [1.0, 5.0] + [math.inf] * 6
+    sectors = bin_sectors(LaserScan(ranges=ranges), num_sectors=4)
+    assert sectors[0].min_range == pytest.approx(1.0)
+    force = compute_repulsive_field(sectors, influence_radius=3.0, gain=1.0)
+    expected = -(1.0 - 1.0 / 3.0) * math.cos(math.pi / 4.0)
+    assert force.x == pytest.approx(expected)
+    assert force.y == pytest.approx(expected)
+    assert force.z == 0.0
 
 
 def test_repulsive_field_pushes_away_from_front_obstacle() -> None:
