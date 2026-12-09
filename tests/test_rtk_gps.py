@@ -88,3 +88,22 @@ def test_parse_gga_extended_fix_qualities(code: int, expected: FixQuality) -> No
     fix = parse_gga(raw)
     assert fix.quality == expected
     assert not is_rtk_fixed(fix)
+
+
+def test_apply_baseline_correction_rejects_non_finite() -> None:
+    invalid_fix = parse_gga("$GPGGA,123519,,,,,0,00,99.99,,,,,,")
+    with pytest.raises(ValueError, match="finite"):
+        apply_baseline_correction(invalid_fix, north_m=1.0, east_m=0.5)
+
+    valid_fix = parse_gga(
+        _with_cs("$GPGGA,123519,4807.038,N,01131.000,E,4,12,0.7,545.4,M,46.9,M,,")
+    )
+    with pytest.raises(ValueError, match="finite"):
+        apply_baseline_correction(valid_fix, north_m=math.nan, east_m=0.0)
+
+
+def test_dm_to_deg_rejects_short_field() -> None:
+    from swarm_net.rtk_gps import _dm_to_deg
+
+    with pytest.raises(ValueError, match="Invalid NMEA coordinate"):
+        _dm_to_deg("1.5", "N")
