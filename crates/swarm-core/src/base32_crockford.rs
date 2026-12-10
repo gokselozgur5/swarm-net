@@ -76,7 +76,10 @@ pub fn decode(input: &str, with_check_symbol: bool) -> Result<u64, Base32Error> 
     let mut acc: u64 = 0;
     for &c in body {
         let val = decode_char(c)? as u64;
-        acc = acc.checked_shl(5).ok_or(Base32Error::Overflow)? | val;
+        if acc > (u64::MAX >> 5) {
+            return Err(Base32Error::Overflow);
+        }
+        acc = (acc << 5) | val;
     }
     if let Some(actual_raw) = check {
         let expected = CHECK_ALPHABET[(acc % 37) as usize] as char;
@@ -86,4 +89,54 @@ pub fn decode(input: &str, with_check_symbol: bool) -> Result<u64, Base32Error> 
         }
     }
     Ok(acc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_and_zero() {
+        let cfg = CrockfordConfig::default();
+        assert_eq!(encode(0, cfg), "0");
+        assert_eq!(decode("0", false), Ok(0));
+        let val = 0xDEAD_BEEF_CAFE_BABEu64;
+        let enc = encode(val, cfg);
+        assert_eq!(decode(&enc, false), Ok(val));
+    }
+
+    #[test]
+    fn normalization_hyphens_and_check_symbol() {
+        let cfg = CrockfordConfig {
+            with_check_symbol: true,
+            group_size: 4,
+        };
+        let enc = encode(123_456_789, cfg);
+        assert!(enc.contains('-'));
+        assert_eq!(decode(&enc.to_lowercase(), true), Ok(123_456_789));
+        assert_eq!(
+            decode("iIlLoO-0", false),
+            Ok(0b00001_00001_00001_00001_00000_00000_00000)
+        );
+    }
+
+    #[test]
+    fn error_cases() {
+        assert_eq!(decode("", false), Err(Base32Error::EmptyInput));
+        assert_eq!(decode("A", true), Err(Base32Error::EmptyInput));
+        assert_eq!(decode("12U4", false), Err(Base32Error::InvalidChar('U')));
+        assert_eq!(decode("10000000000000", false), Err(Base32Error::Overflow));
+        let enc = encode(
+            42,
+            CrockfordConfig {
+                with_check_symbol: true,
+                group_size: 0,
+            },
+        );
+        let bad = format!("{}Z", &enc[..enc.len() - 1]);
+        assert!(matches!(
+            decode(&bad, true),
+            Err(Base32Error::InvalidCheckSymbol { .. })
+        ));
+    }
 }
