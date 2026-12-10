@@ -199,6 +199,7 @@ pub mod patrol_look;
 pub mod patrol_pace;
 pub mod patrol_picture;
 pub mod patrol_recall;
+pub mod patrol_recover;
 pub mod patrol_relay;
 pub mod patrol_relief;
 pub mod patrol_round_trip;
