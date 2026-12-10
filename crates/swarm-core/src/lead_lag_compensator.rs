@@ -78,3 +78,59 @@ impl LeadLagCompensator {
         self.prev_y = 0.0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> LeadLagConfig {
+        LeadLagConfig {
+            tau_zero: 0.2,
+            tau_pole: 0.05,
+            dc_gain: 2.0,
+            dt: 0.01,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_input() {
+        let mut bad = default_cfg();
+        bad.tau_zero = 0.0;
+        assert_eq!(
+            LeadLagCompensator::new(bad),
+            Err(LeadLagError::InvalidTauZero)
+        );
+        bad = default_cfg();
+        bad.tau_pole = f64::NAN;
+        assert_eq!(
+            LeadLagCompensator::new(bad),
+            Err(LeadLagError::InvalidTauPole)
+        );
+        bad = default_cfg();
+        bad.dc_gain = -1.0;
+        assert_eq!(
+            LeadLagCompensator::new(bad),
+            Err(LeadLagError::InvalidDcGain)
+        );
+        bad = default_cfg();
+        bad.dt = f64::INFINITY;
+        assert_eq!(LeadLagCompensator::new(bad), Err(LeadLagError::InvalidDt));
+        let mut comp = LeadLagCompensator::new(default_cfg()).unwrap();
+        assert_eq!(comp.step(f64::NAN), Err(LeadLagError::InvalidInput));
+    }
+
+    #[test]
+    fn lead_step_response_and_steady_state_dc_gain() {
+        let mut comp = LeadLagCompensator::new(default_cfg()).unwrap();
+        assert!((comp.dc_gain() - 2.0).abs() < 1e-12);
+        let first = comp.step(1.0).unwrap();
+        assert!(first > 2.0);
+        let mut y = first;
+        for _ in 0..200 {
+            y = comp.step(1.0).unwrap();
+        }
+        assert!((y - 2.0).abs() < 1e-6);
+        comp.reset();
+        assert!((comp.step(1.0).unwrap() - first).abs() < 1e-12);
+    }
+}
