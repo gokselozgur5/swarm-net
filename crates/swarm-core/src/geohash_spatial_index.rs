@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Uniform grid cell size in meters.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,4 +39,54 @@ pub fn validate_grid(
         return Err("radius_m must be finite and >= 0".to_string());
     }
     Ok(())
+}
+
+/// Ids inside `radius_m` of `query_id`, nearest cells only, sorted ascending.
+pub fn neighbors(
+    config: GridConfig,
+    points: &[GridPoint],
+    query_id: u32,
+    radius_m: f64,
+) -> Result<Vec<u32>, String> {
+    validate_grid(config, points, radius_m)?;
+    let query = points
+        .iter()
+        .find(|point| point.id == query_id)
+        .copied()
+        .ok_or_else(|| format!("unknown id {query_id}"))?;
+    let cell_of = |x_m: f64, y_m: f64| {
+        (
+            x_m.div_euclid(config.cell_size_m) as i32,
+            y_m.div_euclid(config.cell_size_m) as i32,
+        )
+    };
+    let query_cell = cell_of(query.x_m, query.y_m);
+    let ring = (radius_m / config.cell_size_m).ceil() as i32;
+    let mut cells: HashMap<(i32, i32), Vec<GridPoint>> = HashMap::new();
+    for point in points {
+        cells
+            .entry(cell_of(point.x_m, point.y_m))
+            .or_default()
+            .push(*point);
+    }
+    let mut ids = Vec::new();
+    for cx in (query_cell.0 - ring)..=(query_cell.0 + ring) {
+        for cy in (query_cell.1 - ring)..=(query_cell.1 + ring) {
+            let Some(bucket) = cells.get(&(cx, cy)) else {
+                continue;
+            };
+            for point in bucket {
+                if point.id == query_id {
+                    continue;
+                }
+                let dx = point.x_m - query.x_m;
+                let dy = point.y_m - query.y_m;
+                if (dx * dx + dy * dy).sqrt() <= radius_m {
+                    ids.push(point.id);
+                }
+            }
+        }
+    }
+    ids.sort_unstable();
+    Ok(ids)
 }
