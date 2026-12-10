@@ -810,8 +810,8 @@ pub use slip_frame_codec::{
 };
 pub mod hamming_74_ecc;
 pub use hamming_74_ecc::{
-    validate_codeword, validate_nibble, HammingDecodeResult, HammingError, MAX_CODEWORD,
-    MAX_NIBBLE,
+    decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
+    HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
 
 #[cfg(test)]
