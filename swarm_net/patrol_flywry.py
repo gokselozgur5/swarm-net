@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig
+from swarm_net.patrol_closure import ClosureInput, ClosurePose, evaluate_closure
+from swarm_net.patrol_flywrung import FlywrungInput, patrol_flywrung
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+
 
 @dataclass(frozen=True)
 class FlywryInput:
@@ -103,3 +108,128 @@ class FlywryOutput:
     remaining_m: float
     flywronged: bool
     closure_mps: float
+
+
+def patrol_flywry(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlywryInput,
+    nxt: list[SectorCandidate],
+) -> FlywryOutput:
+    """Read the closing speed of the extra step along the flywrong."""
+    stepped = patrol_flywrung(
+        gate,
+        score,
+        FlywrungInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.fire_x_m,
+            inp.fire_y_m,
+            inp.flip_x_m,
+            inp.flip_y_m,
+            inp.flue_x_m,
+            inp.flue_y_m,
+            inp.fly_x_m,
+            inp.fly_y_m,
+            inp.flyway_x_m,
+            inp.flyway_y_m,
+            inp.flywort_x_m,
+            inp.flywort_y_m,
+            inp.flywrong_x_m,
+            inp.flywrong_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.onward_rate_rad_s,
+            inp.fire_rate_rad_s,
+            inp.flip_rate_rad_s,
+            inp.flue_rate_rad_s,
+            inp.fly_rate_rad_s,
+            inp.flyway_rate_rad_s,
+            inp.flywort_rate_rad_s,
+            inp.flywrong_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.onward_dt_s,
+            inp.extend_dt_s,
+            inp.fetch_dt_s,
+            inp.fire_dt_s,
+            inp.flash_dt_s,
+            inp.flick_dt_s,
+            inp.flip_dt_s,
+            inp.flock_dt_s,
+            inp.flop_dt_s,
+            inp.flue_dt_s,
+            inp.fluid_dt_s,
+            inp.flute_dt_s,
+            inp.fly_dt_s,
+            inp.flying_dt_s,
+            inp.flyover_dt_s,
+            inp.flyway_dt_s,
+            inp.flywire_dt_s,
+            inp.flywolf_dt_s,
+            inp.flywort_dt_s,
+            inp.flywoven_dt_s,
+            inp.flywright_dt_s,
+            inp.flywrong_dt_s,
+            inp.flywrung_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if stepped.remaining_m == 0.0 or stepped.speed_mps == 0.0:
+        vx_mps = 0.0
+        vy_mps = 0.0
+    else:
+        scale = stepped.speed_mps / stepped.remaining_m
+        vx_mps = (inp.flywrong_x_m - stepped.x_m) * scale
+        vy_mps = (inp.flywrong_y_m - stepped.y_m) * scale
+    closing = evaluate_closure(
+        ClosureInput(
+            ClosurePose(stepped.x_m, stepped.y_m),
+            ClosurePose(inp.flywrong_x_m, inp.flywrong_y_m),
+            vx_mps,
+            vy_mps,
+        )
+    )
+    return FlywryOutput(
+        stepped.x_m,
+        stepped.y_m,
+        stepped.heading_rad,
+        stepped.applied_rad,
+        stepped.speed_mps,
+        stepped.remaining_m,
+        stepped.flywronged,
+        closing.closure_mps,
+    )
