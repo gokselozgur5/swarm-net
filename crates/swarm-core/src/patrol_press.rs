@@ -147,3 +147,92 @@ pub fn patrol_press(cfg: &BatteryGateConfig, inp: &PressInput) -> Result<PressOu
         took_new: caught.took_new,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn sample(
+        target_x: f64,
+        next_x: f64,
+        next_y: f64,
+        home_y: f64,
+        heading: f64,
+        soc: f64,
+        press_dt: f64,
+    ) -> PressInput {
+        PressInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: target_x,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_extra_step_follows_the_new_leg_with_the_caught_heading() {
+        let out = patrol_press(&cfg(), &sample(10.0, 8.0, 10.0, 0.0, 0.2, 0.80, 1.0)).unwrap();
+        assert!(out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.heading_rad - FRAC_PI_2).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.eta_s - 0.5).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn the_extra_step_finishes_the_old_leg() {
+        let out = patrol_press(&cfg(), &sample(10.0, 100.0, 0.0, 50.0, 0.2, 0.30, 1.0)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 10.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 2.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+    }
+
+    #[test]
+    fn a_hold_does_not_walk_and_accepts_a_zero_press_tick() {
+        let out = patrol_press(&cfg(), &sample(100.0, 80.0, 0.0, 50.0, 0.2, 0.30, 0.0)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!((out.remaining_m - 100.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_zero_press_tick_on_a_live_leg_is_rejected() {
+        let err = patrol_press(&cfg(), &sample(10.0, 8.0, 10.0, 0.0, 0.2, 0.80, 0.0)).unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
+}
