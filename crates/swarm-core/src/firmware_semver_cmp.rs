@@ -46,3 +46,54 @@ pub fn parse_component(part: &str) -> Result<u32, SemVerError> {
     }
     part.parse::<u32>().map_err(|_| SemVerError::InvalidNumber)
 }
+
+/// Parse a strict `major.minor.patch` SemVer 2.0.0 string.
+pub fn parse_semver(input: &str) -> Result<SemVer, SemVerError> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err(SemVerError::Empty);
+    }
+    let mut parts = trimmed.split('.');
+    let major = parts.next().ok_or(SemVerError::InvalidFormat)?;
+    let minor = parts.next().ok_or(SemVerError::InvalidFormat)?;
+    let patch = parts.next().ok_or(SemVerError::InvalidFormat)?;
+    if parts.next().is_some() {
+        return Err(SemVerError::InvalidFormat);
+    }
+    Ok(SemVer {
+        major: parse_component(major)?,
+        minor: parse_component(minor)?,
+        patch: parse_component(patch)?,
+    })
+}
+
+/// Total-order comparator returning `-1`, `0`, or `1`.
+pub fn compare_semver(a: &str, b: &str) -> Result<i8, SemVerError> {
+    let va = parse_semver(a)?;
+    let vb = parse_semver(b)?;
+    Ok(match va.cmp(&vb) {
+        core::cmp::Ordering::Less => -1,
+        core::cmp::Ordering::Equal => 0,
+        core::cmp::Ordering::Greater => 1,
+    })
+}
+
+/// Evaluate whether an OTA upgrade from `current` to `target` is compatible.
+pub fn check_ota_upgrade(
+    current: &str,
+    target: &str,
+    policy: UpgradePolicy,
+) -> Result<UpgradeCompatibility, SemVerError> {
+    let cur = parse_semver(current)?;
+    let tgt = parse_semver(target)?;
+    if cur == tgt {
+        return Ok(UpgradeCompatibility::AlreadyInstalled);
+    }
+    if tgt < cur && !policy.allow_downgrade {
+        return Ok(UpgradeCompatibility::DowngradeBlocked);
+    }
+    if tgt.major > cur.major && !policy.allow_major_jump {
+        return Ok(UpgradeCompatibility::MajorJumpBlocked);
+    }
+    Ok(UpgradeCompatibility::Compatible)
+}
