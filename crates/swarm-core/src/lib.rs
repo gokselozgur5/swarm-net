@@ -732,6 +732,10 @@ pub use utm_zone_projector::{
 };
 pub mod packet_bloom_filter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
+pub mod circuit_breaker_fsm;
+pub use circuit_breaker_fsm::{
+    CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
