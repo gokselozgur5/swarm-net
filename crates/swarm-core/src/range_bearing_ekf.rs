@@ -30,10 +30,23 @@ pub struct RangeBearingMeas {
     pub var_bearing: f64,
 }
 
-pub(crate) fn validate_inputs(state: &EkfState2D, meas: &RangeBearingMeas) -> Result<(), RangeBearingError> {
+pub(crate) fn validate_inputs(
+    state: &EkfState2D,
+    meas: &RangeBearingMeas,
+) -> Result<(), RangeBearingError> {
     let vals = [
-        state.x, state.y, state.cov[0][0], state.cov[0][1], state.cov[1][0], state.cov[1][1],
-        meas.landmark_x, meas.landmark_y, meas.range, meas.bearing_rad, meas.var_range, meas.var_bearing,
+        state.x,
+        state.y,
+        state.cov[0][0],
+        state.cov[0][1],
+        state.cov[1][0],
+        state.cov[1][1],
+        meas.landmark_x,
+        meas.landmark_y,
+        meas.range,
+        meas.bearing_rad,
+        meas.var_range,
+        meas.var_bearing,
     ];
     if vals.iter().any(|v| !v.is_finite()) {
         return Err(RangeBearingError::NonFiniteInput);
@@ -93,8 +106,14 @@ pub fn update_range_bearing(
     let k11 = hp01 * inv[0][1] + hp11 * inv[1][1];
 
     let cov = [
-        [p[0][0] - (k00 * hp00 + k01 * hp10), p[0][1] - (k00 * hp01 + k01 * hp11)],
-        [p[1][0] - (k10 * hp00 + k11 * hp10), p[1][1] - (k10 * hp01 + k11 * hp11)],
+        [
+            p[0][0] - (k00 * hp00 + k01 * hp10),
+            p[0][1] - (k00 * hp01 + k01 * hp11),
+        ],
+        [
+            p[1][0] - (k10 * hp00 + k11 * hp10),
+            p[1][1] - (k10 * hp01 + k11 * hp11),
+        ],
     ];
     Ok(EkfState2D {
         x: state.x + k00 * y[0] + k01 * y[1],
@@ -108,7 +127,11 @@ mod tests {
     use super::*;
 
     fn base_state() -> EkfState2D {
-        EkfState2D { x: 0.0, y: 0.0, cov: [[1.0, 0.0], [0.0, 1.0]] }
+        EkfState2D {
+            x: 0.0,
+            y: 0.0,
+            cov: [[1.0, 0.0], [0.0, 1.0]],
+        }
     }
 
     #[test]
@@ -154,11 +177,20 @@ mod tests {
             var_range: 0.1,
             var_bearing: 0.1,
         };
-        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::ZeroRange));
+        assert_eq!(
+            update_range_bearing(&s, &m),
+            Err(RangeBearingError::ZeroRange)
+        );
         m.landmark_x = 1.0;
         m.var_range = 0.0;
-        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::NonPositiveVariance));
+        assert_eq!(
+            update_range_bearing(&s, &m),
+            Err(RangeBearingError::NonPositiveVariance)
+        );
         m.var_range = f64::NAN;
-        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::NonFiniteInput));
+        assert_eq!(
+            update_range_bearing(&s, &m),
+            Err(RangeBearingError::NonFiniteInput)
+        );
     }
 }
