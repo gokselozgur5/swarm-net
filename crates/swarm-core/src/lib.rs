@@ -29,6 +29,7 @@ pub mod aero_drag;
 pub mod airspace;
 pub mod airspace_notam;
 pub mod airspeed_cal;
+pub mod alpha_beta_gamma_flt;
 pub mod apriltag;
 pub mod archimedean_sar_spiral;
 pub mod auction;
