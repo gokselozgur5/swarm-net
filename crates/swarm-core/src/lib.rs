@@ -31,6 +31,7 @@ pub mod aero_drag;
 pub mod airspace;
 pub mod airspace_notam;
 pub mod airspeed_cal;
+pub mod airspeed_density_alt;
 pub mod alpha_beta_gamma_flt;
 pub mod alpha_beta_tracker;
 pub mod angle_wrap_math;
