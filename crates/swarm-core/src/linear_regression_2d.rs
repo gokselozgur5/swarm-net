@@ -100,3 +100,48 @@ pub fn predict_y(model: &LinearRegressionResult, x: f64) -> Result<f64, LinearRe
     }
     Ok(model.slope * x + model.intercept)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_linear_fit_and_predict() {
+        let pts = [(0.0, 3.0), (1.0, 5.0), (2.0, 7.0), (3.0, 9.0)];
+        let res = fit_linear_regression(&pts).unwrap();
+        assert!((res.slope - 2.0).abs() < 1e-12);
+        assert!((res.intercept - 3.0).abs() < 1e-12);
+        assert!((res.r_squared - 1.0).abs() < 1e-12);
+        assert!(res.rmse < 1e-12);
+        assert_eq!(res.sample_count, 4);
+        assert!((predict_y(&res, 5.0).unwrap() - 13.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn noisy_battery_drain_trend() {
+        let pts = [(0.0, 100.0), (10.0, 94.5), (20.0, 90.2), (30.0, 84.8)];
+        let res = fit_linear_regression(&pts).unwrap();
+        assert!(res.slope < -0.45 && res.slope > -0.55);
+        assert!(res.r_squared > 0.99 && res.r_squared < 1.0);
+        assert!(res.rmse > 0.0 && res.rmse < 1.0);
+    }
+
+    #[test]
+    fn constant_y_returns_unit_r_squared() {
+        let pts = [(1.0, 4.0), (2.0, 4.0), (3.0, 4.0)];
+        let res = fit_linear_regression(&pts).unwrap();
+        assert!(res.slope.abs() < 1e-12);
+        assert!((res.intercept - 4.0).abs() < 1e-12);
+        assert!((res.r_squared - 1.0).abs() < 1e-12);
+        assert!(res.rmse < 1e-12);
+    }
+
+    #[test]
+    fn guards_invalid_inputs() {
+        assert_eq!(fit_linear_regression(&[(1.0, 2.0)]), Err(LinearRegressionError::TooFewPoints));
+        assert_eq!(fit_linear_regression(&[(0.0, f64::NAN), (1.0, 2.0)]), Err(LinearRegressionError::NonFiniteInput));
+        assert_eq!(fit_linear_regression(&[(2.0, 1.0), (2.0, 3.0)]), Err(LinearRegressionError::ZeroXVariance));
+        let model = fit_linear_regression(&[(0.0, 0.0), (1.0, 1.0)]).unwrap();
+        assert_eq!(predict_y(&model, f64::INFINITY), Err(LinearRegressionError::NonFiniteInput));
+    }
+}
