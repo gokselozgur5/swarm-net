@@ -70,3 +70,33 @@ impl DoubleExpSmooth {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_params_and_samples() {
+        assert_eq!(DoubleExpSmooth::new(0.0, 0.5), Err(DoubleExpError::InvalidAlpha));
+        assert_eq!(DoubleExpSmooth::new(1.1, 0.5), Err(DoubleExpError::InvalidAlpha));
+        assert_eq!(DoubleExpSmooth::new(f64::NAN, 0.5), Err(DoubleExpError::InvalidAlpha));
+        assert_eq!(DoubleExpSmooth::new(0.5, 0.0), Err(DoubleExpError::InvalidBeta));
+        assert_eq!(DoubleExpSmooth::new(0.5, f64::INFINITY), Err(DoubleExpError::InvalidBeta));
+        let mut f = DoubleExpSmooth::new(0.5, 0.5).unwrap();
+        assert_eq!(f.forecast(1), None);
+        assert_eq!(f.update(f64::NAN), Err(DoubleExpError::NonFiniteSample));
+        assert_eq!(f.update(f64::INFINITY), Err(DoubleExpError::NonFiniteSample));
+    }
+
+    #[test]
+    fn tracks_linear_trend_and_forecasts() {
+        let mut f = DoubleExpSmooth::new(0.5, 0.4).unwrap();
+        assert_eq!(f.update(10.0), Ok((10.0, 0.0)));
+        assert!(f.initialized);
+        assert_eq!(f.update(12.0), Ok((12.0, 2.0)));
+        let (lvl, trd) = f.update(14.0).unwrap();
+        assert!((lvl - 14.0).abs() < 1e-12);
+        assert!((trd - 2.0).abs() < 1e-12);
+        assert!((f.forecast(3).unwrap() - 20.0).abs() < 1e-12);
+    }
+}
