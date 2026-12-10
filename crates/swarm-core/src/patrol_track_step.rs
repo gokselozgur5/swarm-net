@@ -46,3 +46,31 @@ pub fn validate_track_step(inp: &TrackStepInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Moves from the current pose toward the target by `speed_mps * dt_s` meters.
+///
+/// The pose is left unchanged when speed is zero. The step stops on the target
+/// instead of crossing it. A new target does not move the stored pose by itself.
+pub fn step_patrol_track(inp: &TrackStepInput) -> Result<TrackStepOutput, &'static str> {
+    validate_track_step(inp)?;
+    let dx = inp.target.x_m - inp.pose.x_m;
+    let dy = inp.target.y_m - inp.pose.y_m;
+    let distance_m = dx.hypot(dy);
+    let travel_m = inp.speed_mps * inp.dt_s;
+    if distance_m <= travel_m {
+        return Ok(TrackStepOutput {
+            pose: inp.target,
+            remaining_m: 0.0,
+            reached: true,
+        });
+    }
+    let scale = travel_m / distance_m;
+    Ok(TrackStepOutput {
+        pose: TrackPose {
+            x_m: inp.pose.x_m + dx * scale,
+            y_m: inp.pose.y_m + dy * scale,
+        },
+        remaining_m: distance_m - travel_m,
+        reached: false,
+    })
+}
