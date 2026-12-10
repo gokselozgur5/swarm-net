@@ -65,3 +65,41 @@ impl BackcalcPidAwu {
         Ok(u_sat)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> PidConfig {
+        PidConfig { kp: 1.0, ki: 2.0, kd: 0.5, kaw: 1.5, out_min: -10.0, out_max: 10.0 }
+    }
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let mut bad = cfg();
+        bad.out_min = 10.0;
+        assert!(BackcalcPidAwu::new(bad).is_err());
+        let mut pid = BackcalcPidAwu::new(cfg()).unwrap();
+        assert!(pid.update(1.0, 0.0, 0.0).is_err());
+        assert!(pid.update(f64::NAN, 0.0, 0.1).is_err());
+    }
+
+    #[test]
+    fn derivative_on_measurement_avoids_setpoint_kick() {
+        let mut pid = BackcalcPidAwu::new(PidConfig { kp: 0.0, ki: 0.0, kd: 2.0, ..cfg() }).unwrap();
+        assert_eq!(pid.update(0.0, 1.0, 0.1).unwrap(), 0.0);
+        assert_eq!(pid.update(10.0, 1.0, 0.1).unwrap(), 0.0);
+    }
+
+    #[test]
+    fn backcalc_prevents_windup_and_reset_clears() {
+        let mut pid = BackcalcPidAwu::new(cfg()).unwrap();
+        for _ in 0..50 {
+            assert_eq!(pid.update(100.0, 0.0, 0.1).unwrap(), 10.0);
+        }
+        assert!(pid.integral < 15.0);
+        pid.reset();
+        assert_eq!(pid.integral, 0.0);
+        assert!(pid.prev_meas.is_none());
+    }
+}
