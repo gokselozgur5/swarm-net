@@ -120,13 +120,19 @@ mod tests {
                 retry_timeout_s: bad_t,
                 max_retries: 2,
             };
-            assert_eq!(CmdAckTracker::new(cfg).unwrap_err(), CmdAckError::InvalidTimeout);
+            assert_eq!(
+                CmdAckTracker::new(cfg).unwrap_err(),
+                CmdAckError::InvalidTimeout
+            );
         }
         let zero = CmdAckConfig {
             retry_timeout_s: 1.0,
             max_retries: 0,
         };
-        assert_eq!(CmdAckTracker::new(zero).unwrap_err(), CmdAckError::ZeroMaxRetries);
+        assert_eq!(
+            CmdAckTracker::new(zero).unwrap_err(),
+            CmdAckError::ZeroMaxRetries
+        );
     }
 
     #[test]
