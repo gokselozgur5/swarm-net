@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig
+from swarm_net.patrol_fetch import FetchInput, patrol_fetch
+from swarm_net.patrol_handoff import HandoffInput, patrol_handoff
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+
 
 @dataclass(frozen=True)
 class FileInput:
@@ -62,3 +67,85 @@ class FileOutput:
     switch: bool
     sector_id: int | None
     score: float | None
+
+
+def patrol_file(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FileInput,
+    nxt: list[SectorCandidate],
+) -> FileOutput:
+    """Hands the station only when the order that left the previous station was finished."""
+    fetched = patrol_fetch(
+        gate,
+        score,
+        FetchInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.onward_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.onward_dt_s,
+            inp.extend_dt_s,
+            inp.fetch_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if fetched.onward and fetched.remaining_m == 0.0:
+        handed = patrol_handoff(
+            HandoffInput(fetched.x_m, fetched.y_m, inp.onward_x_m, inp.onward_y_m, inp.radius_m),
+            score,
+            nxt,
+        )
+        switch = handed.switch
+        sector_id = handed.sector_id
+        sector_score = handed.score
+    else:
+        switch = False
+        sector_id = None
+        sector_score = None
+    return FileOutput(
+        fetched.x_m,
+        fetched.y_m,
+        fetched.heading_rad,
+        fetched.remaining_m,
+        fetched.onward,
+        switch,
+        sector_id,
+        sector_score,
+    )
