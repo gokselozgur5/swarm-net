@@ -133,6 +133,7 @@ pub mod metrics;
 pub mod min_snap_segment;
 pub mod mission_abort_fsm;
 pub mod mission_checksum;
+pub mod mission_dag_scheduler;
 pub mod mission_dsl;
 pub mod mission_energy_budget;
 pub mod monte_carlo;
