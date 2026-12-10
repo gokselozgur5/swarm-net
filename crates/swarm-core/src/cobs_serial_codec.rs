@@ -120,7 +120,12 @@ mod tests {
     #[test]
     fn roundtrip_empty_and_zeros() {
         let cfg = CobsConfig::default();
-        for payload in [b"".as_slice(), b"\x00", b"\x00\x00", b"\x11\x00\x22\x00\x33"] {
+        for payload in [
+            b"".as_slice(),
+            b"\x00",
+            b"\x00\x00",
+            b"\x11\x00\x22\x00\x33",
+        ] {
             let enc = encode_cobs(payload, cfg).unwrap();
             assert_eq!(enc.last(), Some(&0));
             assert!(!enc[..enc.len() - 1].contains(&0));
@@ -142,7 +147,13 @@ mod tests {
         let cfg = CobsConfig::default();
         assert_eq!(decode_cobs(&[], cfg), Err(CobsError::EmptyEncodedFrame));
         assert_eq!(decode_cobs(&[0x00], cfg), Err(CobsError::EmptyEncodedFrame));
-        assert_eq!(decode_cobs(&[0x02, 0x11, 0x00, 0x01], cfg), Err(CobsError::TrailingBytesAfterDelimiter));
-        assert_eq!(decode_cobs(&[0x04, 0x11, 0x22], cfg), Err(CobsError::TruncatedCodeBlock));
+        assert_eq!(
+            decode_cobs(&[0x02, 0x11, 0x00, 0x01], cfg),
+            Err(CobsError::TrailingBytesAfterDelimiter)
+        );
+        assert_eq!(
+            decode_cobs(&[0x04, 0x11, 0x22], cfg),
+            Err(CobsError::TruncatedCodeBlock)
+        );
     }
 }
