@@ -107,12 +107,27 @@ mod tests {
     #[test]
     fn register_and_guards() {
         let mut bank = TaskWatchdogBank::new();
-        assert_eq!(bank.register(0, 0.0, 1.0), Err(WatchdogError::InvalidTimeout(0.0)));
-        assert_eq!(bank.register(0, f64::NAN, 1.0), Err(WatchdogError::InvalidTimeout(f64::NAN)));
-        assert_eq!(bank.register(0, 1.0, f64::INFINITY), Err(WatchdogError::InvalidTimestamp(f64::INFINITY)));
-        assert_eq!(bank.register(64, 1.0, 0.0), Err(WatchdogError::ChannelLimitExceeded));
+        assert_eq!(
+            bank.register(0, 0.0, 1.0),
+            Err(WatchdogError::InvalidTimeout(0.0))
+        );
+        assert!(matches!(
+            bank.register(0, f64::NAN, 1.0),
+            Err(WatchdogError::InvalidTimeout(_))
+        ));
+        assert_eq!(
+            bank.register(0, 1.0, f64::INFINITY),
+            Err(WatchdogError::InvalidTimestamp(f64::INFINITY))
+        );
+        assert_eq!(
+            bank.register(64, 1.0, 0.0),
+            Err(WatchdogError::ChannelLimitExceeded)
+        );
         assert!(bank.register(0, 0.5, 10.0).is_ok());
-        assert_eq!(bank.register(0, 0.5, 10.0), Err(WatchdogError::DuplicateChannel(0)));
+        assert_eq!(
+            bank.register(0, 0.5, 10.0),
+            Err(WatchdogError::DuplicateChannel(0))
+        );
     }
 
     #[test]
