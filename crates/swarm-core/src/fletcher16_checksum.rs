@@ -23,4 +23,34 @@ impl Fletcher16State {
         self.sum1 = 0;
         self.sum2 = 0;
     }
+
+    /// Feeds a byte slice into the Fletcher-16 accumulators.
+    pub fn update(&mut self, data: &[u8]) {
+        for &byte in data {
+            self.sum1 = (self.sum1 + u16::from(byte)) % 255;
+            self.sum2 = (self.sum2 + self.sum1) % 255;
+        }
+    }
+}
+
+/// Computes the 16-bit Fletcher-16 checksum over `data`.
+pub fn fletcher16(data: &[u8]) -> u16 {
+    let mut state = Fletcher16State::new();
+    state.update(data);
+    state.digest()
+}
+
+/// Computes the two check bytes `[c0, c1]` that yield a zero checksum when appended.
+pub fn check_bytes(data: &[u8]) -> [u8; 2] {
+    let digest = fletcher16(data);
+    let f0 = digest & 0xff;
+    let f1 = (digest >> 8) & 0xff;
+    let c0 = (255 - ((f0 + f1) % 255)) % 255;
+    let c1 = (255 - ((f0 + c0) % 255)) % 255;
+    [c0 as u8, c1 as u8]
+}
+
+/// Verifies a packet ending with two Fletcher-16 check bytes.
+pub fn verify_packet(packet: &[u8]) -> bool {
+    packet.len() >= 2 && fletcher16(packet) == 0
 }
