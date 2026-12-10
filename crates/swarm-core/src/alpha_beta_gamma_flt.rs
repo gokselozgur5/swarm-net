@@ -50,4 +50,34 @@ impl AlphaBetaGammaFlt {
     pub fn state(&self) -> AbgState {
         self.state
     }
+
+    pub fn predict(&self, dt: f64) -> Result<AbgState, AbgError> {
+        if !dt.is_finite() {
+            return Err(AbgError::NonFiniteInput);
+        }
+        if dt <= 0.0 {
+            return Err(AbgError::NonPositiveDt);
+        }
+        let s = self.state;
+        Ok(AbgState {
+            pos: s.pos + s.vel * dt + 0.5 * s.acc * dt * dt,
+            vel: s.vel + s.acc * dt,
+            acc: s.acc,
+        })
+    }
+
+    pub fn update(&mut self, measurement: f64, dt: f64) -> Result<AbgUpdate, AbgError> {
+        if !measurement.is_finite() {
+            return Err(AbgError::NonFiniteInput);
+        }
+        let pred = self.predict(dt)?;
+        let residual = measurement - pred.pos;
+        let next = AbgState {
+            pos: pred.pos + self.config.alpha * residual,
+            vel: pred.vel + (self.config.beta / dt) * residual,
+            acc: pred.acc + (2.0 * self.config.gamma / (dt * dt)) * residual,
+        };
+        self.state = next;
+        Ok(AbgUpdate { state: next, residual })
+    }
 }
