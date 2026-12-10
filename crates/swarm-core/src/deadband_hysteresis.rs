@@ -52,3 +52,22 @@ impl DeadbandHysteresis {
         self.config
     }
 }
+
+impl DeadbandHysteresis {
+    pub fn apply(&self, x: f64) -> Result<f64, DeadbandError> {
+        if !x.is_finite() {
+            return Err(DeadbandError::NonFiniteInput(x));
+        }
+        let clamped = x.clamp(-1.0, 1.0);
+        let mag = clamped.abs();
+        if mag <= self.config.deadband {
+            return Ok(0.0);
+        }
+        let scaled = (mag - self.config.deadband) / (1.0 - self.config.deadband);
+        Ok(clamped.signum() * scaled * self.config.max_output)
+    }
+
+    pub fn apply_batch(&self, xs: &[f64]) -> Result<Vec<f64>, DeadbandError> {
+        xs.iter().map(|&x| self.apply(x)).collect()
+    }
+}
