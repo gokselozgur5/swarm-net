@@ -118,9 +118,21 @@ mod tests {
     #[test]
     fn rejects_invalid_inputs_and_config() {
         let cfg = AccelTiltConfig::default();
-        assert_eq!(estimate_accel_tilt(f64::NAN, 0.0, 9.8, &cfg), Err(AccelTiltError::NonFiniteInput));
-        assert_eq!(estimate_accel_tilt(0.0, 0.0, 0.0, &cfg), Err(AccelTiltError::ZeroNorm));
-        let bad_g = AccelTiltConfig { gravity_mps2: -1.0, ..cfg };
-        assert_eq!(estimate_accel_tilt(0.0, 0.0, 9.8, &bad_g), Err(AccelTiltError::InvalidGravity));
+        assert_eq!(
+            estimate_accel_tilt(f64::NAN, 0.0, 9.8, &cfg),
+            Err(AccelTiltError::NonFiniteInput)
+        );
+        assert_eq!(
+            estimate_accel_tilt(0.0, 0.0, 0.0, &cfg),
+            Err(AccelTiltError::ZeroNorm)
+        );
+        let bad_g = AccelTiltConfig {
+            gravity_mps2: -1.0,
+            ..cfg
+        };
+        assert_eq!(
+            estimate_accel_tilt(0.0, 0.0, 9.8, &bad_g),
+            Err(AccelTiltError::InvalidGravity)
+        );
     }
 }
