@@ -198,6 +198,7 @@ pub mod stall_envelope_guard;
 pub mod star_tracker;
 pub mod sun_heading;
 pub mod swarm_auction_v2;
+pub mod swarm_comm_mst;
 pub mod swarm_consensus_raft;
 pub mod swarm_kpi;
 pub mod swarm_partition_merge;
