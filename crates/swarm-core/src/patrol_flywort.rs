@@ -397,4 +397,21 @@ mod tests {
             headwind_factor: 1.0,
         }
     }
+
+    #[test]
+    fn a_fitting_order_leaves_the_handed_station() {
+        let out = patrol_flywort(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.flyworted && (out.x_m - 82.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12 && (out.remaining_m - 6.0).abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12 && out.applied_rad.abs() < 1e-12);
+    }
 }
