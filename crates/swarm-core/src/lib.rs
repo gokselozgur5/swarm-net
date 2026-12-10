@@ -804,15 +804,15 @@ pub use rms_schedulability::{
 };
 pub mod rle_telemetry_codec;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
-pub mod varint_zigzag_codec;
-pub use varint_zigzag_codec::{
-    decode_signed_varint, decode_varint_u64, decode_zigzag_u64, encode_signed_varint,
-    encode_varint_u64, encode_zigzag_i64, CodecError, MAX_VARINT64_BYTES,
-};
 pub mod slip_frame_codec;
 pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
+};
+pub mod hamming_74_ecc;
+pub use hamming_74_ecc::{
+    validate_codeword, validate_nibble, HammingDecodeResult, HammingError, MAX_CODEWORD,
+    MAX_NIBBLE,
 };
 
 #[cfg(test)]
