@@ -56,3 +56,40 @@ pub fn validate_inputs(t_sec: f64, cfg: &LedPatternConfig) -> Result<(), &'stati
     }
     Ok(())
 }
+
+fn select_pattern(flags: LedStatusFlags) -> ([f64; 3], LedWaveform, f64) {
+    if flags.failsafe {
+        ([1.0, 0.0, 0.0], LedWaveform::Blink, 2.0)
+    } else if flags.low_battery {
+        ([1.0, 0.5, 0.0], LedWaveform::Blink, 1.0)
+    } else if flags.armed && flags.gps_lock {
+        ([0.0, 1.0, 0.0], LedWaveform::Solid, 1.0)
+    } else if flags.armed {
+        ([1.0, 1.0, 0.0], LedWaveform::Breathe, 1.0)
+    } else if flags.gps_lock {
+        ([0.0, 0.4, 1.0], LedWaveform::Breathe, 1.0)
+    } else {
+        ([0.0, 0.5, 0.5], LedWaveform::Breathe, 1.0)
+    }
+}
+
+/// Synthesize a deterministic RGB duty-cycle frame for the given UAV flags and time.
+pub fn synthesize_led_frame(
+    flags: LedStatusFlags,
+    t_sec: f64,
+    cfg: &LedPatternConfig,
+) -> Result<LedFrame, &'static str> {
+    validate_inputs(t_sec, cfg)?;
+    let (rgb, waveform, rate_mult) = select_pattern(flags);
+    let gain = match waveform {
+        LedWaveform::Solid => 1.0,
+        LedWaveform::Blink => {
+            let phase = (t_sec * cfg.blink_hz * rate_mult).fract();
+            if phase < cfg.duty_cycle { 1.0 } else { 0.0 }
+        }
+        LedWaveform::Breathe => {
+            0.5 * (1.0 - (2.0 * std::f64::consts::PI * cfg.breathe_hz * t_sec).cos())
+        }
+    };
+    Ok(LedFrame { r: rgb[0] * gain, g: rgb[1] * gain, b: rgb[2] * gain, waveform })
+}
