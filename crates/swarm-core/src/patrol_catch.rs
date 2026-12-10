@@ -19,6 +19,7 @@ pub struct CatchInput {
     pub heading_rad: f64,
     pub max_speed_mps: f64,
     pub max_rate_rad_s: f64,
+    pub catch_rate_rad_s: f64,
     pub dt_s: f64,
     pub next_dt_s: f64,
     pub catch_dt_s: f64,
@@ -71,7 +72,7 @@ pub fn patrol_catch(cfg: &BatteryGateConfig, inp: &CatchInput) -> Result<CatchOu
         let turned = step_patrol_yaw(&YawStepInput {
             heading_rad: slipped.heading_rad,
             error_rad: slipped.slip_rad,
-            max_rate_rad_s: inp.max_rate_rad_s,
+            max_rate_rad_s: inp.catch_rate_rad_s,
             dt_s: inp.catch_dt_s,
         })?;
         (turned.heading_rad, turned.applied_rad)
@@ -88,3 +89,4 @@ pub fn patrol_catch(cfg: &BatteryGateConfig, inp: &CatchInput) -> Result<CatchOu
         slip_rad: slipped.slip_rad,
     })
 }
+
