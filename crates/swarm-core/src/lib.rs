@@ -729,6 +729,8 @@ pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
+pub mod packet_bloom_filter;
+pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
