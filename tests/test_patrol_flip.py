@@ -125,3 +125,40 @@ def test_a_refused_hand_stays_on_the_filed_station():
     assert out.flipped is False
     assert out.x_m == pytest.approx(28.0, abs=1e-12)
     assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_stays_and_accepts_a_zero_flip():
+    out = patrol_flip(
+        _gate(),
+        _score(),
+        _sample(
+            1.0,
+            28.0,
+            0.0,
+            0.0,
+            0.0,
+            38.0,
+            0.0,
+            0.0,
+            0.0,
+            48.0,
+            0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        [_juicy()],
+    )
+    assert out.flipped is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_zero_flip_on_a_fitting_order_is_rejected():
+    with pytest.raises(ValueError, match="dt_s"):
+        patrol_flip(
+            _gate(), _score(), _sample(2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 0.0), [_juicy()]
+        )
