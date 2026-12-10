@@ -144,15 +144,24 @@ mod tests {
     fn rejects_invalid_width_overflow_and_oob() {
         let mut packer = BitPacker::new();
         assert_eq!(packer.write_bits(0, 0), Err(BitfieldError::InvalidWidth(0)));
-        assert_eq!(packer.write_bits(0, 65), Err(BitfieldError::InvalidWidth(65)));
+        assert_eq!(
+            packer.write_bits(0, 65),
+            Err(BitfieldError::InvalidWidth(65))
+        );
         assert_eq!(
             packer.write_bits(16, 4),
-            Err(BitfieldError::ValueOverflow { value: 16, width: 4 })
+            Err(BitfieldError::ValueOverflow {
+                value: 16,
+                width: 4
+            })
         );
         let mut unpacker = BitUnpacker::new(&[0xFF]);
         assert_eq!(
             unpacker.read_bits(9),
-            Err(BitfieldError::OutOfBounds { needed: 9, available: 8 })
+            Err(BitfieldError::OutOfBounds {
+                needed: 9,
+                available: 8
+            })
         );
     }
 }
