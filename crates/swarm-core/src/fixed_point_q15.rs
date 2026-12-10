@@ -63,3 +63,31 @@ impl Q15 {
         self.saturating_add(a.saturating_mul(b))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_float_round_trip_and_guards() {
+        assert_eq!(Q15::from_f32(f32::NAN), Err(Q15Error::NonFinite));
+        assert_eq!(Q15::from_f32(f32::INFINITY), Err(Q15Error::NonFinite));
+        assert_eq!(Q15::from_f32(f32::NEG_INFINITY), Err(Q15Error::NonFinite));
+        assert_eq!(Q15::from_f32(1.5).unwrap(), Q15::MAX);
+        assert_eq!(Q15::from_f32(-1.5).unwrap(), Q15::MIN);
+        let half = Q15::from_f32(0.5).unwrap();
+        assert!((half.to_f32() - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn test_saturating_ops() {
+        assert_eq!(Q15::MAX.saturating_add(Q15::from_raw(1)), Q15::MAX);
+        assert_eq!(Q15::MIN.saturating_sub(Q15::from_raw(1)), Q15::MIN);
+        assert_eq!(Q15::MIN.saturating_mul(Q15::MIN), Q15::MAX);
+        let half = Q15::from_f32(0.5).unwrap();
+        let quarter = half.saturating_mul(half);
+        assert!((quarter.to_f32() - 0.25).abs() < 1e-4);
+        let acc = half.saturating_mac(half, half);
+        assert!((acc.to_f32() - 0.75).abs() < 1e-4);
+    }
+}
