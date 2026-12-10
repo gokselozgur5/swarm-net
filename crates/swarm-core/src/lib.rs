@@ -799,6 +799,8 @@ pub mod rms_schedulability;
 pub use rms_schedulability::{
     analyze_rms, validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
 };
+pub mod rle_telemetry_codec;
+pub use rle_telemetry_codec::RleError;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
