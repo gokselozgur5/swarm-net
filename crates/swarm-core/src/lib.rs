@@ -880,7 +880,7 @@ pub use motorola_srec_parser::{
 pub mod radix2_fft_small;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
 pub mod fir_window_filter;
-pub use fir_window_filter::{FirFilterConfig, FirFilterError};
+pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
