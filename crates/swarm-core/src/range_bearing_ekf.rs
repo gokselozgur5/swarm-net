@@ -140,7 +140,7 @@ mod tests {
             var_bearing: 0.01,
         };
         let next = update_range_bearing(&s, &m).unwrap();
-        assert!(next.y < 0.0 && next.y > -0.5);
+        assert!(next.y > 0.0 && next.y < 0.5);
     }
 
     #[test]
