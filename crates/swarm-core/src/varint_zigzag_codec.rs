@@ -92,8 +92,14 @@ mod tests {
         assert_eq!(decode_varint_u64(&[]), Err(CodecError::TruncatedStream));
         assert_eq!(decode_varint_u64(&[0x80]), Err(CodecError::TruncatedStream));
         let overflow_10 = [0x80; 9].into_iter().chain([0x02]).collect::<Vec<_>>();
-        assert_eq!(decode_varint_u64(&overflow_10), Err(CodecError::VarintOverflow));
+        assert_eq!(
+            decode_varint_u64(&overflow_10),
+            Err(CodecError::VarintOverflow)
+        );
         let overflow_11 = [0x80; 11];
-        assert_eq!(decode_varint_u64(&overflow_11), Err(CodecError::VarintOverflow));
+        assert_eq!(
+            decode_varint_u64(&overflow_11),
+            Err(CodecError::VarintOverflow)
+        );
     }
 }
