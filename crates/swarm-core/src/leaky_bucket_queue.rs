@@ -84,3 +84,32 @@ impl LeakyBucketQueue {
         (self.level / self.config.capacity).clamp(0.0, 1.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_invalid_config_and_inputs() {
+        let bad_cap = LeakyBucketConfig { capacity: 0.0, drain_rate: 1.0 };
+        assert_eq!(LeakyBucketQueue::new(bad_cap), Err(LeakyBucketError::InvalidCapacity));
+        let bad_rate = LeakyBucketConfig { capacity: 10.0, drain_rate: f64::NAN };
+        assert_eq!(LeakyBucketQueue::new(bad_rate), Err(LeakyBucketError::InvalidDrainRate));
+        let mut q = LeakyBucketQueue::new(LeakyBucketConfig { capacity: 10.0, drain_rate: 2.0 }).unwrap();
+        assert_eq!(q.step_leak(-0.1), Err(LeakyBucketError::InvalidDeltaTime));
+        assert_eq!(q.enqueue(0.0, 0.0), Err(LeakyBucketError::InvalidPacketSize));
+    }
+
+    #[test]
+    fn test_enqueue_drain_overflow_and_pressure() {
+        let mut q = LeakyBucketQueue::new(LeakyBucketConfig { capacity: 10.0, drain_rate: 2.0 }).unwrap();
+        assert_eq!(q.enqueue(6.0, 0.0), Ok(true));
+        assert!((q.pressure_ratio() - 0.6).abs() < 1e-12);
+        assert_eq!(q.enqueue(5.0, 0.0), Ok(false));
+        assert_eq!(q.dropped_count(), 1);
+        assert_eq!(q.accepted_count(), 1);
+        assert_eq!(q.enqueue(5.0, 1.0), Ok(true));
+        assert!((q.level() - 9.0).abs() < 1e-12);
+        assert!((q.step_leak(10.0).unwrap() - 0.0).abs() < 1e-12);
+    }
+}
