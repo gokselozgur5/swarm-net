@@ -84,3 +84,51 @@ impl PiecewiseLinearLut {
         y0 + (x - x0) * (y1 - y0) / (x1 - x0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            PiecewiseLinearLut::new(&[(0.0, 1.0)], BoundaryMode::Clamp),
+            Err(LutError::TooFewPoints)
+        );
+        assert_eq!(
+            PiecewiseLinearLut::new(&[(0.0, f64::NAN), (1.0, 2.0)], BoundaryMode::Clamp),
+            Err(LutError::NonFiniteValue)
+        );
+        assert_eq!(
+            PiecewiseLinearLut::new(&[(1.0, 0.0), (1.0, 2.0)], BoundaryMode::Clamp),
+            Err(LutError::NonMonotonicX)
+        );
+    }
+
+    #[test]
+    fn clamp_and_extrapolate_modes() {
+        let pts = [(0.0, 0.0), (10.0, 20.0), (20.0, 60.0)];
+        let clamped = PiecewiseLinearLut::new(&pts, BoundaryMode::Clamp).unwrap();
+        assert_eq!(clamped.lookup(-5.0), Ok(0.0));
+        assert_eq!(clamped.lookup(25.0), Ok(60.0));
+        assert!((clamped.lookup(15.0).unwrap() - 40.0).abs() < 1e-12);
+
+        let extrap = PiecewiseLinearLut::new(&pts, BoundaryMode::Extrapolate).unwrap();
+        assert!((extrap.lookup(-5.0).unwrap() - (-10.0)).abs() < 1e-12);
+        assert!((extrap.lookup(25.0).unwrap() - 80.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn inverse_lookup_and_non_monotonic_y() {
+        let ocv = PiecewiseLinearLut::new(
+            &[(0.0, 3.2), (50.0, 3.8), (100.0, 4.2)],
+            BoundaryMode::Clamp,
+        )
+        .unwrap();
+        assert!((ocv.inverse_lookup(3.5).unwrap() - 25.0).abs() < 1e-12);
+        assert_eq!(ocv.lookup(f64::INFINITY), Err(LutError::NonFiniteValue));
+
+        let flat = PiecewiseLinearLut::new(&[(0.0, 1.0), (1.0, 1.0)], BoundaryMode::Clamp).unwrap();
+        assert_eq!(flat.inverse_lookup(1.0), Err(LutError::NonMonotonicY));
+    }
+}
