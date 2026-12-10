@@ -98,3 +98,87 @@ pub fn patrol_draft(cfg: &BatteryGateConfig, inp: &DraftInput) -> Result<DraftOu
         closure_mps: closing.closure_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn sample(
+        target_x: f64,
+        next_x: f64,
+        next_y: f64,
+        home_y: f64,
+        heading: f64,
+        soc: f64,
+    ) -> DraftInput {
+        DraftInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: target_x,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_taken_order_closes_along_the_new_leg() {
+        let out = patrol_draft(&cfg(), &sample(10.0, 8.0, 10.0, 0.0, 0.2, 0.80)).unwrap();
+        assert!(out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 4.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 6.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_kept_leg_closes_along_the_old_target() {
+        let out = patrol_draft(&cfg(), &sample(10.0, 100.0, 0.0, 50.0, 0.2, 0.30)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_hold_closes_at_zero() {
+        let out = patrol_draft(&cfg(), &sample(100.0, 80.0, 0.0, 50.0, 0.2, 0.30)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arrival_on_the_new_order_closes_at_zero() {
+        let out = patrol_draft(&cfg(), &sample(10.0, 8.0, 3.0, 0.0, 0.0, 0.80)).unwrap();
+        assert!(out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 3.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+}
