@@ -86,16 +86,31 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config_and_negative_dt() {
-        let bad_cap = TokenBucketConfig { capacity: 0.0, refill_rate_per_sec: 5.0 };
-        assert_eq!(TokenBucketShaper::new(bad_cap), Err(TokenBucketError::InvalidCapacity));
-        let bad_rate = TokenBucketConfig { capacity: 10.0, refill_rate_per_sec: f64::NAN };
-        assert_eq!(TokenBucketShaper::new(bad_rate), Err(TokenBucketError::InvalidRate));
+        let bad_cap = TokenBucketConfig {
+            capacity: 0.0,
+            refill_rate_per_sec: 5.0,
+        };
+        assert_eq!(
+            TokenBucketShaper::new(bad_cap),
+            Err(TokenBucketError::InvalidCapacity)
+        );
+        let bad_rate = TokenBucketConfig {
+            capacity: 10.0,
+            refill_rate_per_sec: f64::NAN,
+        };
+        assert_eq!(
+            TokenBucketShaper::new(bad_rate),
+            Err(TokenBucketError::InvalidRate)
+        );
         let mut shaper = TokenBucketShaper::new(TokenBucketConfig {
             capacity: 10.0,
             refill_rate_per_sec: 2.0,
         })
         .unwrap();
-        assert_eq!(shaper.refill(-0.1), Err(TokenBucketError::NegativeDeltaTime));
+        assert_eq!(
+            shaper.refill(-0.1),
+            Err(TokenBucketError::NegativeDeltaTime)
+        );
     }
 
     #[test]
