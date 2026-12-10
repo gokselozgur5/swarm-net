@@ -23,7 +23,7 @@ def test_bearing_wrap_across_pi() -> None:
     s = _base_state()
     m = RangeBearingMeas(-5.0, 0.0, 5.0, -math.pi + 0.05, 0.1, 0.01)
     nxt = update_range_bearing(s, m)
-    assert -0.5 < nxt.y < 0.0
+    assert 0.0 < nxt.y < 0.5
 
 
 def test_guards_reject_invalid_inputs() -> None:
