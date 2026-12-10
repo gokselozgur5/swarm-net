@@ -25,7 +25,10 @@ pub struct NtpFilterConfig {
 
 impl Default for NtpFilterConfig {
     fn default() -> Self {
-        Self { window_size: 8, max_rtt_sec: 1.0 }
+        Self {
+            window_size: 8,
+            max_rtt_sec: 1.0,
+        }
     }
 }
 
@@ -41,9 +44,14 @@ pub enum NtpSyncError {
 
 /// Validate a 4-timestamp sample for finiteness, monotonicity, and non-negative RTT.
 pub fn validate_sample(s: &NtpSample) -> Result<(), NtpSyncError> {
-    if ![s.t1_originate, s.t2_receive, s.t3_transmit, s.t4_destination]
-        .iter()
-        .all(|v| v.is_finite())
+    if ![
+        s.t1_originate,
+        s.t2_receive,
+        s.t3_transmit,
+        s.t4_destination,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
     {
         return Err(NtpSyncError::InvalidTimestamp);
     }
@@ -67,7 +75,10 @@ pub fn compute_estimate(s: &NtpSample) -> Result<NtpEstimate, NtpSyncError> {
     validate_sample(s)?;
     let rtt_sec = (s.t4_destination - s.t1_originate) - (s.t3_transmit - s.t2_receive);
     let offset_sec = ((s.t2_receive - s.t1_originate) + (s.t3_transmit - s.t4_destination)) * 0.5;
-    Ok(NtpEstimate { offset_sec, rtt_sec })
+    Ok(NtpEstimate {
+        offset_sec,
+        rtt_sec,
+    })
 }
 
 /// Sliding min-delay jitter filter selecting the lowest-RTT estimate.
@@ -83,7 +94,10 @@ impl MinDelayFilter {
         if config.window_size == 0 || !config.max_rtt_sec.is_finite() || config.max_rtt_sec <= 0.0 {
             return Err(NtpSyncError::InvalidConfig);
         }
-        Ok(Self { config, window: VecDeque::with_capacity(config.window_size) })
+        Ok(Self {
+            config,
+            window: VecDeque::with_capacity(config.window_size),
+        })
     }
 
     /// Push a sample; samples exceeding max_rtt_sec are ignored and return Ok(None).
@@ -101,7 +115,10 @@ impl MinDelayFilter {
 
     /// Return the estimate with minimum RTT in the current window.
     pub fn best(&self) -> Option<NtpEstimate> {
-        self.window.iter().copied().min_by(|a, b| a.rtt_sec.total_cmp(&b.rtt_sec))
+        self.window
+            .iter()
+            .copied()
+            .min_by(|a, b| a.rtt_sec.total_cmp(&b.rtt_sec))
     }
 
     pub fn len(&self) -> usize {
@@ -118,7 +135,12 @@ mod tests {
     use super::*;
 
     fn sample(t1: f64, t2: f64, t3: f64, t4: f64) -> NtpSample {
-        NtpSample { t1_originate: t1, t2_receive: t2, t3_transmit: t3, t4_destination: t4 }
+        NtpSample {
+            t1_originate: t1,
+            t2_receive: t2,
+            t3_transmit: t3,
+            t4_destination: t4,
+        }
     }
 
     #[test]
@@ -130,15 +152,31 @@ mod tests {
 
     #[test]
     fn test_invalid_and_non_monotonic_guards() {
-        assert_eq!(compute_estimate(&sample(f64::NAN, 1.0, 1.0, 2.0)), Err(NtpSyncError::InvalidTimestamp));
-        assert_eq!(compute_estimate(&sample(5.0, 5.0, 5.0, 4.0)), Err(NtpSyncError::NonMonotonicLocal));
-        assert_eq!(compute_estimate(&sample(1.0, 3.0, 2.0, 4.0)), Err(NtpSyncError::NonMonotonicPeer));
-        assert_eq!(compute_estimate(&sample(1.0, 1.0, 2.0, 1.5)), Err(NtpSyncError::NegativeRtt));
+        assert_eq!(
+            compute_estimate(&sample(f64::NAN, 1.0, 1.0, 2.0)),
+            Err(NtpSyncError::InvalidTimestamp)
+        );
+        assert_eq!(
+            compute_estimate(&sample(5.0, 5.0, 5.0, 4.0)),
+            Err(NtpSyncError::NonMonotonicLocal)
+        );
+        assert_eq!(
+            compute_estimate(&sample(1.0, 3.0, 2.0, 4.0)),
+            Err(NtpSyncError::NonMonotonicPeer)
+        );
+        assert_eq!(
+            compute_estimate(&sample(1.0, 1.0, 2.0, 1.5)),
+            Err(NtpSyncError::NegativeRtt)
+        );
     }
 
     #[test]
     fn test_min_delay_filter_selects_lowest_rtt_and_drops_outliers() {
-        let mut f = MinDelayFilter::new(NtpFilterConfig { window_size: 2, max_rtt_sec: 0.1 }).unwrap();
+        let mut f = MinDelayFilter::new(NtpFilterConfig {
+            window_size: 2,
+            max_rtt_sec: 0.1,
+        })
+        .unwrap();
         assert_eq!(f.push(&sample(0.0, 0.2, 0.2, 0.5)).unwrap(), None);
         assert!(f.is_empty());
         let b1 = f.push(&sample(1.0, 1.51, 1.52, 1.05)).unwrap().unwrap();
