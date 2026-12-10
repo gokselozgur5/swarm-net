@@ -51,3 +51,60 @@ pub fn isa_air(input: &IsaAirInput) -> Result<IsaAirOutput, String> {
         true_airspeed_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(value: f64, expected: f64) -> bool {
+        (value - expected).abs() < 1e-9
+    }
+
+    #[test]
+    fn test_rejects_bad_inputs() {
+        assert!(isa_air(&IsaAirInput {
+            pressure_pa: 0.0,
+            temperature_k: 288.15,
+            indicated_airspeed_mps: 0.0,
+        })
+        .is_err());
+        assert!(isa_air(&IsaAirInput {
+            pressure_pa: 101325.0,
+            temperature_k: f64::NAN,
+            indicated_airspeed_mps: 0.0,
+        })
+        .is_err());
+        assert!(isa_air(&IsaAirInput {
+            pressure_pa: 101325.0,
+            temperature_k: 288.15,
+            indicated_airspeed_mps: -1.0,
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn test_sea_level_isa_is_zero_altitude() {
+        let out = isa_air(&IsaAirInput {
+            pressure_pa: 101325.0,
+            temperature_k: 288.15,
+            indicated_airspeed_mps: 0.0,
+        })
+        .unwrap();
+        assert!(near(out.density_kg_m3, rho0()));
+        assert!(near(out.density_altitude_m, 0.0));
+        assert!(near(out.true_airspeed_mps, 0.0));
+    }
+
+    #[test]
+    fn test_measured_point() {
+        let out = isa_air(&IsaAirInput {
+            pressure_pa: 90000.0,
+            temperature_k: 280.0,
+            indicated_airspeed_mps: 50.0,
+        })
+        .unwrap();
+        assert!(near(out.density_kg_m3, 1.1197539025774987));
+        assert!(near(out.density_altitude_m, 751.2499053847639));
+        assert!(near(out.true_airspeed_mps, 52.296997966405534));
+    }
+}
