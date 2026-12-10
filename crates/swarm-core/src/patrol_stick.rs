@@ -177,3 +177,71 @@ pub fn patrol_stick(cfg: &BatteryGateConfig, inp: &StickInput) -> Result<StickOu
         took_new: false,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn sample(target_x: f64, next_x: f64, next_y: f64, home_y: f64, soc: f64) -> StickInput {
+        StickInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: target_x,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_fitting_new_order_is_taken() {
+        let out = patrol_stick(&cfg(), &sample(10.0, 8.0, 10.0, 0.0, 0.80)).unwrap();
+        assert!(out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 4.0).abs() < 1e-12);
+        assert!((out.heading_rad - 1.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_refused_new_order_keeps_the_old_leg() {
+        let out = patrol_stick(&cfg(), &sample(10.0, 100.0, 0.0, 50.0, 0.30)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+        assert!((out.applied_rad + 0.2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn both_returns_hold_the_pose() {
+        let out = patrol_stick(&cfg(), &sample(100.0, 80.0, 0.0, 50.0, 0.30)).unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.2).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!((out.remaining_m - 100.0).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+    }
+}
