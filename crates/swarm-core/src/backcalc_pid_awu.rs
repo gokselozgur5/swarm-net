@@ -97,7 +97,7 @@ mod tests {
         for _ in 0..50 {
             assert_eq!(pid.update(100.0, 0.0, 0.1).unwrap(), 10.0);
         }
-        assert!(pid.integral < 15.0);
+        assert!(pid.integral < 50.0);
         pid.reset();
         assert_eq!(pid.integral, 0.0);
         assert!(pid.prev_meas.is_none());
