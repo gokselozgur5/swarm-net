@@ -26,8 +26,7 @@ pub fn validate_config(cfg: &GoertzelConfig) -> Result<(), GoertzelError> {
         return Err(GoertzelError::InvalidSampleRate);
     }
     let nyquist = cfg.sample_rate_hz * 0.5;
-    if !cfg.target_freq_hz.is_finite() || cfg.target_freq_hz < 0.0 || cfg.target_freq_hz > nyquist
-    {
+    if !cfg.target_freq_hz.is_finite() || cfg.target_freq_hz < 0.0 || cfg.target_freq_hz > nyquist {
         return Err(GoertzelError::FrequencyOutOfRange);
     }
     Ok(())
@@ -71,4 +70,68 @@ pub fn detect_goertzel_tone(
         magnitude,
         normalized_magnitude,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_target_rotor_harmonic_and_rejects_off_bin() {
+        let fs = 1000.0;
+        let n = 200;
+        let samples: Vec<f64> = (0..n)
+            .map(|i| {
+                let t = i as f64 / fs;
+                0.5 * (2.0 * std::f64::consts::PI * 200.0 * t).sin()
+                    + 0.2 * (2.0 * std::f64::consts::PI * 350.0 * t).sin()
+            })
+            .collect();
+
+        let on_bin = detect_goertzel_tone(
+            &samples,
+            &GoertzelConfig {
+                sample_rate_hz: fs,
+                target_freq_hz: 200.0,
+            },
+        )
+        .unwrap();
+        assert!((on_bin.normalized_magnitude - 0.5).abs() < 1e-6);
+
+        let off_bin = detect_goertzel_tone(
+            &samples,
+            &GoertzelConfig {
+                sample_rate_hz: fs,
+                target_freq_hz: 250.0,
+            },
+        )
+        .unwrap();
+        assert!(off_bin.normalized_magnitude < 1e-6);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let valid_cfg = GoertzelConfig {
+            sample_rate_hz: 1000.0,
+            target_freq_hz: 100.0,
+        };
+        assert_eq!(
+            detect_goertzel_tone(&[], &valid_cfg),
+            Err(GoertzelError::EmptyBlock)
+        );
+        assert_eq!(
+            detect_goertzel_tone(&[0.0, f64::NAN], &valid_cfg),
+            Err(GoertzelError::NonFiniteSample)
+        );
+        assert_eq!(
+            detect_goertzel_tone(
+                &[1.0, 2.0],
+                &GoertzelConfig {
+                    sample_rate_hz: 1000.0,
+                    target_freq_hz: 600.0,
+                }
+            ),
+            Err(GoertzelError::FrequencyOutOfRange)
+        );
+    }
 }
