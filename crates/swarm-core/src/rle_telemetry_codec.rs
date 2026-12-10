@@ -100,7 +100,10 @@ mod tests {
 
     #[test]
     fn rejects_truncated_and_bomb_payloads() {
-        assert_eq!(decode_packbits(&[0x03, 1, 2], 16), Err(RleError::TruncatedInput));
+        assert_eq!(
+            decode_packbits(&[0x03, 1, 2], 16),
+            Err(RleError::TruncatedInput)
+        );
         assert_eq!(decode_packbits(&[0xFF], 16), Err(RleError::TruncatedInput));
         let bomb = encode_packbits(&[0xAA; 64]);
         assert_eq!(
