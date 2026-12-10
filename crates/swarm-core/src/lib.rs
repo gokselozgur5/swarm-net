@@ -763,6 +763,8 @@ pub mod dead_reckoning_2d;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
+pub mod piecewise_linear_lut;
+pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
