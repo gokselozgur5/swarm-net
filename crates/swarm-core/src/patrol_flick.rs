@@ -1,7 +1,10 @@
 //! Snap the remainder of the order that left the filed station.
 
 use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_flat::{patrol_flat, FlatInput};
+use crate::patrol_pace::{patrol_pace, PaceInput};
 use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+use crate::patrol_track_step::{step_patrol_track, TrackPose, TrackStepInput};
 
 /// Current pose, the orders already flown, the next order, caps, and a tick for each step.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -67,4 +70,107 @@ pub struct FlickOutput {
     pub speed_mps: f64,
     pub remaining_m: f64,
     pub fired: bool,
+}
+
+/// Snaps the remainder of the order the flat just measured, from that pose.
+pub fn patrol_flick(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FlickInput,
+    next: &[SectorCandidate],
+) -> Result<FlickOutput, String> {
+    let held = patrol_flat(
+        gate,
+        score,
+        &FlatInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            depart_x_m: inp.depart_x_m,
+            depart_y_m: inp.depart_y_m,
+            onward_x_m: inp.onward_x_m,
+            onward_y_m: inp.onward_y_m,
+            fire_x_m: inp.fire_x_m,
+            fire_y_m: inp.fire_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            steady_rate_rad_s: inp.steady_rate_rad_s,
+            depart_rate_rad_s: inp.depart_rate_rad_s,
+            bear_rate_rad_s: inp.bear_rate_rad_s,
+            onward_rate_rad_s: inp.onward_rate_rad_s,
+            fire_rate_rad_s: inp.fire_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            inch_dt_s: inp.inch_dt_s,
+            steady_dt_s: inp.steady_dt_s,
+            nest_dt_s: inp.nest_dt_s,
+            depart_dt_s: inp.depart_dt_s,
+            bear_dt_s: inp.bear_dt_s,
+            push_dt_s: inp.push_dt_s,
+            alight_dt_s: inp.alight_dt_s,
+            onward_dt_s: inp.onward_dt_s,
+            extend_dt_s: inp.extend_dt_s,
+            fetch_dt_s: inp.fetch_dt_s,
+            fire_dt_s: inp.fire_dt_s,
+            flash_dt_s: inp.flash_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    if !held.fired || held.speed_mps == 0.0 || held.remaining_m == 0.0 {
+        return Ok(FlickOutput {
+            x_m: held.x_m,
+            y_m: held.y_m,
+            heading_rad: held.heading_rad,
+            applied_rad: held.applied_rad,
+            speed_mps: held.speed_mps,
+            remaining_m: held.remaining_m,
+            fired: held.fired,
+        });
+    }
+    let speed_mps = patrol_pace(&PaceInput {
+        remaining_m: held.remaining_m,
+        dt_s: inp.flick_dt_s,
+        max_speed_mps: inp.max_speed_mps,
+    })
+    .map_err(str::to_string)?;
+    let stepped = step_patrol_track(&TrackStepInput {
+        pose: TrackPose {
+            x_m: held.x_m,
+            y_m: held.y_m,
+        },
+        target: TrackPose {
+            x_m: inp.fire_x_m,
+            y_m: inp.fire_y_m,
+        },
+        speed_mps,
+        dt_s: inp.flick_dt_s,
+    })
+    .map_err(str::to_string)?;
+    Ok(FlickOutput {
+        x_m: stepped.pose.x_m,
+        y_m: stepped.pose.y_m,
+        heading_rad: held.heading_rad,
+        applied_rad: held.applied_rad,
+        speed_mps,
+        remaining_m: stepped.remaining_m,
+        fired: held.fired,
+    })
 }
