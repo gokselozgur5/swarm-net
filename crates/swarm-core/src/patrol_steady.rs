@@ -117,3 +117,131 @@ pub fn patrol_steady(
         closure_mps: crept.closure_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(
+        press_dt: f64,
+        haul_dt: f64,
+        inch_dt: f64,
+        steady_rate: f64,
+        steady_dt: f64,
+    ) -> SteadyInput {
+        SteadyInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: 8.0,
+            next_y_m: 10.0,
+            home_x_m: 8.0,
+            home_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            quit_rate_rad_s: 1.0,
+            true_rate_rad_s: 1.0,
+            steady_rate_rad_s: steady_rate,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            quit_dt_s: 1.0,
+            haul_dt_s: haul_dt,
+            true_dt_s: 1.0,
+            inch_dt_s: inch_dt,
+            steady_dt_s: steady_dt,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_nose_turns_toward_home_after_the_extra_step() {
+        let out = patrol_steady(
+            &gate(),
+            &score(),
+            &sample(2.0, 1.0, 1.0, 1.0, 1.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.switch);
+        assert!((out.y_m - 2.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!((out.applied_rad - -1.0).abs() < 1e-12);
+        assert!((out.heading_rad - (FRAC_PI_2 - 3.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_keeps_its_heading() {
+        let out = patrol_steady(
+            &gate(),
+            &score(),
+            &sample(1.0, 0.0, 0.0, 0.0, 0.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.switch);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - FRAC_PI_2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_arrival_home_keeps_the_quit_heading() {
+        let out = patrol_steady(
+            &gate(),
+            &score(),
+            &sample(2.0, 4.0, 0.0, 0.0, 0.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.switch);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - (FRAC_PI_2 - 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_steady_rate_on_a_live_step_is_rejected() {
+        let err = patrol_steady(
+            &gate(),
+            &score(),
+            &sample(2.0, 1.0, 1.0, 0.0, 1.0),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("max_rate"));
+    }
+}
