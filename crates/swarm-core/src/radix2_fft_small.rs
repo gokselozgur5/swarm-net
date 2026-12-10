@@ -46,3 +46,82 @@ pub fn validate_sample_rate(sample_rate_hz: f64) -> Result<(), FftError> {
     }
     Ok(())
 }
+
+pub fn fft_in_place(buf: &mut [Complex], inverse: bool) -> Result<(), FftError> {
+    validate_fft_input(buf)?;
+    let n = buf.len();
+    let bits = n.trailing_zeros();
+    for i in 0..n {
+        let j = i.reverse_bits() >> (usize::BITS - bits);
+        if i < j {
+            buf.swap(i, j);
+        }
+    }
+    let sign = if inverse { 1.0 } else { -1.0 };
+    let mut len = 2;
+    while len <= n {
+        let half = len / 2;
+        let angle = sign * 2.0 * std::f64::consts::PI / (len as f64);
+        let wlen = Complex::new(angle.cos(), angle.sin());
+        for start in (0..n).step_by(len) {
+            let mut w = Complex::new(1.0, 0.0);
+            for k in 0..half {
+                let u = buf[start + k];
+                let t = buf[start + k + half];
+                let v = Complex::new(w.re * t.re - w.im * t.im, w.re * t.im + w.im * t.re);
+                buf[start + k] = Complex::new(u.re + v.re, u.im + v.im);
+                buf[start + k + half] = Complex::new(u.re - v.re, u.im - v.im);
+                w = Complex::new(
+                    w.re * wlen.re - w.im * wlen.im,
+                    w.re * wlen.im + w.im * wlen.re,
+                );
+            }
+        }
+        len *= 2;
+    }
+    if inverse {
+        let scale = 1.0 / (n as f64);
+        for c in buf.iter_mut() {
+            c.re *= scale;
+            c.im *= scale;
+        }
+    }
+    Ok(())
+}
+
+pub fn detect_peak_frequency(
+    samples: &[f64],
+    sample_rate_hz: f64,
+) -> Result<PeakFrequency, FftError> {
+    validate_sample_rate(sample_rate_hz)?;
+    if samples.iter().any(|x| !x.is_finite()) {
+        return Err(FftError::NonFiniteInput);
+    }
+    let n = samples.len();
+    let mut buf: Vec<Complex> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| {
+            let w = if n > 1 {
+                0.5 * (1.0 - (2.0 * std::f64::consts::PI * (i as f64) / ((n - 1) as f64)).cos())
+            } else {
+                1.0
+            };
+            Complex::new(x * w, 0.0)
+        })
+        .collect();
+    fft_in_place(&mut buf, false)?;
+    let (mut best_bin, mut best_mag) = (0usize, -1.0f64);
+    for (i, c) in buf.iter().take(n / 2 + 1).enumerate() {
+        let mag = c.re.hypot(c.im);
+        if mag > best_mag {
+            best_mag = mag;
+            best_bin = i;
+        }
+    }
+    Ok(PeakFrequency {
+        bin_index: best_bin,
+        frequency_hz: (best_bin as f64) * sample_rate_hz / (n as f64),
+        magnitude: best_mag,
+    })
+}
