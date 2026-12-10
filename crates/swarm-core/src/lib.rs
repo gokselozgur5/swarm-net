@@ -179,6 +179,7 @@ pub mod parabolic_landing;
 pub mod param_hash_sync;
 pub mod path_astar;
 pub mod patrol_battery_gate;
+pub mod patrol_sector_scorer;
 pub mod payload;
 pub mod payload_cg_trim;
 pub mod payload_sling;
