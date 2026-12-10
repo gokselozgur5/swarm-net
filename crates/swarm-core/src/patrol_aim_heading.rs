@@ -1,0 +1,30 @@
+//! Aim bearing from the vehicle's current pose to the patrol target.
+
+/// Planar position in meters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AimPose {
+    pub x_m: f64,
+    pub y_m: f64,
+}
+
+/// Current pose, target, and the bearing to hold when the pose is already there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AimHeadingInput {
+    pub pose: AimPose,
+    pub target: AimPose,
+    pub hold_rad: f64,
+}
+
+/// Rejects a non-finite coordinate or hold bearing.
+pub fn validate_aim_heading(inp: &AimHeadingInput) -> Result<(), &'static str> {
+    if !inp.pose.x_m.is_finite() || !inp.pose.y_m.is_finite() {
+        return Err("pose must be finite");
+    }
+    if !inp.target.x_m.is_finite() || !inp.target.y_m.is_finite() {
+        return Err("target must be finite");
+    }
+    if !inp.hold_rad.is_finite() {
+        return Err("hold_rad must be finite");
+    }
+    Ok(())
+}
