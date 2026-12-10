@@ -59,4 +59,31 @@ impl RlsParamEstimator {
     pub fn updates(&self) -> usize {
         self.updates
     }
+
+    pub fn predict(&self, phi: [f64; 2]) -> f64 {
+        phi[0] * self.theta[0] + phi[1] * self.theta[1]
+    }
+
+    pub fn update(&mut self, phi: [f64; 2], y: f64) -> Result<[f64; 2], RlsError> {
+        if !phi[0].is_finite() || !phi[1].is_finite() || !y.is_finite() {
+            return Err(RlsError::NonFiniteInput);
+        }
+        let p_phi = [
+            self.p[0][0] * phi[0] + self.p[0][1] * phi[1],
+            self.p[1][0] * phi[0] + self.p[1][1] * phi[1],
+        ];
+        let denom = self.lambda + phi[0] * p_phi[0] + phi[1] * p_phi[1];
+        let k = [p_phi[0] / denom, p_phi[1] / denom];
+        let err = y - self.predict(phi);
+        self.theta[0] += k[0] * err;
+        self.theta[1] += k[1] * err;
+        let inv_lam = 1.0 / self.lambda;
+        for i in 0..2 {
+            for j in 0..2 {
+                self.p[i][j] = (self.p[i][j] - k[i] * p_phi[j]) * inv_lam;
+            }
+        }
+        self.updates += 1;
+        Ok(self.theta)
+    }
 }
