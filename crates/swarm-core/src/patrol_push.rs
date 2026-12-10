@@ -1,5 +1,11 @@
 //! One more step along the order that just left home.
 
+use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_bear::{patrol_bear, BearInput};
+use crate::patrol_pace::{patrol_pace, PaceInput};
+use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+use crate::patrol_track_step::{step_patrol_track, TrackPose, TrackStepInput};
+
 /// Current pose, both old targets, home, the new order, caps, and a tick for this step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PushInput {
@@ -51,4 +57,94 @@ pub struct PushOutput {
     pub speed_mps: f64,
     pub remaining_m: f64,
     pub departed: bool,
+}
+
+/// Takes one more step along the new order only while that departure is still short.
+pub fn patrol_push(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &PushInput,
+    next: &[SectorCandidate],
+) -> Result<PushOutput, String> {
+    let borne = patrol_bear(
+        gate,
+        score,
+        &BearInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            depart_x_m: inp.depart_x_m,
+            depart_y_m: inp.depart_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            steady_rate_rad_s: inp.steady_rate_rad_s,
+            depart_rate_rad_s: inp.depart_rate_rad_s,
+            bear_rate_rad_s: inp.bear_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            inch_dt_s: inp.inch_dt_s,
+            steady_dt_s: inp.steady_dt_s,
+            nest_dt_s: inp.nest_dt_s,
+            depart_dt_s: inp.depart_dt_s,
+            bear_dt_s: inp.bear_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    if !borne.departed || borne.speed_mps == 0.0 || borne.remaining_m == 0.0 {
+        return Ok(PushOutput {
+            x_m: borne.x_m,
+            y_m: borne.y_m,
+            heading_rad: borne.heading_rad,
+            applied_rad: borne.applied_rad,
+            speed_mps: borne.speed_mps,
+            remaining_m: borne.remaining_m,
+            departed: borne.departed,
+        });
+    }
+    let speed_mps = patrol_pace(&PaceInput {
+        remaining_m: borne.remaining_m,
+        dt_s: inp.push_dt_s,
+        max_speed_mps: inp.max_speed_mps,
+    })
+    .map_err(str::to_string)?;
+    let stepped = step_patrol_track(&TrackStepInput {
+        pose: TrackPose {
+            x_m: borne.x_m,
+            y_m: borne.y_m,
+        },
+        target: TrackPose {
+            x_m: inp.depart_x_m,
+            y_m: inp.depart_y_m,
+        },
+        speed_mps,
+        dt_s: inp.push_dt_s,
+    })
+    .map_err(str::to_string)?;
+    Ok(PushOutput {
+        x_m: stepped.pose.x_m,
+        y_m: stepped.pose.y_m,
+        heading_rad: borne.heading_rad,
+        applied_rad: borne.applied_rad,
+        speed_mps,
+        remaining_m: stepped.remaining_m,
+        departed: borne.departed,
+    })
 }
