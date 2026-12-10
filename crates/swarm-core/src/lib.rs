@@ -724,6 +724,8 @@ pub use ecef_enu_transform::{
 };
 pub mod obb_2d_sat_collision;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
+pub mod utm_zone_projector;
+pub use utm_zone_projector::{validate_lat_lon, UtmProjection, UtmZoneError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
