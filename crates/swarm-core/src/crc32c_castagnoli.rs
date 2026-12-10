@@ -106,3 +106,39 @@ pub fn crc32c(data: &[u8]) -> u32 {
 pub fn verify_crc32c(data: &[u8], expected: u32) -> bool {
     crc32c(data) == expected
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rfc3720_test_vector() {
+        assert_eq!(crc32c(b"123456789"), 0xE306_9283);
+    }
+
+    #[test]
+    fn empty_input_returns_zero() {
+        assert_eq!(crc32c(b""), 0x0000_0000);
+    }
+
+    #[test]
+    fn streaming_matches_one_shot() {
+        let mut hasher = Crc32cState::new();
+        hasher.update(b"1234");
+        hasher.update(b"56789");
+        assert_eq!(hasher.finalize(), 0xE306_9283);
+
+        hasher.reset();
+        hasher.update(b"123456789");
+        assert_eq!(hasher.finalize(), 0xE306_9283);
+    }
+
+    #[test]
+    fn verify_detects_corruption() {
+        let payload = b"blackbox-frame-01";
+        let checksum = crc32c(payload);
+        assert!(verify_crc32c(payload, checksum));
+        assert!(!verify_crc32c(b"blackbox-frame-02", checksum));
+        assert!(!verify_crc32c(payload, checksum ^ 1));
+    }
+}
