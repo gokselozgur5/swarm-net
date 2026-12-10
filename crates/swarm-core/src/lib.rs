@@ -235,6 +235,7 @@ pub mod patrol_steady;
 pub mod patrol_steer;
 pub mod patrol_stick;
 pub mod patrol_stride;
+pub mod patrol_surge;
 pub mod patrol_sweep;
 pub mod patrol_time_to_go;
 pub mod patrol_track_step;
