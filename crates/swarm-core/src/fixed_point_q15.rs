@@ -35,4 +35,31 @@ impl Q15 {
         let clamped = scaled.clamp(i16::MIN as f32, i16::MAX as f32);
         Ok(Self(clamped as i16))
     }
+
+    /// Converts Q1.15 back to `f32`.
+    pub fn to_f32(self) -> f32 {
+        self.0 as f32 / Self::SCALE
+    }
+
+    /// Saturating Q1.15 addition.
+    pub const fn saturating_add(self, rhs: Self) -> Self {
+        Self(self.0.saturating_add(rhs.0))
+    }
+
+    /// Saturating Q1.15 subtraction.
+    pub const fn saturating_sub(self, rhs: Self) -> Self {
+        Self(self.0.saturating_sub(rhs.0))
+    }
+
+    /// Saturating Q1.15 multiplication with round-half-up.
+    pub fn saturating_mul(self, rhs: Self) -> Self {
+        let prod = (self.0 as i32) * (rhs.0 as i32) + (1 << 14);
+        let shifted = prod >> 15;
+        Self(shifted.clamp(i16::MIN as i32, i16::MAX as i32) as i16)
+    }
+
+    /// Saturating multiply-accumulate: `self + (a * b)`.
+    pub fn saturating_mac(self, a: Self, b: Self) -> Self {
+        self.saturating_add(a.saturating_mul(b))
+    }
 }
