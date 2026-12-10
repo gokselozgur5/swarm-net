@@ -1,0 +1,114 @@
+"""Parity tests for the closing speed of the step off the filed station."""
+
+import pytest
+
+from swarm_net.patrol_battery_gate import BatteryGateConfig
+from swarm_net.patrol_flare import FlareInput, patrol_flare
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+
+
+def _gate():
+    return BatteryGateConfig(0.20, 0.10, 0.001)
+
+
+def _score():
+    return SectorScorerConfig(2.0, 10.0, 0.5)
+
+
+def _juicy():
+    return SectorCandidate(2, 10.0, 10.0, 1.0)
+
+
+def _sample(
+    press_dt,
+    onward_x,
+    onward_dt,
+    extend_dt,
+    fetch_dt,
+    fire_x,
+    fire_dt,
+    haul=1.0,
+    inch=1.0,
+    nest=1.0,
+    depart=1.0,
+    push=1.0,
+    alight=1.0,
+):
+    return FlareInput(
+        0.0,
+        0.0,
+        10.0,
+        0.0,
+        8.0,
+        10.0,
+        8.0,
+        0.0,
+        18.0,
+        0.0,
+        onward_x,
+        0.0,
+        fire_x,
+        0.0,
+        0.0,
+        0.2,
+        4.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        2.0,
+        1.0,
+        1.0,
+        press_dt,
+        1.0,
+        haul,
+        1.0,
+        inch,
+        1.0,
+        nest,
+        depart,
+        1.0,
+        push,
+        alight,
+        onward_dt,
+        extend_dt,
+        fetch_dt,
+        fire_dt,
+        1.0,
+        0.80,
+        1.0,
+    )
+
+
+def test_the_step_off_the_filed_station_closes_at_the_flown_speed():
+    out = patrol_flare(_gate(), _score(), _sample(2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0), [_juicy()])
+    assert out.fired is True
+    assert out.x_m == pytest.approx(32.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.remaining_m == pytest.approx(6.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_leg_that_does_not_fit_closes_at_zero():
+    out = patrol_flare(_gate(), _score(), _sample(2.0, 28.0, 1.0, 1.0, 1.0, 608.0, 0.0), [_juicy()])
+    assert out.fired is False
+    assert out.x_m == pytest.approx(28.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_closes_at_zero():
+    out = patrol_flare(
+        _gate(),
+        _score(),
+        _sample(1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, haul=0.0, inch=0.0, nest=0.0, depart=0.0, push=0.0, alight=0.0),
+        [_juicy()],
+    )
+    assert out.fired is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
