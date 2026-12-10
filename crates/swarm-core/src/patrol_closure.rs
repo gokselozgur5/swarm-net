@@ -36,3 +36,22 @@ pub fn validate_closure(inp: &ClosureInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Range and closing speed. The pose stays where it is.
+pub fn evaluate_closure(inp: &ClosureInput) -> Result<ClosureOutput, &'static str> {
+    validate_closure(inp)?;
+    let dx = inp.target.x_m - inp.pose.x_m;
+    let dy = inp.target.y_m - inp.pose.y_m;
+    let distance_m = dx.hypot(dy);
+    if distance_m == 0.0 {
+        return Ok(ClosureOutput {
+            distance_m: 0.0,
+            closure_mps: 0.0,
+        });
+    }
+    let closure_mps = (inp.vx_mps * dx + inp.vy_mps * dy) / distance_m;
+    Ok(ClosureOutput {
+        distance_m,
+        closure_mps,
+    })
+}
