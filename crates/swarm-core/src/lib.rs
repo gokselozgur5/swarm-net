@@ -758,6 +758,10 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
+pub mod dead_reckoning_2d;
+pub use dead_reckoning_2d::{
+    DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
