@@ -108,3 +108,55 @@ impl CmdAckTracker {
         outcome
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config() {
+        for bad_t in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let cfg = CmdAckConfig {
+                retry_timeout_s: bad_t,
+                max_retries: 2,
+            };
+            assert_eq!(CmdAckTracker::new(cfg).unwrap_err(), CmdAckError::InvalidTimeout);
+        }
+        let zero = CmdAckConfig {
+            retry_timeout_s: 1.0,
+            max_retries: 0,
+        };
+        assert_eq!(CmdAckTracker::new(zero).unwrap_err(), CmdAckError::ZeroMaxRetries);
+    }
+
+    #[test]
+    fn ack_removes_pending_command() {
+        let cfg = CmdAckConfig {
+            retry_timeout_s: 1.0,
+            max_retries: 2,
+        };
+        let mut tracker = CmdAckTracker::new(cfg).unwrap();
+        assert!(tracker.register(42, 0.0));
+        assert_eq!(tracker.pending_count(), 1);
+        assert!(tracker.ack(42));
+        assert!(!tracker.ack(42));
+        assert_eq!(tracker.pending_count(), 0);
+    }
+
+    #[test]
+    fn poll_schedules_retries_and_expires_after_max() {
+        let cfg = CmdAckConfig {
+            retry_timeout_s: 1.0,
+            max_retries: 2,
+        };
+        let mut tracker = CmdAckTracker::new(cfg).unwrap();
+        tracker.register(7, 0.0);
+        assert_eq!(tracker.poll(0.5), PollOutcome::default());
+        assert_eq!(tracker.poll(1.0).due_retries, vec![7]);
+        assert_eq!(tracker.poll(2.0).due_retries, vec![7]);
+        let expired = tracker.poll(3.0);
+        assert!(expired.due_retries.is_empty());
+        assert_eq!(expired.failed, vec![7]);
+        assert_eq!(tracker.pending_count(), 0);
+    }
+}
