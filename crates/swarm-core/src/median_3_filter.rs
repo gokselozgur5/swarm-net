@@ -86,21 +86,21 @@ fn median3(a: f64, b: f64, c: f64) -> f64 {
 }
 
 #[inline]
-fn sort_pair(a: &mut f64, b: &mut f64) {
-    let (lo, hi) = (a.min(*b), a.max(*b));
-    *a = lo;
-    *b = hi;
+fn sort_pair(v: &mut [f64; 5], i: usize, j: usize) {
+    let (lo, hi) = (v[i].min(v[j]), v[i].max(v[j]));
+    v[i] = lo;
+    v[j] = hi;
 }
 
 #[inline]
 fn median5(mut v: [f64; 5]) -> f64 {
-    sort_pair(&mut v[0], &mut v[1]);
-    sort_pair(&mut v[3], &mut v[4]);
+    sort_pair(&mut v, 0, 1);
+    sort_pair(&mut v, 3, 4);
     if v[0] > v[3] {
         v.swap(0, 3);
         v.swap(1, 4);
     }
-    sort_pair(&mut v[1], &mut v[2]);
+    sort_pair(&mut v, 1, 2);
     if v[1] > v[3] {
         v.swap(1, 3);
     }
@@ -136,7 +136,7 @@ mod tests {
         for s in [5.0, 900.0, 5.1, -800.0] {
             f.update(s).unwrap();
         }
-        assert_eq!(f.update(5.2), Ok(5.2));
+        assert_eq!(f.update(5.2), Ok(5.1));
     }
 
     #[test]
