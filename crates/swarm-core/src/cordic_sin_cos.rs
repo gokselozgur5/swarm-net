@@ -110,3 +110,41 @@ pub fn cordic_atan2_hypot(y: f64, x: f64, config: CordicConfig) -> Result<Atan2H
     }
     Ok(Atan2HypotResult { angle_rad: z + offset, hypot: vx * cordic_gain(n) })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sin_cos_all_quadrants() {
+        let cfg = CordicConfig::default();
+        for deg in (-360..=360).step_by(15) {
+            let rad = (deg as f64).to_radians();
+            let res = cordic_sin_cos(rad, cfg).unwrap();
+            assert!((res.sin - rad.sin()).abs() < 1e-6);
+            assert!((res.cos - rad.cos()).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn test_atan2_hypot_quadrants_and_origin() {
+        let cfg = CordicConfig::default();
+        let origin = cordic_atan2_hypot(0.0, 0.0, cfg).unwrap();
+        assert_eq!(origin.angle_rad, 0.0);
+        assert_eq!(origin.hypot, 0.0);
+        for &(y, x) in &[(3.0, 4.0), (4.0, -3.0), (-3.0, -4.0), (-4.0, 3.0)] {
+            let res = cordic_atan2_hypot(y, x, cfg).unwrap();
+            assert!((res.angle_rad - y.atan2(x)).abs() < 1e-6);
+            assert!((res.hypot - y.hypot(x)).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn test_guards() {
+        let cfg = CordicConfig::default();
+        assert_eq!(cordic_sin_cos(f64::NAN, cfg), Err(CordicError::NonFiniteInput));
+        assert_eq!(cordic_atan2_hypot(1.0, f64::INFINITY, cfg), Err(CordicError::NonFiniteInput));
+        assert_eq!(cordic_sin_cos(0.5, CordicConfig { iterations: 0 }), Err(CordicError::InvalidIterations));
+        assert_eq!(cordic_sin_cos(0.5, CordicConfig { iterations: 53 }), Err(CordicError::InvalidIterations));
+    }
+}
