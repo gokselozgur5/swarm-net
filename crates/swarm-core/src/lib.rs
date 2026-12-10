@@ -864,6 +864,8 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
+pub mod intel_hex_parser;
+pub use intel_hex_parser::{compute_checksum, IntelHexError, IntelHexRecord, RecordType};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
