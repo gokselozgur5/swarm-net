@@ -818,6 +818,10 @@ pub use hamming_74_ecc::{
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
 pub mod firmware_semver_cmp;
+pub use firmware_semver_cmp::{
+    check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
+    UpgradeCompatibility, UpgradePolicy,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
