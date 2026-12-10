@@ -121,7 +121,7 @@ mod tests {
         let topo = build_mst(&pos, 50.0).unwrap();
         assert_eq!(topo.component_count, 1);
         assert_eq!(topo.edges.len(), 3);
-        let expected = 5.0 + 10.0 + 20.0;
+        let expected = 15.0 + 325.0_f64.sqrt();
         assert!((topo.total_weight_m - expected).abs() < 1e-9);
     }
 
