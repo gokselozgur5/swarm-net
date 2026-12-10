@@ -296,9 +296,7 @@ pub use airspeed_cal::{
     AirspeedCalibrator, AirspeedEstimate, CalibrationFit, PitotCalibration,
     SEA_LEVEL_SPEED_OF_SOUND_MPS,
 };
-pub use alpha_beta_tracker::{
-    AlphaBetaConfig, AlphaBetaError, AlphaBetaState, AlphaBetaTracker,
-};
+pub use alpha_beta_tracker::{AlphaBetaConfig, AlphaBetaError, AlphaBetaState, AlphaBetaTracker};
 pub use apriltag::{
     estimate_tag_pose, AprilTagError, CameraIntrinsics, TagDetection, TagFamily, TagPose,
 };

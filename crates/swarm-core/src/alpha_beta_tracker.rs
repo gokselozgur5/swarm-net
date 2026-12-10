@@ -126,9 +126,21 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config_and_dt() {
-        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: 0.0, beta: 0.1 }).is_err());
-        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: 1.1, beta: 0.1 }).is_err());
-        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: f64::NAN, beta: 0.1 }).is_err());
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig {
+            alpha: 0.0,
+            beta: 0.1
+        })
+        .is_err());
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig {
+            alpha: 1.1,
+            beta: 0.1
+        })
+        .is_err());
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig {
+            alpha: f64::NAN,
+            beta: 0.1
+        })
+        .is_err());
         assert!(AlphaBetaTracker::benedict_bordner(f64::INFINITY).is_err());
         let mut tracker = AlphaBetaTracker::benedict_bordner(0.5).unwrap();
         assert!(tracker.update(1.0, 0.0).is_err());
