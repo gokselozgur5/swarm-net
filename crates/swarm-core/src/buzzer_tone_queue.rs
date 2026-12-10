@@ -40,3 +40,57 @@ impl BuzzerToneQueue {
         dt_ms.is_finite() && dt_ms >= 0.0
     }
 }
+
+impl BuzzerToneQueue {
+    pub fn enqueue(&mut self, priority: TonePriority, step: ToneStep) -> bool {
+        if !Self::is_valid_step(&step) {
+            return false;
+        }
+        if priority == TonePriority::Alarm {
+            let preempt = self.active.map_or(true, |(p, _, _)| p < TonePriority::Alarm);
+            if preempt {
+                self.queue.retain(|(p, _)| *p == TonePriority::Alarm);
+                self.active = Some((priority, step, step.duration_ms));
+                return true;
+            }
+        }
+        if self.active.is_none() {
+            self.active = Some((priority, step, step.duration_ms));
+            return true;
+        }
+        if self.queue.len() >= self.max_queue_len {
+            return false;
+        }
+        self.queue.push_back((priority, step));
+        true
+    }
+
+    pub fn step(&mut self, dt_ms: f64) -> Option<f64> {
+        if !Self::is_valid_dt(dt_ms) {
+            return self.active_freq_hz();
+        }
+        let mut rem_dt = dt_ms;
+        while let Some((p, s, rem)) = self.active {
+            if rem > rem_dt {
+                self.active = Some((p, s, rem - rem_dt));
+                break;
+            }
+            rem_dt -= rem;
+            self.active = self.queue.pop_front().map(|(np, ns)| (np, ns, ns.duration_ms));
+        }
+        self.active_freq_hz()
+    }
+
+    pub fn active_freq_hz(&self) -> Option<f64> {
+        self.active.map(|(_, s, _)| s.freq_hz)
+    }
+
+    pub fn pending_len(&self) -> usize {
+        self.queue.len()
+    }
+
+    pub fn clear(&mut self) {
+        self.queue.clear();
+        self.active = None;
+    }
+}
