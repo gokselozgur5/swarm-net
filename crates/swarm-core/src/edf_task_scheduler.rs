@@ -75,10 +75,11 @@ pub fn has_deadline_miss(tasks: &[EdfTask], now: f64) -> Result<bool, EdfError> 
 
 /// Select the task with the earliest absolute deadline (tie-break by lowest id).
 pub fn select_next_task(tasks: &[EdfTask]) -> Option<EdfTask> {
-    tasks
-        .iter()
-        .copied()
-        .min_by(|a, b| a.abs_deadline.total_cmp(&b.abs_deadline).then(a.id.cmp(&b.id)))
+    tasks.iter().copied().min_by(|a, b| {
+        a.abs_deadline
+            .total_cmp(&b.abs_deadline)
+            .then(a.id.cmp(&b.id))
+    })
 }
 
 #[cfg(test)]
@@ -88,10 +89,19 @@ mod tests {
     #[test]
     fn test_invalid_inputs() {
         assert_eq!(EdfTask::new(1, 0.0, 1.0, 1.0), Err(EdfError::InvalidWcet));
-        assert_eq!(EdfTask::new(1, f64::NAN, 1.0, 1.0), Err(EdfError::InvalidWcet));
+        assert_eq!(
+            EdfTask::new(1, f64::NAN, 1.0, 1.0),
+            Err(EdfError::InvalidWcet)
+        );
         assert_eq!(EdfTask::new(1, 0.2, 0.0, 1.0), Err(EdfError::InvalidPeriod));
-        assert_eq!(EdfTask::new(1, 0.2, f64::INFINITY, 1.0), Err(EdfError::InvalidPeriod));
-        assert_eq!(EdfTask::new(1, 0.2, 1.0, -0.1), Err(EdfError::InvalidDeadline));
+        assert_eq!(
+            EdfTask::new(1, 0.2, f64::INFINITY, 1.0),
+            Err(EdfError::InvalidPeriod)
+        );
+        assert_eq!(
+            EdfTask::new(1, 0.2, 1.0, -0.1),
+            Err(EdfError::InvalidDeadline)
+        );
     }
 
     #[test]
