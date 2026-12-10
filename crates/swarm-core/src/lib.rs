@@ -868,6 +868,8 @@ pub mod intel_hex_parser;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
+pub mod motorola_srec_parser;
+pub use motorola_srec_parser::{SrecError, SrecRecord, SrecType};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
