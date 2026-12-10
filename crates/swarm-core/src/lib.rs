@@ -239,6 +239,7 @@ pub mod patrol_flywire;
 pub mod patrol_flywise;
 pub mod patrol_flywolf;
 pub mod patrol_flyworm;
+pub mod patrol_flywort;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
