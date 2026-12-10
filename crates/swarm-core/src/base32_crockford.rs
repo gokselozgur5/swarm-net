@@ -36,3 +36,54 @@ pub fn decode_char(c: char) -> Result<u8, Base32Error> {
         _ => Err(Base32Error::InvalidChar(c)),
     }
 }
+
+/// Encode a u64 into Crockford Base32 with optional check symbol and hyphen grouping.
+pub fn encode(value: u64, cfg: CrockfordConfig) -> String {
+    let mut digits = Vec::new();
+    let mut n = value;
+    loop {
+        digits.push(ALPHABET[(n & 31) as usize] as char);
+        n >>= 5;
+        if n == 0 {
+            break;
+        }
+    }
+    digits.reverse();
+    if cfg.with_check_symbol {
+        digits.push(CHECK_ALPHABET[(value % 37) as usize] as char);
+    }
+    if cfg.group_size == 0 {
+        return digits.into_iter().collect();
+    }
+    digits
+        .chunks(cfg.group_size)
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+/// Decode a Crockford Base32 string (stripping hyphens, normalizing I/L/O) into u64.
+pub fn decode(input: &str, with_check_symbol: bool) -> Result<u64, Base32Error> {
+    let clean: Vec<char> = input.chars().filter(|&c| c != '-').collect();
+    if clean.is_empty() || (with_check_symbol && clean.len() < 2) {
+        return Err(Base32Error::EmptyInput);
+    }
+    let (body, check) = if with_check_symbol {
+        (&clean[..clean.len() - 1], Some(clean[clean.len() - 1]))
+    } else {
+        (clean.as_slice(), None)
+    };
+    let mut acc: u64 = 0;
+    for &c in body {
+        let val = decode_char(c)? as u64;
+        acc = acc.checked_shl(5).ok_or(Base32Error::Overflow)? | val;
+    }
+    if let Some(actual_raw) = check {
+        let expected = CHECK_ALPHABET[(acc % 37) as usize] as char;
+        let actual = actual_raw.to_ascii_uppercase();
+        if actual != expected {
+            return Err(Base32Error::InvalidCheckSymbol { expected, actual });
+        }
+    }
+    Ok(acc)
+}
