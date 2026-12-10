@@ -102,7 +102,10 @@ mod tests {
     #[test]
     fn rejects_invalid_inputs() {
         let cfg = MagCalConfig::default();
-        assert_eq!(calibrate_magnetometer(&[], &cfg), Err(MagCalError::EmptySamples));
+        assert_eq!(
+            calibrate_magnetometer(&[], &cfg),
+            Err(MagCalError::EmptySamples)
+        );
         assert_eq!(
             calibrate_magnetometer(&[[f64::NAN, 0.0, 0.0]], &cfg),
             Err(MagCalError::NonFiniteSample)
