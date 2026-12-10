@@ -39,6 +39,7 @@ pub mod audit;
 pub mod avoidance;
 pub mod backcalc_pid_awu;
 pub mod baro;
+pub mod baro_qfe_offset;
 pub mod baro_qnh_calibrator;
 pub mod baro_temp_lapse;
 pub mod base32_crockford;
