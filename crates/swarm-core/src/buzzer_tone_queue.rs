@@ -47,7 +47,9 @@ impl BuzzerToneQueue {
             return false;
         }
         if priority == TonePriority::Alarm {
-            let preempt = self.active.map_or(true, |(p, _, _)| p < TonePriority::Alarm);
+            let preempt = self
+                .active
+                .map_or(true, |(p, _, _)| p < TonePriority::Alarm);
             if preempt {
                 self.queue.retain(|(p, _)| *p == TonePriority::Alarm);
                 self.active = Some((priority, step, step.duration_ms));
@@ -76,7 +78,10 @@ impl BuzzerToneQueue {
                 break;
             }
             rem_dt -= rem;
-            self.active = self.queue.pop_front().map(|(np, ns)| (np, ns, ns.duration_ms));
+            self.active = self
+                .queue
+                .pop_front()
+                .map(|(np, ns)| (np, ns, ns.duration_ms));
         }
         self.active_freq_hz()
     }
@@ -102,9 +107,27 @@ mod tests {
     #[test]
     fn test_invalid_inputs_rejected() {
         let mut q = BuzzerToneQueue::new(4);
-        assert!(!q.enqueue(TonePriority::Normal, ToneStep { freq_hz: 440.0, duration_ms: 0.0 }));
-        assert!(!q.enqueue(TonePriority::Normal, ToneStep { freq_hz: -10.0, duration_ms: 50.0 }));
-        assert!(!q.enqueue(TonePriority::Normal, ToneStep { freq_hz: f64::NAN, duration_ms: 50.0 }));
+        assert!(!q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: 440.0,
+                duration_ms: 0.0
+            }
+        ));
+        assert!(!q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: -10.0,
+                duration_ms: 50.0
+            }
+        ));
+        assert!(!q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: f64::NAN,
+                duration_ms: 50.0
+            }
+        ));
         assert_eq!(q.step(-5.0), None);
         assert_eq!(q.step(f64::NAN), None);
     }
@@ -112,8 +135,20 @@ mod tests {
     #[test]
     fn test_melody_sequence_and_timing() {
         let mut q = BuzzerToneQueue::new(4);
-        assert!(q.enqueue(TonePriority::Normal, ToneStep { freq_hz: 440.0, duration_ms: 100.0 }));
-        assert!(q.enqueue(TonePriority::Normal, ToneStep { freq_hz: 880.0, duration_ms: 50.0 }));
+        assert!(q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: 440.0,
+                duration_ms: 100.0
+            }
+        ));
+        assert!(q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: 880.0,
+                duration_ms: 50.0
+            }
+        ));
         assert_eq!(q.active_freq_hz(), Some(440.0));
         assert_eq!(q.step(60.0), Some(440.0));
         assert_eq!(q.step(40.0), Some(880.0));
@@ -123,9 +158,27 @@ mod tests {
     #[test]
     fn test_alarm_preempts_normal_melody() {
         let mut q = BuzzerToneQueue::new(4);
-        assert!(q.enqueue(TonePriority::Normal, ToneStep { freq_hz: 440.0, duration_ms: 200.0 }));
-        assert!(q.enqueue(TonePriority::High, ToneStep { freq_hz: 660.0, duration_ms: 100.0 }));
-        assert!(q.enqueue(TonePriority::Alarm, ToneStep { freq_hz: 2000.0, duration_ms: 80.0 }));
+        assert!(q.enqueue(
+            TonePriority::Normal,
+            ToneStep {
+                freq_hz: 440.0,
+                duration_ms: 200.0
+            }
+        ));
+        assert!(q.enqueue(
+            TonePriority::High,
+            ToneStep {
+                freq_hz: 660.0,
+                duration_ms: 100.0
+            }
+        ));
+        assert!(q.enqueue(
+            TonePriority::Alarm,
+            ToneStep {
+                freq_hz: 2000.0,
+                duration_ms: 80.0
+            }
+        ));
         assert_eq!(q.active_freq_hz(), Some(2000.0));
         assert_eq!(q.pending_len(), 0);
         assert_eq!(q.step(80.0), None);
