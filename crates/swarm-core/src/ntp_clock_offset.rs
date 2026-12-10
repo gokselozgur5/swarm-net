@@ -112,3 +112,41 @@ impl MinDelayFilter {
         self.window.is_empty()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(t1: f64, t2: f64, t3: f64, t4: f64) -> NtpSample {
+        NtpSample { t1_originate: t1, t2_receive: t2, t3_transmit: t3, t4_destination: t4 }
+    }
+
+    #[test]
+    fn test_symmetric_offset_and_rtt() {
+        let est = compute_estimate(&sample(10.0, 10.51, 10.52, 10.03)).unwrap();
+        assert!((est.offset_sec - 0.5).abs() < 1e-9);
+        assert!((est.rtt_sec - 0.02).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_invalid_and_non_monotonic_guards() {
+        assert_eq!(compute_estimate(&sample(f64::NAN, 1.0, 1.0, 2.0)), Err(NtpSyncError::InvalidTimestamp));
+        assert_eq!(compute_estimate(&sample(5.0, 5.0, 5.0, 4.0)), Err(NtpSyncError::NonMonotonicLocal));
+        assert_eq!(compute_estimate(&sample(1.0, 3.0, 2.0, 4.0)), Err(NtpSyncError::NonMonotonicPeer));
+        assert_eq!(compute_estimate(&sample(1.0, 1.0, 2.0, 1.5)), Err(NtpSyncError::NegativeRtt));
+    }
+
+    #[test]
+    fn test_min_delay_filter_selects_lowest_rtt_and_drops_outliers() {
+        let mut f = MinDelayFilter::new(NtpFilterConfig { window_size: 2, max_rtt_sec: 0.1 }).unwrap();
+        assert_eq!(f.push(&sample(0.0, 0.2, 0.2, 0.5)).unwrap(), None);
+        assert!(f.is_empty());
+        let b1 = f.push(&sample(1.0, 1.51, 1.52, 1.05)).unwrap().unwrap();
+        assert!((b1.rtt_sec - 0.04).abs() < 1e-9);
+        let b2 = f.push(&sample(2.0, 2.51, 2.52, 2.03)).unwrap().unwrap();
+        assert!((b2.rtt_sec - 0.02).abs() < 1e-9);
+        let b3 = f.push(&sample(3.0, 3.51, 3.52, 3.06)).unwrap().unwrap();
+        assert!((b3.rtt_sec - 0.02).abs() < 1e-9);
+        assert_eq!(f.len(), 2);
+    }
+}
