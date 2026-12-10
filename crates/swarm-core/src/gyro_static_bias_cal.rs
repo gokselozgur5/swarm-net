@@ -107,3 +107,98 @@ impl GyroStaticBiasCal {
         Ok(GyroBiasStatus::Collecting)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> GyroBiasConfig {
+        GyroBiasConfig {
+            window_size: 4,
+            max_variance: 1e-4,
+            min_samples: 3,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        assert_eq!(
+            GyroStaticBiasCal::new(GyroBiasConfig {
+                window_size: 0,
+                ..cfg()
+            })
+            .unwrap_err(),
+            GyroBiasError::InvalidConfig
+        );
+        assert_eq!(
+            GyroStaticBiasCal::new(GyroBiasConfig {
+                min_samples: 0,
+                ..cfg()
+            })
+            .unwrap_err(),
+            GyroBiasError::InvalidConfig
+        );
+        assert_eq!(
+            GyroStaticBiasCal::new(GyroBiasConfig {
+                max_variance: 0.0,
+                ..cfg()
+            })
+            .unwrap_err(),
+            GyroBiasError::InvalidConfig
+        );
+        assert_eq!(
+            GyroStaticBiasCal::new(GyroBiasConfig {
+                max_variance: f64::NAN,
+                ..cfg()
+            })
+            .unwrap_err(),
+            GyroBiasError::InvalidConfig
+        );
+    }
+
+    #[test]
+    fn rejects_non_finite_sample() {
+        let mut cal = GyroStaticBiasCal::new(cfg()).unwrap();
+        assert_eq!(
+            cal.update([f64::NAN, 0.0, 0.0]),
+            Err(GyroBiasError::NonFiniteSample)
+        );
+        assert_eq!(
+            cal.update([0.0, f64::INFINITY, 0.0]),
+            Err(GyroBiasError::NonFiniteSample)
+        );
+    }
+
+    #[test]
+    fn converges_on_stationary_samples() {
+        let mut cal = GyroStaticBiasCal::new(cfg()).unwrap();
+        assert_eq!(
+            cal.update([0.01, -0.02, 0.03]),
+            Ok(GyroBiasStatus::Collecting)
+        );
+        assert_eq!(
+            cal.update([0.01, -0.02, 0.03]),
+            Ok(GyroBiasStatus::Collecting)
+        );
+        assert_eq!(
+            cal.update([0.01, -0.02, 0.03]),
+            Ok(GyroBiasStatus::Converged)
+        );
+        let b = cal.bias().unwrap();
+        assert!(
+            (b[0] - 0.01).abs() < 1e-9 && (b[1] + 0.02).abs() < 1e-9 && (b[2] - 0.03).abs() < 1e-9
+        );
+    }
+
+    #[test]
+    fn resets_on_motion_spike() {
+        let mut cal = GyroStaticBiasCal::new(cfg()).unwrap();
+        cal.update([0.01, 0.01, 0.01]).unwrap();
+        cal.update([0.01, 0.01, 0.01]).unwrap();
+        assert_eq!(
+            cal.update([0.5, 0.01, 0.01]),
+            Ok(GyroBiasStatus::MotionDetected)
+        );
+        assert_eq!(cal.bias(), None);
+    }
+}
