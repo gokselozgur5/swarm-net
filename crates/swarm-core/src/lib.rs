@@ -72,6 +72,7 @@ pub mod deconflict_4d;
 pub mod dock;
 pub mod dock_scheduler;
 pub mod dubins;
+pub mod edf_task_scheduler;
 pub mod ekf;
 pub mod energy_router;
 pub mod esc_thermal_limiter;
