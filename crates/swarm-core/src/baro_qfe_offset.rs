@@ -15,7 +15,9 @@ impl fmt::Display for BaroQfeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPressure => f.write_str("pressure must be finite and positive"),
-            Self::InvalidTemperature => f.write_str("temperature must be finite and above -273.15 C"),
+            Self::InvalidTemperature => {
+                f.write_str("temperature must be finite and above -273.15 C")
+            }
             Self::InvalidConfig => f.write_str("config parameters must be finite"),
             Self::NotCalibrated => f.write_str("QFE reference pressure has not been calibrated"),
         }
@@ -33,7 +35,10 @@ pub struct BaroQfeConfig {
 
 impl Default for BaroQfeConfig {
     fn default() -> Self {
-        Self { temp_drift_pa_per_c: 0.0, max_bias_shift_pa: 250.0 }
+        Self {
+            temp_drift_pa_per_c: 0.0,
+            max_bias_shift_pa: 250.0,
+        }
     }
 }
 
@@ -72,7 +77,12 @@ impl BaroQfeCalibrator {
         {
             return Err(BaroQfeError::InvalidConfig);
         }
-        Ok(Self { config, qfe_pa: None, ref_temp_c: None, bias_shift_pa: 0.0 })
+        Ok(Self {
+            config,
+            qfe_pa: None,
+            ref_temp_c: None,
+            bias_shift_pa: 0.0,
+        })
     }
 
     pub fn tare(&mut self, pressure_pa: f64, temp_c: f64) -> Result<(), BaroQfeError> {
@@ -111,14 +121,20 @@ mod tests {
     #[test]
     fn tare_and_zero_agl_at_takeoff() {
         let mut cal = BaroQfeCalibrator::new(BaroQfeConfig::default()).unwrap();
-        assert_eq!(cal.agl_meters(101_325.0, 15.0), Err(BaroQfeError::NotCalibrated));
+        assert_eq!(
+            cal.agl_meters(101_325.0, 15.0),
+            Err(BaroQfeError::NotCalibrated)
+        );
         cal.tare(101_325.0, 15.0).unwrap();
         assert!(cal.agl_meters(101_325.0, 15.0).unwrap().abs() < 1e-9);
     }
 
     #[test]
     fn hypsometric_climb_and_drift_compensation() {
-        let cfg = BaroQfeConfig { temp_drift_pa_per_c: 2.0, max_bias_shift_pa: 50.0 };
+        let cfg = BaroQfeConfig {
+            temp_drift_pa_per_c: 2.0,
+            max_bias_shift_pa: 50.0,
+        };
         let mut cal = BaroQfeCalibrator::new(cfg).unwrap();
         cal.tare(100_000.0, 20.0).unwrap();
         let climb = cal.agl_meters(98_800.0, 20.0).unwrap();
@@ -133,7 +149,13 @@ mod tests {
         let mut cal = BaroQfeCalibrator::new(BaroQfeConfig::default()).unwrap();
         assert_eq!(cal.tare(f64::NAN, 15.0), Err(BaroQfeError::InvalidPressure));
         assert_eq!(cal.tare(0.0, 15.0), Err(BaroQfeError::InvalidPressure));
-        assert_eq!(cal.tare(101_325.0, -273.15), Err(BaroQfeError::InvalidTemperature));
-        assert_eq!(cal.apply_bias_shift(f64::INFINITY), Err(BaroQfeError::InvalidPressure));
+        assert_eq!(
+            cal.tare(101_325.0, -273.15),
+            Err(BaroQfeError::InvalidTemperature)
+        );
+        assert_eq!(
+            cal.apply_bias_shift(f64::INFINITY),
+            Err(BaroQfeError::InvalidPressure)
+        );
     }
 }
