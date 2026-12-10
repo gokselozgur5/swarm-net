@@ -127,6 +127,7 @@ pub mod lipo_cell_imbalance;
 pub mod lipo_dcir_estimator;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
+pub mod lww_register_crdt;
 pub mod mag_cal;
 pub mod magnetic_anomaly;
 pub mod magnetic_declination;
