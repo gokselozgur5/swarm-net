@@ -322,4 +322,45 @@ mod tests {
         assert!((out.speed_mps - 0.0).abs() < 1e-12);
         assert!(out.heading_rad.abs() < 1e-12);
     }
+
+    #[test]
+    fn a_refused_hand_stays_on_the_old_station() {
+        let out = patrol_fire(
+            &gate(),
+            &score(),
+            &sample(2.0, 608.0, 0.0, 0.0, 0.0, 38.0, 0.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.fired);
+        assert!((out.x_m - 18.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_stays_and_accepts_a_zero_fire() {
+        let mut held = sample(1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0);
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_fire(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.fired);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_fire_on_a_fitting_order_is_rejected() {
+        let err = patrol_fire(
+            &gate(),
+            &score(),
+            &sample(2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 0.0),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
 }
