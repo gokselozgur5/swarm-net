@@ -107,6 +107,7 @@ class DroneState:
     last_heartbeat: float = 0.0
     active_task_id: Optional[str] = None
     neighbors: set[str] = field(default_factory=set)
+    velocity: Vec3 = field(default_factory=lambda: Vec3(0.0, 0.0, 0.0))
 
     @classmethod
     def from_battery_reading(
