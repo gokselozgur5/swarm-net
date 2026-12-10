@@ -88,3 +88,70 @@ pub fn patrol_sortie(cfg: &BatteryGateConfig, inp: &SortieInput) -> Result<Sorti
         eta_s: went.eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patrol_battery_gate::BatteryGateConfig;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn sample(
+        x: f64,
+        tx: f64,
+        hx: f64,
+        hy: f64,
+        heading: f64,
+        speed: f64,
+        rate: f64,
+        soc: f64,
+    ) -> SortieInput {
+        SortieInput {
+            x_m: x,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            home_x_m: hx,
+            home_y_m: hy,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            speed_mps: speed,
+            max_rate_rad_s: rate,
+            dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn continue_walks_and_yaws_from_the_current_pose() {
+        let out = patrol_sortie(&cfg(), &sample(2.0, 12.0, 2.0, 0.0, 0.2, 5.0, 1.0, 0.80)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ContinuePatrol);
+        assert!((out.x_m - 7.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+        assert!((out.applied_rad - -0.2).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_return_holds_the_pose_and_the_heading() {
+        let out =
+            patrol_sortie(&cfg(), &sample(0.0, 100.0, 0.0, 50.0, 0.2, 5.0, 0.0, 0.30)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ReturnToCharge);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.distance_m - 100.0).abs() < 1e-12);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.2).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+    }
+}
