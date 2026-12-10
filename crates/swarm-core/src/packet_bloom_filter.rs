@@ -56,7 +56,10 @@ fn fnv1a_64(data: &[u8]) -> u64 {
 fn djb2_64(data: &[u8]) -> u64 {
     let mut hash: u64 = 5381;
     for &b in data {
-        hash = hash.wrapping_shl(5).wrapping_add(hash).wrapping_add(b as u64);
+        hash = hash
+            .wrapping_shl(5)
+            .wrapping_add(hash)
+            .wrapping_add(b as u64);
     }
     hash
 }
@@ -104,5 +107,50 @@ impl PacketBloomFilter {
         let n = self.inserted_count as f64;
         let m = self.config.num_bits as f64;
         (1.0 - (-k * n / m).exp()).powf(k)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guards_reject_zero_bits_and_hashes() {
+        assert_eq!(
+            PacketBloomFilter::new(BloomConfig {
+                num_bits: 0,
+                num_hashes: 3
+            })
+            .unwrap_err(),
+            BloomError::ZeroBits
+        );
+        assert_eq!(
+            PacketBloomFilter::new(BloomConfig {
+                num_bits: 64,
+                num_hashes: 0
+            })
+            .unwrap_err(),
+            BloomError::ZeroHashes
+        );
+    }
+
+    #[test]
+    fn insert_contains_and_clear_roundtrip() {
+        let mut bf = PacketBloomFilter::new(BloomConfig {
+            num_bits: 256,
+            num_hashes: 4,
+        })
+        .unwrap();
+        assert!(!bf.contains(b"pkt-1"));
+        bf.insert(b"pkt-1");
+        bf.insert(b"pkt-2");
+        assert!(bf.contains(b"pkt-1"));
+        assert!(bf.contains(b"pkt-2"));
+        assert!(bf.fill_ratio() > 0.0);
+        assert!(bf.estimated_fp_rate() > 0.0);
+        bf.clear();
+        assert!(!bf.contains(b"pkt-1"));
+        assert_eq!(bf.fill_ratio(), 0.0);
+        assert_eq!(bf.estimated_fp_rate(), 0.0);
     }
 }
