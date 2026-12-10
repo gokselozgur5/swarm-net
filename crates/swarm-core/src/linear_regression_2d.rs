@@ -47,7 +47,10 @@ pub fn validate_points(points: &[(f64, f64)]) -> Result<(), LinearRegressionErro
     }
     let n = points.len() as f64;
     let mean_x = points.iter().map(|&(x, _)| x).sum::<f64>() / n;
-    let sxx = points.iter().map(|&(x, _)| (x - mean_x).powi(2)).sum::<f64>();
+    let sxx = points
+        .iter()
+        .map(|&(x, _)| (x - mean_x).powi(2))
+        .sum::<f64>();
     if sxx <= f64::EPSILON {
         return Err(LinearRegressionError::ZeroXVariance);
     }
@@ -138,10 +141,22 @@ mod tests {
 
     #[test]
     fn guards_invalid_inputs() {
-        assert_eq!(fit_linear_regression(&[(1.0, 2.0)]), Err(LinearRegressionError::TooFewPoints));
-        assert_eq!(fit_linear_regression(&[(0.0, f64::NAN), (1.0, 2.0)]), Err(LinearRegressionError::NonFiniteInput));
-        assert_eq!(fit_linear_regression(&[(2.0, 1.0), (2.0, 3.0)]), Err(LinearRegressionError::ZeroXVariance));
+        assert_eq!(
+            fit_linear_regression(&[(1.0, 2.0)]),
+            Err(LinearRegressionError::TooFewPoints)
+        );
+        assert_eq!(
+            fit_linear_regression(&[(0.0, f64::NAN), (1.0, 2.0)]),
+            Err(LinearRegressionError::NonFiniteInput)
+        );
+        assert_eq!(
+            fit_linear_regression(&[(2.0, 1.0), (2.0, 3.0)]),
+            Err(LinearRegressionError::ZeroXVariance)
+        );
         let model = fit_linear_regression(&[(0.0, 0.0), (1.0, 1.0)]).unwrap();
-        assert_eq!(predict_y(&model, f64::INFINITY), Err(LinearRegressionError::NonFiniteInput));
+        assert_eq!(
+            predict_y(&model, f64::INFINITY),
+            Err(LinearRegressionError::NonFiniteInput)
+        );
     }
 }
