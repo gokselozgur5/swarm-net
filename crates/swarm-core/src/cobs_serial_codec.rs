@@ -50,3 +50,65 @@ pub fn validate_encoded_slice(encoded: &[u8]) -> Result<(), CobsError> {
     }
     Ok(())
 }
+
+/// Encodes raw telemetry bytes into a zero-free COBS frame.
+pub fn encode_cobs(payload: &[u8], cfg: CobsConfig) -> Result<Vec<u8>, CobsError> {
+    if payload.len() > cfg.max_payload_bytes {
+        return Err(CobsError::PayloadTooLarge);
+    }
+    let mut out = Vec::with_capacity(payload.len() + payload.len() / COBS_MAX_BLOCK_LEN + 3);
+    out.push(0);
+    let mut code_idx = 0usize;
+    let mut code: u8 = 1;
+    for &byte in payload {
+        if byte == 0 {
+            out[code_idx] = code;
+            code_idx = out.len();
+            out.push(0);
+            code = 1;
+        } else {
+            out.push(byte);
+            code += 1;
+            if usize::from(code) == COBS_MAX_BLOCK_LEN + 1 {
+                out[code_idx] = code;
+                code_idx = out.len();
+                out.push(0);
+                code = 1;
+            }
+        }
+    }
+    out[code_idx] = code;
+    if cfg.append_delimiter {
+        out.push(0);
+    }
+    Ok(out)
+}
+
+/// Decodes a COBS-encoded frame (with optional trailing `0x00` delimiter) back into raw bytes.
+pub fn decode_cobs(frame: &[u8], cfg: CobsConfig) -> Result<Vec<u8>, CobsError> {
+    let encoded = match frame.iter().position(|&b| b == 0) {
+        Some(pos) if pos + 1 == frame.len() => &frame[..pos],
+        Some(_) => return Err(CobsError::TrailingBytesAfterDelimiter),
+        None => frame,
+    };
+    validate_encoded_slice(encoded)?;
+    let mut out = Vec::with_capacity(encoded.len());
+    let mut idx = 0usize;
+    while idx < encoded.len() {
+        let code = usize::from(encoded[idx]);
+        idx += 1;
+        let data_len = code - 1;
+        if idx + data_len > encoded.len() {
+            return Err(CobsError::TruncatedCodeBlock);
+        }
+        out.extend_from_slice(&encoded[idx..idx + data_len]);
+        idx += data_len;
+        if code < COBS_MAX_BLOCK_LEN + 1 && idx < encoded.len() {
+            out.push(0);
+        }
+    }
+    if out.len() > cfg.max_payload_bytes {
+        return Err(CobsError::PayloadTooLarge);
+    }
+    Ok(out)
+}
