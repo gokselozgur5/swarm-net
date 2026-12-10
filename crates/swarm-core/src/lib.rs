@@ -213,6 +213,7 @@ pub mod patrol_flare;
 pub mod patrol_flash;
 pub mod patrol_flat;
 pub mod patrol_fleet_dispatcher;
+pub mod patrol_flick;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
