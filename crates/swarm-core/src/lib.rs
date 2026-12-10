@@ -194,6 +194,7 @@ pub mod patrol_closure;
 pub mod patrol_commit;
 pub mod patrol_dash;
 pub mod patrol_decline;
+pub mod patrol_dock;
 pub mod patrol_draft;
 pub mod patrol_escort;
 pub mod patrol_fleet_dispatcher;
