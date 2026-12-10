@@ -79,3 +79,37 @@ impl TokenBucketShaper {
         Ok(deficit / self.refill_rate_per_sec)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_negative_dt() {
+        let bad_cap = TokenBucketConfig { capacity: 0.0, refill_rate_per_sec: 5.0 };
+        assert_eq!(TokenBucketShaper::new(bad_cap), Err(TokenBucketError::InvalidCapacity));
+        let bad_rate = TokenBucketConfig { capacity: 10.0, refill_rate_per_sec: f64::NAN };
+        assert_eq!(TokenBucketShaper::new(bad_rate), Err(TokenBucketError::InvalidRate));
+        let mut shaper = TokenBucketShaper::new(TokenBucketConfig {
+            capacity: 10.0,
+            refill_rate_per_sec: 2.0,
+        })
+        .unwrap();
+        assert_eq!(shaper.refill(-0.1), Err(TokenBucketError::NegativeDeltaTime));
+    }
+
+    #[test]
+    fn burst_fractional_refill_and_wait_time() {
+        let mut shaper = TokenBucketShaper::new(TokenBucketConfig {
+            capacity: 10.0,
+            refill_rate_per_sec: 4.0,
+        })
+        .unwrap();
+        assert!(shaper.try_consume(7.5, 0.0).unwrap());
+        assert!((shaper.available_tokens() - 2.5).abs() < 1e-9);
+        assert!(!shaper.try_consume(4.0, 0.0).unwrap());
+        assert!((shaper.time_until_available(4.5).unwrap() - 0.5).abs() < 1e-9);
+        assert!(shaper.try_consume(4.5, 0.5).unwrap());
+        assert!((shaper.refill(10.0).unwrap() - 10.0).abs() < 1e-9);
+    }
+}
