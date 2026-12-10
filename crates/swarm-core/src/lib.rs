@@ -841,6 +841,8 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
+pub mod battery_failsafe_fsm;
+pub use battery_failsafe_fsm::{BatteryFailsafeConfig, BatteryFailsafeError, BatteryStage};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
