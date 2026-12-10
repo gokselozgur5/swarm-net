@@ -343,4 +343,56 @@ mod tests {
         assert!((out.closure_mps - 4.0).abs() < 1e-12);
         assert!(out.heading_rad.abs() < 1e-12);
     }
+
+    #[test]
+    fn a_leg_that_does_not_fit_closes_at_zero() {
+        let out = patrol_flyoff(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 608.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flew);
+        assert!((out.x_m - 58.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_closes_at_zero() {
+        let out = patrol_flyoff(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 608.0, 0.0,
+                0.0, 0.0, 68.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flew);
+        assert!((out.x_m - 48.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_closes_at_zero() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flyoff(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flew);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
 }
