@@ -84,3 +84,56 @@ pub fn patrol_follow(inp: &FollowInput) -> Result<FollowOutput, String> {
         closure_mps: closing.closure_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(next_x: f64, next_y: f64) -> FollowInput {
+        FollowInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            radius_m: 1.0,
+        }
+    }
+
+    #[test]
+    fn closure_matches_the_speed_toward_the_new_order() {
+        let out = patrol_follow(&sample(8.0, 10.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 4.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 6.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_hold_on_the_landing_closes_at_zero() {
+        let out = patrol_follow(&sample(8.0, 0.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arrival_on_the_new_order_closes_at_zero() {
+        let out = patrol_follow(&sample(8.0, 3.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 3.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+}
