@@ -87,7 +87,13 @@ mod tests {
     #[test]
     fn cardinal_headings_flat() {
         let c = TiltCompCompass::new(TiltCompConfig::default());
-        assert!(c.estimate([1.0, 0.0, 0.0], 0.0, 0.0).unwrap().heading_rad.abs() < 1e-12);
+        assert!(
+            c.estimate([1.0, 0.0, 0.0], 0.0, 0.0)
+                .unwrap()
+                .heading_rad
+                .abs()
+                < 1e-12
+        );
         let east = c.estimate([0.0, -1.0, 0.0], 0.0, 0.0).unwrap();
         assert!((east.heading_rad - FRAC_PI_2).abs() < 1e-12);
         let south = c.estimate([-1.0, 0.0, 0.0], 0.0, 0.0).unwrap();
@@ -97,7 +103,7 @@ mod tests {
     #[test]
     fn tilt_compensation_preserves_north() {
         let c = TiltCompCompass::new(TiltCompConfig::default());
-        let (roll, pitch) = (0.35, -0.25);
+        let (roll, pitch) = (0.35_f64, -0.25_f64);
         let (sr, cr) = roll.sin_cos();
         let (sp, cp) = pitch.sin_cos();
         let earth_n = [1.0, 0.0, 0.5];
@@ -117,7 +123,13 @@ mod tests {
         });
         let out = c.estimate([1.0, 0.0, 0.0], 0.0, 0.0).unwrap();
         assert!((out.heading_rad - (TAU - 0.2)).abs() < 1e-12);
-        assert_eq!(c.estimate([f64::NAN, 0.0, 0.0], 0.0, 0.0), Err(CompassError::NonFiniteInput));
-        assert_eq!(c.estimate([0.0, 0.0, 1.0], 0.0, 0.0), Err(CompassError::WeakHorizontalField));
+        assert_eq!(
+            c.estimate([f64::NAN, 0.0, 0.0], 0.0, 0.0),
+            Err(CompassError::NonFiniteInput)
+        );
+        assert_eq!(
+            c.estimate([0.0, 0.0, 1.0], 0.0, 0.0),
+            Err(CompassError::WeakHorizontalField)
+        );
     }
 }
