@@ -198,6 +198,7 @@ pub mod patrol_escort;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_follow;
 pub mod patrol_glance;
+pub mod patrol_glide;
 pub mod patrol_go;
 pub mod patrol_grip;
 pub mod patrol_handoff;
