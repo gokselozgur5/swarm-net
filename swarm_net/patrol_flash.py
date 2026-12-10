@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig
+from swarm_net.patrol_flare import FlareInput, patrol_flare
+from swarm_net.patrol_pace import PaceInput, patrol_pace
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+from swarm_net.patrol_track_step import TrackPose, TrackStepInput, step_patrol_track
+
 
 @dataclass(frozen=True)
 class FlashInput:
@@ -66,3 +72,94 @@ class FlashOutput:
     speed_mps: float
     remaining_m: float
     fired: bool
+
+
+def patrol_flash(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlashInput,
+    nxt: list[SectorCandidate],
+) -> FlashOutput:
+    """Walks one more step toward the order the flare already measured, from that pose."""
+    lit = patrol_flare(
+        gate,
+        score,
+        FlareInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.fire_x_m,
+            inp.fire_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.onward_rate_rad_s,
+            inp.fire_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.onward_dt_s,
+            inp.extend_dt_s,
+            inp.fetch_dt_s,
+            inp.fire_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if (not lit.fired) or lit.speed_mps == 0.0 or lit.remaining_m == 0.0:
+        return FlashOutput(
+            lit.x_m,
+            lit.y_m,
+            lit.heading_rad,
+            lit.applied_rad,
+            lit.speed_mps,
+            lit.remaining_m,
+            lit.fired,
+        )
+    speed_mps = patrol_pace(PaceInput(lit.remaining_m, inp.flash_dt_s, inp.max_speed_mps))
+    stepped = step_patrol_track(
+        TrackStepInput(
+            TrackPose(lit.x_m, lit.y_m),
+            TrackPose(inp.fire_x_m, inp.fire_y_m),
+            speed_mps,
+            inp.flash_dt_s,
+        )
+    )
+    return FlashOutput(
+        stepped.pose.x_m,
+        stepped.pose.y_m,
+        lit.heading_rad,
+        lit.applied_rad,
+        speed_mps,
+        stepped.remaining_m,
+        lit.fired,
+    )
