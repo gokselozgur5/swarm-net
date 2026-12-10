@@ -86,30 +86,66 @@ mod tests {
     #[test]
     fn test_validation_guards() {
         assert_eq!(analyze_rms(&[]), Err(RmsError::EmptyTasks));
-        assert_eq!(analyze_rms(&[RmsTask { period: f64::NAN, wcet: 1.0 }]), Err(RmsError::InvalidPeriod));
-        assert_eq!(analyze_rms(&[RmsTask { period: 0.0, wcet: 1.0 }]), Err(RmsError::InvalidPeriod));
-        assert_eq!(analyze_rms(&[RmsTask { period: 10.0, wcet: f64::INFINITY }]), Err(RmsError::InvalidWcet));
-        assert_eq!(analyze_rms(&[RmsTask { period: 10.0, wcet: -1.0 }]), Err(RmsError::InvalidWcet));
+        assert_eq!(
+            analyze_rms(&[RmsTask {
+                period: f64::NAN,
+                wcet: 1.0
+            }]),
+            Err(RmsError::InvalidPeriod)
+        );
+        assert_eq!(
+            analyze_rms(&[RmsTask {
+                period: 0.0,
+                wcet: 1.0
+            }]),
+            Err(RmsError::InvalidPeriod)
+        );
+        assert_eq!(
+            analyze_rms(&[RmsTask {
+                period: 10.0,
+                wcet: f64::INFINITY
+            }]),
+            Err(RmsError::InvalidWcet)
+        );
+        assert_eq!(
+            analyze_rms(&[RmsTask {
+                period: 10.0,
+                wcet: -1.0
+            }]),
+            Err(RmsError::InvalidWcet)
+        );
     }
 
     #[test]
     fn test_rta_passes_above_liu_layland_bound() {
         let tasks = [
-            RmsTask { period: 10.0, wcet: 4.0 },
-            RmsTask { period: 5.0, wcet: 2.0 },
+            RmsTask {
+                period: 10.0,
+                wcet: 5.0,
+            },
+            RmsTask {
+                period: 5.0,
+                wcet: 2.0,
+            },
         ];
         let res = analyze_rms(&tasks).unwrap();
-        assert!((res.utilization - 0.8).abs() < 1e-9);
+        assert!((res.utilization - 0.9).abs() < 1e-9);
         assert!(!res.liu_layland_pass);
         assert!(res.rta_schedulable);
-        assert_eq!(res.response_times, vec![2.0, 8.0]);
+        assert_eq!(res.response_times, vec![2.0, 9.0]);
     }
 
     #[test]
     fn test_rta_unschedulable_overload() {
         let tasks = [
-            RmsTask { period: 4.0, wcet: 2.0 },
-            RmsTask { period: 6.0, wcet: 4.0 },
+            RmsTask {
+                period: 4.0,
+                wcet: 2.0,
+            },
+            RmsTask {
+                period: 6.0,
+                wcet: 4.0,
+            },
         ];
         let res = analyze_rms(&tasks).unwrap();
         assert!(!res.liu_layland_pass);
