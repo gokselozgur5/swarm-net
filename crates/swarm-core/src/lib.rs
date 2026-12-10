@@ -113,6 +113,7 @@ pub mod helix_climb_planner;
 pub mod hex_grid_coverage;
 pub mod hilbert_curve_2d;
 pub mod hungarian;
+pub mod hz_rate_monitor;
 pub mod icing_guard;
 pub mod icp;
 pub mod imu_preint;
