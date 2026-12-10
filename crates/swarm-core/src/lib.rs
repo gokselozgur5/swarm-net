@@ -181,6 +181,7 @@ pub mod propeller_icing_drag;
 pub mod propeller_thrust_eff;
 pub mod pure_pursuit_curve;
 pub mod range_bearing_ekf;
+pub mod rc_channel_failsafe;
 pub mod rc_expo_rates;
 pub mod relay;
 pub mod relay_chain_placement;
