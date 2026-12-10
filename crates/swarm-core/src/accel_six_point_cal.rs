@@ -45,3 +45,33 @@ pub fn validate_six_point(samples: &SixPointSamples, gravity_mps2: f64) -> Resul
     }
     Ok(())
 }
+
+pub fn calibrate(samples: &SixPointSamples, gravity_mps2: f64) -> Result<AccelCal, String> {
+    validate_six_point(samples, gravity_mps2)?;
+    let bias_x = (samples.pos_x.x + samples.neg_x.x) / 2.0;
+    let bias_y = (samples.pos_y.y + samples.neg_y.y) / 2.0;
+    let bias_z = (samples.pos_z.z + samples.neg_z.z) / 2.0;
+    let scale_x = (samples.pos_x.x - samples.neg_x.x) / (2.0 * gravity_mps2);
+    let scale_y = (samples.pos_y.y - samples.neg_y.y) / (2.0 * gravity_mps2);
+    let scale_z = (samples.pos_z.z - samples.neg_z.z) / (2.0 * gravity_mps2);
+    Ok(AccelCal {
+        bias_x,
+        bias_y,
+        bias_z,
+        scale_x,
+        scale_y,
+        scale_z,
+    })
+}
+
+pub fn correct(cal: &AccelCal, sample: AccelSample) -> AccelSample {
+    AccelSample {
+        x: (sample.x - cal.bias_x) / cal.scale_x,
+        y: (sample.y - cal.bias_y) / cal.scale_y,
+        z: (sample.z - cal.bias_z) / cal.scale_z,
+    }
+}
+
+pub fn gravity_residual(sample: AccelSample, gravity_mps2: f64) -> f64 {
+    (sample.x.hypot(sample.y).hypot(sample.z) - gravity_mps2).abs()
+}
