@@ -97,3 +97,110 @@ pub fn patrol_relay(
         score: sector_score,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patrol_battery_gate::BatteryGateConfig;
+    use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(
+        tx: f64,
+        hy: f64,
+        heading: f64,
+        max_speed: f64,
+        dt: f64,
+        radius: f64,
+        soc: f64,
+    ) -> RelayInput {
+        RelayInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            home_x_m: 0.0,
+            home_y_m: hy,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: max_speed,
+            max_rate_rad_s: 1.0,
+            dt_s: dt,
+            radius_m: radius,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn outside_does_not_switch() {
+        let out = patrol_relay(
+            &gate(),
+            &score(),
+            &sample(10.0, 0.0, 0.2, 4.0, 2.0, 1.0, 0.80),
+            &[juicy()],
+        )
+        .unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ContinuePatrol);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!(!out.switch);
+    }
+
+    #[test]
+    fn arrival_hands_off_the_best_sector() {
+        let out = patrol_relay(
+            &gate(),
+            &score(),
+            &sample(10.0, 0.0, 0.0, 5.0, 4.0, 1.0, 0.80),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!((out.x_m - 10.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!(out.switch);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.score.unwrap() - 119.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_return_inside_the_radius_does_not_switch() {
+        let out = patrol_relay(
+            &gate(),
+            &score(),
+            &sample(3.0, 50.0, 0.2, 4.0, 1.0, 4.0, 0.24),
+            &[juicy()],
+        )
+        .unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ReturnToCharge);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.heading_rad - 0.2).abs() < 1e-12);
+        assert!(!out.switch);
+        assert_eq!(out.sector_id, None);
+    }
+}
