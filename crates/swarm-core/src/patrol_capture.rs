@@ -35,3 +35,15 @@ pub fn validate_capture(inp: &CaptureInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Distance from the current pose to the target. The pose itself stays put.
+pub fn evaluate_capture(inp: &CaptureInput) -> Result<CaptureOutput, &'static str> {
+    validate_capture(inp)?;
+    let dx = inp.target.x_m - inp.pose.x_m;
+    let dy = inp.target.y_m - inp.pose.y_m;
+    let distance_m = dx.hypot(dy);
+    Ok(CaptureOutput {
+        distance_m,
+        captured: distance_m <= inp.radius_m,
+    })
+}
