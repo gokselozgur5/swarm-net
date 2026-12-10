@@ -66,3 +66,43 @@ impl LamportVectorClock {
         Ok(())
     }
 }
+
+impl LamportVectorClock {
+    /// Increment the local clock entry for `node_id`.
+    pub fn tick(&mut self, node_id: usize) -> Result<u64, VectorClockError> {
+        self.check_node(node_id)?;
+        self.clocks[node_id] += 1;
+        Ok(self.clocks[node_id])
+    }
+
+    /// Merge `other` into `self` using elementwise maximum.
+    pub fn merge(&mut self, other: &Self) -> Result<(), VectorClockError> {
+        self.check_len(other)?;
+        for (a, &b) in self.clocks.iter_mut().zip(other.clocks.iter()) {
+            if b > *a {
+                *a = b;
+            }
+        }
+        Ok(())
+    }
+
+    /// Determine the causal relationship of `self` relative to `other`.
+    pub fn compare(&self, other: &Self) -> Result<CausalOrder, VectorClockError> {
+        self.check_len(other)?;
+        let mut has_less = false;
+        let mut has_greater = false;
+        for (&a, &b) in self.clocks.iter().zip(other.clocks.iter()) {
+            if a < b {
+                has_less = true;
+            } else if a > b {
+                has_greater = true;
+            }
+        }
+        Ok(match (has_less, has_greater) {
+            (false, false) => CausalOrder::Equal,
+            (true, false) => CausalOrder::Before,
+            (false, true) => CausalOrder::After,
+            (true, true) => CausalOrder::Concurrent,
+        })
+    }
+}
