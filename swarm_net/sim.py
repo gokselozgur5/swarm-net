@@ -7,6 +7,7 @@ from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, 
 from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3, _opened_number
+from swarm_net.orca_step import AgentState, orca_step
 
 
 def _finite_point(value):
@@ -674,6 +675,7 @@ class SwarmSimulation:
                     drone.active_task_id = None
 
     def _move_drones(self, dt: float) -> None:
+        movers = []
         for drone in self._each_drone():
             charge = drone.charge()
             if (
@@ -691,7 +693,41 @@ class SwarmSimulation:
                 continue
             if task.assigned_to != drone.drone_id or not task.target_is_finite():
                 continue
-            nxt = self._aim_step(drone, task, dt)
+            velocity = drone.velocity
+            if not isinstance(velocity, Vec3) or not velocity.is_finite():
+                velocity = Vec3(0.0, 0.0, 0.0)
+            movers.append((drone, task, drone.position, velocity))
+        plans = []
+        for index, (drone, task, position, velocity) in enumerate(movers):
+            aim = self._aim_step(drone, task, dt)
+            if dt == 0:
+                preferred = Vec3(0.0, 0.0, 0.0)
+            else:
+                preferred = Vec3(
+                    (aim.x - position.x) / dt,
+                    (aim.y - position.y) / dt,
+                    (aim.z - position.z) / dt,
+                )
+            neighbors = [
+                AgentState(other_pos, other_vel, other_vel, 0.5, self.speed_mps)
+                for other_index, (_, _, other_pos, other_vel) in enumerate(movers)
+                if other_index != index
+            ]
+            flown = orca_step(
+                AgentState(position, velocity, preferred, 0.5, self.speed_mps),
+                neighbors,
+                1.5,
+            )
+            if flown == preferred:
+                candidate = aim
+            else:
+                candidate = Vec3(
+                    position.x + flown.x * dt,
+                    position.y + flown.y * dt,
+                    position.z + flown.z * dt,
+                )
+            plans.append((drone, task, candidate, flown))
+        for drone, task, nxt, flown in plans:
             fence = self._fence()
             if fence is not None and (
                 not fence.is_safe(nxt)
@@ -705,6 +741,7 @@ class SwarmSimulation:
                 if not outside or blocked:
                     continue
             drone.position = nxt
+            drone.velocity = flown
             if nxt == task.target and (fence is None or fence.is_safe(nxt)):
                 task.completed = True
                 drone.active_task_id = None
