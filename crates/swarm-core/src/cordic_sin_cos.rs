@@ -82,19 +82,33 @@ pub fn cordic_sin_cos(angle_rad: f64, config: CordicConfig) -> Result<SinCosResu
         y = ny;
         z -= d * step.atan();
     }
-    Ok(SinCosResult { sin: y * sign, cos: x * sign })
+    Ok(SinCosResult {
+        sin: y * sign,
+        cos: x * sign,
+    })
 }
 
 /// Evaluates `atan2(y, x)` and `hypot(x, y)` via vectoring-mode CORDIC.
-pub fn cordic_atan2_hypot(y: f64, x: f64, config: CordicConfig) -> Result<Atan2HypotResult, CordicError> {
+pub fn cordic_atan2_hypot(
+    y: f64,
+    x: f64,
+    config: CordicConfig,
+) -> Result<Atan2HypotResult, CordicError> {
     let n = validate_config(config)?;
     let (mut vx, mut vy) = (validate_finite(x)?, validate_finite(y)?);
     if vx == 0.0 && vy == 0.0 {
-        return Ok(Atan2HypotResult { angle_rad: 0.0, hypot: 0.0 });
+        return Ok(Atan2HypotResult {
+            angle_rad: 0.0,
+            hypot: 0.0,
+        });
     }
     let mut offset = 0.0;
     if vx < 0.0 {
-        offset = if vy >= 0.0 { std::f64::consts::PI } else { -std::f64::consts::PI };
+        offset = if vy >= 0.0 {
+            std::f64::consts::PI
+        } else {
+            -std::f64::consts::PI
+        };
         vx = -vx;
         vy = -vy;
     }
@@ -108,7 +122,10 @@ pub fn cordic_atan2_hypot(y: f64, x: f64, config: CordicConfig) -> Result<Atan2H
         vy = ny;
         z -= d * step.atan();
     }
-    Ok(Atan2HypotResult { angle_rad: z + offset, hypot: vx * cordic_gain(n) })
+    Ok(Atan2HypotResult {
+        angle_rad: z + offset,
+        hypot: vx * cordic_gain(n),
+    })
 }
 
 #[cfg(test)]
@@ -142,9 +159,21 @@ mod tests {
     #[test]
     fn test_guards() {
         let cfg = CordicConfig::default();
-        assert_eq!(cordic_sin_cos(f64::NAN, cfg), Err(CordicError::NonFiniteInput));
-        assert_eq!(cordic_atan2_hypot(1.0, f64::INFINITY, cfg), Err(CordicError::NonFiniteInput));
-        assert_eq!(cordic_sin_cos(0.5, CordicConfig { iterations: 0 }), Err(CordicError::InvalidIterations));
-        assert_eq!(cordic_sin_cos(0.5, CordicConfig { iterations: 53 }), Err(CordicError::InvalidIterations));
+        assert_eq!(
+            cordic_sin_cos(f64::NAN, cfg),
+            Err(CordicError::NonFiniteInput)
+        );
+        assert_eq!(
+            cordic_atan2_hypot(1.0, f64::INFINITY, cfg),
+            Err(CordicError::NonFiniteInput)
+        );
+        assert_eq!(
+            cordic_sin_cos(0.5, CordicConfig { iterations: 0 }),
+            Err(CordicError::InvalidIterations)
+        );
+        assert_eq!(
+            cordic_sin_cos(0.5, CordicConfig { iterations: 53 }),
+            Err(CordicError::InvalidIterations)
+        );
     }
 }
