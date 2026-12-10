@@ -788,7 +788,7 @@ pub use linear_regression_2d::{
 };
 pub mod particle_resample_sys;
 pub use particle_resample_sys::{
-    validate_weights, ResampleError, ResampleResult,
+    systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
 
 #[cfg(test)]
