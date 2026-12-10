@@ -74,3 +74,56 @@ pub fn step_patrol_track(inp: &TrackStepInput) -> Result<TrackStepOutput, &'stat
         reached: false,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inp(x: f64, y: f64, tx: f64, ty: f64, speed: f64, dt: f64) -> TrackStepInput {
+        TrackStepInput {
+            pose: TrackPose { x_m: x, y_m: y },
+            target: TrackPose { x_m: tx, y_m: ty },
+            speed_mps: speed,
+            dt_s: dt,
+        }
+    }
+
+    #[test]
+    fn walks_halfway_and_keeps_the_start() {
+        let out = step_patrol_track(&inp(0.0, 0.0, 10.0, 0.0, 5.0, 1.0)).unwrap();
+        assert!((out.pose.x_m - 5.0).abs() < 1e-12);
+        assert!(out.pose.y_m.abs() < 1e-12);
+        assert!((out.remaining_m - 5.0).abs() < 1e-12);
+        assert!(!out.reached);
+    }
+
+    #[test]
+    fn stops_on_the_target_without_overshoot() {
+        let out = step_patrol_track(&inp(8.0, 0.0, 10.0, 0.0, 5.0, 1.0)).unwrap();
+        assert!((out.pose.x_m - 10.0).abs() < 1e-12);
+        assert_eq!(out.remaining_m, 0.0);
+        assert!(out.reached);
+    }
+
+    #[test]
+    fn zero_speed_holds_a_nonzero_pose() {
+        let out = step_patrol_track(&inp(1.0, -2.0, 1.0, 4.0, 0.0, 1.0)).unwrap();
+        assert!((out.pose.x_m - 1.0).abs() < 1e-12);
+        assert!((out.pose.y_m + 2.0).abs() < 1e-12);
+        assert!((out.remaining_m - 6.0).abs() < 1e-12);
+        assert!(!out.reached);
+    }
+
+    #[test]
+    fn rejects_non_finite_and_bad_step() {
+        let mut bad = inp(f64::NAN, 0.0, 1.0, 0.0, 1.0, 1.0);
+        assert_eq!(step_patrol_track(&bad), Err("pose.x_m must be finite"));
+        bad = inp(0.0, 0.0, 1.0, 0.0, -0.1, 1.0);
+        assert_eq!(
+            step_patrol_track(&bad),
+            Err("speed_mps must be finite and >= 0")
+        );
+        bad = inp(0.0, 0.0, 1.0, 0.0, 1.0, 0.0);
+        assert_eq!(step_patrol_track(&bad), Err("dt_s must be finite and > 0"));
+    }
+}
