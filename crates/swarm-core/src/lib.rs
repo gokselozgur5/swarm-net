@@ -195,6 +195,7 @@ pub mod patrol_picture;
 pub mod patrol_round_trip;
 pub mod patrol_sector_scorer;
 pub mod patrol_steer;
+pub mod patrol_stride;
 pub mod patrol_time_to_go;
 pub mod patrol_track_step;
 pub mod patrol_turn;
