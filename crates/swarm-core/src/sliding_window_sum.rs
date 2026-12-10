@@ -56,10 +56,18 @@ impl SlidingWindowSum {
                 self.sum -= evicted;
             }
             let min_expired = self.seq - self.capacity;
-            if self.min_q.front().is_some_and(|&(idx, _)| idx == min_expired) {
+            if self
+                .min_q
+                .front()
+                .is_some_and(|&(idx, _)| idx == min_expired)
+            {
                 self.min_q.pop_front();
             }
-            if self.max_q.front().is_some_and(|&(idx, _)| idx == min_expired) {
+            if self
+                .max_q
+                .front()
+                .is_some_and(|&(idx, _)| idx == min_expired)
+            {
                 self.max_q.pop_front();
             }
         }
@@ -81,7 +89,11 @@ impl SlidingWindowSum {
     /// Returns the current window statistics without mutating state.
     pub fn snapshot(&self) -> WindowSnapshot {
         let count = self.ring.len();
-        let mean = if count == 0 { 0.0 } else { self.sum / count as f64 };
+        let mean = if count == 0 {
+            0.0
+        } else {
+            self.sum / count as f64
+        };
         WindowSnapshot {
             count,
             sum: self.sum,
@@ -98,10 +110,19 @@ mod tests {
 
     #[test]
     fn rejects_zero_window_and_non_finite_samples() {
-        assert_eq!(SlidingWindowSum::new(0).unwrap_err(), SlidingWindowError::ZeroWindowSize);
+        assert_eq!(
+            SlidingWindowSum::new(0).unwrap_err(),
+            SlidingWindowError::ZeroWindowSize
+        );
         let mut tracker = SlidingWindowSum::new(3).unwrap();
-        assert_eq!(tracker.push(f64::NAN).unwrap_err(), SlidingWindowError::NonFiniteSample);
-        assert_eq!(tracker.push(f64::INFINITY).unwrap_err(), SlidingWindowError::NonFiniteSample);
+        assert_eq!(
+            tracker.push(f64::NAN).unwrap_err(),
+            SlidingWindowError::NonFiniteSample
+        );
+        assert_eq!(
+            tracker.push(f64::INFINITY).unwrap_err(),
+            SlidingWindowError::NonFiniteSample
+        );
     }
 
     #[test]
@@ -109,13 +130,25 @@ mod tests {
         let mut tracker = SlidingWindowSum::new(3).unwrap();
         assert_eq!(tracker.snapshot().count, 0);
         let s1 = tracker.push(10.0).unwrap();
-        assert_eq!((s1.count, s1.sum, s1.mean, s1.min, s1.max), (1, 10.0, 10.0, Some(10.0), Some(10.0)));
+        assert_eq!(
+            (s1.count, s1.sum, s1.mean, s1.min, s1.max),
+            (1, 10.0, 10.0, Some(10.0), Some(10.0))
+        );
         tracker.push(20.0).unwrap();
         let s3 = tracker.push(5.0).unwrap();
-        assert_eq!((s3.count, s3.sum, s3.min, s3.max), (3, 35.0, Some(5.0), Some(20.0)));
+        assert_eq!(
+            (s3.count, s3.sum, s3.min, s3.max),
+            (3, 35.0, Some(5.0), Some(20.0))
+        );
         let s4 = tracker.push(15.0).unwrap();
-        assert_eq!((s4.count, s4.sum, s4.min, s4.max), (3, 40.0, Some(5.0), Some(20.0)));
+        assert_eq!(
+            (s4.count, s4.sum, s4.min, s4.max),
+            (3, 40.0, Some(5.0), Some(20.0))
+        );
         let s5 = tracker.push(25.0).unwrap();
-        assert_eq!((s5.count, s5.sum, s5.min, s5.max), (3, 45.0, Some(5.0), Some(25.0)));
+        assert_eq!(
+            (s5.count, s5.sum, s5.min, s5.max),
+            (3, 45.0, Some(5.0), Some(25.0))
+        );
     }
 }
