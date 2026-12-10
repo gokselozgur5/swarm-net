@@ -70,3 +70,54 @@ pub fn patrol_order(inp: &OrderInput) -> Result<OrderOutput, String> {
         eta_s: second.eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(next_x: f64, next_y: f64, next_dt: f64) -> OrderInput {
+        OrderInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: next_dt,
+            radius_m: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_new_order_starts_where_the_first_tick_landed() {
+        let out = patrol_order(&sample(8.0, 10.0, 1.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 4.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 6.0).abs() < 1e-12);
+        assert!((out.heading_rad - 1.0).abs() < 1e-12);
+        assert!((out.applied_rad - 1.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_new_order_on_the_landing_does_not_return_to_the_origin() {
+        let out = patrol_order(&sample(8.0, 0.0, 1.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+    }
+
+    #[test]
+    fn a_zero_rate_is_rejected() {
+        let mut inp = sample(8.0, 10.0, 1.0);
+        inp.max_rate_rad_s = 0.0;
+        assert!(patrol_order(&inp).is_err());
+    }
+}
