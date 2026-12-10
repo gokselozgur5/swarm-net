@@ -71,3 +71,49 @@ impl ButterworthBiquad {
         self.z2 = 0.0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_params() {
+        assert_eq!(ButterworthBiquad::new(0.0, 10.0), Err(ButterworthError::InvalidSampleRate));
+        assert_eq!(ButterworthBiquad::new(f64::NAN, 10.0), Err(ButterworthError::InvalidSampleRate));
+        assert_eq!(ButterworthBiquad::new(100.0, -1.0), Err(ButterworthError::InvalidCutoff));
+        assert_eq!(ButterworthBiquad::new(100.0, f64::INFINITY), Err(ButterworthError::InvalidCutoff));
+        assert_eq!(ButterworthBiquad::new(100.0, 50.0), Err(ButterworthError::CutoffAboveNyquist));
+    }
+
+    #[test]
+    fn dc_unity_gain_and_reset() {
+        let mut f = ButterworthBiquad::new(1000.0, 50.0).unwrap();
+        let first = f.step(1.0);
+        for _ in 0..500 {
+            f.step(1.0);
+        }
+        assert!((f.step(1.0) - 1.0).abs() < 1e-6);
+        f.reset();
+        assert!((f.step(1.0) - first).abs() < 1e-12);
+    }
+
+    #[test]
+    fn cutoff_minus_3db_and_stopband_attenuation() {
+        let fs = 1000.0;
+        let fc = 100.0;
+        let measure_amp = |freq: f64| -> f64 {
+            let mut f = ButterworthBiquad::new(fs, fc).unwrap();
+            let mut peak = 0.0_f64;
+            for n in 0..400 {
+                let x = (2.0 * std::f64::consts::PI * freq * n as f64 / fs).sin();
+                let y = f.step(x);
+                if n >= 200 {
+                    peak = peak.max(y.abs());
+                }
+            }
+            peak
+        };
+        assert!((measure_amp(fc) - std::f64::consts::FRAC_1_SQRT_2).abs() < 0.02);
+        assert!(measure_amp(400.0) < 0.05);
+    }
+}
