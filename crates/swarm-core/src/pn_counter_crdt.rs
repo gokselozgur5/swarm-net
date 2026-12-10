@@ -86,8 +86,14 @@ mod tests {
     #[test]
     fn rejects_empty_replica_id() {
         let mut counter = PnCounterCrdt::new();
-        assert_eq!(counter.increment("", 1), Err(PnCounterError::EmptyReplicaId));
-        assert_eq!(counter.decrement("  ", 1), Err(PnCounterError::EmptyReplicaId));
+        assert_eq!(
+            counter.increment("", 1),
+            Err(PnCounterError::EmptyReplicaId)
+        );
+        assert_eq!(
+            counter.decrement("  ", 1),
+            Err(PnCounterError::EmptyReplicaId)
+        );
     }
 
     #[test]
