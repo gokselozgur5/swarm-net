@@ -787,6 +787,10 @@ pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
+pub mod particle_resample_sys;
+pub use particle_resample_sys::{
+    validate_weights, ResampleError, ResampleResult,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
