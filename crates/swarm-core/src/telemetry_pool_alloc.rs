@@ -77,3 +77,36 @@ impl TelemetryPoolAlloc {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_capacity() {
+        assert_eq!(TelemetryPoolAlloc::new(0).unwrap_err(), PoolError::ZeroCapacity);
+    }
+
+    #[test]
+    fn allocate_release_and_watermark() {
+        let mut pool = TelemetryPoolAlloc::new(3).unwrap();
+        let h0 = pool.allocate().unwrap();
+        let h1 = pool.allocate().unwrap();
+        assert_eq!(pool.stats().high_watermark, 2);
+        assert_eq!(pool.stats().utilization_bps, 6666);
+        pool.release(h0).unwrap();
+        assert!(!pool.is_allocated(h0));
+        assert!(pool.is_allocated(h1));
+        assert_eq!(pool.stats().high_watermark, 2);
+    }
+
+    #[test]
+    fn rejects_exhaustion_invalid_and_double_free() {
+        let mut pool = TelemetryPoolAlloc::new(1).unwrap();
+        let h = pool.allocate().unwrap();
+        assert_eq!(pool.allocate().unwrap_err(), PoolError::Exhausted);
+        assert_eq!(pool.release(99).unwrap_err(), PoolError::InvalidHandle(99));
+        pool.release(h).unwrap();
+        assert_eq!(pool.release(h).unwrap_err(), PoolError::DoubleFree(h));
+    }
+}
