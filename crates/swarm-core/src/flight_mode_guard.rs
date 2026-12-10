@@ -42,3 +42,68 @@ pub struct FlightModeGuard {
     pub history: Vec<TransitionRecord>,
     pub max_history: usize,
 }
+
+impl FlightMode {
+    pub fn required_sensors(self) -> u8 {
+        match self {
+            Self::Manual => SensorHealth::RC_LINK,
+            Self::Stabilize => SensorHealth::IMU | SensorHealth::RC_LINK,
+            Self::AltHold => SensorHealth::IMU | SensorHealth::BARO | SensorHealth::RC_LINK,
+            Self::Loiter => SensorHealth::ALL,
+            Self::Auto | Self::Rtl => {
+                SensorHealth::IMU | SensorHealth::BARO | SensorHealth::GPS | SensorHealth::COMPASS
+            }
+        }
+    }
+
+    pub fn fallback_mode(self) -> Option<Self> {
+        match self {
+            Self::Auto | Self::Loiter | Self::Rtl => Some(Self::AltHold),
+            Self::AltHold => Some(Self::Stabilize),
+            Self::Stabilize => Some(Self::Manual),
+            Self::Manual => None,
+        }
+    }
+}
+
+impl FlightModeGuard {
+    pub fn new(mode: FlightMode, health: SensorHealth, max_history: usize) -> Self {
+        Self { mode, health, history: Vec::new(), max_history: max_history.max(1) }
+    }
+
+    pub fn request_mode(&mut self, target: FlightMode) -> Result<FlightMode, &'static str> {
+        if target == self.mode {
+            return Ok(self.mode);
+        }
+        if !self.health.has_all(target.required_sensors()) {
+            return Err("required sensors unhealthy for target mode");
+        }
+        self.record(self.mode, target, false, "operator_request");
+        self.mode = target;
+        Ok(self.mode)
+    }
+
+    pub fn update_health(&mut self, health: SensorHealth) -> Option<FlightMode> {
+        self.health = health;
+        if self.health.has_all(self.mode.required_sensors()) {
+            return None;
+        }
+        let mut candidate = self.mode.fallback_mode();
+        while let Some(next_mode) = candidate {
+            if self.health.has_all(next_mode.required_sensors()) {
+                self.record(self.mode, next_mode, true, "sensor_failsafe");
+                self.mode = next_mode;
+                return Some(next_mode);
+            }
+            candidate = next_mode.fallback_mode();
+        }
+        None
+    }
+
+    fn record(&mut self, from: FlightMode, to: FlightMode, is_failsafe: bool, reason: &'static str) {
+        if self.history.len() >= self.max_history {
+            self.history.remove(0);
+        }
+        self.history.push(TransitionRecord { from, to, is_failsafe, reason });
+    }
+}
