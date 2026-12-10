@@ -106,3 +106,56 @@ impl CircuitBreakerFsm {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_validation() {
+        assert_eq!(
+            CircuitBreakerFsm::new(CircuitBreakerConfig {
+                failure_threshold: 0,
+                cooldown_secs: 5.0,
+            }),
+            Err(CircuitBreakerError::InvalidThreshold)
+        );
+        for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(
+                CircuitBreakerFsm::new(CircuitBreakerConfig {
+                    failure_threshold: 2,
+                    cooldown_secs: bad,
+                }),
+                Err(CircuitBreakerError::InvalidCooldown)
+            );
+        }
+    }
+
+    #[test]
+    fn test_closed_open_half_open_recovery_and_reopen() {
+        let mut fsm = CircuitBreakerFsm::new(CircuitBreakerConfig {
+            failure_threshold: 2,
+            cooldown_secs: 10.0,
+        })
+        .unwrap();
+        assert!(fsm.allow_request(0.0));
+        fsm.record_failure(1.0);
+        assert_eq!(fsm.state(), CircuitState::Closed);
+        fsm.record_success();
+        assert_eq!(fsm.consecutive_failures(), 0);
+
+        fsm.record_failure(2.0);
+        fsm.record_failure(3.0);
+        assert_eq!(fsm.state(), CircuitState::Open);
+        assert!(!fsm.allow_request(12.9));
+        assert!(fsm.allow_request(13.0));
+        assert_eq!(fsm.state(), CircuitState::HalfOpen);
+        assert!(!fsm.allow_request(13.5));
+
+        fsm.record_failure(14.0);
+        assert_eq!(fsm.state(), CircuitState::Open);
+        assert!(fsm.allow_request(24.0));
+        fsm.record_success();
+        assert_eq!(fsm.state(), CircuitState::Closed);
+    }
+}
