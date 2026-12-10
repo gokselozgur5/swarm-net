@@ -42,4 +42,47 @@ impl ThermalDriftTable {
         }
         Ok(Self { points })
     }
+
+    /// Looks up the interpolated zero-bias at `temp_c`, clamping out-of-range inputs.
+    pub fn bias_at(&self, temp_c: f64) -> Result<f64, ThermalDriftError> {
+        if !temp_c.is_finite() {
+            return Err(ThermalDriftError::NonFiniteInput);
+        }
+        let first = self.points[0];
+        if temp_c <= first.temp_c {
+            return Ok(first.bias);
+        }
+        let last = self.points[self.points.len() - 1];
+        if temp_c >= last.temp_c {
+            return Ok(last.bias);
+        }
+        let upper = self.points.partition_point(|p| p.temp_c <= temp_c);
+        let lo = self.points[upper - 1];
+        let hi = self.points[upper];
+        let t = (temp_c - lo.temp_c) / (hi.temp_c - lo.temp_c);
+        Ok(lo.bias + t * (hi.bias - lo.bias))
+    }
+
+    /// Subtracts the temperature-indexed zero-bias from a raw sensor reading.
+    pub fn correct(&self, raw: f64, temp_c: f64) -> Result<f64, ThermalDriftError> {
+        if !raw.is_finite() {
+            return Err(ThermalDriftError::NonFiniteInput);
+        }
+        Ok(raw - self.bias_at(temp_c)?)
+    }
+
+    /// Returns the maximum absolute residual bias across verification `samples`.
+    pub fn max_residual(&self, samples: &[ThermalDriftPoint]) -> Result<f64, ThermalDriftError> {
+        let mut max_err = 0.0_f64;
+        for sample in samples {
+            if !sample.bias.is_finite() {
+                return Err(ThermalDriftError::NonFiniteInput);
+            }
+            let err = (sample.bias - self.bias_at(sample.temp_c)?).abs();
+            if err > max_err {
+                max_err = err;
+            }
+        }
+        Ok(max_err)
+    }
 }
