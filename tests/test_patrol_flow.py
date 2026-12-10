@@ -128,3 +128,36 @@ def test_a_leg_that_does_not_fit_does_not_hand():
     assert out.remaining_m == pytest.approx(0.0, abs=1e-12)
     assert out.sector_id is None
     assert out.score is None
+
+
+def test_a_shortfall_does_not_hand_a_station():
+    out = patrol_flow(
+        _gate(),
+        _score(),
+        _sample(
+            1.0,
+            28.0,
+            0.0,
+            0.0,
+            0.0,
+            38.0,
+            0.0,
+            0.0,
+            0.0,
+            48.0,
+            0.0,
+            0.0,
+            0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        [_juicy()],
+    )
+    assert out.flipped is False
+    assert out.switch is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.sector_id is None
