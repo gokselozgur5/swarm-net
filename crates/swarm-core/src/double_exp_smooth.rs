@@ -77,15 +77,33 @@ mod tests {
 
     #[test]
     fn rejects_invalid_params_and_samples() {
-        assert_eq!(DoubleExpSmooth::new(0.0, 0.5), Err(DoubleExpError::InvalidAlpha));
-        assert_eq!(DoubleExpSmooth::new(1.1, 0.5), Err(DoubleExpError::InvalidAlpha));
-        assert_eq!(DoubleExpSmooth::new(f64::NAN, 0.5), Err(DoubleExpError::InvalidAlpha));
-        assert_eq!(DoubleExpSmooth::new(0.5, 0.0), Err(DoubleExpError::InvalidBeta));
-        assert_eq!(DoubleExpSmooth::new(0.5, f64::INFINITY), Err(DoubleExpError::InvalidBeta));
+        assert_eq!(
+            DoubleExpSmooth::new(0.0, 0.5),
+            Err(DoubleExpError::InvalidAlpha)
+        );
+        assert_eq!(
+            DoubleExpSmooth::new(1.1, 0.5),
+            Err(DoubleExpError::InvalidAlpha)
+        );
+        assert_eq!(
+            DoubleExpSmooth::new(f64::NAN, 0.5),
+            Err(DoubleExpError::InvalidAlpha)
+        );
+        assert_eq!(
+            DoubleExpSmooth::new(0.5, 0.0),
+            Err(DoubleExpError::InvalidBeta)
+        );
+        assert_eq!(
+            DoubleExpSmooth::new(0.5, f64::INFINITY),
+            Err(DoubleExpError::InvalidBeta)
+        );
         let mut f = DoubleExpSmooth::new(0.5, 0.5).unwrap();
         assert_eq!(f.forecast(1), None);
         assert_eq!(f.update(f64::NAN), Err(DoubleExpError::NonFiniteSample));
-        assert_eq!(f.update(f64::INFINITY), Err(DoubleExpError::NonFiniteSample));
+        assert_eq!(
+            f.update(f64::INFINITY),
+            Err(DoubleExpError::NonFiniteSample)
+        );
     }
 
     #[test]
