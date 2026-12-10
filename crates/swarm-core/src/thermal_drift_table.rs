@@ -86,3 +86,50 @@ impl ThermalDriftTable {
         Ok(max_err)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_table() -> ThermalDriftTable {
+        ThermalDriftTable::new(vec![
+            ThermalDriftPoint { temp_c: -10.0, bias: -0.2 },
+            ThermalDriftPoint { temp_c: 10.0, bias: 0.2 },
+            ThermalDriftPoint { temp_c: 30.0, bias: 1.0 },
+        ])
+        .unwrap()
+    }
+
+    #[test]
+    fn rejects_invalid_tables() {
+        assert_eq!(ThermalDriftTable::new(vec![]).unwrap_err(), ThermalDriftError::TooFewPoints);
+        assert_eq!(
+            ThermalDriftTable::new(vec![
+                ThermalDriftPoint { temp_c: 10.0, bias: 0.1 },
+                ThermalDriftPoint { temp_c: 10.0, bias: 0.2 },
+            ])
+            .unwrap_err(),
+            ThermalDriftError::NonIncreasingTemperature
+        );
+        assert_eq!(
+            ThermalDriftTable::new(vec![
+                ThermalDriftPoint { temp_c: f64::NAN, bias: 0.0 },
+                ThermalDriftPoint { temp_c: 20.0, bias: 0.1 },
+            ])
+            .unwrap_err(),
+            ThermalDriftError::NonFiniteInput
+        );
+    }
+
+    #[test]
+    fn interpolates_clamps_corrects_and_checks_residual() {
+        let tbl = sample_table();
+        assert!((tbl.bias_at(-25.0).unwrap() - (-0.2)).abs() < 1e-9);
+        assert!((tbl.bias_at(0.0).unwrap() - 0.0).abs() < 1e-9);
+        assert!((tbl.bias_at(20.0).unwrap() - 0.6).abs() < 1e-9);
+        assert!((tbl.bias_at(50.0).unwrap() - 1.0).abs() < 1e-9);
+        assert!((tbl.correct(10.6, 20.0).unwrap() - 10.0).abs() < 1e-9);
+        let res = tbl.max_residual(&[ThermalDriftPoint { temp_c: 20.0, bias: 0.65 }]).unwrap();
+        assert!((res - 0.05).abs() < 1e-9);
+    }
+}
