@@ -46,4 +46,45 @@ impl Adler32RollingHash {
         self.s1 = 1;
         self.s2 = 0;
     }
+
+    /// Feeds bytes into the Adler-32 state.
+    pub fn update(&mut self, data: &[u8]) {
+        for &b in data {
+            self.s1 = (self.s1 + u32::from(b)) % MOD_ADLER;
+            self.s2 = (self.s2 + self.s1) % MOD_ADLER;
+        }
+    }
+
+    /// Updates the rolling checksum in O(1) as `out_byte` leaves and `in_byte` enters.
+    pub fn slide(&mut self, out_byte: u8, in_byte: u8) -> u32 {
+        let w = (self.window_size as u64 % u64::from(MOD_ADLER)) as u32;
+        let out_u = u32::from(out_byte);
+        let in_u = u32::from(in_byte);
+        self.s1 = (self.s1 + MOD_ADLER - out_u + in_u) % MOD_ADLER;
+        let sub = (w * out_u + 1) % MOD_ADLER;
+        self.s2 = (self.s2 + MOD_ADLER - sub + self.s1) % MOD_ADLER;
+        self.digest()
+    }
+}
+
+/// Computes the one-shot RFC 1950 Adler-32 checksum of `data`.
+pub fn adler32(data: &[u8]) -> u32 {
+    let mut s1: u32 = 1;
+    let mut s2: u32 = 0;
+    for &b in data {
+        s1 = (s1 + u32::from(b)) % MOD_ADLER;
+        s2 = (s2 + s1) % MOD_ADLER;
+    }
+    (s2 << 16) | s1
+}
+
+/// Combines two Adler-32 checksums where `adler2` covers `len2` bytes following `adler1`.
+pub fn combine(adler1: u32, adler2: u32, len2: usize) -> u32 {
+    let rem = (len2 as u64 % u64::from(MOD_ADLER)) as u32;
+    let mut sum1 = adler1 & 0xffff;
+    let mut sum2 = (rem * sum1) % MOD_ADLER;
+    sum1 = (sum1 + (adler2 & 0xffff) + MOD_ADLER - 1) % MOD_ADLER;
+    sum2 = (sum2 + ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + MOD_ADLER - rem)
+        % MOD_ADLER;
+    (sum2 << 16) | sum1
 }
