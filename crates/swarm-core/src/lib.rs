@@ -25,6 +25,7 @@ pub mod acoustic;
 pub mod acoustic_beacon;
 pub mod acoustic_modem;
 pub mod adaptive_ekf_noise;
+pub mod adler32_rolling_hash;
 pub mod adsb;
 pub mod aero_drag;
 pub mod airspace;
