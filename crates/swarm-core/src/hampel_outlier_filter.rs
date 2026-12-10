@@ -1,0 +1,58 @@
+//! Sliding-window Hampel median and MAD outlier detector for UAV telemetry.
+
+use std::collections::VecDeque;
+
+/// Scale factor converting MAD to a Gaussian-consistent standard deviation.
+pub const MAD_SCALE_FACTOR: f64 = 1.4826;
+
+/// Configuration for the sliding-window Hampel outlier filter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HampelConfig {
+    pub window_size: usize,
+    pub n_sigma: f64,
+}
+
+/// Errors returned by [`HampelFilter`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HampelError {
+    InvalidWindowSize,
+    InvalidNSigma,
+    NonFiniteSample,
+}
+
+/// Result of filtering a single telemetry sample.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HampelOutput {
+    pub value: f64,
+    pub is_outlier: bool,
+    pub median: f64,
+    pub mad_sigma: f64,
+}
+
+/// Sliding-window Hampel filter using median and scaled MAD.
+#[derive(Debug, Clone)]
+pub struct HampelFilter {
+    config: HampelConfig,
+    window: VecDeque<f64>,
+}
+
+impl HampelFilter {
+    /// Create a new [`HampelFilter`] after validating configuration bounds.
+    pub fn new(config: HampelConfig) -> Result<Self, HampelError> {
+        if config.window_size < 3 || config.window_size % 2 == 0 {
+            return Err(HampelError::InvalidWindowSize);
+        }
+        if !config.n_sigma.is_finite() || config.n_sigma <= 0.0 {
+            return Err(HampelError::InvalidNSigma);
+        }
+        Ok(Self {
+            config,
+            window: VecDeque::with_capacity(config.window_size),
+        })
+    }
+
+    /// Clear all buffered samples.
+    pub fn reset(&mut self) {
+        self.window.clear();
+    }
+}
