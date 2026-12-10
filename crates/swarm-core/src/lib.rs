@@ -222,6 +222,7 @@ pub mod patrol_track_step;
 pub mod patrol_turn;
 pub mod patrol_watch;
 pub mod patrol_yaw_step;
+pub mod patrol_yield;
 pub mod payload;
 pub mod payload_cg_trim;
 pub mod payload_drop_point;
