@@ -54,3 +54,35 @@ pub fn check_bytes(data: &[u8]) -> [u8; 2] {
 pub fn verify_packet(packet: &[u8]) -> bool {
     packet.len() >= 2 && fletcher16(packet) == 0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn standard_abcde_vector() {
+        assert_eq!(fletcher16(b"abcde"), 0xC8F0);
+    }
+
+    #[test]
+    fn streaming_matches_oneshot_and_resets() {
+        let mut state = Fletcher16State::new();
+        state.update(b"ab");
+        state.update(b"cde");
+        assert_eq!(state.digest(), 0xC8F0);
+        state.reset();
+        assert_eq!(state.digest(), 0);
+    }
+
+    #[test]
+    fn check_bytes_append_and_verify() {
+        let payload = b"uav-telemetry-frame";
+        let cb = check_bytes(payload);
+        let mut packet = payload.to_vec();
+        packet.extend_from_slice(&cb);
+        assert!(verify_packet(&packet));
+        packet[3] ^= 0x01;
+        assert!(!verify_packet(&packet));
+        assert!(!verify_packet(&[0x00]));
+    }
+}
