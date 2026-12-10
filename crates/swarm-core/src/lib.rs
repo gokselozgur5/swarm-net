@@ -229,6 +229,7 @@ pub mod patrol_stride;
 pub mod patrol_sweep;
 pub mod patrol_time_to_go;
 pub mod patrol_track_step;
+pub mod patrol_true;
 pub mod patrol_turn;
 pub mod patrol_watch;
 pub mod patrol_yaw_step;
