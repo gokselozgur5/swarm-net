@@ -17,10 +17,10 @@ def test_walks_and_turns_from_the_current_pose():
     assert out.y_m == -3.0
     assert out.remaining_m == 5.0
     assert out.reached is False
-    assert out.aim_rad == 0.0
-    assert out.error_rad == -0.2
-    assert out.applied_rad == -0.2
-    assert out.heading_rad == 0.0
+    assert out.aim_rad == pytest.approx(0.0, abs=1e-12)
+    assert out.error_rad == pytest.approx(-0.2, abs=1e-12)
+    assert out.applied_rad == pytest.approx(-0.2, abs=1e-12)
+    assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
 
 
 def test_a_large_yaw_error_is_clamped():
@@ -29,8 +29,8 @@ def test_a_large_yaw_error_is_clamped():
     assert out.y_m == 2.5
     assert out.remaining_m == 7.5
     assert out.aim_rad == pytest.approx(math.pi / 2, abs=1e-12)
-    assert out.applied_rad == 0.2
-    assert out.heading_rad == 0.2
+    assert out.applied_rad == pytest.approx(0.2, abs=1e-12)
+    assert out.heading_rad == pytest.approx(0.2, abs=1e-12)
 
 
 def test_a_stopped_vehicle_holds_its_pose():
@@ -39,4 +39,4 @@ def test_a_stopped_vehicle_holds_its_pose():
     assert out.y_m == -3.0
     assert out.remaining_m == 10.0
     assert out.reached is False
-    assert out.heading_rad == 0.0
+    assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
