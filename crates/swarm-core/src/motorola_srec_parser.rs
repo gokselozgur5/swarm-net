@@ -117,3 +117,40 @@ pub fn format_srec_line(record: &SrecRecord) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_s1_s2_s3_and_terminators() {
+        let cases = [
+            (SrecType::S0, 0x0000, b"HDR".to_vec()),
+            (SrecType::S1, 0x0100, vec![0x12, 0x34, 0x56]),
+            (SrecType::S2, 0x010203, vec![0xAA, 0xBB]),
+            (SrecType::S3, 0x08001000, vec![0xDE, 0xAD, 0xBE, 0xEF]),
+            (SrecType::S7, 0x08000000, vec![]),
+            (SrecType::S8, 0x010200, vec![]),
+            (SrecType::S9, 0x0000, vec![]),
+        ];
+        for (rtype, addr, data) in cases {
+            let rec = SrecRecord {
+                record_type: rtype,
+                address: addr,
+                data: data.clone(),
+            };
+            let line = format_srec_line(&rec);
+            let parsed = parse_srec_line(&line).expect("valid srec");
+            assert_eq!(parsed, rec);
+        }
+    }
+
+    #[test]
+    fn rejects_malformed_lines() {
+        assert_eq!(parse_srec_line("01030000FC"), Err(SrecError::MissingStart));
+        assert_eq!(parse_srec_line("S4030000FC"), Err(SrecError::InvalidType));
+        assert_eq!(parse_srec_line("S1030000ZZ"), Err(SrecError::InvalidHex));
+        assert_eq!(parse_srec_line("S1040000FC"), Err(SrecError::LengthMismatch));
+        assert_eq!(parse_srec_line("S103000000"), Err(SrecError::BadChecksum));
+    }
+}
