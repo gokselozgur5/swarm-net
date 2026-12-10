@@ -90,3 +90,42 @@ pub fn verify_ascii_frame(hex_frame: &[u8]) -> Result<Vec<u8>, LrcError> {
     let payload = verify_lrc(&bytes)?;
     Ok(payload.to_vec())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compute_and_verify_modbus_lrc() {
+        let data = [0x01u8, 0x03, 0x00, 0x00, 0x00, 0x0A];
+        let lrc = compute_lrc(&data).unwrap();
+        assert_eq!(lrc, 0xF2);
+        let framed = append_lrc(&data).unwrap();
+        assert_eq!(verify_lrc(&framed).unwrap(), &data);
+    }
+
+    #[test]
+    fn encode_and_verify_ascii_roundtrip() {
+        let data = [0x11u8, 0x03, 0x00, 0x6B, 0x00, 0x03];
+        let hex = encode_ascii_frame(&data).unwrap();
+        assert_eq!(hex, "1103006B00037E");
+        assert_eq!(verify_ascii_frame(hex.as_bytes()).unwrap(), data);
+        assert_eq!(verify_ascii_frame(b"1103006b00037e").unwrap(), data);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs_and_mismatches() {
+        assert_eq!(compute_lrc(&[]), Err(LrcError::EmptyPayload));
+        assert_eq!(verify_lrc(&[0x01]), Err(LrcError::FrameTooShort));
+        assert_eq!(
+            verify_lrc(&[0x01, 0x00]),
+            Err(LrcError::ChecksumMismatch {
+                expected: 0xFF,
+                actual: 0x00,
+            })
+        );
+        assert_eq!(verify_ascii_frame(b"110"), Err(LrcError::OddHexLength));
+        assert_eq!(verify_ascii_frame(b"11"), Err(LrcError::FrameTooShort));
+        assert_eq!(verify_ascii_frame(b"11ZZ"), Err(LrcError::InvalidHexDigit));
+    }
+}
