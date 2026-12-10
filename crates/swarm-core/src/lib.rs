@@ -119,6 +119,7 @@ pub mod iterm_relax_guard;
 pub mod jammer_loc;
 pub mod jamming;
 pub mod jitter_backoff_timer;
+pub mod lamport_vector_clock;
 pub mod lidar;
 pub mod lidar_ground_plane;
 pub mod link_budget;
