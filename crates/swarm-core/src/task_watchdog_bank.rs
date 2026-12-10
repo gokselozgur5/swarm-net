@@ -46,4 +46,56 @@ impl TaskWatchdogBank {
         }
         Ok(now_s)
     }
+
+    /// Registers a new subsystem channel (up to 64 total, id < 64).
+    pub fn register(&mut self, id: u8, timeout_s: f64, now_s: f64) -> Result<(), WatchdogError> {
+        Self::validate_timeout(timeout_s)?;
+        Self::validate_timestamp(now_s)?;
+        if id >= 64 || self.channels.len() >= 64 {
+            return Err(WatchdogError::ChannelLimitExceeded);
+        }
+        if self.channels.iter().any(|c| c.id == id) {
+            return Err(WatchdogError::DuplicateChannel(id));
+        }
+        self.channels.push(WatchdogChannel {
+            id,
+            timeout_s,
+            last_pet_s: now_s,
+            tripped: false,
+        });
+        Ok(())
+    }
+
+    /// Pets/kicks a channel at `now_s`, clearing its tripped state.
+    pub fn pet(&mut self, id: u8, now_s: f64) -> Result<(), WatchdogError> {
+        Self::validate_timestamp(now_s)?;
+        let ch = self
+            .channels
+            .iter_mut()
+            .find(|c| c.id == id)
+            .ok_or(WatchdogError::UnknownChannel(id))?;
+        ch.last_pet_s = now_s;
+        ch.tripped = false;
+        Ok(())
+    }
+
+    /// Evaluates all channels against `now_s` and returns the tripped-channel bitmask.
+    pub fn evaluate_expired(&mut self, now_s: f64) -> Result<u64, WatchdogError> {
+        Self::validate_timestamp(now_s)?;
+        let mut mask = 0u64;
+        for ch in &mut self.channels {
+            if now_s - ch.last_pet_s > ch.timeout_s {
+                ch.tripped = true;
+            }
+            if ch.tripped {
+                mask |= 1u64 << ch.id;
+            }
+        }
+        Ok(mask)
+    }
+
+    /// Returns `true` when no registered channel is currently tripped.
+    pub fn all_healthy(&self) -> bool {
+        self.channels.iter().all(|c| !c.tripped)
+    }
 }
