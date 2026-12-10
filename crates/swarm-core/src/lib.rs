@@ -783,7 +783,8 @@ pub mod ewma_variance_track;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod linear_regression_2d;
 pub use linear_regression_2d::{
-    validate_points as validate_regression_points, LinearRegressionError, LinearRegressionResult,
+    fit_linear_regression, predict_y, validate_points as validate_regression_points,
+    LinearRegressionError, LinearRegressionResult,
 };
 
 #[cfg(test)]
