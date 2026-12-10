@@ -53,4 +53,52 @@ impl<T> PriorityMsgQueue<T> {
     pub fn dropped_count(&self) -> u64 {
         self.dropped
     }
+
+    /// Pushes a message; on full queue, drops the lowest-priority (oldest seq) item.
+    pub fn push(&mut self, priority: u8, payload: T) -> Option<PriorityMsg<T>> {
+        let seq = self.next_seq;
+        self.next_seq = self.next_seq.wrapping_add(1);
+        let incoming = PriorityMsg { priority, seq, payload };
+
+        if self.items.len() < self.capacity {
+            self.items.push(incoming);
+            return None;
+        }
+
+        self.dropped += 1;
+        let worst_idx = self.worst_index();
+        let worst = &self.items[worst_idx];
+        if incoming.priority > worst.priority {
+            Some(std::mem::replace(&mut self.items[worst_idx], incoming))
+        } else {
+            Some(incoming)
+        }
+    }
+
+    /// Pops the highest-priority message, breaking ties by oldest sequence number.
+    pub fn pop(&mut self) -> Option<PriorityMsg<T>> {
+        if self.items.is_empty() {
+            return None;
+        }
+        let best_idx = self.best_index();
+        Some(self.items.swap_remove(best_idx))
+    }
+
+    fn best_index(&self) -> usize {
+        self.items
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.priority.cmp(&b.priority).then_with(|| b.seq.cmp(&a.seq)))
+            .map(|(idx, _)| idx)
+            .unwrap_or(0)
+    }
+
+    fn worst_index(&self) -> usize {
+        self.items
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.priority.cmp(&b.priority).then_with(|| a.seq.cmp(&b.seq)))
+            .map(|(idx, _)| idx)
+            .unwrap_or(0)
+    }
 }
