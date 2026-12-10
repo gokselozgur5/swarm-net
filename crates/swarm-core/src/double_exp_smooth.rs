@@ -37,4 +37,36 @@ impl DoubleExpSmooth {
             count: 0,
         })
     }
+
+    /// Updates level and trend with a finite sample, returning `(level, trend)`.
+    pub fn update(&mut self, sample: f64) -> Result<(f64, f64), DoubleExpError> {
+        if !sample.is_finite() {
+            return Err(DoubleExpError::NonFiniteSample);
+        }
+        if self.count == 0 {
+            self.level = sample;
+            self.trend = 0.0;
+            self.initialized = true;
+            self.count = 1;
+        } else if self.count == 1 {
+            self.trend = sample - self.level;
+            self.level = sample;
+            self.count = 2;
+        } else {
+            let prev_level = self.level;
+            self.level = self.alpha * sample + (1.0 - self.alpha) * (prev_level + self.trend);
+            self.trend = self.beta * (self.level - prev_level) + (1.0 - self.beta) * self.trend;
+            self.count += 1;
+        }
+        Ok((self.level, self.trend))
+    }
+
+    /// Forecasts `steps` ahead from the current level and trend.
+    pub fn forecast(&self, steps: usize) -> Option<f64> {
+        if self.count == 0 {
+            None
+        } else {
+            Some(self.level + self.trend * steps as f64)
+        }
+    }
 }
