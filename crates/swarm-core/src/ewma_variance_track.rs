@@ -57,7 +57,12 @@ impl EwmaVarianceTracker {
     /// Create a new tracker after validating `config`.
     pub fn new(config: EwmaConfig) -> Result<Self, EwmaError> {
         config.validate()?;
-        Ok(Self { config, mean: 0.0, variance: 0.0, count: 0 })
+        Ok(Self {
+            config,
+            mean: 0.0,
+            variance: 0.0,
+            count: 0,
+        })
     }
 
     /// Reset internal state while keeping the validated configuration.
@@ -81,7 +86,14 @@ impl EwmaVarianceTracker {
             self.mean = sample;
             self.variance = 0.0;
             self.count = 1;
-            return Ok(EwmaReading { mean: sample, variance: 0.0, std_dev: 0.0, z_score: 0.0, is_anomaly: false, count: 1 });
+            return Ok(EwmaReading {
+                mean: sample,
+                variance: 0.0,
+                std_dev: 0.0,
+                z_score: 0.0,
+                is_anomaly: false,
+                count: 1,
+            });
         }
         let diff = sample - self.mean;
         let incr = self.config.alpha * diff;
@@ -89,8 +101,85 @@ impl EwmaVarianceTracker {
         self.variance = ((1.0 - self.config.alpha) * (self.variance + diff * incr)).max(0.0);
         self.count += 1;
         let std_dev = self.variance.sqrt();
-        let z_score = if std_dev > 1e-12 { (sample - self.mean) / std_dev } else { 0.0 };
+        let z_score = if std_dev > 1e-12 {
+            (sample - self.mean) / std_dev
+        } else {
+            0.0
+        };
         let is_anomaly = z_score.abs() >= self.config.z_threshold;
-        Ok(EwmaReading { mean: self.mean, variance: self.variance, std_dev, z_score, is_anomaly, count: self.count })
+        Ok(EwmaReading {
+            mean: self.mean,
+            variance: self.variance,
+            std_dev,
+            z_score,
+            is_anomaly,
+            count: self.count,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_samples() {
+        assert_eq!(
+            EwmaVarianceTracker::new(EwmaConfig {
+                alpha: 0.0,
+                z_threshold: 3.0
+            }),
+            Err(EwmaError::InvalidAlpha(0.0))
+        );
+        assert_eq!(
+            EwmaVarianceTracker::new(EwmaConfig {
+                alpha: 1.5,
+                z_threshold: 3.0
+            }),
+            Err(EwmaError::InvalidAlpha(1.5))
+        );
+        assert!(matches!(
+            EwmaVarianceTracker::new(EwmaConfig {
+                alpha: f64::NAN,
+                z_threshold: 3.0
+            }),
+            Err(EwmaError::InvalidAlpha(_))
+        ));
+        assert_eq!(
+            EwmaVarianceTracker::new(EwmaConfig {
+                alpha: 0.2,
+                z_threshold: 0.0
+            }),
+            Err(EwmaError::InvalidThreshold(0.0))
+        );
+        let mut tracker = EwmaVarianceTracker::new(EwmaConfig {
+            alpha: 0.2,
+            z_threshold: 3.0,
+        })
+        .unwrap();
+        assert!(matches!(
+            tracker.update(f64::INFINITY),
+            Err(EwmaError::NonFiniteSample(_))
+        ));
+    }
+
+    #[test]
+    fn tracks_mean_variance_anomaly_and_reset() {
+        let mut tracker = EwmaVarianceTracker::new(EwmaConfig {
+            alpha: 0.2,
+            z_threshold: 2.0,
+        })
+        .unwrap();
+        for _ in 0..20 {
+            let r = tracker.update(10.0).unwrap();
+            assert!(!r.is_anomaly);
+        }
+        let spike = tracker.update(50.0).unwrap();
+        assert!(spike.is_anomaly && spike.z_score > 2.0 && tracker.count() == 21);
+        tracker.reset();
+        assert_eq!(tracker.count(), 0);
+        let after_reset = tracker.update(5.0).unwrap();
+        assert_eq!(after_reset.mean, 5.0);
+        assert_eq!(after_reset.variance, 0.0);
     }
 }
