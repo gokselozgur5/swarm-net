@@ -1,5 +1,11 @@
 //! One more step toward home after the nose has caught the track.
 
+use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_pace::{patrol_pace, PaceInput};
+use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+use crate::patrol_track_step::{step_patrol_track, TrackPose, TrackStepInput};
+use crate::patrol_true::{patrol_true, TrueInput};
+
 /// Current pose, both targets, home, caps, and a tick for each earlier step plus this one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InchInput {
@@ -41,4 +47,84 @@ pub struct InchOutput {
     pub speed_mps: f64,
     pub remaining_m: f64,
     pub switch: bool,
+}
+
+/// Takes one more step toward home only while the previous step was still short.
+pub fn patrol_inch(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &InchInput,
+    next: &[SectorCandidate],
+) -> Result<InchOutput, String> {
+    let trued = patrol_true(
+        gate,
+        score,
+        &TrueInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    if trued.speed_mps == 0.0 || trued.remaining_m == 0.0 {
+        return Ok(InchOutput {
+            x_m: trued.x_m,
+            y_m: trued.y_m,
+            heading_rad: trued.heading_rad,
+            applied_rad: trued.applied_rad,
+            speed_mps: trued.speed_mps,
+            remaining_m: trued.remaining_m,
+            switch: trued.switch,
+        });
+    }
+    let speed_mps = patrol_pace(&PaceInput {
+        remaining_m: trued.remaining_m,
+        dt_s: inp.inch_dt_s,
+        max_speed_mps: inp.max_speed_mps,
+    })
+    .map_err(str::to_string)?;
+    let stepped = step_patrol_track(&TrackStepInput {
+        pose: TrackPose {
+            x_m: trued.x_m,
+            y_m: trued.y_m,
+        },
+        target: TrackPose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        speed_mps,
+        dt_s: inp.inch_dt_s,
+    })
+    .map_err(str::to_string)?;
+    Ok(InchOutput {
+        x_m: stepped.pose.x_m,
+        y_m: stepped.pose.y_m,
+        heading_rad: trued.heading_rad,
+        applied_rad: trued.applied_rad,
+        speed_mps,
+        remaining_m: stepped.remaining_m,
+        switch: trued.switch,
+    })
 }
