@@ -95,6 +95,7 @@ pub mod gimbal_stabilizer;
 pub mod glideslope;
 pub mod gnss_cn0_jam_detector;
 pub mod gossip;
+pub mod gyro_static_bias_cal;
 pub mod great_circle_nav;
 pub mod health;
 pub mod heartbeat_timeout_fsm;
