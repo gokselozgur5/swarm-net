@@ -40,3 +40,42 @@ pub fn decode_escape_byte(byte: u8) -> Result<u8, SlipError> {
         other => Err(SlipError::InvalidEscapeByte(other)),
     }
 }
+
+/// Frames a payload using RFC 1055 SLIP byte stuffing.
+pub fn encode_slip(payload: &[u8], config: SlipConfig) -> Vec<u8> {
+    let mut out = Vec::with_capacity(payload.len() + 2);
+    if config.leading_end {
+        out.push(SLIP_END);
+    }
+    for &byte in payload {
+        match byte {
+            SLIP_END => out.extend_from_slice(&[SLIP_ESC, SLIP_ESC_END]),
+            SLIP_ESC => out.extend_from_slice(&[SLIP_ESC, SLIP_ESC_ESC]),
+            other => out.push(other),
+        }
+    }
+    if config.trailing_end {
+        out.push(SLIP_END);
+    }
+    out
+}
+
+/// Unframes a single SLIP-encoded buffer into its raw payload bytes.
+pub fn decode_slip(frame: &[u8]) -> Result<Vec<u8>, SlipError> {
+    let mut out = Vec::with_capacity(frame.len());
+    let mut escaped = false;
+    for &byte in frame {
+        if escaped {
+            out.push(decode_escape_byte(byte)?);
+            escaped = false;
+        } else if byte == SLIP_ESC {
+            escaped = true;
+        } else if byte != SLIP_END {
+            out.push(byte);
+        }
+    }
+    if escaped {
+        return Err(SlipError::TrailingEscape);
+    }
+    Ok(out)
+}
