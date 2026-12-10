@@ -30,3 +30,40 @@ pub fn patrol_pace(inp: &PaceInput) -> Result<f64, &'static str> {
     }
     Ok((inp.remaining_m / inp.dt_s).min(inp.max_speed_mps))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pace(remaining: f64, dt: f64, max_speed: f64) -> PaceInput {
+        PaceInput {
+            remaining_m: remaining,
+            dt_s: dt,
+            max_speed_mps: max_speed,
+        }
+    }
+
+    #[test]
+    fn the_cap_binds_when_the_step_is_short() {
+        let speed = patrol_pace(&pace(10.0, 2.0, 4.0)).unwrap();
+        assert!((speed - 4.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_open_cap_uses_remaining_over_dt() {
+        let speed = patrol_pace(&pace(10.0, 4.0, 5.0)).unwrap();
+        assert!((speed - 2.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn nothing_remaining_is_zero_speed() {
+        let speed = patrol_pace(&pace(0.0, 1.0, 5.0)).unwrap();
+        assert!((speed - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_cap_is_rejected() {
+        let err = patrol_pace(&pace(10.0, 1.0, 0.0)).unwrap_err();
+        assert_eq!(err, "max_speed_mps must be finite and > 0");
+    }
+}
