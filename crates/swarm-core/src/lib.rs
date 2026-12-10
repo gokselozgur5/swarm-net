@@ -46,6 +46,7 @@ pub mod bench_sim;
 pub mod biquad_notch_filter;
 pub mod blackbox_ring_buffer;
 pub mod boustrophedon;
+pub mod butterworth_biquad;
 pub mod catmull_rom_spline;
 pub mod cbf_3d;
 pub mod charging_dispatch_opt;
