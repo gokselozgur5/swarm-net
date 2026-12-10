@@ -179,6 +179,7 @@ pub mod sar_probability_map;
 pub mod sar_sweep;
 pub mod sbus_rc_decoder;
 pub mod scalar_kalman_filter;
+pub mod schmitt_trigger_latch;
 pub mod second_order_lpf;
 pub mod servo_slew_limiter;
 pub mod setpoint_feedforward;
