@@ -120,6 +120,7 @@ pub mod mesh_crypto;
 pub mod mesh_gossip_digest;
 pub mod mesh_qos_queue;
 pub mod mesh_ttl_flood_guard;
+pub mod morton_zorder_codec;
 pub mod metrics;
 pub mod min_snap_segment;
 pub mod mission_abort_fsm;
