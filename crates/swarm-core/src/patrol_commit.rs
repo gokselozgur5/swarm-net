@@ -91,3 +91,70 @@ pub fn patrol_commit(
         score: sector_score,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(tx: f64, heading: f64, speed: f64, vx: f64, radius: f64) -> CommitInput {
+        CommitInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            speed_mps: speed,
+            max_rate_rad_s: 1.0,
+            dt_s: 1.0,
+            vx_mps: vx,
+            vy_mps: 0.0,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn outside_does_not_switch() {
+        let out = patrol_commit(&score(), &sample(10.0, 0.2, 5.0, 5.0, 1.0), &[juicy()]).unwrap();
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!(!out.switch);
+        assert_eq!(out.sector_id, None);
+    }
+
+    #[test]
+    fn arrival_hands_off_the_best_sector() {
+        let out = patrol_commit(&score(), &sample(4.0, 0.0, 5.0, 0.0, 1.0), &[juicy()]).unwrap();
+        assert!((out.x_m - 4.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!(out.switch);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.score.unwrap() - 119.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_empty_candidate_list_stays() {
+        let out = patrol_commit(&score(), &sample(4.0, 0.0, 5.0, 0.0, 1.0), &[]).unwrap();
+        assert!(out.captured);
+        assert!(!out.switch);
+        assert_eq!(out.sector_id, None);
+    }
+}
