@@ -62,3 +62,52 @@ pub fn patrol_look(inp: &LookInput) -> Result<LookOutput, String> {
         heading_rad: stepped.heading_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, vx: f64, heading: f64, rate: f64, radius: f64) -> LookInput {
+        LookInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            vx_mps: vx,
+            vy_mps: 0.0,
+            heading_rad: heading,
+            hold_rad: 0.0,
+            radius_m: radius,
+            max_rate_rad_s: rate,
+            dt_s: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_small_error_turns_in_place() {
+        let out = patrol_look(&sample(10.0, 4.0, 0.1, 1.0, 1.0)).unwrap();
+        assert!((out.distance_m - 10.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 2.5).abs() < 1e-12);
+        assert!((out.error_rad - -0.1).abs() < 1e-12);
+        assert!((out.applied_rad - -0.1).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_capture_still_yaws_from_the_same_pose() {
+        let out = patrol_look(&sample(0.0, 0.0, 0.0, 1.0, 1.0)).unwrap();
+        assert!(out.captured);
+        assert!((out.distance_m - 0.0).abs() < 1e-12);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+        assert!((out.aim_rad - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_rate_is_rejected() {
+        let err = patrol_look(&sample(10.0, 4.0, 0.1, 0.0, 1.0)).unwrap_err();
+        assert_eq!(err, "max_rate_rad_s must be finite and > 0");
+    }
+}
