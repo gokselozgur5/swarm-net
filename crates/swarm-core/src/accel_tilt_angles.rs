@@ -92,3 +92,35 @@ pub fn estimate_accel_tilt(
         is_static,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn level_stationary_returns_zero_angles_and_full_confidence() {
+        let cfg = AccelTiltConfig::default();
+        let out = estimate_accel_tilt(0.0, 0.0, cfg.gravity_mps2, &cfg).unwrap();
+        assert!(out.roll_rad.abs() < 1e-12);
+        assert!(out.pitch_rad.abs() < 1e-12);
+        assert!(out.is_static);
+        assert!((out.confidence - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn dynamic_accel_beyond_gate_zeroes_confidence() {
+        let cfg = AccelTiltConfig::default();
+        let out = estimate_accel_tilt(0.0, 0.0, cfg.gravity_mps2 + 3.0, &cfg).unwrap();
+        assert!(!out.is_static);
+        assert_eq!(out.confidence, 0.0);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs_and_config() {
+        let cfg = AccelTiltConfig::default();
+        assert_eq!(estimate_accel_tilt(f64::NAN, 0.0, 9.8, &cfg), Err(AccelTiltError::NonFiniteInput));
+        assert_eq!(estimate_accel_tilt(0.0, 0.0, 0.0, &cfg), Err(AccelTiltError::ZeroNorm));
+        let bad_g = AccelTiltConfig { gravity_mps2: -1.0, ..cfg };
+        assert_eq!(estimate_accel_tilt(0.0, 0.0, 9.8, &bad_g), Err(AccelTiltError::InvalidGravity));
+    }
+}
