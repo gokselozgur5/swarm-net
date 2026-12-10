@@ -220,6 +220,7 @@ pub mod patrol_recall;
 pub mod patrol_recover;
 pub mod patrol_relay;
 pub mod patrol_relief;
+pub mod patrol_roost;
 pub mod patrol_round_trip;
 pub mod patrol_run;
 pub mod patrol_sector_scorer;
