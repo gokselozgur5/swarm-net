@@ -209,6 +209,7 @@ pub mod spectrum;
 pub mod spectrum_radar;
 pub mod stall_envelope_guard;
 pub mod star_tracker;
+pub mod streaming_histogram;
 pub mod sun_heading;
 pub mod swarm_auction_v2;
 pub mod swarm_comm_mst;
