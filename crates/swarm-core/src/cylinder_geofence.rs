@@ -106,3 +106,49 @@ impl CylinderGeofence {
         Ok([cx, cy, calt])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fence() -> CylinderGeofence {
+        CylinderGeofence::new(CylinderGeofenceConfig {
+            center_x: 10.0,
+            center_y: -5.0,
+            radius: 50.0,
+            min_alt: 10.0,
+            max_alt: 100.0,
+            brake_margin: 5.0,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn rejects_invalid_configs() {
+        let base = fence().config;
+        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { radius: 0.0, ..base }), Err(CylinderGeofenceError::NonPositiveRadius));
+        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { min_alt: 100.0, max_alt: 100.0, ..base }), Err(CylinderGeofenceError::InvertedAltitudeBounds));
+        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { brake_margin: 50.0, ..base }), Err(CylinderGeofenceError::InvalidBrakeMargin));
+        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { center_x: f64::NAN, ..base }), Err(CylinderGeofenceError::NonFiniteInput));
+    }
+
+    #[test]
+    fn classifies_inside_warning_and_breached() {
+        let f = fence();
+        assert_eq!(f.classify(10.0, -5.0, 50.0), Ok(GeofenceStatus::Inside));
+        assert_eq!(f.classify(57.0, -5.0, 50.0), Ok(GeofenceStatus::Warning));
+        assert_eq!(f.classify(10.0, -5.0, 12.0), Ok(GeofenceStatus::Warning));
+        assert_eq!(f.classify(65.0, -5.0, 50.0), Ok(GeofenceStatus::Breached));
+        assert_eq!(f.classify(10.0, -5.0, 105.0), Ok(GeofenceStatus::Breached));
+    }
+
+    #[test]
+    fn clamps_radial_and_altitude_breaches() {
+        let f = fence();
+        assert_eq!(f.clamp(15.0, -5.0, 50.0), Ok([15.0, -5.0, 50.0]));
+        let clamped = f.clamp(110.0, -5.0, 150.0).unwrap();
+        assert!((clamped[0] - 60.0).abs() < 1e-9);
+        assert!((clamped[1] + 5.0).abs() < 1e-9);
+        assert!((clamped[2] - 100.0).abs() < 1e-9);
+    }
+}
