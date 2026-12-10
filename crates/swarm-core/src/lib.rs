@@ -797,7 +797,7 @@ pub use particle_resample_sys::{
 };
 pub mod rms_schedulability;
 pub use rms_schedulability::{
-    validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
+    analyze_rms, validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
 };
 
 #[cfg(test)]
