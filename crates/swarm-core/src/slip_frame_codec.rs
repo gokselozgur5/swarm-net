@@ -79,3 +79,54 @@ pub fn decode_slip(frame: &[u8]) -> Result<Vec<u8>, SlipError> {
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_with_special_bytes() {
+        let payload = [0x01, SLIP_END, 0x42, SLIP_ESC, 0xFF];
+        let framed = encode_slip(&payload, SlipConfig::default());
+        assert_eq!(
+            framed,
+            vec![
+                SLIP_END,
+                0x01,
+                SLIP_ESC,
+                SLIP_ESC_END,
+                0x42,
+                SLIP_ESC,
+                SLIP_ESC_ESC,
+                0xFF,
+                SLIP_END
+            ]
+        );
+        assert_eq!(decode_slip(&framed).unwrap(), payload);
+    }
+
+    #[test]
+    fn empty_and_unframed_config() {
+        let cfg = SlipConfig {
+            leading_end: false,
+            trailing_end: false,
+        };
+        assert_eq!(encode_slip(&[], cfg), Vec::<u8>::new());
+        assert_eq!(
+            decode_slip(&[SLIP_END, SLIP_END]).unwrap(),
+            Vec::<u8>::new()
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_escapes() {
+        assert_eq!(
+            decode_slip(&[SLIP_END, SLIP_ESC, 0x00, SLIP_END]),
+            Err(SlipError::InvalidEscapeByte(0x00))
+        );
+        assert_eq!(
+            decode_slip(&[SLIP_END, 0x10, SLIP_ESC]),
+            Err(SlipError::TrailingEscape)
+        );
+    }
+}
