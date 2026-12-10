@@ -135,3 +135,42 @@ impl<K: PartialEq, V> FixedLruCache<K, V> {
         self.entries.clear();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_capacity_rejected() {
+        let res: Result<FixedLruCache<u32, u32>, _> = FixedLruCache::new(0);
+        assert_eq!(res.unwrap_err(), LruCacheError::ZeroCapacity);
+    }
+
+    #[test]
+    fn put_get_and_lru_eviction() {
+        let mut cache = FixedLruCache::new(2).unwrap();
+        assert_eq!(cache.put("a", 1), None);
+        assert_eq!(cache.put("b", 2), None);
+        assert_eq!(cache.get(&"a"), Some(&1)); // "b" is now LRU
+        assert_eq!(cache.put("c", 3), Some(("b", 2)));
+        assert_eq!(cache.get(&"b"), None);
+        assert_eq!(cache.get(&"a"), Some(&1));
+        assert_eq!(cache.get(&"c"), Some(&3));
+        let s = cache.stats();
+        assert_eq!((s.hits, s.misses, s.evictions, s.len), (3, 1, 1, 2));
+        assert!((s.hit_rate() - 0.75).abs() < 1e-9);
+    }
+
+    #[test]
+    fn update_remove_and_clear() {
+        let mut cache = FixedLruCache::new(2).unwrap();
+        cache.put(1, "x");
+        assert_eq!(cache.put(1, "y"), None);
+        assert_eq!(cache.get(&1), Some(&"y"));
+        assert_eq!(cache.remove(&1), Some("y"));
+        assert!(cache.is_empty());
+        cache.put(2, "z");
+        cache.clear();
+        assert_eq!(cache.len(), 0);
+    }
+}
