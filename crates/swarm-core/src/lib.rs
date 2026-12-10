@@ -186,6 +186,7 @@ pub mod path_astar;
 pub mod patrol_battery_gate;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_sector_scorer;
+pub mod patrol_time_to_go;
 pub mod patrol_track_step;
 pub mod payload;
 pub mod payload_cg_trim;
