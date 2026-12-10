@@ -205,6 +205,7 @@ pub mod patrol_dock;
 pub mod patrol_draft;
 pub mod patrol_escort;
 pub mod patrol_extend;
+pub mod patrol_ferry;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_follow;
 pub mod patrol_glance;
