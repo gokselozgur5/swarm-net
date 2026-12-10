@@ -77,3 +77,45 @@ pub fn decode(encoded: &EncodedDeltaSeries) -> Result<Vec<i64>, DeltaCodecError>
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_empty_and_single() {
+        let empty = encode(&[]).unwrap();
+        assert_eq!(decode(&empty).unwrap(), Vec::<i64>::new());
+        let single = encode(&[42]).unwrap();
+        assert_eq!(decode(&single).unwrap(), vec![42]);
+    }
+
+    #[test]
+    fn roundtrip_constant_rate_timestamps() {
+        let ts = vec![1000, 1020, 1040, 1060, 1080];
+        let enc = encode(&ts).unwrap();
+        assert_eq!(enc.base, 1000);
+        assert_eq!(enc.first_delta, 20);
+        assert_eq!(enc.dod_values, vec![0, 0, 0]);
+        assert_eq!(decode(&enc).unwrap(), ts);
+    }
+
+    #[test]
+    fn roundtrip_jittered_and_negative_deltas() {
+        let vals = vec![100, 110, 115, 115, 90, 130];
+        let enc = encode(&vals).unwrap();
+        assert_eq!(decode(&enc).unwrap(), vals);
+    }
+
+    #[test]
+    fn rejects_overflow_and_corrupt_length() {
+        assert_eq!(encode(&[i64::MIN, i64::MAX]), Err(DeltaCodecError::Overflow));
+        let bad = EncodedDeltaSeries {
+            count: 4,
+            base: 10,
+            first_delta: 5,
+            dod_values: vec![0],
+        };
+        assert_eq!(decode(&bad), Err(DeltaCodecError::CorruptLength));
+    }
+}
