@@ -37,4 +37,37 @@ impl ButterworthBiquad {
         }
         Ok(())
     }
+
+    /// Creates a 2nd-order Butterworth low-pass filter via bilinear transform.
+    pub fn new(sample_rate_hz: f64, cutoff_hz: f64) -> Result<Self, ButterworthError> {
+        Self::validate_params(sample_rate_hz, cutoff_hz)?;
+        let k = (std::f64::consts::PI * cutoff_hz / sample_rate_hz).tan();
+        let k2 = k * k;
+        let sqrt2_k = std::f64::consts::SQRT_2 * k;
+        let norm = 1.0 / (1.0 + sqrt2_k + k2);
+        let b0 = k2 * norm;
+        Ok(Self {
+            b0,
+            b1: 2.0 * b0,
+            b2: b0,
+            a1: 2.0 * (k2 - 1.0) * norm,
+            a2: (1.0 - sqrt2_k + k2) * norm,
+            z1: 0.0,
+            z2: 0.0,
+        })
+    }
+
+    /// Processes one sample using Direct Form II Transposed.
+    pub fn step(&mut self, x: f64) -> f64 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+
+    /// Resets internal delay-line state to zero.
+    pub fn reset(&mut self) {
+        self.z1 = 0.0;
+        self.z2 = 0.0;
+    }
 }
