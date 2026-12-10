@@ -35,4 +35,40 @@ impl Crc8MaximDallas {
     pub const fn finalize(&self) -> u8 {
         self.state
     }
+
+    /// Feeds a single byte into the reflected 0x8C CRC-8/MAXIM-DOW accumulator.
+    pub fn update_byte(&mut self, byte: u8) {
+        let mut crc = self.state ^ byte;
+        for _ in 0..8 {
+            if (crc & 0x01) != 0 {
+                crc = (crc >> 1) ^ CRC8_MAXIM_POLY;
+            } else {
+                crc >>= 1;
+            }
+        }
+        self.state = crc;
+    }
+
+    /// Feeds a byte slice into the CRC-8/MAXIM-DOW accumulator.
+    pub fn update(&mut self, data: &[u8]) {
+        for &byte in data {
+            self.update_byte(byte);
+        }
+    }
+}
+
+/// Computes the CRC-8/MAXIM-DOW checksum for a byte slice.
+pub fn crc8_maxim_dallas(data: &[u8]) -> u8 {
+    let mut hasher = Crc8MaximDallas::new();
+    hasher.update(data);
+    hasher.finalize()
+}
+
+/// Verifies a frame whose last byte is its CRC-8/MAXIM-DOW checksum.
+/// Returns `false` if the frame is empty.
+pub fn verify_crc8_maxim_dallas(frame: &[u8]) -> bool {
+    let Some((&expected, payload)) = frame.split_last() else {
+        return false;
+    };
+    crc8_maxim_dallas(payload) == expected
 }
