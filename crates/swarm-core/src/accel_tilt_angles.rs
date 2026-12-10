@@ -61,3 +61,34 @@ pub fn validate_inputs(
     }
     Ok(norm)
 }
+
+/// Estimate static roll/pitch from 3-axis accelerometer readings with dynamic-accel gating.
+pub fn estimate_accel_tilt(
+    ax: f64,
+    ay: f64,
+    az: f64,
+    cfg: &AccelTiltConfig,
+) -> Result<AccelTiltOutput, AccelTiltError> {
+    let norm = validate_inputs(ax, ay, az, cfg)?;
+    let roll_rad = ay.atan2(az);
+    let pitch_rad = (-ax).atan2((ay * ay + az * az).sqrt());
+    let dev = (norm - cfg.gravity_mps2).abs();
+    let is_static = dev <= cfg.max_dyn_accel_mps2;
+    let confidence = if cfg.max_dyn_accel_mps2 == 0.0 {
+        if dev == 0.0 {
+            1.0
+        } else {
+            0.0
+        }
+    } else {
+        (1.0 - dev / cfg.max_dyn_accel_mps2).clamp(0.0, 1.0)
+    };
+    Ok(AccelTiltOutput {
+        roll_rad,
+        pitch_rad,
+        accel_norm_mps2: norm,
+        dyn_accel_dev_mps2: dev,
+        confidence,
+        is_static,
+    })
+}
