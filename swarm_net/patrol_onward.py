@@ -4,6 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig, PatrolBatteryDecision
+from swarm_net.patrol_capture import CaptureInput, CapturePose, evaluate_capture
+from swarm_net.patrol_claim import ClaimInput, patrol_claim
+from swarm_net.patrol_dash import DashInput, patrol_dash
+from swarm_net.patrol_round_trip import RoundTripInput, evaluate_round_trip
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+
 
 @dataclass(frozen=True)
 class OnwardInput:
@@ -59,3 +66,100 @@ class OnwardOutput:
     speed_mps: float
     remaining_m: float
     onward: bool
+
+
+def _stay(claimed) -> OnwardOutput:
+    return OnwardOutput(
+        claimed.x_m, claimed.y_m, claimed.heading_rad, 0.0, 0.0, claimed.remaining_m, False
+    )
+
+
+def patrol_onward(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: OnwardInput,
+    nxt: list[SectorCandidate],
+) -> OnwardOutput:
+    """Leaves the claimed station only when the next leg still fits."""
+    claimed = patrol_claim(
+        gate,
+        score,
+        ClaimInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if not claimed.switch:
+        return _stay(claimed)
+    pose = CapturePose(claimed.x_m, claimed.y_m)
+    leg = evaluate_capture(
+        CaptureInput(pose, CapturePose(inp.onward_x_m, inp.onward_y_m), inp.radius_m)
+    )
+    home = evaluate_capture(
+        CaptureInput(pose, CapturePose(inp.home_x_m, inp.home_y_m), inp.radius_m)
+    )
+    trip = evaluate_round_trip(
+        gate,
+        RoundTripInput(leg.distance_m, home.distance_m, inp.current_soc, inp.headwind_factor),
+    )
+    if trip.decision != PatrolBatteryDecision.CONTINUE_PATROL:
+        return _stay(claimed)
+    dashed = patrol_dash(
+        DashInput(
+            claimed.x_m,
+            claimed.y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.hold_rad,
+            claimed.heading_rad,
+            inp.max_speed_mps,
+            inp.onward_rate_rad_s,
+            inp.onward_dt_s,
+            inp.radius_m,
+        )
+    )
+    return OnwardOutput(
+        dashed.x_m,
+        dashed.y_m,
+        dashed.heading_rad,
+        dashed.applied_rad,
+        dashed.speed_mps,
+        dashed.remaining_m,
+        True,
+    )
