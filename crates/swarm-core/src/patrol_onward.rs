@@ -188,3 +188,124 @@ pub fn patrol_onward(
         onward: true,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(press_dt: f64, onward_x: f64, onward_dt: f64) -> OnwardInput {
+        OnwardInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: 8.0,
+            next_y_m: 10.0,
+            home_x_m: 8.0,
+            home_y_m: 0.0,
+            depart_x_m: 18.0,
+            depart_y_m: 0.0,
+            onward_x_m: onward_x,
+            onward_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            quit_rate_rad_s: 1.0,
+            true_rate_rad_s: 1.0,
+            steady_rate_rad_s: 1.0,
+            depart_rate_rad_s: 1.0,
+            bear_rate_rad_s: 1.0,
+            onward_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            quit_dt_s: 1.0,
+            haul_dt_s: 1.0,
+            true_dt_s: 1.0,
+            inch_dt_s: 1.0,
+            steady_dt_s: 1.0,
+            nest_dt_s: 1.0,
+            depart_dt_s: 1.0,
+            bear_dt_s: 1.0,
+            push_dt_s: 1.0,
+            alight_dt_s: 1.0,
+            onward_dt_s: onward_dt,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_fitting_order_leaves_the_claimed_station() {
+        let out = patrol_onward(&gate(), &score(), &sample(2.0, 28.0, 1.0), &[juicy()]).unwrap();
+        assert!(out.onward);
+        assert!((out.x_m - 22.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 6.0).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_stays_on_the_station() {
+        let out = patrol_onward(&gate(), &score(), &sample(2.0, 608.0, 0.0), &[juicy()]).unwrap();
+        assert!(!out.onward);
+        assert!((out.x_m - 18.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_stays_out_and_accepts_a_zero_onward() {
+        let mut held = sample(1.0, 28.0, 0.0);
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_onward(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.onward);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_onward_tick_on_a_fitting_order_is_rejected() {
+        let err =
+            patrol_onward(&gate(), &score(), &sample(2.0, 28.0, 0.0), &[juicy()]).unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
+}
