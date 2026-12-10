@@ -119,3 +119,36 @@ impl AlphaBetaTracker {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_dt() {
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: 0.0, beta: 0.1 }).is_err());
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: 1.1, beta: 0.1 }).is_err());
+        assert!(AlphaBetaTracker::new(AlphaBetaConfig { alpha: f64::NAN, beta: 0.1 }).is_err());
+        assert!(AlphaBetaTracker::benedict_bordner(f64::INFINITY).is_err());
+        let mut tracker = AlphaBetaTracker::benedict_bordner(0.5).unwrap();
+        assert!(tracker.update(1.0, 0.0).is_err());
+        assert!(tracker.update(f64::NAN, 0.1).is_err());
+        assert!(tracker.predict(-0.1).is_err());
+        assert!(tracker.lookahead(3, 0.0).is_err());
+    }
+
+    #[test]
+    fn tracks_constant_velocity_and_lookahead() {
+        let mut tracker = AlphaBetaTracker::benedict_bordner(0.4).unwrap();
+        let dt = 0.5;
+        let vel = 4.0;
+        for step in 0..40 {
+            let pos = vel * (step as f64) * dt;
+            tracker.update(pos, dt).unwrap();
+        }
+        let st = tracker.state();
+        assert!((st.velocity - vel).abs() < 0.05);
+        let future = tracker.lookahead(4, dt).unwrap();
+        assert!((future.position - (st.position + vel * 2.0)).abs() < 0.1);
+    }
+}
