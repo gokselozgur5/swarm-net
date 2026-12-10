@@ -55,4 +55,46 @@ impl HampelFilter {
     pub fn reset(&mut self) {
         self.window.clear();
     }
+
+    /// Push a telemetry sample and return the Hampel-filtered output.
+    pub fn update(&mut self, sample: f64) -> Result<HampelOutput, HampelError> {
+        if !sample.is_finite() {
+            return Err(HampelError::NonFiniteSample);
+        }
+        if self.window.len() == self.config.window_size {
+            self.window.pop_front();
+        }
+        self.window.push_back(sample);
+
+        let mut sorted: Vec<f64> = self.window.iter().copied().collect();
+        let median = median_of(&mut sorted);
+        let mut deviations: Vec<f64> = sorted.iter().map(|&x| (x - median).abs()).collect();
+        let mad_sigma = MAD_SCALE_FACTOR * median_of(&mut deviations);
+
+        let threshold = self.config.n_sigma * mad_sigma;
+        let is_outlier = if self.window.len() < 3 {
+            false
+        } else if mad_sigma == 0.0 {
+            (sample - median).abs() > 0.0
+        } else {
+            (sample - median).abs() > threshold
+        };
+
+        Ok(HampelOutput {
+            value: if is_outlier { median } else { sample },
+            is_outlier,
+            median,
+            mad_sigma,
+        })
+    }
+}
+
+fn median_of(values: &mut [f64]) -> f64 {
+    values.sort_by(|a, b| a.total_cmp(b));
+    let mid = values.len() / 2;
+    if values.len() % 2 == 1 {
+        values[mid]
+    } else {
+        0.5 * (values[mid - 1] + values[mid])
+    }
 }
