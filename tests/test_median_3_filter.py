@@ -30,7 +30,7 @@ def test_five_point_double_spike_rejection() -> None:
     flt = Median3Filter(window=5)
     for sample in (5.0, 900.0, 5.1, -800.0):
         flt.update(sample)
-    assert flt.update(5.2) == 5.2
+    assert flt.update(5.2) == 5.1
 
 
 def test_reset_clears_history() -> None:
