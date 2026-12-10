@@ -118,3 +118,65 @@ pub fn decode_3d(code: u32) -> Morton3D {
         z: compact1by2(code >> 2),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn z_order_2d_quadrant_layout() {
+        assert_eq!(encode_2d(0, 0), 0);
+        assert_eq!(encode_2d(1, 0), 1);
+        assert_eq!(encode_2d(0, 1), 2);
+        assert_eq!(encode_2d(1, 1), 3);
+    }
+
+    #[test]
+    fn roundtrip_2d_extremes_and_samples() {
+        for (x, y) in [
+            (0, 0),
+            (u16::MAX, u16::MAX),
+            (0xAAAA, 0x5555),
+            (12345, 54321),
+        ] {
+            let code = encode_2d(x, y);
+            assert_eq!(decode_2d(code), Morton2D { x, y });
+        }
+    }
+
+    #[test]
+    fn z_order_3d_octant_layout() {
+        assert_eq!(encode_3d(0, 0, 0).unwrap(), 0);
+        assert_eq!(encode_3d(1, 0, 0).unwrap(), 1);
+        assert_eq!(encode_3d(0, 1, 0).unwrap(), 2);
+        assert_eq!(encode_3d(0, 0, 1).unwrap(), 4);
+    }
+
+    #[test]
+    fn roundtrip_3d_extremes_and_samples() {
+        for (x, y, z) in [
+            (0, 0, 0),
+            (MAX_3D_COORD, MAX_3D_COORD, MAX_3D_COORD),
+            (512, 255, 768),
+        ] {
+            let code = encode_3d(x, y, z).unwrap();
+            assert_eq!(decode_3d(code), Morton3D { x, y, z });
+        }
+    }
+
+    #[test]
+    fn rejects_3d_out_of_range() {
+        assert!(matches!(
+            encode_3d(MAX_3D_COORD + 1, 0, 0),
+            Err(MortonError::CoordinateOutOfRange { axis: "x", .. })
+        ));
+        assert!(matches!(
+            encode_3d(0, MAX_3D_COORD + 1, 0),
+            Err(MortonError::CoordinateOutOfRange { axis: "y", .. })
+        ));
+        assert!(matches!(
+            encode_3d(0, 0, MAX_3D_COORD + 1),
+            Err(MortonError::CoordinateOutOfRange { axis: "z", .. })
+        ));
+    }
+}
