@@ -118,3 +118,58 @@ pub fn patrol_dash(inp: &DashInput) -> Result<DashOutput, String> {
         eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, heading: f64, max_speed: f64, dt: f64, radius: f64) -> DashInput {
+        DashInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: max_speed,
+            max_rate_rad_s: 1.0,
+            dt_s: dt,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn the_cap_limits_the_step() {
+        let out = patrol_dash(&sample(10.0, 0.2, 4.0, 2.0, 1.0)).unwrap();
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.eta_s - 0.5).abs() < 1e-12);
+        assert!(!out.reached);
+        assert!(!out.captured);
+        assert!((out.applied_rad - -0.2).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_open_cap_arrives_in_one_step() {
+        let out = patrol_dash(&sample(10.0, 0.0, 5.0, 4.0, 1.0)).unwrap();
+        assert!((out.speed_mps - 2.5).abs() < 1e-12);
+        assert!((out.x_m - 10.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!(out.reached);
+        assert!(out.captured);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn inside_the_radius_the_pose_stays() {
+        let out = patrol_dash(&sample(3.0, 0.2, 5.0, 1.0, 4.0)).unwrap();
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!((out.remaining_m - 3.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+}
