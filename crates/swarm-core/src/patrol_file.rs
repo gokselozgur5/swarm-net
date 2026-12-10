@@ -1,6 +1,8 @@
 //! An arrival on the order that left the station hands that station.
 
 use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_fetch::{patrol_fetch, FetchInput};
+use crate::patrol_handoff::{patrol_handoff, HandoffInput};
 use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
 
 /// Current pose, the orders already flown, the finished order, caps, and a tick for each step.
@@ -62,4 +64,89 @@ pub struct FileOutput {
     pub switch: bool,
     pub sector_id: Option<u32>,
     pub score: Option<f64>,
+}
+
+/// Hands the station only when the order that left the previous station was finished.
+pub fn patrol_file(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FileInput,
+    next: &[SectorCandidate],
+) -> Result<FileOutput, String> {
+    let fetched = patrol_fetch(
+        gate,
+        score,
+        &FetchInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            depart_x_m: inp.depart_x_m,
+            depart_y_m: inp.depart_y_m,
+            onward_x_m: inp.onward_x_m,
+            onward_y_m: inp.onward_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            steady_rate_rad_s: inp.steady_rate_rad_s,
+            depart_rate_rad_s: inp.depart_rate_rad_s,
+            bear_rate_rad_s: inp.bear_rate_rad_s,
+            onward_rate_rad_s: inp.onward_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            inch_dt_s: inp.inch_dt_s,
+            steady_dt_s: inp.steady_dt_s,
+            nest_dt_s: inp.nest_dt_s,
+            depart_dt_s: inp.depart_dt_s,
+            bear_dt_s: inp.bear_dt_s,
+            push_dt_s: inp.push_dt_s,
+            alight_dt_s: inp.alight_dt_s,
+            onward_dt_s: inp.onward_dt_s,
+            extend_dt_s: inp.extend_dt_s,
+            fetch_dt_s: inp.fetch_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    let (switch, sector_id, sector_score) = if fetched.onward && fetched.remaining_m == 0.0 {
+        let handed = patrol_handoff(
+            &HandoffInput {
+                x_m: fetched.x_m,
+                y_m: fetched.y_m,
+                target_x_m: inp.onward_x_m,
+                target_y_m: inp.onward_y_m,
+                radius_m: inp.radius_m,
+            },
+            score,
+            next,
+        )?;
+        (handed.switch, handed.sector_id, handed.score)
+    } else {
+        (false, None, None)
+    };
+    Ok(FileOutput {
+        x_m: fetched.x_m,
+        y_m: fetched.y_m,
+        heading_rad: fetched.heading_rad,
+        remaining_m: fetched.remaining_m,
+        onward: fetched.onward,
+        switch,
+        sector_id,
+        score: sector_score,
+    })
 }
