@@ -93,3 +93,43 @@ pub fn synthesize_led_frame(
     };
     Ok(LedFrame { r: rgb[0] * gain, g: rgb[1] * gain, b: rgb[2] * gain, waveform })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let cfg = LedPatternConfig::default();
+        assert!(synthesize_led_frame(LedStatusFlags::default(), -0.1, &cfg).is_err());
+        assert!(synthesize_led_frame(LedStatusFlags::default(), f64::NAN, &cfg).is_err());
+        assert!(synthesize_led_frame(LedStatusFlags::default(), f64::INFINITY, &cfg).is_err());
+        let bad_cfg = LedPatternConfig { duty_cycle: 1.5, ..cfg };
+        assert!(synthesize_led_frame(LedStatusFlags::default(), 0.0, &bad_cfg).is_err());
+    }
+
+    #[test]
+    fn failsafe_overrides_all_and_blinks() {
+        let cfg = LedPatternConfig::default();
+        let flags = LedStatusFlags { failsafe: true, low_battery: true, gps_lock: true, armed: true };
+        let on = synthesize_led_frame(flags, 0.0, &cfg).unwrap();
+        let off = synthesize_led_frame(flags, 0.2, &cfg).unwrap();
+        assert_eq!(on.waveform, LedWaveform::Blink);
+        assert_eq!((on.r, on.g, on.b), (1.0, 0.0, 0.0));
+        assert_eq!((off.r, off.g, off.b), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn armed_gps_solid_and_breathe_range() {
+        let cfg = LedPatternConfig::default();
+        let armed_gps = LedStatusFlags { armed: true, gps_lock: true, ..Default::default() };
+        let solid = synthesize_led_frame(armed_gps, 0.3, &cfg).unwrap();
+        assert_eq!(solid.waveform, LedWaveform::Solid);
+        assert_eq!((solid.r, solid.g, solid.b), (0.0, 1.0, 0.0));
+
+        let idle = LedStatusFlags::default();
+        let peak = synthesize_led_frame(idle, 1.0, &cfg).unwrap();
+        assert_eq!(peak.waveform, LedWaveform::Breathe);
+        assert!((peak.g - 0.5).abs() < 1e-12);
+    }
+}
