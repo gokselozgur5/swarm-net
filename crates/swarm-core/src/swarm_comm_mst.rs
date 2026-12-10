@@ -39,7 +39,10 @@ struct Dsu {
 
 impl Dsu {
     fn new(n: usize) -> Self {
-        Self { parent: (0..n).collect(), rank: vec![0; n] }
+        Self {
+            parent: (0..n).collect(),
+            rank: vec![0; n],
+        }
     }
 
     fn find(&mut self, mut x: usize) -> usize {
@@ -71,7 +74,11 @@ pub fn build_mst(positions: &[[f64; 3]], max_range_m: f64) -> Result<MstTopology
     validate_inputs(positions, max_range_m)?;
     let n = positions.len();
     if n == 0 {
-        return Ok(MstTopology { edges: Vec::new(), total_weight_m: 0.0, component_count: 0 });
+        return Ok(MstTopology {
+            edges: Vec::new(),
+            total_weight_m: 0.0,
+            component_count: 0,
+        });
     }
     let mut candidates = Vec::new();
     for i in 0..n {
@@ -81,11 +88,20 @@ pub fn build_mst(positions: &[[f64; 3]], max_range_m: f64) -> Result<MstTopology
             let dz = positions[i][2] - positions[j][2];
             let dist = (dx * dx + dy * dy + dz * dz).sqrt();
             if dist <= max_range_m {
-                candidates.push(MstEdge { u: i, v: j, distance_m: dist });
+                candidates.push(MstEdge {
+                    u: i,
+                    v: j,
+                    distance_m: dist,
+                });
             }
         }
     }
-    candidates.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m).then(a.u.cmp(&b.u)).then(a.v.cmp(&b.v)));
+    candidates.sort_by(|a, b| {
+        a.distance_m
+            .total_cmp(&b.distance_m)
+            .then(a.u.cmp(&b.u))
+            .then(a.v.cmp(&b.v))
+    });
     let mut dsu = Dsu::new(n);
     let mut edges = Vec::new();
     let mut total_weight_m = 0.0;
@@ -96,7 +112,11 @@ pub fn build_mst(positions: &[[f64; 3]], max_range_m: f64) -> Result<MstTopology
         }
     }
     let component_count = n - edges.len();
-    Ok(MstTopology { edges, total_weight_m, component_count })
+    Ok(MstTopology {
+        edges,
+        total_weight_m,
+        component_count,
+    })
 }
 
 #[cfg(test)]
@@ -117,7 +137,12 @@ mod tests {
 
     #[test]
     fn connected_3d_mst() {
-        let pos = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 20.0, 0.0], [0.0, 5.0, 0.0]];
+        let pos = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 20.0, 0.0],
+            [0.0, 5.0, 0.0],
+        ];
         let topo = build_mst(&pos, 50.0).unwrap();
         assert_eq!(topo.component_count, 1);
         assert_eq!(topo.edges.len(), 3);
@@ -127,7 +152,12 @@ mod tests {
 
     #[test]
     fn range_gating_splits_components() {
-        let pos = [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [100.0, 0.0, 0.0], [106.0, 0.0, 0.0]];
+        let pos = [
+            [0.0, 0.0, 0.0],
+            [5.0, 0.0, 0.0],
+            [100.0, 0.0, 0.0],
+            [106.0, 0.0, 0.0],
+        ];
         let topo = build_mst(&pos, 10.0).unwrap();
         assert_eq!(topo.component_count, 2);
         assert_eq!(topo.edges.len(), 2);
@@ -139,7 +169,10 @@ mod tests {
         assert_eq!(build_mst(&[], 0.0), Err(MstError::InvalidMaxRange));
         assert_eq!(build_mst(&[], -5.0), Err(MstError::InvalidMaxRange));
         assert_eq!(build_mst(&[], f64::NAN), Err(MstError::InvalidMaxRange));
-        assert_eq!(build_mst(&[], f64::INFINITY), Err(MstError::InvalidMaxRange));
+        assert_eq!(
+            build_mst(&[], f64::INFINITY),
+            Err(MstError::InvalidMaxRange)
+        );
         assert_eq!(
             build_mst(&[[0.0, 0.0, 0.0], [f64::NAN, 1.0, 2.0]], 50.0),
             Err(MstError::NonFinitePosition(1))
