@@ -132,3 +132,38 @@ def test_a_leg_that_does_not_fit_closes_at_zero():
     assert out.flued is False
     assert out.x_m == pytest.approx(48.0, abs=1e-12)
     assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_closes_at_zero():
+    out = patrol_flush(
+        _gate(),
+        _score(),
+        _sample(
+            1.0,
+            28.0,
+            0.0,
+            0.0,
+            0.0,
+            38.0,
+            0.0,
+            0.0,
+            0.0,
+            48.0,
+            0.0,
+            0.0,
+            0.0,
+            58.0,
+            0.0,
+            0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        [_juicy()],
+    )
+    assert out.flued is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
