@@ -20,7 +20,11 @@ pub struct GeohashBbox {
 }
 
 pub(crate) fn validate_coords(lat: f64, lon: f64) -> Result<(), GeohashError> {
-    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+    if !lat.is_finite()
+        || !lon.is_finite()
+        || !(-90.0..=90.0).contains(&lat)
+        || !(-180.0..=180.0).contains(&lon)
+    {
         return Err(GeohashError::InvalidCoordinate);
     }
     Ok(())
@@ -50,14 +54,26 @@ pub fn encode(lat: f64, lon: f64, precision: usize) -> Result<String, GeohashErr
     let mut out = String::with_capacity(precision);
     let (mut is_lon, mut bit, mut ch_idx) = (true, 0u8, 0usize);
     while out.len() < precision {
-        let mid = if is_lon { (lon_min + lon_max) * 0.5 } else { (lat_min + lat_max) * 0.5 };
+        let mid = if is_lon {
+            (lon_min + lon_max) * 0.5
+        } else {
+            (lat_min + lat_max) * 0.5
+        };
         let val = if is_lon { lon } else { lat };
         if val >= mid {
             ch_idx = (ch_idx << 1) | 1;
-            if is_lon { lon_min = mid; } else { lat_min = mid; }
+            if is_lon {
+                lon_min = mid;
+            } else {
+                lat_min = mid;
+            }
         } else {
             ch_idx <<= 1;
-            if is_lon { lon_max = mid; } else { lat_max = mid; }
+            if is_lon {
+                lon_max = mid;
+            } else {
+                lat_max = mid;
+            }
         }
         is_lon = !is_lon;
         bit += 1;
@@ -83,10 +99,18 @@ pub fn decode(hash: &str) -> Result<GeohashBbox, GeohashError> {
             let bit = (bits >> shift) & 1;
             if is_lon {
                 let mid = (lon_min + lon_max) * 0.5;
-                if bit == 1 { lon_min = mid; } else { lon_max = mid; }
+                if bit == 1 {
+                    lon_min = mid;
+                } else {
+                    lon_max = mid;
+                }
             } else {
                 let mid = (lat_min + lat_max) * 0.5;
-                if bit == 1 { lat_min = mid; } else { lat_max = mid; }
+                if bit == 1 {
+                    lat_min = mid;
+                } else {
+                    lat_max = mid;
+                }
             }
             is_lon = !is_lon;
         }
@@ -97,4 +121,47 @@ pub fn decode(hash: &str) -> Result<GeohashBbox, GeohashError> {
         lat_err: (lat_max - lat_min) * 0.5,
         lon_err: (lon_max - lon_min) * 0.5,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_known_coordinate() {
+        let hash = encode(37.7749, -122.4194, 8).unwrap();
+        assert_eq!(hash, "9q8yyk8y");
+        let bbox = decode(&hash).unwrap();
+        assert!((bbox.lat - 37.7749).abs() <= bbox.lat_err);
+        assert!((bbox.lon - (-122.4194)).abs() <= bbox.lon_err);
+    }
+
+    #[test]
+    fn rejects_invalid_coordinates_and_precision() {
+        assert_eq!(
+            encode(f64::NAN, 0.0, 5),
+            Err(GeohashError::InvalidCoordinate)
+        );
+        assert_eq!(
+            encode(0.0, f64::INFINITY, 5),
+            Err(GeohashError::InvalidCoordinate)
+        );
+        assert_eq!(encode(91.0, 0.0, 5), Err(GeohashError::InvalidCoordinate));
+        assert_eq!(encode(0.0, -181.0, 5), Err(GeohashError::InvalidCoordinate));
+        assert_eq!(encode(0.0, 0.0, 0), Err(GeohashError::InvalidPrecision));
+        assert_eq!(
+            encode(0.0, 0.0, MAX_PRECISION + 1),
+            Err(GeohashError::InvalidPrecision)
+        );
+    }
+
+    #[test]
+    fn rejects_empty_and_invalid_chars() {
+        assert_eq!(decode(""), Err(GeohashError::EmptyHash));
+        assert_eq!(decode("9q8ya"), Err(GeohashError::InvalidChar('a')));
+        assert_eq!(
+            decode("9Q8YYK8Y").unwrap().lat_err,
+            decode("9q8yyk8y").unwrap().lat_err
+        );
+    }
 }
