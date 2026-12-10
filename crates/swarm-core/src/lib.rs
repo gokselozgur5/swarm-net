@@ -717,8 +717,8 @@ pub use quat_slerp_interp::{
 };
 pub mod ecef_enu_transform;
 pub use ecef_enu_transform::{
-    ecef_to_enu, ecef_to_geodetic, enu_to_ecef, geodetic_to_ecef, validate_geodetic, CoordError,
-    EcefCoord, EnuCoord, GeodeticCoord, WGS84_A, WGS84_E2, WGS84_F,
+    ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
+    GeodeticCoord,
 };
 
 #[cfg(test)]
