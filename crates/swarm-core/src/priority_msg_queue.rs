@@ -58,7 +58,11 @@ impl<T> PriorityMsgQueue<T> {
     pub fn push(&mut self, priority: u8, payload: T) -> Option<PriorityMsg<T>> {
         let seq = self.next_seq;
         self.next_seq = self.next_seq.wrapping_add(1);
-        let incoming = PriorityMsg { priority, seq, payload };
+        let incoming = PriorityMsg {
+            priority,
+            seq,
+            payload,
+        };
 
         if self.items.len() < self.capacity {
             self.items.push(incoming);
@@ -109,7 +113,10 @@ mod tests {
 
     #[test]
     fn zero_capacity_is_rejected() {
-        assert_eq!(PriorityMsgQueue::<u8>::new(0).unwrap_err(), PriorityMsgError::ZeroCapacity);
+        assert_eq!(
+            PriorityMsgQueue::<u8>::new(0).unwrap_err(),
+            PriorityMsgError::ZeroCapacity
+        );
     }
 
     #[test]
