@@ -849,6 +849,8 @@ pub mod battery_failsafe_fsm;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
+pub mod telemetry_pool_alloc;
+pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
