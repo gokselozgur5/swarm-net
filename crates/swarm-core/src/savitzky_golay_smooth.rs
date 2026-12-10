@@ -42,7 +42,13 @@ pub fn validate_savgol_inputs(samples: &[f64], dt: f64) -> Result<(), SavgolErro
     Ok(())
 }
 
-const SG5_SMOOTH: [f64; 5] = [-3.0 / 35.0, 12.0 / 35.0, 17.0 / 35.0, 12.0 / 35.0, -3.0 / 35.0];
+const SG5_SMOOTH: [f64; 5] = [
+    -3.0 / 35.0,
+    12.0 / 35.0,
+    17.0 / 35.0,
+    12.0 / 35.0,
+    -3.0 / 35.0,
+];
 const SG5_DERIV: [f64; 5] = [-0.2, -0.1, 0.0, 0.1, 0.2];
 const SG7_SMOOTH: [f64; 7] = [
     -2.0 / 21.0,
@@ -94,5 +100,65 @@ pub fn savitzky_golay_smooth(
         smoothed.push(s_acc);
         derivative.push(d_acc / dt);
     }
-    Ok(SavgolResult { smoothed, derivative })
+    Ok(SavgolResult {
+        smoothed,
+        derivative,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_quadratic_preservation_and_derivative_5pt() {
+        let dt = 0.5;
+        let samples: Vec<f64> = (0..10)
+            .map(|i| {
+                let t = i as f64 * dt;
+                t * t + 2.0 * t + 1.0
+            })
+            .collect();
+        let res = savitzky_golay_smooth(&samples, SavgolWindow::Five, dt).unwrap();
+        for i in 2..8 {
+            let t = i as f64 * dt;
+            assert!((res.smoothed[i] - samples[i]).abs() < 1e-10);
+            assert!((res.derivative[i] - (2.0 * t + 2.0)).abs() < 1e-10);
+        }
+    }
+
+    #[test]
+    fn test_quadratic_preservation_and_derivative_7pt() {
+        let dt = 0.25;
+        let samples: Vec<f64> = (0..12)
+            .map(|i| {
+                let t = i as f64 * dt;
+                3.0 * t * t - t + 5.0
+            })
+            .collect();
+        let res = savitzky_golay_smooth(&samples, SavgolWindow::Seven, dt).unwrap();
+        for i in 3..9 {
+            let t = i as f64 * dt;
+            assert!((res.smoothed[i] - samples[i]).abs() < 1e-10);
+            assert!((res.derivative[i] - (6.0 * t - 1.0)).abs() < 1e-10);
+        }
+    }
+
+    #[test]
+    fn test_error_guards() {
+        assert_eq!(
+            SavgolWindow::from_usize(3),
+            Err(SavgolError::InvalidWindowSize(3))
+        );
+        assert_eq!(
+            savitzky_golay_smooth(&[1.0, 2.0], SavgolWindow::Five, 0.0),
+            Err(SavgolError::NonPositiveDt(0.0))
+        );
+        assert_eq!(
+            savitzky_golay_smooth(&[1.0, f64::NAN], SavgolWindow::Five, 0.1),
+            Err(SavgolError::NonFiniteInput)
+        );
+        let empty = savitzky_golay_smooth(&[], SavgolWindow::Five, 0.1).unwrap();
+        assert!(empty.smoothed.is_empty() && empty.derivative.is_empty());
+    }
 }
