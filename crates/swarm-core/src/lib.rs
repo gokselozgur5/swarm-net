@@ -750,6 +750,8 @@ pub use savitzky_golay_smooth::{
 };
 pub mod hampel_outlier_filter;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
+pub mod lead_lag_compensator;
+pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
