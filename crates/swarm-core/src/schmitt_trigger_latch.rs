@@ -101,3 +101,45 @@ impl SchmittTriggerLatch {
         Ok(TriggerEdge::None)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_rejects_invalid_inputs() {
+        assert!(SchmittConfig::new(f64::NAN, 1.0, 0.1, 0.1).is_err());
+        assert!(SchmittConfig::new(1.0, f64::INFINITY, 0.1, 0.1).is_err());
+        assert!(SchmittConfig::new(2.0, 1.0, 0.1, 0.1).is_err());
+        assert!(SchmittConfig::new(1.0, 1.0, 0.1, 0.1).is_err());
+        assert!(SchmittConfig::new(0.0, 1.0, -0.1, 0.1).is_err());
+        assert!(SchmittConfig::new(0.0, 1.0, 0.1, -0.1).is_err());
+    }
+
+    #[test]
+    fn hysteresis_and_dwell_prevent_chatter() {
+        let cfg = SchmittConfig::new(10.0, 20.0, 0.5, 0.3).unwrap();
+        let mut latch = SchmittTriggerLatch::new(cfg, false);
+        assert_eq!(latch.update(21.0, 0.25).unwrap(), TriggerEdge::None);
+        assert!(!latch.state());
+        assert_eq!(latch.update(15.0, 0.1).unwrap(), TriggerEdge::None);
+        assert_eq!(latch.update(20.0, 0.25).unwrap(), TriggerEdge::None);
+        assert_eq!(latch.update(20.0, 0.25).unwrap(), TriggerEdge::Rising);
+        assert!(latch.state());
+        assert_eq!(latch.update(15.0, 1.0).unwrap(), TriggerEdge::None);
+        assert_eq!(latch.update(10.0, 0.15).unwrap(), TriggerEdge::None);
+        assert_eq!(latch.update(9.0, 0.2).unwrap(), TriggerEdge::Falling);
+        assert!(!latch.state());
+    }
+
+    #[test]
+    fn update_rejects_non_finite_or_negative_dt() {
+        let cfg = SchmittConfig::new(0.0, 1.0, 0.0, 0.0).unwrap();
+        let mut latch = SchmittTriggerLatch::new(cfg, false);
+        assert!(latch.update(f64::NAN, 0.1).is_err());
+        assert!(latch.update(0.5, -0.1).is_err());
+        assert_eq!(latch.update(1.0, 0.0).unwrap(), TriggerEdge::Rising);
+        latch.reset(false);
+        assert!(!latch.state());
+    }
+}
