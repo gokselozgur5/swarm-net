@@ -109,3 +109,34 @@ fn rot(n: u32, x: &mut u32, y: &mut u32, rx: u32, ry: u32) {
         std::mem::swap(x, y);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_orders_and_bounds() {
+        for bad in [0, 1, 3, 6] {
+            assert_eq!(HilbertCurve2d::new(bad), Err(HilbertError::InvalidOrder(bad)));
+        }
+        let h = HilbertCurve2d::new(4).unwrap();
+        assert_eq!(h.xy_to_d(4, 0), Err(HilbertError::OutOfBounds { x: 4, y: 0, n: 4 }));
+        assert_eq!(h.d_to_xy(16), Err(HilbertError::DistanceOutOfBounds { d: 16, max_d: 16 }));
+    }
+
+    #[test]
+    fn roundtrip_and_unit_step_continuity() {
+        for n in [2_u32, 4, 8] {
+            let h = HilbertCurve2d::new(n).unwrap();
+            let mut prev = h.d_to_xy(0).unwrap();
+            assert_eq!(h.xy_to_d(prev.0, prev.1).unwrap(), 0);
+            for d in 1..h.max_distance() {
+                let cur = h.d_to_xy(d).unwrap();
+                assert_eq!(h.xy_to_d(cur.0, cur.1).unwrap(), d);
+                let manhattan = cur.0.abs_diff(prev.0) + cur.1.abs_diff(prev.1);
+                assert_eq!(manhattan, 1);
+                prev = cur;
+            }
+        }
+    }
+}
