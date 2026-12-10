@@ -92,6 +92,7 @@ pub mod ffi;
 pub mod fixed_lru_cache;
 pub mod fletcher16_checksum;
 pub mod flight_mode_guard;
+pub mod flight_event_log;
 pub mod flight_recorder;
 pub mod formation;
 pub mod formation_morph;
