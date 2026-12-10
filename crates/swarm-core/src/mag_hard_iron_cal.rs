@@ -57,3 +57,40 @@ pub fn validate_samples(
     }
     Ok((mins, maxs))
 }
+
+/// Computes hard-iron offset, axis-span scale factors, and sphericity score.
+pub fn calibrate_magnetometer(
+    samples: &[[f64; 3]],
+    cfg: &MagCalConfig,
+) -> Result<MagCalResult, MagCalError> {
+    let (mins, maxs) = validate_samples(samples, cfg)?;
+    let mut offset = [0.0; 3];
+    let mut half_spans = [0.0; 3];
+    for i in 0..3 {
+        offset[i] = 0.5 * (maxs[i] + mins[i]);
+        half_spans[i] = 0.5 * (maxs[i] - mins[i]);
+    }
+    let avg_half_span = (half_spans[0] + half_spans[1] + half_spans[2]) / 3.0;
+    let scale = [
+        avg_half_span / half_spans[0],
+        avg_half_span / half_spans[1],
+        avg_half_span / half_spans[2],
+    ];
+    let min_hs = half_spans[0].min(half_spans[1]).min(half_spans[2]);
+    let max_hs = half_spans[0].max(half_spans[1]).max(half_spans[2]);
+    let sphericity = (min_hs / max_hs).clamp(0.0, 1.0);
+    Ok(MagCalResult {
+        offset,
+        scale,
+        sphericity,
+    })
+}
+
+/// Applies hard-iron offset removal and axis-scale correction to a 3-axis sample.
+pub fn apply_mag_calibration(sample: [f64; 3], cal: &MagCalResult) -> [f64; 3] {
+    [
+        (sample[0] - cal.offset[0]) * cal.scale[0],
+        (sample[1] - cal.offset[1]) * cal.scale[1],
+        (sample[2] - cal.offset[2]) * cal.scale[2],
+    ]
+}
