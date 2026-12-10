@@ -166,6 +166,7 @@ pub mod payload_sling;
 pub mod pid;
 pub mod pitot_icing_failsafe;
 pub mod pitot_static_calibrator;
+pub mod pn_counter_crdt;
 pub mod poly_fence;
 pub mod prearm_safety_checker;
 pub mod propeller_efficiency;
