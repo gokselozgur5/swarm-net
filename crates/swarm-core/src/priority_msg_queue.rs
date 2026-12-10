@@ -102,3 +102,39 @@ impl<T> PriorityMsgQueue<T> {
             .unwrap_or(0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_capacity_is_rejected() {
+        assert_eq!(PriorityMsgQueue::<u8>::new(0).unwrap_err(), PriorityMsgError::ZeroCapacity);
+    }
+
+    #[test]
+    fn pops_highest_priority_with_fifo_tie_breaking() {
+        let mut q = PriorityMsgQueue::new(4).unwrap();
+        assert!(q.push(1, "low").is_none());
+        assert!(q.push(5, "high-1").is_none());
+        assert!(q.push(5, "high-2").is_none());
+        assert_eq!(q.pop().unwrap().payload, "high-1");
+        assert_eq!(q.pop().unwrap().payload, "high-2");
+        assert_eq!(q.pop().unwrap().payload, "low");
+        assert!(q.pop().is_none());
+    }
+
+    #[test]
+    fn drops_lowest_priority_when_full() {
+        let mut q = PriorityMsgQueue::new(2).unwrap();
+        q.push(2, "mid");
+        q.push(1, "low");
+        let evicted = q.push(5, "high").unwrap();
+        assert_eq!(evicted.payload, "low");
+        let rejected = q.push(2, "equal-incoming").unwrap();
+        assert_eq!(rejected.payload, "equal-incoming");
+        assert_eq!(q.dropped_count(), 2);
+        assert_eq!(q.pop().unwrap().payload, "high");
+        assert_eq!(q.pop().unwrap().payload, "mid");
+    }
+}
