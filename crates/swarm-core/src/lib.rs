@@ -84,6 +84,7 @@ pub mod deconflict_4d;
 pub mod delta_time_codec;
 pub mod dock;
 pub mod dock_scheduler;
+pub mod double_exp_smooth;
 pub mod dubins;
 pub mod edf_task_scheduler;
 pub mod ekf;
