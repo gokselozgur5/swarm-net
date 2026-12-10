@@ -72,6 +72,7 @@ pub mod corridor_crosstrack_err;
 pub mod cot;
 pub mod coulomb_counter_soc;
 pub mod crc32c_castagnoli;
+pub mod crc8_maxim_dallas;
 pub mod crsf_link_stats;
 pub mod cubic_bezier_path;
 pub mod cusum_change_detector;
