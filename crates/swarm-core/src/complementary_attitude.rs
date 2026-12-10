@@ -115,3 +115,70 @@ impl ComplementaryAttitudeFilter {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_validation_rejects_invalid_bounds() {
+        let bad_alpha = ComplementaryAttitudeConfig {
+            alpha: 1.2,
+            ..Default::default()
+        };
+        assert_eq!(
+            ComplementaryAttitudeFilter::new(bad_alpha),
+            Err(ComplementaryAttitudeError::InvalidAlpha)
+        );
+        let nan_alpha = ComplementaryAttitudeConfig {
+            alpha: f64::NAN,
+            ..Default::default()
+        };
+        assert_eq!(
+            ComplementaryAttitudeFilter::new(nan_alpha),
+            Err(ComplementaryAttitudeError::InvalidAlpha)
+        );
+        let bad_g = ComplementaryAttitudeConfig {
+            gravity: 0.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            ComplementaryAttitudeFilter::new(bad_g),
+            Err(ComplementaryAttitudeError::InvalidGravity)
+        );
+        let bad_gate = ComplementaryAttitudeConfig {
+            accel_gate_g: -0.1,
+            ..Default::default()
+        };
+        assert_eq!(
+            ComplementaryAttitudeFilter::new(bad_gate),
+            Err(ComplementaryAttitudeError::InvalidGate)
+        );
+    }
+
+    #[test]
+    fn update_rejects_bad_dt_and_non_finite_inputs() {
+        let mut f = ComplementaryAttitudeFilter::new(Default::default()).unwrap();
+        assert_eq!(
+            f.update(0.0, 0.0, 0.0, 0.0, 9.80665, 0.0),
+            Err(ComplementaryAttitudeError::NonPositiveDt)
+        );
+        assert_eq!(
+            f.update(f64::NAN, 0.0, 0.0, 0.0, 9.80665, 0.01),
+            Err(ComplementaryAttitudeError::NonFiniteInput)
+        );
+    }
+
+    #[test]
+    fn gates_out_accel_when_deviating_from_1g_and_resets() {
+        let mut f = ComplementaryAttitudeFilter::new(Default::default()).unwrap();
+        let s0 = f.update(0.0, 0.0, 0.0, 0.0, 9.80665, 0.01).unwrap();
+        assert!(s0.roll.abs() < 1e-9 && s0.pitch.abs() < 1e-9);
+        assert!((f.accel_trust(0.0, 0.0, 9.80665) - 1.0).abs() < 1e-9);
+        assert!(f.accel_trust(0.0, 0.0, 20.0).abs() < 1e-9);
+        let s1 = f.update(1.0, 0.0, 0.0, 20.0, 20.0, 0.1).unwrap();
+        assert!((s1.roll - 0.1).abs() < 1e-9);
+        f.reset();
+        assert_eq!(f.state(), AttitudeState::default());
+    }
+}
