@@ -99,6 +99,7 @@ pub mod geohash_bbox_codec;
 pub mod ghostmesh;
 pub mod gimbal;
 pub mod gimbal_horizon_lock;
+pub mod priority_msg_queue;
 pub mod gimbal_lead_pursuit;
 pub mod gimbal_stabilizer;
 pub mod glideslope;
