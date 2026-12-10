@@ -87,4 +87,51 @@ impl<K: PartialEq, V> FixedLruCache<K, V> {
             capacity: self.capacity,
         }
     }
+
+    /// Looks up `key`, promoting it to most-recently-used on hit.
+    pub fn get(&mut self, key: &K) -> Option<&V> {
+        if let Some(pos) = self.entries.iter().position(|(k, _)| k == key) {
+            self.hits += 1;
+            if pos > 0 {
+                if let Some(entry) = self.entries.remove(pos) {
+                    self.entries.push_front(entry);
+                }
+            }
+            self.entries.front().map(|(_, v)| v)
+        } else {
+            self.misses += 1;
+            None
+        }
+    }
+
+    /// Inserts or updates `key` as most-recently-used, returning any evicted `(K, V)`.
+    pub fn put(&mut self, key: K, value: V) -> Option<(K, V)> {
+        if let Some(pos) = self.entries.iter().position(|(k, _)| k == &key) {
+            self.entries.remove(pos);
+            self.entries.push_front((key, value));
+            return None;
+        }
+        let evicted = if self.entries.len() == self.capacity {
+            self.evictions += 1;
+            self.entries.pop_back()
+        } else {
+            None
+        };
+        self.entries.push_front((key, value));
+        evicted
+    }
+
+    /// Removes `key` if present and returns its value.
+    pub fn remove(&mut self, key: &K) -> Option<V> {
+        self.entries
+            .iter()
+            .position(|(k, _)| k == key)
+            .and_then(|pos| self.entries.remove(pos))
+            .map(|(_, v)| v)
+    }
+
+    /// Removes all entries from the cache without resetting counters.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
 }
