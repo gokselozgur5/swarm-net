@@ -78,3 +78,53 @@ impl PnCounterCrdt {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_empty_replica_id() {
+        let mut counter = PnCounterCrdt::new();
+        assert_eq!(counter.increment("", 1), Err(PnCounterError::EmptyReplicaId));
+        assert_eq!(counter.decrement("  ", 1), Err(PnCounterError::EmptyReplicaId));
+    }
+
+    #[test]
+    fn tracks_increments_decrements_and_negative_net_value() {
+        let mut counter = PnCounterCrdt::new();
+        counter.increment("uav-1", 10).unwrap();
+        counter.decrement("uav-1", 4).unwrap();
+        counter.decrement("uav-2", 9).unwrap();
+        assert_eq!(counter.value(), -3);
+    }
+
+    #[test]
+    fn merge_is_commutative_associative_and_idempotent() {
+        let mut a = PnCounterCrdt::new();
+        a.increment("r1", 5).unwrap();
+        a.decrement("r1", 2).unwrap();
+        let mut b = PnCounterCrdt::new();
+        b.increment("r2", 8).unwrap();
+        b.decrement("r1", 4).unwrap();
+        let mut c = PnCounterCrdt::new();
+        c.increment("r1", 7).unwrap();
+
+        let mut ab = a.clone();
+        ab.merge(&b);
+        let mut ba = b.clone();
+        ba.merge(&a);
+        assert_eq!(ab, ba);
+        let mut ab_c = ab.clone();
+        ab_c.merge(&c);
+        let mut bc = b.clone();
+        bc.merge(&c);
+        let mut a_bc = a.clone();
+        a_bc.merge(&bc);
+        assert_eq!(ab_c, a_bc);
+        let before = ab_c.clone();
+        ab_c.merge(&before);
+        assert_eq!(ab_c, before);
+        assert_eq!(ab_c.value(), 11);
+    }
+}
