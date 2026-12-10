@@ -28,3 +28,14 @@ pub fn validate_aim_heading(inp: &AimHeadingInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Bearing from the current pose to the target. On the target, the hold bearing is kept.
+pub fn patrol_aim_heading(inp: &AimHeadingInput) -> Result<f64, &'static str> {
+    validate_aim_heading(inp)?;
+    let dx = inp.target.x_m - inp.pose.x_m;
+    let dy = inp.target.y_m - inp.pose.y_m;
+    if dx == 0.0 && dy == 0.0 {
+        return Ok(inp.hold_rad);
+    }
+    Ok(dy.atan2(dx))
+}
