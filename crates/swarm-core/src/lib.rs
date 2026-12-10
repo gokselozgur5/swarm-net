@@ -246,6 +246,7 @@ pub mod patrol_flywrap;
 pub mod patrol_flywright;
 pub mod patrol_flywrite;
 pub mod patrol_flywrong;
+pub mod patrol_flywrought;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
