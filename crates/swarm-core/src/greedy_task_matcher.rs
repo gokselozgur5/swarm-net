@@ -133,7 +133,14 @@ mod tests {
         let costs = vec![vec![1.0, 12.0], vec![15.0, 20.0]];
         let res = greedy_match(&costs, Some(5.0)).unwrap();
         assert_eq!(res.assignments.len(), 1);
-        assert_eq!(res.assignments[0], TaskAssignment { uav_idx: 0, task_idx: 0, cost: 1.0 });
+        assert_eq!(
+            res.assignments[0],
+            TaskAssignment {
+                uav_idx: 0,
+                task_idx: 0,
+                cost: 1.0
+            }
+        );
         assert_eq!(res.total_cost, 1.0);
         assert_eq!(res.unassigned_tasks, vec![1]);
     }
@@ -158,10 +165,25 @@ mod tests {
 
     #[test]
     fn test_validation_errors() {
-        assert_eq!(greedy_match(&[vec![1.0], vec![1.0, 2.0]], None), Err(MatcherError::RaggedMatrix));
-        assert_eq!(greedy_match(&[vec![f64::NAN]], None), Err(MatcherError::NonFiniteCost));
-        assert_eq!(greedy_match(&[vec![f64::INFINITY]], None), Err(MatcherError::NonFiniteCost));
-        assert_eq!(greedy_match(&[vec![-1.0]], None), Err(MatcherError::NegativeCost));
-        assert_eq!(greedy_match(&[vec![1.0]], Some(0.0)), Err(MatcherError::NonPositiveMaxCost));
+        assert_eq!(
+            greedy_match(&[vec![1.0], vec![1.0, 2.0]], None),
+            Err(MatcherError::RaggedMatrix)
+        );
+        assert_eq!(
+            greedy_match(&[vec![f64::NAN]], None),
+            Err(MatcherError::NonFiniteCost)
+        );
+        assert_eq!(
+            greedy_match(&[vec![f64::INFINITY]], None),
+            Err(MatcherError::NonFiniteCost)
+        );
+        assert_eq!(
+            greedy_match(&[vec![-1.0]], None),
+            Err(MatcherError::NegativeCost)
+        );
+        assert_eq!(
+            greedy_match(&[vec![1.0]], Some(0.0)),
+            Err(MatcherError::NonPositiveMaxCost)
+        );
     }
 }
