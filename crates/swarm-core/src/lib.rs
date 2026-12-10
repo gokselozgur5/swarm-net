@@ -51,6 +51,7 @@ pub mod battery_thermal;
 pub mod bench_sim;
 pub mod biquad_notch_filter;
 pub mod blackbox_ring_buffer;
+pub mod bitfield_packer;
 pub mod boustrophedon;
 pub mod butterworth_biquad;
 pub mod buzzer_tone_queue;
