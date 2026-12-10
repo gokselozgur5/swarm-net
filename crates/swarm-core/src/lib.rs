@@ -814,6 +814,7 @@ pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
+pub mod firmware_semver_cmp;
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
