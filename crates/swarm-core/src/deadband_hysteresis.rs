@@ -71,3 +71,44 @@ impl DeadbandHysteresis {
         xs.iter().map(|&x| self.apply(x)).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_inputs() {
+        assert!(DeadbandHysteresis::new(-0.1, 1.0).is_err());
+        assert!(DeadbandHysteresis::new(1.0, 1.0).is_err());
+        assert!(DeadbandHysteresis::new(f64::NAN, 1.0).is_err());
+        assert!(DeadbandHysteresis::new(0.1, 0.0).is_err());
+        assert!(DeadbandHysteresis::new(0.1, f64::INFINITY).is_err());
+        let db = DeadbandHysteresis::new(0.1, 2.0).unwrap();
+        assert!(db.apply(f64::NAN).is_err());
+        assert!(db.apply(f64::NEG_INFINITY).is_err());
+    }
+
+    #[test]
+    fn applies_symmetric_deadband_clamp_and_rescaling() {
+        let db = DeadbandHysteresis::new(0.2, 10.0).unwrap();
+        assert_eq!(db.apply(0.0).unwrap(), 0.0);
+        assert_eq!(db.apply(0.2).unwrap(), 0.0);
+        assert_eq!(db.apply(-0.2).unwrap(), 0.0);
+        assert!((db.apply(0.6).unwrap() - 5.0).abs() < 1e-12);
+        assert!((db.apply(-0.6).unwrap() + 5.0).abs() < 1e-12);
+        assert!((db.apply(1.5).unwrap() - 10.0).abs() < 1e-12);
+        assert!((db.apply(-1.5).unwrap() + 10.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn applies_batch_and_propagates_error() {
+        let db = DeadbandHysteresis::new(0.2, 1.0).unwrap();
+        let out = db.apply_batch(&[-1.0, 0.0, 0.2, 0.6]).unwrap();
+        assert_eq!(out.len(), 4);
+        assert!((out[0] + 1.0).abs() < 1e-12);
+        assert_eq!(out[1], 0.0);
+        assert_eq!(out[2], 0.0);
+        assert!((out[3] - 0.5).abs() < 1e-12);
+        assert!(db.apply_batch(&[0.5, f64::NAN]).is_err());
+    }
+}

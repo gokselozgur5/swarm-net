@@ -81,6 +81,7 @@ pub mod crsf_link_stats;
 pub mod cubic_bezier_path;
 pub mod cusum_change_detector;
 pub mod cylinder_geofence;
+pub mod deadband_hysteresis;
 pub mod deconflict_4d;
 pub mod delta_time_codec;
 pub mod dock;
