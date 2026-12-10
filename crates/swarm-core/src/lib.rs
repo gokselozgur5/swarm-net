@@ -219,6 +219,7 @@ pub mod patrol_flip;
 pub mod patrol_flit;
 pub mod patrol_flock;
 pub mod patrol_flog;
+pub mod patrol_flop;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
