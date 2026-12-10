@@ -120,3 +120,99 @@ pub fn patrol_roost(
         score: sector_score,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(press_dt: f64, haul_dt: f64, inch_dt: f64, nest_dt: f64) -> RoostInput {
+        RoostInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: 8.0,
+            next_y_m: 10.0,
+            home_x_m: 8.0,
+            home_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            quit_rate_rad_s: 1.0,
+            true_rate_rad_s: 1.0,
+            steady_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            quit_dt_s: 1.0,
+            haul_dt_s: haul_dt,
+            true_dt_s: 1.0,
+            inch_dt_s: inch_dt,
+            steady_dt_s: 1.0,
+            nest_dt_s: nest_dt,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_finished_home_leg_hands_the_station() {
+        let out = patrol_roost(&gate(), &score(), &sample(2.0, 1.0, 1.0, 1.0), &[juicy()]).unwrap();
+        assert!(out.switch);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - (FRAC_PI_2 - 3.0)).abs() < 1e-12);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.score.unwrap() - 119.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_does_not_hand_the_station() {
+        let out = patrol_roost(&gate(), &score(), &sample(1.0, 0.0, 0.0, 0.0), &[juicy()]).unwrap();
+        assert!(!out.switch);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert_eq!(out.sector_id, None);
+        assert_eq!(out.score, None);
+    }
+
+    #[test]
+    fn an_arrival_that_was_already_home_hands_the_station() {
+        let out = patrol_roost(&gate(), &score(), &sample(2.0, 4.0, 0.0, 0.0), &[juicy()]).unwrap();
+        assert!(out.switch);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - (FRAC_PI_2 - 1.0)).abs() < 1e-12);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.score.unwrap() - 119.5).abs() < 1e-12);
+    }
+}
