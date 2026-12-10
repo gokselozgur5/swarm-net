@@ -193,6 +193,7 @@ pub mod patrol_glance;
 pub mod patrol_go;
 pub mod patrol_handoff;
 pub mod patrol_leg_tick;
+pub mod patrol_look;
 pub mod patrol_picture;
 pub mod patrol_recall;
 pub mod patrol_relief;
