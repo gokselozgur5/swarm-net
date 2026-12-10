@@ -117,11 +117,20 @@ mod tests {
     #[test]
     fn rejects_invalid_orders_and_bounds() {
         for bad in [0, 1, 3, 6] {
-            assert_eq!(HilbertCurve2d::new(bad), Err(HilbertError::InvalidOrder(bad)));
+            assert_eq!(
+                HilbertCurve2d::new(bad),
+                Err(HilbertError::InvalidOrder(bad))
+            );
         }
         let h = HilbertCurve2d::new(4).unwrap();
-        assert_eq!(h.xy_to_d(4, 0), Err(HilbertError::OutOfBounds { x: 4, y: 0, n: 4 }));
-        assert_eq!(h.d_to_xy(16), Err(HilbertError::DistanceOutOfBounds { d: 16, max_d: 16 }));
+        assert_eq!(
+            h.xy_to_d(4, 0),
+            Err(HilbertError::OutOfBounds { x: 4, y: 0, n: 4 })
+        );
+        assert_eq!(
+            h.d_to_xy(16),
+            Err(HilbertError::DistanceOutOfBounds { d: 16, max_d: 16 })
+        );
     }
 
     #[test]
