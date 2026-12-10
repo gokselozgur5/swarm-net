@@ -91,5 +91,61 @@ pub fn project_to_utm(lat_deg: f64, lon_deg: f64) -> Result<UtmProjection, UtmZo
         ('N', raw_northing)
     };
     let convergence_rad = (tan_lat * a_term / cos_lat).atan();
-    Ok(UtmProjection { zone, hemisphere, easting, northing, convergence_rad })
+    Ok(UtmProjection {
+        zone,
+        hemisphere,
+        easting,
+        northing,
+        convergence_rad,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_equator_central_meridian() {
+        let p = project_to_utm(0.0, 3.0).unwrap();
+        assert_eq!(p.zone, 31);
+        assert_eq!(p.hemisphere, 'N');
+        assert!((p.easting - 500_000.0).abs() < 1e-6);
+        assert!(p.northing.abs() < 1e-6);
+        assert!(p.convergence_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_southern_hemisphere_and_exceptions() {
+        let sydney = project_to_utm(-33.8688, 151.2093).unwrap();
+        assert_eq!(sydney.zone, 56);
+        assert_eq!(sydney.hemisphere, 'S');
+        assert!((sydney.easting - 334_369.0).abs() < 20.0);
+        assert!((sydney.northing - 6_250_948.0).abs() < 20.0);
+        assert_eq!(compute_utm_zone(60.0, 4.0), 32);
+        assert_eq!(compute_utm_zone(75.0, 15.0), 33);
+    }
+
+    #[test]
+    fn test_guards() {
+        assert_eq!(
+            project_to_utm(f64::NAN, 0.0),
+            Err(UtmZoneError::NonFiniteCoordinate)
+        );
+        assert_eq!(
+            project_to_utm(0.0, f64::INFINITY),
+            Err(UtmZoneError::NonFiniteCoordinate)
+        );
+        assert_eq!(
+            project_to_utm(84.1, 0.0),
+            Err(UtmZoneError::PolarLatitudeOutOfBounds)
+        );
+        assert_eq!(
+            project_to_utm(-80.1, 0.0),
+            Err(UtmZoneError::PolarLatitudeOutOfBounds)
+        );
+        assert_eq!(
+            project_to_utm(0.0, 180.1),
+            Err(UtmZoneError::LongitudeOutOfBounds)
+        );
+    }
 }
