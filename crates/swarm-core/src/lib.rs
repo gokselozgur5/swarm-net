@@ -231,6 +231,7 @@ pub mod terrain_nav;
 pub mod tether_winch;
 pub mod thermal;
 pub mod thermal_camera_hotspot;
+pub mod thermal_drift_table;
 pub mod thermal_runaway;
 pub mod tilt_comp_compass;
 pub mod touchdown_land_detector;
