@@ -97,6 +97,7 @@ pub mod glideslope;
 pub mod gnss_cn0_jam_detector;
 pub mod gossip;
 pub mod great_circle_nav;
+pub mod greedy_task_matcher;
 pub mod gyro_static_bias_cal;
 pub mod health;
 pub mod heartbeat_timeout_fsm;
