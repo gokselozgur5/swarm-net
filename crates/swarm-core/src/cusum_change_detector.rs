@@ -105,3 +105,47 @@ impl CusumDetector {
         self.samples
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> CusumConfig {
+        CusumConfig {
+            target_mean: 10.0,
+            slack: 0.5,
+            threshold: 3.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        assert_eq!(
+            CusumDetector::new(CusumConfig { target_mean: f64::NAN, ..cfg() }).unwrap_err(),
+            CusumError::NonFiniteInput
+        );
+        assert_eq!(
+            CusumDetector::new(CusumConfig { slack: -0.1, ..cfg() }).unwrap_err(),
+            CusumError::NegativeSlack
+        );
+        assert_eq!(
+            CusumDetector::new(CusumConfig { threshold: 0.0, ..cfg() }).unwrap_err(),
+            CusumError::NonPositiveThreshold
+        );
+    }
+
+    #[test]
+    fn detects_positive_and_negative_drift_and_resets() {
+        let mut det = CusumDetector::new(cfg()).unwrap();
+        assert_eq!(det.update(10.3).unwrap(), DriftDirection::None);
+        assert_eq!(det.update(12.0).unwrap(), DriftDirection::None);
+        assert_eq!(det.update(12.5).unwrap(), DriftDirection::Positive);
+        assert!(det.upper() > 3.0);
+        det.reset();
+        assert_eq!(det.samples(), 0);
+        assert_eq!(det.update(8.0).unwrap(), DriftDirection::None);
+        assert_eq!(det.update(7.5).unwrap(), DriftDirection::Negative);
+        assert_eq!(det.update(f64::INFINITY).unwrap_err(), CusumError::NonFiniteInput);
+        assert_eq!(det.samples(), 2);
+    }
+}
