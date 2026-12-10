@@ -104,6 +104,7 @@ pub mod imu_preint;
 pub mod iterm_relax_guard;
 pub mod jammer_loc;
 pub mod jamming;
+pub mod jitter_backoff_timer;
 pub mod lidar;
 pub mod lidar_ground_plane;
 pub mod link_budget;
