@@ -795,6 +795,10 @@ pub mod particle_resample_sys;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
+pub mod rms_schedulability;
+pub use rms_schedulability::{
+    validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
