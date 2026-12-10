@@ -356,5 +356,55 @@ mod tests {
         .unwrap();
         assert!(out.flywayed && out.switch && out.sector_id == Some(2));
         assert!((out.x_m - 78.0).abs() < 1e-12 && (out.score.unwrap() - 119.5).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12 && out.heading_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_does_not_hand() {
+        let out = patrol_flyworm(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flywayed && !out.switch && out.sector_id.is_none());
+        assert!((out.x_m - 68.0).abs() < 1e-12 && (out.remaining_m - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_does_not_hand() {
+        let out = patrol_flyworm(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 608.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flywayed && !out.switch && out.sector_id.is_none());
+        assert!((out.x_m - 58.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_does_not_hand_a_station() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flyworm(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flywayed && !out.switch && out.sector_id.is_none());
+        assert!((out.y_m - 8.0).abs() < 1e-12);
     }
 }
