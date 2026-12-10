@@ -350,4 +350,71 @@ mod tests {
         assert!(out.heading_rad.abs() < 1e-12);
         assert!(out.applied_rad.abs() < 1e-12);
     }
+
+    #[test]
+    fn a_leg_that_does_not_fit_stays() {
+        let out = patrol_flying(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 608.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flew);
+        assert!((out.x_m - 58.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_stays() {
+        let out = patrol_flying(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 608.0, 0.0,
+                0.0, 0.0, 68.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flew);
+        assert!((out.x_m - 48.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_stays_and_accepts_a_zero_flying() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flying(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flew);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_flying_on_a_live_remainder_is_rejected() {
+        let err = patrol_flying(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
 }
