@@ -150,7 +150,10 @@ mod tests {
         assert_eq!(parse_srec_line("01030000FC"), Err(SrecError::MissingStart));
         assert_eq!(parse_srec_line("S4030000FC"), Err(SrecError::InvalidType));
         assert_eq!(parse_srec_line("S1030000ZZ"), Err(SrecError::InvalidHex));
-        assert_eq!(parse_srec_line("S1040000FC"), Err(SrecError::LengthMismatch));
+        assert_eq!(
+            parse_srec_line("S1040000FC"),
+            Err(SrecError::LengthMismatch)
+        );
         assert_eq!(parse_srec_line("S103000000"), Err(SrecError::BadChecksum));
     }
 }
