@@ -46,3 +46,40 @@ pub fn step_patrol_yaw(inp: &YawStepInput) -> Result<YawStepOutput, String> {
         applied_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn yaw(heading: f64, error: f64, rate: f64, dt: f64) -> YawStepInput {
+        YawStepInput {
+            heading_rad: heading,
+            error_rad: error,
+            max_rate_rad_s: rate,
+            dt_s: dt,
+        }
+    }
+
+    #[test]
+    fn small_error_is_applied_in_full() {
+        let out = step_patrol_yaw(&yaw(0.0, 0.2, 1.0, 1.0)).unwrap();
+        assert!((out.applied_rad - 0.2).abs() < 1e-12);
+        assert!((out.heading_rad - 0.2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn large_error_is_clamped_to_the_rate() {
+        let out = step_patrol_yaw(&yaw(1.0, 2.0, 0.4, 0.5)).unwrap();
+        assert!((out.applied_rad - 0.2).abs() < 1e-12);
+        assert!((out.heading_rad - 1.2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_a_non_positive_rate() {
+        let err = step_patrol_yaw(&yaw(0.0, 0.1, 0.0, 1.0));
+        assert_eq!(
+            err,
+            Err("max_rate_rad_s must be finite and > 0".to_string())
+        );
+    }
+}
