@@ -145,6 +145,7 @@ pub mod magnetic_anomaly;
 pub mod magnetic_declination;
 pub mod mahony_ahrs_filter;
 pub mod mavlink;
+pub mod median_3_filter;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
 pub mod mesh_gossip_digest;
