@@ -228,6 +228,7 @@ pub mod swarm_partition_merge;
 pub mod swarm_quarantine;
 pub mod swarm_watchdog;
 pub mod tak_sender;
+pub mod task_watchdog_bank;
 pub mod tdma;
 pub mod tdma_slot_drift;
 pub mod telemetry;
