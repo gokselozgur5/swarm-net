@@ -210,6 +210,7 @@ pub mod patrol_order;
 pub mod patrol_pace;
 pub mod patrol_picture;
 pub mod patrol_press;
+pub mod patrol_quit;
 pub mod patrol_recall;
 pub mod patrol_recover;
 pub mod patrol_relay;
