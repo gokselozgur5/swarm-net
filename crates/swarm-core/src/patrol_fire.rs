@@ -1,6 +1,10 @@
 //! The next order leaves from the station just filed, not from the origin.
 
-use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_battery_gate::{BatteryGateConfig, PatrolBatteryDecision};
+use crate::patrol_capture::{evaluate_capture, CaptureInput, CapturePose};
+use crate::patrol_dash::{patrol_dash, DashInput};
+use crate::patrol_file::{patrol_file, FileInput, FileOutput};
+use crate::patrol_round_trip::{evaluate_round_trip, RoundTripInput};
 use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
 
 /// Current pose, the orders already flown, the next order, caps, and a tick for each step.
@@ -65,4 +69,134 @@ pub struct FireOutput {
     pub speed_mps: f64,
     pub remaining_m: f64,
     pub fired: bool,
+}
+
+fn stayed(filed: &FileOutput) -> FireOutput {
+    FireOutput {
+        x_m: filed.x_m,
+        y_m: filed.y_m,
+        heading_rad: filed.heading_rad,
+        applied_rad: 0.0,
+        speed_mps: 0.0,
+        remaining_m: filed.remaining_m,
+        fired: false,
+    }
+}
+
+/// Leaves the filed station only when the next leg still fits.
+pub fn patrol_fire(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FireInput,
+    next: &[SectorCandidate],
+) -> Result<FireOutput, String> {
+    let filed = patrol_file(
+        gate,
+        score,
+        &FileInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            depart_x_m: inp.depart_x_m,
+            depart_y_m: inp.depart_y_m,
+            onward_x_m: inp.onward_x_m,
+            onward_y_m: inp.onward_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            steady_rate_rad_s: inp.steady_rate_rad_s,
+            depart_rate_rad_s: inp.depart_rate_rad_s,
+            bear_rate_rad_s: inp.bear_rate_rad_s,
+            onward_rate_rad_s: inp.onward_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            inch_dt_s: inp.inch_dt_s,
+            steady_dt_s: inp.steady_dt_s,
+            nest_dt_s: inp.nest_dt_s,
+            depart_dt_s: inp.depart_dt_s,
+            bear_dt_s: inp.bear_dt_s,
+            push_dt_s: inp.push_dt_s,
+            alight_dt_s: inp.alight_dt_s,
+            onward_dt_s: inp.onward_dt_s,
+            extend_dt_s: inp.extend_dt_s,
+            fetch_dt_s: inp.fetch_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    if !filed.switch {
+        return Ok(stayed(&filed));
+    }
+    let pose = CapturePose {
+        x_m: filed.x_m,
+        y_m: filed.y_m,
+    };
+    let leg = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.fire_x_m,
+            y_m: inp.fire_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let home = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let trip = evaluate_round_trip(
+        gate,
+        &RoundTripInput {
+            leg_m: leg.distance_m,
+            home_m: home.distance_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )
+    .map_err(str::to_string)?;
+    if trip.decision != PatrolBatteryDecision::ContinuePatrol {
+        return Ok(stayed(&filed));
+    }
+    let dashed = patrol_dash(&DashInput {
+        x_m: filed.x_m,
+        y_m: filed.y_m,
+        target_x_m: inp.fire_x_m,
+        target_y_m: inp.fire_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: filed.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.fire_rate_rad_s,
+        dt_s: inp.fire_dt_s,
+        radius_m: inp.radius_m,
+    })?;
+    Ok(FireOutput {
+        x_m: dashed.x_m,
+        y_m: dashed.y_m,
+        heading_rad: dashed.heading_rad,
+        applied_rad: dashed.applied_rad,
+        speed_mps: dashed.speed_mps,
+        remaining_m: dashed.remaining_m,
+        fired: true,
+    })
 }
