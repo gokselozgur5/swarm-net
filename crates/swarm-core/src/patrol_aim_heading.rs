@@ -39,3 +39,36 @@ pub fn patrol_aim_heading(inp: &AimHeadingInput) -> Result<f64, &'static str> {
     }
     Ok(dy.atan2(dx))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn aim(x: f64, y: f64, tx: f64, ty: f64, hold: f64) -> AimHeadingInput {
+        AimHeadingInput {
+            pose: AimPose { x_m: x, y_m: y },
+            target: AimPose { x_m: tx, y_m: ty },
+            hold_rad: hold,
+        }
+    }
+
+    #[test]
+    fn bearing_is_from_the_current_pose() {
+        let east = patrol_aim_heading(&aim(2.0, -3.0, 5.0, -3.0, 1.0)).unwrap();
+        assert!(east.abs() < 1e-12);
+        let north = patrol_aim_heading(&aim(2.0, -3.0, 2.0, 1.0, 1.0)).unwrap();
+        assert!((north - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn coincident_pose_keeps_the_hold() {
+        let held = patrol_aim_heading(&aim(4.0, 5.0, 4.0, 5.0, -0.3)).unwrap();
+        assert!((held + 0.3).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_non_finite_pose() {
+        let err = patrol_aim_heading(&aim(f64::NAN, 0.0, 1.0, 0.0, 0.0));
+        assert_eq!(err, Err("pose must be finite"));
+    }
+}
