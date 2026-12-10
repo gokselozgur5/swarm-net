@@ -90,3 +90,54 @@ impl MissionIntervalTick {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_backward_clock() {
+        assert_eq!(
+            MissionIntervalTick::new(TickConfig {
+                period_sec: 0.0,
+                phase_offset_sec: 0.0
+            }),
+            Err(TickError::InvalidPeriod)
+        );
+        assert_eq!(
+            MissionIntervalTick::new(TickConfig {
+                period_sec: f64::NAN,
+                phase_offset_sec: 0.0
+            }),
+            Err(TickError::InvalidPeriod)
+        );
+        let mut sched = MissionIntervalTick::new(TickConfig {
+            period_sec: 1.0,
+            phase_offset_sec: 0.0,
+        })
+        .unwrap();
+        assert_eq!(sched.step(f64::INFINITY), Err(TickError::InvalidTimestamp));
+        assert!(sched.step(2.0).is_ok());
+        assert_eq!(sched.step(1.5), Err(TickError::ClockMovedBackward));
+    }
+
+    #[test]
+    fn tracks_phase_jitter_missed_ticks_and_next_deadline() {
+        let mut sched = MissionIntervalTick::new(TickConfig {
+            period_sec: 0.5,
+            phase_offset_sec: 1.0,
+        })
+        .unwrap();
+        let pre = sched.step(0.4).unwrap();
+        assert!(!pre.fired);
+        assert_eq!(pre.next_deadline_sec, 1.0);
+        let t0 = sched.step(1.05).unwrap();
+        assert!(t0.fired && t0.tick_index == 0 && t0.missed_ticks == 0);
+        assert!((t0.phase_jitter_sec - 0.05).abs() < 1e-12);
+        let same = sched.step(1.25).unwrap();
+        assert!(!same.fired && same.tick_index == 0);
+        let jump = sched.step(2.6).unwrap();
+        assert!(jump.fired && jump.tick_index == 3 && jump.missed_ticks == 2);
+        assert!((jump.next_deadline_sec - 3.0).abs() < 1e-12);
+    }
+}
