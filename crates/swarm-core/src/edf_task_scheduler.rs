@@ -80,3 +80,47 @@ pub fn select_next_task(tasks: &[EdfTask]) -> Option<EdfTask> {
         .copied()
         .min_by(|a, b| a.abs_deadline.total_cmp(&b.abs_deadline).then(a.id.cmp(&b.id)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_invalid_inputs() {
+        assert_eq!(EdfTask::new(1, 0.0, 1.0, 1.0), Err(EdfError::InvalidWcet));
+        assert_eq!(EdfTask::new(1, f64::NAN, 1.0, 1.0), Err(EdfError::InvalidWcet));
+        assert_eq!(EdfTask::new(1, 0.2, 0.0, 1.0), Err(EdfError::InvalidPeriod));
+        assert_eq!(EdfTask::new(1, 0.2, f64::INFINITY, 1.0), Err(EdfError::InvalidPeriod));
+        assert_eq!(EdfTask::new(1, 0.2, 1.0, -0.1), Err(EdfError::InvalidDeadline));
+    }
+
+    #[test]
+    fn test_utilization_and_schedulability() {
+        let ok = [
+            EdfTask::new(1, 1.0, 4.0, 4.0).unwrap(),
+            EdfTask::new(2, 2.0, 5.0, 5.0).unwrap(),
+        ];
+        let u = cpu_utilization(&ok).unwrap();
+        assert!((u - 0.65).abs() < 1e-12);
+        assert!(is_edf_schedulable(&ok).unwrap());
+
+        let overloaded = [
+            EdfTask::new(1, 3.0, 4.0, 4.0).unwrap(),
+            EdfTask::new(2, 2.0, 5.0, 5.0).unwrap(),
+        ];
+        assert!(!is_edf_schedulable(&overloaded).unwrap());
+    }
+
+    #[test]
+    fn test_deadline_miss_and_selection() {
+        let tasks = [
+            EdfTask::new(2, 0.5, 4.0, 3.0).unwrap(),
+            EdfTask::new(1, 0.5, 4.0, 3.0).unwrap(),
+            EdfTask::new(3, 0.5, 5.0, 5.0).unwrap(),
+        ];
+        assert!(!has_deadline_miss(&tasks, 3.0).unwrap());
+        assert!(has_deadline_miss(&tasks, 3.1).unwrap());
+        assert_eq!(select_next_task(&tasks).unwrap().id, 1);
+        assert_eq!(select_next_task(&[]), None);
+    }
+}
