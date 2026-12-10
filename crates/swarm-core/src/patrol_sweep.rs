@@ -76,3 +76,57 @@ pub fn patrol_sweep(inp: &SweepInput) -> Result<SweepOutput, String> {
         error_rad: seen.error_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, heading: f64, speed: f64, rate: f64, vx: f64, radius: f64) -> SweepInput {
+        SweepInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            speed_mps: speed,
+            max_rate_rad_s: rate,
+            dt_s: 1.0,
+            vx_mps: vx,
+            vy_mps: 0.0,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn glances_from_the_pose_the_stride_reached() {
+        let out = patrol_sweep(&sample(10.0, 0.2, 5.0, 1.0, 5.0, 1.0)).unwrap();
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+        assert!((out.applied_rad - -0.2).abs() < 1e-12);
+        assert!((out.remaining_m - 5.0).abs() < 1e-12);
+        assert!(!out.reached);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!((out.closure_mps - 5.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+        assert!((out.error_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arrival_is_captured_with_zero_eta() {
+        let out = patrol_sweep(&sample(4.0, 0.0, 5.0, 1.0, 0.0, 1.0)).unwrap();
+        assert!((out.x_m - 4.0).abs() < 1e-12);
+        assert!(out.reached);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!((out.distance_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_rate_is_rejected() {
+        let err = patrol_sweep(&sample(10.0, 0.2, 5.0, 0.0, 5.0, 1.0)).unwrap_err();
+        assert_eq!(err, "max_rate_rad_s must be finite and > 0");
+    }
+}
