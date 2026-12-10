@@ -55,6 +55,7 @@ pub mod cbf_3d;
 pub mod charging_dispatch_opt;
 pub mod checkpoint;
 pub mod clock_sync;
+pub mod cobs_serial_codec;
 pub mod cold_soak_preheat;
 pub mod comms_blackout;
 pub mod compass_soft_iron;
