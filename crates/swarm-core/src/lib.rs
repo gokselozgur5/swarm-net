@@ -810,7 +810,8 @@ pub use varint_zigzag_codec::{
 };
 pub mod slip_frame_codec;
 pub use slip_frame_codec::{
-    decode_escape_byte, SlipConfig, SlipError, SLIP_END, SLIP_ESC, SLIP_ESC_END, SLIP_ESC_ESC,
+    decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
+    SLIP_ESC_END, SLIP_ESC_ESC,
 };
 
 #[cfg(test)]
