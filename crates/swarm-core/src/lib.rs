@@ -778,6 +778,8 @@ pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
+pub mod ewma_variance_track;
+pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
