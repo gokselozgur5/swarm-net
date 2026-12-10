@@ -105,3 +105,62 @@ pub fn evaluate_rc_failsafe(
         yaw_norm: normalize_pwm(yaw_us, cfg),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_inputs() {
+        let mut cfg = RcFailsafeConfig {
+            pwm_min_us: 2000.0,
+            pwm_max_us: 1000.0,
+            ..Default::default()
+        };
+        assert!(validate_config(&cfg).is_err());
+        cfg.pwm_min_us = 1000.0;
+        cfg.timeout_sec = 0.0;
+        assert!(validate_config(&cfg).is_err());
+        assert!(evaluate_rc_failsafe(
+            &RcFailsafeConfig::default(),
+            f64::NAN,
+            1500.0,
+            1500.0,
+            1500.0,
+            0.1
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn triggers_throttle_failsafe_and_signal_timeout() {
+        let cfg = RcFailsafeConfig::default();
+        let low = evaluate_rc_failsafe(&cfg, 900.0, 1800.0, 1200.0, 1600.0, 0.1).unwrap();
+        assert!(low.in_failsafe);
+        assert_eq!(low.reason, Some("throttle_failsafe"));
+        assert_eq!(
+            (
+                low.throttle_norm,
+                low.roll_norm,
+                low.pitch_norm,
+                low.yaw_norm
+            ),
+            (-1.0, 0.0, 0.0, 0.0)
+        );
+
+        let timeout = evaluate_rc_failsafe(&cfg, 1500.0, 1800.0, 1200.0, 1600.0, 1.0).unwrap();
+        assert!(timeout.in_failsafe);
+        assert_eq!(timeout.reason, Some("signal_timeout"));
+    }
+
+    #[test]
+    fn normalizes_valid_channels_into_unit_range() {
+        let cfg = RcFailsafeConfig::default();
+        let out = evaluate_rc_failsafe(&cfg, 1500.0, 2000.0, 1000.0, 1500.0, 0.05).unwrap();
+        assert!(!out.in_failsafe);
+        assert_eq!(out.reason, None);
+        assert!((out.throttle_norm - 0.0).abs() < 1e-9);
+        assert!((out.roll_norm - 1.0).abs() < 1e-9);
+        assert!((out.pitch_norm + 1.0).abs() < 1e-9);
+    }
+}
