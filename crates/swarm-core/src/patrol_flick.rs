@@ -314,4 +314,16 @@ mod tests {
         assert!((out.y_m - 8.0).abs() < 1e-12);
         assert!((out.speed_mps - 0.0).abs() < 1e-12);
     }
+
+    #[test]
+    fn a_zero_flick_on_a_live_remainder_is_rejected() {
+        let err = patrol_flick(
+            &gate(),
+            &score(),
+            &sample(2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 0.0),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
 }
