@@ -50,3 +50,47 @@ pub fn validate_codeword(codeword: u8) -> Result<u8, HammingError> {
     }
     Ok(codeword)
 }
+
+/// Encodes a 4-bit data nibble (`0..=15`) into a 7-bit Hamming(7,4) codeword (`0..=127`).
+pub fn encode_nibble(nibble: u8) -> Result<u8, HammingError> {
+    let n = validate_nibble(nibble)?;
+    let d0 = n & 1;
+    let d1 = (n >> 1) & 1;
+    let d2 = (n >> 2) & 1;
+    let d3 = (n >> 3) & 1;
+
+    let p1 = d0 ^ d1 ^ d3;
+    let p2 = d0 ^ d2 ^ d3;
+    let p4 = d1 ^ d2 ^ d3;
+
+    Ok(p1 | (p2 << 1) | (d0 << 2) | (p4 << 3) | (d1 << 4) | (d2 << 5) | (d3 << 6))
+}
+
+/// Decodes a 7-bit Hamming(7,4) codeword (`0..=127`), correcting any single-bit flip.
+pub fn decode_codeword(codeword: u8) -> Result<HammingDecodeResult, HammingError> {
+    let cw = validate_codeword(codeword)?;
+
+    let s1 = ((cw >> 0) ^ (cw >> 2) ^ (cw >> 4) ^ (cw >> 6)) & 1;
+    let s2 = ((cw >> 1) ^ (cw >> 2) ^ (cw >> 5) ^ (cw >> 6)) & 1;
+    let s4 = ((cw >> 3) ^ (cw >> 4) ^ (cw >> 5) ^ (cw >> 6)) & 1;
+    let syndrome = s1 | (s2 << 1) | (s4 << 2);
+
+    let corrected = syndrome != 0;
+    let fixed = if corrected {
+        cw ^ (1 << (syndrome - 1))
+    } else {
+        cw
+    };
+
+    let d0 = (fixed >> 2) & 1;
+    let d1 = (fixed >> 4) & 1;
+    let d2 = (fixed >> 5) & 1;
+    let d3 = (fixed >> 6) & 1;
+    let nibble = d0 | (d1 << 1) | (d2 << 2) | (d3 << 3);
+
+    Ok(HammingDecodeResult {
+        nibble,
+        syndrome,
+        corrected,
+    })
+}
