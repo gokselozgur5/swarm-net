@@ -858,6 +858,8 @@ pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
+pub mod lrc_ascii_checksum;
+pub use lrc_ascii_checksum::{decode_hex_pair, validate_payload, LrcError};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
