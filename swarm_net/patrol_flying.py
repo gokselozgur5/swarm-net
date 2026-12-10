@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig
+from swarm_net.patrol_flyer import FlyerInput, patrol_flyer
+from swarm_net.patrol_pace import PaceInput, patrol_pace
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+from swarm_net.patrol_track_step import TrackPose, TrackStepInput, step_patrol_track
+
 
 @dataclass(frozen=True)
 class FlyingInput:
@@ -84,3 +90,112 @@ class FlyingOutput:
     speed_mps: float
     remaining_m: float
     flew: bool
+
+
+def patrol_flying(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlyingInput,
+    nxt: list[SectorCandidate],
+) -> FlyingOutput:
+    """Walk one more step toward the order the flyer already measured, from that pose."""
+    closed = patrol_flyer(
+        gate,
+        score,
+        FlyerInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.fire_x_m,
+            inp.fire_y_m,
+            inp.flip_x_m,
+            inp.flip_y_m,
+            inp.flue_x_m,
+            inp.flue_y_m,
+            inp.fly_x_m,
+            inp.fly_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.onward_rate_rad_s,
+            inp.fire_rate_rad_s,
+            inp.flip_rate_rad_s,
+            inp.flue_rate_rad_s,
+            inp.fly_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.onward_dt_s,
+            inp.extend_dt_s,
+            inp.fetch_dt_s,
+            inp.fire_dt_s,
+            inp.flash_dt_s,
+            inp.flick_dt_s,
+            inp.flip_dt_s,
+            inp.flock_dt_s,
+            inp.flop_dt_s,
+            inp.flue_dt_s,
+            inp.fluid_dt_s,
+            inp.flute_dt_s,
+            inp.fly_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if (not closed.flew) or closed.speed_mps == 0.0 or closed.remaining_m == 0.0:
+        return FlyingOutput(
+            closed.x_m,
+            closed.y_m,
+            closed.heading_rad,
+            closed.applied_rad,
+            closed.speed_mps,
+            closed.remaining_m,
+            closed.flew,
+        )
+    speed_mps = patrol_pace(PaceInput(closed.remaining_m, inp.flying_dt_s, inp.max_speed_mps))
+    stepped = step_patrol_track(
+        TrackStepInput(
+            TrackPose(closed.x_m, closed.y_m),
+            TrackPose(inp.fly_x_m, inp.fly_y_m),
+            speed_mps,
+            inp.flying_dt_s,
+        )
+    )
+    return FlyingOutput(
+        stepped.pose.x_m,
+        stepped.pose.y_m,
+        closed.heading_rad,
+        closed.applied_rad,
+        speed_mps,
+        stepped.remaining_m,
+        closed.flew,
+    )
