@@ -853,6 +853,11 @@ pub use battery_failsafe_fsm::{
 };
 pub mod telemetry_pool_alloc;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
+pub mod luhn_mod10_check;
+pub use luhn_mod10_check::{
+    append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
+    LuhnError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
