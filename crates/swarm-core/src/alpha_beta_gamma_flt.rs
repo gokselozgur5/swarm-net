@@ -44,7 +44,10 @@ impl AlphaBetaGammaFlt {
         if !(initial.pos.is_finite() && initial.vel.is_finite() && initial.acc.is_finite()) {
             return Err(AbgError::NonFiniteInput);
         }
-        Ok(Self { config, state: initial })
+        Ok(Self {
+            config,
+            state: initial,
+        })
     }
 
     pub fn state(&self) -> AbgState {
@@ -78,7 +81,10 @@ impl AlphaBetaGammaFlt {
             acc: pred.acc + (2.0 * self.config.gamma / (dt * dt)) * residual,
         };
         self.state = next;
-        Ok(AbgUpdate { state: next, residual })
+        Ok(AbgUpdate {
+            state: next,
+            residual,
+        })
     }
 }
 
@@ -88,27 +94,63 @@ mod tests {
 
     #[test]
     fn rejects_invalid_gains_and_non_finite_init() {
-        let bad_a = AbgConfig { alpha: 0.0, beta: 0.1, gamma: 0.01 };
-        assert_eq!(AlphaBetaGammaFlt::new(bad_a, AbgState::default()), Err(AbgError::InvalidGain));
-        let bad_g = AbgConfig { alpha: 0.5, beta: 0.1, gamma: f64::NAN };
-        assert_eq!(AlphaBetaGammaFlt::new(bad_g, AbgState::default()), Err(AbgError::InvalidGain));
-        let ok_cfg = AbgConfig { alpha: 0.5, beta: 0.2, gamma: 0.05 };
-        let bad_init = AbgState { pos: f64::INFINITY, vel: 0.0, acc: 0.0 };
-        assert_eq!(AlphaBetaGammaFlt::new(ok_cfg, bad_init), Err(AbgError::NonFiniteInput));
+        let bad_a = AbgConfig {
+            alpha: 0.0,
+            beta: 0.1,
+            gamma: 0.01,
+        };
+        assert_eq!(
+            AlphaBetaGammaFlt::new(bad_a, AbgState::default()),
+            Err(AbgError::InvalidGain)
+        );
+        let bad_g = AbgConfig {
+            alpha: 0.5,
+            beta: 0.1,
+            gamma: f64::NAN,
+        };
+        assert_eq!(
+            AlphaBetaGammaFlt::new(bad_g, AbgState::default()),
+            Err(AbgError::InvalidGain)
+        );
+        let ok_cfg = AbgConfig {
+            alpha: 0.5,
+            beta: 0.2,
+            gamma: 0.05,
+        };
+        let bad_init = AbgState {
+            pos: f64::INFINITY,
+            vel: 0.0,
+            acc: 0.0,
+        };
+        assert_eq!(
+            AlphaBetaGammaFlt::new(ok_cfg, bad_init),
+            Err(AbgError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn rejects_bad_dt_and_measurement() {
-        let cfg = AbgConfig { alpha: 0.5, beta: 0.2, gamma: 0.05 };
+        let cfg = AbgConfig {
+            alpha: 0.5,
+            beta: 0.2,
+            gamma: 0.05,
+        };
         let mut flt = AlphaBetaGammaFlt::new(cfg, AbgState::default()).unwrap();
         assert_eq!(flt.predict(0.0), Err(AbgError::NonPositiveDt));
         assert_eq!(flt.predict(f64::NAN), Err(AbgError::NonFiniteInput));
-        assert_eq!(flt.update(f64::NEG_INFINITY, 1.0), Err(AbgError::NonFiniteInput));
+        assert_eq!(
+            flt.update(f64::NEG_INFINITY, 1.0),
+            Err(AbgError::NonFiniteInput)
+        );
     }
 
     #[test]
     fn tracks_constant_acceleration_with_residual() {
-        let cfg = AbgConfig { alpha: 0.5, beta: 0.4, gamma: 0.1 };
+        let cfg = AbgConfig {
+            alpha: 0.5,
+            beta: 0.4,
+            gamma: 0.1,
+        };
         let mut flt = AlphaBetaGammaFlt::new(cfg, AbgState::default()).unwrap();
         let dt = 0.5;
         let mut last_res = f64::MAX;
