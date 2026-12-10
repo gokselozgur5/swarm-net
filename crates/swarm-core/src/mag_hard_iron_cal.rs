@@ -94,3 +94,46 @@ pub fn apply_mag_calibration(sample: [f64; 3], cal: &MagCalResult) -> [f64; 3] {
         (sample[2] - cal.offset[2]) * cal.scale[2],
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let cfg = MagCalConfig::default();
+        assert_eq!(calibrate_magnetometer(&[], &cfg), Err(MagCalError::EmptySamples));
+        assert_eq!(
+            calibrate_magnetometer(&[[f64::NAN, 0.0, 0.0]], &cfg),
+            Err(MagCalError::NonFiniteSample)
+        );
+        assert_eq!(
+            calibrate_magnetometer(&[[1.0, 1.0, 1.0], [2.0, 2.0, 1.0]], &cfg),
+            Err(MagCalError::DegenerateAxisSpan)
+        );
+        let bad_cfg = MagCalConfig { min_span: 0.0 };
+        assert_eq!(
+            calibrate_magnetometer(&[[0.0, 0.0, 0.0], [1.0, 1.0, 1.0]], &bad_cfg),
+            Err(MagCalError::InvalidMinSpan)
+        );
+    }
+
+    #[test]
+    fn calibrates_offset_scale_and_sphericity() {
+        let samples = [
+            [-8.0, 4.0, -2.0],
+            [12.0, 4.0, -2.0],
+            [2.0, -1.0, -2.0],
+            [2.0, 9.0, -2.0],
+            [2.0, 4.0, -7.0],
+            [2.0, 4.0, 3.0],
+        ];
+        let res = calibrate_magnetometer(&samples, &MagCalConfig::default()).unwrap();
+        assert_eq!(res.offset, [2.0, 4.0, -2.0]);
+        assert!((res.sphericity - 0.5).abs() < 1e-12);
+        let corrected = apply_mag_calibration([12.0, 9.0, 3.0], &res);
+        for v in corrected {
+            assert!((v - 20.0 / 3.0).abs() < 1e-12);
+        }
+    }
+}
