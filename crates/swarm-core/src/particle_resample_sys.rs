@@ -67,3 +67,52 @@ pub fn systematic_resample(weights: &[f64], offset: f64) -> Result<ResampleResul
         ess,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(
+            systematic_resample(&[], 0.5),
+            Err(ResampleError::EmptyWeights)
+        );
+        assert_eq!(
+            systematic_resample(&[0.0, 0.0], 0.5),
+            Err(ResampleError::ZeroWeightSum)
+        );
+        assert_eq!(
+            systematic_resample(&[1.0, -0.1], 0.5),
+            Err(ResampleError::InvalidWeight)
+        );
+        assert_eq!(
+            systematic_resample(&[f64::NAN, 1.0], 0.5),
+            Err(ResampleError::InvalidWeight)
+        );
+        assert_eq!(
+            systematic_resample(&[1.0, 1.0], 1.0),
+            Err(ResampleError::InvalidOffset)
+        );
+        assert_eq!(
+            systematic_resample(&[1.0, 1.0], -0.1),
+            Err(ResampleError::InvalidOffset)
+        );
+    }
+
+    #[test]
+    fn uniform_weights_yield_identity_and_max_ess() {
+        let res = systematic_resample(&[2.0, 2.0, 2.0, 2.0], 0.5).unwrap();
+        assert_eq!(res.indices, vec![0, 1, 2, 3]);
+        assert!((res.ess - 4.0).abs() < 1e-12);
+        let sum: f64 = res.normalized_weights.iter().sum();
+        assert!((sum - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn dominant_weight_concentrates_indices_and_lowers_ess() {
+        let res = systematic_resample(&[0.0, 0.9, 0.1, 0.0], 0.75).unwrap();
+        assert_eq!(res.indices, vec![1, 1, 1, 2]);
+        assert!((res.ess - (1.0 / 0.82)).abs() < 1e-12);
+    }
+}
