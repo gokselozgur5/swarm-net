@@ -41,3 +41,60 @@ pub(crate) fn char_to_bits(ch: char) -> Result<u8, GeohashError> {
         .map(|idx| idx as u8)
         .ok_or(GeohashError::InvalidChar(ch))
 }
+
+pub fn encode(lat: f64, lon: f64, precision: usize) -> Result<String, GeohashError> {
+    validate_coords(lat, lon)?;
+    validate_precision(precision)?;
+    let (mut lat_min, mut lat_max) = (-90.0_f64, 90.0_f64);
+    let (mut lon_min, mut lon_max) = (-180.0_f64, 180.0_f64);
+    let mut out = String::with_capacity(precision);
+    let (mut is_lon, mut bit, mut ch_idx) = (true, 0u8, 0usize);
+    while out.len() < precision {
+        let mid = if is_lon { (lon_min + lon_max) * 0.5 } else { (lat_min + lat_max) * 0.5 };
+        let val = if is_lon { lon } else { lat };
+        if val >= mid {
+            ch_idx = (ch_idx << 1) | 1;
+            if is_lon { lon_min = mid; } else { lat_min = mid; }
+        } else {
+            ch_idx <<= 1;
+            if is_lon { lon_max = mid; } else { lat_max = mid; }
+        }
+        is_lon = !is_lon;
+        bit += 1;
+        if bit == 5 {
+            out.push(BASE32[ch_idx] as char);
+            bit = 0;
+            ch_idx = 0;
+        }
+    }
+    Ok(out)
+}
+
+pub fn decode(hash: &str) -> Result<GeohashBbox, GeohashError> {
+    if hash.is_empty() {
+        return Err(GeohashError::EmptyHash);
+    }
+    let (mut lat_min, mut lat_max) = (-90.0_f64, 90.0_f64);
+    let (mut lon_min, mut lon_max) = (-180.0_f64, 180.0_f64);
+    let mut is_lon = true;
+    for ch in hash.chars() {
+        let bits = char_to_bits(ch)?;
+        for shift in (0..5).rev() {
+            let bit = (bits >> shift) & 1;
+            if is_lon {
+                let mid = (lon_min + lon_max) * 0.5;
+                if bit == 1 { lon_min = mid; } else { lon_max = mid; }
+            } else {
+                let mid = (lat_min + lat_max) * 0.5;
+                if bit == 1 { lat_min = mid; } else { lat_max = mid; }
+            }
+            is_lon = !is_lon;
+        }
+    }
+    Ok(GeohashBbox {
+        lat: (lat_min + lat_max) * 0.5,
+        lon: (lon_min + lon_max) * 0.5,
+        lat_err: (lat_max - lat_min) * 0.5,
+        lon_err: (lon_max - lon_min) * 0.5,
+    })
+}
