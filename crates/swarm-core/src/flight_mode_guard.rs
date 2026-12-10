@@ -107,3 +107,46 @@ impl FlightModeGuard {
         self.history.push(TransitionRecord { from, to, is_failsafe, reason });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_valid_transitions_when_sensors_healthy() {
+        let mut guard = FlightModeGuard::new(FlightMode::Manual, SensorHealth(SensorHealth::ALL), 8);
+        assert_eq!(guard.request_mode(FlightMode::Stabilize), Ok(FlightMode::Stabilize));
+        assert_eq!(guard.request_mode(FlightMode::Auto), Ok(FlightMode::Auto));
+        assert_eq!(guard.history.len(), 2);
+        assert!(!guard.history[0].is_failsafe);
+    }
+
+    #[test]
+    fn blocks_transition_when_required_sensor_unhealthy() {
+        let health = SensorHealth(SensorHealth::IMU | SensorHealth::RC_LINK);
+        let mut guard = FlightModeGuard::new(FlightMode::Stabilize, health, 4);
+        assert!(guard.request_mode(FlightMode::Loiter).is_err());
+        assert_eq!(guard.mode, FlightMode::Stabilize);
+        assert!(guard.history.is_empty());
+    }
+
+    #[test]
+    fn downgrades_automatically_on_sensor_loss() {
+        let mut guard = FlightModeGuard::new(FlightMode::Loiter, SensorHealth(SensorHealth::ALL), 2);
+        let downgraded = guard.update_health(SensorHealth(SensorHealth::IMU | SensorHealth::RC_LINK));
+        assert_eq!(downgraded, Some(FlightMode::Stabilize));
+        assert_eq!(guard.mode, FlightMode::Stabilize);
+        assert!(guard.history[0].is_failsafe);
+    }
+
+    #[test]
+    fn bounds_transition_history_to_max_history() {
+        let mut guard = FlightModeGuard::new(FlightMode::Manual, SensorHealth(SensorHealth::ALL), 2);
+        let _ = guard.request_mode(FlightMode::Stabilize);
+        let _ = guard.request_mode(FlightMode::AltHold);
+        let _ = guard.request_mode(FlightMode::Auto);
+        assert_eq!(guard.history.len(), 2);
+        assert_eq!(guard.history[0].to, FlightMode::AltHold);
+        assert_eq!(guard.history[1].to, FlightMode::Auto);
+    }
+}
