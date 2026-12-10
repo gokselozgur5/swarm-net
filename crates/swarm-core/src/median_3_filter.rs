@@ -43,4 +43,66 @@ impl Median3Filter {
             Err(MedianFilterError::NonFiniteInput)
         }
     }
+
+    /// Resets the internal ring buffer and sample history.
+    pub fn reset(&mut self) {
+        self.buf = [0.0; 5];
+        self.head = 0;
+        self.count = 0;
+        self.last_valid = None;
+    }
+
+    /// Returns the most recent filtered output, if any.
+    pub fn last_valid(&self) -> Option<f64> {
+        self.last_valid
+    }
+
+    /// Pushes one sample and returns the streaming median.
+    pub fn update(&mut self, sample: f64) -> Result<f64, MedianFilterError> {
+        let val = Self::validate_sample(sample)?;
+        let cap = match self.window {
+            MedianWindow::Three => 3,
+            MedianWindow::Five => 5,
+        };
+        self.buf[self.head] = val;
+        self.head = (self.head + 1) % cap;
+        if self.count < cap {
+            self.count += 1;
+        }
+        let out = match self.count {
+            1 => val,
+            2 => 0.5 * (self.buf[0] + self.buf[1]),
+            3..=4 => median3(self.buf[0], self.buf[1], self.buf[2]),
+            _ => median5(self.buf),
+        };
+        self.last_valid = Some(out);
+        Ok(out)
+    }
+}
+
+#[inline]
+fn median3(a: f64, b: f64, c: f64) -> f64 {
+    a.max(b).min(c).max(a.min(b))
+}
+
+#[inline]
+fn sort_pair(a: &mut f64, b: &mut f64) {
+    let (lo, hi) = (a.min(*b), a.max(*b));
+    *a = lo;
+    *b = hi;
+}
+
+#[inline]
+fn median5(mut v: [f64; 5]) -> f64 {
+    sort_pair(&mut v[0], &mut v[1]);
+    sort_pair(&mut v[3], &mut v[4]);
+    if v[0] > v[3] {
+        v.swap(0, 3);
+        v.swap(1, 4);
+    }
+    sort_pair(&mut v[1], &mut v[2]);
+    if v[1] > v[3] {
+        v.swap(1, 3);
+    }
+    median3(v[2], v[3], v[4])
 }
