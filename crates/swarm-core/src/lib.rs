@@ -33,6 +33,7 @@ pub mod airspace_notam;
 pub mod airspeed_cal;
 pub mod alpha_beta_gamma_flt;
 pub mod alpha_beta_tracker;
+pub mod angle_wrap_math;
 pub mod apriltag;
 pub mod archimedean_sar_spiral;
 pub mod auction;
