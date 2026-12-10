@@ -1,6 +1,8 @@
 //! Closing speed of the extra step off the claimed station.
 
 use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_closure::{evaluate_closure, ClosureInput, ClosurePose};
+use crate::patrol_extend::{patrol_extend, ExtendInput};
 use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
 
 /// Current pose, the orders already flown, the next order, caps, and a tick for each step.
@@ -61,4 +63,94 @@ pub struct FerryOutput {
     pub remaining_m: f64,
     pub onward: bool,
     pub closure_mps: f64,
+}
+
+/// Reads the closing speed of the extra step toward the same order.
+pub fn patrol_ferry(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FerryInput,
+    next: &[SectorCandidate],
+) -> Result<FerryOutput, String> {
+    let stepped = patrol_extend(
+        gate,
+        score,
+        &ExtendInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            depart_x_m: inp.depart_x_m,
+            depart_y_m: inp.depart_y_m,
+            onward_x_m: inp.onward_x_m,
+            onward_y_m: inp.onward_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            quit_rate_rad_s: inp.quit_rate_rad_s,
+            true_rate_rad_s: inp.true_rate_rad_s,
+            steady_rate_rad_s: inp.steady_rate_rad_s,
+            depart_rate_rad_s: inp.depart_rate_rad_s,
+            bear_rate_rad_s: inp.bear_rate_rad_s,
+            onward_rate_rad_s: inp.onward_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            press_dt_s: inp.press_dt_s,
+            quit_dt_s: inp.quit_dt_s,
+            haul_dt_s: inp.haul_dt_s,
+            true_dt_s: inp.true_dt_s,
+            inch_dt_s: inp.inch_dt_s,
+            steady_dt_s: inp.steady_dt_s,
+            nest_dt_s: inp.nest_dt_s,
+            depart_dt_s: inp.depart_dt_s,
+            bear_dt_s: inp.bear_dt_s,
+            push_dt_s: inp.push_dt_s,
+            alight_dt_s: inp.alight_dt_s,
+            onward_dt_s: inp.onward_dt_s,
+            extend_dt_s: inp.extend_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+        next,
+    )?;
+    let (vx_mps, vy_mps) = if stepped.remaining_m == 0.0 || stepped.speed_mps == 0.0 {
+        (0.0, 0.0)
+    } else {
+        let scale = stepped.speed_mps / stepped.remaining_m;
+        (
+            (inp.onward_x_m - stepped.x_m) * scale,
+            (inp.onward_y_m - stepped.y_m) * scale,
+        )
+    };
+    let closing = evaluate_closure(&ClosureInput {
+        pose: ClosurePose {
+            x_m: stepped.x_m,
+            y_m: stepped.y_m,
+        },
+        target: ClosurePose {
+            x_m: inp.onward_x_m,
+            y_m: inp.onward_y_m,
+        },
+        vx_mps,
+        vy_mps,
+    })
+    .map_err(str::to_string)?;
+    Ok(FerryOutput {
+        x_m: stepped.x_m,
+        y_m: stepped.y_m,
+        heading_rad: stepped.heading_rad,
+        applied_rad: stepped.applied_rad,
+        speed_mps: stepped.speed_mps,
+        remaining_m: stepped.remaining_m,
+        onward: stepped.onward,
+        closure_mps: closing.closure_mps,
+    })
 }
