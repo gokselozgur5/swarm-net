@@ -741,6 +741,10 @@ pub use circuit_breaker_fsm::{
 };
 pub mod leaky_bucket_queue;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
+pub mod savitzky_golay_smooth;
+pub use savitzky_golay_smooth::{
+    savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
