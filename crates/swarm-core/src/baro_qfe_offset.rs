@@ -103,3 +103,37 @@ impl BaroQfeCalibrator {
         Ok((t_k / LAPSE_RATE_K_PER_M) * (1.0 - (p / eff_qfe).powf(HYPSOMETRIC_EXP)))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tare_and_zero_agl_at_takeoff() {
+        let mut cal = BaroQfeCalibrator::new(BaroQfeConfig::default()).unwrap();
+        assert_eq!(cal.agl_meters(101_325.0, 15.0), Err(BaroQfeError::NotCalibrated));
+        cal.tare(101_325.0, 15.0).unwrap();
+        assert!(cal.agl_meters(101_325.0, 15.0).unwrap().abs() < 1e-9);
+    }
+
+    #[test]
+    fn hypsometric_climb_and_drift_compensation() {
+        let cfg = BaroQfeConfig { temp_drift_pa_per_c: 2.0, max_bias_shift_pa: 50.0 };
+        let mut cal = BaroQfeCalibrator::new(cfg).unwrap();
+        cal.tare(100_000.0, 20.0).unwrap();
+        let climb = cal.agl_meters(98_800.0, 20.0).unwrap();
+        assert!(climb > 95.0 && climb < 110.0);
+        assert_eq!(cal.apply_bias_shift(80.0).unwrap(), 50.0);
+        let agl_warm = cal.agl_meters(100_070.0, 30.0).unwrap();
+        assert!(agl_warm.abs() < 1e-6);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        let mut cal = BaroQfeCalibrator::new(BaroQfeConfig::default()).unwrap();
+        assert_eq!(cal.tare(f64::NAN, 15.0), Err(BaroQfeError::InvalidPressure));
+        assert_eq!(cal.tare(0.0, 15.0), Err(BaroQfeError::InvalidPressure));
+        assert_eq!(cal.tare(101_325.0, -273.15), Err(BaroQfeError::InvalidTemperature));
+        assert_eq!(cal.apply_bias_shift(f64::INFINITY), Err(BaroQfeError::InvalidPressure));
+    }
+}
