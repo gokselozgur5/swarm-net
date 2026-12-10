@@ -70,6 +70,7 @@ pub mod crsf_link_stats;
 pub mod cubic_bezier_path;
 pub mod cusum_change_detector;
 pub mod deconflict_4d;
+pub mod delta_time_codec;
 pub mod dock;
 pub mod dock_scheduler;
 pub mod dubins;
