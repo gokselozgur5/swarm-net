@@ -859,7 +859,10 @@ pub use luhn_mod10_check::{
     LuhnError,
 };
 pub mod lrc_ascii_checksum;
-pub use lrc_ascii_checksum::{decode_hex_pair, validate_payload, LrcError};
+pub use lrc_ascii_checksum::{
+    append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, validate_payload,
+    verify_ascii_frame, verify_lrc, LrcError,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
