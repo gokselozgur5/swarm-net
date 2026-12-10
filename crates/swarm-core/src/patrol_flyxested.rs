@@ -406,4 +406,90 @@ mod tests {
             headwind_factor: 1.0,
         }
     }
+
+    #[test]
+    fn a_snapped_order_hands_the_station() {
+        let out = patrol_flyxested(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+                1.0, 108.0, 1.0, 1.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.flyxed && out.switch && out.sector_id == Some(2));
+        assert!((out.x_m - 108.0).abs() < 1e-12 && (out.score.unwrap() - 119.5).abs() < 1e-12);
+        assert!(out.remaining_m.abs() < 1e-12 && out.heading_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_does_not_hand() {
+        let out = patrol_flyxested(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+                1.0, 608.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyxed && !out.switch && out.sector_id.is_none());
+        assert!((out.x_m - 98.0).abs() < 1e-12 && out.remaining_m.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_does_not_hand() {
+        let out = patrol_flyxested(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0,
+                0.0, 0.0, 108.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyxed && !out.switch && out.sector_id.is_none());
+        assert!((out.x_m - 68.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_does_not_hand_a_station() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0, 0.0,
+            0.0, 108.0, 0.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flyxested(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flyxed && !out.switch && out.sector_id.is_none());
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_flyxest_on_a_live_remainder_is_rejected() {
+        let err = patrol_flyxested(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+                1.0, 108.0, 1.0, 1.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
 }
