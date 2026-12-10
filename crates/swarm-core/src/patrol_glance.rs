@@ -57,3 +57,49 @@ pub fn patrol_glance(inp: &GlanceInput) -> Result<GlanceOutput, String> {
         error_rad: steered.error_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, vx: f64, heading: f64, radius: f64) -> GlanceInput {
+        GlanceInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            vx_mps: vx,
+            vy_mps: 0.0,
+            heading_rad: heading,
+            hold_rad: 0.0,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn reads_range_and_the_heading_error() {
+        let out = patrol_glance(&sample(10.0, 4.0, 0.1, 1.0)).unwrap();
+        assert!((out.distance_m - 10.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 2.5).abs() < 1e-12);
+        assert!((out.aim_rad - 0.0).abs() < 1e-12);
+        assert!((out.error_rad - -0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_capture_reports_zero_eta() {
+        let out = patrol_glance(&sample(3.0, 0.0, 0.0, 4.0)).unwrap();
+        assert!(out.captured);
+        assert!((out.distance_m - 3.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+        assert!((out.error_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn stopped_outside_is_rejected() {
+        let err = patrol_glance(&sample(10.0, 0.0, 0.0, 1.0)).unwrap_err();
+        assert_eq!(err, "speed_mps must be > 0 when remaining_m > 0");
+    }
+}
