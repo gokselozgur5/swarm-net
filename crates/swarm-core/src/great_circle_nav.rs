@@ -102,3 +102,37 @@ pub fn cross_track_distance_m(
     let theta12 = initial_bearing_deg(start, end).to_radians();
     Ok((d13.sin() * (theta13 - theta12).sin()).clamp(-1.0, 1.0).asin() * r)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(GeoPoint::new(f64::NAN, 0.0), Err(NavError::NonFiniteInput));
+        assert_eq!(GeoPoint::new(91.0, 0.0), Err(NavError::LatitudeOutOfRange));
+        assert_eq!(GeoPoint::new(0.0, -181.0), Err(NavError::LongitudeOutOfRange));
+        let p = GeoPoint::new(0.0, 0.0).unwrap();
+        assert_eq!(haversine_distance_m(p, p, 0.0), Err(NavError::InvalidRadius));
+    }
+
+    #[test]
+    fn haversine_and_bearings_known_points() {
+        let a = GeoPoint::new(0.0, 0.0).unwrap();
+        let b = GeoPoint::new(0.0, 1.0).unwrap();
+        let d = haversine_distance_m(a, b, EARTH_RADIUS_M).unwrap();
+        assert!((d - 111_195.0).abs() < 100.0);
+        assert!((initial_bearing_deg(a, b) - 90.0).abs() < 1e-6);
+        assert!((final_bearing_deg(a, b) - 90.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn destination_and_cross_track_roundtrip() {
+        let start = GeoPoint::new(37.7749, -122.4194).unwrap();
+        let dest = destination_point(start, 45.0, 10_000.0, EARTH_RADIUS_M).unwrap();
+        let dist = haversine_distance_m(start, dest, EARTH_RADIUS_M).unwrap();
+        assert!((dist - 10_000.0).abs() < 1e-3);
+        let xtd = cross_track_distance_m(start, dest, dest, EARTH_RADIUS_M).unwrap();
+        assert!(xtd.abs() < 1e-3);
+    }
+}
