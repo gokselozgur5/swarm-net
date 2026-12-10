@@ -47,4 +47,37 @@ impl DeadReckoning2D {
     pub fn state(&self) -> DeadReckoningState {
         self.state
     }
+
+    /// Advances dead-reckoned position and uncertainty over `dt_s`.
+    pub fn step(
+        &mut self,
+        airspeed_mps: f64,
+        heading_rad: f64,
+        wind_x_mps: f64,
+        wind_y_mps: f64,
+        dt_s: f64,
+    ) -> Result<DeadReckoningState, DeadReckoningError> {
+        if !dt_s.is_finite() || dt_s <= 0.0 {
+            return Err(DeadReckoningError::InvalidTimeStep);
+        }
+        if !airspeed_mps.is_finite() || !heading_rad.is_finite() || !wind_x_mps.is_finite() || !wind_y_mps.is_finite() {
+            return Err(DeadReckoningError::InvalidInput);
+        }
+        let vx = airspeed_mps * heading_rad.cos() + wind_x_mps;
+        let vy = airspeed_mps * heading_rad.sin() + wind_y_mps;
+        self.state.x_m += vx * dt_s;
+        self.state.y_m += vy * dt_s;
+        self.state.uncertainty_m += self.config.drift_rate_mps * dt_s;
+        self.state.elapsed_s += dt_s;
+        Ok(self.state)
+    }
+
+    /// Resets position and uncertainty on a valid GPS fix.
+    pub fn reset_fix(&mut self, x_m: f64, y_m: f64, uncertainty_m: f64) -> Result<DeadReckoningState, DeadReckoningError> {
+        if !x_m.is_finite() || !y_m.is_finite() || !uncertainty_m.is_finite() || uncertainty_m < 0.0 {
+            return Err(DeadReckoningError::InvalidInput);
+        }
+        self.state = DeadReckoningState { x_m, y_m, uncertainty_m, elapsed_s: 0.0 };
+        Ok(self.state)
+    }
 }
