@@ -803,6 +803,8 @@ pub use rms_schedulability::{
 };
 pub mod rle_telemetry_codec;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
+pub mod varint_zigzag_codec;
+pub use varint_zigzag_codec::{CodecError, MAX_VARINT64_BYTES};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
