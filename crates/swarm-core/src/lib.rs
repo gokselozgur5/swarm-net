@@ -170,6 +170,7 @@ pub mod reliable_ack_window;
 pub mod replay;
 pub mod rf_link_handover;
 pub mod rf_prop;
+pub mod rls_param_estimator;
 pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rssi_kalman_smoother;
