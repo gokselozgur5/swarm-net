@@ -70,7 +70,12 @@ impl CylinderGeofence {
         Ok(Self { config })
     }
 
-    pub fn classify(&self, x: f64, y: f64, alt: f64) -> Result<GeofenceStatus, CylinderGeofenceError> {
+    pub fn classify(
+        &self,
+        x: f64,
+        y: f64,
+        alt: f64,
+    ) -> Result<GeofenceStatus, CylinderGeofenceError> {
         if !x.is_finite() || !y.is_finite() || !alt.is_finite() {
             return Err(CylinderGeofenceError::NonFiniteInput);
         }
@@ -126,10 +131,35 @@ mod tests {
     #[test]
     fn rejects_invalid_configs() {
         let base = fence().config;
-        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { radius: 0.0, ..base }), Err(CylinderGeofenceError::NonPositiveRadius));
-        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { min_alt: 100.0, max_alt: 100.0, ..base }), Err(CylinderGeofenceError::InvertedAltitudeBounds));
-        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { brake_margin: 50.0, ..base }), Err(CylinderGeofenceError::InvalidBrakeMargin));
-        assert_eq!(CylinderGeofence::new(CylinderGeofenceConfig { center_x: f64::NAN, ..base }), Err(CylinderGeofenceError::NonFiniteInput));
+        assert_eq!(
+            CylinderGeofence::new(CylinderGeofenceConfig {
+                radius: 0.0,
+                ..base
+            }),
+            Err(CylinderGeofenceError::NonPositiveRadius)
+        );
+        assert_eq!(
+            CylinderGeofence::new(CylinderGeofenceConfig {
+                min_alt: 100.0,
+                max_alt: 100.0,
+                ..base
+            }),
+            Err(CylinderGeofenceError::InvertedAltitudeBounds)
+        );
+        assert_eq!(
+            CylinderGeofence::new(CylinderGeofenceConfig {
+                brake_margin: 50.0,
+                ..base
+            }),
+            Err(CylinderGeofenceError::InvalidBrakeMargin)
+        );
+        assert_eq!(
+            CylinderGeofence::new(CylinderGeofenceConfig {
+                center_x: f64::NAN,
+                ..base
+            }),
+            Err(CylinderGeofenceError::NonFiniteInput)
+        );
     }
 
     #[test]
