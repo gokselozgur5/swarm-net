@@ -90,3 +90,38 @@ pub fn circular_mean(angles: &[f64]) -> Result<f64, AngleError> {
     }
     Ok(sum_sin.atan2(sum_cos))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wrap_bounds_and_non_finite() {
+        assert!((wrap_pi(PI).unwrap() + PI).abs() < 1e-12);
+        assert!((wrap_pi(-PI).unwrap() + PI).abs() < 1e-12);
+        assert!((wrap_pi(3.0 * PI).unwrap() + PI).abs() < 1e-12);
+        assert!((wrap_2pi(-0.5).unwrap() - (TWO_PI - 0.5)).abs() < 1e-12);
+        assert_eq!(wrap_2pi(TWO_PI).unwrap(), 0.0);
+        assert_eq!(wrap_pi(f64::NAN), Err(AngleError::NonFiniteInput));
+        assert_eq!(wrap_2pi(f64::INFINITY), Err(AngleError::NonFiniteInput));
+    }
+
+    #[test]
+    fn diff_and_lerp_shortest_arc() {
+        let d = shortest_diff(PI - 0.1, -PI + 0.1).unwrap();
+        assert!((d - 0.2).abs() < 1e-12);
+        let mid = lerp_angle(PI - 0.2, -PI + 0.2, 0.5).unwrap();
+        assert!((mid.abs() - PI).abs() < 1e-12);
+        assert!((lerp_angle(0.0, 1.0, 2.0).unwrap() - 1.0).abs() < 1e-12);
+        assert_eq!(lerp_angle(0.0, 1.0, f64::NAN), Err(AngleError::NonFiniteInput));
+    }
+
+    #[test]
+    fn circular_mean_valid_and_degenerate() {
+        let m = circular_mean(&[PI - 0.1, -PI + 0.1]).unwrap();
+        assert!((m.abs() - PI).abs() < 1e-12);
+        assert_eq!(circular_mean(&[]), Err(AngleError::EmptyAngles));
+        assert_eq!(circular_mean(&[0.0, PI]), Err(AngleError::DegenerateMean));
+        assert_eq!(circular_mean(&[0.0, f64::NEG_INFINITY]), Err(AngleError::NonFiniteInput));
+    }
+}
