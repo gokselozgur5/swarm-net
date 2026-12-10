@@ -111,6 +111,7 @@ pub mod geofence;
 pub mod geofence_3d_poly;
 pub mod geofence_repulsion;
 pub mod geohash_bbox_codec;
+pub mod geohash_spatial_index;
 pub mod ghostmesh;
 pub mod gimbal;
 pub mod gimbal_horizon_lock;
