@@ -227,6 +227,7 @@ pub mod patrol_fluid;
 pub mod patrol_flush;
 pub mod patrol_flute;
 pub mod patrol_flux;
+pub mod patrol_fly;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
