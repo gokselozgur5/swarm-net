@@ -31,3 +31,55 @@ pub fn patrol_time_to_go(inp: &TimeToGoInput) -> Result<f64, &'static str> {
     }
     Ok(inp.remaining_m / inp.speed_mps)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn divides_remaining_distance_by_speed() {
+        let eta = patrol_time_to_go(&TimeToGoInput {
+            remaining_m: 5.0,
+            speed_mps: 2.5,
+        })
+        .unwrap();
+        assert!((eta - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn zero_remaining_is_zero_even_when_stopped() {
+        let eta = patrol_time_to_go(&TimeToGoInput {
+            remaining_m: 0.0,
+            speed_mps: 0.0,
+        })
+        .unwrap();
+        assert_eq!(eta, 0.0);
+    }
+
+    #[test]
+    fn rejects_stopped_vehicle_with_distance_left() {
+        let err = patrol_time_to_go(&TimeToGoInput {
+            remaining_m: 4.0,
+            speed_mps: 0.0,
+        });
+        assert_eq!(err, Err("speed_mps must be > 0 when remaining_m > 0"));
+    }
+
+    #[test]
+    fn rejects_non_finite_and_negative() {
+        assert_eq!(
+            patrol_time_to_go(&TimeToGoInput {
+                remaining_m: f64::NAN,
+                speed_mps: 1.0,
+            }),
+            Err("remaining_m must be finite and >= 0")
+        );
+        assert_eq!(
+            patrol_time_to_go(&TimeToGoInput {
+                remaining_m: -1.0,
+                speed_mps: 1.0,
+            }),
+            Err("remaining_m must be finite and >= 0")
+        );
+    }
+}
