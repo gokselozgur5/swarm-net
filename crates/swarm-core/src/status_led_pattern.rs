@@ -36,7 +36,11 @@ pub struct LedPatternConfig {
 
 impl Default for LedPatternConfig {
     fn default() -> Self {
-        Self { blink_hz: 2.0, breathe_hz: 0.5, duty_cycle: 0.5 }
+        Self {
+            blink_hz: 2.0,
+            breathe_hz: 0.5,
+            duty_cycle: 0.5,
+        }
     }
 }
 
@@ -85,13 +89,22 @@ pub fn synthesize_led_frame(
         LedWaveform::Solid => 1.0,
         LedWaveform::Blink => {
             let phase = (t_sec * cfg.blink_hz * rate_mult).fract();
-            if phase < cfg.duty_cycle { 1.0 } else { 0.0 }
+            if phase < cfg.duty_cycle {
+                1.0
+            } else {
+                0.0
+            }
         }
         LedWaveform::Breathe => {
             0.5 * (1.0 - (2.0 * std::f64::consts::PI * cfg.breathe_hz * t_sec).cos())
         }
     };
-    Ok(LedFrame { r: rgb[0] * gain, g: rgb[1] * gain, b: rgb[2] * gain, waveform })
+    Ok(LedFrame {
+        r: rgb[0] * gain,
+        g: rgb[1] * gain,
+        b: rgb[2] * gain,
+        waveform,
+    })
 }
 
 #[cfg(test)]
@@ -104,14 +117,22 @@ mod tests {
         assert!(synthesize_led_frame(LedStatusFlags::default(), -0.1, &cfg).is_err());
         assert!(synthesize_led_frame(LedStatusFlags::default(), f64::NAN, &cfg).is_err());
         assert!(synthesize_led_frame(LedStatusFlags::default(), f64::INFINITY, &cfg).is_err());
-        let bad_cfg = LedPatternConfig { duty_cycle: 1.5, ..cfg };
+        let bad_cfg = LedPatternConfig {
+            duty_cycle: 1.5,
+            ..cfg
+        };
         assert!(synthesize_led_frame(LedStatusFlags::default(), 0.0, &bad_cfg).is_err());
     }
 
     #[test]
     fn failsafe_overrides_all_and_blinks() {
         let cfg = LedPatternConfig::default();
-        let flags = LedStatusFlags { failsafe: true, low_battery: true, gps_lock: true, armed: true };
+        let flags = LedStatusFlags {
+            failsafe: true,
+            low_battery: true,
+            gps_lock: true,
+            armed: true,
+        };
         let on = synthesize_led_frame(flags, 0.0, &cfg).unwrap();
         let off = synthesize_led_frame(flags, 0.2, &cfg).unwrap();
         assert_eq!(on.waveform, LedWaveform::Blink);
@@ -122,7 +143,11 @@ mod tests {
     #[test]
     fn armed_gps_solid_and_breathe_range() {
         let cfg = LedPatternConfig::default();
-        let armed_gps = LedStatusFlags { armed: true, gps_lock: true, ..Default::default() };
+        let armed_gps = LedStatusFlags {
+            armed: true,
+            gps_lock: true,
+            ..Default::default()
+        };
         let solid = synthesize_led_frame(armed_gps, 0.3, &cfg).unwrap();
         assert_eq!(solid.waveform, LedWaveform::Solid);
         assert_eq!((solid.r, solid.g, solid.b), (0.0, 1.0, 0.0));
