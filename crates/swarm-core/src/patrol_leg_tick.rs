@@ -40,3 +40,40 @@ pub fn tick_patrol_leg(inp: &LegTickInput) -> Result<LegTickOutput, &'static str
         eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tick(x: f64, y: f64, tx: f64, ty: f64, speed: f64, dt: f64) -> LegTickInput {
+        LegTickInput {
+            pose: TrackPose { x_m: x, y_m: y },
+            target: TrackPose { x_m: tx, y_m: ty },
+            speed_mps: speed,
+            dt_s: dt,
+        }
+    }
+
+    #[test]
+    fn walks_and_reports_the_remaining_seconds() {
+        let out = tick_patrol_leg(&tick(0.0, 0.0, 10.0, 0.0, 5.0, 1.0)).unwrap();
+        assert!((out.pose.x_m - 5.0).abs() < 1e-12);
+        assert!((out.remaining_m - 5.0).abs() < 1e-12);
+        assert!(!out.reached);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arrival_reports_zero_seconds() {
+        let out = tick_patrol_leg(&tick(8.0, 0.0, 10.0, 0.0, 5.0, 1.0)).unwrap();
+        assert!((out.pose.x_m - 10.0).abs() < 1e-12);
+        assert!(out.reached);
+        assert_eq!(out.eta_s, 0.0);
+    }
+
+    #[test]
+    fn stopped_short_of_the_target_is_an_error() {
+        let err = tick_patrol_leg(&tick(1.0, -2.0, 1.0, 4.0, 0.0, 1.0));
+        assert_eq!(err, Err("speed_mps must be > 0 when remaining_m > 0"));
+    }
+}
