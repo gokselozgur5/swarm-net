@@ -111,6 +111,7 @@ class FlywrongOutput:
     flywronged: bool
 
 
+def _flywrite(inp: FlywrongInput) -> FlywriteInput:
     return FlywriteInput(
             inp.x_m,
             inp.y_m,
