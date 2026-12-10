@@ -186,6 +186,7 @@ pub mod path_astar;
 pub mod patrol_accept;
 pub mod patrol_after;
 pub mod patrol_aim_heading;
+pub mod patrol_alight;
 pub mod patrol_battery_gate;
 pub mod patrol_bear;
 pub mod patrol_berth;
