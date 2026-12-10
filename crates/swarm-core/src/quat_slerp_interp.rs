@@ -52,7 +52,12 @@ pub fn quat_slerp(q0: Quat, q1: Quat, t: f64) -> Result<Quat, SlerpError> {
     let mut b = normalize_quat(q1)?;
     let mut dot = quat_dot(a, b);
     if dot < 0.0 {
-        b = Quat { w: -b.w, x: -b.x, y: -b.y, z: -b.z };
+        b = Quat {
+            w: -b.w,
+            x: -b.x,
+            y: -b.y,
+            z: -b.z,
+        };
         dot = -dot;
     }
     let dot = dot.clamp(-1.0, 1.0);
@@ -85,7 +90,12 @@ pub fn quat_geodesic_angle(q0: Quat, q1: Quat) -> Result<f64, SlerpError> {
 }
 
 /// Constant-rate attitude slew step toward `q_target`.
-pub fn quat_slew_step(q_cur: Quat, q_target: Quat, max_rate: f64, dt: f64) -> Result<Quat, SlerpError> {
+pub fn quat_slew_step(
+    q_cur: Quat,
+    q_target: Quat,
+    max_rate: f64,
+    dt: f64,
+) -> Result<Quat, SlerpError> {
     if !max_rate.is_finite() || !dt.is_finite() || max_rate < 0.0 || dt < 0.0 {
         return Err(SlerpError::InvalidSlewParams);
     }
@@ -103,8 +113,18 @@ mod tests {
 
     #[test]
     fn test_slerp_midpoint_and_antipodal() {
-        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
-        let q1 = Quat { w: -FRAC_PI_2.cos(), x: 0.0, y: 0.0, z: -FRAC_PI_2.sin() };
+        let q0 = Quat {
+            w: 1.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let q1 = Quat {
+            w: -FRAC_PI_2.cos(),
+            x: 0.0,
+            y: 0.0,
+            z: -FRAC_PI_2.sin(),
+        };
         let mid = quat_slerp(q0, q1, 0.5).unwrap();
         let angle = quat_geodesic_angle(q0, mid).unwrap();
         assert!((angle - FRAC_PI_2).abs() < 1e-6);
@@ -112,8 +132,18 @@ mod tests {
 
     #[test]
     fn test_slerp_nlerp_fallback() {
-        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
-        let q1 = Quat { w: 1.0, x: 1e-5, y: 0.0, z: 0.0 };
+        let q0 = Quat {
+            w: 1.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let q1 = Quat {
+            w: 1.0,
+            x: 1e-5,
+            y: 0.0,
+            z: 0.0,
+        };
         let res = quat_slerp(q0, q1, 0.5).unwrap();
         let norm = (res.w * res.w + res.x * res.x + res.y * res.y + res.z * res.z).sqrt();
         assert!((norm - 1.0).abs() < 1e-12);
@@ -121,8 +151,18 @@ mod tests {
 
     #[test]
     fn test_geodesic_angle_and_slew_step() {
-        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
-        let q1 = Quat { w: 0.0, x: 0.0, y: 0.0, z: 1.0 };
+        let q0 = Quat {
+            w: 1.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let q1 = Quat {
+            w: 0.0,
+            x: 0.0,
+            y: 0.0,
+            z: 1.0,
+        };
         assert!((quat_geodesic_angle(q0, q1).unwrap() - std::f64::consts::PI).abs() < 1e-9);
         let step = quat_slew_step(q0, q1, 1.0, 0.5).unwrap();
         assert!((quat_geodesic_angle(q0, step).unwrap() - 0.5).abs() < 1e-6);
@@ -132,10 +172,34 @@ mod tests {
 
     #[test]
     fn test_guards_reject_invalid_inputs() {
-        let q0 = Quat { w: 1.0, x: 0.0, y: 0.0, z: 0.0 };
-        assert_eq!(normalize_quat(Quat { w: f64::NAN, x: 0.0, y: 0.0, z: 0.0 }), Err(SlerpError::NonFinite));
-        assert_eq!(normalize_quat(Quat { w: 0.0, x: 0.0, y: 0.0, z: 0.0 }), Err(SlerpError::ZeroNorm));
+        let q0 = Quat {
+            w: 1.0,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        assert_eq!(
+            normalize_quat(Quat {
+                w: f64::NAN,
+                x: 0.0,
+                y: 0.0,
+                z: 0.0
+            }),
+            Err(SlerpError::NonFinite)
+        );
+        assert_eq!(
+            normalize_quat(Quat {
+                w: 0.0,
+                x: 0.0,
+                y: 0.0,
+                z: 0.0
+            }),
+            Err(SlerpError::ZeroNorm)
+        );
         assert_eq!(quat_slerp(q0, q0, -0.1), Err(SlerpError::InvalidT));
-        assert_eq!(quat_slew_step(q0, q0, -1.0, 0.1), Err(SlerpError::InvalidSlewParams));
+        assert_eq!(
+            quat_slew_step(q0, q0, -1.0, 0.1),
+            Err(SlerpError::InvalidSlewParams)
+        );
     }
 }
