@@ -35,4 +35,59 @@ impl StreamingHistogram {
             total_count: 0,
         })
     }
+
+    /// Records a finite sample into the appropriate bucket, underflow, or overflow counter.
+    pub fn record(&mut self, value: f64) -> Result<(), &'static str> {
+        if !value.is_finite() {
+            return Err("sample value must be finite");
+        }
+        self.total_count += 1;
+        if value < self.min_val {
+            self.underflow += 1;
+        } else if value >= self.max_val {
+            self.overflow += 1;
+        } else {
+            let idx = ((value - self.min_val) / self.bin_width) as usize;
+            let clamped = idx.min(self.bins.len() - 1);
+            self.bins[clamped] += 1;
+        }
+        Ok(())
+    }
+
+    /// Returns the linear-interpolated quantile for `q` in `[0.0, 1.0]`, or `None` if empty/invalid.
+    pub fn quantile(&self, q: f64) -> Option<f64> {
+        if !q.is_finite() || !(0.0..=1.0).contains(&q) || self.total_count == 0 {
+            return None;
+        }
+        let target = q * (self.total_count as f64);
+        let mut cumulative = self.underflow as f64;
+        if target <= cumulative {
+            return Some(self.min_val);
+        }
+        for (i, &count) in self.bins.iter().enumerate() {
+            let next = cumulative + (count as f64);
+            if target <= next && count > 0 {
+                let frac = (target - cumulative) / (count as f64);
+                return Some(self.min_val + ((i as f64) + frac) * self.bin_width);
+            }
+            cumulative = next;
+        }
+        Some(self.max_val)
+    }
+
+    pub fn total_count(&self) -> u64 {
+        self.total_count
+    }
+
+    pub fn underflow(&self) -> u64 {
+        self.underflow
+    }
+
+    pub fn overflow(&self) -> u64 {
+        self.overflow
+    }
+
+    pub fn bins(&self) -> &[u64] {
+        &self.bins
+    }
 }
