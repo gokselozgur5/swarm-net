@@ -64,3 +64,30 @@ pub fn verify_check_digit(full_id: &str) -> Result<bool, LuhnError> {
     let actual = check_str.as_bytes()[0] - b'0';
     Ok(expected == actual)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_compute_and_append_known_vectors() {
+        assert_eq!(compute_check_digit("7992739871").unwrap(), 3);
+        assert_eq!(append_check_digit("7992739871").unwrap(), "79927398713");
+        assert_eq!(verify_check_digit("79927398713").unwrap(), true);
+        assert_eq!(verify_check_digit("79927398714").unwrap(), false);
+    }
+
+    #[test]
+    fn test_asset_tag_kind_and_roundtrip() {
+        let _kind = AssetTagKind::UavSerial;
+        let tagged = append_check_digit("40021985").unwrap();
+        assert!(verify_check_digit(&tagged).unwrap());
+    }
+
+    #[test]
+    fn test_validation_errors() {
+        assert_eq!(compute_check_digit(""), Err(LuhnError::EmptyInput));
+        assert_eq!(compute_check_digit("12A4"), Err(LuhnError::NonDigitCharacter('A')));
+        assert_eq!(verify_check_digit("5"), Err(LuhnError::TooShortForCheckDigit));
+    }
+}
