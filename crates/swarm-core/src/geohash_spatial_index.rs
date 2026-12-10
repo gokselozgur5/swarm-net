@@ -90,3 +90,47 @@ pub fn neighbors(
     ids.sort_unstable();
     Ok(ids)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn point(id: u32, x_m: f64, y_m: f64) -> GridPoint {
+        GridPoint { id, x_m, y_m }
+    }
+
+    fn sample() -> Vec<GridPoint> {
+        vec![point(1, 0.0, 0.0), point(2, 3.0, 0.0), point(3, 10.0, 0.0)]
+    }
+
+    #[test]
+    fn test_rejects_bad_inputs() {
+        let ok = GridConfig { cell_size_m: 1.0 };
+        assert!(validate_grid(GridConfig { cell_size_m: 0.0 }, &[], 1.0).is_err());
+        assert!(validate_grid(ok, &[point(1, f64::NAN, 0.0)], 1.0).is_err());
+        assert!(validate_grid(ok, &[point(1, 0.0, 0.0), point(1, 1.0, 0.0)], 1.0).is_err());
+        assert!(validate_grid(ok, &[point(1, 0.0, 0.0)], -1.0).is_err());
+        assert!(neighbors(ok, &[point(1, 0.0, 0.0)], 9, 1.0).is_err());
+    }
+
+    #[test]
+    fn test_radius_five_returns_only_near_id() {
+        let config = GridConfig { cell_size_m: 1.0 };
+        assert_eq!(neighbors(config, &sample(), 1, 5.0).unwrap(), vec![2]);
+    }
+
+    #[test]
+    fn test_radius_ten_returns_both_ids() {
+        let config = GridConfig { cell_size_m: 1.0 };
+        assert_eq!(neighbors(config, &sample(), 1, 10.0).unwrap(), vec![2, 3]);
+    }
+
+    #[test]
+    fn test_zero_radius_excludes_others() {
+        let config = GridConfig { cell_size_m: 1.0 };
+        assert_eq!(
+            neighbors(config, &sample(), 2, 0.0).unwrap(),
+            Vec::<u32>::new()
+        );
+    }
+}
