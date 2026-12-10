@@ -44,4 +44,24 @@ impl BackcalcPidAwu {
         self.integral = 0.0;
         self.prev_meas = None;
     }
+
+    /// Computes saturated control output with back-calculation anti-windup.
+    pub fn update(&mut self, setpoint: f64, meas: f64, dt: f64) -> Result<f64, &'static str> {
+        if !setpoint.is_finite() || !meas.is_finite() || !dt.is_finite() || dt <= 0.0 {
+            return Err("setpoint, meas must be finite and dt must be positive");
+        }
+        let err = setpoint - meas;
+        let p_term = self.cfg.kp * err;
+        let d_term = match self.prev_meas {
+            Some(prev) => -self.cfg.kd * (meas - prev) / dt,
+            None => 0.0,
+        };
+        self.prev_meas = Some(meas);
+
+        let i_candidate = self.integral + self.cfg.ki * err * dt;
+        let u_unsat = p_term + i_candidate + d_term;
+        let u_sat = u_unsat.clamp(self.cfg.out_min, self.cfg.out_max);
+        self.integral = i_candidate + self.cfg.kaw * (u_sat - u_unsat) * dt;
+        Ok(u_sat)
+    }
 }
