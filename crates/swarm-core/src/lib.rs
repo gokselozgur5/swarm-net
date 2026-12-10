@@ -213,6 +213,7 @@ pub mod patrol_round_trip;
 pub mod patrol_run;
 pub mod patrol_sector_scorer;
 pub mod patrol_settle;
+pub mod patrol_slip;
 pub mod patrol_sortie;
 pub mod patrol_steer;
 pub mod patrol_stick;
