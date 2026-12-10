@@ -38,7 +38,11 @@ pub fn compute_check_digit(payload: &str) -> Result<u8, LuhnError> {
             let d = (b - b'0') as u32;
             if idx % 2 == 0 {
                 let doubled = d * 2;
-                if doubled > 9 { doubled - 9 } else { doubled }
+                if doubled > 9 {
+                    doubled - 9
+                } else {
+                    doubled
+                }
             } else {
                 d
             }
@@ -87,7 +91,13 @@ mod tests {
     #[test]
     fn test_validation_errors() {
         assert_eq!(compute_check_digit(""), Err(LuhnError::EmptyInput));
-        assert_eq!(compute_check_digit("12A4"), Err(LuhnError::NonDigitCharacter('A')));
-        assert_eq!(verify_check_digit("5"), Err(LuhnError::TooShortForCheckDigit));
+        assert_eq!(
+            compute_check_digit("12A4"),
+            Err(LuhnError::NonDigitCharacter('A'))
+        );
+        assert_eq!(
+            verify_check_digit("5"),
+            Err(LuhnError::TooShortForCheckDigit)
+        );
     }
 }
