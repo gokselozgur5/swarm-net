@@ -22,7 +22,7 @@ def test_connected_3d_mst() -> None:
     topo = build_mst(pos, 50.0)
     assert topo.component_count == 1
     assert len(topo.edges) == 3
-    assert math.isclose(topo.total_weight_m, 35.0, rel_tol=1e-9)
+    assert math.isclose(topo.total_weight_m, 15.0 + math.sqrt(325.0), rel_tol=1e-9)
 
 
 def test_range_gating_splits_components() -> None:
