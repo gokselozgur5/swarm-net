@@ -49,3 +49,64 @@ pub(crate) fn validate_finite(val: f64) -> Result<f64, CordicError> {
     }
     Ok(val)
 }
+
+fn cordic_gain(iterations: usize) -> f64 {
+    (0..iterations).fold(1.0, |acc, i| {
+        let p = 0.5_f64.powi(2 * i as i32);
+        acc / (1.0 + p).sqrt()
+    })
+}
+
+/// Evaluates `sin(angle_rad)` and `cos(angle_rad)` via rotation-mode CORDIC.
+pub fn cordic_sin_cos(angle_rad: f64, config: CordicConfig) -> Result<SinCosResult, CordicError> {
+    let n = validate_config(config)?;
+    let mut theta = validate_finite(angle_rad)?.rem_euclid(std::f64::consts::TAU);
+    if theta > std::f64::consts::PI {
+        theta -= std::f64::consts::TAU;
+    }
+    let mut sign = 1.0;
+    if theta > std::f64::consts::FRAC_PI_2 {
+        theta -= std::f64::consts::PI;
+        sign = -1.0;
+    } else if theta < -std::f64::consts::FRAC_PI_2 {
+        theta += std::f64::consts::PI;
+        sign = -1.0;
+    }
+    let (mut x, mut y, mut z) = (cordic_gain(n), 0.0, theta);
+    for i in 0..n {
+        let step = 0.5_f64.powi(i as i32);
+        let d = if z >= 0.0 { 1.0 } else { -1.0 };
+        let nx = x - d * y * step;
+        let ny = y + d * x * step;
+        x = nx;
+        y = ny;
+        z -= d * step.atan();
+    }
+    Ok(SinCosResult { sin: y * sign, cos: x * sign })
+}
+
+/// Evaluates `atan2(y, x)` and `hypot(x, y)` via vectoring-mode CORDIC.
+pub fn cordic_atan2_hypot(y: f64, x: f64, config: CordicConfig) -> Result<Atan2HypotResult, CordicError> {
+    let n = validate_config(config)?;
+    let (mut vx, mut vy) = (validate_finite(x)?, validate_finite(y)?);
+    if vx == 0.0 && vy == 0.0 {
+        return Ok(Atan2HypotResult { angle_rad: 0.0, hypot: 0.0 });
+    }
+    let mut offset = 0.0;
+    if vx < 0.0 {
+        offset = if vy >= 0.0 { std::f64::consts::PI } else { -std::f64::consts::PI };
+        vx = -vx;
+        vy = -vy;
+    }
+    let mut z = 0.0;
+    for i in 0..n {
+        let step = 0.5_f64.powi(i as i32);
+        let d = if vy >= 0.0 { -1.0 } else { 1.0 };
+        let nx = vx - d * vy * step;
+        let ny = vy + d * vx * step;
+        vx = nx;
+        vy = ny;
+        z -= d * step.atan();
+    }
+    Ok(Atan2HypotResult { angle_rad: z + offset, hypot: vx * cordic_gain(n) })
+}
