@@ -64,4 +64,48 @@ impl HilbertCurve2d {
         }
         Ok(())
     }
+
+    /// Encodes `(x, y)` coordinates into a 1D Hilbert curve distance.
+    pub fn xy_to_d(&self, mut x: u32, mut y: u32) -> Result<u64, HilbertError> {
+        self.validate_xy(x, y)?;
+        let mut d: u64 = 0;
+        let mut s = self.n / 2;
+        while s > 0 {
+            let rx = u32::from((x & s) != 0);
+            let ry = u32::from((y & s) != 0);
+            d += (s as u64) * (s as u64) * (((3 * rx) ^ ry) as u64);
+            rot(self.n, &mut x, &mut y, rx, ry);
+            s /= 2;
+        }
+        Ok(d)
+    }
+
+    /// Decodes a 1D Hilbert curve distance into `(x, y)` coordinates.
+    pub fn d_to_xy(&self, d: u64) -> Result<(u32, u32), HilbertError> {
+        self.validate_d(d)?;
+        let mut t = d;
+        let mut x: u32 = 0;
+        let mut y: u32 = 0;
+        let mut s: u32 = 1;
+        while s < self.n {
+            let rx = 1 & ((t / 2) as u32);
+            let ry = 1 & ((t ^ (rx as u64)) as u32);
+            rot(s, &mut x, &mut y, rx, ry);
+            x += s * rx;
+            y += s * ry;
+            t /= 4;
+            s *= 2;
+        }
+        Ok((x, y))
+    }
+}
+
+fn rot(n: u32, x: &mut u32, y: &mut u32, rx: u32, ry: u32) {
+    if ry == 0 {
+        if rx == 1 {
+            *x = n - 1 - *x;
+            *y = n - 1 - *y;
+        }
+        std::mem::swap(x, y);
+    }
 }
