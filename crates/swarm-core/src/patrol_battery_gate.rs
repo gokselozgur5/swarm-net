@@ -89,3 +89,98 @@ pub fn evaluate_patrol_battery(
         margin_soc,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn default_cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    #[test]
+    fn test_invalid_inputs_rejected() {
+        let cfg = default_cfg();
+        let bad_cfg = BatteryGateConfig {
+            emergency_soc: 0.25,
+            ..cfg
+        };
+        let inp = BatteryGateInput {
+            current_soc: 0.8,
+            distance_home_m: 100.0,
+            headwind_factor: 1.0,
+        };
+        assert!(evaluate_patrol_battery(&bad_cfg, &inp).is_err());
+
+        let nan_inp = BatteryGateInput {
+            current_soc: f64::NAN,
+            ..inp
+        };
+        assert!(evaluate_patrol_battery(&cfg, &nan_inp).is_err());
+
+        let neg_dist = BatteryGateInput {
+            distance_home_m: -1.0,
+            ..inp
+        };
+        assert!(evaluate_patrol_battery(&cfg, &neg_dist).is_err());
+    }
+
+    #[test]
+    fn test_plenty_of_battery_continues_patrol() {
+        let out = evaluate_patrol_battery(
+            &default_cfg(),
+            &BatteryGateInput {
+                current_soc: 0.8,
+                distance_home_m: 100.0,
+                headwind_factor: 1.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ContinuePatrol);
+        assert!((out.margin_soc - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_tight_reserve_returns_to_charge() {
+        let out = evaluate_patrol_battery(
+            &default_cfg(),
+            &BatteryGateInput {
+                current_soc: 0.35,
+                distance_home_m: 200.0,
+                headwind_factor: 1.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ReturnToCharge);
+        assert!((out.margin_soc - (-0.05)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_critical_battery_emergency_lands() {
+        let out_low = evaluate_patrol_battery(
+            &default_cfg(),
+            &BatteryGateInput {
+                current_soc: 0.09,
+                distance_home_m: 10.0,
+                headwind_factor: 1.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(out_low.decision, PatrolBatteryDecision::EmergencyLand);
+
+        let out_short = evaluate_patrol_battery(
+            &default_cfg(),
+            &BatteryGateInput {
+                current_soc: 0.15,
+                distance_home_m: 200.0,
+                headwind_factor: 1.0,
+            },
+        )
+        .unwrap();
+        assert_eq!(out_short.decision, PatrolBatteryDecision::EmergencyLand);
+    }
+}
