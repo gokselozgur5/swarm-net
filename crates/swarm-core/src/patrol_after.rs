@@ -78,3 +78,51 @@ pub fn patrol_after(inp: &AfterInput) -> Result<AfterOutput, String> {
         closure_mps: closing.closure_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, heading: f64, max_speed: f64, dt: f64, radius: f64) -> AfterInput {
+        AfterInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: max_speed,
+            max_rate_rad_s: 1.0,
+            dt_s: dt,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn closure_matches_the_flown_speed() {
+        let out = patrol_after(&sample(10.0, 0.2, 4.0, 2.0, 1.0)).unwrap();
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_hold_closes_at_zero() {
+        let out = patrol_after(&sample(3.0, 0.2, 5.0, 1.0, 4.0)).unwrap();
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn arrival_closes_at_zero() {
+        let out = patrol_after(&sample(10.0, 0.0, 5.0, 4.0, 1.0)).unwrap();
+        assert!((out.x_m - 10.0).abs() < 1e-12);
+        assert!((out.remaining_m - 0.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+}
