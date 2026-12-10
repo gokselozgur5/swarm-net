@@ -83,3 +83,50 @@ pub fn patrol_go(cfg: &BatteryGateConfig, inp: &GoInput) -> Result<GoOutput, &'s
         eta_s: watched.eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn go(x: f64, tx: f64, hx: f64, hy: f64, speed: f64, radius: f64, soc: f64) -> GoInput {
+        GoInput {
+            x_m: x,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            home_x_m: hx,
+            home_y_m: hy,
+            speed_mps: speed,
+            dt_s: 1.0,
+            radius_m: radius,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn continue_steps_from_the_current_pose() {
+        let out = patrol_go(&cfg(), &go(0.0, 10.0, 0.0, 0.0, 5.0, 1.0, 0.80)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ContinuePatrol);
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn return_to_charge_does_not_move() {
+        let out = patrol_go(&cfg(), &go(0.0, 100.0, 0.0, 50.0, 5.0, 1.0, 0.30)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ReturnToCharge);
+        assert_eq!(out.x_m, 0.0);
+        assert_eq!(out.eta_s, 0.0);
+        assert!((out.distance_m - 100.0).abs() < 1e-12);
+    }
+}
