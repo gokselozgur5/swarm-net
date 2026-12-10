@@ -188,6 +188,7 @@ pub mod patrol_battery_gate;
 pub mod patrol_capture;
 pub mod patrol_closure;
 pub mod patrol_commit;
+pub mod patrol_dash;
 pub mod patrol_escort;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_glance;
