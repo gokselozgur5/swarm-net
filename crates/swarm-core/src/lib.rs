@@ -189,6 +189,7 @@ pub mod patrol_capture;
 pub mod patrol_closure;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_go;
+pub mod patrol_handoff;
 pub mod patrol_leg_tick;
 pub mod patrol_picture;
 pub mod patrol_round_trip;
