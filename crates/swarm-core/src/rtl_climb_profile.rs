@@ -33,7 +33,9 @@ impl RtlConfig {
         if finite.iter().any(|v| !v.is_finite()) {
             return Err("all RTL config parameters must be finite");
         }
-        if self.climb_rate_mps <= 0.0 || self.cruise_speed_mps <= 0.0 || self.descent_rate_mps <= 0.0
+        if self.climb_rate_mps <= 0.0
+            || self.cruise_speed_mps <= 0.0
+            || self.descent_rate_mps <= 0.0
         {
             return Err("climb, cruise, and descent speeds must be positive");
         }
