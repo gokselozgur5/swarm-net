@@ -54,3 +54,51 @@ pub(crate) fn wrap_angle(angle: f64) -> f64 {
     }
     a
 }
+
+/// Performs one 2D range-bearing EKF measurement update around `state`.
+pub fn update_range_bearing(
+    state: &EkfState2D,
+    meas: &RangeBearingMeas,
+) -> Result<EkfState2D, RangeBearingError> {
+    validate_inputs(state, meas)?;
+    let dx = meas.landmark_x - state.x;
+    let dy = meas.landmark_y - state.y;
+    let r2 = dx * dx + dy * dy;
+    let r = r2.sqrt();
+    if r <= 1e-9 {
+        return Err(RangeBearingError::ZeroRange);
+    }
+
+    let h = [[-dx / r, -dy / r], [dy / r2, -dx / r2]];
+    let y = [meas.range - r, wrap_angle(meas.bearing_rad - dy.atan2(dx))];
+
+    let p = state.cov;
+    let hp00 = h[0][0] * p[0][0] + h[0][1] * p[1][0];
+    let hp01 = h[0][0] * p[0][1] + h[0][1] * p[1][1];
+    let hp10 = h[1][0] * p[0][0] + h[1][1] * p[1][0];
+    let hp11 = h[1][0] * p[0][1] + h[1][1] * p[1][1];
+
+    let s00 = hp00 * h[0][0] + hp01 * h[0][1] + meas.var_range;
+    let s01 = hp00 * h[1][0] + hp01 * h[1][1];
+    let s11 = hp10 * h[1][0] + hp11 * h[1][1] + meas.var_bearing;
+    let det = s00 * s11 - s01 * s01;
+    if det.abs() <= 1e-15 {
+        return Err(RangeBearingError::SingularInnovation);
+    }
+    let inv = [[s11 / det, -s01 / det], [-s01 / det, s00 / det]];
+
+    let k00 = hp00 * inv[0][0] + hp10 * inv[1][0];
+    let k01 = hp00 * inv[0][1] + hp10 * inv[1][1];
+    let k10 = hp01 * inv[0][0] + hp11 * inv[1][0];
+    let k11 = hp01 * inv[0][1] + hp11 * inv[1][1];
+
+    let cov = [
+        [p[0][0] - (k00 * hp00 + k01 * hp10), p[0][1] - (k00 * hp01 + k01 * hp11)],
+        [p[1][0] - (k10 * hp00 + k11 * hp10), p[1][1] - (k10 * hp01 + k11 * hp11)],
+    ];
+    Ok(EkfState2D {
+        x: state.x + k00 * y[0] + k01 * y[1],
+        y: state.y + k10 * y[0] + k11 * y[1],
+        cov,
+    })
+}
