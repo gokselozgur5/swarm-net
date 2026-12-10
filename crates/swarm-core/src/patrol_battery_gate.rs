@@ -63,3 +63,29 @@ fn validate_input(inp: &BatteryGateInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Evaluates whether the vehicle can continue patrol, must return to charge, or must emergency land.
+pub fn evaluate_patrol_battery(
+    cfg: &BatteryGateConfig,
+    inp: &BatteryGateInput,
+) -> Result<BatteryGateOutput, &'static str> {
+    validate_config(cfg)?;
+    validate_input(inp)?;
+
+    let required_rth_soc = inp.distance_home_m * cfg.soc_per_meter * inp.headwind_factor;
+    let margin_soc = inp.current_soc - (required_rth_soc + cfg.min_reserve_soc);
+
+    let decision = if inp.current_soc <= cfg.emergency_soc || inp.current_soc < required_rth_soc {
+        PatrolBatteryDecision::EmergencyLand
+    } else if margin_soc <= 0.0 {
+        PatrolBatteryDecision::ReturnToCharge
+    } else {
+        PatrolBatteryDecision::ContinuePatrol
+    };
+
+    Ok(BatteryGateOutput {
+        decision,
+        required_rth_soc,
+        margin_soc,
+    })
+}
