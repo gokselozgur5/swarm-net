@@ -114,3 +114,59 @@ impl<V> LwwRegisterMap<V> {
         self.entries.get(key).and_then(|e| e.value.as_ref())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guards_reject_empty_node_id_and_key() {
+        assert_eq!(LwwRegisterMap::<i32>::new(" "), Err(LwwError::EmptyNodeId));
+        let mut map = LwwRegisterMap::new("n1").unwrap();
+        assert_eq!(map.set("", 1, 10), Err(LwwError::EmptyKey));
+        assert_eq!(map.delete("  ", 10), Err(LwwError::EmptyKey));
+    }
+
+    #[test]
+    fn tie_breaking_and_tombstone_delete() {
+        let mut a = LwwRegisterMap::new("node-a").unwrap();
+        let mut b = LwwRegisterMap::new("node-b").unwrap();
+        a.set("k", "from-a", 10).unwrap();
+        b.set("k", "from-b", 10).unwrap();
+        a.merge(&b);
+        assert_eq!(a.get("k"), Some(&"from-b"));
+        a.delete("k", 11).unwrap();
+        assert_eq!(a.get("k"), None);
+    }
+
+    #[test]
+    fn merge_is_commutative_associative_and_idempotent() {
+        let mut a = LwwRegisterMap::new("n1").unwrap();
+        let mut b = LwwRegisterMap::new("n2").unwrap();
+        let mut c = LwwRegisterMap::new("n3").unwrap();
+        a.set("x", 1, 5).unwrap();
+        b.set("x", 2, 5).unwrap();
+        c.delete("x", 6).unwrap();
+        c.set("y", 9, 4).unwrap();
+
+        let mut ab = a.clone();
+        ab.merge(&b);
+        let mut ba = b.clone();
+        ba.merge(&a);
+        assert_eq!(ab.get("x"), ba.get("x"));
+
+        let mut ab_c = ab.clone();
+        ab_c.merge(&c);
+        let mut bc = b.clone();
+        bc.merge(&c);
+        let mut a_bc = a.clone();
+        a_bc.merge(&bc);
+        assert_eq!(ab_c.get("x"), a_bc.get("x"));
+        assert_eq!(ab_c.get("y"), a_bc.get("y"));
+
+        let before = ab_c.clone();
+        ab_c.merge(&before);
+        assert_eq!(ab_c.get("x"), before.get("x"));
+        assert_eq!(ab_c.get("y"), before.get("y"));
+    }
+}
