@@ -47,3 +47,95 @@ impl RtlConfig {
         self.rtl_alt_m.max(self.terrain_floor_m)
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RtlCommand {
+    pub phase: RtlPhase,
+    pub target_alt_m: f64,
+    pub target_groundspeed_mps: f64,
+    pub target_climbrate_mps: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RtlPlanner {
+    pub config: RtlConfig,
+    pub phase: RtlPhase,
+}
+
+impl RtlPlanner {
+    pub fn new(config: RtlConfig) -> Result<Self, &'static str> {
+        config.validate()?;
+        Ok(Self {
+            config,
+            phase: RtlPhase::Climb,
+        })
+    }
+
+    pub fn step(&mut self, alt_m: f64, dist_to_home_m: f64) -> Result<RtlCommand, &'static str> {
+        if !alt_m.is_finite() || !dist_to_home_m.is_finite() || dist_to_home_m < 0.0 {
+            return Err("altitude and distance must be finite and distance non-negative");
+        }
+        let safe_alt = self.config.safe_cruise_alt();
+        self.phase = match self.phase {
+            RtlPhase::Climb if alt_m >= safe_alt - 0.5 => RtlPhase::CruiseHome,
+            RtlPhase::CruiseHome if dist_to_home_m <= self.config.arrival_radius_m => {
+                RtlPhase::Descend
+            }
+            RtlPhase::Descend if alt_m <= self.config.landing_alt_m + 0.2 => RtlPhase::Landed,
+            other => other,
+        };
+        let cmd = match self.phase {
+            RtlPhase::Climb => RtlCommand {
+                phase: RtlPhase::Climb,
+                target_alt_m: safe_alt,
+                target_groundspeed_mps: 0.0,
+                target_climbrate_mps: self.config.climb_rate_mps,
+            },
+            RtlPhase::CruiseHome => RtlCommand {
+                phase: RtlPhase::CruiseHome,
+                target_alt_m: safe_alt,
+                target_groundspeed_mps: self.config.cruise_speed_mps,
+                target_climbrate_mps: 0.0,
+            },
+            RtlPhase::Descend => RtlCommand {
+                phase: RtlPhase::Descend,
+                target_alt_m: self.config.landing_alt_m,
+                target_groundspeed_mps: 0.0,
+                target_climbrate_mps: -self.config.descent_rate_mps,
+            },
+            RtlPhase::Landed => RtlCommand {
+                phase: RtlPhase::Landed,
+                target_alt_m: self.config.landing_alt_m,
+                target_groundspeed_mps: 0.0,
+                target_climbrate_mps: 0.0,
+            },
+        };
+        Ok(cmd)
+    }
+
+    pub fn estimate_eta_s(&self, alt_m: f64, dist_to_home_m: f64) -> Result<f64, &'static str> {
+        if !alt_m.is_finite() || !dist_to_home_m.is_finite() || dist_to_home_m < 0.0 {
+            return Err("altitude and distance must be finite and distance non-negative");
+        }
+        let safe_alt = self.config.safe_cruise_alt();
+        let climb_t = match self.phase {
+            RtlPhase::Climb => ((safe_alt - alt_m).max(0.0)) / self.config.climb_rate_mps,
+            _ => 0.0,
+        };
+        let cruise_t = match self.phase {
+            RtlPhase::Climb | RtlPhase::CruiseHome => {
+                ((dist_to_home_m - self.config.arrival_radius_m).max(0.0))
+                    / self.config.cruise_speed_mps
+            }
+            _ => 0.0,
+        };
+        let descent_start = match self.phase {
+            RtlPhase::Climb | RtlPhase::CruiseHome => safe_alt,
+            RtlPhase::Descend => alt_m,
+            RtlPhase::Landed => self.config.landing_alt_m,
+        };
+        let descend_t =
+            ((descent_start - self.config.landing_alt_m).max(0.0)) / self.config.descent_rate_mps;
+        Ok(climb_t + cruise_t + descend_t)
+    }
+}
