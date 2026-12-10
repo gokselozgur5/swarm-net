@@ -113,3 +113,114 @@ pub fn patrol_dock(
         sector_score,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(
+        target_x: f64,
+        next_x: f64,
+        next_y: f64,
+        home_y: f64,
+        soc: f64,
+        press_dt: f64,
+    ) -> DockInput {
+        DockInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: target_x,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_short_leg_keeps_its_closure_and_does_not_switch() {
+        let out = patrol_dock(
+            &gate(),
+            &score(),
+            &sample(10.0, 8.0, 10.0, 0.0, 0.80, 1.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.took_new);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!(!out.switch);
+    }
+
+    #[test]
+    fn an_arrival_closes_at_zero_and_switches() {
+        let out = patrol_dock(
+            &gate(),
+            &score(),
+            &sample(10.0, 8.0, 10.0, 0.0, 0.80, 2.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.took_new);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 10.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+        assert!(out.switch);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.sector_score.unwrap() - 119.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_hold_closes_at_zero_and_does_not_switch() {
+        let out = patrol_dock(
+            &gate(),
+            &score(),
+            &sample(100.0, 80.0, 0.0, 50.0, 0.30, 1.0),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.took_new);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+        assert!(!out.switch);
+    }
+}
