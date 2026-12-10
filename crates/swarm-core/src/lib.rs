@@ -747,6 +747,8 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
+pub mod hampel_outlier_filter;
+pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
