@@ -88,3 +88,46 @@ pub fn combine(adler1: u32, adler2: u32, len2: usize) -> u32 {
         % MOD_ADLER;
     (sum2 << 16) | sum1
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_window_size() {
+        assert_eq!(
+            Adler32RollingHash::new(0),
+            Err(Adler32Error::ZeroWindowSize)
+        );
+    }
+
+    #[test]
+    fn rfc1950_known_vectors() {
+        assert_eq!(adler32(b""), 1);
+        assert_eq!(adler32(b"Wikipedia"), 0x11E6_0398);
+    }
+
+    #[test]
+    fn rolling_slide_matches_oneshot() {
+        let data = b"uav-firmware-delta-sync-block";
+        let win = 6;
+        let mut rolling = Adler32RollingHash::new(win).unwrap();
+        rolling.update(&data[..win]);
+        assert_eq!(rolling.digest(), adler32(&data[..win]));
+
+        for i in win..data.len() {
+            let rolled = rolling.slide(data[i - win], data[i]);
+            assert_eq!(rolled, adler32(&data[i - win + 1..=i]));
+        }
+    }
+
+    #[test]
+    fn combine_matches_concatenation() {
+        let a = b"telemetry-part-1:";
+        let b = b"telemetry-part-2";
+        let mut full = Vec::new();
+        full.extend_from_slice(a);
+        full.extend_from_slice(b);
+        assert_eq!(combine(adler32(a), adler32(b), b.len()), adler32(&full));
+    }
+}
