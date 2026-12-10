@@ -66,3 +66,43 @@ pub fn patrol_picture(inp: &PictureInput) -> Result<PictureOutput, &'static str>
         eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pic(tx: f64, vx: f64, vy: f64, radius: f64) -> PictureInput {
+        PictureInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: 0.0,
+            vx_mps: vx,
+            vy_mps: vy,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn reports_closure_and_eta_from_here() {
+        let out = patrol_picture(&pic(10.0, 4.0, 0.0, 1.0)).unwrap();
+        assert!((out.distance_m - 10.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 2.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn inside_the_radius_has_zero_eta_while_stopped() {
+        let out = patrol_picture(&pic(3.0, 0.0, 0.0, 4.0)).unwrap();
+        assert!(out.captured);
+        assert_eq!(out.eta_s, 0.0);
+        assert!((out.distance_m - 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn stopped_outside_is_an_error() {
+        let err = patrol_picture(&pic(10.0, 0.0, 0.0, 1.0));
+        assert_eq!(err, Err("speed_mps must be > 0 when remaining_m > 0"));
+    }
+}
