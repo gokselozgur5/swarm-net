@@ -69,4 +69,40 @@ impl CylinderGeofence {
         }
         Ok(Self { config })
     }
+
+    pub fn classify(&self, x: f64, y: f64, alt: f64) -> Result<GeofenceStatus, CylinderGeofenceError> {
+        if !x.is_finite() || !y.is_finite() || !alt.is_finite() {
+            return Err(CylinderGeofenceError::NonFiniteInput);
+        }
+        let c = self.config;
+        let dist = (x - c.center_x).hypot(y - c.center_y);
+        if dist > c.radius || alt < c.min_alt || alt > c.max_alt {
+            return Ok(GeofenceStatus::Breached);
+        }
+        let warn_r = c.radius - c.brake_margin;
+        let warn_min_alt = c.min_alt + c.brake_margin;
+        let warn_max_alt = c.max_alt - c.brake_margin;
+        if dist > warn_r || alt < warn_min_alt || alt > warn_max_alt {
+            return Ok(GeofenceStatus::Warning);
+        }
+        Ok(GeofenceStatus::Inside)
+    }
+
+    pub fn clamp(&self, x: f64, y: f64, alt: f64) -> Result<[f64; 3], CylinderGeofenceError> {
+        if !x.is_finite() || !y.is_finite() || !alt.is_finite() {
+            return Err(CylinderGeofenceError::NonFiniteInput);
+        }
+        let c = self.config;
+        let dx = x - c.center_x;
+        let dy = y - c.center_y;
+        let dist = dx.hypot(dy);
+        let (cx, cy) = if dist > c.radius {
+            let scale = c.radius / dist;
+            (c.center_x + dx * scale, c.center_y + dy * scale)
+        } else {
+            (x, y)
+        };
+        let calt = alt.clamp(c.min_alt, c.max_alt);
+        Ok([cx, cy, calt])
+    }
 }
