@@ -1,6 +1,11 @@
 //! The next order leaves the station just handed, not from the origin.
 
-use crate::patrol_flypast::FlypastInput;
+use crate::patrol_battery_gate::{BatteryGateConfig, PatrolBatteryDecision};
+use crate::patrol_capture::{evaluate_capture, CaptureInput, CapturePose};
+use crate::patrol_dash::{patrol_dash, DashInput};
+use crate::patrol_flypast::{patrol_flypast, FlypastInput, FlypastOutput};
+use crate::patrol_round_trip::{evaluate_round_trip, RoundTripInput};
+use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
 
 /// Current pose, the orders already flown, the next order, caps, and a tick for each step.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -160,4 +165,85 @@ fn flypast_input(inp: &FlywayInput) -> FlypastInput {
         current_soc: inp.current_soc,
         headwind_factor: inp.headwind_factor,
     }
+}
+
+fn stayed(handed: &FlypastOutput) -> FlywayOutput {
+    FlywayOutput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        heading_rad: handed.heading_rad,
+        applied_rad: 0.0,
+        speed_mps: 0.0,
+        remaining_m: handed.remaining_m,
+        flywayed: false,
+    }
+}
+
+/// Leaves the station just handed only when the next leg still fits.
+pub fn patrol_flyway(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FlywayInput,
+    next: &[SectorCandidate],
+) -> Result<FlywayOutput, String> {
+    let handed = patrol_flypast(gate, score, &flypast_input(inp), next)?;
+    if !handed.switch {
+        return Ok(stayed(&handed));
+    }
+    let pose = CapturePose {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+    };
+    let leg = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.flyway_x_m,
+            y_m: inp.flyway_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let home = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let trip = evaluate_round_trip(
+        gate,
+        &RoundTripInput {
+            leg_m: leg.distance_m,
+            home_m: home.distance_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )
+    .map_err(str::to_string)?;
+    if trip.decision != PatrolBatteryDecision::ContinuePatrol {
+        return Ok(stayed(&handed));
+    }
+    let dashed = patrol_dash(&DashInput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        target_x_m: inp.flyway_x_m,
+        target_y_m: inp.flyway_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: handed.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.flyway_rate_rad_s,
+        dt_s: inp.flyway_dt_s,
+        radius_m: inp.radius_m,
+    })?;
+    Ok(FlywayOutput {
+        x_m: dashed.x_m,
+        y_m: dashed.y_m,
+        heading_rad: dashed.heading_rad,
+        applied_rad: dashed.applied_rad,
+        speed_mps: dashed.speed_mps,
+        remaining_m: dashed.remaining_m,
+        flywayed: true,
+    })
 }
