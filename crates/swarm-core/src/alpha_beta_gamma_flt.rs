@@ -81,3 +81,44 @@ impl AlphaBetaGammaFlt {
         Ok(AbgUpdate { state: next, residual })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_gains_and_non_finite_init() {
+        let bad_a = AbgConfig { alpha: 0.0, beta: 0.1, gamma: 0.01 };
+        assert_eq!(AlphaBetaGammaFlt::new(bad_a, AbgState::default()), Err(AbgError::InvalidGain));
+        let bad_g = AbgConfig { alpha: 0.5, beta: 0.1, gamma: f64::NAN };
+        assert_eq!(AlphaBetaGammaFlt::new(bad_g, AbgState::default()), Err(AbgError::InvalidGain));
+        let ok_cfg = AbgConfig { alpha: 0.5, beta: 0.2, gamma: 0.05 };
+        let bad_init = AbgState { pos: f64::INFINITY, vel: 0.0, acc: 0.0 };
+        assert_eq!(AlphaBetaGammaFlt::new(ok_cfg, bad_init), Err(AbgError::NonFiniteInput));
+    }
+
+    #[test]
+    fn rejects_bad_dt_and_measurement() {
+        let cfg = AbgConfig { alpha: 0.5, beta: 0.2, gamma: 0.05 };
+        let mut flt = AlphaBetaGammaFlt::new(cfg, AbgState::default()).unwrap();
+        assert_eq!(flt.predict(0.0), Err(AbgError::NonPositiveDt));
+        assert_eq!(flt.predict(f64::NAN), Err(AbgError::NonFiniteInput));
+        assert_eq!(flt.update(f64::NEG_INFINITY, 1.0), Err(AbgError::NonFiniteInput));
+    }
+
+    #[test]
+    fn tracks_constant_acceleration_with_residual() {
+        let cfg = AbgConfig { alpha: 0.5, beta: 0.4, gamma: 0.1 };
+        let mut flt = AlphaBetaGammaFlt::new(cfg, AbgState::default()).unwrap();
+        let dt = 0.5;
+        let mut last_res = f64::MAX;
+        for k in 1..=25 {
+            let t = (k as f64) * dt;
+            let meas = 0.5 * 2.0 * t * t;
+            let upd = flt.update(meas, dt).unwrap();
+            last_res = upd.residual.abs();
+        }
+        assert!(last_res < 0.5, "residual did not converge: {last_res}");
+        assert!((flt.state().acc - 2.0).abs() < 0.5);
+    }
+}
