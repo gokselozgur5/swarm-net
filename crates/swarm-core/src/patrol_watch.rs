@@ -77,3 +77,44 @@ pub fn watch_patrol(inp: &WatchInput) -> Result<WatchOutput, &'static str> {
         eta_s: stepped.eta_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn watch(x: f64, y: f64, tx: f64, ty: f64, speed: f64, dt: f64, radius: f64) -> WatchInput {
+        WatchInput {
+            x_m: x,
+            y_m: y,
+            target_x_m: tx,
+            target_y_m: ty,
+            speed_mps: speed,
+            dt_s: dt,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn inside_the_radius_holds_even_when_stopped() {
+        let out = watch_patrol(&watch(0.0, 0.0, 3.0, 4.0, 0.0, 1.0, 5.1)).unwrap();
+        assert_eq!(out.x_m, 0.0);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert_eq!(out.eta_s, 0.0);
+    }
+
+    #[test]
+    fn outside_steps_and_can_enter_with_time_left() {
+        let out = watch_patrol(&watch(0.0, 0.0, 10.0, 0.0, 5.0, 1.0, 6.0)).unwrap();
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn stopped_outside_the_radius_is_an_error() {
+        let err = watch_patrol(&watch(0.0, 0.0, 10.0, 0.0, 0.0, 1.0, 1.0));
+        assert_eq!(err, Err("speed_mps must be > 0 when remaining_m > 0"));
+    }
+}
