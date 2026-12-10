@@ -72,3 +72,92 @@ class FlatOutput:
     remaining_m: float
     fired: bool
     closure_mps: float
+
+
+def patrol_flat(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlatInput,
+    nxt: list[SectorCandidate],
+) -> FlatOutput:
+    """Reads the closing speed of the extra step toward the same order."""
+    stepped = patrol_flash(
+        gate,
+        score,
+        FlashInput(
+            inp.x_m,
+            inp.y_m,
+            inp.target_x_m,
+            inp.target_y_m,
+            inp.next_x_m,
+            inp.next_y_m,
+            inp.home_x_m,
+            inp.home_y_m,
+            inp.depart_x_m,
+            inp.depart_y_m,
+            inp.onward_x_m,
+            inp.onward_y_m,
+            inp.fire_x_m,
+            inp.fire_y_m,
+            inp.hold_rad,
+            inp.heading_rad,
+            inp.max_speed_mps,
+            inp.max_rate_rad_s,
+            inp.catch_rate_rad_s,
+            inp.quit_rate_rad_s,
+            inp.true_rate_rad_s,
+            inp.steady_rate_rad_s,
+            inp.depart_rate_rad_s,
+            inp.bear_rate_rad_s,
+            inp.onward_rate_rad_s,
+            inp.fire_rate_rad_s,
+            inp.dt_s,
+            inp.next_dt_s,
+            inp.catch_dt_s,
+            inp.press_dt_s,
+            inp.quit_dt_s,
+            inp.haul_dt_s,
+            inp.true_dt_s,
+            inp.inch_dt_s,
+            inp.steady_dt_s,
+            inp.nest_dt_s,
+            inp.depart_dt_s,
+            inp.bear_dt_s,
+            inp.push_dt_s,
+            inp.alight_dt_s,
+            inp.onward_dt_s,
+            inp.extend_dt_s,
+            inp.fetch_dt_s,
+            inp.fire_dt_s,
+            inp.flash_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+        ),
+        nxt,
+    )
+    if stepped.remaining_m == 0.0 or stepped.speed_mps == 0.0:
+        vx_mps = 0.0
+        vy_mps = 0.0
+    else:
+        scale = stepped.speed_mps / stepped.remaining_m
+        vx_mps = (inp.fire_x_m - stepped.x_m) * scale
+        vy_mps = (inp.fire_y_m - stepped.y_m) * scale
+    closing = evaluate_closure(
+        ClosureInput(
+            ClosurePose(stepped.x_m, stepped.y_m),
+            ClosurePose(inp.fire_x_m, inp.fire_y_m),
+            vx_mps,
+            vy_mps,
+        )
+    )
+    return FlatOutput(
+        stepped.x_m,
+        stepped.y_m,
+        stepped.heading_rad,
+        stepped.applied_rad,
+        stepped.speed_mps,
+        stepped.remaining_m,
+        stepped.fired,
+        closing.closure_mps,
+    )
