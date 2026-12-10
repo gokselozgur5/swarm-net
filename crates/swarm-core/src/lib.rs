@@ -808,6 +808,10 @@ pub use varint_zigzag_codec::{
     decode_signed_varint, decode_varint_u64, decode_zigzag_u64, encode_signed_varint,
     encode_varint_u64, encode_zigzag_i64, CodecError, MAX_VARINT64_BYTES,
 };
+pub mod slip_frame_codec;
+pub use slip_frame_codec::{
+    decode_escape_byte, SlipConfig, SlipError, SLIP_END, SLIP_ESC, SLIP_ESC_END, SLIP_ESC_ESC,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
