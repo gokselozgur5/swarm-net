@@ -704,6 +704,7 @@ pub use rssi_logdist_trilat::{
     RssiTrilatError,
 };
 pub mod nmea_gga_parser;
+pub mod ntp_clock_offset;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod dronecan_crc_frame;
 pub use dronecan_crc_frame::{
