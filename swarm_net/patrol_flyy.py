@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from swarm_net.patrol_flyxested import FlyxestedInput
+from swarm_net.patrol_battery_gate import BatteryGateConfig, PatrolBatteryDecision
+from swarm_net.patrol_capture import CaptureInput, CapturePose, evaluate_capture
+from swarm_net.patrol_dash import DashInput, patrol_dash
+from swarm_net.patrol_flyxested import FlyxestedInput, patrol_flyxested
+from swarm_net.patrol_round_trip import RoundTripInput, evaluate_round_trip
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
 
 
 @dataclass(frozen=True)
@@ -210,4 +215,64 @@ def _handed(inp: FlyyInput) -> FlyxestedInput:
             inp.radius_m,
             inp.current_soc,
             inp.headwind_factor,
+    )
+
+
+def patrol_flyy(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlyyInput,
+    nxt: list[SectorCandidate],
+) -> FlyyOutput:
+    """Leave the station just handed only when the next leg still fits."""
+    handed = patrol_flyxested(gate, score, _handed(inp), nxt)
+    if not handed.switch:
+        return FlyyOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+        )
+    pose = CapturePose(handed.x_m, handed.y_m)
+    leg = evaluate_capture(CaptureInput(pose, CapturePose(inp.flyy_x_m, inp.flyy_y_m), inp.radius_m))
+    home = evaluate_capture(CaptureInput(pose, CapturePose(inp.home_x_m, inp.home_y_m), inp.radius_m))
+    trip = evaluate_round_trip(
+        gate,
+        RoundTripInput(leg.distance_m, home.distance_m, inp.current_soc, inp.headwind_factor),
+    )
+    if trip.decision != PatrolBatteryDecision.CONTINUE_PATROL:
+        return FlyyOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+        )
+    dashed = patrol_dash(
+        DashInput(
+            handed.x_m,
+            handed.y_m,
+            inp.flyy_x_m,
+            inp.flyy_y_m,
+            inp.hold_rad,
+            handed.heading_rad,
+            inp.max_speed_mps,
+            inp.flyy_rate_rad_s,
+            inp.flyy_dt_s,
+            inp.radius_m,
+        )
+    )
+    return FlyyOutput(
+        dashed.x_m,
+        dashed.y_m,
+        dashed.heading_rad,
+        dashed.applied_rad,
+        dashed.speed_mps,
+        dashed.remaining_m,
+        True,
     )
