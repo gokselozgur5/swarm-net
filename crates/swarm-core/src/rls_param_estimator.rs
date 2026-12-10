@@ -95,20 +95,38 @@ mod tests {
     #[test]
     fn rejects_invalid_config_and_non_finite_inputs() {
         assert_eq!(
-            RlsParamEstimator::new(RlsConfig { forgetting_factor: 0.0, initial_p: 10.0 }).unwrap_err(),
+            RlsParamEstimator::new(RlsConfig {
+                forgetting_factor: 0.0,
+                initial_p: 10.0
+            })
+            .unwrap_err(),
             RlsError::InvalidForgettingFactor
         );
         assert_eq!(
-            RlsParamEstimator::new(RlsConfig { forgetting_factor: 1.05, initial_p: 10.0 }).unwrap_err(),
+            RlsParamEstimator::new(RlsConfig {
+                forgetting_factor: 1.05,
+                initial_p: 10.0
+            })
+            .unwrap_err(),
             RlsError::InvalidForgettingFactor
         );
         assert_eq!(
-            RlsParamEstimator::new(RlsConfig { forgetting_factor: 0.98, initial_p: -1.0 }).unwrap_err(),
+            RlsParamEstimator::new(RlsConfig {
+                forgetting_factor: 0.98,
+                initial_p: -1.0
+            })
+            .unwrap_err(),
             RlsError::InvalidInitialCovariance
         );
         let mut est = RlsParamEstimator::new(RlsConfig::default()).unwrap();
-        assert_eq!(est.update([f64::NAN, 1.0], 0.0).unwrap_err(), RlsError::NonFiniteInput);
-        assert_eq!(est.update([1.0, 1.0], f64::INFINITY).unwrap_err(), RlsError::NonFiniteInput);
+        assert_eq!(
+            est.update([f64::NAN, 1.0], 0.0).unwrap_err(),
+            RlsError::NonFiniteInput
+        );
+        assert_eq!(
+            est.update([1.0, 1.0], f64::INFINITY).unwrap_err(),
+            RlsError::NonFiniteInput
+        );
     }
 
     #[test]
