@@ -98,3 +98,75 @@ fn median_of(values: &mut [f64]) -> f64 {
         0.5 * (values[mid - 1] + values[mid])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_non_finite_samples() {
+        assert_eq!(
+            HampelFilter::new(HampelConfig {
+                window_size: 4,
+                n_sigma: 3.0
+            })
+            .unwrap_err(),
+            HampelError::InvalidWindowSize
+        );
+        assert_eq!(
+            HampelFilter::new(HampelConfig {
+                window_size: 5,
+                n_sigma: 0.0
+            })
+            .unwrap_err(),
+            HampelError::InvalidNSigma
+        );
+        let mut flt = HampelFilter::new(HampelConfig {
+            window_size: 5,
+            n_sigma: 3.0,
+        })
+        .unwrap();
+        assert_eq!(
+            flt.update(f64::NAN).unwrap_err(),
+            HampelError::NonFiniteSample
+        );
+        assert_eq!(
+            flt.update(f64::INFINITY).unwrap_err(),
+            HampelError::NonFiniteSample
+        );
+    }
+
+    #[test]
+    fn replaces_spike_and_preserves_normal_telemetry() {
+        let mut flt = HampelFilter::new(HampelConfig {
+            window_size: 5,
+            n_sigma: 3.0,
+        })
+        .unwrap();
+        for s in [10.0, 10.2, 9.9, 10.1, 10.0] {
+            let out = flt.update(s).unwrap();
+            assert!(!out.is_outlier);
+            assert_eq!(out.value, s);
+        }
+        let spike = flt.update(95.0).unwrap();
+        assert!(spike.is_outlier);
+        assert!((spike.value - spike.median).abs() < 1e-12);
+    }
+
+    #[test]
+    fn handles_flatline_zero_mad_and_reset() {
+        let mut flt = HampelFilter::new(HampelConfig {
+            window_size: 3,
+            n_sigma: 3.0,
+        })
+        .unwrap();
+        for _ in 0..3 {
+            assert!(!flt.update(5.0).unwrap().is_outlier);
+        }
+        let spike = flt.update(6.5).unwrap();
+        assert!(spike.is_outlier);
+        assert_eq!(spike.value, 5.0);
+        flt.reset();
+        assert!(!flt.update(6.5).unwrap().is_outlier);
+    }
+}
