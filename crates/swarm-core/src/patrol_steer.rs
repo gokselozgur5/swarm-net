@@ -38,3 +38,46 @@ pub fn patrol_steer(inp: &SteerInput) -> Result<SteerOutput, String> {
     let error_rad = shortest_diff(inp.heading_rad, aim_rad).map_err(|err| err.to_string())?;
     Ok(SteerOutput { aim_rad, error_rad })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn steer(x: f64, y: f64, tx: f64, ty: f64, hold: f64, heading: f64) -> SteerInput {
+        SteerInput {
+            x_m: x,
+            y_m: y,
+            target_x_m: tx,
+            target_y_m: ty,
+            hold_rad: hold,
+            heading_rad: heading,
+        }
+    }
+
+    #[test]
+    fn error_is_the_short_turn_from_the_current_heading() {
+        let out = patrol_steer(&steer(0.0, 0.0, 10.0, 0.0, 1.0, 0.1)).unwrap();
+        assert!(out.aim_rad.abs() < 1e-12);
+        assert!((out.error_rad + 0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn north_of_a_nonzero_pose() {
+        let out = patrol_steer(&steer(2.0, -3.0, 2.0, 1.0, 0.0, 0.0)).unwrap();
+        assert!((out.aim_rad - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+        assert!((out.error_rad - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+    }
+
+    #[test]
+    fn on_target_the_hold_is_the_aim() {
+        let out = patrol_steer(&steer(4.0, 5.0, 4.0, 5.0, -0.3, 0.0)).unwrap();
+        assert!((out.aim_rad + 0.3).abs() < 1e-12);
+        assert!((out.error_rad + 0.3).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rejects_a_non_finite_heading() {
+        let err = patrol_steer(&steer(0.0, 0.0, 1.0, 0.0, 0.0, f64::NAN));
+        assert_eq!(err, Err("angle input must be finite".to_string()));
+    }
+}
