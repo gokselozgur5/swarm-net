@@ -42,8 +42,17 @@ impl JitterBackoffTimer {
         if config.max_ms < config.base_ms {
             return Err(BackoffError::MaxBelowBase);
         }
-        let rng_state = if config.seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { config.seed };
-        Ok(Self { config, attempt: 0, rng_state, last_delay_ms: config.base_ms })
+        let rng_state = if config.seed == 0 {
+            0x9e37_79b9_7f4a_7c15
+        } else {
+            config.seed
+        };
+        Ok(Self {
+            config,
+            attempt: 0,
+            rng_state,
+            last_delay_ms: config.base_ms,
+        })
     }
 
     /// Returns the current retry attempt count.
@@ -94,19 +103,56 @@ mod tests {
 
     #[test]
     fn rejects_invalid_config() {
-        let bad_base = BackoffConfig { base_ms: f64::NAN, max_ms: 100.0, factor: 2.0, seed: 1 };
-        assert_eq!(JitterBackoffTimer::new(bad_base), Err(BackoffError::InvalidBase));
-        let bad_max = BackoffConfig { base_ms: 10.0, max_ms: f64::INFINITY, factor: 2.0, seed: 1 };
-        assert_eq!(JitterBackoffTimer::new(bad_max), Err(BackoffError::InvalidMax));
-        let bad_factor = BackoffConfig { base_ms: 10.0, max_ms: 100.0, factor: 0.5, seed: 1 };
-        assert_eq!(JitterBackoffTimer::new(bad_factor), Err(BackoffError::InvalidFactor));
-        let inverted = BackoffConfig { base_ms: 50.0, max_ms: 10.0, factor: 2.0, seed: 1 };
-        assert_eq!(JitterBackoffTimer::new(inverted), Err(BackoffError::MaxBelowBase));
+        let bad_base = BackoffConfig {
+            base_ms: f64::NAN,
+            max_ms: 100.0,
+            factor: 2.0,
+            seed: 1,
+        };
+        assert_eq!(
+            JitterBackoffTimer::new(bad_base),
+            Err(BackoffError::InvalidBase)
+        );
+        let bad_max = BackoffConfig {
+            base_ms: 10.0,
+            max_ms: f64::INFINITY,
+            factor: 2.0,
+            seed: 1,
+        };
+        assert_eq!(
+            JitterBackoffTimer::new(bad_max),
+            Err(BackoffError::InvalidMax)
+        );
+        let bad_factor = BackoffConfig {
+            base_ms: 10.0,
+            max_ms: 100.0,
+            factor: 0.5,
+            seed: 1,
+        };
+        assert_eq!(
+            JitterBackoffTimer::new(bad_factor),
+            Err(BackoffError::InvalidFactor)
+        );
+        let inverted = BackoffConfig {
+            base_ms: 50.0,
+            max_ms: 10.0,
+            factor: 2.0,
+            seed: 1,
+        };
+        assert_eq!(
+            JitterBackoffTimer::new(inverted),
+            Err(BackoffError::MaxBelowBase)
+        );
     }
 
     #[test]
     fn full_jitter_is_deterministic_and_bounded() {
-        let cfg = BackoffConfig { base_ms: 10.0, max_ms: 80.0, factor: 2.0, seed: 42 };
+        let cfg = BackoffConfig {
+            base_ms: 10.0,
+            max_ms: 80.0,
+            factor: 2.0,
+            seed: 42,
+        };
         let mut t1 = JitterBackoffTimer::new(cfg).unwrap();
         let mut t2 = JitterBackoffTimer::new(cfg).unwrap();
         for i in 0..8 {
@@ -120,7 +166,12 @@ mod tests {
 
     #[test]
     fn decorrelated_jitter_and_reset_work() {
-        let cfg = BackoffConfig { base_ms: 10.0, max_ms: 100.0, factor: 3.0, seed: 0 };
+        let cfg = BackoffConfig {
+            base_ms: 10.0,
+            max_ms: 100.0,
+            factor: 3.0,
+            seed: 0,
+        };
         let mut timer = JitterBackoffTimer::new(cfg).unwrap();
         for _ in 0..5 {
             let d = timer.next_decorrelated_jitter();
