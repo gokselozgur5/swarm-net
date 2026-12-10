@@ -374,4 +374,85 @@ mod tests {
             headwind_factor: 1.0,
         }
     }
+
+    #[test]
+    fn a_live_remainder_snaps_onto_the_flywort() {
+        let out = patrol_flywright(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.flyworted && (out.x_m - 88.0).abs() < 1e-12);
+        assert!((out.speed_mps - 2.0).abs() < 1e-12 && out.remaining_m.abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12 && out.applied_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_stays_on_the_handed_station() {
+        let out = patrol_flywright(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyworted);
+        assert!((out.x_m - 78.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_stays_on_the_previous_station() {
+        let out = patrol_flywright(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyworted);
+        assert!((out.x_m - 68.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_stays_and_accepts_a_zero_flywright() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flywright(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flyworted);
+        assert!((out.y_m - 8.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_flywright_on_a_live_remainder_is_rejected() {
+        let err = patrol_flywright(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
 }
