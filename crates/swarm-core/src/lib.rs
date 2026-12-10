@@ -713,6 +713,10 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
+pub mod ecef_enu_transform;
+pub use ecef_enu_transform::{
+    validate_geodetic, CoordError, EcefCoord, EnuCoord, GeodeticCoord, WGS84_A, WGS84_E2, WGS84_F,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
