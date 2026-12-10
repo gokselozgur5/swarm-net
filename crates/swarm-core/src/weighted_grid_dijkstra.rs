@@ -60,7 +60,10 @@ impl Eq for HeapNode {}
 
 impl Ord for HeapNode {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.cost.total_cmp(&self.cost).then_with(|| self.pos.cmp(&other.pos))
+        other
+            .cost
+            .total_cmp(&self.cost)
+            .then_with(|| self.pos.cmp(&other.pos))
     }
 }
 
@@ -82,7 +85,10 @@ pub fn weighted_grid_dijkstra(
     let mut prev = vec![vec![None; cols]; rows];
     let mut heap = BinaryHeap::new();
     dist[start.0][start.1] = 0.0;
-    heap.push(HeapNode { cost: 0.0, pos: start });
+    heap.push(HeapNode {
+        cost: 0.0,
+        pos: start,
+    });
 
     while let Some(HeapNode { cost, pos: (r, c) }) = heap.pop() {
         if (r, c) == goal {
@@ -93,7 +99,10 @@ pub fn weighted_grid_dijkstra(
                 cur = prev[p.0][p.1];
             }
             path.reverse();
-            return Ok(GridPathResult { path, total_cost: cost });
+            return Ok(GridPathResult {
+                path,
+                total_cost: cost,
+            });
         }
         if cost > dist[r][c] {
             continue;
@@ -112,9 +121,73 @@ pub fn weighted_grid_dijkstra(
             if next_cost < dist[nr][nc] {
                 dist[nr][nc] = next_cost;
                 prev[nr][nc] = Some((r, c));
-                heap.push(HeapNode { cost: next_cost, pos: (nr, nc) });
+                heap.push(HeapNode {
+                    cost: next_cost,
+                    pos: (nr, nc),
+                });
             }
         }
     }
     Err(WeightedGridError::Unreachable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_lowest_risk_path_around_obstacles() {
+        let grid = vec![
+            vec![1.0, 9.0, 1.0],
+            vec![1.0, f64::INFINITY, 1.0],
+            vec![1.0, 1.0, 1.0],
+        ];
+        let res = weighted_grid_dijkstra(&grid, (0, 0), (0, 2)).unwrap();
+        assert_eq!(
+            res.path,
+            vec![(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2)]
+        );
+        assert!((res.total_cost - 6.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn start_equals_goal_returns_zero_cost() {
+        let grid = vec![vec![5.0, 1.0], vec![1.0, 1.0]];
+        let res = weighted_grid_dijkstra(&grid, (0, 0), (0, 0)).unwrap();
+        assert_eq!(res.path, vec![(0, 0)]);
+        assert_eq!(res.total_cost, 0.0);
+    }
+
+    #[test]
+    fn unreachable_and_invalid_inputs_return_errors() {
+        let blocked = vec![vec![1.0, f64::INFINITY], vec![f64::INFINITY, 1.0]];
+        assert_eq!(
+            weighted_grid_dijkstra(&blocked, (0, 0), (1, 1)),
+            Err(WeightedGridError::Unreachable)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[], (0, 0), (0, 0)),
+            Err(WeightedGridError::EmptyGrid)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[vec![1.0], vec![1.0, 2.0]], (0, 0), (0, 0)),
+            Err(WeightedGridError::RaggedGrid)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[vec![-1.0]], (0, 0), (0, 0)),
+            Err(WeightedGridError::InvalidCost)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[vec![f64::NAN]], (0, 0), (0, 0)),
+            Err(WeightedGridError::InvalidCost)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[vec![1.0]], (0, 0), (1, 0)),
+            Err(WeightedGridError::OutOfBounds)
+        );
+        assert_eq!(
+            weighted_grid_dijkstra(&[vec![f64::INFINITY]], (0, 0), (0, 0)),
+            Err(WeightedGridError::BlockedEndpoint)
+        );
+    }
 }
