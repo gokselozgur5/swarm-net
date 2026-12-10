@@ -128,3 +128,52 @@ pub fn schedule_mission_dag(
         makespan_s,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schedules_diamond_dag_with_critical_path() {
+        let durations = [2.0, 5.0, 1.5, 3.0];
+        let edges = [(0, 1), (0, 2), (1, 3), (2, 3)];
+        let sched = schedule_mission_dag(&durations, &edges).expect("valid DAG");
+        assert_eq!(sched.topo_order, vec![0, 1, 2, 3]);
+        assert_eq!(sched.earliest_start_s, vec![0.0, 2.0, 2.0, 7.0]);
+        assert!((sched.makespan_s - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn handles_empty_dag() {
+        let sched = schedule_mission_dag(&[], &[]).expect("empty DAG");
+        assert!(sched.topo_order.is_empty());
+        assert!(sched.earliest_start_s.is_empty());
+        assert_eq!(sched.makespan_s, 0.0);
+    }
+
+    #[test]
+    fn rejects_cycle_and_invalid_inputs() {
+        assert_eq!(
+            schedule_mission_dag(&[1.0, 1.0], &[(0, 1), (1, 0)]),
+            Err(MissionDagError::CycleDetected)
+        );
+        assert_eq!(
+            schedule_mission_dag(&[1.0], &[(0, 2)]),
+            Err(MissionDagError::OutOfBoundsNode {
+                node: 2,
+                num_tasks: 1
+            })
+        );
+        assert_eq!(
+            schedule_mission_dag(&[-1.0], &[]),
+            Err(MissionDagError::NegativeDuration {
+                node: 0,
+                duration_s: -1.0
+            })
+        );
+        assert_eq!(
+            schedule_mission_dag(&[f64::NAN], &[]),
+            Err(MissionDagError::NonFiniteDuration { node: 0 })
+        );
+    }
+}
