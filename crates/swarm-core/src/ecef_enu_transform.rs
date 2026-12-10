@@ -50,3 +50,68 @@ pub fn validate_geodetic(c: &GeodeticCoord) -> Result<(), CoordError> {
     }
     Ok(())
 }
+
+fn check_finite3(a: f64, b: f64, c: f64) -> Result<(), CoordError> {
+    if !a.is_finite() || !b.is_finite() || !c.is_finite() {
+        return Err(CoordError::NonFiniteInput);
+    }
+    Ok(())
+}
+
+/// Converts WGS84 geodetic coordinates to ECEF coordinates in meters.
+pub fn geodetic_to_ecef(c: &GeodeticCoord) -> Result<EcefCoord, CoordError> {
+    validate_geodetic(c)?;
+    let (lat, lon) = (c.lat_deg.to_radians(), c.lon_deg.to_radians());
+    let (sin_lat, cos_lat) = lat.sin_cos();
+    let (sin_lon, cos_lon) = lon.sin_cos();
+    let n = WGS84_A / (1.0 - WGS84_E2 * sin_lat * sin_lat).sqrt();
+    Ok(EcefCoord {
+        x_m: (n + c.alt_m) * cos_lat * cos_lon,
+        y_m: (n + c.alt_m) * cos_lat * sin_lon,
+        z_m: (n * (1.0 - WGS84_E2) + c.alt_m) * sin_lat,
+    })
+}
+
+/// Converts ECEF coordinates in meters to WGS84 geodetic coordinates.
+pub fn ecef_to_geodetic(e: &EcefCoord) -> Result<GeodeticCoord, CoordError> {
+    check_finite3(e.x_m, e.y_m, e.z_m)?;
+    let b = WGS84_A * (1.0 - WGS84_F);
+    let ep2 = (WGS84_A * WGS84_A - b * b) / (b * b);
+    let p = e.x_m.hypot(e.y_m);
+    let theta = (e.z_m * WGS84_A).atan2(p * b);
+    let (st, ct) = theta.sin_cos();
+    let lat = (e.z_m + ep2 * b * st * st * st).atan2(p - WGS84_E2 * WGS84_A * ct * ct * ct);
+    let lon = e.y_m.atan2(e.x_m);
+    let sin_lat = lat.sin();
+    let n = WGS84_A / (1.0 - WGS84_E2 * sin_lat * sin_lat).sqrt();
+    let alt = if lat.cos().abs() > 1e-10 { p / lat.cos() - n } else { e.z_m.abs() - b };
+    Ok(GeodeticCoord { lat_deg: lat.to_degrees(), lon_deg: lon.to_degrees(), alt_m: alt })
+}
+
+/// Converts ECEF target coordinates to local ENU relative to a geodetic origin.
+pub fn ecef_to_enu(target: &EcefCoord, origin: &GeodeticCoord) -> Result<EnuCoord, CoordError> {
+    check_finite3(target.x_m, target.y_m, target.z_m)?;
+    let orig_ecef = geodetic_to_ecef(origin)?;
+    let (dx, dy, dz) = (target.x_m - orig_ecef.x_m, target.y_m - orig_ecef.y_m, target.z_m - orig_ecef.z_m);
+    let (slat, clat) = origin.lat_deg.to_radians().sin_cos();
+    let (slon, clon) = origin.lon_deg.to_radians().sin_cos();
+    Ok(EnuCoord {
+        east_m: -slon * dx + clon * dy,
+        north_m: -slat * clon * dx - slat * slon * dy + clat * dz,
+        up_m: clat * clon * dx + clat * slon * dy + slat * dz,
+    })
+}
+
+/// Converts local ENU coordinates relative to a geodetic origin back to ECEF.
+pub fn enu_to_ecef(enu: &EnuCoord, origin: &GeodeticCoord) -> Result<EcefCoord, CoordError> {
+    check_finite3(enu.east_m, enu.north_m, enu.up_m)?;
+    let orig_ecef = geodetic_to_ecef(origin)?;
+    let (slat, clat) = origin.lat_deg.to_radians().sin_cos();
+    let (slon, clon) = origin.lon_deg.to_radians().sin_cos();
+    let (e, n, u) = (enu.east_m, enu.north_m, enu.up_m);
+    Ok(EcefCoord {
+        x_m: orig_ecef.x_m - slon * e - slat * clon * n + clat * clon * u,
+        y_m: orig_ecef.y_m + clon * e - slat * slon * n + clat * slon * u,
+        z_m: orig_ecef.z_m + clat * n + slat * u,
+    })
+}
