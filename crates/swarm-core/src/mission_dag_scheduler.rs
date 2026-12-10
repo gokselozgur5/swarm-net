@@ -74,3 +74,57 @@ pub fn validate_dag_inputs(
     }
     Ok(())
 }
+
+/// Schedules a mission DAG using deterministic Kahn topological sort and
+/// computes earliest-start times and critical-path makespan.
+pub fn schedule_mission_dag(
+    durations_s: &[f64],
+    edges: &[(usize, usize)],
+) -> Result<MissionSchedule, MissionDagError> {
+    validate_dag_inputs(durations_s, edges)?;
+    let n = durations_s.len();
+    let mut adj = vec![Vec::new(); n];
+    let mut indegree = vec![0usize; n];
+    for &(u, v) in edges {
+        adj[u].push(v);
+        indegree[v] += 1;
+    }
+
+    let mut ready = BinaryHeap::new();
+    for (node, &deg) in indegree.iter().enumerate() {
+        if deg == 0 {
+            ready.push(Reverse(node));
+        }
+    }
+
+    let mut topo_order = Vec::with_capacity(n);
+    let mut earliest_start_s = vec![0.0_f64; n];
+    let mut makespan_s = 0.0_f64;
+
+    while let Some(Reverse(u)) = ready.pop() {
+        topo_order.push(u);
+        let finish_u = earliest_start_s[u] + durations_s[u];
+        if finish_u > makespan_s {
+            makespan_s = finish_u;
+        }
+        for &v in &adj[u] {
+            if finish_u > earliest_start_s[v] {
+                earliest_start_s[v] = finish_u;
+            }
+            indegree[v] -= 1;
+            if indegree[v] == 0 {
+                ready.push(Reverse(v));
+            }
+        }
+    }
+
+    if topo_order.len() != n {
+        return Err(MissionDagError::CycleDetected);
+    }
+
+    Ok(MissionSchedule {
+        topo_order,
+        earliest_start_s,
+        makespan_s,
+    })
+}
