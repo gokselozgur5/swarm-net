@@ -82,3 +82,35 @@ pub fn decode_packbits(input: &[u8], max_output_bytes: usize) -> Result<Vec<u8>,
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_empty_and_mixed_runs() {
+        assert_eq!(encode_packbits(&[]), Vec::<u8>::new());
+        assert_eq!(decode_packbits(&[], 16).unwrap(), Vec::<u8>::new());
+        let mut grid = vec![0u8; 200];
+        grid[10..15].copy_from_slice(&[1, 2, 3, 4, 5]);
+        let enc = encode_packbits(&grid);
+        assert!(enc.len() < grid.len());
+        assert_eq!(decode_packbits(&enc, 256).unwrap(), grid);
+    }
+
+    #[test]
+    fn rejects_truncated_and_bomb_payloads() {
+        assert_eq!(decode_packbits(&[0x03, 1, 2], 16), Err(RleError::TruncatedInput));
+        assert_eq!(decode_packbits(&[0xFF], 16), Err(RleError::TruncatedInput));
+        let bomb = encode_packbits(&[0xAA; 64]);
+        assert_eq!(
+            decode_packbits(&bomb, 32),
+            Err(RleError::OutputLimitExceeded { max_bytes: 32 })
+        );
+    }
+
+    #[test]
+    fn ignores_nop_header() {
+        assert_eq!(decode_packbits(&[128, 0, 42], 8).unwrap(), vec![42]);
+    }
+}
