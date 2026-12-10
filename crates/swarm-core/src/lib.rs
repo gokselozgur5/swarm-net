@@ -209,6 +209,7 @@ pub mod patrol_ferry;
 pub mod patrol_fetch;
 pub mod patrol_file;
 pub mod patrol_fire;
+pub mod patrol_flare;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_follow;
 pub mod patrol_glance;
