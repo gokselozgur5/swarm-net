@@ -62,3 +62,38 @@ pub fn decode_signed_varint(bytes: &[u8]) -> Result<(i64, usize), CodecError> {
     let (raw, used) = decode_varint_u64(bytes)?;
     Ok((decode_zigzag_u64(raw), used))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn u64_roundtrip_boundaries() {
+        for &val in &[0u64, 1, 127, 128, 16383, 16384, u64::MAX] {
+            let enc = encode_varint_u64(val);
+            let (dec, used) = decode_varint_u64(&enc).unwrap();
+            assert_eq!(dec, val);
+            assert_eq!(used, enc.len());
+        }
+    }
+
+    #[test]
+    fn signed_zigzag_roundtrip_boundaries() {
+        for &val in &[0i64, -1, 1, -2, 2, -64, 64, i64::MIN, i64::MAX] {
+            let enc = encode_signed_varint(val);
+            let (dec, used) = decode_signed_varint(&enc).unwrap();
+            assert_eq!(dec, val);
+            assert_eq!(used, enc.len());
+        }
+    }
+
+    #[test]
+    fn truncated_and_overflow_guards() {
+        assert_eq!(decode_varint_u64(&[]), Err(CodecError::TruncatedStream));
+        assert_eq!(decode_varint_u64(&[0x80]), Err(CodecError::TruncatedStream));
+        let overflow_10 = [0x80; 9].into_iter().chain([0x02]).collect::<Vec<_>>();
+        assert_eq!(decode_varint_u64(&overflow_10), Err(CodecError::VarintOverflow));
+        let overflow_11 = [0x80; 11];
+        assert_eq!(decode_varint_u64(&overflow_11), Err(CodecError::VarintOverflow));
+    }
+}
