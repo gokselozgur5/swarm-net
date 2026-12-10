@@ -84,15 +84,27 @@ pub fn ecef_to_geodetic(e: &EcefCoord) -> Result<GeodeticCoord, CoordError> {
     let lon = e.y_m.atan2(e.x_m);
     let sin_lat = lat.sin();
     let n = WGS84_A / (1.0 - WGS84_E2 * sin_lat * sin_lat).sqrt();
-    let alt = if lat.cos().abs() > 1e-10 { p / lat.cos() - n } else { e.z_m.abs() - b };
-    Ok(GeodeticCoord { lat_deg: lat.to_degrees(), lon_deg: lon.to_degrees(), alt_m: alt })
+    let alt = if lat.cos().abs() > 1e-10 {
+        p / lat.cos() - n
+    } else {
+        e.z_m.abs() - b
+    };
+    Ok(GeodeticCoord {
+        lat_deg: lat.to_degrees(),
+        lon_deg: lon.to_degrees(),
+        alt_m: alt,
+    })
 }
 
 /// Converts ECEF target coordinates to local ENU relative to a geodetic origin.
 pub fn ecef_to_enu(target: &EcefCoord, origin: &GeodeticCoord) -> Result<EnuCoord, CoordError> {
     check_finite3(target.x_m, target.y_m, target.z_m)?;
     let orig_ecef = geodetic_to_ecef(origin)?;
-    let (dx, dy, dz) = (target.x_m - orig_ecef.x_m, target.y_m - orig_ecef.y_m, target.z_m - orig_ecef.z_m);
+    let (dx, dy, dz) = (
+        target.x_m - orig_ecef.x_m,
+        target.y_m - orig_ecef.y_m,
+        target.z_m - orig_ecef.z_m,
+    );
     let (slat, clat) = origin.lat_deg.to_radians().sin_cos();
     let (slon, clon) = origin.lon_deg.to_radians().sin_cos();
     Ok(EnuCoord {
@@ -114,4 +126,91 @@ pub fn enu_to_ecef(enu: &EnuCoord, origin: &GeodeticCoord) -> Result<EcefCoord, 
         y_m: orig_ecef.y_m + clon * e - slat * slon * n + clat * slon * u,
         z_m: orig_ecef.z_m + clat * n + slat * u,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn geodetic_ecef_roundtrip() {
+        let pts = [
+            GeodeticCoord {
+                lat_deg: 0.0,
+                lon_deg: 0.0,
+                alt_m: 0.0,
+            },
+            GeodeticCoord {
+                lat_deg: 41.0082,
+                lon_deg: 28.9784,
+                alt_m: 120.0,
+            },
+            GeodeticCoord {
+                lat_deg: -33.8688,
+                lon_deg: -151.2093,
+                alt_m: 50.0,
+            },
+            GeodeticCoord {
+                lat_deg: 90.0,
+                lon_deg: 0.0,
+                alt_m: 500.0,
+            },
+        ];
+        for p in pts {
+            let ecef = geodetic_to_ecef(&p).unwrap();
+            let back = ecef_to_geodetic(&ecef).unwrap();
+            assert!((back.lat_deg - p.lat_deg).abs() < 1e-9);
+            if p.lat_deg.abs() < 89.9 {
+                assert!((back.lon_deg - p.lon_deg).abs() < 1e-9);
+            }
+            assert!((back.alt_m - p.alt_m).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn ecef_enu_roundtrip() {
+        let origin = GeodeticCoord {
+            lat_deg: 39.9208,
+            lon_deg: 32.8541,
+            alt_m: 850.0,
+        };
+        let enu = EnuCoord {
+            east_m: 125.5,
+            north_m: -42.3,
+            up_m: 18.7,
+        };
+        let ecef = enu_to_ecef(&enu, &origin).unwrap();
+        let back = ecef_to_enu(&ecef, &origin).unwrap();
+        assert!((back.east_m - enu.east_m).abs() < 1e-9);
+        assert!((back.north_m - enu.north_m).abs() < 1e-9);
+        assert!((back.up_m - enu.up_m).abs() < 1e-9);
+    }
+
+    #[test]
+    fn validation_rejects_invalid_inputs() {
+        let nan_geo = GeodeticCoord {
+            lat_deg: f64::NAN,
+            lon_deg: 0.0,
+            alt_m: 0.0,
+        };
+        assert_eq!(geodetic_to_ecef(&nan_geo), Err(CoordError::NonFiniteInput));
+        let bad_lat = GeodeticCoord {
+            lat_deg: 91.0,
+            lon_deg: 0.0,
+            alt_m: 0.0,
+        };
+        assert_eq!(
+            geodetic_to_ecef(&bad_lat),
+            Err(CoordError::LatitudeOutOfRange)
+        );
+        let bad_lon = GeodeticCoord {
+            lat_deg: 0.0,
+            lon_deg: -181.0,
+            alt_m: 0.0,
+        };
+        assert_eq!(
+            geodetic_to_ecef(&bad_lon),
+            Err(CoordError::LongitudeOutOfRange)
+        );
+    }
 }
