@@ -190,6 +190,7 @@ pub mod patrol_closure;
 pub mod patrol_fleet_dispatcher;
 pub mod patrol_go;
 pub mod patrol_leg_tick;
+pub mod patrol_picture;
 pub mod patrol_round_trip;
 pub mod patrol_sector_scorer;
 pub mod patrol_time_to_go;
