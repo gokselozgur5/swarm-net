@@ -191,6 +191,7 @@ pub mod patrol_battery_gate;
 pub mod patrol_bear;
 pub mod patrol_berth;
 pub mod patrol_capture;
+pub mod patrol_carry;
 pub mod patrol_cast;
 pub mod patrol_catch;
 pub mod patrol_claim;
