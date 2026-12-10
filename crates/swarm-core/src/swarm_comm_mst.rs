@@ -98,3 +98,51 @@ pub fn build_mst(positions: &[[f64; 3]], max_range_m: f64) -> Result<MstTopology
     let component_count = n - edges.len();
     Ok(MstTopology { edges, total_weight_m, component_count })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_and_single_node() {
+        let empty = build_mst(&[], 100.0).unwrap();
+        assert_eq!(empty.component_count, 0);
+        assert!(empty.edges.is_empty());
+
+        let single = build_mst(&[[1.0, 2.0, 3.0]], 100.0).unwrap();
+        assert_eq!(single.component_count, 1);
+        assert!(single.edges.is_empty());
+        assert_eq!(single.total_weight_m, 0.0);
+    }
+
+    #[test]
+    fn connected_3d_mst() {
+        let pos = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 20.0, 0.0], [0.0, 5.0, 0.0]];
+        let topo = build_mst(&pos, 50.0).unwrap();
+        assert_eq!(topo.component_count, 1);
+        assert_eq!(topo.edges.len(), 3);
+        let expected = 5.0 + 10.0 + 20.0;
+        assert!((topo.total_weight_m - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn range_gating_splits_components() {
+        let pos = [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [100.0, 0.0, 0.0], [106.0, 0.0, 0.0]];
+        let topo = build_mst(&pos, 10.0).unwrap();
+        assert_eq!(topo.component_count, 2);
+        assert_eq!(topo.edges.len(), 2);
+        assert!((topo.total_weight_m - 11.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rejects_invalid_inputs() {
+        assert_eq!(build_mst(&[], 0.0), Err(MstError::InvalidMaxRange));
+        assert_eq!(build_mst(&[], -5.0), Err(MstError::InvalidMaxRange));
+        assert_eq!(build_mst(&[], f64::NAN), Err(MstError::InvalidMaxRange));
+        assert_eq!(build_mst(&[], f64::INFINITY), Err(MstError::InvalidMaxRange));
+        assert_eq!(
+            build_mst(&[[0.0, 0.0, 0.0], [f64::NAN, 1.0, 2.0]], 50.0),
+            Err(MstError::NonFinitePosition(1))
+        );
+    }
+}
