@@ -33,3 +33,70 @@ pub fn compute_checksum(bytes: &[u8]) -> u8 {
     let sum = bytes.iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
     (!sum).wrapping_add(1)
 }
+
+fn parse_record_type(code: u8) -> Result<RecordType, IntelHexError> {
+    match code {
+        0x00 => Ok(RecordType::Data),
+        0x01 => Ok(RecordType::EndOfFile),
+        0x02 => Ok(RecordType::ExtendedSegmentAddress),
+        0x03 => Ok(RecordType::StartSegmentAddress),
+        0x04 => Ok(RecordType::ExtendedLinearAddress),
+        0x05 => Ok(RecordType::StartLinearAddress),
+        _ => Err(IntelHexError::UnknownRecordType(code)),
+    }
+}
+
+fn decode_hex_bytes(hex: &str) -> Result<Vec<u8>, IntelHexError> {
+    if hex.len() % 2 != 0 {
+        return Err(IntelHexError::InvalidLength);
+    }
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).map_err(|_| IntelHexError::InvalidHex))
+        .collect()
+}
+
+/// Parse a single Intel HEX record line (`:...`) and verify its checksum.
+pub fn parse_record(line: &str) -> Result<IntelHexRecord, IntelHexError> {
+    let trimmed = line.trim();
+    let body = trimmed.strip_prefix(':').ok_or(IntelHexError::MissingStartCode)?;
+    if body.len() < 10 {
+        return Err(IntelHexError::InvalidLength);
+    }
+    let raw = decode_hex_bytes(body)?;
+    let byte_count = raw[0];
+    if raw.len() != 5 + usize::from(byte_count) {
+        return Err(IntelHexError::InvalidLength);
+    }
+    let expected = compute_checksum(&raw[..raw.len() - 1]);
+    let actual = raw[raw.len() - 1];
+    if expected != actual {
+        return Err(IntelHexError::ChecksumMismatch { expected, actual });
+    }
+    Ok(IntelHexRecord {
+        byte_count,
+        address: u16::from_be_bytes([raw[1], raw[2]]),
+        record_type: parse_record_type(raw[3])?,
+        data: raw[4..raw.len() - 1].to_vec(),
+    })
+}
+
+/// Encode an Intel HEX record into a `:`-prefixed uppercase hex line.
+pub fn encode_record(
+    address: u16,
+    record_type: RecordType,
+    data: &[u8],
+) -> Result<String, IntelHexError> {
+    let byte_count = u8::try_from(data.len()).map_err(|_| IntelHexError::DataTooLong)?;
+    let [hi, lo] = address.to_be_bytes();
+    let mut raw = Vec::with_capacity(4 + data.len());
+    raw.extend_from_slice(&[byte_count, hi, lo, record_type as u8]);
+    raw.extend_from_slice(data);
+    let checksum = compute_checksum(&raw);
+    let mut out = String::with_capacity(1 + (raw.len() + 1) * 2);
+    out.push(':');
+    for b in raw.into_iter().chain(std::iter::once(checksum)) {
+        out.push_str(&format!("{b:02X}"));
+    }
+    Ok(out)
+}
