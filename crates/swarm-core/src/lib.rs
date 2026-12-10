@@ -225,6 +225,7 @@ pub mod patrol_sector_scorer;
 pub mod patrol_settle;
 pub mod patrol_slip;
 pub mod patrol_sortie;
+pub mod patrol_steady;
 pub mod patrol_steer;
 pub mod patrol_stick;
 pub mod patrol_stride;
