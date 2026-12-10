@@ -231,6 +231,7 @@ pub mod patrol_fly;
 pub mod patrol_flyer;
 pub mod patrol_flying;
 pub mod patrol_flyoff;
+pub mod patrol_flyover;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
