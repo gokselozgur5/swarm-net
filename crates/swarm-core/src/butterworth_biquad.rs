@@ -78,11 +78,26 @@ mod tests {
 
     #[test]
     fn rejects_invalid_params() {
-        assert_eq!(ButterworthBiquad::new(0.0, 10.0), Err(ButterworthError::InvalidSampleRate));
-        assert_eq!(ButterworthBiquad::new(f64::NAN, 10.0), Err(ButterworthError::InvalidSampleRate));
-        assert_eq!(ButterworthBiquad::new(100.0, -1.0), Err(ButterworthError::InvalidCutoff));
-        assert_eq!(ButterworthBiquad::new(100.0, f64::INFINITY), Err(ButterworthError::InvalidCutoff));
-        assert_eq!(ButterworthBiquad::new(100.0, 50.0), Err(ButterworthError::CutoffAboveNyquist));
+        assert_eq!(
+            ButterworthBiquad::new(0.0, 10.0),
+            Err(ButterworthError::InvalidSampleRate)
+        );
+        assert_eq!(
+            ButterworthBiquad::new(f64::NAN, 10.0),
+            Err(ButterworthError::InvalidSampleRate)
+        );
+        assert_eq!(
+            ButterworthBiquad::new(100.0, -1.0),
+            Err(ButterworthError::InvalidCutoff)
+        );
+        assert_eq!(
+            ButterworthBiquad::new(100.0, f64::INFINITY),
+            Err(ButterworthError::InvalidCutoff)
+        );
+        assert_eq!(
+            ButterworthBiquad::new(100.0, 50.0),
+            Err(ButterworthError::CutoffAboveNyquist)
+        );
     }
 
     #[test]
