@@ -106,3 +106,33 @@ impl LamportVectorClock {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guards_reject_invalid_inputs() {
+        assert_eq!(LamportVectorClock::new(0), Err(VectorClockError::ZeroNodes));
+        let mut c2 = LamportVectorClock::new(2).unwrap();
+        assert_eq!(c2.tick(2), Err(VectorClockError::NodeOutOfBounds { node_id: 2, len: 2 }));
+        let c3 = LamportVectorClock::new(3).unwrap();
+        assert_eq!(c2.merge(&c3), Err(VectorClockError::LengthMismatch { expected: 2, actual: 3 }));
+        assert_eq!(c2.compare(&c3), Err(VectorClockError::LengthMismatch { expected: 2, actual: 3 }));
+    }
+
+    #[test]
+    fn tick_merge_and_causal_ordering() {
+        let mut a = LamportVectorClock::new(2).unwrap();
+        let mut b = LamportVectorClock::new(2).unwrap();
+        assert_eq!(a.compare(&b), Ok(CausalOrder::Equal));
+        assert_eq!(a.tick(0), Ok(1));
+        assert_eq!(b.compare(&a), Ok(CausalOrder::Before));
+        assert_eq!(a.compare(&b), Ok(CausalOrder::After));
+        assert_eq!(b.tick(1), Ok(1));
+        assert_eq!(a.compare(&b), Ok(CausalOrder::Concurrent));
+        b.merge(&a).unwrap();
+        assert_eq!(b.as_slice(), &[1, 1]);
+        assert_eq!(a.compare(&b), Ok(CausalOrder::Before));
+    }
+}
