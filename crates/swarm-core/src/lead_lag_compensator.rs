@@ -54,3 +54,27 @@ impl LeadLagCompensator {
         })
     }
 }
+
+impl LeadLagCompensator {
+    /// Advances the compensator by one sample using the Tustin difference equation.
+    pub fn step(&mut self, input: f64) -> Result<f64, LeadLagError> {
+        if !input.is_finite() {
+            return Err(LeadLagError::InvalidInput);
+        }
+        let output = self.b0 * input + self.b1 * self.prev_u - self.a1 * self.prev_y;
+        self.prev_u = input;
+        self.prev_y = output;
+        Ok(output)
+    }
+
+    /// Returns the steady-state DC gain of the discrete filter.
+    pub fn dc_gain(&self) -> f64 {
+        (self.b0 + self.b1) / (1.0 + self.a1)
+    }
+
+    /// Resets internal input and output delay states to zero.
+    pub fn reset(&mut self) {
+        self.prev_u = 0.0;
+        self.prev_y = 0.0;
+    }
+}
