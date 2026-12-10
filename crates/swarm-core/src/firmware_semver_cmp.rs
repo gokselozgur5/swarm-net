@@ -97,3 +97,36 @@ pub fn check_ota_upgrade(
     }
     Ok(UpgradeCompatibility::Compatible)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_valid_and_rejects_malformed() {
+        assert_eq!(parse_semver("1.2.3"), Ok(SemVer { major: 1, minor: 2, patch: 3 }));
+        assert_eq!(parse_semver("0.0.0"), Ok(SemVer { major: 0, minor: 0, patch: 0 }));
+        assert_eq!(parse_semver(""), Err(SemVerError::Empty));
+        assert_eq!(parse_semver("1.2"), Err(SemVerError::InvalidFormat));
+        assert_eq!(parse_semver("1.2.3.4"), Err(SemVerError::InvalidFormat));
+        assert_eq!(parse_semver("01.2.3"), Err(SemVerError::LeadingZero));
+        assert_eq!(parse_semver("1.-2.3"), Err(SemVerError::InvalidNumber));
+    }
+
+    #[test]
+    fn total_order_and_ota_compatibility() {
+        assert_eq!(compare_semver("1.2.3", "1.2.4"), Ok(-1));
+        assert_eq!(compare_semver("2.0.0", "1.9.9"), Ok(1));
+        assert_eq!(compare_semver("1.2.3", "1.2.3"), Ok(0));
+
+        let strict = UpgradePolicy::default();
+        assert_eq!(check_ota_upgrade("1.2.3", "1.2.3", strict), Ok(UpgradeCompatibility::AlreadyInstalled));
+        assert_eq!(check_ota_upgrade("1.2.3", "1.3.0", strict), Ok(UpgradeCompatibility::Compatible));
+        assert_eq!(check_ota_upgrade("1.2.3", "1.2.0", strict), Ok(UpgradeCompatibility::DowngradeBlocked));
+        assert_eq!(check_ota_upgrade("1.2.3", "2.0.0", strict), Ok(UpgradeCompatibility::MajorJumpBlocked));
+
+        let permissive = UpgradePolicy { allow_downgrade: true, allow_major_jump: true };
+        assert_eq!(check_ota_upgrade("1.2.3", "1.2.0", permissive), Ok(UpgradeCompatibility::Compatible));
+        assert_eq!(check_ota_upgrade("1.2.3", "2.0.0", permissive), Ok(UpgradeCompatibility::Compatible));
+    }
+}
