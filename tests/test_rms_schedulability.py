@@ -20,11 +20,11 @@ def test_validation_guards():
 
 
 def test_rta_passes_above_liu_layland_bound():
-    res = analyze_rms([RmsTask(period=10.0, wcet=4.0), RmsTask(period=5.0, wcet=2.0)])
-    assert res.utilization == pytest.approx(0.8)
+    res = analyze_rms([RmsTask(period=10.0, wcet=5.0), RmsTask(period=5.0, wcet=2.0)])
+    assert res.utilization == pytest.approx(0.9)
     assert res.liu_layland_pass is False
     assert res.rta_schedulable is True
-    assert res.response_times == [2.0, 8.0]
+    assert res.response_times == [2.0, 9.0]
 
 
 def test_rta_unschedulable_overload():
