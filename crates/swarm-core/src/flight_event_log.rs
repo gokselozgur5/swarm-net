@@ -101,3 +101,38 @@ impl FlightEventLog {
         self.evicted_count
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_zero_capacity_and_nan_timestamp() {
+        assert_eq!(
+            FlightEventLog::new(0).unwrap_err(),
+            FlightEventLogError::ZeroCapacity
+        );
+        let mut log = FlightEventLog::new(2).unwrap();
+        assert_eq!(
+            log.record(f64::NAN, EventSeverity::Info, "nav", "bad")
+                .unwrap_err(),
+            FlightEventLogError::InvalidTimestamp
+        );
+    }
+
+    #[test]
+    fn evicts_oldest_and_filters_by_min_severity() {
+        let mut log = FlightEventLog::new(2).unwrap();
+        assert_eq!(log.record(1.0, EventSeverity::Info, "nav", "ok").unwrap(), 1);
+        assert_eq!(log.record(2.0, EventSeverity::Warn, "bat", "low").unwrap(), 2);
+        assert_eq!(
+            log.record(3.0, EventSeverity::Critical, "esc", "fault").unwrap(),
+            3
+        );
+        assert_eq!(log.len(), 2);
+        assert_eq!(log.evicted_count(), 1);
+        let errs = log.query_min_severity(EventSeverity::Error);
+        assert_eq!(errs.len(), 1);
+        assert_eq!(errs[0].seq_id, 3);
+    }
+}
