@@ -1,5 +1,11 @@
 //! One tick that snaps the leftover flywrong range.
 
+use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_flywry::{patrol_flywry, FlywryInput};
+use crate::patrol_pace::{patrol_pace, PaceInput};
+use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
+use crate::patrol_track_step::{step_patrol_track, TrackPose, TrackStepInput};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlywryeInput {
     pub x_m: f64,
@@ -101,3 +107,140 @@ pub struct FlywryeOutput {
     pub flywronged: bool,
 }
 
+fn flywry_input(inp: &FlywryeInput) -> FlywryInput {
+    FlywryInput {
+        x_m: inp.x_m,
+        y_m: inp.y_m,
+        target_x_m: inp.target_x_m,
+        target_y_m: inp.target_y_m,
+        next_x_m: inp.next_x_m,
+        next_y_m: inp.next_y_m,
+        home_x_m: inp.home_x_m,
+        home_y_m: inp.home_y_m,
+        depart_x_m: inp.depart_x_m,
+        depart_y_m: inp.depart_y_m,
+        onward_x_m: inp.onward_x_m,
+        onward_y_m: inp.onward_y_m,
+        fire_x_m: inp.fire_x_m,
+        fire_y_m: inp.fire_y_m,
+        flip_x_m: inp.flip_x_m,
+        flip_y_m: inp.flip_y_m,
+        flue_x_m: inp.flue_x_m,
+        flue_y_m: inp.flue_y_m,
+        fly_x_m: inp.fly_x_m,
+        fly_y_m: inp.fly_y_m,
+        flyway_x_m: inp.flyway_x_m,
+        flyway_y_m: inp.flyway_y_m,
+        flywort_x_m: inp.flywort_x_m,
+        flywort_y_m: inp.flywort_y_m,
+        flywrong_x_m: inp.flywrong_x_m,
+        flywrong_y_m: inp.flywrong_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: inp.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.max_rate_rad_s,
+        catch_rate_rad_s: inp.catch_rate_rad_s,
+        quit_rate_rad_s: inp.quit_rate_rad_s,
+        true_rate_rad_s: inp.true_rate_rad_s,
+        steady_rate_rad_s: inp.steady_rate_rad_s,
+        depart_rate_rad_s: inp.depart_rate_rad_s,
+        bear_rate_rad_s: inp.bear_rate_rad_s,
+        onward_rate_rad_s: inp.onward_rate_rad_s,
+        fire_rate_rad_s: inp.fire_rate_rad_s,
+        flip_rate_rad_s: inp.flip_rate_rad_s,
+        flue_rate_rad_s: inp.flue_rate_rad_s,
+        fly_rate_rad_s: inp.fly_rate_rad_s,
+        flyway_rate_rad_s: inp.flyway_rate_rad_s,
+        flywort_rate_rad_s: inp.flywort_rate_rad_s,
+        flywrong_rate_rad_s: inp.flywrong_rate_rad_s,
+        dt_s: inp.dt_s,
+        next_dt_s: inp.next_dt_s,
+        catch_dt_s: inp.catch_dt_s,
+        press_dt_s: inp.press_dt_s,
+        quit_dt_s: inp.quit_dt_s,
+        haul_dt_s: inp.haul_dt_s,
+        true_dt_s: inp.true_dt_s,
+        inch_dt_s: inp.inch_dt_s,
+        steady_dt_s: inp.steady_dt_s,
+        nest_dt_s: inp.nest_dt_s,
+        depart_dt_s: inp.depart_dt_s,
+        bear_dt_s: inp.bear_dt_s,
+        push_dt_s: inp.push_dt_s,
+        alight_dt_s: inp.alight_dt_s,
+        onward_dt_s: inp.onward_dt_s,
+        extend_dt_s: inp.extend_dt_s,
+        fetch_dt_s: inp.fetch_dt_s,
+        fire_dt_s: inp.fire_dt_s,
+        flash_dt_s: inp.flash_dt_s,
+        flick_dt_s: inp.flick_dt_s,
+        flip_dt_s: inp.flip_dt_s,
+        flock_dt_s: inp.flock_dt_s,
+        flop_dt_s: inp.flop_dt_s,
+        flue_dt_s: inp.flue_dt_s,
+        fluid_dt_s: inp.fluid_dt_s,
+        flute_dt_s: inp.flute_dt_s,
+        fly_dt_s: inp.fly_dt_s,
+        flying_dt_s: inp.flying_dt_s,
+        flyover_dt_s: inp.flyover_dt_s,
+        flyway_dt_s: inp.flyway_dt_s,
+        flywire_dt_s: inp.flywire_dt_s,
+        flywolf_dt_s: inp.flywolf_dt_s,
+        flywort_dt_s: inp.flywort_dt_s,
+        flywoven_dt_s: inp.flywoven_dt_s,
+        flywright_dt_s: inp.flywright_dt_s,
+        flywrong_dt_s: inp.flywrong_dt_s,
+        flywrung_dt_s: inp.flywrung_dt_s,
+        radius_m: inp.radius_m,
+        current_soc: inp.current_soc,
+        headwind_factor: inp.headwind_factor,
+    }
+}
+
+/// Snaps the leftover flywrong range onto that order, from the pose the wry step measured.
+pub fn patrol_flywrye(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FlywryeInput,
+    next: &[SectorCandidate],
+) -> Result<FlywryeOutput, String> {
+    let closed = patrol_flywry(gate, score, &flywry_input(inp), next)?;
+    if !closed.flywronged || closed.speed_mps == 0.0 || closed.remaining_m == 0.0 {
+        return Ok(FlywryeOutput {
+            x_m: closed.x_m,
+            y_m: closed.y_m,
+            heading_rad: closed.heading_rad,
+            applied_rad: closed.applied_rad,
+            speed_mps: closed.speed_mps,
+            remaining_m: closed.remaining_m,
+            flywronged: closed.flywronged,
+        });
+    }
+    let speed_mps = patrol_pace(&PaceInput {
+        remaining_m: closed.remaining_m,
+        dt_s: inp.flywrye_dt_s,
+        max_speed_mps: inp.max_speed_mps,
+    })
+    .map_err(str::to_string)?;
+    let stepped = step_patrol_track(&TrackStepInput {
+        pose: TrackPose {
+            x_m: closed.x_m,
+            y_m: closed.y_m,
+        },
+        target: TrackPose {
+            x_m: inp.flywrong_x_m,
+            y_m: inp.flywrong_y_m,
+        },
+        speed_mps,
+        dt_s: inp.flywrye_dt_s,
+    })
+    .map_err(str::to_string)?;
+    Ok(FlywryeOutput {
+        x_m: stepped.pose.x_m,
+        y_m: stepped.pose.y_m,
+        heading_rad: closed.heading_rad,
+        applied_rad: closed.applied_rad,
+        speed_mps,
+        remaining_m: stepped.remaining_m,
+        flywronged: closed.flywronged,
+    })
+}
