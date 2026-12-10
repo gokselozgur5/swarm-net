@@ -314,4 +314,21 @@ mod tests {
         assert!((out.x_m - 38.0).abs() < 1e-12);
         assert!((out.closure_mps - 0.0).abs() < 1e-12);
     }
+
+    #[test]
+    fn a_shortfall_closes_at_zero() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        let out = patrol_flog(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flipped);
+        assert!((out.y_m - 8.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
 }
