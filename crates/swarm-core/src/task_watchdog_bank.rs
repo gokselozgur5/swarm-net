@@ -99,3 +99,32 @@ impl TaskWatchdogBank {
         self.channels.iter().all(|c| !c.tripped)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn register_and_guards() {
+        let mut bank = TaskWatchdogBank::new();
+        assert_eq!(bank.register(0, 0.0, 1.0), Err(WatchdogError::InvalidTimeout(0.0)));
+        assert_eq!(bank.register(0, f64::NAN, 1.0), Err(WatchdogError::InvalidTimeout(f64::NAN)));
+        assert_eq!(bank.register(0, 1.0, f64::INFINITY), Err(WatchdogError::InvalidTimestamp(f64::INFINITY)));
+        assert_eq!(bank.register(64, 1.0, 0.0), Err(WatchdogError::ChannelLimitExceeded));
+        assert!(bank.register(0, 0.5, 10.0).is_ok());
+        assert_eq!(bank.register(0, 0.5, 10.0), Err(WatchdogError::DuplicateChannel(0)));
+    }
+
+    #[test]
+    fn pet_and_expiry_bitmask() {
+        let mut bank = TaskWatchdogBank::new();
+        bank.register(0, 1.0, 0.0).unwrap();
+        bank.register(3, 2.0, 0.0).unwrap();
+        assert_eq!(bank.evaluate_expired(1.5).unwrap(), 1u64 << 0);
+        assert!(!bank.all_healthy());
+        bank.pet(0, 1.6).unwrap();
+        assert_eq!(bank.evaluate_expired(1.8).unwrap(), 0);
+        assert!(bank.all_healthy());
+        assert_eq!(bank.pet(9, 1.8), Err(WatchdogError::UnknownChannel(9)));
+    }
+}
