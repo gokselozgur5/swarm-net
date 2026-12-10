@@ -104,3 +104,127 @@ pub fn patrol_yield(
         sector_score,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::f64::consts::FRAC_PI_2;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(
+        target_x: f64,
+        next_x: f64,
+        next_y: f64,
+        home_y: f64,
+        heading: f64,
+        radius: f64,
+        soc: f64,
+    ) -> YieldInput {
+        YieldInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: target_x,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            radius_m: radius,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_old_station_yields_when_the_new_order_was_refused() {
+        let out = patrol_yield(
+            &gate(),
+            &score(),
+            &sample(3.0, 100.0, 0.0, 50.0, 0.2, 4.0, 0.30),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.took_new);
+        assert!(out.captured);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+        assert!(out.switch);
+        assert_eq!(out.sector_id, Some(2));
+        assert!((out.sector_score.unwrap() - 119.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_arrived_new_order_does_not_yield() {
+        let out = patrol_yield(
+            &gate(),
+            &score(),
+            &sample(10.0, 8.0, 3.0, 0.0, 0.0, 1.0, 0.80),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.took_new);
+        assert!(out.captured);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 3.0).abs() < 1e-12);
+        assert!(!out.switch);
+        assert_eq!(out.sector_id, None);
+    }
+
+    #[test]
+    fn a_yaw_home_does_not_yield() {
+        let out = patrol_yield(
+            &gate(),
+            &score(),
+            &sample(100.0, 80.0, 0.0, 50.0, 0.0, 1.0, 0.30),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.took_new);
+        assert!(!out.captured);
+        assert!((out.heading_rad - FRAC_PI_2).abs() < 1e-12);
+        assert!(!out.switch);
+    }
+
+    #[test]
+    fn an_empty_candidate_list_stays() {
+        let out = patrol_yield(
+            &gate(),
+            &score(),
+            &sample(3.0, 100.0, 0.0, 50.0, 0.2, 4.0, 0.30),
+            &[],
+        )
+        .unwrap();
+        assert!(out.captured);
+        assert!(!out.switch);
+        assert_eq!(out.sector_id, None);
+    }
+}
