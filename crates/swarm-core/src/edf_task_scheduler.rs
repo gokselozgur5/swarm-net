@@ -44,3 +44,39 @@ impl EdfTask {
         })
     }
 }
+
+/// Compute total CPU utilization U = sum(wcet_i / period_i).
+pub fn cpu_utilization(tasks: &[EdfTask]) -> Result<f64, EdfError> {
+    let mut total = 0.0_f64;
+    for task in tasks {
+        if !task.wcet.is_finite() || task.wcet <= 0.0 {
+            return Err(EdfError::InvalidWcet);
+        }
+        if !task.period.is_finite() || task.period <= 0.0 {
+            return Err(EdfError::InvalidPeriod);
+        }
+        total += task.wcet / task.period;
+    }
+    Ok(total)
+}
+
+/// Return true when the periodic task set satisfies the EDF bound (U <= 1.0).
+pub fn is_edf_schedulable(tasks: &[EdfTask]) -> Result<bool, EdfError> {
+    Ok(cpu_utilization(tasks)? <= 1.0)
+}
+
+/// Return true if any ready task has already missed its absolute deadline at `now`.
+pub fn has_deadline_miss(tasks: &[EdfTask], now: f64) -> Result<bool, EdfError> {
+    if !now.is_finite() || now < 0.0 {
+        return Err(EdfError::InvalidDeadline);
+    }
+    Ok(tasks.iter().any(|t| now > t.abs_deadline))
+}
+
+/// Select the task with the earliest absolute deadline (tie-break by lowest id).
+pub fn select_next_task(tasks: &[EdfTask]) -> Option<EdfTask> {
+    tasks
+        .iter()
+        .copied()
+        .min_by(|a, b| a.abs_deadline.total_cmp(&b.abs_deadline).then(a.id.cmp(&b.id)))
+}
