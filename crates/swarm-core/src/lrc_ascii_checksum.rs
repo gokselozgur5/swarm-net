@@ -33,3 +33,60 @@ fn hex_nibble(ch: u8) -> Result<u8, LrcError> {
         _ => Err(LrcError::InvalidHexDigit),
     }
 }
+
+/// Computes the 8-bit two's-complement Longitudinal Redundancy Check (LRC).
+pub fn compute_lrc(data: &[u8]) -> Result<u8, LrcError> {
+    validate_payload(data)?;
+    let sum = data.iter().fold(0u8, |acc, &b| acc.wrapping_add(b));
+    Ok((!sum).wrapping_add(1))
+}
+
+/// Appends the LRC byte to `data` and returns the new frame.
+pub fn append_lrc(data: &[u8]) -> Result<Vec<u8>, LrcError> {
+    let lrc = compute_lrc(data)?;
+    let mut out = Vec::with_capacity(data.len() + 1);
+    out.extend_from_slice(data);
+    out.push(lrc);
+    Ok(out)
+}
+
+/// Verifies a raw frame whose last byte is the LRC checksum.
+pub fn verify_lrc(frame: &[u8]) -> Result<&[u8], LrcError> {
+    if frame.len() < 2 {
+        return Err(LrcError::FrameTooShort);
+    }
+    let (payload, lrc_slice) = frame.split_at(frame.len() - 1);
+    let expected = compute_lrc(payload)?;
+    let actual = lrc_slice[0];
+    if expected != actual {
+        return Err(LrcError::ChecksumMismatch { expected, actual });
+    }
+    Ok(payload)
+}
+
+/// Encodes `data` with its LRC as uppercase ASCII hex pairs.
+pub fn encode_ascii_frame(data: &[u8]) -> Result<String, LrcError> {
+    let frame = append_lrc(data)?;
+    let mut out = String::with_capacity(frame.len() * 2);
+    for byte in frame {
+        use core::fmt::Write;
+        let _ = write!(out, "{:02X}", byte);
+    }
+    Ok(out)
+}
+
+/// Decodes an ASCII hex frame, verifies its LRC, and returns the payload bytes.
+pub fn verify_ascii_frame(hex_frame: &[u8]) -> Result<Vec<u8>, LrcError> {
+    if hex_frame.len() % 2 != 0 {
+        return Err(LrcError::OddHexLength);
+    }
+    if hex_frame.len() < 4 {
+        return Err(LrcError::FrameTooShort);
+    }
+    let mut bytes = Vec::with_capacity(hex_frame.len() / 2);
+    for pair in hex_frame.chunks_exact(2) {
+        bytes.push(decode_hex_pair(pair[0], pair[1])?);
+    }
+    let payload = verify_lrc(&bytes)?;
+    Ok(payload.to_vec())
+}
