@@ -90,11 +90,19 @@ impl Dcm3x3 {
         let pitch_rad = sin_pitch.asin();
         if (1.0 - sin_pitch.abs()) < 1e-7 {
             let yaw_rad = (-d[0][1]).atan2(d[1][1]);
-            return Ok(EulerAngles { roll_rad: 0.0, pitch_rad, yaw_rad });
+            return Ok(EulerAngles {
+                roll_rad: 0.0,
+                pitch_rad,
+                yaw_rad,
+            });
         }
         let roll_rad = d[2][1].atan2(d[2][2]);
         let yaw_rad = d[1][0].atan2(d[0][0]);
-        Ok(EulerAngles { roll_rad, pitch_rad, yaw_rad })
+        Ok(EulerAngles {
+            roll_rad,
+            pitch_rad,
+            yaw_rad,
+        })
     }
 }
 
@@ -144,8 +152,14 @@ mod tests {
 
     #[test]
     fn rejects_non_finite_inputs() {
-        assert_eq!(EulerAngles::new(f64::NAN, 0.0, 0.0), Err(EulerDcmError::NonFiniteInput));
+        assert_eq!(
+            EulerAngles::new(f64::NAN, 0.0, 0.0),
+            Err(EulerDcmError::NonFiniteInput)
+        );
         let dcm = Dcm3x3::from_euler(EulerAngles::new(0.0, 0.0, 0.0).unwrap());
-        assert_eq!(dcm.body_to_ned([f64::INFINITY, 0.0, 0.0]), Err(EulerDcmError::NonFiniteInput));
+        assert_eq!(
+            dcm.body_to_ned([f64::INFINITY, 0.0, 0.0]),
+            Err(EulerDcmError::NonFiniteInput)
+        );
     }
 }
