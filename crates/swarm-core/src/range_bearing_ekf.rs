@@ -102,3 +102,63 @@ pub fn update_range_bearing(
         cov,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_state() -> EkfState2D {
+        EkfState2D { x: 0.0, y: 0.0, cov: [[1.0, 0.0], [0.0, 1.0]] }
+    }
+
+    #[test]
+    fn test_update_converges_and_shrinks_cov() {
+        let s = base_state();
+        let m = RangeBearingMeas {
+            landmark_x: 10.0,
+            landmark_y: 0.0,
+            range: 9.0,
+            bearing_rad: 0.0,
+            var_range: 0.25,
+            var_bearing: 0.01,
+        };
+        let next = update_range_bearing(&s, &m).unwrap();
+        assert!(next.x > 0.5 && next.x < 1.0);
+        assert!(next.y.abs() < 1e-12);
+        assert!(next.cov[0][0] < s.cov[0][0]);
+    }
+
+    #[test]
+    fn test_bearing_wrap_across_pi() {
+        let s = base_state();
+        let m = RangeBearingMeas {
+            landmark_x: -5.0,
+            landmark_y: 0.0,
+            range: 5.0,
+            bearing_rad: -PI + 0.05,
+            var_range: 0.1,
+            var_bearing: 0.01,
+        };
+        let next = update_range_bearing(&s, &m).unwrap();
+        assert!(next.y < 0.0 && next.y > -0.5);
+    }
+
+    #[test]
+    fn test_guards_reject_invalid_inputs() {
+        let s = base_state();
+        let mut m = RangeBearingMeas {
+            landmark_x: 0.0,
+            landmark_y: 0.0,
+            range: 1.0,
+            bearing_rad: 0.0,
+            var_range: 0.1,
+            var_bearing: 0.1,
+        };
+        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::ZeroRange));
+        m.landmark_x = 1.0;
+        m.var_range = 0.0;
+        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::NonPositiveVariance));
+        m.var_range = f64::NAN;
+        assert_eq!(update_range_bearing(&s, &m), Err(RangeBearingError::NonFiniteInput));
+    }
+}
