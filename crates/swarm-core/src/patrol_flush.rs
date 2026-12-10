@@ -190,3 +190,150 @@ pub fn patrol_flush(
         closure_mps: closing.closure_mps,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
+    fn sample(
+        press_dt: f64,
+        onward_x: f64,
+        onward_dt: f64,
+        extend_dt: f64,
+        fetch_dt: f64,
+        fire_x: f64,
+        fire_dt: f64,
+        flash_dt: f64,
+        flick_dt: f64,
+        flip_x: f64,
+        flip_dt: f64,
+        flock_dt: f64,
+        flop_dt: f64,
+        flue_x: f64,
+        flue_dt: f64,
+        fluid_dt: f64,
+    ) -> FlushInput {
+        FlushInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: 8.0,
+            next_y_m: 10.0,
+            home_x_m: 8.0,
+            home_y_m: 0.0,
+            depart_x_m: 18.0,
+            depart_y_m: 0.0,
+            onward_x_m: onward_x,
+            onward_y_m: 0.0,
+            fire_x_m: fire_x,
+            fire_y_m: 0.0,
+            flip_x_m: flip_x,
+            flip_y_m: 0.0,
+            flue_x_m: flue_x,
+            flue_y_m: 0.0,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: 1.0,
+            catch_rate_rad_s: 1.0,
+            quit_rate_rad_s: 1.0,
+            true_rate_rad_s: 1.0,
+            steady_rate_rad_s: 1.0,
+            depart_rate_rad_s: 1.0,
+            bear_rate_rad_s: 1.0,
+            onward_rate_rad_s: 1.0,
+            fire_rate_rad_s: 1.0,
+            flip_rate_rad_s: 1.0,
+            flue_rate_rad_s: 1.0,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            catch_dt_s: 1.0,
+            press_dt_s: press_dt,
+            quit_dt_s: 1.0,
+            haul_dt_s: 1.0,
+            true_dt_s: 1.0,
+            inch_dt_s: 1.0,
+            steady_dt_s: 1.0,
+            nest_dt_s: 1.0,
+            depart_dt_s: 1.0,
+            bear_dt_s: 1.0,
+            push_dt_s: 1.0,
+            alight_dt_s: 1.0,
+            onward_dt_s: onward_dt,
+            extend_dt_s: extend_dt,
+            fetch_dt_s: fetch_dt,
+            fire_dt_s: fire_dt,
+            flash_dt_s: flash_dt,
+            flick_dt_s: flick_dt,
+            flip_dt_s: flip_dt,
+            flock_dt_s: flock_dt,
+            flop_dt_s: flop_dt,
+            flue_dt_s: flue_dt,
+            fluid_dt_s: fluid_dt,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_extra_step_off_the_handed_station_closes_at_the_flown_speed() {
+        let out = patrol_flush(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.flued);
+        assert!((out.x_m - 56.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.remaining_m - 2.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_closes_at_zero() {
+        let out = patrol_flush(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flued);
+        assert!((out.x_m - 48.0).abs() < 1e-12);
+        assert!((out.closure_mps - 0.0).abs() < 1e-12);
+    }
+}
