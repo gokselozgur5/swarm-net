@@ -52,3 +52,56 @@ pub fn validate_config(cfg: &RcFailsafeConfig) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Normalizes a PWM pulse width into [-1.0, 1.0] clamped to [pwm_min_us, pwm_max_us].
+pub fn normalize_pwm(pwm_us: f64, cfg: &RcFailsafeConfig) -> f64 {
+    let clamped = pwm_us.clamp(cfg.pwm_min_us, cfg.pwm_max_us);
+    let span = cfg.pwm_max_us - cfg.pwm_min_us;
+    2.0 * ((clamped - cfg.pwm_min_us) / span) - 1.0
+}
+
+fn neutral_fallback(reason: &'static str) -> RcFailsafeOutput {
+    RcFailsafeOutput {
+        in_failsafe: true,
+        reason: Some(reason),
+        throttle_norm: -1.0,
+        roll_norm: 0.0,
+        pitch_norm: 0.0,
+        yaw_norm: 0.0,
+    }
+}
+
+/// Evaluates RC PWM channels and elapsed time since last valid frame.
+pub fn evaluate_rc_failsafe(
+    cfg: &RcFailsafeConfig,
+    throttle_us: f64,
+    roll_us: f64,
+    pitch_us: f64,
+    yaw_us: f64,
+    dt_since_last_sec: f64,
+) -> Result<RcFailsafeOutput, &'static str> {
+    validate_config(cfg)?;
+    if !throttle_us.is_finite()
+        || !roll_us.is_finite()
+        || !pitch_us.is_finite()
+        || !yaw_us.is_finite()
+        || !dt_since_last_sec.is_finite()
+        || dt_since_last_sec < 0.0
+    {
+        return Err("channel inputs and dt_since_last_sec must be finite and non-negative");
+    }
+    if dt_since_last_sec >= cfg.timeout_sec {
+        return Ok(neutral_fallback("signal_timeout"));
+    }
+    if throttle_us < cfg.failsafe_throttle_us {
+        return Ok(neutral_fallback("throttle_failsafe"));
+    }
+    Ok(RcFailsafeOutput {
+        in_failsafe: false,
+        reason: None,
+        throttle_norm: normalize_pwm(throttle_us, cfg),
+        roll_norm: normalize_pwm(roll_us, cfg),
+        pitch_norm: normalize_pwm(pitch_us, cfg),
+        yaw_norm: normalize_pwm(yaw_us, cfg),
+    })
+}
