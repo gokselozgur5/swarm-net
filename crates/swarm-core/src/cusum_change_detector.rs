@@ -121,15 +121,27 @@ mod tests {
     #[test]
     fn rejects_invalid_config() {
         assert_eq!(
-            CusumDetector::new(CusumConfig { target_mean: f64::NAN, ..cfg() }).unwrap_err(),
+            CusumDetector::new(CusumConfig {
+                target_mean: f64::NAN,
+                ..cfg()
+            })
+            .unwrap_err(),
             CusumError::NonFiniteInput
         );
         assert_eq!(
-            CusumDetector::new(CusumConfig { slack: -0.1, ..cfg() }).unwrap_err(),
+            CusumDetector::new(CusumConfig {
+                slack: -0.1,
+                ..cfg()
+            })
+            .unwrap_err(),
             CusumError::NegativeSlack
         );
         assert_eq!(
-            CusumDetector::new(CusumConfig { threshold: 0.0, ..cfg() }).unwrap_err(),
+            CusumDetector::new(CusumConfig {
+                threshold: 0.0,
+                ..cfg()
+            })
+            .unwrap_err(),
             CusumError::NonPositiveThreshold
         );
     }
@@ -145,7 +157,10 @@ mod tests {
         assert_eq!(det.samples(), 0);
         assert_eq!(det.update(8.0).unwrap(), DriftDirection::None);
         assert_eq!(det.update(7.5).unwrap(), DriftDirection::Negative);
-        assert_eq!(det.update(f64::INFINITY).unwrap_err(), CusumError::NonFiniteInput);
+        assert_eq!(
+            det.update(f64::INFINITY).unwrap_err(),
+            CusumError::NonFiniteInput
+        );
         assert_eq!(det.samples(), 2);
     }
 }
