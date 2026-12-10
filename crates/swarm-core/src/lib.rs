@@ -32,6 +32,7 @@ pub mod airspace;
 pub mod airspace_notam;
 pub mod airspeed_cal;
 pub mod alpha_beta_gamma_flt;
+pub mod alpha_beta_tracker;
 pub mod apriltag;
 pub mod archimedean_sar_spiral;
 pub mod auction;
@@ -293,6 +294,9 @@ pub use airspeed_cal::{
     estimate_scale_and_offset, estimate_zero_offset_pa, tas_to_cas_mps, AirspeedCalError,
     AirspeedCalibrator, AirspeedEstimate, CalibrationFit, PitotCalibration,
     SEA_LEVEL_SPEED_OF_SOUND_MPS,
+};
+pub use alpha_beta_tracker::{
+    AlphaBetaConfig, AlphaBetaError, AlphaBetaState, AlphaBetaTracker,
 };
 pub use apriltag::{
     estimate_tag_pose, AprilTagError, CameraIntrinsics, TagDetection, TagFamily, TagPose,
