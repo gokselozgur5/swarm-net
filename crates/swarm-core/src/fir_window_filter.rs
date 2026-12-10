@@ -105,3 +105,59 @@ impl FirWindowFilter {
         self.head = 0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_configs() {
+        let bad_sr = FirFilterConfig { sample_rate_hz: f64::NAN, cutoff_hz: 10.0, num_taps: 15 };
+        assert_eq!(FirWindowFilter::new(bad_sr).unwrap_err(), FirFilterError::InvalidSampleRate);
+
+        let bad_nyquist = FirFilterConfig { sample_rate_hz: 100.0, cutoff_hz: 50.0, num_taps: 15 };
+        assert_eq!(
+            FirWindowFilter::new(bad_nyquist).unwrap_err(),
+            FirFilterError::InvalidCutoffFrequency
+        );
+
+        let even_taps = FirFilterConfig { sample_rate_hz: 100.0, cutoff_hz: 10.0, num_taps: 16 };
+        assert_eq!(FirWindowFilter::new(even_taps).unwrap_err(), FirFilterError::InvalidTapCount);
+    }
+
+    #[test]
+    fn taps_are_symmetric_and_unity_dc_gain() {
+        let cfg = FirFilterConfig { sample_rate_hz: 200.0, cutoff_hz: 20.0, num_taps: 21 };
+        let f = FirWindowFilter::new(cfg).unwrap();
+        let taps = f.taps();
+        assert_eq!(taps.len(), 21);
+        let sum: f64 = taps.iter().sum();
+        assert!((sum - 1.0).abs() < 1e-12);
+        for i in 0..10 {
+            assert!((taps[i] - taps[20 - i]).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn dc_passes_and_nyquist_attenuates() {
+        let cfg = FirFilterConfig { sample_rate_hz: 100.0, cutoff_hz: 10.0, num_taps: 31 };
+        let mut f = FirWindowFilter::new(cfg).unwrap();
+        let mut out = 0.0;
+        for _ in 0..40 {
+            out = f.step(2.5).unwrap();
+        }
+        assert!((out - 2.5).abs() < 1e-9);
+
+        f.reset();
+        let mut max_abs = 0.0_f64;
+        for i in 0..60 {
+            let x = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let y = f.step(x).unwrap();
+            if i >= 35 {
+                max_abs = max_abs.max(y.abs());
+            }
+        }
+        assert!(max_abs < 0.01);
+        assert_eq!(f.step(f64::INFINITY).unwrap_err(), FirFilterError::NonFiniteSample);
+    }
+}
