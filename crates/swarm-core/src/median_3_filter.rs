@@ -106,3 +106,45 @@ fn median5(mut v: [f64; 5]) -> f64 {
     }
     median3(v[2], v[3], v[4])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_finite_inputs() {
+        let mut f = Median3Filter::new(MedianWindow::Three);
+        assert_eq!(f.update(f64::NAN), Err(MedianFilterError::NonFiniteInput));
+        assert_eq!(
+            f.update(f64::INFINITY),
+            Err(MedianFilterError::NonFiniteInput)
+        );
+        assert_eq!(f.last_valid(), None);
+    }
+
+    #[test]
+    fn three_point_spike_rejection() {
+        let mut f = Median3Filter::new(MedianWindow::Three);
+        assert_eq!(f.update(10.0), Ok(10.0));
+        assert_eq!(f.update(1000.0), Ok(505.0));
+        assert_eq!(f.update(10.2), Ok(10.2));
+    }
+
+    #[test]
+    fn five_point_double_spike_rejection() {
+        let mut f = Median3Filter::new(MedianWindow::Five);
+        for s in [5.0, 900.0, 5.1, -800.0] {
+            f.update(s).unwrap();
+        }
+        assert_eq!(f.update(5.2), Ok(5.2));
+    }
+
+    #[test]
+    fn reset_clears_history() {
+        let mut f = Median3Filter::new(MedianWindow::Three);
+        f.update(12.0).unwrap();
+        f.reset();
+        assert_eq!(f.last_valid(), None);
+        assert_eq!(f.update(1.0), Ok(1.0));
+    }
+}
