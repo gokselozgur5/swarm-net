@@ -66,3 +66,59 @@ pub fn patrol_escort(inp: &EscortInput) -> Result<EscortOutput, String> {
         applied_rad: turned.applied_rad,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(tx: f64, ty: f64, heading: f64, speed: f64, radius: f64) -> EscortInput {
+        EscortInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: tx,
+            target_y_m: ty,
+            hold_rad: 0.0,
+            heading_rad: heading,
+            speed_mps: speed,
+            max_rate_rad_s: 1.0,
+            dt_s: 1.0,
+            radius_m: radius,
+        }
+    }
+
+    #[test]
+    fn walks_outside_and_cancels_a_small_yaw_error() {
+        let out = patrol_escort(&sample(10.0, 0.0, 0.2, 5.0, 1.0)).unwrap();
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!(!out.captured);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+        assert!((out.aim_rad - 0.0).abs() < 1e-12);
+        assert!((out.error_rad - -0.2).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn holds_inside_and_yaws_toward_the_aim() {
+        let out = patrol_escort(&sample(0.0, 3.0, 0.0, 0.0, 4.0)).unwrap();
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.distance_m - 3.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.eta_s - 0.0).abs() < 1e-12);
+        assert!((out.aim_rad - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
+        assert!((out.applied_rad - 1.0).abs() < 1e-12);
+        assert!((out.heading_rad - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn entering_the_radius_keeps_the_leg_eta() {
+        let out = patrol_escort(&sample(10.0, 0.0, 0.0, 5.0, 6.0)).unwrap();
+        assert!((out.x_m - 5.0).abs() < 1e-12);
+        assert!((out.distance_m - 5.0).abs() < 1e-12);
+        assert!(out.captured);
+        assert!((out.eta_s - 1.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.0).abs() < 1e-12);
+    }
+}
