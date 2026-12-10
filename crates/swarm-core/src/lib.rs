@@ -193,6 +193,7 @@ pub mod patrol_berth;
 pub mod patrol_capture;
 pub mod patrol_cast;
 pub mod patrol_catch;
+pub mod patrol_claim;
 pub mod patrol_closure;
 pub mod patrol_commit;
 pub mod patrol_creep;
