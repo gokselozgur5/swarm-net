@@ -83,8 +83,11 @@ pub fn destination_point(
     let lon1 = start.lon_deg.to_radians();
     let brng = bearing_deg.to_radians();
     let ang = distance_m / r;
-    let lat2 = (lat1.sin() * ang.cos() + lat1.cos() * ang.sin() * brng.cos()).clamp(-1.0, 1.0).asin();
-    let lon2 = lon1 + (brng.sin() * ang.sin() * lat1.cos()).atan2(ang.cos() - lat1.sin() * lat2.sin());
+    let lat2 = (lat1.sin() * ang.cos() + lat1.cos() * ang.sin() * brng.cos())
+        .clamp(-1.0, 1.0)
+        .asin();
+    let lon2 =
+        lon1 + (brng.sin() * ang.sin() * lat1.cos()).atan2(ang.cos() - lat1.sin() * lat2.sin());
     let lon_deg = ((lon2.to_degrees() + 540.0) % 360.0) - 180.0;
     GeoPoint::new(lat2.to_degrees(), lon_deg)
 }
@@ -100,7 +103,10 @@ pub fn cross_track_distance_m(
     let d13 = haversine_distance_m(start, point, r)? / r;
     let theta13 = initial_bearing_deg(start, point).to_radians();
     let theta12 = initial_bearing_deg(start, end).to_radians();
-    Ok((d13.sin() * (theta13 - theta12).sin()).clamp(-1.0, 1.0).asin() * r)
+    Ok((d13.sin() * (theta13 - theta12).sin())
+        .clamp(-1.0, 1.0)
+        .asin()
+        * r)
 }
 
 #[cfg(test)]
@@ -111,9 +117,15 @@ mod tests {
     fn rejects_invalid_inputs() {
         assert_eq!(GeoPoint::new(f64::NAN, 0.0), Err(NavError::NonFiniteInput));
         assert_eq!(GeoPoint::new(91.0, 0.0), Err(NavError::LatitudeOutOfRange));
-        assert_eq!(GeoPoint::new(0.0, -181.0), Err(NavError::LongitudeOutOfRange));
+        assert_eq!(
+            GeoPoint::new(0.0, -181.0),
+            Err(NavError::LongitudeOutOfRange)
+        );
         let p = GeoPoint::new(0.0, 0.0).unwrap();
-        assert_eq!(haversine_distance_m(p, p, 0.0), Err(NavError::InvalidRadius));
+        assert_eq!(
+            haversine_distance_m(p, p, 0.0),
+            Err(NavError::InvalidRadius)
+        );
     }
 
     #[test]
