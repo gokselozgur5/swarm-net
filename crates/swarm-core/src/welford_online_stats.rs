@@ -42,7 +42,13 @@ impl WelfordStats {
     /// Creates an empty [`WelfordStats`] accumulator.
     #[must_use]
     pub const fn new() -> Self {
-        Self { count: 0, mean: 0.0, m2: 0.0, min: f64::INFINITY, max: f64::NEG_INFINITY }
+        Self {
+            count: 0,
+            mean: 0.0,
+            m2: 0.0,
+            min: f64::INFINITY,
+            max: f64::NEG_INFINITY,
+        }
     }
 
     /// Returns the number of accumulated samples.
@@ -76,17 +82,29 @@ impl WelfordStats {
 
     /// Returns the running mean, or `InsufficientSamples` if empty.
     pub fn mean(&self) -> Result<f64, WelfordError> {
-        if self.count == 0 { Err(WelfordError::InsufficientSamples) } else { Ok(self.mean) }
+        if self.count == 0 {
+            Err(WelfordError::InsufficientSamples)
+        } else {
+            Ok(self.mean)
+        }
     }
 
     /// Returns the minimum observed sample, or `InsufficientSamples` if empty.
     pub fn min(&self) -> Result<f64, WelfordError> {
-        if self.count == 0 { Err(WelfordError::InsufficientSamples) } else { Ok(self.min) }
+        if self.count == 0 {
+            Err(WelfordError::InsufficientSamples)
+        } else {
+            Ok(self.min)
+        }
     }
 
     /// Returns the maximum observed sample, or `InsufficientSamples` if empty.
     pub fn max(&self) -> Result<f64, WelfordError> {
-        if self.count == 0 { Err(WelfordError::InsufficientSamples) } else { Ok(self.max) }
+        if self.count == 0 {
+            Err(WelfordError::InsufficientSamples)
+        } else {
+            Ok(self.max)
+        }
     }
 
     /// Returns the population variance (`m2 / count`), or `InsufficientSamples` if empty.
@@ -143,5 +161,78 @@ impl WelfordStats {
 }
 
 pub(crate) fn validate_finite(value: f64) -> Result<f64, WelfordError> {
-    if value.is_finite() { Ok(value) } else { Err(WelfordError::NonFiniteInput) }
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(WelfordError::NonFiniteInput)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guards_empty_and_single_sample() {
+        let mut stats = WelfordStats::new();
+        assert!(stats.is_empty());
+        assert_eq!(stats.mean(), Err(WelfordError::InsufficientSamples));
+        assert_eq!(
+            stats.sample_variance(),
+            Err(WelfordError::InsufficientSamples)
+        );
+        stats.update(4.0).unwrap();
+        assert_eq!(stats.count(), 1);
+        assert_eq!(stats.population_variance(), Ok(0.0));
+        assert_eq!(
+            stats.sample_variance(),
+            Err(WelfordError::InsufficientSamples)
+        );
+    }
+
+    #[test]
+    fn rejects_non_finite_inputs() {
+        let mut stats = WelfordStats::new();
+        assert_eq!(stats.update(f64::NAN), Err(WelfordError::NonFiniteInput));
+        assert_eq!(
+            stats.update(f64::INFINITY),
+            Err(WelfordError::NonFiniteInput)
+        );
+        assert_eq!(
+            stats.update(f64::NEG_INFINITY),
+            Err(WelfordError::NonFiniteInput)
+        );
+        assert!(stats.is_empty());
+    }
+
+    #[test]
+    fn computes_exact_statistics_and_chan_merge() {
+        let samples = [2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0];
+        let mut full = WelfordStats::new();
+        let (mut left, mut right) = (WelfordStats::new(), WelfordStats::new());
+        for (i, &x) in samples.iter().enumerate() {
+            full.update(x).unwrap();
+            if i < 3 {
+                left.update(x).unwrap();
+            } else {
+                right.update(x).unwrap();
+            }
+        }
+        assert!((full.mean().unwrap() - 5.0).abs() < 1e-12);
+        assert!((full.population_variance().unwrap() - 4.0).abs() < 1e-12);
+        assert!((full.population_std_dev().unwrap() - 2.0).abs() < 1e-12);
+        assert!((full.sample_variance().unwrap() - (32.0 / 7.0)).abs() < 1e-12);
+        assert_eq!(full.min(), Ok(2.0));
+        assert_eq!(full.max(), Ok(9.0));
+
+        let merged = left.merge(&right);
+        assert_eq!(merged.count(), full.count());
+        assert!((merged.mean().unwrap() - full.mean().unwrap()).abs() < 1e-12);
+        assert!(
+            (merged.population_variance().unwrap() - full.population_variance().unwrap()).abs()
+                < 1e-12
+        );
+        assert_eq!(merged.min(), full.min());
+        assert_eq!(merged.max(), full.max());
+    }
 }
