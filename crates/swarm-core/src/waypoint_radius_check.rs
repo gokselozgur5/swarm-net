@@ -40,3 +40,59 @@ impl WaypointRadiusConfig {
         Ok(())
     }
 }
+
+/// Output status of a waypoint radius check step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaypointStatus {
+    Approaching,
+    Dwelling,
+    Reached,
+    Overshot,
+}
+
+/// Stateful checker for 3D waypoint acceptance, dwell hold, and pass-through.
+#[derive(Debug, Clone)]
+pub struct WaypointRadiusChecker {
+    config: WaypointRadiusConfig,
+    dwell_elapsed_s: f64,
+    prev_pos: Option<[f64; 3]>,
+}
+
+impl WaypointRadiusChecker {
+    pub fn new(config: WaypointRadiusConfig) -> Result<Self, WaypointRadiusError> {
+        config.validate()?;
+        Ok(Self { config, dwell_elapsed_s: 0.0, prev_pos: None })
+    }
+
+    pub fn update(&mut self, pos: [f64; 3], target: [f64; 3], prev_wp: Option<[f64; 3]>, dt_s: f64) -> Result<WaypointStatus, WaypointRadiusError> {
+        if !dt_s.is_finite() || dt_s < 0.0 || pos.iter().chain(&target).any(|v| !v.is_finite()) {
+            return Err(WaypointRadiusError::NonFiniteInput);
+        }
+        let inside = self.is_inside(pos, target);
+        if inside {
+            self.dwell_elapsed_s += dt_s;
+            self.prev_pos = Some(pos);
+            return Ok(if self.dwell_elapsed_s >= self.config.dwell_time_s { WaypointStatus::Reached } else { WaypointStatus::Dwelling });
+        }
+        self.dwell_elapsed_s = 0.0;
+        let overshot = self.check_overshoot(pos, target, prev_wp);
+        self.prev_pos = Some(pos);
+        Ok(if overshot { WaypointStatus::Overshot } else { WaypointStatus::Approaching })
+    }
+
+    fn is_inside(&self, pos: [f64; 3], target: [f64; 3]) -> bool {
+        let (dx, dy, dz) = (pos[0] - target[0], pos[1] - target[1], pos[2] - target[2]);
+        let horiz = (dx * dx + dy * dy).sqrt();
+        match self.config.mode {
+            RadiusMode::Cylindrical => horiz <= self.config.horizontal_radius_m && dz.abs() <= self.config.vertical_radius_m,
+            RadiusMode::Spherical => (dx * dx + dy * dy + dz * dz).sqrt() <= self.config.horizontal_radius_m,
+        }
+    }
+
+    fn check_overshoot(&self, pos: [f64; 3], target: [f64; 3], prev_wp: Option<[f64; 3]>) -> bool {
+        let Some(origin) = prev_wp.or(self.prev_pos) else { return false; };
+        let seg = [target[0] - origin[0], target[1] - origin[1], target[2] - origin[2]];
+        let to_pos = [pos[0] - target[0], pos[1] - target[1], pos[2] - target[2]];
+        (seg[0] * to_pos[0] + seg[1] * to_pos[1] + seg[2] * to_pos[2]) > 0.0
+    }
+}
