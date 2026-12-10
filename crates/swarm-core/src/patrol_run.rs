@@ -1,6 +1,9 @@
 //! Dash only while the battery gate says the patrol can continue.
 
-use crate::patrol_battery_gate::PatrolBatteryDecision;
+use crate::patrol_battery_gate::{BatteryGateConfig, PatrolBatteryDecision};
+use crate::patrol_capture::{evaluate_capture, CaptureInput, CapturePose};
+use crate::patrol_dash::{patrol_dash, DashInput};
+use crate::patrol_round_trip::{evaluate_round_trip, RoundTripInput};
 
 /// Pose, target, home, heading, caps, radius, and the battery reading.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,4 +37,78 @@ pub struct RunOutput {
     pub captured: bool,
     pub eta_s: f64,
     pub decision: PatrolBatteryDecision,
+}
+
+/// Holds pose and heading unless the gate says continue. Then it dashes.
+pub fn patrol_run(cfg: &BatteryGateConfig, inp: &RunInput) -> Result<RunOutput, String> {
+    let pose = CapturePose {
+        x_m: inp.x_m,
+        y_m: inp.y_m,
+    };
+    let leg = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.target_x_m,
+            y_m: inp.target_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let home = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let trip = evaluate_round_trip(
+        cfg,
+        &RoundTripInput {
+            leg_m: leg.distance_m,
+            home_m: home.distance_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )
+    .map_err(str::to_string)?;
+    if trip.decision != PatrolBatteryDecision::ContinuePatrol {
+        return Ok(RunOutput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            heading_rad: inp.heading_rad,
+            applied_rad: 0.0,
+            speed_mps: 0.0,
+            remaining_m: leg.distance_m,
+            reached: leg.distance_m == 0.0,
+            captured: leg.captured,
+            eta_s: 0.0,
+            decision: trip.decision,
+        });
+    }
+    let dashed = patrol_dash(&DashInput {
+        x_m: inp.x_m,
+        y_m: inp.y_m,
+        target_x_m: inp.target_x_m,
+        target_y_m: inp.target_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: inp.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.max_rate_rad_s,
+        dt_s: inp.dt_s,
+        radius_m: inp.radius_m,
+    })?;
+    Ok(RunOutput {
+        x_m: dashed.x_m,
+        y_m: dashed.y_m,
+        heading_rad: dashed.heading_rad,
+        applied_rad: dashed.applied_rad,
+        speed_mps: dashed.speed_mps,
+        remaining_m: dashed.remaining_m,
+        reached: dashed.reached,
+        captured: dashed.captured,
+        eta_s: dashed.eta_s,
+        decision: PatrolBatteryDecision::ContinuePatrol,
+    })
 }
