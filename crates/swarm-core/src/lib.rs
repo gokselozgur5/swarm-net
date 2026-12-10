@@ -212,6 +212,7 @@ pub mod tether_winch;
 pub mod thermal;
 pub mod thermal_camera_hotspot;
 pub mod thermal_runaway;
+pub mod tilt_comp_compass;
 pub mod touchdown_land_detector;
 pub mod triplex_sensor_voter;
 pub mod uwb;
