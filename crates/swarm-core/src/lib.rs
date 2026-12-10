@@ -772,6 +772,11 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
+pub mod complementary_attitude;
+pub use complementary_attitude::{
+    AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
+    ComplementaryAttitudeFilter,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
