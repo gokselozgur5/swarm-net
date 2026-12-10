@@ -81,3 +81,31 @@ impl DeadReckoning2D {
         Ok(self.state)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config_and_inputs() {
+        let bad_drift = DeadReckoningConfig { initial_uncertainty_m: 1.0, drift_rate_mps: -0.1 };
+        assert_eq!(DeadReckoning2D::new(0.0, 0.0, bad_drift).unwrap_err(), DeadReckoningError::NegativeDriftRate);
+        let ok_cfg = DeadReckoningConfig { initial_uncertainty_m: 2.0, drift_rate_mps: 0.5 };
+        let mut dr = DeadReckoning2D::new(0.0, 0.0, ok_cfg).unwrap();
+        assert_eq!(dr.step(10.0, 0.0, 0.0, 0.0, 0.0).unwrap_err(), DeadReckoningError::InvalidTimeStep);
+        assert_eq!(dr.step(f64::NAN, 0.0, 0.0, 0.0, 1.0).unwrap_err(), DeadReckoningError::InvalidInput);
+    }
+
+    #[test]
+    fn integrates_airspeed_wind_and_resets_on_fix() {
+        let cfg = DeadReckoningConfig { initial_uncertainty_m: 1.5, drift_rate_mps: 0.5 };
+        let mut dr = DeadReckoning2D::new(10.0, 20.0, cfg).unwrap();
+        let s1 = dr.step(10.0, 0.0, 2.0, -3.0, 2.0).unwrap();
+        assert!((s1.x_m - 34.0).abs() < 1e-9);
+        assert!((s1.y_m - 14.0).abs() < 1e-9);
+        assert!((s1.uncertainty_m - 2.5).abs() < 1e-9);
+        assert!((s1.elapsed_s - 2.0).abs() < 1e-9);
+        let s2 = dr.reset_fix(50.0, 60.0, 0.8).unwrap();
+        assert_eq!(s2, DeadReckoningState { x_m: 50.0, y_m: 60.0, uncertainty_m: 0.8, elapsed_s: 0.0 });
+    }
+}
