@@ -1,5 +1,12 @@
 //! One more step along the leg after the nose has caught it.
 
+use crate::patrol_battery_gate::BatteryGateConfig;
+use crate::patrol_capture::{evaluate_capture, CaptureInput, CapturePose};
+use crate::patrol_catch::{patrol_catch, CatchInput};
+use crate::patrol_pace::{patrol_pace, PaceInput};
+use crate::patrol_time_to_go::{patrol_time_to_go, TimeToGoInput};
+use crate::patrol_track_step::{step_patrol_track, TrackPose, TrackStepInput};
+
 /// Current pose, both targets, home, caps, and a tick for the walk, the yaw, and this step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PressInput {
@@ -36,4 +43,107 @@ pub struct PressOutput {
     pub captured: bool,
     pub eta_s: f64,
     pub took_new: bool,
+}
+
+/// Steps along the caught leg when that leg was actually flown. The heading stays.
+pub fn patrol_press(cfg: &BatteryGateConfig, inp: &PressInput) -> Result<PressOutput, String> {
+    let caught = patrol_catch(
+        cfg,
+        &CatchInput {
+            x_m: inp.x_m,
+            y_m: inp.y_m,
+            target_x_m: inp.target_x_m,
+            target_y_m: inp.target_y_m,
+            next_x_m: inp.next_x_m,
+            next_y_m: inp.next_y_m,
+            home_x_m: inp.home_x_m,
+            home_y_m: inp.home_y_m,
+            hold_rad: inp.hold_rad,
+            heading_rad: inp.heading_rad,
+            max_speed_mps: inp.max_speed_mps,
+            max_rate_rad_s: inp.max_rate_rad_s,
+            catch_rate_rad_s: inp.catch_rate_rad_s,
+            dt_s: inp.dt_s,
+            next_dt_s: inp.next_dt_s,
+            catch_dt_s: inp.catch_dt_s,
+            radius_m: inp.radius_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )?;
+    let (aim_x, aim_y) = if caught.took_new {
+        (inp.next_x_m, inp.next_y_m)
+    } else {
+        (inp.target_x_m, inp.target_y_m)
+    };
+    if caught.speed_mps == 0.0 || caught.remaining_m == 0.0 {
+        let here = evaluate_capture(&CaptureInput {
+            pose: CapturePose {
+                x_m: caught.x_m,
+                y_m: caught.y_m,
+            },
+            target: CapturePose {
+                x_m: aim_x,
+                y_m: aim_y,
+            },
+            radius_m: inp.radius_m,
+        })
+        .map_err(str::to_string)?;
+        return Ok(PressOutput {
+            x_m: caught.x_m,
+            y_m: caught.y_m,
+            heading_rad: caught.heading_rad,
+            speed_mps: 0.0,
+            remaining_m: caught.remaining_m,
+            captured: here.captured,
+            eta_s: 0.0,
+            took_new: caught.took_new,
+        });
+    }
+    let speed_mps = patrol_pace(&PaceInput {
+        remaining_m: caught.remaining_m,
+        dt_s: inp.press_dt_s,
+        max_speed_mps: inp.max_speed_mps,
+    })
+    .map_err(str::to_string)?;
+    let stepped = step_patrol_track(&TrackStepInput {
+        pose: TrackPose {
+            x_m: caught.x_m,
+            y_m: caught.y_m,
+        },
+        target: TrackPose {
+            x_m: aim_x,
+            y_m: aim_y,
+        },
+        speed_mps,
+        dt_s: inp.press_dt_s,
+    })
+    .map_err(str::to_string)?;
+    let here = evaluate_capture(&CaptureInput {
+        pose: CapturePose {
+            x_m: stepped.pose.x_m,
+            y_m: stepped.pose.y_m,
+        },
+        target: CapturePose {
+            x_m: aim_x,
+            y_m: aim_y,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let eta_s = patrol_time_to_go(&TimeToGoInput {
+        remaining_m: stepped.remaining_m,
+        speed_mps,
+    })
+    .map_err(str::to_string)?;
+    Ok(PressOutput {
+        x_m: stepped.pose.x_m,
+        y_m: stepped.pose.y_m,
+        heading_rad: caught.heading_rad,
+        speed_mps,
+        remaining_m: stepped.remaining_m,
+        captured: here.captured,
+        eta_s,
+        took_new: caught.took_new,
+    })
 }
