@@ -38,3 +38,16 @@ pub(crate) fn guard_isa_air_input(input: &IsaAirInput) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub fn isa_air(input: &IsaAirInput) -> Result<IsaAirOutput, String> {
+    guard_isa_air_input(input)?;
+    let density = input.pressure_pa / (R_AIR * input.temperature_k);
+    let density_altitude_m =
+        (T0_K / LAPSE_K_PER_M) * (1.0 - (density / rho0()).powf((LAPSE_K_PER_M * R_AIR) / G_MPS2));
+    let true_airspeed_mps = input.indicated_airspeed_mps * (rho0() / density).sqrt();
+    Ok(IsaAirOutput {
+        density_kg_m3: density,
+        density_altitude_m,
+        true_airspeed_mps,
+    })
+}
