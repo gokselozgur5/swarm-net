@@ -123,10 +123,17 @@ mod tests {
     #[test]
     fn evicts_oldest_and_filters_by_min_severity() {
         let mut log = FlightEventLog::new(2).unwrap();
-        assert_eq!(log.record(1.0, EventSeverity::Info, "nav", "ok").unwrap(), 1);
-        assert_eq!(log.record(2.0, EventSeverity::Warn, "bat", "low").unwrap(), 2);
         assert_eq!(
-            log.record(3.0, EventSeverity::Critical, "esc", "fault").unwrap(),
+            log.record(1.0, EventSeverity::Info, "nav", "ok").unwrap(),
+            1
+        );
+        assert_eq!(
+            log.record(2.0, EventSeverity::Warn, "bat", "low").unwrap(),
+            2
+        );
+        assert_eq!(
+            log.record(3.0, EventSeverity::Critical, "esc", "fault")
+                .unwrap(),
             3
         );
         assert_eq!(log.len(), 2);
