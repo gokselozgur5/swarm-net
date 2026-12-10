@@ -43,3 +43,66 @@ impl PacketBloomFilter {
         })
     }
 }
+
+fn fnv1a_64(data: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in data {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn djb2_64(data: &[u8]) -> u64 {
+    let mut hash: u64 = 5381;
+    for &b in data {
+        hash = hash.wrapping_shl(5).wrapping_add(hash).wrapping_add(b as u64);
+    }
+    hash
+}
+
+impl PacketBloomFilter {
+    fn probe_bit(&self, h1: u64, h2: u64, i: usize) -> usize {
+        let combined = h1.wrapping_add((i as u64).wrapping_mul(h2));
+        (combined as usize) % self.config.num_bits
+    }
+
+    /// Insert a packet payload or ID into the filter.
+    pub fn insert(&mut self, item: &[u8]) {
+        let (h1, h2) = (fnv1a_64(item), djb2_64(item));
+        for i in 0..self.config.num_hashes {
+            let bit = self.probe_bit(h1, h2, i);
+            self.words[bit / 64] |= 1u64 << (bit % 64);
+        }
+        self.inserted_count += 1;
+    }
+
+    /// Return `true` if `item` may be in the filter, `false` if definitely absent.
+    pub fn contains(&self, item: &[u8]) -> bool {
+        let (h1, h2) = (fnv1a_64(item), djb2_64(item));
+        (0..self.config.num_hashes).all(|i| {
+            let bit = self.probe_bit(h1, h2, i);
+            (self.words[bit / 64] & (1u64 << (bit % 64))) != 0
+        })
+    }
+
+    /// Reset all bits and the inserted item counter.
+    pub fn clear(&mut self) {
+        self.words.fill(0);
+        self.inserted_count = 0;
+    }
+
+    /// Fraction of bits currently set in `[0.0, 1.0]`.
+    pub fn fill_ratio(&self) -> f64 {
+        let set_bits: u32 = self.words.iter().map(|w| w.count_ones()).sum();
+        set_bits as f64 / self.config.num_bits as f64
+    }
+
+    /// Estimated false-positive probability `(1 - exp(-k * n / m))^k`.
+    pub fn estimated_fp_rate(&self) -> f64 {
+        let k = self.config.num_hashes as f64;
+        let n = self.inserted_count as f64;
+        let m = self.config.num_bits as f64;
+        (1.0 - (-k * n / m).exp()).powf(k)
+    }
+}
