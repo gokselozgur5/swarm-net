@@ -82,6 +82,7 @@ pub mod euler_dcm_rotation;
 pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
+pub mod fletcher16_checksum;
 pub mod flight_recorder;
 pub mod formation;
 pub mod formation_morph;
