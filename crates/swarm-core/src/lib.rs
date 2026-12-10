@@ -193,6 +193,7 @@ pub mod ros2_bridge;
 pub mod rotor_fault;
 pub mod rssi_kalman_smoother;
 pub mod rth_energy_corridor;
+pub mod rtl_climb_profile;
 pub mod rtk_gps;
 pub mod runway_takeoff_roll;
 pub mod safe_landing_scorer;
