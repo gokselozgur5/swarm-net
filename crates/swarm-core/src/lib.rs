@@ -767,6 +767,10 @@ pub use dead_reckoning_2d::{
 };
 pub mod piecewise_linear_lut;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
+pub mod mag_hard_iron_cal;
+pub use mag_hard_iron_cal::{
+    validate_samples as validate_mag_samples, MagCalConfig, MagCalError, MagCalResult,
+};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
