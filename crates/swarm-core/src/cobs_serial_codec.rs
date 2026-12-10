@@ -112,3 +112,37 @@ pub fn decode_cobs(frame: &[u8], cfg: CobsConfig) -> Result<Vec<u8>, CobsError> 
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_empty_and_zeros() {
+        let cfg = CobsConfig::default();
+        for payload in [b"".as_slice(), b"\x00", b"\x00\x00", b"\x11\x00\x22\x00\x33"] {
+            let enc = encode_cobs(payload, cfg).unwrap();
+            assert_eq!(enc.last(), Some(&0));
+            assert!(!enc[..enc.len() - 1].contains(&0));
+            assert_eq!(decode_cobs(&enc, cfg).unwrap(), payload);
+        }
+    }
+
+    #[test]
+    fn roundtrip_254_byte_block_split() {
+        let cfg = CobsConfig::default();
+        let payload = vec![0xA5u8; 300];
+        let enc = encode_cobs(&payload, cfg).unwrap();
+        assert!(!enc[..enc.len() - 1].contains(&0));
+        assert_eq!(decode_cobs(&enc, cfg).unwrap(), payload);
+    }
+
+    #[test]
+    fn rejects_malformed_frames() {
+        let cfg = CobsConfig::default();
+        assert_eq!(decode_cobs(&[], cfg), Err(CobsError::EmptyEncodedFrame));
+        assert_eq!(decode_cobs(&[0x00], cfg), Err(CobsError::EmptyEncodedFrame));
+        assert_eq!(decode_cobs(&[0x02, 0x11, 0x00, 0x01], cfg), Err(CobsError::TrailingBytesAfterDelimiter));
+        assert_eq!(decode_cobs(&[0x04, 0x11, 0x22], cfg), Err(CobsError::TruncatedCodeBlock));
+    }
+}
