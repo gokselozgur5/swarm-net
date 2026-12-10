@@ -130,3 +130,69 @@ def test_the_step_off_the_station_just_handed_closes_at_the_flown_speed():
     assert out.remaining_m == pytest.approx(6.0, abs=1e-12)
     assert out.closure_mps == pytest.approx(4.0, abs=1e-12)
     assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_leg_that_does_not_fit_closes_at_zero():
+    out = patrol_flyer(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 608.0, 0.0
+        ),
+        [_juicy()],
+    )
+    assert out.flew is False
+    assert out.x_m == pytest.approx(58.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_refused_hand_closes_at_zero():
+    out = patrol_flyer(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 68.0, 0.0
+        ),
+        [_juicy()],
+    )
+    assert out.flew is False
+    assert out.x_m == pytest.approx(48.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_closes_at_zero():
+    out = patrol_flyer(
+        _gate(),
+        _score(),
+        _sample(
+            1.0,
+            28.0,
+            0.0,
+            0.0,
+            0.0,
+            38.0,
+            0.0,
+            0.0,
+            0.0,
+            48.0,
+            0.0,
+            0.0,
+            0.0,
+            58.0,
+            0.0,
+            0.0,
+            0.0,
+            68.0,
+            0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        [_juicy()],
+    )
+    assert out.flew is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
