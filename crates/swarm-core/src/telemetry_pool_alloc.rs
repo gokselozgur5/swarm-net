@@ -84,7 +84,10 @@ mod tests {
 
     #[test]
     fn rejects_zero_capacity() {
-        assert_eq!(TelemetryPoolAlloc::new(0).unwrap_err(), PoolError::ZeroCapacity);
+        assert_eq!(
+            TelemetryPoolAlloc::new(0).unwrap_err(),
+            PoolError::ZeroCapacity
+        );
     }
 
     #[test]
