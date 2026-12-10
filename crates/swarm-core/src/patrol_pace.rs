@@ -21,3 +21,12 @@ pub fn validate_pace(inp: &PaceInput) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// Returns zero when nothing remains. Otherwise the capped speed for this step.
+pub fn patrol_pace(inp: &PaceInput) -> Result<f64, &'static str> {
+    validate_pace(inp)?;
+    if inp.remaining_m == 0.0 {
+        return Ok(0.0);
+    }
+    Ok((inp.remaining_m / inp.dt_s).min(inp.max_speed_mps))
+}
