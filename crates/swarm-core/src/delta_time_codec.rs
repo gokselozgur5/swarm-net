@@ -37,18 +37,34 @@ pub fn encode(values: &[i64]) -> Result<EncodedDeltaSeries, DeltaCodecError> {
     }
     let base = values[0];
     if values.len() == 1 {
-        return Ok(EncodedDeltaSeries { count: 1, base, first_delta: 0, dod_values: Vec::new() });
+        return Ok(EncodedDeltaSeries {
+            count: 1,
+            base,
+            first_delta: 0,
+            dod_values: Vec::new(),
+        });
     }
-    let first_delta = values[1].checked_sub(base).ok_or(DeltaCodecError::Overflow)?;
+    let first_delta = values[1]
+        .checked_sub(base)
+        .ok_or(DeltaCodecError::Overflow)?;
     let mut prev_delta = first_delta;
     let mut dod_values = Vec::with_capacity(values.len().saturating_sub(2));
     for i in 2..values.len() {
-        let delta = values[i].checked_sub(values[i - 1]).ok_or(DeltaCodecError::Overflow)?;
-        let dod = delta.checked_sub(prev_delta).ok_or(DeltaCodecError::Overflow)?;
+        let delta = values[i]
+            .checked_sub(values[i - 1])
+            .ok_or(DeltaCodecError::Overflow)?;
+        let dod = delta
+            .checked_sub(prev_delta)
+            .ok_or(DeltaCodecError::Overflow)?;
         dod_values.push(dod);
         prev_delta = delta;
     }
-    Ok(EncodedDeltaSeries { count: values.len(), base, first_delta, dod_values })
+    Ok(EncodedDeltaSeries {
+        count: values.len(),
+        base,
+        first_delta,
+        dod_values,
+    })
 }
 
 /// Decodes an [`EncodedDeltaSeries`] back into the exact original `i64` sequence.
@@ -64,13 +80,20 @@ pub fn decode(encoded: &EncodedDeltaSeries) -> Result<Vec<i64>, DeltaCodecError>
     }
     let mut out = Vec::with_capacity(encoded.count);
     out.push(encoded.base);
-    let second = encoded.base.checked_add(encoded.first_delta).ok_or(DeltaCodecError::Overflow)?;
+    let second = encoded
+        .base
+        .checked_add(encoded.first_delta)
+        .ok_or(DeltaCodecError::Overflow)?;
     out.push(second);
     let mut prev_val = second;
     let mut prev_delta = encoded.first_delta;
     for &dod in &encoded.dod_values {
-        let delta = prev_delta.checked_add(dod).ok_or(DeltaCodecError::Overflow)?;
-        let val = prev_val.checked_add(delta).ok_or(DeltaCodecError::Overflow)?;
+        let delta = prev_delta
+            .checked_add(dod)
+            .ok_or(DeltaCodecError::Overflow)?;
+        let val = prev_val
+            .checked_add(delta)
+            .ok_or(DeltaCodecError::Overflow)?;
         out.push(val);
         prev_delta = delta;
         prev_val = val;
@@ -109,7 +132,10 @@ mod tests {
 
     #[test]
     fn rejects_overflow_and_corrupt_length() {
-        assert_eq!(encode(&[i64::MIN, i64::MAX]), Err(DeltaCodecError::Overflow));
+        assert_eq!(
+            encode(&[i64::MIN, i64::MAX]),
+            Err(DeltaCodecError::Overflow)
+        );
         let bad = EncodedDeltaSeries {
             count: 4,
             base: 10,
