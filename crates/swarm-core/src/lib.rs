@@ -738,6 +738,8 @@ pub mod circuit_breaker_fsm;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
+pub mod leaky_bucket_queue;
+pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
