@@ -91,6 +91,7 @@ pub mod failover;
 pub mod fault_injector;
 pub mod ffi;
 pub mod fixed_lru_cache;
+pub mod fixed_point_q15;
 pub mod fletcher16_checksum;
 pub mod flight_event_log;
 pub mod flight_mode_guard;
