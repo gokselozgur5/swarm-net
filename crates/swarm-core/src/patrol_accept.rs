@@ -115,3 +115,61 @@ pub fn patrol_accept(cfg: &BatteryGateConfig, inp: &AcceptInput) -> Result<Accep
         decision: PatrolBatteryDecision::ContinuePatrol,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patrol_battery_gate::BatteryGateConfig;
+
+    fn cfg() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn sample(next_x: f64, next_y: f64, home_y: f64, soc: f64, rate: f64) -> AcceptInput {
+        AcceptInput {
+            x_m: 0.0,
+            y_m: 0.0,
+            target_x_m: 10.0,
+            target_y_m: 0.0,
+            next_x_m: next_x,
+            next_y_m: next_y,
+            home_x_m: 0.0,
+            home_y_m: home_y,
+            hold_rad: 0.0,
+            heading_rad: 0.2,
+            max_speed_mps: 4.0,
+            max_rate_rad_s: rate,
+            dt_s: 2.0,
+            next_dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: soc,
+            headwind_factor: 1.0,
+        }
+    }
+
+    #[test]
+    fn a_continue_walks_the_new_order_from_here() {
+        let out = patrol_accept(&cfg(), &sample(8.0, 10.0, 0.0, 0.80, 1.0)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ContinuePatrol);
+        assert!((out.x_m - 8.0).abs() < 1e-12);
+        assert!((out.y_m - 4.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!((out.heading_rad - 1.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+
+    #[test]
+    fn a_return_keeps_the_pose_when_the_old_leg_would_fit() {
+        let out = patrol_accept(&cfg(), &sample(100.0, 0.0, 50.0, 0.30, 0.0)).unwrap();
+        assert_eq!(out.decision, PatrolBatteryDecision::ReturnToCharge);
+        assert!((out.x_m - 0.0).abs() < 1e-12);
+        assert!((out.heading_rad - 0.2).abs() < 1e-12);
+        assert!((out.applied_rad - 0.0).abs() < 1e-12);
+        assert!((out.remaining_m - 100.0).abs() < 1e-12);
+        assert!(!out.captured);
+    }
+}
