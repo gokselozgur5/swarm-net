@@ -139,3 +139,56 @@ impl RtlPlanner {
         Ok(climb_t + cruise_t + descend_t)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_cfg() -> RtlConfig {
+        RtlConfig {
+            rtl_alt_m: 40.0,
+            terrain_floor_m: 50.0,
+            climb_rate_mps: 2.0,
+            cruise_speed_mps: 10.0,
+            descent_rate_mps: 1.0,
+            arrival_radius_m: 5.0,
+            landing_alt_m: 0.0,
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_config() {
+        let mut cfg = base_cfg();
+        cfg.climb_rate_mps = 0.0;
+        assert!(RtlPlanner::new(cfg).is_err());
+        cfg.climb_rate_mps = f64::NAN;
+        assert!(RtlPlanner::new(cfg).is_err());
+    }
+
+    #[test]
+    fn transitions_through_all_phases_with_terrain_floor() {
+        let mut planner = RtlPlanner::new(base_cfg()).unwrap();
+        let c1 = planner.step(20.0, 105.0).unwrap();
+        assert_eq!(c1.phase, RtlPhase::Climb);
+        assert_eq!(c1.target_alt_m, 50.0);
+
+        let c2 = planner.step(50.0, 105.0).unwrap();
+        assert_eq!(c2.phase, RtlPhase::CruiseHome);
+        assert_eq!(c2.target_groundspeed_mps, 10.0);
+
+        let c3 = planner.step(50.0, 4.0).unwrap();
+        assert_eq!(c3.phase, RtlPhase::Descend);
+        assert_eq!(c3.target_climbrate_mps, -1.0);
+
+        let c4 = planner.step(0.1, 1.0).unwrap();
+        assert_eq!(c4.phase, RtlPhase::Landed);
+        assert_eq!(c4.target_climbrate_mps, 0.0);
+    }
+
+    #[test]
+    fn computes_eta_from_climb_phase() {
+        let planner = RtlPlanner::new(base_cfg()).unwrap();
+        let eta = planner.estimate_eta_s(30.0, 105.0).unwrap();
+        assert!((eta - 70.0).abs() < 1e-6);
+    }
+}
