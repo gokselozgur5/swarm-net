@@ -148,3 +148,98 @@ def test_a_live_remainder_closes_at_the_flown_speed():
     )
     assert out.flyworted is True
     assert out.x_m == pytest.approx(86.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.remaining_m == pytest.approx(2.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
+    assert out.applied_rad == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_leg_that_does_not_fit_stays_on_the_handed_station():
+    out = patrol_flywrap(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0
+        ),
+        [_juicy()],
+    )
+    assert out.flyworted is False
+    assert out.x_m == pytest.approx(78.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_refused_hand_stays_on_the_previous_station():
+    out = patrol_flywrap(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0
+        ),
+        [_juicy()],
+    )
+    assert out.flyworted is False
+    assert out.x_m == pytest.approx(68.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_stays_and_accepts_a_zero_flywoven():
+    out = patrol_flywrap(
+        _gate(),
+        _score(),
+        _sample(
+            1.0,
+            28.0,
+            0.0,
+            0.0,
+            0.0,
+            38.0,
+            0.0,
+            0.0,
+            0.0,
+            48.0,
+            0.0,
+            0.0,
+            0.0,
+            58.0,
+            0.0,
+            0.0,
+            0.0,
+            68.0,
+            0.0,
+            0.0,
+            0.0,
+            78.0,
+            0.0,
+            0.0,
+            0.0,
+            88.0,
+            0.0,
+            0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        [_juicy()],
+    )
+    assert out.flyworted is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_zero_flywoven_on_a_live_remainder_is_rejected():
+    with pytest.raises(ValueError, match="dt_s"):
+        patrol_flywrap(
+            _gate(),
+            _score(),
+            _sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 0.0
+            ),
+            [_juicy()],
+        )
