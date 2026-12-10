@@ -117,3 +117,42 @@ impl<'a> BitUnpacker<'a> {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_unaligned_telemetry_fields() {
+        let mut packer = BitPacker::new();
+        packer.write_bits(0b101, 3).unwrap();
+        packer.write_bits(0xABC, 12).unwrap();
+        packer.write_bits(1, 1).unwrap();
+        packer.write_bits(u64::MAX, 64).unwrap();
+        assert_eq!(packer.bit_len(), 80);
+
+        let bytes = packer.into_bytes();
+        let mut unpacker = BitUnpacker::new(&bytes);
+        assert_eq!(unpacker.read_bits(3).unwrap(), 0b101);
+        assert_eq!(unpacker.read_bits(12).unwrap(), 0xABC);
+        assert_eq!(unpacker.read_bits(1).unwrap(), 1);
+        assert_eq!(unpacker.read_bits(64).unwrap(), u64::MAX);
+        assert_eq!(unpacker.remaining_bits(), 0);
+    }
+
+    #[test]
+    fn rejects_invalid_width_overflow_and_oob() {
+        let mut packer = BitPacker::new();
+        assert_eq!(packer.write_bits(0, 0), Err(BitfieldError::InvalidWidth(0)));
+        assert_eq!(packer.write_bits(0, 65), Err(BitfieldError::InvalidWidth(65)));
+        assert_eq!(
+            packer.write_bits(16, 4),
+            Err(BitfieldError::ValueOverflow { value: 16, width: 4 })
+        );
+        let mut unpacker = BitUnpacker::new(&[0xFF]);
+        assert_eq!(
+            unpacker.read_bits(9),
+            Err(BitfieldError::OutOfBounds { needed: 9, available: 8 })
+        );
+    }
+}
