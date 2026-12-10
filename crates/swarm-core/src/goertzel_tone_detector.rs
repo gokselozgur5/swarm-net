@@ -42,3 +42,33 @@ pub fn validate_samples(samples: &[f64]) -> Result<(), GoertzelError> {
     }
     Ok(())
 }
+
+/// Evaluates single-bin Goertzel DFT power and magnitude for `samples`.
+pub fn detect_goertzel_tone(
+    samples: &[f64],
+    cfg: &GoertzelConfig,
+) -> Result<GoertzelResult, GoertzelError> {
+    validate_config(cfg)?;
+    validate_samples(samples)?;
+
+    let omega = 2.0 * std::f64::consts::PI * cfg.target_freq_hz / cfg.sample_rate_hz;
+    let coeff = 2.0 * omega.cos();
+    let mut s_prev = 0.0_f64;
+    let mut s_prev2 = 0.0_f64;
+
+    for &x in samples {
+        let s = x + coeff * s_prev - s_prev2;
+        s_prev2 = s_prev;
+        s_prev = s;
+    }
+
+    let power = (s_prev * s_prev + s_prev2 * s_prev2 - coeff * s_prev * s_prev2).max(0.0);
+    let magnitude = power.sqrt();
+    let normalized_magnitude = (2.0 * magnitude) / (samples.len() as f64);
+
+    Ok(GoertzelResult {
+        power,
+        magnitude,
+        normalized_magnitude,
+    })
+}

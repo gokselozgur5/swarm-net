@@ -755,8 +755,8 @@ pub mod lead_lag_compensator;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod goertzel_tone_detector;
 pub use goertzel_tone_detector::{
-    validate_config as validate_goertzel_config, validate_samples as validate_goertzel_samples,
-    GoertzelConfig, GoertzelError, GoertzelResult,
+    detect_goertzel_tone, validate_config as validate_goertzel_config,
+    validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
 
 #[cfg(test)]
