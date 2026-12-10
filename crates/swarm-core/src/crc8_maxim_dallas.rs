@@ -72,3 +72,36 @@ pub fn verify_crc8_maxim_dallas(frame: &[u8]) -> bool {
     };
     crc8_maxim_dallas(payload) == expected
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_standard_vector_123456789() {
+        assert_eq!(crc8_maxim_dallas(b"123456789"), 0xA1);
+    }
+
+    #[test]
+    fn check_empty_and_streaming_reset() {
+        let mut crc = Crc8MaximDallas::default();
+        assert_eq!(crc.finalize(), 0x00);
+        crc.update(b"1234");
+        crc.update(b"56789");
+        assert_eq!(crc.finalize(), 0xA1);
+        crc.reset();
+        assert_eq!(crc.finalize(), 0x00);
+    }
+
+    #[test]
+    fn verify_valid_corrupt_and_empty_frames() {
+        let payload = [0x28, 0xFF, 0x4C, 0x01, 0x00, 0x00, 0x00];
+        let mut frame = payload.to_vec();
+        frame.push(crc8_maxim_dallas(&payload));
+        assert!(verify_crc8_maxim_dallas(&frame));
+
+        frame[2] ^= 0x01;
+        assert!(!verify_crc8_maxim_dallas(&frame));
+        assert!(!verify_crc8_maxim_dallas(&[]));
+    }
+}
