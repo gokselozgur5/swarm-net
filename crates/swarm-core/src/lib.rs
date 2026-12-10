@@ -219,6 +219,7 @@ pub mod voronoi;
 pub mod vtol_transition_blend;
 pub mod wake_turbulence;
 pub mod waypoint_spline_smoother;
+pub mod welford_online_stats;
 pub mod wind;
 pub mod wind_gust_rejector;
 pub mod wind_triangle_solver;
