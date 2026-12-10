@@ -35,6 +35,7 @@ pub mod archimedean_sar_spiral;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
+pub mod backcalc_pid_awu;
 pub mod baro;
 pub mod baro_qnh_calibrator;
 pub mod baro_temp_lapse;
