@@ -20,6 +20,7 @@
 //! ```
 
 pub mod aabb_3d_raycast;
+pub mod accel_tilt_angles;
 pub mod acoustic;
 pub mod acoustic_beacon;
 pub mod acoustic_modem;
