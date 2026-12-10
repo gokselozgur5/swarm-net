@@ -114,3 +114,54 @@ pub fn greedy_match(
         unassigned_tasks,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_basic_square_matching() {
+        let costs = vec![vec![10.0, 2.0], vec![3.0, 8.0]];
+        let res = greedy_match(&costs, None).unwrap();
+        assert_eq!(res.assignments.len(), 2);
+        assert_eq!(res.total_cost, 5.0);
+        assert!(res.unassigned_tasks.is_empty());
+    }
+
+    #[test]
+    fn test_max_cost_gating_leaves_unassigned() {
+        let costs = vec![vec![1.0, 12.0], vec![15.0, 20.0]];
+        let res = greedy_match(&costs, Some(5.0)).unwrap();
+        assert_eq!(res.assignments.len(), 1);
+        assert_eq!(res.assignments[0], TaskAssignment { uav_idx: 0, task_idx: 0, cost: 1.0 });
+        assert_eq!(res.total_cost, 1.0);
+        assert_eq!(res.unassigned_tasks, vec![1]);
+    }
+
+    #[test]
+    fn test_rectangular_more_tasks_than_uavs() {
+        let costs = vec![vec![4.0, 1.0, 3.0]];
+        let res = greedy_match(&costs, None).unwrap();
+        assert_eq!(res.assignments.len(), 1);
+        assert_eq!(res.assignments[0].task_idx, 1);
+        assert_eq!(res.unassigned_tasks, vec![0, 2]);
+    }
+
+    #[test]
+    fn test_empty_matrix_and_zero_tasks() {
+        let empty: Vec<Vec<f64>> = Vec::new();
+        let res = greedy_match(&empty, None).unwrap();
+        assert!(res.assignments.is_empty());
+        assert_eq!(res.total_cost, 0.0);
+        assert!(res.unassigned_tasks.is_empty());
+    }
+
+    #[test]
+    fn test_validation_errors() {
+        assert_eq!(greedy_match(&[vec![1.0], vec![1.0, 2.0]], None), Err(MatcherError::RaggedMatrix));
+        assert_eq!(greedy_match(&[vec![f64::NAN]], None), Err(MatcherError::NonFiniteCost));
+        assert_eq!(greedy_match(&[vec![f64::INFINITY]], None), Err(MatcherError::NonFiniteCost));
+        assert_eq!(greedy_match(&[vec![-1.0]], None), Err(MatcherError::NegativeCost));
+        assert_eq!(greedy_match(&[vec![1.0]], Some(0.0)), Err(MatcherError::NonPositiveMaxCost));
+    }
+}
