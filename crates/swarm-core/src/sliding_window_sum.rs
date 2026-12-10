@@ -44,3 +44,50 @@ impl SlidingWindowSum {
         })
     }
 }
+
+impl SlidingWindowSum {
+    /// Pushes a finite sample and updates O(1) sum, mean, and min/max.
+    pub fn push(&mut self, value: f64) -> Result<WindowSnapshot, SlidingWindowError> {
+        if !value.is_finite() {
+            return Err(SlidingWindowError::NonFiniteSample);
+        }
+        if self.ring.len() == self.capacity {
+            if let Some(evicted) = self.ring.pop_front() {
+                self.sum -= evicted;
+            }
+            let min_expired = self.seq - self.capacity;
+            if self.min_q.front().is_some_and(|&(idx, _)| idx == min_expired) {
+                self.min_q.pop_front();
+            }
+            if self.max_q.front().is_some_and(|&(idx, _)| idx == min_expired) {
+                self.max_q.pop_front();
+            }
+        }
+        let idx = self.seq;
+        self.seq += 1;
+        self.ring.push_back(value);
+        self.sum += value;
+        while self.min_q.back().is_some_and(|&(_, v)| v >= value) {
+            self.min_q.pop_back();
+        }
+        self.min_q.push_back((idx, value));
+        while self.max_q.back().is_some_and(|&(_, v)| v <= value) {
+            self.max_q.pop_back();
+        }
+        self.max_q.push_back((idx, value));
+        Ok(self.snapshot())
+    }
+
+    /// Returns the current window statistics without mutating state.
+    pub fn snapshot(&self) -> WindowSnapshot {
+        let count = self.ring.len();
+        let mean = if count == 0 { 0.0 } else { self.sum / count as f64 };
+        WindowSnapshot {
+            count,
+            sum: self.sum,
+            mean,
+            min: self.min_q.front().map(|&(_, v)| v),
+            max: self.max_q.front().map(|&(_, v)| v),
+        }
+    }
+}
