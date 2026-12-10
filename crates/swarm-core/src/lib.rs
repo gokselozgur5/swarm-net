@@ -249,6 +249,7 @@ pub mod patrol_flywrong;
 pub mod patrol_flywrought;
 pub mod patrol_flywrung;
 pub mod patrol_flywry;
+pub mod patrol_flywrye;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
