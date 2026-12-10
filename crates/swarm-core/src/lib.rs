@@ -874,6 +874,8 @@ pub mod motorola_srec_parser;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
+pub mod radix2_fft_small;
+pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
