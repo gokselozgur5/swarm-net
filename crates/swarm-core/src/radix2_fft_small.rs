@@ -125,3 +125,52 @@ pub fn detect_peak_frequency(
         magnitude: best_mag,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_fft_ifft_roundtrip() {
+        let orig = vec![
+            Complex::new(1.0, 0.0),
+            Complex::new(2.0, -1.0),
+            Complex::new(-0.5, 0.5),
+            Complex::new(0.0, 3.0),
+        ];
+        let mut buf = orig.clone();
+        fft_in_place(&mut buf, false).unwrap();
+        fft_in_place(&mut buf, true).unwrap();
+        for (a, b) in orig.iter().zip(buf.iter()) {
+            assert!((a.re - b.re).abs() < 1e-12 && (a.im - b.im).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn test_detect_peak_frequency() {
+        let fs = 64.0;
+        let samples: Vec<f64> = (0..64)
+            .map(|i| (2.0 * std::f64::consts::PI * 10.0 * (i as f64) / fs).sin())
+            .collect();
+        let peak = detect_peak_frequency(&samples, fs).unwrap();
+        assert_eq!(peak.bin_index, 10);
+        assert!((peak.frequency_hz - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_fft_guards() {
+        assert_eq!(fft_in_place(&mut [], false), Err(FftError::EmptyInput));
+        assert_eq!(
+            fft_in_place(&mut [Complex::new(1.0, 0.0); 3], false),
+            Err(FftError::NotPowerOfTwo)
+        );
+        assert_eq!(
+            fft_in_place(&mut [Complex::new(f64::NAN, 0.0); 2], false),
+            Err(FftError::NonFiniteInput)
+        );
+        assert_eq!(
+            detect_peak_frequency(&[1.0, 2.0], 0.0),
+            Err(FftError::InvalidSampleRate)
+        );
+    }
+}
