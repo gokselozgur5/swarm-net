@@ -205,6 +205,7 @@ pub mod patrol_go;
 pub mod patrol_grip;
 pub mod patrol_handoff;
 pub mod patrol_haul;
+pub mod patrol_inch;
 pub mod patrol_leg_tick;
 pub mod patrol_look;
 pub mod patrol_moor;
