@@ -94,3 +94,48 @@ pub fn decode_codeword(codeword: u8) -> Result<HammingDecodeResult, HammingError
         corrected,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_all_nibbles_no_error() {
+        for nibble in 0..=MAX_NIBBLE {
+            let cw = encode_nibble(nibble).expect("valid nibble");
+            assert!(cw <= MAX_CODEWORD);
+            let res = decode_codeword(cw).expect("valid codeword");
+            assert_eq!(res.nibble, nibble);
+            assert_eq!(res.syndrome, 0);
+            assert!(!res.corrected);
+        }
+    }
+
+    #[test]
+    fn corrects_every_single_bit_flip() {
+        for nibble in 0..=MAX_NIBBLE {
+            let cw = encode_nibble(nibble).expect("valid nibble");
+            for bit in 0..7u8 {
+                let corrupted = cw ^ (1 << bit);
+                let res = decode_codeword(corrupted).expect("valid corrupted codeword");
+                assert_eq!(res.nibble, nibble);
+                assert_eq!(res.syndrome, bit + 1);
+                assert!(res.corrected);
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_out_of_range_inputs() {
+        assert_eq!(encode_nibble(16), Err(HammingError::NibbleOutOfRange(16)));
+        assert_eq!(encode_nibble(255), Err(HammingError::NibbleOutOfRange(255)));
+        assert_eq!(
+            decode_codeword(128),
+            Err(HammingError::CodewordOutOfRange(128))
+        );
+        assert_eq!(
+            decode_codeword(255),
+            Err(HammingError::CodewordOutOfRange(255))
+        );
+    }
+}
