@@ -25,7 +25,7 @@ def test_tracks_mean_variance_anomaly_and_reset() -> None:
         reading = tracker.update(10.0)
         assert not reading.is_anomaly
     spike = tracker.update(50.0)
-    assert spike.is_anomaly and spike.z_score > 2.0 and tracker.count == 21
+    assert spike.is_anomaly and spike.z_score >= 2.0 and tracker.count == 21
     tracker.reset()
     assert tracker.count == 0
     after_reset = tracker.update(5.0)

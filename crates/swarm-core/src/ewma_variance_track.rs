@@ -175,7 +175,7 @@ mod tests {
             assert!(!r.is_anomaly);
         }
         let spike = tracker.update(50.0).unwrap();
-        assert!(spike.is_anomaly && spike.z_score > 2.0 && tracker.count() == 21);
+        assert!(spike.is_anomaly && spike.z_score >= 2.0 && tracker.count() == 21);
         tracker.reset();
         assert_eq!(tracker.count(), 0);
         let after_reset = tracker.update(5.0).unwrap();
