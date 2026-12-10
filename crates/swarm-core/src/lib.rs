@@ -824,6 +824,8 @@ pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
+pub mod mission_interval_tick;
+pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
