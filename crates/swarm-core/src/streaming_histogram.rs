@@ -91,3 +91,42 @@ impl StreamingHistogram {
         &self.bins
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_config() {
+        assert!(StreamingHistogram::new(f64::NAN, 10.0, 5).is_err());
+        assert!(StreamingHistogram::new(0.0, f64::INFINITY, 5).is_err());
+        assert!(StreamingHistogram::new(10.0, 5.0, 5).is_err());
+        assert!(StreamingHistogram::new(0.0, 10.0, 0).is_err());
+    }
+
+    #[test]
+    fn records_buckets_underflow_and_overflow() {
+        let mut h = StreamingHistogram::new(0.0, 10.0, 2).unwrap();
+        assert!(h.record(f64::NAN).is_err());
+        h.record(-1.0).unwrap();
+        h.record(2.5).unwrap();
+        h.record(7.5).unwrap();
+        h.record(10.0).unwrap();
+        assert_eq!(h.total_count(), 4);
+        assert_eq!(h.underflow(), 1);
+        assert_eq!(h.overflow(), 1);
+        assert_eq!(h.bins(), &[1, 1]);
+    }
+
+    #[test]
+    fn computes_linear_interpolated_quantiles() {
+        let mut h = StreamingHistogram::new(0.0, 100.0, 10).unwrap();
+        assert_eq!(h.quantile(0.5), None);
+        for i in 0..10 {
+            h.record((i as f64) * 10.0 + 5.0).unwrap();
+        }
+        assert!((h.quantile(0.5).unwrap() - 50.0).abs() < 1e-9);
+        assert!((h.quantile(0.95).unwrap() - 95.0).abs() < 1e-9);
+        assert_eq!(h.quantile(1.5), None);
+    }
+}
