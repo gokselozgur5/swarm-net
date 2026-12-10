@@ -113,7 +113,10 @@ mod tests {
         let mid = lerp_angle(PI - 0.2, -PI + 0.2, 0.5).unwrap();
         assert!((mid.abs() - PI).abs() < 1e-12);
         assert!((lerp_angle(0.0, 1.0, 2.0).unwrap() - 1.0).abs() < 1e-12);
-        assert_eq!(lerp_angle(0.0, 1.0, f64::NAN), Err(AngleError::NonFiniteInput));
+        assert_eq!(
+            lerp_angle(0.0, 1.0, f64::NAN),
+            Err(AngleError::NonFiniteInput)
+        );
     }
 
     #[test]
@@ -122,6 +125,9 @@ mod tests {
         assert!((m.abs() - PI).abs() < 1e-12);
         assert_eq!(circular_mean(&[]), Err(AngleError::EmptyAngles));
         assert_eq!(circular_mean(&[0.0, PI]), Err(AngleError::DegenerateMean));
-        assert_eq!(circular_mean(&[0.0, f64::NEG_INFINITY]), Err(AngleError::NonFiniteInput));
+        assert_eq!(
+            circular_mean(&[0.0, f64::NEG_INFINITY]),
+            Err(AngleError::NonFiniteInput)
+        );
     }
 }
