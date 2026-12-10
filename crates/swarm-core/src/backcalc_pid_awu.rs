@@ -71,7 +71,14 @@ mod tests {
     use super::*;
 
     fn cfg() -> PidConfig {
-        PidConfig { kp: 1.0, ki: 2.0, kd: 0.5, kaw: 1.5, out_min: -10.0, out_max: 10.0 }
+        PidConfig {
+            kp: 1.0,
+            ki: 2.0,
+            kd: 0.5,
+            kaw: 1.5,
+            out_min: -10.0,
+            out_max: 10.0,
+        }
     }
 
     #[test]
@@ -86,7 +93,13 @@ mod tests {
 
     #[test]
     fn derivative_on_measurement_avoids_setpoint_kick() {
-        let mut pid = BackcalcPidAwu::new(PidConfig { kp: 0.0, ki: 0.0, kd: 2.0, ..cfg() }).unwrap();
+        let mut pid = BackcalcPidAwu::new(PidConfig {
+            kp: 0.0,
+            ki: 0.0,
+            kd: 2.0,
+            ..cfg()
+        })
+        .unwrap();
         assert_eq!(pid.update(0.0, 1.0, 0.1).unwrap(), 0.0);
         assert_eq!(pid.update(10.0, 1.0, 0.1).unwrap(), 0.0);
     }
