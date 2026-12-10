@@ -830,6 +830,8 @@ pub use firmware_semver_cmp::{
 };
 pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
+pub mod sliding_window_sum;
+pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
 
 #[cfg(test)]
 pub(crate) mod test_alloc;
