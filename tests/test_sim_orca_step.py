@@ -57,3 +57,40 @@ class TestSimOrcaStep(unittest.TestCase):
         sim, drones, east_task, west_task = scene()
         sim.step(dt=2.0)
         gap_holds(drones, east_task, west_task)
+
+    def test_zero_duration_tick_does_not_change_the_next_move(self) -> None:
+        """A zero-duration tick must leave the next one-second move unchanged."""
+
+        def scene():
+            first_task = Task("go-first", Vec3(20.0, 0.0, 10.0))
+            second_task = Task("go-second", Vec3(24.0, 0.0, 10.0))
+            drones = {
+                "first": DroneState("first", Vec3(0.0, 0.0, 10.0)),
+                "second": DroneState("second", Vec3(4.0, 0.0, 10.0)),
+            }
+            tasks = {"go-first": first_task, "go-second": second_task}
+            sim = SwarmSimulation(drones, tasks, speed_mps=2.0)
+            sim.mesh.pending_mission = {"first": first_task, "second": second_task}
+            return sim, drones, first_task
+
+        sim, drones, first_task = scene()
+        sim.step(dt=1.0)
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["first"].position.x, 3.0)
+
+        sim, drones, first_task = scene()
+        sim.step(dt=1.0)
+        drone = drones["first"]
+        position = drone.position
+        velocity = drone.velocity
+        battery = drone.battery
+        completed = first_task.completed
+        sim.step(dt=0.0)
+        self.assertIs(drone.position, position)
+        self.assertIs(drone.velocity, velocity)
+        self.assertIs(drone.battery, battery)
+        self.assertIs(first_task.completed, completed)
+        sim.step(dt=1.0)
+        self.assertEqual(sim.sim_time, 2.0)
+        self.assertEqual(drones["first"].position.x, 3.0)
