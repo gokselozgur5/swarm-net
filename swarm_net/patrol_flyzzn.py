@@ -264,3 +264,13 @@ class FlyzznInput:
     flyzzf_dt_s: float
     flyzzg_dt_s: float
     flyzzh_dt_s: float
+    flyzzi_dt_s: float
+    flyzzj_dt_s: float
+    flyzzk_dt_s: float
+    flyzzl_dt_s: float
+    flyzzm_dt_s: float
+    flyzzn_dt_s: float
+    radius_m: float
+    current_soc: float
+    headwind_factor: float
+
