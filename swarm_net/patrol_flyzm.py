@@ -58,6 +58,12 @@ class FlyzmInput:
     flyzi_y_m: float
     flyzj_x_m: float
     flyzj_y_m: float
+    flyzk_x_m: float
+    flyzk_y_m: float
+    flyzl_x_m: float
+    flyzl_y_m: float
+    flyzm_x_m: float
+    flyzm_y_m: float
     hold_rad: float
     heading_rad: float
     max_speed_mps: float
@@ -89,6 +95,9 @@ class FlyzmInput:
     flyzh_rate_rad_s: float
     flyzi_rate_rad_s: float
     flyzj_rate_rad_s: float
+    flyzk_rate_rad_s: float
+    flyzl_rate_rad_s: float
+    flyzm_rate_rad_s: float
     dt_s: float
     next_dt_s: float
     catch_dt_s: float
@@ -142,7 +151,11 @@ class FlyzmInput:
     flyzh_dt_s: float
     flyzi_dt_s: float
     flyzj_dt_s: float
+    flyzk_dt_s: float
+    flyzl_dt_s: float
+    flyzm_dt_s: float
     radius_m: float
     current_soc: float
+    headwind_factor: float
 
 
