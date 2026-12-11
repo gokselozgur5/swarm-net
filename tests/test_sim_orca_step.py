@@ -27,3 +27,33 @@ class TestSimOrcaStep(unittest.TestCase):
         self.assertLess(gaps[0], 8.0)
         self.assertFalse(east_task.completed)
         self.assertFalse(west_task.completed)
+
+    def test_one_two_second_tick_keeps_the_head_on_gap(self) -> None:
+        def scene():
+            east_task = Task("go-east", Vec3(8.0, 0.0, 10.0))
+            west_task = Task("go-west", Vec3(0.0, 0.0, 10.0))
+            drones = {
+                "east": DroneState("east", Vec3(0.0, 0.0, 10.0)),
+                "west": DroneState("west", Vec3(8.0, 0.0, 10.0)),
+            }
+            tasks = {"go-east": east_task, "go-west": west_task}
+            sim = SwarmSimulation(drones, tasks, speed_mps=2.0)
+            sim.mesh.pending_mission = {"east": east_task, "west": west_task}
+            return sim, drones, east_task, west_task
+
+        def gap_holds(drones, east_task, west_task) -> None:
+            self.assertEqual(drones["east"].position.x, 3.0)
+            self.assertEqual(drones["west"].position.x, 5.0)
+            separation = drones["east"].position.distance_to(drones["west"].position)
+            self.assertEqual(separation, 2.0)
+            self.assertFalse(east_task.completed)
+            self.assertFalse(west_task.completed)
+
+        sim, drones, east_task, west_task = scene()
+        sim.step(dt=1.0)
+        sim.step(dt=1.0)
+        gap_holds(drones, east_task, west_task)
+
+        sim, drones, east_task, west_task = scene()
+        sim.step(dt=2.0)
+        gap_holds(drones, east_task, west_task)
