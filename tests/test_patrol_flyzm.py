@@ -275,3 +275,110 @@ def _sample(
         alight_dt_s=alight,
     )
 
+def test_a_fitting_leg_leaves_the_handed_station():
+    out = patrol_flyzm(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0, 1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0
+        ),
+        [_juicy()],
+    )
+    assert out.flyzm is True
+    assert out.x_m == pytest.approx(168.0, abs=1e-12)
+    assert out.y_m == pytest.approx(0.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.remaining_m == pytest.approx(90.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
+    assert out.applied_rad == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_leg_that_does_not_fit_stays_on_the_flyzl_pose():
+    order = replace(
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0, 1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0
+        ),
+        flyzm_x_m=608.0,
+        flyzm_dt_s=0.0,
+    )
+    out = patrol_flyzm(_gate(), _score(), order, [_juicy()])
+    assert out.flyzm is False
+    assert out.x_m == pytest.approx(164.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_return_from_the_flyzm_point_stays_when_the_pose_return_would_fit():
+    order = replace(
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0, 1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0
+        ),
+        flyzm_x_m=500.0,
+    )
+    out = patrol_flyzm(_gate(), _score(), order, [_juicy()])
+    assert out.flyzm is False
+    assert out.x_m == pytest.approx(164.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_flyzl_false_sample_stays_on_the_earlier_pose():
+    out = patrol_flyzm(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0, 1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 608.0, 0.0
+        ),
+        [_juicy()],
+    )
+    assert out.flyzm is False
+    assert out.x_m == pytest.approx(112.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_refused_hand_stays_on_the_previous_station():
+    out = patrol_flyzm(
+        _gate(),
+        _score(),
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0, 0.0, 0.0, 108.0, 0.0, 0.0, 0.0, 118.0, 0.0, 128.0, 1.0
+        ),
+        [_juicy()],
+    )
+    assert out.flyzm is False
+    assert out.x_m == pytest.approx(68.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_shortfall_stays_and_accepts_a_zero_flyzm():
+    order = replace(
+        _sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0, 0.0, 68.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0, 0.0, 0.0, 108.0, 0.0, 0.0, 0.0, 118.0, 0.0, 128.0, 0.0,
+            haul=0.0,
+            inch=0.0,
+            nest=0.0,
+            depart=0.0,
+            push=0.0,
+            alight=0.0,
+        ),
+        flyzm_dt_s=0.0,
+    )
+    out = patrol_flyzm(_gate(), _score(), order, [_juicy()])
+    assert out.flyzm is False
+    assert out.y_m == pytest.approx(8.0, abs=1e-12)
+    assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+    assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_zero_flyzm_on_a_fitting_leg_is_rejected():
+    order = replace(
+        _sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0, 1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0, 1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0
+        ),
+        flyzm_dt_s=0.0,
+    )
+    with pytest.raises(ValueError, match="dt_s"):
+        patrol_flyzm(_gate(), _score(), order, [_juicy()])
