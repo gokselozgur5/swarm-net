@@ -20,12 +20,16 @@ class FfiSimMetrics(ctypes.Structure):
     ]
 
 
-def main() -> None:
+def library_path() -> pathlib.Path:
     root = pathlib.Path(__file__).resolve().parents[1] / "target" / "debug"
     name = {"darwin": "libswarm_core.dylib", "win32": "swarm_core.dll"}.get(
         sys.platform, "libswarm_core.so"
     )
-    lib = ctypes.CDLL(str(root / name))
+    return root / name
+
+
+def main() -> None:
+    lib = ctypes.CDLL(str(library_path()))
     lib.swarm_sim_new.restype, lib.swarm_sim_new.argtypes = ctypes.c_void_p, [ctypes.c_double, ctypes.c_double]
     lib.swarm_sim_free.argtypes = [ctypes.c_void_p]
     lib.swarm_sim_add_agent.restype, lib.swarm_sim_add_agent.argtypes = ctypes.c_bool, [ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(FfiAgentState)]
