@@ -950,3 +950,119 @@ mod tests {
     }
 
     #[test]
+    fn a_fitting_leg_leaves_the_handed_station() {
+        let out = patrol_flyzzg(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+                1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(out.flyzzg && (out.x_m - 248.0).abs() < 1e-12);
+        assert!((out.y_m - 0.0).abs() < 1e-12);
+        assert!((out.speed_mps - 4.0).abs() < 1e-12 && (out.remaining_m - 177.0).abs() < 1e-12);
+        assert!((out.closure_mps - 4.0).abs() < 1e-12);
+        assert!(out.heading_rad.abs() < 1e-12 && out.applied_rad.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_leg_that_does_not_fit_stays_on_the_flyzzf_pose() {
+        let mut order = sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+            1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+            1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0,
+        );
+        order.flyzzg_x_m = 608.0;
+        order.flyzzg_dt_s = 0.0;
+        let out = patrol_flyzzg(&gate(), &score(), &order, &[juicy()]).unwrap();
+        assert!(!out.flyzzg);
+        assert!((out.x_m - 244.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_return_from_the_flyzzg_point_stays_when_the_pose_return_would_fit() {
+        let mut order = sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+            1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+            1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0,
+        );
+        order.flyzzg_x_m = 426.0;
+        let out = patrol_flyzzg(&gate(), &score(), &order, &[juicy()]).unwrap();
+        assert!(!out.flyzzg);
+        assert!((out.x_m - 244.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_flyzzf_false_sample_stays_on_the_earlier_pose() {
+        let out = patrol_flyzzg(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+                1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 608.0, 0.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyzzg);
+        assert!((out.x_m - 112.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_refused_hand_stays_on_the_previous_station() {
+        let out = patrol_flyzzg(
+            &gate(),
+            &score(),
+            &sample(
+                2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+                1.0, 68.0, 1.0, 1.0, 1.0, 608.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0,
+                0.0, 0.0, 108.0, 0.0, 0.0, 0.0, 118.0, 0.0, 128.0, 1.0,
+            ),
+            &[juicy()],
+        )
+        .unwrap();
+        assert!(!out.flyzzg);
+        assert!((out.x_m - 68.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shortfall_stays_and_accepts_a_zero_flyzzg() {
+        let mut held = sample(
+            1.0, 28.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 0.0, 48.0, 0.0, 0.0, 0.0, 58.0, 0.0, 0.0,
+            0.0, 68.0, 0.0, 0.0, 0.0, 78.0, 0.0, 0.0, 0.0, 88.0, 0.0, 0.0, 0.0, 98.0, 0.0, 0.0,
+            0.0, 108.0, 0.0, 0.0, 0.0, 118.0, 0.0, 128.0, 0.0,
+        );
+        held.haul_dt_s = 0.0;
+        held.inch_dt_s = 0.0;
+        held.nest_dt_s = 0.0;
+        held.depart_dt_s = 0.0;
+        held.push_dt_s = 0.0;
+        held.alight_dt_s = 0.0;
+        held.flyzzg_dt_s = 0.0;
+        let out = patrol_flyzzg(&gate(), &score(), &held, &[juicy()]).unwrap();
+        assert!(!out.flyzzg);
+        assert!((out.y_m - 8.0).abs() < 1e-12 && (out.speed_mps - 0.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_zero_flyzzg_on_a_fitting_leg_is_rejected() {
+        let mut order = sample(
+            2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
+            1.0, 68.0, 1.0, 1.0, 1.0, 78.0, 1.0, 1.0, 1.0, 88.0, 1.0, 1.0, 1.0, 98.0, 1.0, 1.0,
+            1.0, 108.0, 1.0, 1.0, 1.0, 118.0, 1.0, 128.0, 1.0,
+        );
+        order.flyzzg_dt_s = 0.0;
+        let err = patrol_flyzzg(&gate(), &score(), &order, &[juicy()]).unwrap_err();
+        assert!(err.contains("dt_s"));
+    }
+}
