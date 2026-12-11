@@ -453,3 +453,26 @@ def test_getter_preserves_newer_publication(tmp_path, monkeypatch, field, getter
     with FlightRecorder(path) as recorder:
         recorder.record(0, {"reader": drone})
     assert getattr(FlightReplayer(path).load()[0].drones["reader"], field) == new
+
+
+def test_flight_log_keeps_drone_velocity(tmp_path: Path) -> None:
+    still = tmp_path / "still.jsonl"
+    moving = tmp_path / "moving.jsonl"
+    pose = Vec3(0.0, 0.0, 0.0)
+    with FlightRecorder(still) as recorder:
+        recorder.record(0, {"d1": DroneState("d1", pose, velocity=Vec3(0.0, 0.0, 0.0))})
+    with FlightRecorder(moving) as recorder:
+        recorder.record(0, {"d1": DroneState("d1", pose, velocity=Vec3(2.0, 0.0, 0.0))})
+
+    assert still.read_bytes() != moving.read_bytes()
+    loaded = FlightReplayer(moving).load()[0].drones["d1"].velocity
+    assert loaded == Vec3(2.0, 0.0, 0.0)
+    assert FlightReplayer(moving).matches(still) is False
+
+    legacy = tmp_path / "legacy.jsonl"
+    legacy.write_text(
+        '{"drones":{"d1":{"alive":true,"battery":100.0,"drone_id":"d1",'
+        '"last_heartbeat":0.0,"neighbors":[],"position":[0.0,0.0,0.0]}},"events":[],"tick":0}\n',
+        encoding="utf-8",
+    )
+    assert FlightReplayer(legacy).load()[0].drones["d1"].velocity == Vec3(0.0, 0.0, 0.0)
