@@ -60,8 +60,11 @@ def step_patrol_track(inp: TrackStepInput) -> TrackStepOutput:
     if distance_m <= travel_m:
         return TrackStepOutput(pose=inp.target, remaining_m=0.0, reached=True)
     scale = travel_m / distance_m
+    x_m = inp.pose.x_m + dx * scale
+    y_m = inp.pose.y_m + dy * scale
+    arrived = x_m == inp.target.x_m and y_m == inp.target.y_m
     return TrackStepOutput(
-        pose=TrackPose(x_m=inp.pose.x_m + dx * scale, y_m=inp.pose.y_m + dy * scale),
-        remaining_m=distance_m - travel_m,
-        reached=False,
+        pose=TrackPose(x_m=x_m, y_m=y_m),
+        remaining_m=0.0 if arrived else distance_m - travel_m,
+        reached=arrived,
     )
