@@ -696,6 +696,8 @@ class SwarmSimulation:
             if not isinstance(velocity, Vec3) or not velocity.is_finite():
                 velocity = Vec3(0.0, 0.0, 0.0)
             if drone.active_task_id is None:
+                velocity = Vec3(0.0, 0.0, 0.0)
+                drone.velocity = velocity
                 idles.append(
                     AgentState(drone.position, velocity, Vec3(0.0, 0.0, 0.0), 0.5, self.speed_mps)
                 )
@@ -757,6 +759,3 @@ class SwarmSimulation:
                 task.completed = True
                 drone.active_task_id = None
             drone.battery = max(0.0, drone.battery - 0.1 * dt)
-        for drone in self._each_drone():
-            if drone.active_task_id is None:
-                drone.velocity = Vec3(0.0, 0.0, 0.0)
