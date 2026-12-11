@@ -1,5 +1,7 @@
 //! The next order leaves the flyzx pose, not from the origin.
 
+use crate::patrol_flyzx::{patrol_flyzx, FlyzxInput, FlyzxOutput};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlyzyInput {
     pub x_m: f64,
