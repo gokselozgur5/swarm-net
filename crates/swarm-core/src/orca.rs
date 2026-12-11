@@ -162,4 +162,24 @@ mod tests {
         };
         assert_eq!(orca_step(&reversed, &[], 1.0), Vec3::new(0.0, 0.0, 0.0));
     }
+
+    #[test]
+    fn negative_radius_returns_preferred_velocity() {
+        let agent = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 1.0, 0.0),
+            pref_vel: Vec3::new(0.0, 1.0, 0.0),
+            radius: -1.0,
+            max_speed: 2.0,
+        };
+        let neighbor = AgentState {
+            pos: Vec3::new(1.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: Vec3::new(0.0, 0.0, 0.0),
+            radius: -1.0,
+            max_speed: 2.0,
+        };
+        let velocity = orca_step(&agent, &[neighbor], 1.0);
+        assert_eq!(velocity, Vec3::new(0.0, 1.0, 0.0));
+    }
 }
