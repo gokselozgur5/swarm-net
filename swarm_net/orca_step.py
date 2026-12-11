@@ -38,6 +38,8 @@ def _norm(a: Vec3) -> float:
 
 
 def _clamp_norm(a: Vec3, max_norm: float) -> Vec3:
+    if max_norm <= 0.0:
+        return Vec3(0.0, 0.0, 0.0)
     length = _norm(a)
     if length > max_norm and length > 1e-12:
         return _scale(a, max_norm / length)
