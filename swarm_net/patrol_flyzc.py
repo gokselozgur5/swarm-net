@@ -1,0 +1,141 @@
+"""The next order leaves the station just handed, not from the origin."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from swarm_net.patrol_battery_gate import BatteryGateConfig, PatrolBatteryDecision
+from swarm_net.patrol_capture import CaptureInput, CapturePose, evaluate_capture
+from swarm_net.patrol_closure import ClosureInput, ClosurePose, evaluate_closure
+from swarm_net.patrol_dash import DashInput, patrol_dash
+from swarm_net.patrol_flyzb import FlyzbInput, patrol_flyzb
+from swarm_net.patrol_round_trip import RoundTripInput, evaluate_round_trip
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
+
+
+@dataclass(frozen=True)
+class FlyzcInput:
+    x_m: float
+    y_m: float
+    target_x_m: float
+    target_y_m: float
+    next_x_m: float
+    next_y_m: float
+    home_x_m: float
+    home_y_m: float
+    depart_x_m: float
+    depart_y_m: float
+    onward_x_m: float
+    onward_y_m: float
+    fire_x_m: float
+    fire_y_m: float
+    flip_x_m: float
+    flip_y_m: float
+    flue_x_m: float
+    flue_y_m: float
+    fly_x_m: float
+    fly_y_m: float
+    flyway_x_m: float
+    flyway_y_m: float
+    flywort_x_m: float
+    flywort_y_m: float
+    flywrong_x_m: float
+    flywrong_y_m: float
+    flyx_x_m: float
+    flyx_y_m: float
+    flyy_x_m: float
+    flyy_y_m: float
+    flyz_x_m: float
+    flyz_y_m: float
+    flyza_x_m: float
+    flyza_y_m: float
+    flyzb_x_m: float
+    flyzb_y_m: float
+    flyzc_x_m: float
+    flyzc_y_m: float
+    hold_rad: float
+    heading_rad: float
+    max_speed_mps: float
+    max_rate_rad_s: float
+    catch_rate_rad_s: float
+    quit_rate_rad_s: float
+    true_rate_rad_s: float
+    steady_rate_rad_s: float
+    depart_rate_rad_s: float
+    bear_rate_rad_s: float
+    onward_rate_rad_s: float
+    fire_rate_rad_s: float
+    flip_rate_rad_s: float
+    flue_rate_rad_s: float
+    fly_rate_rad_s: float
+    flyway_rate_rad_s: float
+    flywort_rate_rad_s: float
+    flywrong_rate_rad_s: float
+    flyx_rate_rad_s: float
+    flyy_rate_rad_s: float
+    flyz_rate_rad_s: float
+    flyza_rate_rad_s: float
+    flyzb_rate_rad_s: float
+    flyzc_rate_rad_s: float
+    dt_s: float
+    next_dt_s: float
+    catch_dt_s: float
+    press_dt_s: float
+    quit_dt_s: float
+    haul_dt_s: float
+    true_dt_s: float
+    inch_dt_s: float
+    steady_dt_s: float
+    nest_dt_s: float
+    depart_dt_s: float
+    bear_dt_s: float
+    push_dt_s: float
+    alight_dt_s: float
+    onward_dt_s: float
+    extend_dt_s: float
+    fetch_dt_s: float
+    fire_dt_s: float
+    flash_dt_s: float
+    flick_dt_s: float
+    flip_dt_s: float
+    flock_dt_s: float
+    flop_dt_s: float
+    flue_dt_s: float
+    fluid_dt_s: float
+    flute_dt_s: float
+    fly_dt_s: float
+    flying_dt_s: float
+    flyover_dt_s: float
+    flyway_dt_s: float
+    flywire_dt_s: float
+    flywolf_dt_s: float
+    flywort_dt_s: float
+    flywoven_dt_s: float
+    flywright_dt_s: float
+    flywrong_dt_s: float
+    flywrung_dt_s: float
+    flywrye_dt_s: float
+    flyx_dt_s: float
+    flyxer_dt_s: float
+    flyxest_dt_s: float
+    flyy_dt_s: float
+    flyz_dt_s: float
+    flyza_dt_s: float
+    flyzb_dt_s: float
+    flyzc_dt_s: float
+    radius_m: float
+    current_soc: float
+    headwind_factor: float
+
+
+@dataclass(frozen=True)
+class FlyzcOutput:
+    x_m: float
+    y_m: float
+    heading_rad: float
+    applied_rad: float
+    speed_mps: float
+    remaining_m: float
+    flyzc: bool
+    closure_mps: float
+
