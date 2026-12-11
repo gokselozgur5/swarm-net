@@ -959,3 +959,12 @@ mod tests {
             flyzzj_dt_s: 1.0,
             flyzzk_dt_s: 1.0,
             flyzzl_dt_s: 1.0,
+            flyzzm_dt_s: 1.0,
+            flyzzn_dt_s: 1.0,
+            flyzzo_dt_s: 1.0,
+            flyzzp_dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
