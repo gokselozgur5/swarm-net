@@ -30,6 +30,23 @@ def test_stops_on_the_target_without_overshoot() -> None:
     assert out.reached is True
 
 
+def test_an_exact_station_keeps_no_residual_distance() -> None:
+    out = step_patrol_track(_inp(16.0, 0.0, 16.5, 0.0, 0.5 / 1.9, 1.9))
+    assert out.pose.x_m == 16.5
+    assert out.pose.y_m == 0.0
+    assert out.remaining_m == 0.0
+    assert out.reached is True
+
+
+def test_a_shorter_step_keeps_its_pose_and_a_positive_remaining() -> None:
+    out = step_patrol_track(_inp(16.0, 0.0, 16.5, 0.0, 0.5 / 1.9, 1.0))
+    assert out.pose.x_m == 16.263157894736842
+    assert out.pose.y_m == 0.0
+    assert out.pose.x_m != 16.5
+    assert out.remaining_m > 0.0
+    assert out.reached is False
+
+
 def test_zero_speed_holds_a_nonzero_pose() -> None:
     out = step_patrol_track(_inp(1.0, -2.0, 1.0, 4.0, 0.0, 1.0))
     assert out.pose.x_m == pytest.approx(1.0, abs=1e-12)

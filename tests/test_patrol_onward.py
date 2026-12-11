@@ -19,7 +19,7 @@ def _juicy():
     return SectorCandidate(2, 10.0, 10.0, 1.0)
 
 
-def _sample(press_dt, onward_x, onward_dt, haul=1.0, inch=1.0, nest=1.0, depart=1.0, push=1.0, alight=1.0):
+def _sample(press_dt, onward_x, onward_dt, haul=1.0, inch=1.0, nest=1.0, depart=1.0, push=1.0, alight=1.0, depart_x=18.0):
     return OnwardInput(
         0.0,
         0.0,
@@ -29,7 +29,7 @@ def _sample(press_dt, onward_x, onward_dt, haul=1.0, inch=1.0, nest=1.0, depart=
         10.0,
         8.0,
         0.0,
-        18.0,
+        depart_x,
         0.0,
         onward_x,
         0.0,
@@ -96,6 +96,23 @@ def test_a_shortfall_stays_out_and_accepts_a_zero_onward():
     assert out.x_m == pytest.approx(8.0, abs=1e-12)
     assert out.y_m == pytest.approx(8.0, abs=1e-12)
     assert out.speed_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_an_exact_station_does_not_keep_a_residual_distance():
+    out = patrol_onward(
+        _gate(), _score(), _sample(2.0, 28.0, 1.0, alight=1.9, depart_x=16.5), [_juicy()]
+    )
+    assert (out.onward, out.x_m, out.y_m, out.remaining_m) == (True, 20.5, 0.0, 7.5)
+    assert out.speed_mps == 4.0
+    assert out.applied_rad == 0.0
+    assert out.heading_rad == 0.0
+
+
+def test_a_shorter_alight_locks_the_pose_already_returned():
+    out = patrol_onward(
+        _gate(), _score(), _sample(2.0, 28.0, 1.0, alight=1.0, depart_x=16.5), [_juicy()]
+    )
+    assert (out.onward, out.x_m, out.y_m, out.remaining_m) == (True, 20.5, 0.0, 7.5)
 
 
 def test_a_zero_onward_tick_on_a_fitting_order_is_rejected():
