@@ -1,5 +1,7 @@
 """Parity tests for the closing speed of the step off the station."""
 
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.patrol_battery_gate import BatteryGateConfig
@@ -92,3 +94,14 @@ def test_a_shortfall_closes_at_zero():
     assert out.onward is False
     assert out.y_m == pytest.approx(8.0, abs=1e-12)
     assert out.closure_mps == pytest.approx(0.0, abs=1e-12)
+
+
+def test_a_near_arrival_does_not_close_faster_than_the_step():
+    out = patrol_carry(
+        _gate(),
+        _score(),
+        replace(_sample(2.0, 24.12, 2.55), onward_y_m=8.16),
+        [_juicy()],
+    )
+    assert out.speed_mps == pytest.approx(4.0, abs=1e-12)
+    assert out.closure_mps <= 4.0

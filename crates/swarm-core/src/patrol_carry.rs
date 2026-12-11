@@ -261,4 +261,17 @@ mod tests {
         assert!((out.y_m - 8.0).abs() < 1e-12);
         assert!((out.closure_mps - 0.0).abs() < 1e-12);
     }
+
+    #[test]
+    fn a_near_arrival_does_not_close_faster_than_the_step() {
+        let mut near = sample(2.0, 24.12, 2.55);
+        near.onward_y_m = 8.16;
+        let out = patrol_carry(&gate(), &score(), &near, &[juicy()]).unwrap();
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!(
+            out.closure_mps <= 4.0,
+            "closure_mps {} exceeds the step",
+            out.closure_mps
+        );
+    }
 }
