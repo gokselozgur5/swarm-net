@@ -142,4 +142,24 @@ mod tests {
         let v = orca_step(&a, &[n_x, n_y], 2.0);
         assert!((v.x + 0.25).abs() < 1e-9 && (v.y + 0.25).abs() < 1e-9);
     }
+
+    #[test]
+    fn zero_or_negative_speed_limit_returns_zero() {
+        let stopped = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: Vec3::new(5e-13, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 0.0,
+        };
+        assert_eq!(orca_step(&stopped, &[], 1.0), Vec3::new(0.0, 0.0, 0.0));
+        let reversed = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: Vec3::new(1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: -1.0,
+        };
+        assert_eq!(orca_step(&reversed, &[], 1.0), Vec3::new(0.0, 0.0, 0.0));
+    }
 }
