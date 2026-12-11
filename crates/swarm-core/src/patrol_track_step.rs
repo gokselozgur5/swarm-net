@@ -65,13 +65,13 @@ pub fn step_patrol_track(inp: &TrackStepInput) -> Result<TrackStepOutput, &'stat
         });
     }
     let scale = travel_m / distance_m;
+    let x_m = inp.pose.x_m + dx * scale;
+    let y_m = inp.pose.y_m + dy * scale;
+    let arrived = x_m == inp.target.x_m && y_m == inp.target.y_m;
     Ok(TrackStepOutput {
-        pose: TrackPose {
-            x_m: inp.pose.x_m + dx * scale,
-            y_m: inp.pose.y_m + dy * scale,
-        },
-        remaining_m: distance_m - travel_m,
-        reached: false,
+        pose: TrackPose { x_m, y_m },
+        remaining_m: if arrived { 0.0 } else { distance_m - travel_m },
+        reached: arrived,
     })
 }
 
