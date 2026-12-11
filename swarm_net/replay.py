@@ -81,6 +81,7 @@ def _serialize_drone(drone: _Observation) -> dict[str, Any]:
     if not isinstance(drone, DroneState):
         raise ValueError("invalid observation row")
     _validate_row_metadata(drone.drone_id, drone.active_task_id, drone.neighbors, None)
+    vel = drone.velocity
     return {
         "drone_id": drone.drone_id,
         "position": _archive_position(drone.position),
@@ -89,6 +90,11 @@ def _serialize_drone(drone: _Observation) -> dict[str, Any]:
         "last_heartbeat": _archive_scalar(drone.last_heartbeat, "last_heartbeat"),
         "active_task_id": drone.active_task_id,
         "neighbors": sorted(drone.neighbors),
+        "velocity": [
+            _archive_scalar(vel.x, "velocity.x"),
+            _archive_scalar(vel.y, "velocity.y"),
+            _archive_scalar(vel.z, "velocity.z"),
+        ],
     }
 
 
@@ -117,6 +123,14 @@ def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
     if not isinstance(pos, list) or len(pos) != 3:
         raise ValueError(f"invalid field position on line {line_no}")
     pos = [_archive_scalar(value, f"position.{axis}", line_no) for axis, value in zip("xyz", pos)]
+    if "velocity" not in raw:
+        velocity = Vec3(0.0, 0.0, 0.0)
+    else:
+        vel = raw["velocity"]
+        if not isinstance(vel, list) or len(vel) != 3:
+            raise ValueError(f"invalid field velocity on line {line_no}")
+        vel = [_archive_scalar(value, f"velocity.{axis}", line_no) for axis, value in zip("xyz", vel)]
+        velocity = Vec3(float(vel[0]), float(vel[1]), float(vel[2]))
     return DroneState(
         drone_id=raw["drone_id"],
         position=Vec3(float(pos[0]), float(pos[1]), float(pos[2])),
@@ -125,6 +139,7 @@ def _deserialize_drone(raw: dict[str, Any], line_no: int) -> DroneState:
         last_heartbeat=float(_archive_scalar(raw.get("last_heartbeat"), "last_heartbeat", line_no)),
         active_task_id=raw.get("active_task_id"),
         neighbors=set(neighbors),
+        velocity=velocity,
     )
 
 
