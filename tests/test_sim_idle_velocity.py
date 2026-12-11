@@ -1,4 +1,4 @@
-"""An idle tick must report zero velocity after arrival."""
+"""Arrival keeps its velocity. The next idle tick clears it."""
 
 import unittest
 
@@ -7,7 +7,7 @@ from swarm_net.sim import SwarmSimulation
 
 
 class TestIdleVelocity(unittest.TestCase):
-    """A positive tick with no displacement clears the stored velocity."""
+    """The tick that completes the task keeps the flown velocity."""
 
     def test_idle_tick_reports_zero_velocity(self) -> None:
         task = Task("go", Vec3(4.0, 0.0, 0.0))
@@ -23,7 +23,7 @@ class TestIdleVelocity(unittest.TestCase):
         sim.step(dt=1.0)
         self.assertEqual(drone.position.x, 4.0)
         self.assertIsNone(drone.active_task_id)
-        self.assertEqual(drone.velocity.x, 0.0)
+        self.assertEqual(drone.velocity.x, 2.0)
 
         sim.step(dt=1.0)
         self.assertEqual(drone.position.x, 4.0)
