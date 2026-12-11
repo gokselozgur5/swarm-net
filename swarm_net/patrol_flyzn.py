@@ -163,3 +163,15 @@ class FlyznInput:
     headwind_factor: float
 
 
+@dataclass(frozen=True)
+class FlyznOutput:
+    x_m: float
+    y_m: float
+    heading_rad: float
+    applied_rad: float
+    speed_mps: float
+    remaining_m: float
+    flyzn: bool
+    closure_mps: float
+
+
