@@ -678,6 +678,8 @@ class SwarmSimulation:
         while dt > 1.0:
             self._move_drones(1.0)
             dt -= 1.0
+        if dt == 0:
+            return
         movers = []
         for drone in self._each_drone():
             charge = drone.charge()
