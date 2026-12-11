@@ -562,3 +562,21 @@ def _handed(inp: FlyzzrInput) -> FlyzzqInput:
             inp.flyzzc_dt_s,
             inp.flyzzd_dt_s,
             inp.flyzze_dt_s,
+            inp.flyzzf_dt_s,
+            inp.flyzzg_dt_s,
+            inp.flyzzh_dt_s,
+            inp.flyzzi_dt_s,
+            inp.flyzzj_dt_s,
+            inp.flyzzk_dt_s,
+            inp.flyzzl_dt_s,
+            inp.flyzzm_dt_s,
+            inp.flyzzn_dt_s,
+            inp.flyzzo_dt_s,
+            inp.flyzzp_dt_s,
+            inp.flyzzq_dt_s,
+            inp.radius_m,
+            inp.current_soc,
+            inp.headwind_factor,
+    )
+
+
