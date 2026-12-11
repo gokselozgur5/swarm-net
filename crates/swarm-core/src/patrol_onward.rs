@@ -303,6 +303,33 @@ mod tests {
     }
 
     #[test]
+    fn an_exact_station_does_not_keep_a_residual_distance() {
+        let mut order = sample(2.0, 28.0, 1.0);
+        order.depart_x_m = 16.5;
+        order.alight_dt_s = 1.9;
+        let out = patrol_onward(&gate(), &score(), &order, &[juicy()]).unwrap();
+        assert_eq!(
+            (out.onward, out.x_m, out.y_m, out.remaining_m),
+            (true, 20.5, 0.0, 7.5)
+        );
+        assert_eq!(out.speed_mps, 4.0);
+        assert_eq!(out.applied_rad, 0.0);
+        assert_eq!(out.heading_rad, 0.0);
+    }
+
+    #[test]
+    fn a_shorter_alight_locks_the_pose_already_returned() {
+        let mut order = sample(2.0, 28.0, 1.0);
+        order.depart_x_m = 16.5;
+        order.alight_dt_s = 1.0;
+        let out = patrol_onward(&gate(), &score(), &order, &[juicy()]).unwrap();
+        assert_eq!(
+            (out.onward, out.x_m, out.y_m, out.remaining_m),
+            (true, 20.5, 0.0, 7.5)
+        );
+    }
+
+    #[test]
     fn a_zero_onward_tick_on_a_fitting_order_is_rejected() {
         let err =
             patrol_onward(&gate(), &score(), &sample(2.0, 28.0, 0.0), &[juicy()]).unwrap_err();

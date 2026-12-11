@@ -106,6 +106,25 @@ mod tests {
     }
 
     #[test]
+    fn an_exact_station_keeps_no_residual_distance() {
+        let out = step_patrol_track(&inp(16.0, 0.0, 16.5, 0.0, 0.5 / 1.9, 1.9)).unwrap();
+        assert_eq!(out.pose.x_m, 16.5);
+        assert_eq!(out.pose.y_m, 0.0);
+        assert_eq!(out.remaining_m, 0.0);
+        assert!(out.reached);
+    }
+
+    #[test]
+    fn a_shorter_step_keeps_its_pose_and_a_positive_remaining() {
+        let out = step_patrol_track(&inp(16.0, 0.0, 16.5, 0.0, 0.5 / 1.9, 1.0)).unwrap();
+        assert_eq!(out.pose.x_m, 16.263157894736842);
+        assert_eq!(out.pose.y_m, 0.0);
+        assert_ne!(out.pose.x_m, 16.5);
+        assert!(out.remaining_m > 0.0);
+        assert!(!out.reached);
+    }
+
+    #[test]
     fn zero_speed_holds_a_nonzero_pose() {
         let out = step_patrol_track(&inp(1.0, -2.0, 1.0, 4.0, 0.0, 1.0)).unwrap();
         assert!((out.pose.x_m - 1.0).abs() < 1e-12);
