@@ -1,5 +1,7 @@
 """Python vectors for the Rust orca_step tests."""
 
+import math
+
 from swarm_net.models import Vec3
 from swarm_net.orca_step import AgentState, orca_step
 
@@ -21,6 +23,25 @@ def test_head_on_agents_decelerate_or_deflect() -> None:
     )
     velocity = orca_step(agent, [other], 1.0)
     assert velocity.x < agent.pref_vel.x
+
+
+def test_head_on_nan_horizon_returns_negative_two() -> None:
+    agent = AgentState(
+        pos=Vec3(0.0, 0.0, 0.0),
+        vel=Vec3(1.0, 0.0, 0.0),
+        pref_vel=Vec3(1.0, 0.0, 0.0),
+        radius=0.5,
+        max_speed=2.0,
+    )
+    other = AgentState(
+        pos=Vec3(0.8, 0.0, 0.0),
+        vel=Vec3(-1.0, 0.0, 0.0),
+        pref_vel=Vec3(-1.0, 0.0, 0.0),
+        radius=0.5,
+        max_speed=2.0,
+    )
+    velocity = orca_step(agent, [other], math.nan)
+    assert velocity.x == -2.0
 
 
 def test_accumulates_repulsion_across_multiple_closing_neighbors() -> None:
