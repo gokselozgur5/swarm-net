@@ -277,6 +277,18 @@ mod tests {
     }
 
     #[test]
+    fn an_onward_order_that_spends_the_return_reserve_stays() {
+        let out = patrol_onward(&gate(), &score(), &sample(2.0, 400.0, 1.0), &[juicy()]).unwrap();
+        assert!(
+            !out.onward && (out.x_m - 18.0).abs() < 1e-12 && (out.y_m - 0.0).abs() < 1e-12,
+            "onward={} x={} y={}",
+            out.onward,
+            out.x_m,
+            out.y_m
+        );
+    }
+
+    #[test]
     fn a_leg_that_does_not_fit_stays_on_the_station() {
         let out = patrol_onward(&gate(), &score(), &sample(2.0, 608.0, 0.0), &[juicy()]).unwrap();
         assert!(!out.onward);
