@@ -266,3 +266,6 @@ class FlyzzmInput:
     flyzzk_dt_s: float
     flyzzl_dt_s: float
     flyzzm_dt_s: float
+    radius_m: float
+    current_soc: float
+    headwind_factor: float
