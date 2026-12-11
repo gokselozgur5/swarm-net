@@ -553,3 +553,9 @@ fn flyzzo_input(inp: &FlyzzpInput) -> FlyzzoInput {
         flyzzl_dt_s: inp.flyzzl_dt_s,
         flyzzm_dt_s: inp.flyzzm_dt_s,
         flyzzn_dt_s: inp.flyzzn_dt_s,
+        flyzzo_dt_s: inp.flyzzo_dt_s,
+        radius_m: inp.radius_m,
+        current_soc: inp.current_soc,
+        headwind_factor: inp.headwind_factor,
+    }
+}
