@@ -531,6 +531,10 @@ mod tests {
             flyzk_y_m: 0.0,
             flyzl_x_m: 248.0,
             flyzl_y_m: 0.0,
+            flyzm_x_m: 258.0,
+            flyzm_y_m: 0.0,
+            flyzn_x_m: 268.0,
+            flyzn_y_m: 0.0,
             hold_rad: 0.0,
             heading_rad: 0.2,
             max_speed_mps: 4.0,
@@ -564,6 +568,8 @@ mod tests {
             flyzj_rate_rad_s: 1.0,
             flyzk_rate_rad_s: 1.0,
             flyzl_rate_rad_s: 1.0,
+            flyzm_rate_rad_s: 1.0,
+            flyzn_rate_rad_s: 1.0,
             dt_s: 2.0,
             next_dt_s: 1.0,
             catch_dt_s: 1.0,
@@ -618,7 +624,101 @@ mod tests {
             flyzi_dt_s: 1.0,
             flyzj_dt_s: 1.0,
             flyzk_dt_s: 1.0,
+            flyzl_dt_s: 1.0,
+            flyzm_dt_s: 1.0,
+            flyzn_dt_s: 1.0,
+            radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
         }
+    }
+
+    fn sample(
+        press_dt: f64,
+        onward_x: f64,
+        onward_dt: f64,
+        extend_dt: f64,
+        fetch_dt: f64,
+        fire_x: f64,
+        fire_dt: f64,
+        flash_dt: f64,
+        flick_dt: f64,
+        flip_x: f64,
+        flip_dt: f64,
+        flock_dt: f64,
+        flop_dt: f64,
+        flue_x: f64,
+        flue_dt: f64,
+        fluid_dt: f64,
+        flute_dt: f64,
+        fly_x: f64,
+        fly_dt: f64,
+        flying_dt: f64,
+        flyover_dt: f64,
+        flyway_x: f64,
+        flyway_dt: f64,
+        flywire_dt: f64,
+        flywolf_dt: f64,
+        flywort_x: f64,
+        flywort_dt: f64,
+        flywoven_dt: f64,
+        flywright_dt: f64,
+        flywrong_x: f64,
+        flywrong_dt: f64,
+        flywrung_dt: f64,
+        flywrye_dt: f64,
+        flyx_x: f64,
+        flyx_dt: f64,
+        flyxer_dt: f64,
+        flyxest_dt: f64,
+        flyy_x: f64,
+        flyy_dt: f64,
+        flyz_x: f64,
+        flyz_dt: f64,
+    ) -> FlyznInput {
+        let mut order = fitting();
+        order.onward_x_m = onward_x;
+        order.fire_x_m = fire_x;
+        order.flip_x_m = flip_x;
+        order.flue_x_m = flue_x;
+        order.fly_x_m = fly_x;
+        order.flyway_x_m = flyway_x;
+        order.flywort_x_m = flywort_x;
+        order.flywrong_x_m = flywrong_x;
+        order.flyx_x_m = flyx_x;
+        order.flyy_x_m = flyy_x;
+        order.flyz_x_m = flyz_x;
+        order.press_dt_s = press_dt;
+        order.onward_dt_s = onward_dt;
+        order.extend_dt_s = extend_dt;
+        order.fetch_dt_s = fetch_dt;
+        order.fire_dt_s = fire_dt;
+        order.flash_dt_s = flash_dt;
+        order.flick_dt_s = flick_dt;
+        order.flip_dt_s = flip_dt;
+        order.flock_dt_s = flock_dt;
+        order.flop_dt_s = flop_dt;
+        order.flue_dt_s = flue_dt;
+        order.fluid_dt_s = fluid_dt;
+        order.flute_dt_s = flute_dt;
+        order.fly_dt_s = fly_dt;
+        order.flying_dt_s = flying_dt;
+        order.flyover_dt_s = flyover_dt;
+        order.flyway_dt_s = flyway_dt;
+        order.flywire_dt_s = flywire_dt;
+        order.flywolf_dt_s = flywolf_dt;
+        order.flywort_dt_s = flywort_dt;
+        order.flywoven_dt_s = flywoven_dt;
+        order.flywright_dt_s = flywright_dt;
+        order.flywrong_dt_s = flywrong_dt;
+        order.flywrung_dt_s = flywrung_dt;
+        order.flywrye_dt_s = flywrye_dt;
+        order.flyx_dt_s = flyx_dt;
+        order.flyxer_dt_s = flyxer_dt;
+        order.flyxest_dt_s = flyxest_dt;
+        order.flyy_dt_s = flyy_dt;
+        order.flyz_dt_s = flyz_dt;
+        order
     }
 
 }
