@@ -145,7 +145,10 @@ pub fn patrol_onward(
     })
     .map_err(str::to_string)?;
     let home = evaluate_capture(&CaptureInput {
-        pose,
+        pose: CapturePose {
+            x_m: inp.onward_x_m,
+            y_m: inp.onward_y_m,
+        },
         target: CapturePose {
             x_m: inp.home_x_m,
             y_m: inp.home_y_m,
