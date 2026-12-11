@@ -1,5 +1,5 @@
 """Smoke test loading the compiled swarm-core cdylib via Python ctypes."""
-import ctypes, pathlib, sys
+import ctypes, os, pathlib, sys
 
 
 class FfiVec3(ctypes.Structure):
@@ -21,7 +21,11 @@ class FfiSimMetrics(ctypes.Structure):
 
 
 def library_path() -> pathlib.Path:
-    root = pathlib.Path(__file__).resolve().parents[1] / "target" / "debug"
+    selected = os.environ.get("CARGO_TARGET_DIR")
+    if selected:
+        root = pathlib.Path(selected) / "debug"
+    else:
+        root = pathlib.Path(__file__).resolve().parents[1] / "target" / "debug"
     name = {"darwin": "libswarm_core.dylib", "win32": "swarm_core.dll"}.get(
         sys.platform, "libswarm_core.so"
     )
