@@ -232,6 +232,10 @@ def _handed(inp: FlyznInput) -> FlyzmInput:
             inp.flyzj_y_m,
             inp.flyzk_x_m,
             inp.flyzk_y_m,
+            inp.flyzl_x_m,
+            inp.flyzl_y_m,
+            inp.flyzm_x_m,
+            inp.flyzm_y_m,
             inp.hold_rad,
             inp.heading_rad,
             inp.max_speed_mps,
@@ -264,6 +268,8 @@ def _handed(inp: FlyznInput) -> FlyzmInput:
             inp.flyzi_rate_rad_s,
             inp.flyzj_rate_rad_s,
             inp.flyzk_rate_rad_s,
+            inp.flyzl_rate_rad_s,
+            inp.flyzm_rate_rad_s,
             inp.dt_s,
             inp.next_dt_s,
             inp.catch_dt_s,
@@ -318,8 +324,11 @@ def _handed(inp: FlyznInput) -> FlyzmInput:
             inp.flyzi_dt_s,
             inp.flyzj_dt_s,
             inp.flyzk_dt_s,
+            inp.flyzl_dt_s,
+            inp.flyzm_dt_s,
             inp.radius_m,
             inp.current_soc,
+            inp.headwind_factor,
     )
 
 
