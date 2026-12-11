@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from swarm_net.patrol_battery_gate import BatteryGateConfig
@@ -122,13 +123,16 @@ def patrol_carry(
         ),
         nxt,
     )
-    if went.remaining_m == 0.0 or went.speed_mps == 0.0:
+    dx_m = inp.onward_x_m - went.x_m
+    dy_m = inp.onward_y_m - went.y_m
+    span_m = math.hypot(dx_m, dy_m)
+    if span_m == 0.0 or went.speed_mps == 0.0:
         vx_mps = 0.0
         vy_mps = 0.0
     else:
-        scale = went.speed_mps / went.remaining_m
-        vx_mps = (inp.onward_x_m - went.x_m) * scale
-        vy_mps = (inp.onward_y_m - went.y_m) * scale
+        scale = went.speed_mps / span_m
+        vx_mps = dx_m * scale
+        vy_mps = dy_m * scale
     closing = evaluate_closure(
         ClosureInput(
             ClosurePose(went.x_m, went.y_m),

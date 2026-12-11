@@ -119,14 +119,14 @@ pub fn patrol_carry(
         },
         next,
     )?;
-    let (vx_mps, vy_mps) = if went.remaining_m == 0.0 || went.speed_mps == 0.0 {
+    let dx_m = inp.onward_x_m - went.x_m;
+    let dy_m = inp.onward_y_m - went.y_m;
+    let span_m = dx_m.hypot(dy_m);
+    let (vx_mps, vy_mps) = if span_m == 0.0 || went.speed_mps == 0.0 {
         (0.0, 0.0)
     } else {
-        let scale = went.speed_mps / went.remaining_m;
-        (
-            (inp.onward_x_m - went.x_m) * scale,
-            (inp.onward_y_m - went.y_m) * scale,
-        )
+        let scale = went.speed_mps / span_m;
+        (dx_m * scale, dy_m * scale)
     };
     let closing = evaluate_closure(&ClosureInput {
         pose: ClosurePose {
