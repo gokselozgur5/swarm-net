@@ -88,3 +88,22 @@ def test_zero_or_negative_speed_limit_returns_zero() -> None:
         max_speed=-1.0,
     )
     assert orca_step(negative, [], 1.0) == Vec3(0.0, 0.0, 0.0)
+
+
+def test_negative_radius_returns_preferred_velocity() -> None:
+    agent = AgentState(
+        pos=Vec3(0.0, 0.0, 0.0),
+        vel=Vec3(0.0, 1.0, 0.0),
+        pref_vel=Vec3(0.0, 1.0, 0.0),
+        radius=-1.0,
+        max_speed=2.0,
+    )
+    neighbor = AgentState(
+        pos=Vec3(1.0, 0.0, 0.0),
+        vel=Vec3(0.0, 0.0, 0.0),
+        pref_vel=Vec3(0.0, 0.0, 0.0),
+        radius=-1.0,
+        max_speed=2.0,
+    )
+    velocity = orca_step(agent, [neighbor], 1.0)
+    assert velocity == Vec3(0.0, 1.0, 0.0)
