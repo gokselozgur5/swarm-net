@@ -1,6 +1,12 @@
 //! The next order leaves the flyzt pose, not from the origin.
 
+use crate::patrol_battery_gate::{BatteryGateConfig, PatrolBatteryDecision};
+use crate::patrol_capture::{evaluate_capture, CaptureInput, CapturePose};
+use crate::patrol_closure::{evaluate_closure, ClosureInput, ClosurePose};
+use crate::patrol_dash::{patrol_dash, DashInput};
 use crate::patrol_flyzt::{patrol_flyzt, FlyztInput, FlyztOutput};
+use crate::patrol_round_trip::{evaluate_round_trip, RoundTripInput};
+use crate::patrol_sector_scorer::{SectorCandidate, SectorScorerConfig};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlyzuInput {
@@ -385,3 +391,112 @@ fn flyzt_input(inp: &FlyzuInput) -> FlyztInput {
         headwind_factor: inp.headwind_factor,
     }
 }
+
+fn stayed(handed: &FlyztOutput) -> FlyzuOutput {
+    FlyzuOutput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        heading_rad: handed.heading_rad,
+        applied_rad: 0.0,
+        speed_mps: 0.0,
+        remaining_m: handed.remaining_m,
+        flyzu: false,
+        closure_mps: 0.0,
+    }
+}
+
+/// Leaves the flyzt pose only when the next leg still fits.
+pub fn patrol_flyzu(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FlyzuInput,
+    next: &[SectorCandidate],
+) -> Result<FlyzuOutput, String> {
+    let handed = patrol_flyzt(gate, score, &flyzt_input(inp), next)?;
+    if !handed.flyzt {
+        return Ok(stayed(&handed));
+    }
+    let pose = CapturePose {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+    };
+    let leg = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.flyzu_x_m,
+            y_m: inp.flyzu_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let home = evaluate_capture(&CaptureInput {
+        pose: CapturePose {
+            x_m: inp.flyzu_x_m,
+            y_m: inp.flyzu_y_m,
+        },
+        target: CapturePose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let trip = evaluate_round_trip(
+        gate,
+        &RoundTripInput {
+            leg_m: leg.distance_m,
+            home_m: home.distance_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )
+    .map_err(str::to_string)?;
+    if trip.decision != PatrolBatteryDecision::ContinuePatrol {
+        return Ok(stayed(&handed));
+    }
+    let dashed = patrol_dash(&DashInput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        target_x_m: inp.flyzu_x_m,
+        target_y_m: inp.flyzu_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: handed.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.flyzu_rate_rad_s,
+        dt_s: inp.flyzu_dt_s,
+        radius_m: inp.radius_m,
+    })?;
+    let (vx_mps, vy_mps) = if dashed.remaining_m == 0.0 || dashed.speed_mps == 0.0 {
+        (0.0, 0.0)
+    } else {
+        let scale = dashed.speed_mps / dashed.remaining_m;
+        (
+            (inp.flyzu_x_m - dashed.x_m) * scale,
+            (inp.flyzu_y_m - dashed.y_m) * scale,
+        )
+    };
+    let closing = evaluate_closure(&ClosureInput {
+        pose: ClosurePose {
+            x_m: dashed.x_m,
+            y_m: dashed.y_m,
+        },
+        target: ClosurePose {
+            x_m: inp.flyzu_x_m,
+            y_m: inp.flyzu_y_m,
+        },
+        vx_mps,
+        vy_mps,
+    })
+    .map_err(str::to_string)?;
+    Ok(FlyzuOutput {
+        x_m: dashed.x_m,
+        y_m: dashed.y_m,
+        heading_rad: dashed.heading_rad,
+        applied_rad: dashed.applied_rad,
+        speed_mps: dashed.speed_mps,
+        remaining_m: dashed.remaining_m,
+        flyzu: true,
+        closure_mps: closing.closure_mps,
+    })
+}
+
