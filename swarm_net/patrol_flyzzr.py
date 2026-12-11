@@ -256,3 +256,39 @@ class FlyzzrInput:
     flyzk_dt_s: float
     flyzl_dt_s: float
     flyzm_dt_s: float
+    flyzn_dt_s: float
+    flyzo_dt_s: float
+    flyzp_dt_s: float
+    flyzq_dt_s: float
+    flyzr_dt_s: float
+    flyzs_dt_s: float
+    flyzt_dt_s: float
+    flyzu_dt_s: float
+    flyzv_dt_s: float
+    flyzw_dt_s: float
+    flyzx_dt_s: float
+    flyzy_dt_s: float
+    flyzz_dt_s: float
+    flyzza_dt_s: float
+    flyzzb_dt_s: float
+    flyzzc_dt_s: float
+    flyzzd_dt_s: float
+    flyzze_dt_s: float
+    flyzzf_dt_s: float
+    flyzzg_dt_s: float
+    flyzzh_dt_s: float
+    flyzzi_dt_s: float
+    flyzzj_dt_s: float
+    flyzzk_dt_s: float
+    flyzzl_dt_s: float
+    flyzzm_dt_s: float
+    flyzzn_dt_s: float
+    flyzzo_dt_s: float
+    flyzzp_dt_s: float
+    flyzzq_dt_s: float
+    flyzzr_dt_s: float
+    radius_m: float
+    current_soc: float
+    headwind_factor: float
+
+
