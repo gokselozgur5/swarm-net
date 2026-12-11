@@ -258,3 +258,88 @@ def _handed(inp: FlyzdInput) -> FlyzcInput:
             inp.current_soc,
             inp.headwind_factor,
     )
+
+def patrol_flyzd(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlyzdInput,
+    nxt: list[SectorCandidate],
+) -> FlyzdOutput:
+    """Leave the station just handed only when the next leg still fits."""
+    handed = patrol_flyzc(gate, score, _handed(inp), nxt)
+    if not handed.flyzc:
+        return FlyzdOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+            0.0,
+        )
+    pose = CapturePose(handed.x_m, handed.y_m)
+    leg = evaluate_capture(
+        CaptureInput(pose, CapturePose(inp.flyzd_x_m, inp.flyzd_y_m), inp.radius_m)
+    )
+    home = evaluate_capture(
+        CaptureInput(
+            CapturePose(inp.flyzd_x_m, inp.flyzd_y_m),
+            CapturePose(inp.home_x_m, inp.home_y_m),
+            inp.radius_m,
+        )
+    )
+    trip = evaluate_round_trip(
+        gate,
+        RoundTripInput(leg.distance_m, home.distance_m, inp.current_soc, inp.headwind_factor),
+    )
+    if trip.decision != PatrolBatteryDecision.CONTINUE_PATROL:
+        return FlyzdOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+            0.0,
+        )
+    dashed = patrol_dash(
+        DashInput(
+            handed.x_m,
+            handed.y_m,
+            inp.flyzd_x_m,
+            inp.flyzd_y_m,
+            inp.hold_rad,
+            handed.heading_rad,
+            inp.max_speed_mps,
+            inp.flyzd_rate_rad_s,
+            inp.flyzd_dt_s,
+            inp.radius_m,
+        )
+    )
+    if dashed.remaining_m == 0.0 or dashed.speed_mps == 0.0:
+        vx_mps = 0.0
+        vy_mps = 0.0
+    else:
+        scale = dashed.speed_mps / dashed.remaining_m
+        vx_mps = (inp.flyzd_x_m - dashed.x_m) * scale
+        vy_mps = (inp.flyzd_y_m - dashed.y_m) * scale
+    closing = evaluate_closure(
+        ClosureInput(
+            ClosurePose(dashed.x_m, dashed.y_m),
+            ClosurePose(inp.flyzd_x_m, inp.flyzd_y_m),
+            vx_mps,
+            vy_mps,
+        )
+    )
+    return FlyzdOutput(
+        dashed.x_m,
+        dashed.y_m,
+        dashed.heading_rad,
+        dashed.applied_rad,
+        dashed.speed_mps,
+        dashed.remaining_m,
+        True,
+        closing.closure_mps,
+    )
