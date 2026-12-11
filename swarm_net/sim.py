@@ -757,3 +757,6 @@ class SwarmSimulation:
                 task.completed = True
                 drone.active_task_id = None
             drone.battery = max(0.0, drone.battery - 0.1 * dt)
+        for drone in self._each_drone():
+            if drone.active_task_id is None:
+                drone.velocity = Vec3(0.0, 0.0, 0.0)
