@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from swarm_net.patrol_battery_gate import BatteryGateConfig, PatrolBatteryDecision
+from swarm_net.patrol_capture import CaptureInput, CapturePose, evaluate_capture
+from swarm_net.patrol_closure import ClosureInput, ClosurePose, evaluate_closure
+from swarm_net.patrol_dash import DashInput, patrol_dash
 from swarm_net.patrol_flyzx import FlyzxInput, patrol_flyzx
+from swarm_net.patrol_round_trip import RoundTripInput, evaluate_round_trip
+from swarm_net.patrol_sector_scorer import SectorCandidate, SectorScorerConfig
 
 @dataclass(frozen=True)
 class FlyzyInput:
@@ -418,3 +424,87 @@ def _handed(inp: FlyzyInput) -> FlyzxInput:
             inp.headwind_factor,
     )
 
+def patrol_flyzy(
+    gate: BatteryGateConfig,
+    score: SectorScorerConfig,
+    inp: FlyzyInput,
+    nxt: list[SectorCandidate],
+) -> FlyzyOutput:
+    """Leave the flyzx pose only when the next leg still fits."""
+    handed = patrol_flyzx(gate, score, _handed(inp), nxt)
+    if not handed.flyzx:
+        return FlyzyOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+            0.0,
+        )
+    pose = CapturePose(handed.x_m, handed.y_m)
+    leg = evaluate_capture(
+        CaptureInput(pose, CapturePose(inp.flyzy_x_m, inp.flyzy_y_m), inp.radius_m)
+    )
+    home = evaluate_capture(
+        CaptureInput(
+            CapturePose(inp.flyzy_x_m, inp.flyzy_y_m),
+            CapturePose(inp.home_x_m, inp.home_y_m),
+            inp.radius_m,
+        )
+    )
+    trip = evaluate_round_trip(
+        gate,
+        RoundTripInput(leg.distance_m, home.distance_m, inp.current_soc, inp.headwind_factor),
+    )
+    if trip.decision != PatrolBatteryDecision.CONTINUE_PATROL:
+        return FlyzyOutput(
+            handed.x_m,
+            handed.y_m,
+            handed.heading_rad,
+            0.0,
+            0.0,
+            handed.remaining_m,
+            False,
+            0.0,
+        )
+    dashed = patrol_dash(
+        DashInput(
+            handed.x_m,
+            handed.y_m,
+            inp.flyzy_x_m,
+            inp.flyzy_y_m,
+            inp.hold_rad,
+            handed.heading_rad,
+            inp.max_speed_mps,
+            inp.flyzy_rate_rad_s,
+            inp.flyzy_dt_s,
+            inp.radius_m,
+        )
+    )
+    if dashed.remaining_m == 0.0 or dashed.speed_mps == 0.0:
+        vx_mps = 0.0
+        vy_mps = 0.0
+    else:
+        scale = dashed.speed_mps / dashed.remaining_m
+        vx_mps = (inp.flyzy_x_m - dashed.x_m) * scale
+        vy_mps = (inp.flyzy_y_m - dashed.y_m) * scale
+    closing = evaluate_closure(
+        ClosureInput(
+            ClosurePose(dashed.x_m, dashed.y_m),
+            ClosurePose(inp.flyzy_x_m, inp.flyzy_y_m),
+            vx_mps,
+            vy_mps,
+        )
+    )
+    return FlyzyOutput(
+        dashed.x_m,
+        dashed.y_m,
+        dashed.heading_rad,
+        dashed.applied_rad,
+        dashed.speed_mps,
+        dashed.remaining_m,
+        True,
+        closing.closure_mps,
+    )
