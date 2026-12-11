@@ -132,7 +132,11 @@ def patrol_onward(
         CaptureInput(pose, CapturePose(inp.onward_x_m, inp.onward_y_m), inp.radius_m)
     )
     home = evaluate_capture(
-        CaptureInput(pose, CapturePose(inp.home_x_m, inp.home_y_m), inp.radius_m)
+        CaptureInput(
+            CapturePose(inp.onward_x_m, inp.onward_y_m),
+            CapturePose(inp.home_x_m, inp.home_y_m),
+            inp.radius_m,
+        )
     )
     trip = evaluate_round_trip(
         gate,
