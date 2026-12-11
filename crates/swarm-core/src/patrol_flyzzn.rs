@@ -264,3 +264,9 @@ pub struct FlyzznInput {
     pub flyzzj_dt_s: f64,
     pub flyzzk_dt_s: f64,
     pub flyzzl_dt_s: f64,
+    pub flyzzm_dt_s: f64,
+    pub flyzzn_dt_s: f64,
+    pub radius_m: f64,
+    pub current_soc: f64,
+    pub headwind_factor: f64,
+}
