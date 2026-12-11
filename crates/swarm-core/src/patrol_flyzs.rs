@@ -1,5 +1,7 @@
 //! The next order leaves the station just handed, not from the origin.
 
+use crate::patrol_flyzr::{patrol_flyzr, FlyzrInput, FlyzrOutput};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlyzsInput {
     pub x_m: f64,
