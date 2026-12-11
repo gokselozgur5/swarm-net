@@ -12,6 +12,9 @@ pub struct AgentState {
 
 /// Compute a collision-avoiding velocity using 3D ORCA half-plane projection.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
+    if agent.radius < 0.0 {
+        return agent.pref_vel.clamp_norm(agent.max_speed);
+    }
     let tau = horizon.max(1e-3);
     let mut planes = Vec::with_capacity(neighbors.len());
     let cut_plane = |rel_pos: Vec3, rel_vel: Vec3, dir: Vec3, min_sep: f64, inv_t: f64| {
@@ -25,6 +28,9 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
         (n, n.scale(min_sep * inv_t - w_len))
     };
     for n in neighbors {
+        if n.radius < 0.0 {
+            continue;
+        }
         let rel_pos = n.pos.sub(agent.pos);
         let dist_sq = rel_pos.dot(rel_pos);
         if dist_sq < 1e-18 {
