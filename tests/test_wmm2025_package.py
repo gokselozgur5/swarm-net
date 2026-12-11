@@ -1,0 +1,33 @@
+"""A copied package must import declination without the Rust coefficient tree."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def test_copied_package_imports_declination_without_rust_tree() -> None:
+    """Import magnetic_declination from a swarm_net copy that has no crates tree."""
+    root = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        package_root = tmp_path / "package"
+        outside = tmp_path / "outside"
+        package_root.mkdir()
+        outside.mkdir()
+        shutil.copytree(root / "swarm_net", package_root / "swarm_net")
+        assert not (package_root / "crates").exists()
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(package_root)
+        # python -I ignores PYTHONPATH, so the copy is selected with PYTHONPATH.
+        proc = subprocess.run(
+            [sys.executable, "-c", "import swarm_net.magnetic_declination"],
+            cwd=outside,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    assert proc.returncode == 0, proc.stderr
