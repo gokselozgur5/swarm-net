@@ -681,6 +681,7 @@ class SwarmSimulation:
         if dt == 0:
             return
         movers = []
+        idles = []
         for drone in self._each_drone():
             charge = drone.charge()
             if (
@@ -689,8 +690,15 @@ class SwarmSimulation:
                 or charge <= 0.0
                 or not drone.position_is_finite()
                 or self._name_is_jammed(drone.drone_id)
-                or drone.active_task_id is None
             ):
+                continue
+            velocity = drone.velocity
+            if not isinstance(velocity, Vec3) or not velocity.is_finite():
+                velocity = Vec3(0.0, 0.0, 0.0)
+            if drone.active_task_id is None:
+                idles.append(
+                    AgentState(drone.position, velocity, Vec3(0.0, 0.0, 0.0), 0.5, self.speed_mps)
+                )
                 continue
             task = self.tasks.get(drone.active_task_id)
             if task is None or task.is_done():
@@ -698,9 +706,6 @@ class SwarmSimulation:
                 continue
             if task.assigned_to != drone.drone_id or not task.target_is_finite():
                 continue
-            velocity = drone.velocity
-            if not isinstance(velocity, Vec3) or not velocity.is_finite():
-                velocity = Vec3(0.0, 0.0, 0.0)
             movers.append((drone, task, drone.position, velocity))
         plans = []
         for index, (drone, task, position, velocity) in enumerate(movers):
@@ -718,6 +723,7 @@ class SwarmSimulation:
                 for other_index, (_, _, other_pos, other_vel) in enumerate(movers)
                 if other_index != index
             ]
+            neighbors.extend(idles)
             flown = orca_step(
                 AgentState(position, velocity, preferred, 0.5, self.speed_mps),
                 neighbors,
