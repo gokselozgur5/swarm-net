@@ -171,7 +171,7 @@ class TestSwarmNet(unittest.TestCase):
         """A reached pending order must not keep the drone off the next task."""
         drones = {
             "d1": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
-            "d2": DroneState("d2", Vec3(10.0, 0.0, 10.0), battery=5.0),
+            "d2": DroneState("d2", Vec3(10.0, 20.0, 10.0), battery=5.0),
         }
         first = Task("t1", Vec3(5.0, 0.0, 10.0))
         tasks = {"t1": first}
@@ -1931,7 +1931,7 @@ class TestSwarmNet(unittest.TestCase):
         for key in ("d1", "alpha"):
             drones = {
                 "alpha": DroneState("d1", Vec3(0.0, 0.0, 10.0)),
-                "d2": DroneState("d2", Vec3(30.0, 0.0, 10.0)),
+                "d2": DroneState("d2", Vec3(30.0, 20.0, 10.0)),
             }
             order = Task("go", Vec3(40.0, 0.0, 10.0))
             mesh = MeshNetwork()
