@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.resources import files
 import math
 from pathlib import Path
 
@@ -57,11 +58,10 @@ DEFAULT_DIPOLE_MODEL = GeomagneticModel(
     ),
 )
 
-_WMM2025_COF_PATH = Path(__file__).resolve().parent.parent / "crates" / "swarm-core" / "src" / "wmm2025.cof"
-
-
-def load_wmm2025_model(cof_path: Path = _WMM2025_COF_PATH) -> GeomagneticModel:
-    """Load the shared WMM2025 degree-12 coefficient table from wmm2025.cof."""
+def load_wmm2025_model(cof_path: Path | None = None) -> GeomagneticModel:
+    """Load the WMM2025 degree-12 coefficient table shipped inside this package."""
+    if cof_path is None:
+        cof_path = Path(files("swarm_net").joinpath("wmm2025.cof"))
     lines = cof_path.read_text(encoding="ascii").splitlines()
     epoch = float(lines[0].split()[0])
     coeffs: list[GaussCoefficient] = []

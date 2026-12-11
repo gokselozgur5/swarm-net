@@ -25,3 +25,6 @@ swarm-net = "swarm_net.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["swarm_net*"]
+
+[tool.setuptools.package-data]
+swarm_net = ["wmm2025.cof"]
