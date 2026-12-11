@@ -271,3 +271,111 @@ fn flyze_input(inp: &FlyzfInput) -> FlyzeInput {
         headwind_factor: inp.headwind_factor,
     }
 }
+
+fn stayed(handed: &FlyzeOutput) -> FlyzfOutput {
+    FlyzfOutput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        heading_rad: handed.heading_rad,
+        applied_rad: 0.0,
+        speed_mps: 0.0,
+        remaining_m: handed.remaining_m,
+        flyzf: false,
+        closure_mps: 0.0,
+    }
+}
+
+/// Leaves the station just handed only when the next leg still fits.
+pub fn patrol_flyzf(
+    gate: &BatteryGateConfig,
+    score: &SectorScorerConfig,
+    inp: &FlyzfInput,
+    next: &[SectorCandidate],
+) -> Result<FlyzfOutput, String> {
+    let handed = patrol_flyze(gate, score, &flyze_input(inp), next)?;
+    if !handed.flyze {
+        return Ok(stayed(&handed));
+    }
+    let pose = CapturePose {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+    };
+    let leg = evaluate_capture(&CaptureInput {
+        pose,
+        target: CapturePose {
+            x_m: inp.flyzf_x_m,
+            y_m: inp.flyzf_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let home = evaluate_capture(&CaptureInput {
+        pose: CapturePose {
+            x_m: inp.flyzf_x_m,
+            y_m: inp.flyzf_y_m,
+        },
+        target: CapturePose {
+            x_m: inp.home_x_m,
+            y_m: inp.home_y_m,
+        },
+        radius_m: inp.radius_m,
+    })
+    .map_err(str::to_string)?;
+    let trip = evaluate_round_trip(
+        gate,
+        &RoundTripInput {
+            leg_m: leg.distance_m,
+            home_m: home.distance_m,
+            current_soc: inp.current_soc,
+            headwind_factor: inp.headwind_factor,
+        },
+    )
+    .map_err(str::to_string)?;
+    if trip.decision != PatrolBatteryDecision::ContinuePatrol {
+        return Ok(stayed(&handed));
+    }
+    let dashed = patrol_dash(&DashInput {
+        x_m: handed.x_m,
+        y_m: handed.y_m,
+        target_x_m: inp.flyzf_x_m,
+        target_y_m: inp.flyzf_y_m,
+        hold_rad: inp.hold_rad,
+        heading_rad: handed.heading_rad,
+        max_speed_mps: inp.max_speed_mps,
+        max_rate_rad_s: inp.flyzf_rate_rad_s,
+        dt_s: inp.flyzf_dt_s,
+        radius_m: inp.radius_m,
+    })?;
+    let (vx_mps, vy_mps) = if dashed.remaining_m == 0.0 || dashed.speed_mps == 0.0 {
+        (0.0, 0.0)
+    } else {
+        let scale = dashed.speed_mps / dashed.remaining_m;
+        (
+            (inp.flyzf_x_m - dashed.x_m) * scale,
+            (inp.flyzf_y_m - dashed.y_m) * scale,
+        )
+    };
+    let closing = evaluate_closure(&ClosureInput {
+        pose: ClosurePose {
+            x_m: dashed.x_m,
+            y_m: dashed.y_m,
+        },
+        target: ClosurePose {
+            x_m: inp.flyzf_x_m,
+            y_m: inp.flyzf_y_m,
+        },
+        vx_mps,
+        vy_mps,
+    })
+    .map_err(str::to_string)?;
+    Ok(FlyzfOutput {
+        x_m: dashed.x_m,
+        y_m: dashed.y_m,
+        heading_rad: dashed.heading_rad,
+        applied_rad: dashed.applied_rad,
+        speed_mps: dashed.speed_mps,
+        remaining_m: dashed.remaining_m,
+        flyzf: true,
+        closure_mps: closing.closure_mps,
+    })
+}
