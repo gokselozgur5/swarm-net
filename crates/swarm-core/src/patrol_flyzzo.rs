@@ -952,3 +952,7 @@ mod tests {
             flyzzn_dt_s: 1.0,
             flyzzo_dt_s: 1.0,
             radius_m: 1.0,
+            current_soc: 0.80,
+            headwind_factor: 1.0,
+        }
+    }
