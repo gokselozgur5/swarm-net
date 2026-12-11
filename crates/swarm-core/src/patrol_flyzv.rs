@@ -1,5 +1,7 @@
 //! The next order leaves the flyzu pose, not from the origin.
 
+use crate::patrol_flyzu::{patrol_flyzu, FlyzuInput, FlyzuOutput};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlyzvInput {
     pub x_m: f64,
