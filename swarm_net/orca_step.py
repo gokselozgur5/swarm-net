@@ -55,7 +55,7 @@ def _cut_plane(
 
 def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) -> Vec3:
     """Return a collision-avoiding velocity for one agent."""
-    tau = max(horizon, 1e-3)
+    tau = 1e-3 if math.isnan(horizon) else max(horizon, 1e-3)
     planes: list[tuple[Vec3, Vec3]] = []
     for neighbor in neighbors:
         rel_pos = _sub(neighbor.pos, agent.pos)
