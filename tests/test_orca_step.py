@@ -69,3 +69,22 @@ def test_accumulates_repulsion_across_multiple_closing_neighbors() -> None:
     velocity = orca_step(agent, [east, north], 2.0)
     assert abs(velocity.x + 0.25) < 1e-9
     assert abs(velocity.y + 0.25) < 1e-9
+
+
+def test_zero_or_negative_speed_limit_returns_zero() -> None:
+    stopped = AgentState(
+        pos=Vec3(0.0, 0.0, 0.0),
+        vel=Vec3(0.0, 0.0, 0.0),
+        pref_vel=Vec3(5e-13, 0.0, 0.0),
+        radius=0.5,
+        max_speed=0.0,
+    )
+    assert orca_step(stopped, [], 1.0) == Vec3(0.0, 0.0, 0.0)
+    negative = AgentState(
+        pos=Vec3(0.0, 0.0, 0.0),
+        vel=Vec3(0.0, 0.0, 0.0),
+        pref_vel=Vec3(1.0, 0.0, 0.0),
+        radius=0.5,
+        max_speed=-1.0,
+    )
+    assert orca_step(negative, [], 1.0) == Vec3(0.0, 0.0, 0.0)
