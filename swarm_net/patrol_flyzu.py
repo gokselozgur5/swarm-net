@@ -58,6 +58,28 @@ from dataclasses import dataclass
     flyzi_y_m: float
     flyzj_x_m: float
     flyzj_y_m: float
+    flyzk_x_m: float
+    flyzk_y_m: float
+    flyzl_x_m: float
+    flyzl_y_m: float
+    flyzm_x_m: float
+    flyzm_y_m: float
+    flyzn_x_m: float
+    flyzn_y_m: float
+    flyzo_x_m: float
+    flyzo_y_m: float
+    flyzp_x_m: float
+    flyzp_y_m: float
+    flyzq_x_m: float
+    flyzq_y_m: float
+    flyzr_x_m: float
+    flyzr_y_m: float
+    flyzs_x_m: float
+    flyzs_y_m: float
+    flyzt_x_m: float
+    flyzt_y_m: float
+    flyzu_x_m: float
+    flyzu_y_m: float
     hold_rad: float
     heading_rad: float
     max_speed_mps: float
@@ -89,6 +111,17 @@ from dataclasses import dataclass
     flyzh_rate_rad_s: float
     flyzi_rate_rad_s: float
     flyzj_rate_rad_s: float
+    flyzk_rate_rad_s: float
+    flyzl_rate_rad_s: float
+    flyzm_rate_rad_s: float
+    flyzn_rate_rad_s: float
+    flyzo_rate_rad_s: float
+    flyzp_rate_rad_s: float
+    flyzq_rate_rad_s: float
+    flyzr_rate_rad_s: float
+    flyzs_rate_rad_s: float
+    flyzt_rate_rad_s: float
+    flyzu_rate_rad_s: float
     dt_s: float
     next_dt_s: float
     catch_dt_s: float
@@ -142,4 +175,17 @@ from dataclasses import dataclass
     flyzh_dt_s: float
     flyzi_dt_s: float
     flyzj_dt_s: float
+    flyzk_dt_s: float
+    flyzl_dt_s: float
+    flyzm_dt_s: float
+    flyzn_dt_s: float
+    flyzo_dt_s: float
+    flyzp_dt_s: float
+    flyzq_dt_s: float
+    flyzr_dt_s: float
+    flyzs_dt_s: float
+    flyzt_dt_s: float
+    flyzu_dt_s: float
     radius_m: float
+    current_soc: float
+    headwind_factor: float
