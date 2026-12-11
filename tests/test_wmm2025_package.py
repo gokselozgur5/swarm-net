@@ -5,7 +5,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
+from contextlib import chdir
 from pathlib import Path
+
+from setuptools.build_meta import build_wheel
 
 
 def test_copied_package_imports_declination_without_rust_tree() -> None:
@@ -31,3 +35,12 @@ def test_copied_package_imports_declination_without_rust_tree() -> None:
             check=False,
         )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_wheel_archive_contains_wmm_coefficient_table(tmp_path: Path) -> None:
+    """The built wheel must contain swarm_net/wmm2025.cof."""
+    root = Path(__file__).resolve().parents[1]
+    with chdir(root):
+        wheel_name = build_wheel(str(tmp_path))
+    with zipfile.ZipFile(tmp_path / wheel_name) as archive:
+        assert "swarm_net/wmm2025.cof" in archive.namelist()
