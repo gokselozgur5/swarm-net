@@ -675,6 +675,10 @@ class SwarmSimulation:
                     drone.active_task_id = None
 
     def _move_drones(self, dt: float) -> None:
+        if dt > 1.0:
+            self._move_drones(1.0)
+            self._move_drones(dt - 1.0)
+            return
         movers = []
         for drone in self._each_drone():
             charge = drone.charge()
