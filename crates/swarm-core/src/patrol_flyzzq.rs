@@ -555,3 +555,15 @@ fn flyzzp_input(inp: &FlyzzqInput) -> FlyzzpInput {
         flyzzg_dt_s: inp.flyzzg_dt_s,
         flyzzh_dt_s: inp.flyzzh_dt_s,
         flyzzi_dt_s: inp.flyzzi_dt_s,
+        flyzzj_dt_s: inp.flyzzj_dt_s,
+        flyzzk_dt_s: inp.flyzzk_dt_s,
+        flyzzl_dt_s: inp.flyzzl_dt_s,
+        flyzzm_dt_s: inp.flyzzm_dt_s,
+        flyzzn_dt_s: inp.flyzzn_dt_s,
+        flyzzo_dt_s: inp.flyzzo_dt_s,
+        flyzzp_dt_s: inp.flyzzp_dt_s,
+        radius_m: inp.radius_m,
+        current_soc: inp.current_soc,
+        headwind_factor: inp.headwind_factor,
+    }
+}
