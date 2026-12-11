@@ -278,6 +278,7 @@ pub mod patrol_flyzo;
 pub mod patrol_flyzp;
 pub mod patrol_flyzq;
 pub mod patrol_flyzr;
+pub mod patrol_flyzs;
 pub mod patrol_follow;
 pub mod patrol_glance;
 pub mod patrol_glide;
