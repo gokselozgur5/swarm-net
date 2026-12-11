@@ -76,6 +76,15 @@ def test_a_fitting_order_leaves_the_claimed_station():
     assert out.heading_rad == pytest.approx(0.0, abs=1e-12)
 
 
+def test_an_onward_order_that_spends_the_return_reserve_stays():
+    out = patrol_onward(_gate(), _score(), _sample(2.0, 400.0, 1.0), [_juicy()])
+    assert (out.onward, out.x_m, out.y_m) == (
+        False,
+        pytest.approx(18.0, abs=1e-12),
+        pytest.approx(0.0, abs=1e-12),
+    )
+
+
 def test_a_leg_that_does_not_fit_stays_on_the_station():
     out = patrol_onward(_gate(), _score(), _sample(2.0, 608.0, 0.0), [_juicy()])
     assert out.onward is False
