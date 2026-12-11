@@ -97,6 +97,26 @@ mod tests {
     }
 
     #[test]
+    fn head_on_nan_horizon_stays_at_the_floor() {
+        let a = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(1.0, 0.0, 0.0),
+            pref_vel: Vec3::new(1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let b = AgentState {
+            pos: Vec3::new(0.8, 0.0, 0.0),
+            vel: Vec3::new(-1.0, 0.0, 0.0),
+            pref_vel: Vec3::new(-1.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let v = orca_step(&a, &[b], f64::NAN);
+        assert_eq!(v.x, -2.0);
+    }
+
+    #[test]
     fn accumulates_repulsion_across_multiple_closing_neighbors() {
         let a = AgentState {
             pos: Vec3::new(0.0, 0.0, 0.0),
