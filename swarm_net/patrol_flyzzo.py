@@ -278,3 +278,15 @@ class FlyzzoInput:
     current_soc: float
     headwind_factor: float
 
+
+@dataclass(frozen=True)
+class FlyzzoOutput:
+    x_m: float
+    y_m: float
+    heading_rad: float
+    applied_rad: float
+    speed_mps: float
+    remaining_m: float
+    flyzzo: bool
+    closure_mps: float
+
