@@ -94,3 +94,36 @@ class TestSimOrcaStep(unittest.TestCase):
         sim.step(dt=1.0)
         self.assertEqual(sim.sim_time, 2.0)
         self.assertEqual(drones["first"].position.x, 3.0)
+
+    def test_live_idle_body_keeps_a_gap(self) -> None:
+        """A live idle body stays put and stays at least one meter from the mover."""
+
+        def scene():
+            task = Task("go-east", Vec3(8.0, 0.0, 10.0))
+            drones = {
+                "mover": DroneState("mover", Vec3(0.0, 0.0, 10.0)),
+                "idle": DroneState("idle", Vec3(4.0, 0.0, 10.0)),
+            }
+            sim = SwarmSimulation(drones, {"go-east": task}, speed_mps=2.0)
+            sim.mesh.pending_mission = {"mover": task}
+            return sim, drones
+
+        def gap_holds(drones, *, at_one_second: bool) -> None:
+            mover = drones["mover"]
+            idle = drones["idle"]
+            separation = mover.position.distance_to(idle.position)
+            self.assertGreaterEqual(separation, 1.0)
+            self.assertEqual(idle.position, Vec3(4.0, 0.0, 10.0))
+            self.assertIsNone(idle.active_task_id)
+            if at_one_second:
+                self.assertNotEqual(mover.position.x, 4.0)
+
+        sim, drones = scene()
+        sim.step(dt=1.0)
+        gap_holds(drones, at_one_second=True)
+        sim.step(dt=1.0)
+        gap_holds(drones, at_one_second=False)
+
+        sim, drones = scene()
+        sim.step(dt=2.0)
+        gap_holds(drones, at_one_second=False)
