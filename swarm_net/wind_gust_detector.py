@@ -47,6 +47,8 @@ class WindGustDetector:
         self._window.append(speed_mps)
         n = len(self._window)
         mean_mps = sum(self._window) / n
+        if 0.0 < mean_mps <= 1e-9:
+            raise ValueError("mean speed must exceed 1e-9")
         std_mps = math.sqrt(sum((x - mean_mps) ** 2 for x in self._window) / n)
         peak_mps = max(self._window)
         gust_factor = peak_mps / mean_mps if mean_mps > 1e-9 else 1.0
