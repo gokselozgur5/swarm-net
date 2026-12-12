@@ -77,3 +77,18 @@ def test_non_positive_critical_delta_raises() -> None:
     zero = replace(BalancerConfig(), critical_delta_v=0.0)
     with pytest.raises(ValueError):
         evaluate_pack_balance((4.00, 4.02), zero)
+
+
+def test_non_positive_imbalance_threshold_raises() -> None:
+    from dataclasses import replace
+
+    report = evaluate_pack_balance((4.00, 4.02))
+    assert report.status == BalanceStatus.BALANCED
+
+    negative = replace(BalancerConfig(), imbalance_threshold_v=-1.0)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((4.00, 4.02), negative)
+
+    zero = replace(BalancerConfig(), imbalance_threshold_v=0.0)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((4.00, 4.02), zero)
