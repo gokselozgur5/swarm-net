@@ -14,6 +14,7 @@ from swarm_net.parabolic_landing import (
     SafePolygonZone,
     WindLayer,
     _point_to_ellipse_distance,
+    _polygon_enters_ellipse,
     compute_descent_profile,
     compute_terminal_sink_speed,
     compute_wind_drift,
@@ -451,6 +452,15 @@ def test_safe_polygon_signed_clearance_rejects_non_finite_x() -> None:
         zone.signed_clearance(float("nan"), 5.0)
     with pytest.raises(ValueError):
         zone.signed_clearance(float("inf"), 5.0)
+
+
+def test_polygon_enters_ellipse_rejects_non_finite_orientation() -> None:
+    box = ((9.0, -0.2), (11.0, -0.2), (11.0, 0.2), (9.0, 0.2))
+    assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, 0), box) is True
+    with pytest.raises(ValueError):
+        _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, float("nan")), box)
+    with pytest.raises(ValueError):
+        _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, float("inf")), box)
 
 
 def test_safe_polygon_signed_clearance_rejects_non_finite_y() -> None:
