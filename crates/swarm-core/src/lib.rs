@@ -377,18 +377,18 @@ pub mod patrol_glance;
 pub mod patrol_glide;
 pub mod patrol_go;
 pub mod patrol_grip;
-pub mod relay_chain_placement;
-pub mod relay_pid_autotuner;
-pub mod reliable_ack_window;
-pub mod replay;
-pub mod rf_link_handover;
-pub mod rf_prop;
-pub mod rls_param_estimator;
-pub mod ros2_bridge;
-pub mod rotor_fault;
-pub mod rssi_kalman_smoother;
-pub mod rth_energy_corridor;
-pub mod rtk_gps;
+pub mod patrol_handoff;
+pub mod patrol_haul;
+pub mod patrol_inch;
+pub mod patrol_leg_tick;
+pub mod patrol_look;
+pub mod patrol_moor;
+pub mod patrol_nest;
+pub mod patrol_onward;
+pub mod patrol_order;
+pub mod patrol_pace;
+pub mod patrol_picture;
+pub mod patrol_press;
 pub mod rtl_climb_profile;
 pub mod runway_takeoff_roll;
 pub mod safe_landing_scorer;
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod patrol_yield;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod patrol_leg_tick;
+pub mod replay;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod patrol_order;
+pub mod rotor_fault;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -845,12 +845,12 @@ pub use terrain_los_occlusion::{
 };
 pub mod pure_pursuit_curve;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod patrol_handoff;
+pub mod relay_chain_placement;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod patrol_look;
+pub mod rf_link_handover;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -888,7 +888,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod rc_expo_rates;
-pub mod patrol_press;
+pub mod rtk_gps;
 pub mod payload_cg_trim;
 pub mod patrol_recall;
 pub mod patrol_yaw_step;
@@ -901,7 +901,7 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod patrol_nest;
+pub mod rls_param_estimator;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
 pub mod patrol_relay;
 pub use imu_temp_compensator::{
@@ -911,7 +911,7 @@ pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod patrol_picture;
+pub mod rth_energy_corridor;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod patrol_sector_scorer;
 pub mod patrol_settle;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod patrol_pace;
+pub mod rssi_kalman_smoother;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,7 +934,7 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod patrol_onward;
+pub mod ros2_bridge;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod patrol_push;
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod patrol_time_to_go;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod patrol_moor;
+pub mod rf_prop;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
@@ -981,7 +981,7 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod patrol_inch;
+pub mod reliable_ack_window;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod patrol_surge;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
@@ -1028,7 +1028,7 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod patrol_haul;
+pub mod relay_pid_autotuner;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
