@@ -72,6 +72,15 @@ def test_non_finite_telemetry_rejected(sample: ThermalSample) -> None:
         controller.step(sample)
 
 
+def test_orbit_radius_rejects_nan_and_keeps_finite_turn_rate() -> None:
+    sample = ThermalSample(x=0.0, y=0.0, altitude_m=100.0, vertical_speed_mps=1.0, airspeed_mps=35.0)
+    command = SoaringController(orbit_radius_m=35.0).step(sample)
+    assert command.mode == SoarMode.THERMAL_ORBIT
+    assert command.turn_rate_rad_s == pytest.approx(1.0)
+    with pytest.raises(ValueError):
+        SoaringController(orbit_radius_m=float("nan"))
+
+
 def test_rejects_non_finite_window_and_keeps_two_samples() -> None:
     with pytest.raises(ValueError, match="window must be finite"):
         ThermalDetector(window=float("nan"))
