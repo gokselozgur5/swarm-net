@@ -449,15 +449,15 @@ pub mod rf_fresnel_clearance;
 pub mod rf_link_budget_fspl;
 pub mod rf_link_handover;
 pub mod rf_prop;
-pub mod wake_turbulence;
-pub mod waypoint_radius_check;
-pub mod waypoint_spline_smoother;
-pub mod weighted_grid_dijkstra;
-pub mod welford_online_stats;
-pub mod wind;
-pub mod wind_gust_rejector;
-pub mod wind_triangle_solver;
-pub mod zenoh_bus;
+pub mod rle_telemetry_codec;
+pub mod rls_param_estimator;
+pub mod rms_schedulability;
+pub mod ros2_bridge;
+pub mod rotor_fault;
+pub mod rotor_rpm_governor;
+pub mod rssi_kalman_smoother;
+pub mod rssi_logdist_trilat;
+pub mod rth_energy_corridor;
 
 pub use acoustic_beacon::{
     compute_residual_confidence, expected_range_difference_m, localize_acoustic_beacon,
@@ -778,7 +778,7 @@ pub use uxrce::{
     ArmingState, NavState, OffboardControlMode, TrajectorySetpoint, UxrceAdapter, VehicleStatus,
 };
 pub use vec3::Vec3;
-pub mod vio;
+pub mod rtk_gps;
 pub use vio::{ImuSample, VioConfig, VioEstimator, VioState, VisualFeature};
 pub use vision::{
     batch_handoff, handoff_detection, select_nearest_drone, Detection, DroneCandidate, HandoffTask,
@@ -793,14 +793,14 @@ pub use wind_gust_rejector::{
     accel_enu_to_tilt_rad, GustRejectionOutput, WindGustError, WindGustRejector, WindMeasurement,
     WindRejectorConfig,
 };
-pub mod wind_shear;
+pub mod rtl_climb_profile;
 pub use wind_shear::{GustEstimate, ShearConfig, WindSample, WindShearAlert};
 pub use zenoh_bus::{
     build_topic_key, validate_keyexpr, CongestionControl, Priority, ZenohError, ZenohQos,
     ZenohTopicRouter,
 };
 
-pub mod touchdown_land_detector;
+pub mod runway_takeoff_roll;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod rotor_fault;
+pub mod welford_online_stats;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -888,7 +888,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod utm_corridor_booking;
-pub mod rtk_gps;
+pub mod vio;
 pub mod swarm_consensus_raft;
 pub mod safe_landing_scorer;
 pub mod sun_heading;
@@ -901,19 +901,19 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod rls_param_estimator;
+pub mod waypoint_radius_check;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
 pub mod sar_probability_map;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
-pub mod rotor_rpm_governor;
+pub mod wind;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod rth_energy_corridor;
+pub mod zenoh_bus;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
-pub mod rssi_logdist_trilat;
+pub mod wind_triangle_solver;
 pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod second_order_lpf;
 pub mod servo_slew_limiter;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod rssi_kalman_smoother;
+pub mod wind_gust_rejector;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,10 +934,10 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod ros2_bridge;
+pub mod weighted_grid_dijkstra;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod rtl_climb_profile;
+pub mod wind_shear;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod solar_endurance_planner;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -1017,11 +1017,11 @@ pub mod streaming_histogram;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
-pub mod rms_schedulability;
+pub mod waypoint_spline_smoother;
 pub use rms_schedulability::{
     analyze_rms, validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
 };
-pub mod rle_telemetry_codec;
+pub mod wake_turbulence;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
 pub mod slip_frame_codec;
 pub use slip_frame_codec::{
@@ -1038,7 +1038,7 @@ pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod runway_takeoff_roll;
+pub mod touchdown_land_detector;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
