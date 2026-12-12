@@ -228,6 +228,8 @@ def score_channel(
     peak_dbm = max(bins)
     excess_db = max(0.0, peak_dbm - noise_floor_dbm)
     excess_penalty = min(1.0, excess_db / (3.0 * cfg.interference_margin_db))
+    if not math.isfinite(persistence):
+        raise ValueError("persistence must be finite")
     persist = max(0.0, min(1.0, persistence))
     penalty = min(1.0, 0.45 * occupancy + 0.35 * excess_penalty + cfg.persistence_penalty * persist)
     return ChannelScore(
