@@ -21,6 +21,8 @@ def render_radar_grid(
     world_size: float = 100.0,
 ) -> str:
     """Render drone positions onto a bordered ASCII radar grid."""
+    if world_size < 1.0:
+        raise ValueError("world_size must be at least 1")
     grid = [["." for _ in range(width)] for _ in range(height)]
     scale_x = (width - 1) / max(world_size, 1.0)
     scale_y = (height - 1) / max(world_size, 1.0)
