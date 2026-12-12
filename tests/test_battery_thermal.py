@@ -1,5 +1,7 @@
 """Unit tests for battery thermal runaway and derating model."""
 
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.battery_thermal import (
@@ -111,3 +113,12 @@ def test_step_thermal_state_rejects_non_finite_inputs(kwargs):
     state = ThermalState(temp_c=30.0)
     with pytest.raises(ValueError, match="finite"):
         step_thermal_state(state, **kwargs)
+
+
+def test_compute_derating_factor_rejects_negative_min_derate_factor() -> None:
+    assert compute_derating_factor(70.0) == 0.2
+    zero_floor = replace(ThermalThresholds(), min_derate_factor=0.0)
+    assert compute_derating_factor(70.0, zero_floor) == 0.0
+    negative_floor = replace(ThermalThresholds(), min_derate_factor=-1.0)
+    with pytest.raises(ValueError, match="min_derate_factor must be non-negative"):
+        compute_derating_factor(70.0, negative_floor)
