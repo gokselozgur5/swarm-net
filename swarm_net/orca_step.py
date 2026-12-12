@@ -167,6 +167,8 @@ def _lp3(
         result = _scale(opt, radius)
     elif _dot(opt, opt) > radius * radius:
         length = _norm(opt)
+        if 0.0 < length <= 1e-12:
+            raise ValueError("length outside the radius must exceed 1e-12")
         result = _scale(opt, radius / length) if length > 1e-12 else Vec3(0.0, 0.0, 0.0)
     else:
         result = opt
