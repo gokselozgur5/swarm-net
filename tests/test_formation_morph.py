@@ -117,6 +117,33 @@ def _pair_at(d: float) -> tuple[dict[str, Vec3], float]:
     return _resolve_step_collisions({"a": Vec3(0.0, 0.0, 0.0), "b": Vec3(d, 0.0, 0.0)}, 1.0)
 
 
+def test_corridor_span_at_or_below_1e_9_rejected() -> None:
+    center = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="lateral span must exceed 1e-9"):
+        compute_corridor_slots("vee", center, 3, spacing=5e-10, corridor_width=1e-12)
+    slots = compute_corridor_slots(
+        "vee", center, 3, spacing=5.0000005e-10, corridor_width=1e-12
+    )
+    assert (slots[0].x, slots[0].y, slots[0].z) == (0.0, 0.0, 0.0)
+    assert (slots[1].x, slots[1].y, slots[1].z) == (
+        -5.0000005e-10,
+        5.0000000000005e-13,
+        0.0,
+    )
+    assert (slots[2].x, slots[2].y, slots[2].z) == (
+        -5.0000005e-10,
+        -5.0000000000005e-13,
+        0.0,
+    )
+    wide = compute_corridor_slots("vee", center, 3, spacing=5e-10, corridor_width=1.0)
+    assert (wide[0].x, wide[0].y, wide[0].z) == (0.0, 0.0, 0.0)
+    assert (wide[1].x, wide[1].y, wide[1].z) == (-5e-10, 5e-10, 0.0)
+    assert (wide[2].x, wide[2].y, wide[2].z) == (-5e-10, -5e-10, 0.0)
+    line = compute_corridor_slots("line", center, 2, spacing=1e-9, corridor_width=1e-12)
+    assert (line[0].x, line[0].y, line[0].z) == (-5e-10, 0.0, 0.0)
+    assert (line[1].x, line[1].y, line[1].z) == (5e-10, 0.0, 0.0)
+
+
 def test_pair_gap_at_or_below_1e_9_rejected() -> None:
     pos, min_dist = _pair_at(0.0)
     assert (pos["a"].x, pos["a"].y, pos["a"].z) == (0.0, -0.500001, 0.0)
