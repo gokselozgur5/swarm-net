@@ -44,3 +44,17 @@ def test_tracks_ewma_and_classifies_health_fade() -> None:
     assert s3.dcir_ohm == pytest.approx(0.040)
     assert s3.health == DcirHealthState.CRITICAL
     assert s3.sample_count == 3
+
+
+def test_rejects_non_finite_config() -> None:
+    with pytest.raises(ValueError):
+        LipoDcirEstimator(LipoDcirConfig(min_delta_i_a=math.nan)).update(0.05, 0.1)
+    with pytest.raises(ValueError):
+        LipoDcirEstimator(
+            LipoDcirConfig(critical_ratio=math.nan, degraded_ratio=math.nan)
+        ).update(-0.5, 4.0)
+    with pytest.raises(ValueError):
+        LipoDcirEstimator(LipoDcirConfig(ewma_alpha=math.nan)).update(-0.1, 4.0)
+    with pytest.raises(ValueError):
+        LipoDcirEstimator(LipoDcirConfig(baseline_dcir_ohm=math.nan)).update(-0.5, 4.0)
+    assert LipoDcirEstimator().update(0.05, 0.1) is None
