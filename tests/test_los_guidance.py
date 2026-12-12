@@ -177,6 +177,24 @@ def test_l1_los_guidance_rejects_non_finite_position() -> None:
     assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
 
 
+def test_l1_los_guidance_rejects_non_finite_max_accel() -> None:
+    pos = Vec3(0.0, 5.0, 0.0)
+    vel = Vec3(12.0, 0.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(100.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(max_accel_mps2=math.nan))
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(max_accel_mps2=math.inf))
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(max_accel_mps2=0.0))
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(max_accel_mps2=-1.0))
+    cmd = l1_los_guidance(pos, vel, seg_start, seg_end)
+    assert cmd.velocity_cmd == Vec3(11.31370849898476, -3.999999999999999, 0.0)
+    assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
+
+
 def test_pn_intercept_guidance_rejects_non_finite_nav_gain() -> None:
     pursuer = Vec3(0.0, 0.0, 0.0)
     pursuer_vel = Vec3(10.0, 0.0, 0.0)
