@@ -273,3 +273,30 @@ def test_pn_intercept_guidance_rejects_non_finite_position() -> None:
     assert cmd.range_m == pytest.approx(100.0)
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
 
+
+def test_pn_intercept_guidance_rejects_non_finite_cruise_speed() -> None:
+    pursuer = Vec3(0.0, 0.0, 0.0)
+    pursuer_vel = Vec3(10.0, 0.0, 0.0)
+    target = Vec3(100.0, 0.0, 0.0)
+    target_vel = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="cruise_speed_mps must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(cruise_speed_mps=math.nan)
+        )
+    with pytest.raises(ValueError, match="cruise_speed_mps must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(cruise_speed_mps=math.inf)
+        )
+    with pytest.raises(ValueError, match="cruise_speed_mps must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(cruise_speed_mps=0.0)
+        )
+    with pytest.raises(ValueError, match="cruise_speed_mps must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(cruise_speed_mps=-1.0)
+        )
+    cmd = pn_intercept_guidance(pursuer, pursuer_vel, target, target_vel)
+    assert cmd.velocity_cmd == Vec3(12.0, 0.0, 0.0)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.closing_speed_mps == pytest.approx(10.0)
+
