@@ -167,6 +167,61 @@ fn lp3(planes: &[Plane], radius: f64, opt: Vec3, direction_opt: bool, result: &m
     planes.len()
 }
 
+fn slide_along_tight_planes(planes: &[Plane], radius: f64, velocity: Vec3) -> Vec3 {
+    let room = radius * radius - velocity.dot(velocity);
+    if room <= 1e-8 {
+        return velocity;
+    }
+    let tight: Vec<Vec3> = planes
+        .iter()
+        .filter(|plane| plane.normal.dot(velocity.sub(plane.point)) <= 1e-6)
+        .map(|plane| plane.normal)
+        .collect();
+    if tight.is_empty() {
+        return velocity;
+    }
+    let axes = [
+        Vec3::new(0.0, 1.0, 0.0),
+        Vec3::new(0.0, -1.0, 0.0),
+        Vec3::new(0.0, 0.0, 1.0),
+        Vec3::new(0.0, 0.0, -1.0),
+    ];
+    for axis in axes {
+        let mut direction = axis;
+        for normal in &tight {
+            direction = direction.sub(normal.scale(direction.dot(*normal)));
+        }
+        let length = direction.norm();
+        if length < 1e-8 {
+            continue;
+        }
+        direction = direction.scale(1.0 / length);
+        let along = velocity.dot(direction);
+        let limit = -along + (along * along + room).sqrt();
+        if limit <= 1e-6 {
+            continue;
+        }
+        let mut low = 0.0;
+        let mut high = limit;
+        for _ in 0..24 {
+            let mid = 0.5 * (low + high);
+            let candidate = velocity.add(direction.scale(mid));
+            let feasible = planes
+                .iter()
+                .all(|plane| plane.normal.dot(candidate.sub(plane.point)) >= -1e-8);
+            if feasible {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        if low > 1e-4 {
+            return velocity.add(direction.scale(low));
+        }
+    }
+    velocity
+}
+
 fn lp4(planes: &[Plane], begin: usize, radius: f64, result: &mut Vec3) {
     let mut distance = 0.0;
     for i in begin..planes.len() {
@@ -297,7 +352,7 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
     if failed < planes.len() {
         lp4(&planes, failed, agent.max_speed, &mut velocity);
     }
-    velocity
+    slide_along_tight_planes(&planes, agent.max_speed, velocity)
 }
 
 #[cfg(test)]
