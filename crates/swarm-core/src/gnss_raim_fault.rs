@@ -83,7 +83,7 @@ pub fn detect_and_exclude(prns: &[u8], residuals: &[f64], cfg: &RaimConfig) -> R
     let max_idx = residuals
         .iter()
         .enumerate()
-        .max_by(|(_, a), (_, b)| a.abs().total_cmp(&b.abs()))
+        .max_by(|(i, a), (j, b)| a.abs().total_cmp(&b.abs()).then_with(|| j.cmp(i)))
         .map(|(i, _)| i)
         .unwrap_or(0);
     let max_prn = Some(prns[max_idx]);
