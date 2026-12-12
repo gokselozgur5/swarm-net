@@ -257,3 +257,38 @@ def test_occupied_preview_port_is_not_ready() -> None:
         assert not ready.is_set()
     finally:
         held.close()
+
+
+def test_ready_preview_accepts_a_client() -> None:
+    """A client can connect as soon as the preview reports ready."""
+    import websockets
+    from swarm_net.foxglove_live_server import build_mission_state
+
+    held, host, port = _bound_port()
+    held.close()
+    ready = threading.Event()
+
+    async def open_preview() -> None:
+        task = asyncio.create_task(
+            tui._serve_ws(build_mission_state(), host, port, "preview-test", ready)
+        )
+        try:
+            while not ready.is_set():
+                if task.done():
+                    await task
+                await asyncio.sleep(0.01)
+            async with websockets.connect(
+                f"ws://{host}:{port}",
+                subprotocols=["foxglove.websocket.v1"],
+                extra_headers={"Authorization": "Bearer preview-test"},
+                open_timeout=2,
+            ):
+                pass
+        finally:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+    asyncio.run(asyncio.wait_for(open_preview(), timeout=3))
