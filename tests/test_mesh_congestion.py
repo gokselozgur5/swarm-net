@@ -142,3 +142,14 @@ def test_priority_queue_rejects_non_finite_max_packets() -> None:
     assert q.total_packets == 1
     with pytest.raises(ValueError):
         PriorityPacketQueue(max_packets=float("nan"), max_bytes=1000, allow_preemption=False)
+
+
+def test_priority_queue_rejects_non_finite_max_bytes() -> None:
+    p1 = MeshPacket("p1", TrafficClass.TELEMETRY, 10, 0.0)
+    p2 = MeshPacket("p2", TrafficClass.TELEMETRY, 10, 0.0)
+    q = PriorityPacketQueue(max_packets=8, max_bytes=10, allow_preemption=False)
+    assert q.push(p1)[0] is True
+    assert q.push(p2)[0] is False
+    assert q.total_bytes == 10
+    with pytest.raises(ValueError):
+        PriorityPacketQueue(max_packets=8, max_bytes=float("nan"), allow_preemption=False)
