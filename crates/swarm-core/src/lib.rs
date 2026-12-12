@@ -185,18 +185,18 @@ pub mod lead_lag_compensator;
 pub mod leaky_bucket_queue;
 pub mod lidar;
 pub mod lidar_ground_plane;
-pub mod path_astar;
-pub mod patrol_accept;
-pub mod patrol_after;
-pub mod patrol_aim_heading;
-pub mod patrol_alight;
-pub mod patrol_battery_gate;
-pub mod patrol_bear;
-pub mod patrol_berth;
-pub mod patrol_capture;
-pub mod patrol_carry;
-pub mod patrol_cast;
-pub mod patrol_catch;
+pub mod lidar_ground_ransac;
+pub mod lidar_voxel_filter;
+pub mod linear_regression_2d;
+pub mod link_budget;
+pub mod lipo_cell_imbalance;
+pub mod lipo_dcir_estimator;
+pub mod lora_duty_cycle;
+pub mod los_guidance;
+pub mod los_guidance_law;
+pub mod lrc_ascii_checksum;
+pub mod luhn_mod10_check;
+pub mod lww_register_crdt;
 pub mod patrol_claim;
 pub mod patrol_closure;
 pub mod patrol_commit;
@@ -804,10 +804,10 @@ pub mod magnetic_declination;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod lipo_cell_imbalance;
+pub mod patrol_alight;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod lidar_voxel_filter;
+pub mod patrol_accept;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod mesh_gossip_digest;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -822,7 +822,7 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod lora_duty_cycle;
+pub mod patrol_bear;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 pub mod obstacle_cylinder_avoid;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
@@ -866,7 +866,7 @@ pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
-pub mod los_guidance;
+pub mod patrol_berth;
 pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
@@ -889,9 +889,9 @@ pub use quad_motor_mixer::{
 };
 pub mod mavlink;
 pub mod mission_dsl;
-pub mod link_budget;
+pub mod patrol_aim_heading;
 pub mod monte_carlo;
-pub mod lidar_ground_ransac;
+pub mod path_astar;
 pub mod mag_inclination_guard;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
@@ -946,7 +946,7 @@ pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
-pub mod los_guidance_law;
+pub mod patrol_capture;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
 pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
@@ -985,12 +985,12 @@ pub mod mesh_crypto;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod orchestrator;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod lww_register_crdt;
+pub mod patrol_catch;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod lipo_dcir_estimator;
+pub mod patrol_battery_gate;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1008,7 +1008,7 @@ pub use complementary_attitude::{
 };
 pub mod parabolic_landing;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod linear_regression_2d;
+pub mod patrol_after;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
@@ -1048,12 +1048,12 @@ pub use battery_failsafe_fsm::{
 };
 pub mod telemetry_pool_alloc;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod luhn_mod10_check;
+pub mod patrol_cast;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
-pub mod lrc_ascii_checksum;
+pub mod patrol_carry;
 pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
