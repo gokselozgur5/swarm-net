@@ -152,6 +152,8 @@ def estimate_poa_irradiance_wm2(
     irr: SolarIrradiance, att: WingAttitude = WingAttitude(), albedo_factor: float = 0.15
 ) -> float:
     """Estimate plane-of-array irradiance (W/m^2) on the tilted upper wing surface."""
+    if not math.isfinite(albedo_factor):
+        raise ValueError("albedo_factor must be finite")
     validate_solar_irradiance(irr)
     if irr.sun_elevation_deg <= 0.0:
         return 0.0
