@@ -140,3 +140,11 @@ def test_should_rth_rejects_non_finite_threshold() -> None:
     battery = BatteryModel()
     battery.state.soc = 1.0
     assert battery.should_rth() is False
+
+
+def test_lipo_cell_voltage_rejects_non_finite_cell_full_v() -> None:
+    cfg = BatteryConfig(cell_full_v=float("nan"))
+    with pytest.raises(ValueError, match="cell_full_v must be finite"):
+        lipo_cell_voltage(1.0, cfg)
+    state = BatteryModel(BatteryConfig()).step(1.0, 0.0)
+    assert state.voltage_v == 16.8
