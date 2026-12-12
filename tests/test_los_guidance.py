@@ -327,3 +327,11 @@ def test_pn_intercept_guidance_rejects_non_finite_max_accel() -> None:
     assert cmd.velocity_cmd == Vec3(11.951815256152043, -1.0742960871246163, 0.0)
     assert cmd.closing_speed_mps == pytest.approx(10.786387432600122)
 
+
+def test_compute_l1_lookahead_rejects_non_finite() -> None:
+    pos = Vec3(0.0, 1.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(100.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="lookahead_m must be finite"):
+        compute_l1_lookahead(pos, seg_start, seg_end, float("nan"))
+
