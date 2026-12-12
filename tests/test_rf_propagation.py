@@ -63,3 +63,9 @@ def test_non_finite_inputs_raise_value_error(bad):
         fresnel_radius_m(bad, 500.0, 2.4e9)
     with pytest.raises(ValueError):
         snr_link_budget_db(20.0, 0.0, 0.0, 100.0, 2.4e9, bad)
+
+
+def test_fresnel_clearance_rejects_non_finite_clearance():
+    assert fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9) is True
+    with pytest.raises(ValueError):
+        fresnel_clearance_ok(float("nan"), 1000.0, 1000.0, 2.4e9)
