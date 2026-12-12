@@ -30,6 +30,8 @@ class ReliableAckWindow:
     def send(self, payload_id: int, now_ms: int) -> int:
         if len(self._in_flight) >= self.window_size:
             raise RuntimeError("ack window is full")
+        if not math.isfinite(now_ms):
+            raise ValueError("now_ms must be finite")
         seq = self._next_seq
         self._next_seq += 1
         self._in_flight[seq] = PendingPacket(seq=seq, payload_id=payload_id, sent_at_ms=now_ms)
