@@ -100,6 +100,8 @@ def apply_baseline_correction(
     earth_r = 6378137.0
     d_lat = math.degrees(north_m / earth_r)
     cos_lat = math.cos(math.radians(fix.lat_deg))
+    if cos_lat < 1e-6:
+        raise ValueError("latitude cosine must be at least 1e-6")
     d_lon = math.degrees(east_m / (earth_r * max(cos_lat, 1e-6)))
     return GgaFix(
         utc_time=fix.utc_time,
