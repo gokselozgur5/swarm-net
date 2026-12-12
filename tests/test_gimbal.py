@@ -93,3 +93,14 @@ def test_compute_target_angles_rejects_subthreshold_horizontal_offset() -> None:
     assert GimbalController().compute_target_angles(origin, (0.0, 0.0, 0.0)) == pytest.approx(coincident)
     with pytest.raises(ValueError, match="horizontal distance must exceed 1e-6"):
         GimbalController().compute_target_angles(origin, (0.0, 1e-6, 0.0))
+
+
+def test_compute_target_angles_rejects_subthreshold_vertical_offset() -> None:
+    clamped_pitch = (0.0, 1.4835298641951802)
+    coincident = (0.0, 0.0)
+    origin = (0.0, 0.0, 0.0)
+    assert GimbalController().compute_target_angles(origin, (0.0, 0.0, 0.0)) == pytest.approx(coincident)
+    assert GimbalController().compute_target_angles(origin, (0.0, 0.0, 1e-5)) == pytest.approx(clamped_pitch)
+    assert GimbalController().compute_target_angles(origin, (0.0, 0.0, 1.000001e-6)) == pytest.approx(clamped_pitch)
+    with pytest.raises(ValueError, match="vertical distance must exceed 1e-6"):
+        GimbalController().compute_target_angles(origin, (0.0, 0.0, 1e-6))
