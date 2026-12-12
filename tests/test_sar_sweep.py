@@ -64,6 +64,13 @@ def test_wind_triangle_and_limits() -> None:
         solve_wind_triangle(0.0, airspeed_mps=10.0, wind_x_mps=-10.0, wind_y_mps=0.0)
 
 
+def test_tiny_positive_groundspeed_is_accepted() -> None:
+    gs, hdg, crab = solve_wind_triangle(0.0, 10.0, -10.0 + 5e-7, 0.0)
+    assert 0.0 < gs < 1e-6
+    assert hdg == pytest.approx(0.0, abs=1e-12)
+    assert crab == pytest.approx(0.0, abs=1e-12)
+
+
 def test_datum_drift_advance() -> None:
     drift = WindDrift(target_drift_x_mps=1.5, target_drift_y_mps=-0.5, datum_elapsed_s=20.0)
     shifted = advance_datum(Vec3(10.0, 20.0, 50.0), drift)
