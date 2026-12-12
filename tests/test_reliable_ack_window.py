@@ -22,6 +22,14 @@ def test_non_finite_window_size_rejected_and_unit_window_stays_full() -> None:
     assert win.in_flight_len() == 1
 
 
+def test_non_finite_timeout_rejected_and_finite_timeout_retransmits() -> None:
+    with pytest.raises(ValueError):
+        ReliableAckWindow(2, float("nan"))
+    win = ReliableAckWindow(2, 100)
+    win.send(1, 0)
+    assert len(win.collect_retransmits(1000)) == 1
+
+
 def test_send_ack_and_window_full() -> None:
     win = ReliableAckWindow(2, 100)
     s0 = win.send(10, 0)
