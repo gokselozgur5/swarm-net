@@ -80,3 +80,16 @@ def test_non_finite_confirm_hits_raises_and_finite_hits_confirm() -> None:
     assert len(finite.tracks) == 1
     assert finite.tracks[0].hits == 3
     assert finite.tracks[0].state == TrackState.CONFIRMED
+
+
+def test_non_finite_max_coast_misses_raises_and_finite_coast_keeps_track() -> None:
+    seeded = JpdaTracker(JpdaConfig(max_coast_misses=float("nan")))
+    seeded.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1, misses=0))
+    with pytest.raises(ValueError):
+        seeded.step([], 1.0)
+
+    finite = JpdaTracker(JpdaConfig(max_coast_misses=5))
+    finite.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1, misses=0))
+    finite.step([], 1.0)
+    assert len(finite.tracks) == 1
+    assert finite.tracks[0].misses == 1
