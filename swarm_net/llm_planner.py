@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlsplit
 MAX_DRONES = 100
 MAX_ALTITUDE_M = 500.0
 MAX_COORD_M = 10000.0
+MAX_LLM_RESPONSE_BYTES = 65536
 VALID_FORMATIONS = frozenset({"grid", "line", "circle", "v_formation"})
 
 
@@ -33,6 +34,7 @@ class MissionPlan:
     drone_count: int
     formation: str
     waypoints: tuple[WaypointPlan, ...] = field(default_factory=tuple)
+    source: str = "validated"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize mission plan to JSON-compatible dictionary."""
@@ -40,6 +42,7 @@ class MissionPlan:
             "mission_name": self.mission_name,
             "drone_count": self.drone_count,
             "formation": self.formation,
+            "source": self.source,
             "waypoints": [
                 {"task_id": w.task_id, "x": w.x, "y": w.y, "z": w.z, "priority": w.priority}
                 for w in self.waypoints
@@ -111,6 +114,14 @@ def _origin(url: str) -> tuple[str, str]:
     return parts.scheme.lower(), parts.netloc.lower()
 
 
+class EndpointRejected(Exception):
+    """Scheme or response-size rejection that must not become an offline plan."""
+
+
+def _tag(plan: MissionPlan, source: str) -> MissionPlan:
+    return MissionPlan(plan.mission_name, plan.drone_count, plan.formation, plan.waypoints, source)
+
+
 class _SameOriginRedirect(urlrequest.HTTPRedirectHandler):
     """Fail closed when a redirect would leave the configured origin."""
 
@@ -164,10 +175,12 @@ class LLMPlanner:
             raise ValueError("prompt must be non-empty")
         endpoint = self.endpoint
         if not endpoint:
-            return _offline_parse(prompt)
+            return _tag(_offline_parse(prompt), "offline")
         try:
             raw = self._query_backend(schema_hint + prompt, endpoint)
-            return validate_mission_plan(raw)
+            return _tag(validate_mission_plan(raw), "backend")
+        except EndpointRejected:
+            raise
         except (
             urlerror.URLError,
             TimeoutError,
@@ -179,7 +192,7 @@ class LLMPlanner:
             IndexError,
             OverflowError,
         ):
-            return _offline_parse(prompt)
+            return _tag(_offline_parse(prompt), "fallback")
 
     def _query_backend(self, prompt: str, endpoint: str) -> dict[str, Any]:
         is_generate = endpoint.endswith("/api/generate")
@@ -189,16 +202,20 @@ class LLMPlanner:
         else:
             body = {"model": self.model, "messages": [{"role": "user", "content": prompt}], "stream": False}
         headers = {"Content-Type": "application/json"}
+        scheme = urlsplit(endpoint).scheme.lower()
+        if scheme not in {"http", "https"}:
+            raise EndpointRejected(f"refusing endpoint scheme {scheme!r}")
         req = urlrequest.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
         if self.api_key and not is_ollama:
-            if urlsplit(endpoint).scheme.lower() != "https" and not _is_loopback(endpoint):
+            if scheme != "https" and not _is_loopback(endpoint):
                 raise urlerror.URLError("refusing credential on a cleartext non-loopback endpoint")
             req.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
-            sent = urlrequest.build_opener(_SameOriginRedirect(_origin(endpoint))).open(req, timeout=self.timeout_s)
-        else:
-            sent = urlrequest.urlopen(req, timeout=self.timeout_s)
-        with sent as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        opener = urlrequest.build_opener(_SameOriginRedirect(_origin(endpoint)))
+        with opener.open(req, timeout=self.timeout_s) as resp:
+            raw_bytes = resp.read(MAX_LLM_RESPONSE_BYTES + 1)
+        if len(raw_bytes) > MAX_LLM_RESPONSE_BYTES:
+            raise EndpointRejected("llm response exceeds MAX_LLM_RESPONSE_BYTES")
+        data = json.loads(raw_bytes.decode("utf-8"))
         if is_generate:
             content = data["response"]
         elif "message" in data:
