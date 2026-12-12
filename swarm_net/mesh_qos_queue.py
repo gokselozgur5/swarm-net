@@ -27,6 +27,8 @@ class MeshQosQueue:
     """Strict-priority packet scheduler with per-class capacity guards."""
 
     def __init__(self, max_per_class: int) -> None:
+        if not math.isfinite(max_per_class):
+            raise ValueError("max_per_class must be finite")
         if max_per_class <= 0:
             raise ValueError("max_per_class must be greater than zero")
         self._max_per_class = max_per_class
