@@ -130,5 +130,20 @@ def test_non_finite_agent_radius_raises_and_default_avoids() -> None:
         )
 
 
+def test_non_finite_responsibility_raises_and_default_avoids() -> None:
+    pos = Vec3(0.0, 0.0, 0.0)
+    vel = Vec3(1.0, 0.0, 0.0)
+    pref = Vec3(1.0, 0.0, 0.0)
+    neighbors = [(Vec3(2.0, 0.0, 0.0), Vec3(-1.0, 0.0, 0.0))]
+    default = clamp_velocity_3d(pos, vel, pref, neighbors, OrcaConfig())
+    assert default.x == -0.5
+    assert default.y == 0.0
+    assert default.z == 0.0
+    with pytest.raises(ValueError):
+        clamp_velocity_3d(
+            pos, vel, pref, neighbors, OrcaConfig(responsibility=float("nan"))
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
