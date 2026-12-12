@@ -16,6 +16,7 @@ from swarm_net.geodetic_frame import (
     great_circle_distance_m,
     lla_to_ecef,
     lla_to_enu,
+    prime_vertical_radius,
     wrap_lon_deg,
 )
 from swarm_net.models import Vec3
@@ -101,3 +102,11 @@ def test_great_circle_and_chord_distances() -> None:
     assert 111_300.0 < chord < gc_eq < 111_400.0
     antipodal = LlaPoint(0.0, 180.0, 0.0)
     assert ecef_chord_distance_m(a, antipodal) == pytest.approx(2.0 * WGS84_A_M, abs=1e-5)
+
+
+def test_prime_vertical_radius_rejects_non_finite_latitude() -> None:
+    assert prime_vertical_radius(0.0) == WGS84_A_M
+    with pytest.raises(ValueError):
+        prime_vertical_radius(math.nan)
+    with pytest.raises(ValueError):
+        prime_vertical_radius(math.inf)
