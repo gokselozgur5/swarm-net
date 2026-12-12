@@ -221,6 +221,8 @@ def score_channel(
     cfg: RadarConfig = RadarConfig(),
 ) -> ChannelScore:
     """Compute cleanliness score [0, 1] and jam state for a single channel."""
+    if not math.isfinite(noise_floor_dbm):
+        raise ValueError("noise_floor_dbm must be finite")
     bins = channel_bins(band, frame)
     threshold = noise_floor_dbm + cfg.interference_margin_db
     occupied = sum(1 for p in bins if p >= threshold)
