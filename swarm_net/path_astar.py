@@ -108,6 +108,8 @@ class AStarPlanner:
         self, start: Vec3, goal: Vec3, obstacles: Optional[List[SphereObstacle]] = None
     ) -> Optional[List[Vec3]]:
         """Return collision-free 3D waypoints from start to goal, or None."""
+        if not start.is_finite():
+            raise ValueError(f"start must be finite, got {start}")
         obs = obstacles or []
         if self._is_blocked(start, obs) or self._is_blocked(goal, obs):
             return None
