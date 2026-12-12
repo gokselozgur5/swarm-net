@@ -195,3 +195,23 @@ def test_pn_intercept_guidance_rejects_non_finite_nav_gain() -> None:
     assert cmd.range_m == pytest.approx(100.0)
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
 
+
+def test_pn_intercept_guidance_rejects_non_finite_position() -> None:
+    pursuer = Vec3(0.0, 0.0, 0.0)
+    pursuer_vel = Vec3(10.0, 0.0, 0.0)
+    target = Vec3(100.0, 0.0, 0.0)
+    target_vel = Vec3(0.0, 0.0, 0.0)
+    msg = "pursuer and target position and velocity must be finite"
+    with pytest.raises(ValueError, match=msg):
+        pn_intercept_guidance(pursuer, pursuer_vel, Vec3(math.nan, 0.0, 0.0), target_vel)
+    with pytest.raises(ValueError, match=msg):
+        pn_intercept_guidance(Vec3(math.nan, 0.0, 0.0), pursuer_vel, target, target_vel)
+    with pytest.raises(ValueError, match=msg):
+        pn_intercept_guidance(pursuer, Vec3(math.nan, 0.0, 0.0), target, target_vel)
+    with pytest.raises(ValueError, match=msg):
+        pn_intercept_guidance(pursuer, pursuer_vel, target, Vec3(0.0, math.inf, 0.0))
+    cmd = pn_intercept_guidance(pursuer, pursuer_vel, target, target_vel)
+    assert cmd.closing_speed_mps == pytest.approx(10.0)
+    assert cmd.range_m == pytest.approx(100.0)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
