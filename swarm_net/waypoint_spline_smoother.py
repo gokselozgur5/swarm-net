@@ -78,6 +78,8 @@ def smooth_waypoints(
     if len(pts) < 3:
         return pts
     if cfg.method == SplineMethod.CHAIKIN:
+        if cfg.iterations < 1:
+            raise ValueError("iterations must be at least 1")
         for _ in range(max(cfg.iterations, 1)):
             pts = _chaikin_pass(pts)
     else:
