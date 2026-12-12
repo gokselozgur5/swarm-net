@@ -68,6 +68,8 @@ def compute_repulsive_field(
         raise ValueError("influence_radius must be finite")
     if influence_radius <= 0.0:
         raise ValueError("influence_radius must be positive")
+    if not math.isfinite(gain):
+        raise ValueError("gain must be finite")
     fx = 0.0
     fy = 0.0
     for s in sectors:
