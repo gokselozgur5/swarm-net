@@ -64,19 +64,19 @@ pub mod bitfield_packer;
 pub mod blackbox_ring_buffer;
 pub mod boids_flocking_3d;
 pub mod boustrophedon;
+pub mod boustrophedon_survey;
+pub mod butterworth_biquad;
+pub mod buzzer_tone_queue;
+pub mod ca_cfar_detector;
+pub mod camera_ground_footprint;
+pub mod carrot_chasing_path;
+pub mod catmull_rom_spline;
+pub mod cbf_3d;
+pub mod cell_voltage_balancer;
+pub mod charging_dispatch_opt;
+pub mod checkpoint;
+pub mod circuit_breaker_fsm;
 pub mod clock_sync;
-pub mod cmd_ack_tracker;
-pub mod cobs_serial_codec;
-pub mod cold_soak_preheat;
-pub mod comms_blackout;
-pub mod compass_soft_iron;
-pub mod consensus;
-pub mod convex_hull_2d;
-pub mod coop_ugv;
-pub mod coordinated_turn_bank;
-pub mod cordic_sin_cos;
-pub mod corridor_crosstrack_err;
-pub mod cot;
 pub mod coulomb_counter_soc;
 pub mod crc32c_castagnoli;
 pub mod crc8_maxim_dallas;
@@ -807,9 +807,9 @@ pub use gps_spoof_detector::{
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod catmull_rom_spline;
+pub mod consensus;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod charging_dispatch_opt;
+pub mod coordinated_turn_bank;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -831,7 +831,7 @@ pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod ca_cfar_detector;
+pub mod cold_soak_preheat;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -845,12 +845,12 @@ pub use terrain_los_occlusion::{
 };
 pub mod gps_dop_evaluator;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod cell_voltage_balancer;
+pub mod coop_ugv;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod checkpoint;
+pub mod cordic_sin_cos;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -878,7 +878,7 @@ pub use mavlink_crc_frame::{
 };
 pub mod geoid_undulation_grid;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod camera_ground_footprint;
+pub mod comms_blackout;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -887,8 +887,8 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod cbf_3d;
-pub mod butterworth_biquad;
+pub mod convex_hull_2d;
+pub mod cmd_ack_tracker;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
@@ -934,14 +934,14 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod boustrophedon_survey;
+pub mod cot;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod crash_impact_detector;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod carrot_chasing_path;
+pub mod compass_soft_iron;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod packet_bloom_filter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod circuit_breaker_fsm;
+pub mod corridor_crosstrack_err;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
@@ -1042,7 +1042,7 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod buzzer_tone_queue;
+pub mod cobs_serial_codec;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
