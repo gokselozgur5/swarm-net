@@ -37,6 +37,10 @@ class AStarConfig:
             raise ValueError(f"min_z must be finite, got {self.min_z}")
         if not math.isfinite(self.max_z):
             raise ValueError(f"max_z must be finite, got {self.max_z}")
+        if not math.isfinite(self.safety_margin):
+            raise ValueError(
+                f"safety_margin must be finite, got {self.safety_margin}"
+            )
 
 
 def _to_grid(pos: Vec3, res: float) -> GridIdx:
