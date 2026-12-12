@@ -15,6 +15,7 @@ from swarm_net.swarm_auction_v2 import (
     resolve_bundle_bids,
     route_distance,
     run_combinatorial_auction,
+    solve_marginal_auction,
 )
 
 
@@ -121,3 +122,18 @@ def test_marginal_and_greedy_bundle_strategies() -> None:
     assert empty_res.total_net_value == 0.0
     with pytest.raises(ValueError):
         run_combinatorial_auction(agents, tasks, cfg, strategy="unknown")
+
+
+def test_marginal_auction_rejects_non_finite_bundle_size() -> None:
+    agent = AuctionAgent("a", Vec3(0, 0, 0), battery=100)
+    tasks = [
+        AuctionTask("t1", Vec3(1, 0, 0), 20),
+        AuctionTask("t2", Vec3(2, 0, 0), 20),
+    ]
+    finite = solve_marginal_auction([agent], tasks, AuctionConfig(max_bundle_size=1))
+    assert finite.assignments == {"a": ("t1",)}
+    assert finite.unassigned_tasks == ("t2",)
+    with pytest.raises(ValueError):
+        solve_marginal_auction(
+            [agent], tasks, AuctionConfig(max_bundle_size=float("nan"))
+        )
