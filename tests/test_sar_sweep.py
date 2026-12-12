@@ -170,3 +170,26 @@ def test_replan_remaining_sweep_preserves_prior_pod() -> None:
     assert replan_target.metrics.pod == pytest.approx(0.25, abs=1e-3)
     assert replan_target.metrics.cumulative_pod == pytest.approx(0.7, abs=1e-3)
 
+
+def test_replan_rejects_remaining_target_below_pod_floor() -> None:
+    spec = SweepSpec(Vec3(0.0, 0.0, 50.0), 120.0, 120.0, 30.0, 18.0, target_pod=0.5)
+    prior = plan_sar_sweep(spec, mode=SweepMode.EXPANDING_SQUARE, prior_pod=0.6)
+    drift = WindDrift()
+
+    just_above = replan_remaining_sweep(
+        spec, prior, elapsed_s=0.0, updated_drift=drift, new_target_pod=0.6001
+    )
+    assert just_above.metrics.pod == pytest.approx(0.0002499999999997505)
+    assert just_above.metrics.total_time_s == pytest.approx(13333.333115180478)
+
+    at_floor = replan_remaining_sweep(
+        spec, prior, elapsed_s=0.0, updated_drift=drift, new_target_pod=0.6000400000000001
+    )
+    assert at_floor.metrics.pod == pytest.approx(0.00010000000000009991)
+
+    for target in (0.60004, 0.60001):
+        with pytest.raises(ValueError, match="remaining pod target must be at least 1e-4"):
+            replan_remaining_sweep(
+                spec, prior, elapsed_s=0.0, updated_drift=drift, new_target_pod=target
+            )
+
