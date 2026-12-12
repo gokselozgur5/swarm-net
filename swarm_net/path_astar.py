@@ -41,6 +41,10 @@ class AStarConfig:
             raise ValueError(
                 f"safety_margin must be finite, got {self.safety_margin}"
             )
+        if not math.isfinite(self.max_expansions):
+            raise ValueError(
+                f"max_expansions must be finite, got {self.max_expansions}"
+            )
 
 
 def _to_grid(pos: Vec3, res: float) -> GridIdx:
