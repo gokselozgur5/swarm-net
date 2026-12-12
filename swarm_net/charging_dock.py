@@ -27,6 +27,12 @@ class LandingPose:
 
     def within_tolerance(self, max_pos_m: float = 0.08, max_yaw_deg: float = 5.0) -> bool:
         """Return True if lateral and heading errors are within landing limits."""
+        if (
+            not math.isfinite(self.dx_m)
+            or not math.isfinite(self.dy_m)
+            or not math.isfinite(self.dyaw_deg)
+        ):
+            raise ValueError("landing pose must be finite")
         return (self.dx_m ** 2 + self.dy_m ** 2) ** 0.5 <= max_pos_m and abs(self.dyaw_deg) <= max_yaw_deg
 
 
