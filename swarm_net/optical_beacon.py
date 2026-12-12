@@ -233,9 +233,12 @@ def _decode_frame_at(
     raw: list[int] = []
     pos, ones = idx + plen, 0
     while len(raw) < need:
-        if pos >= len(bits) or bits[pos] is None:
+        if pos >= len(bits):
             return None
-        bit = int(bits[pos])
+        sample = bits[pos]
+        if sample is None:
+            return None
+        bit = int(sample)
         pos += 1
         raw.append(bit)
         ones = ones + 1 if bit == 1 else 0
