@@ -81,6 +81,8 @@ class BatteryModel:
         """Return True when battery reaches RTH threshold or lacks return margin."""
         if not math.isfinite(self.state.soc):
             raise ValueError("soc must be finite")
+        if not math.isfinite(self.config.rth_soc_threshold):
+            raise ValueError("rth_soc_threshold must be finite")
         if self.state.soc <= self.config.rth_soc_threshold:
             return True
         if not math.isfinite(return_time_s):
