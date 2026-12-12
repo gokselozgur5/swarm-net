@@ -52,3 +52,10 @@ def test_samples_waypoints_along_helix() -> None:
     assert len(wps) == 5
     assert math.isclose(wps[0].z_m, 0.0, abs_tol=1e-9)
     assert math.isclose(wps[-1].z_m, 120.0, abs_tol=1e-9)
+
+
+def test_sub_picometer_climb_still_plans_one_turn() -> None:
+    cfg = HelixClimbConfig(radius_m=50.0, airspeed_mps=15.0, max_climb_angle_rad=0.2)
+    plan = plan_helix_climb(cfg, 0.0, 1e-15)
+    assert plan.full_turns == 1
+    assert plan.arc_length_m == pytest.approx(math.tau * 50.0, rel=1e-9)
