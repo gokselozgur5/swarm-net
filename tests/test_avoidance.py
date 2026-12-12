@@ -4,6 +4,7 @@ import unittest
 
 from swarm_net.avoidance import (
     AvoidanceConfig,
+    _clamp,
     compute_pairwise_repulsion,
     compute_separation_vector,
 )
@@ -58,6 +59,13 @@ class TestCollisionAvoidance(unittest.TestCase):
         near = DroneState("d2", Vec3(0.1, 0.0, 0.0))
         vec = compute_separation_vector(me, [near], cfg)
         self.assertAlmostEqual(abs(vec.x), 3.0, places=5)
+
+    def test_clamp_rejects_non_finite_max_norm(self) -> None:
+        self.assertEqual(_clamp(Vec3(3, 0, 0), 2.0), Vec3(2.0, 0.0, 0.0))
+        self.assertEqual(_clamp(Vec3(1, 0, 0), 2.0), Vec3(1, 0, 0))
+        self.assertEqual(_clamp(Vec3(3, 0, 0), 0.0), Vec3(0.0, 0.0, 0.0))
+        with self.assertRaisesRegex(ValueError, "max_norm must be finite"):
+            _clamp(Vec3(3, 0, 0), float("nan"))
 
     def test_non_finite_coordinates_ignored(self) -> None:
         me = DroneState("d1", Vec3(0.0, 0.0, 0.0))
