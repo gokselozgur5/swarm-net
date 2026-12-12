@@ -411,7 +411,7 @@ fn jacobi_max_eigenvector_4x4(mut a: [[f64; 4]; 4]) -> [f64; 4] {
         }
     }
     let best = (0..4)
-        .max_by(|&i, &j| a[i][i].total_cmp(&a[j][j]))
+        .max_by(|&i, &j| a[i][i].total_cmp(&a[j][j]).then(j.cmp(&i)))
         .unwrap_or(0);
     [v[0][best], v[1][best], v[2][best], v[3][best]]
 }
