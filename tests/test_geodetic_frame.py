@@ -16,8 +16,34 @@ from swarm_net.geodetic_frame import (
     great_circle_distance_m,
     lla_to_ecef,
     lla_to_enu,
+    wrap_lon_deg,
 )
 from swarm_net.models import Vec3
+
+
+def test_lla_point_matches_rust_bounds() -> None:
+    LlaPoint(0.0, 180.0, 0.0)
+    LlaPoint(0.0, -180.0, 0.0)
+    LlaPoint(0.0, 0.0, -100_000.0)
+    LlaPoint(0.0, 0.0, 100_000_000.0)
+    for lon, alt in (
+        (180.1, 0.0),
+        (-180.1, 0.0),
+        (0.0, -200_000.0),
+        (0.0, 100_000_001.0),
+    ):
+        with pytest.raises(ValueError):
+            LlaPoint(0.0, lon, alt)
+    with pytest.raises(ValueError):
+        LlaPoint(0.0, math.nan, 0.0)
+    with pytest.raises(ValueError):
+        LlaPoint(0.0, 0.0, math.inf)
+
+
+def test_wrap_lon_deg_keeps_positive_antimeridian() -> None:
+    assert wrap_lon_deg(180.0) == 180.0
+    assert wrap_lon_deg(-180.0) == -180.0
+    assert wrap_lon_deg(181.0) == -179.0
 
 
 def test_coordinate_validation() -> None:
