@@ -46,3 +46,13 @@ def test_point_to_segment_distance_3d_degenerate_segment() -> None:
     pt = RdpWaypoint(3.0, 4.0, 0.0)
     origin = RdpWaypoint(0.0, 0.0, 0.0)
     assert math.isclose(point_to_segment_distance_3d(pt, origin, origin), 5.0)
+
+
+def test_short_segment_distance_uses_closer_end() -> None:
+    start = RdpWaypoint(0.0, 0.0, 0.0)
+    end = RdpWaypoint(2e-8, 0.0, 0.0)
+    point = RdpWaypoint(1.0, 0.0, 0.0)
+    dist = point_to_segment_distance_3d(point, start, end)
+    assert dist == pytest.approx(1.0 - 2e-8, abs=1e-12)
+    kept = simplify_rdp_3d([start, point, end], 0.99999999)
+    assert len(kept) == 2
