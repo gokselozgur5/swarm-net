@@ -11,8 +11,16 @@ from swarm_net.energy_router import (
     remaining_wh_margin,
     select_handoff_candidate,
     should_trigger_rth,
+    wind_adjusted_ground_speed,
 )
 from swarm_net.models import Vec3
+
+
+def test_non_finite_cruise_speed_raises() -> None:
+    direction = Vec3(10.0, 0.0, 0.0)
+    wind = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        wind_adjusted_ground_speed(direction, wind, float("nan"))
 
 
 def test_wind_adjusted_energy_cost_and_unreachable() -> None:
