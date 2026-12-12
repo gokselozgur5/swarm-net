@@ -74,6 +74,18 @@ def test_range_min_must_be_finite() -> None:
     assert all(math.isinf(sector.min_range) for sector in sectors)
 
 
+def test_range_max_must_be_finite() -> None:
+    """A non-finite range_max is rejected; a finite ceiling still drops far returns."""
+    with pytest.raises(ValueError, match="range_max must be finite"):
+        LaserScan(ranges=[100.0], range_min=0.1, range_max=float("nan"))
+    scan = LaserScan(ranges=[1.0], range_max=30.0)
+    assert scan.range_max == 30.0
+    far = LaserScan(ranges=[100.0], range_min=0.1, range_max=30.0)
+    sectors = bin_sectors(far, num_sectors=4)
+    assert len(sectors) == 4
+    assert all(math.isinf(sector.min_range) for sector in sectors)
+
+
 def test_invalid_parameters_raise() -> None:
     """Invalid scan or binning parameters raise ValueError."""
     with pytest.raises(ValueError):
