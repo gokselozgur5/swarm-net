@@ -82,6 +82,8 @@ class CrsfLinkStats:
             raise ValueError("uplink_lq must be finite")
         if not math.isfinite(cfg.failsafe_snr_db):
             raise ValueError("failsafe_snr_db must be finite")
+        if not math.isfinite(cfg.failsafe_rssi_dbm):
+            raise ValueError("failsafe_rssi_dbm must be finite")
         lq_norm = self.uplink_lq / 100.0
         rssi_span = max(1.0, float(-50 - cfg.failsafe_rssi_dbm))
         rssi_norm = max(0.0, min(1.0, (self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm) / rssi_span))
