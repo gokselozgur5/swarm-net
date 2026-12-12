@@ -367,6 +367,7 @@ class SafePolygonZone:
     def signed_clearance(self, x_m: float, y_m: float) -> float:
         """Return signed inward margin in meters (>= 0 inside polygon)."""
         _require_finite(x_m, "x_m")
+        _require_finite(y_m, "y_m")
         n = len(self.vertices)
         min_dist = min(
             _point_to_segment_distance(x_m, y_m, *self.vertices[i], *self.vertices[(i + 1) % n])
