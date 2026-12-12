@@ -37,6 +37,8 @@ class CoulombCounter:
         self.soc = max(0.0, min(1.0, self.soc - delta_ah / self.config.capacity_ah))
         if not math.isfinite(self.config.rest_current_a):
             raise ValueError("rest_current_a must be finite")
+        if self.config.rest_current_a < 0.0:
+            raise ValueError("rest_current_a must be non-negative")
         if abs(current_a) <= self.config.rest_current_a and ocv_soc is not None:
             if not math.isfinite(ocv_soc):
                 raise ValueError("ocv_soc must be finite")
