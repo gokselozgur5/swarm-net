@@ -171,3 +171,21 @@ def test_chord_below_1e_6_is_rejected() -> None:
             estimate_catenary_and_tension(
                 TetherState(anchor, Vec3(chord, 0.0, 0.0), paid_out_length_m=10.0)
             )
+
+
+def test_slack_sag_below_0_02_is_rejected() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    allowed = (
+        (0.00012, 0.021213076155993972, 202.25305106386946),
+        (0.00010666780446871768, 0.02, 214.52046875000002),
+    )
+    for chord, sag, tension in allowed:
+        est = estimate_catenary_and_tension(
+            TetherState(anchor, Vec3(chord, 0.0, 0.0), paid_out_length_m=10.0)
+        )
+        assert est.catenary_sag_m == pytest.approx(sag)
+        assert est.estimated_tension_n == pytest.approx(tension)
+    with pytest.raises(ValueError, match="catenary sag must be at least 0.02"):
+        estimate_catenary_and_tension(
+            TetherState(anchor, Vec3(0.0001, 0.0, 0.0), paid_out_length_m=10.0)
+        )
