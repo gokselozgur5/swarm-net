@@ -37,6 +37,12 @@ def test_estimate_velocity_rejects_positive_infinite_flow_x() -> None:
         estimate_velocity(OpticalFlowSample(float("inf"), 0.0, altitude_m=10.0))
 
 
+def test_estimate_velocity_rejects_negative_infinite_flow_x() -> None:
+    assert estimate_velocity(OpticalFlowSample(1.0, 0.0, altitude_m=10.0)) == (10.0, 0.0)
+    with pytest.raises(ValueError, match="flow_x_rad_s must be finite"):
+        estimate_velocity(OpticalFlowSample(float("-inf"), 0.0, altitude_m=10.0))
+
+
 def test_estimate_velocity_rejects_nan_flow_y() -> None:
     finite = OpticalFlowSample(0.0, 1.0, altitude_m=10.0)
     assert estimate_velocity(finite) == (0.0, 10.0)
