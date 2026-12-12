@@ -39,3 +39,11 @@ def test_declared_dependencies_match_shipped_imports() -> None:
     assert "numpy" in base
     assert "foxglove-websocket" not in base
     assert viewer == ["foxglove-websocket"]
+
+
+def test_test_extra_declares_setuptools_for_the_wheel_check() -> None:
+    """Collection imports setuptools, so the README test extra must install it."""
+    root = Path(__file__).resolve().parent.parent
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    test_extra = project["optional-dependencies"]["test"]
+    assert "setuptools>=77" in test_extra
