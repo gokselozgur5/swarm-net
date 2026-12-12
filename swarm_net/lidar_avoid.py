@@ -75,6 +75,8 @@ def compute_repulsive_field(
     for s in sectors:
         if not math.isfinite(s.min_range) or s.min_range >= influence_radius:
             continue
+        if s.min_range < 1e-6:
+            raise ValueError("min_range must be at least 1e-6")
         d = max(s.min_range, 1e-6)
         mag = gain * (1.0 / d - 1.0 / influence_radius) / (d * d)
         fx -= mag * math.cos(s.center_angle)
