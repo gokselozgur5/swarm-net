@@ -40,6 +40,8 @@ class AeroParams:
 
 def quadratic_drag_force(speed_mps: float, params: AeroParams) -> float:
     """Compute quadratic aerodynamic drag force magnitude in Newtons."""
+    if not math.isfinite(speed_mps):
+        raise ValueError("speed_mps must be finite")
     return 0.5 * params.air_density * params.drag_coeff * params.frontal_area_m2 * (speed_mps ** 2)
 
 
