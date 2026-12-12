@@ -18,7 +18,10 @@ class MeshNetwork:
     ) -> None:
         self.comm_range = comm_range
         self.packet_loss = packet_loss
-        self._rng = random.Random(_opened_number(seed))
+        opened = _opened_number(seed)
+        if isinstance(opened, bool) or not isinstance(opened, (int, float, str, bytes, bytearray)):
+            raise TypeError("seed must unwrap to a real random seed")
+        self._rng = random.Random(opened)
         self.jammed_nodes: set[str] = set()
         self.pending_mission: Dict[str, Task] | None = None
 
