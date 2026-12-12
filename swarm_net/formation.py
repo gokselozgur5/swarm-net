@@ -88,6 +88,8 @@ def ring_formation(
 ) -> list[Vec3]:
     """Generate a circular ring formation with chord spacing."""
     _validate_formation_args(count, spacing, heading)
+    if not center.is_finite():
+        raise ValueError("center components must be finite")
     if count == 0:
         return []
     if count == 1:
