@@ -122,3 +122,10 @@ def test_zero_mad_keeps_near_identical_offsets_and_tracks_drift() -> None:
     assert est.rejected_count == 0
     assert est.skew_ppm > 1.0
 
+
+
+def test_drift_is_capped_at_500_ppm() -> None:
+    samples = [ClockSample(t_local=t, offset_s=float(t), rtt_s=0.01) for t in (0.0, 1.0, 2.0)]
+    est = estimate_skew_drift(samples)
+    assert est.drift_rate == pytest.approx(500e-6, rel=1e-12)
+    assert est.skew_ppm == pytest.approx(500.0, rel=1e-12)
