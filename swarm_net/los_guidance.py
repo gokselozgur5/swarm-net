@@ -97,6 +97,8 @@ def compute_l1_lookahead(
     pos: Vec3, seg_start: Vec3, seg_end: Vec3, lookahead_m: float
 ) -> tuple[CrossTrackResult, Vec3]:
     """Compute 3D L1 lookahead point along [seg_start, seg_end]."""
+    if not math.isfinite(lookahead_m):
+        raise ValueError("lookahead_m must be finite")
     cte = compute_cross_track_error(pos, seg_start, seg_end)
     seg = _sub(seg_end, seg_start)
     seg_len = _norm(seg)
