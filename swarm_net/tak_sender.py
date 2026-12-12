@@ -27,7 +27,7 @@ class TakSenderConfig:
 
 
 def _load_p12_into_context(
-    ctx: ssl.SSLContext, p12_path: str, passphrase: Optional[str]
+    ctx: ssl.SSLContext, p12_path: str, passphrase: Optional[str], timeout: float
 ) -> None:
     """Convert a PKCS#12 bundle to temporary PEM and load it into SSLContext."""
     pw = passphrase or ""
@@ -48,6 +48,7 @@ def _load_p12_into_context(
                 check=True,
                 capture_output=True,
                 pass_fds=(read_fd,),
+                timeout=timeout,
             )
         finally:
             if write_fd >= 0:
@@ -60,7 +61,7 @@ def build_ssl_context(cfg: TakSenderConfig) -> ssl.SSLContext:
     """Build an SSLContext from PEM cert/key or PKCS#12 credentials."""
     ctx = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile=cfg.ca_file)
     if cfg.p12_file:
-        _load_p12_into_context(ctx, cfg.p12_file, cfg.passphrase)
+        _load_p12_into_context(ctx, cfg.p12_file, cfg.passphrase, cfg.timeout)
     elif cfg.cert_file:
         ctx.load_cert_chain(
             certfile=cfg.cert_file,
@@ -112,14 +113,42 @@ class TakSender:
 
     def __init__(self, cfg: TakSenderConfig) -> None:
         self.cfg = cfg
+        self._ssl_context: Optional[ssl.SSLContext] = None
+        self._stream: Optional[socket.socket] = None
+
+    def close(self) -> None:
+        """Close a cached TCP or TLS socket."""
+        sock, self._stream = self._stream, None
+        if sock is not None:
+            sock.close()
+
+    def _ssl(self) -> ssl.SSLContext:
+        if self._ssl_context is None:
+            self._ssl_context = build_ssl_context(self.cfg)
+        return self._ssl_context
+
+    def _open_stream(self) -> socket.socket:
+        raw = socket.create_connection((self.cfg.host, self.cfg.port), timeout=self.cfg.timeout)
+        if self.cfg.protocol.lower() == "tls":
+            raw = self._ssl().wrap_socket(raw, server_hostname=self.cfg.host)
+        self._stream = raw
+        return raw
+
+    def _send_stream(self, cot_xml: str | bytes) -> int:
+        data = _encode_payload(cot_xml)
+        sock = self._stream if self._stream is not None else self._open_stream()
+        try:
+            sock.sendall(data)
+        except BrokenPipeError:
+            self.close()
+            self._open_stream().sendall(data)
+        return len(data)
 
     def send(self, cot_xml: str | bytes) -> int:
         """Send a CoT XML payload using the configured transport protocol."""
         proto = self.cfg.protocol.lower()
         if proto == "udp":
             return send_cot_udp(cot_xml, self.cfg.host, self.cfg.port, self.cfg.timeout)
-        if proto == "tcp":
-            return send_cot_tcp(cot_xml, self.cfg.host, self.cfg.port, self.cfg.timeout)
-        if proto == "tls":
-            return send_cot_tls(cot_xml, self.cfg)
+        if proto in ("tcp", "tls"):
+            return self._send_stream(cot_xml)
         raise ValueError(f"Unsupported TAK protocol: {self.cfg.protocol}")

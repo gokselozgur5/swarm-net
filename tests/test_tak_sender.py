@@ -47,7 +47,7 @@ class TestTakSender(unittest.TestCase):
     @patch("swarm_net.tak_sender.build_ssl_context")
     def test_tls_sender_wraps_and_sends(self, mock_ctx: MagicMock, mock_conn: MagicMock) -> None:
         tls_sock = MagicMock()
-        mock_ctx.return_value.wrap_socket.return_value.__enter__.return_value = tls_sock
+        mock_ctx.return_value.wrap_socket.return_value = tls_sock
         cfg = TakSenderConfig(host="tak.local", port=8089, protocol="tls", cert_file="c.pem")
         sent = TakSender(cfg).send("<event uid='s1'/>")
         self.assertEqual(sent, len(b"<event uid='s1'/>"))
