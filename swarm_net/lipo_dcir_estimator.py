@@ -54,6 +54,18 @@ class LipoDcirEstimator:
 
     def update(self, delta_v: float, delta_i: float) -> LipoDcirSnapshot | None:
         """Updates the EWMA DCIR estimate with a new load step and returns the snapshot."""
+        cfg = self._config
+        if not all(
+            math.isfinite(v)
+            for v in (
+                cfg.baseline_dcir_ohm,
+                cfg.ewma_alpha,
+                cfg.min_delta_i_a,
+                cfg.degraded_ratio,
+                cfg.critical_ratio,
+            )
+        ):
+            raise ValueError("non-finite LiPo DCIR config")
         r_sample = self._valid_step(delta_v, delta_i)
         if r_sample is None:
             return None
