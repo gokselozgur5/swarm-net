@@ -37,6 +37,8 @@ class WindField:
             raise ValueError("gust_frequency_hz must be finite")
         if not math.isfinite(cfg.spatial_scale_m):
             raise ValueError("spatial_scale_m must be finite")
+        if cfg.spatial_scale_m < 1e-6:
+            raise ValueError("spatial_scale_m must be at least 1e-6")
         if not (
             math.isfinite(cfg.gust_amplitude.x)
             and math.isfinite(cfg.gust_amplitude.y)
