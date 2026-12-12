@@ -28,6 +28,11 @@ def is_log_fresh(cand_term: int, cand_idx: int, local_term: int, local_idx: int)
     return (cand_term, cand_idx) >= (local_term, local_idx)
 
 
+def _require_finite_now(now_s: float) -> None:
+    if not math.isfinite(now_s):
+        raise ValueError("now_s must be finite")
+
+
 @dataclass(frozen=True)
 class RaftConfig:
     """Timing and quorum configuration for Raft leader leases."""
@@ -143,6 +148,7 @@ class SwarmConsensusRaft:
 
     def is_election_due(self, now_s: float) -> bool:
         """Return True if a non-leader exceeded election_timeout_s."""
+        _require_finite_now(now_s)
         if self.role == RaftRole.LEADER:
             return False
         return (now_s - self.last_heartbeat_s) >= self.config.election_timeout_s
@@ -303,6 +309,7 @@ class SwarmConsensusRaft:
 
     def tick(self, now_s: float) -> bool:
         """Advance node timers: step down expired leader or trigger due election."""
+        _require_finite_now(now_s)
         if self.role == RaftRole.LEADER:
             return self.check_lease_expiry(now_s)
         if self.is_election_due(now_s):
