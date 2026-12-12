@@ -29,6 +29,8 @@ def _clamp_lat(lat: float) -> float:
 
 def _wrap_lon(lon: float) -> float:
     """Wrap a longitude into the half-open WGS84 range [-180, 180)."""
+    if not math.isfinite(lon):
+        raise ValueError("lon must be finite")
     wrapped = (lon + 180.0) % 360.0 - 180.0
     if wrapped >= 180.0:
         wrapped -= 360.0
