@@ -40,6 +40,8 @@ class BoidsConfig3d:
 
 
 def _clamp_speed(v: Vec3, max_speed: float) -> Vec3:
+    if not math.isfinite(max_speed):
+        raise ValueError("max_speed must be finite")
     speed = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
     if speed > max_speed and speed > 0.0:
         s = max_speed / speed
