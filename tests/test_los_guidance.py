@@ -117,3 +117,15 @@ def test_pn_intercept_zero_range_and_opening_fallback() -> None:
     assert opening.velocity_cmd.x == pytest.approx(12.0)
     assert opening.accel_cmd.x > 0.0
 
+
+def test_stopped_pursuer_on_collision_course_accelerates() -> None:
+    cmd = pn_intercept_guidance(
+        Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0),
+        Vec3(100.0, 0.0, 0.0), Vec3(-5.0, 0.0, 0.0),
+    )
+    assert cmd.closing_speed_mps == pytest.approx(5.0)
+    assert cmd.accel_cmd.x == pytest.approx(10.0)
+    assert cmd.accel_cmd.y == pytest.approx(0.0, abs=1e-12)
+    assert cmd.accel_cmd.z == pytest.approx(0.0, abs=1e-12)
+    assert cmd.velocity_cmd.x == pytest.approx(12.0)
+
