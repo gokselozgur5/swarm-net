@@ -68,7 +68,8 @@ def test_time_of_fall_rejects_nan_gravity() -> None:
     assert compute_time_of_fall(altitude_m, 9.80665, drag) == pytest.approx(
         4.0392399542051045
     )
-    assert compute_time_of_fall(altitude_m, float("inf"), drag) == 0.0
+    with pytest.raises(ValueError, match="gravity_mps2 must be finite"):
+        compute_time_of_fall(altitude_m, float("inf"), drag)
     with pytest.raises(ValueError, match="gravity_mps2 must be finite"):
         compute_time_of_fall(altitude_m, float("nan"), drag)
 
