@@ -1,3 +1,4 @@
+from dataclasses import replace
 import math
 import pytest
 
@@ -49,3 +50,16 @@ def test_rejects_unbounded_iteration_counts() -> None:
             path,
             SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=65),
         )
+
+
+def test_rejects_chaikin_iteration_count_below_one() -> None:
+    path = [(0.0, 0.0, 0.0), (0.0, 10.0, 0.0), (10.0, 10.0, 0.0)]
+    two = smooth_waypoints(path, replace(SmootherConfig(), iterations=2))
+    assert len(two) == 12
+    assert two[1] == (0.0, 0.625, 0.0)
+    one = smooth_waypoints(path, replace(SmootherConfig(), iterations=1))
+    assert len(one) == 6
+    assert one[1] == (0.0, 2.5, 0.0)
+    for n in (0, -1):
+        with pytest.raises(ValueError, match="iterations must be at least 1"):
+            smooth_waypoints(path, replace(SmootherConfig(), iterations=n))
