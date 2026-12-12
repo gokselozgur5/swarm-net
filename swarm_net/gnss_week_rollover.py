@@ -21,6 +21,8 @@ def validate_gnss_inputs(week: int, tow_sec: float, config: GnssRolloverConfig) 
         raise ValueError("reference_week must be non-negative")
     if not math.isfinite(config.reference_week):
         raise ValueError("reference_week must be finite")
+    if not math.isfinite(config.leap_seconds):
+        raise ValueError("leap_seconds must be finite")
     if not math.isfinite(week):
         raise ValueError("week must be finite")
     if week < 0:
