@@ -888,28 +888,28 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod streaming_histogram;
-pub mod vio;
+pub mod sun_heading;
+pub mod swarm_auction_v2;
+pub mod swarm_comm_mst;
 pub mod swarm_consensus_raft;
 pub mod swarm_kpi;
-pub mod sun_heading;
-pub mod tether_winch;
-pub mod telemetry;
-pub mod thermal_runaway;
-pub mod voltage_sag_predictor;
-pub mod vtx_channel_deconflict;
-pub mod wind_gust_detector;
+pub mod swarm_partition_merge;
+pub mod swarm_quarantine;
+pub mod swarm_task_rebalance;
+pub mod swarm_watchdog;
+pub mod tak_sender;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod waypoint_radius_check;
+pub mod task_watchdog_bank;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod vec3;
+pub mod tcas_resolution_advisory;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
-pub mod wind;
+pub mod tdma;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
-pub mod swarm_task_rebalance;
+pub mod tdma_slot_drift;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
 pub mod zenoh_bus;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
@@ -946,7 +946,7 @@ pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
-pub mod task_watchdog_bank;
+pub mod waypoint_radius_check;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
 pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
@@ -958,12 +958,12 @@ pub mod thermal_drift_table;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod swarm_auction_v2;
+pub mod vio;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod tcas_resolution_advisory;
+pub mod vec3;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
@@ -975,7 +975,7 @@ pub mod vtol_transition_blend;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod tak_sender;
+pub mod wind_gust_detector;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod welford_online_stats;
 pub use savitzky_golay_smooth::{
@@ -990,11 +990,11 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod swarm_partition_merge;
+pub mod telemetry;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
-pub mod swarm_watchdog;
+pub mod vtx_channel_deconflict;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
 pub mod terrain_nav;
 pub use mag_hard_iron_cal::{
@@ -1008,7 +1008,7 @@ pub use complementary_attitude::{
 };
 pub mod vision;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod swarm_comm_mst;
+pub mod tether_winch;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
@@ -1042,18 +1042,18 @@ pub mod touchdown_land_detector;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod terrain_los_occlusion;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod swarm_quarantine;
+pub mod thermal_runaway;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
 pub mod telemetry_pool_alloc;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod tdma_slot_drift;
+pub mod voltage_sag_predictor;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
-pub mod tdma;
+pub mod wind;
 pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
