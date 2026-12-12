@@ -67,6 +67,12 @@ def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
     assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
 
 
+def test_cell_temperature_c_rejects_non_finite_poa() -> None:
+    assert cell_temperature_c(20.0, 800.0) == 45.0
+    with pytest.raises(ValueError):
+        cell_temperature_c(20.0, float("nan"))
+
+
 def test_pv_power_at_voltage_rejects_non_finite_v_oc() -> None:
     assert pv_power_at_voltage(17.5, 100.0, 17.5, 21.6) == 100.0
     with pytest.raises(ValueError):
