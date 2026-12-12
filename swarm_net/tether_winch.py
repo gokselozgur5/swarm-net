@@ -101,6 +101,8 @@ def compute_wind_drag_n(
     dx, dy, dz = drone_pos.x - anchor.x, drone_pos.y - anchor.y, drone_pos.z - anchor.z
     chord = math.sqrt(dx * dx + dy * dy + dz * dz)
     wind_sq = wind_mps.x ** 2 + wind_mps.y ** 2 + wind_mps.z ** 2
+    if 0.0 < chord <= 1e-9:
+        raise ValueError("chord must exceed 1e-9")
     if chord <= 1e-9:
         v_perp_sq = wind_sq
     else:
