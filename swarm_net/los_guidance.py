@@ -164,6 +164,13 @@ def pn_intercept_guidance(
     """Compute 3D True Proportional Navigation intercept guidance command."""
     if not math.isfinite(config.nav_gain) or config.nav_gain <= 0.0:
         raise ValueError("nav_gain must be positive")
+    if not (
+        _components_finite(pursuer_pos)
+        and _components_finite(pursuer_vel)
+        and _components_finite(target_pos)
+        and _components_finite(target_vel)
+    ):
+        raise ValueError("pursuer and target position and velocity must be finite")
     r = _sub(target_pos, pursuer_pos)
     rng = _norm(r)
     if rng <= _EPS:
