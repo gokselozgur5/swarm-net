@@ -111,3 +111,13 @@ def test_gimbal_stabilizer_horizon_and_target_track() -> None:
     assert track.world_pointing.yaw_rad == pytest.approx(-math.pi / 4.0, abs=1e-4)
     assert track.world_pointing.pitch_rad < 0.0
     assert stab.reset() == GimbalAngles()
+
+
+def test_clamp_with_flag_rejects_non_finite_bounds() -> None:
+    assert clamp_with_flag(0.5, 0.0, 1.0) == (0.5, False)
+    assert clamp_with_flag(2.0, 0.0, 1.0) == (1.0, True)
+    assert clamp_with_flag(-1.0, 0.0, 1.0) == (0.0, True)
+    with pytest.raises(ValueError, match="clamp bounds must be finite"):
+        clamp_with_flag(2.0, 0.0, float("nan"))
+    with pytest.raises(ValueError, match="clamp bounds must be finite"):
+        clamp_with_flag(-1.0, float("nan"), 1.0)
