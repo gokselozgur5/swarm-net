@@ -37,6 +37,10 @@ def estimate_icing_drag(
         raise ValueError("LWC, exposure, and base hover margin must be non-negative.")
     if not math.isfinite(config.min_hover_margin_ratio):
         raise ValueError("min_hover_margin_ratio must be finite")
+    if not math.isfinite(config.icing_temp_lower_c) or not math.isfinite(
+        config.icing_temp_upper_c
+    ):
+        raise ValueError("icing temperature band must be finite")
 
     in_band = config.icing_temp_lower_c <= temp_c <= config.icing_temp_upper_c
     ice_mm = (
