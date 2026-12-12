@@ -43,6 +43,9 @@ class JpdaTracker:
 
     @staticmethod
     def mahalanobis_sq(track: Track, meas: list[float] | tuple[float, float, float]) -> float:
+        for cov in track.cov_diag:
+            if cov < 1e-6:
+                raise ValueError("cov_diag must be at least 1e-6")
         return sum((meas[i] - track.pos[i]) ** 2 / max(track.cov_diag[i], 1e-6) for i in range(3))
 
     def step(self, detections: list[list[float] | tuple[float, float, float]], dt: float) -> None:
