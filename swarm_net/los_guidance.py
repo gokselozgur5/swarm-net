@@ -129,6 +129,8 @@ def l1_los_guidance(
     ):
         raise ValueError("position, velocity, and segment endpoints must be finite")
     cte, lookahead = compute_l1_lookahead(pos, seg_start, seg_end, config.lookahead_distance_m)
+    if not math.isfinite(config.arrival_radius_m) or config.arrival_radius_m < 0.0:
+        raise ValueError("arrival_radius_m must be non-negative")
     if _norm(_sub(seg_end, pos)) <= config.arrival_radius_m:
         zero = Vec3(0.0, 0.0, 0.0)
         return GuidanceCommand(zero, zero, cte.error_m, seg_end, True)
