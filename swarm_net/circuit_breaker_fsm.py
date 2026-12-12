@@ -76,6 +76,8 @@ class CircuitBreakerFsm:
 
     def record_failure(self, now_secs: float) -> None:
         """Records a failed request, opening the circuit when threshold is reached."""
+        if not math.isfinite(now_secs):
+            raise ValueError("now_secs must be finite")
         self._consecutive_failures += 1
         should_open = (
             self._consecutive_failures >= self._config.failure_threshold
