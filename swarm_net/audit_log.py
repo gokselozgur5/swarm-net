@@ -83,11 +83,12 @@ class MissionAuditLog:
 
     def __init__(self) -> None:
         self._entries: list[AuditEntry] = []
-        self._append_lock = threading.Lock()
+        self._append_lock = threading.RLock()
 
     @property
     def entries(self) -> tuple[AuditEntry, ...]:
-        return tuple(copy.deepcopy(entry) for entry in self._entries)
+        with self._append_lock:
+            return tuple(copy.deepcopy(entry) for entry in self._entries)
 
     def count(self) -> int:
         """Return how many events are stored without copying them."""
@@ -95,7 +96,8 @@ class MissionAuditLog:
 
     def read(self, index: int) -> AuditEntry:
         """Return an independent copy of one stored event."""
-        return copy.deepcopy(self._entries[index])
+        with self._append_lock:
+            return copy.deepcopy(self._entries[index])
 
     def append(
         self,
@@ -128,20 +130,21 @@ class MissionAuditLog:
 
         This does not prove the log is a selected complete archive.
         """
-        expected_prev = GENESIS_HASH
-        for idx, entry in enumerate(self._entries):
-            if entry.seq != idx or entry.prev_hash != expected_prev:
-                return False, idx
-            try:
-                expected_hash = compute_entry_hash(
-                    entry.seq, entry.timestamp, entry.event_type, entry.actor, entry.payload, entry.prev_hash
-                )
-            except ValueError:
-                return False, idx
-            if entry.entry_hash != expected_hash:
-                return False, idx
-            expected_prev = entry.entry_hash
-        return True, None
+        with self._append_lock:
+            expected_prev = GENESIS_HASH
+            for idx, entry in enumerate(tuple(self._entries)):
+                if entry.seq != idx or entry.prev_hash != expected_prev:
+                    return False, idx
+                try:
+                    expected_hash = compute_entry_hash(
+                        entry.seq, entry.timestamp, entry.event_type, entry.actor, entry.payload, entry.prev_hash
+                    )
+                except ValueError:
+                    return False, idx
+                if entry.entry_hash != expected_hash:
+                    return False, idx
+                expected_prev = entry.entry_hash
+            return True, None
 
     def archive_receipt(self) -> ArchiveReceipt:
         """Receipt for the current ordered JSONL archive, kept apart from the log."""
