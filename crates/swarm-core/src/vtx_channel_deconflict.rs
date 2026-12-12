@@ -58,6 +58,9 @@ pub fn is_channel_conflict_free(
     assigned: &[f64],
     config: VtxDeconflictConfig,
 ) -> bool {
+    if !candidate_mhz.is_finite() || assigned.iter().any(|f| !f.is_finite()) {
+        return false;
+    }
     if assigned
         .iter()
         .any(|&f| (candidate_mhz - f).abs() < config.min_spacing_mhz)
