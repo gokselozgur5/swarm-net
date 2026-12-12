@@ -60,6 +60,24 @@ class TestMeshJamByDroneId(unittest.TestCase):
         with self.assertRaises(ValueError):
             nan_mesh.discover_neighbors(blocked)
 
+    def test_nan_packet_loss_raises_and_zero_loss_links(self) -> None:
+        drones = {
+            "a": DroneState("a", Vec3(0.0, 0.0, 0.0)),
+            "b": DroneState("b", Vec3(10.0, 0.0, 0.0)),
+        }
+        mesh = MeshNetwork(comm_range=120.0, packet_loss=0.0, seed=1)
+        mesh.discover_neighbors(drones)
+        self.assertEqual(drones["a"].neighbors, {"b"})
+        self.assertEqual(drones["b"].neighbors, {"a"})
+
+        blocked = {
+            "a": DroneState("a", Vec3(0.0, 0.0, 0.0)),
+            "b": DroneState("b", Vec3(10.0, 0.0, 0.0)),
+        }
+        nan_mesh = MeshNetwork(comm_range=120.0, packet_loss=float("nan"), seed=1)
+        with self.assertRaises(ValueError):
+            nan_mesh.discover_neighbors(blocked)
+
 
 if __name__ == "__main__":
     unittest.main()
