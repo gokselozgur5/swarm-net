@@ -179,6 +179,8 @@ def compute_descent_rate_cmd(
 ) -> float:
     """Compute clamped vertical velocity command (negative is descent) in m/s."""
     validate_glideslope_config(cfg)
+    if flare is None and not math.isfinite(error.vertical_error_m):
+        raise ValueError("vertical_error_m must be finite")
     if flare is not None:
         raw_vz = -flare.target_sink_mps
     else:
