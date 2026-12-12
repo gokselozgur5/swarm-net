@@ -114,5 +114,20 @@ def test_pairwise_repulsion_rejects_non_finite_repulsion_gain() -> None:
         )
 
 
+def test_pairwise_repulsion_rejects_non_finite_max_force() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    neighbor = Vec3(0.0, 0.0, 0.0)
+    finite = compute_pairwise_repulsion(origin, neighbor, AvoidanceConfig())
+    assert finite.x == 10.0
+    assert finite.y == 0.0
+    assert finite.z == 0.0
+    with pytest.raises(ValueError):
+        compute_pairwise_repulsion(
+            origin,
+            neighbor,
+            AvoidanceConfig(max_force=float("nan")),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
