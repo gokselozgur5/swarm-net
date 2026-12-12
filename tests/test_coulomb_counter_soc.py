@@ -36,3 +36,11 @@ def test_rest_blend_rejects_non_finite_ocv_blend_alpha() -> None:
         cc.step(0.0, 1.0, ocv_soc=0.5)
     finite = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, ocv_soc=0.5)
     assert finite == 0.9249999999999999
+
+
+def test_rest_blend_rejects_non_finite_rest_current() -> None:
+    cc = CoulombCounter(CoulombCounterConfig(rest_current_a=float("nan")), 1.0)
+    with pytest.raises(ValueError):
+        cc.step(0.0, 1.0, ocv_soc=0.5)
+    finite = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, ocv_soc=0.5)
+    assert finite == 0.9249999999999999
