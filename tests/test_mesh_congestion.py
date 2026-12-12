@@ -159,3 +159,9 @@ def test_validate_congestion_config_rejects_non_finite_max_queue_bytes() -> None
     validate_congestion_config(CongestionConfig(max_queue_bytes=10))
     with pytest.raises(ValueError):
         validate_congestion_config(CongestionConfig(max_queue_bytes=float("nan")))
+
+
+def test_validate_congestion_config_rejects_non_finite_max_queue_packets() -> None:
+    validate_congestion_config(CongestionConfig(max_queue_packets=1))
+    with pytest.raises(ValueError):
+        validate_congestion_config(CongestionConfig(max_queue_packets=float("nan")))
