@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 from swarm_net.cot import (
     CoTConfig,
+    _wrap_lon,
     drone_to_cot_xml,
     local_to_wgs84,
     swarm_to_cot_xml,
@@ -84,3 +85,12 @@ class CoTSerializerTests(unittest.TestCase):
         self.assertLess(lon, 180.0)
         _lat, lon_180, _hae = local_to_wgs84(Vec3(0.0, 0.0, 0.0), CoTConfig(origin_lon=180.0))
         self.assertEqual(lon_180, -180.0)
+
+    def test_wrap_lon_rejects_non_finite_and_keeps_antimeridian(self) -> None:
+        with self.assertRaisesRegex(ValueError, "lon must be finite"):
+            _wrap_lon(float("nan"))
+        with self.assertRaisesRegex(ValueError, "lon must be finite"):
+            _wrap_lon(float("inf"))
+        self.assertEqual(_wrap_lon(180.0), -180.0)
+        self.assertEqual(_wrap_lon(-180.0), -180.0)
+        self.assertEqual(_wrap_lon(181.0), -179.0)
