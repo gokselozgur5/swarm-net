@@ -38,6 +38,8 @@ class RelayPlan:
 
 def distance_3d(a: Point3D, b: Point3D) -> float:
     """Return Euclidean distance in meters between two 3D points."""
+    if not all(math.isfinite(v) for v in (a.x, a.y, a.z, b.x, b.y, b.z)):
+        raise ValueError("point components must be finite")
     return math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2 + (b.z - a.z) ** 2)
 
 
