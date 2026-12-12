@@ -56,8 +56,8 @@ def optimize_charging_dispatch(
     cfg: DispatchConfig | None = None,
 ) -> DispatchPlan:
     cfg = cfg or DispatchConfig()
-    slots = [
-        [k.dock_id, k.pos, k.available_slots]
+    slots: list[tuple[int, tuple[float, float], int]] = [
+        (k.dock_id, k.pos, k.available_slots)
         for k in docks
         if k.available_slots > 0 and _is_finite_pair(k.pos)
     ]
@@ -68,7 +68,7 @@ def optimize_charging_dispatch(
     valid.sort(key=lambda d: (-((1.0 - min(max(d.soc, 0.0), 1.0)) * max(d.priority, 0.0)), d.drone_id))
     plan = DispatchPlan()
     for d in valid:
-        best = None
+        best: tuple[int, int, float] | None = None
         for idx, (dock_id, pos, rem) in enumerate(slots):
             if rem <= 0:
                 continue
@@ -76,9 +76,11 @@ def optimize_charging_dispatch(
             if best is None or (cost, dock_id) < (best[2], best[1]):
                 best = (idx, dock_id, cost)
         if best is not None:
-            slots[best[0]][2] -= 1
-            plan.total_cost += best[2]
-            plan.assignments.append(DispatchAssignment(d.drone_id, best[1], best[2]))
+            slot_idx, chosen_dock, chosen_cost = best
+            held_id, held_pos, held_rem = slots[slot_idx]
+            slots[slot_idx] = (held_id, held_pos, held_rem - 1)
+            plan.total_cost += chosen_cost
+            plan.assignments.append(DispatchAssignment(d.drone_id, chosen_dock, chosen_cost))
         else:
             plan.unassigned_drones.append(d.drone_id)
     return plan

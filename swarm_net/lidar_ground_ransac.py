@@ -72,7 +72,8 @@ def fit_ground_ransac(
         raise ValueError("no valid ground plane found")
 
     plane = best[1]
-    inliers, obstacles = [], []
+    inliers: List[int] = []
+    obstacles: List[int] = []
     for idx, p in enumerate(pts):
         dist = abs(plane.normal[0] * p[0] + plane.normal[1] * p[1] + plane.normal[2] * p[2] + plane.d)
         (inliers if dist <= distance_threshold else obstacles).append(idx)

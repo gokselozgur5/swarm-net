@@ -40,9 +40,13 @@ class MagCalibrator:
     def calibrate(self, raw: Tuple[float, float, float]) -> CalibratedMag:
         if len(raw) != 3 or not all(math.isfinite(v) for v in raw):
             raise ValueError("Non-finite raw magnetometer reading")
-        shifted = tuple(raw[i] - self._config.hard_iron[i] for i in range(3))
-        cal = tuple(
-            sum(row[c] * shifted[c] for c in range(3)) for row in self._config.soft_iron
+        hard = self._config.hard_iron
+        shifted = (raw[0] - hard[0], raw[1] - hard[1], raw[2] - hard[2])
+        soft = self._config.soft_iron
+        cal = (
+            soft[0][0] * shifted[0] + soft[0][1] * shifted[1] + soft[0][2] * shifted[2],
+            soft[1][0] * shifted[0] + soft[1][1] * shifted[1] + soft[1][2] * shifted[2],
+            soft[2][0] * shifted[0] + soft[2][1] * shifted[1] + soft[2][2] * shifted[2],
         )
         norm_ut = math.sqrt(cal[0] ** 2 + cal[1] ** 2 + cal[2] ** 2)
         anomaly = abs(norm_ut - self._config.expected_norm_ut) > self._config.max_norm_dev_ut
