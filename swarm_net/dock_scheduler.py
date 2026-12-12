@@ -180,8 +180,8 @@ class DockScheduler:
 
     def reserve_next(self, now_s: float = 0.0) -> PadReservation | None:
         """Reserve the earliest healthy idle pad for the highest-priority UAV."""
-        if now_s < 0.0:
-            raise ValueError("now_s must be non-negative")
+        if not math.isfinite(now_s) or now_s < 0.0:
+            raise ValueError("now_s must be finite and non-negative")
         if not self._queue:
             return None
         free = [p for p in self.pads.values() if p.healthy and p.reserved_uav_id is None]
@@ -205,8 +205,8 @@ class DockScheduler:
 
     def plan_turnaround_wave(self, now_s: float = 0.0) -> list[PadReservation]:
         """Forecast full multi-UAV turnaround schedule across healthy pads."""
-        if now_s < 0.0:
-            raise ValueError("now_s must be non-negative")
+        if not math.isfinite(now_s) or now_s < 0.0:
+            raise ValueError("now_s must be finite and non-negative")
         avail = {
             pid: max(now_s, p.available_at_s)
             for pid, p in self.pads.items()
