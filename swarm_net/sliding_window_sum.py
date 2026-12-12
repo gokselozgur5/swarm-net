@@ -18,7 +18,7 @@ class SlidingWindowSum:
     """Fixed-size O(1) sliding-window sum, mean, and min/max tracker."""
 
     def __init__(self, capacity: int) -> None:
-        if capacity <= 0:
+        if not math.isfinite(capacity) or capacity <= 0:
             raise ValueError("capacity must be positive")
         self._capacity = capacity
         self._ring: deque[float] = deque()
