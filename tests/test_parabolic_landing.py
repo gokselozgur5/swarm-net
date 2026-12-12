@@ -231,6 +231,14 @@ def test_point_to_ellipse_distance_rejects_non_finite_center_x() -> None:
         _point_to_ellipse_distance(DispersionEllipse(float("inf"), 0, 10, 5, 0), 0, 0)
 
 
+def test_point_to_ellipse_distance_rejects_non_finite_center_y() -> None:
+    assert _point_to_ellipse_distance(DispersionEllipse(0, 0, 10, 5, 0), 0, 0) == 0.0
+    with pytest.raises(ValueError):
+        _point_to_ellipse_distance(DispersionEllipse(0, float("nan"), 10, 5, 0), 0, 0)
+    with pytest.raises(ValueError):
+        _point_to_ellipse_distance(DispersionEllipse(0, float("inf"), 10, 5, 0), 0, 0)
+
+
 def test_dispersion_ellipse_rejects_non_finite_query_y() -> None:
     locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
     assert locked.contains_point(0.0, 0.0)
