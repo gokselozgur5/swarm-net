@@ -41,6 +41,38 @@ class TestPredictiveFailover(unittest.TestCase):
         self.assertIn("packet_loss_threshold", pred.reasons)
         self.assertEqual(pred.time_to_failure_sec, 0.0)
 
+    def test_record_rejects_non_finite_sample_before_store(self) -> None:
+        analyzer = PredictiveFailoverAnalyzer()
+        nan = float("nan")
+        samples = [
+            TelemetrySample(nan, 80.0, -40.0, 0.0),
+            TelemetrySample(0.0, nan, -40.0, 0.0),
+            TelemetrySample(0.0, 80.0, nan, 0.0),
+            TelemetrySample(0.0, 80.0, -40.0, nan),
+            TelemetrySample(0.0, float("inf"), -40.0, 0.0),
+        ]
+        for sample in samples:
+            with self.assertRaises(ValueError):
+                analyzer.record("d", sample)
+        pred = analyzer.evaluate("d")
+        self.assertFalse(pred.imminent_loss)
+        self.assertFalse(pred.trigger_handoff)
+        self.assertEqual(pred.reasons, ())
+
+    def test_finite_battery_threshold_still_holds(self) -> None:
+        low = PredictiveFailoverAnalyzer()
+        low.record("d", TelemetrySample(0.0, 10.0, -40.0, 0.0))
+        drained = low.evaluate("d")
+        self.assertTrue(drained.imminent_loss)
+        self.assertEqual(drained.reasons, ("battery_threshold",))
+        self.assertEqual(drained.time_to_failure_sec, 0.0)
+        healthy = PredictiveFailoverAnalyzer()
+        healthy.record("d", TelemetrySample(0.0, 80.0, -40.0, 0.0))
+        pred = healthy.evaluate("d")
+        self.assertFalse(pred.imminent_loss)
+        self.assertFalse(pred.trigger_handoff)
+        self.assertEqual(pred.reasons, ())
+
 
 if __name__ == "__main__":
     unittest.main()
