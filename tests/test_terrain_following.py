@@ -7,6 +7,7 @@ import pytest
 from swarm_net.models import Vec3
 from swarm_net.terrain import ElevationGrid
 from swarm_net.terrain_following import (
+    ClearanceAlert,
     ClearanceStatus,
     TerrainFollowingConfig,
     TerrainFollowingController,
@@ -138,6 +139,15 @@ def test_non_finite_dem_elevations_are_rejected() -> None:
     # Infinite elevation must also be rejected.
     with pytest.raises(ValueError, match="finite"):
         sample_lookahead_profile(lambda _x, _y: float("inf"), Vec3(0.0, 0.0, 125.0), vel, cfg)
+
+
+def test_non_finite_climb_envelope_is_rejected() -> None:
+    pos = Vec3(0.0, 0.0, 100.0)
+    alert = ClearanceAlert(ClearanceStatus.NOMINAL, 25.0, 0.0, 100.0, "ok")
+    assert compute_climb_rate_cmd(pos, alert) == 0.0
+    nan_alert = ClearanceAlert(ClearanceStatus.NOMINAL, 25.0, 0.0, float("nan"), "ok")
+    with pytest.raises(ValueError):
+        compute_climb_rate_cmd(pos, nan_alert)
 
 
 def test_non_finite_config_values_are_rejected() -> None:
