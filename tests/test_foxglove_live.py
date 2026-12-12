@@ -5,6 +5,7 @@ import inspect
 import io
 import json
 import math
+import threading
 import unittest
 from contextlib import redirect_stdout
 from http import HTTPStatus
@@ -138,6 +139,49 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         free = state["sim"].drones["drone-1"].position
         self.assertEqual((jammed.x, jammed.y, jammed.z), (held.x, held.y, held.z))
         self.assertLess(free.distance_to(target), free_before.distance_to(target))
+
+    def test_scene_and_plan_share_the_mission_lock(self) -> None:
+        state = build_mission_state("recon")
+        self.assertIsInstance(state.get("lock"), threading.Lock)
+        lock = state["lock"]
+        seen: list[bool] = []
+
+        class Watching(dict):
+            def values(self):
+                seen.append(lock.locked())
+                return super().values()
+
+        state["sim"].drones = Watching(state["sim"].drones)
+        _scene_payload(1.0, state)
+        self.assertTrue(seen)
+        self.assertTrue(all(seen))
+        seen.clear()
+        apply_mission_plan(state, LLMPlanner().plan("4 drones at 30m to (100, 100)"))
+        self.assertTrue(seen)
+        self.assertTrue(all(seen))
+        errors: list[BaseException] = []
+
+        def plan_loop() -> None:
+            try:
+                for _ in range(8):
+                    apply_mission_plan(state, LLMPlanner().plan("4 drones at 30m to (100, 0)"))
+            except BaseException as exc:
+                errors.append(exc)
+
+        def scene_loop() -> None:
+            try:
+                for step in range(8):
+                    _scene_payload(float(step), state)
+            except BaseException as exc:
+                errors.append(exc)
+
+        workers = [threading.Thread(target=plan_loop), threading.Thread(target=scene_loop)]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join(timeout=10)
+        self.assertFalse(any(worker.is_alive() for worker in workers))
+        self.assertFalse(errors)
 
     def test_main_defaults_to_loopback_bind(self) -> None:
         sig = inspect.signature(main)
