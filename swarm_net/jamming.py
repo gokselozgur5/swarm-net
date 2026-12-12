@@ -21,6 +21,8 @@ class JamZone:
         """Return packet-loss probability [0.0, 1.0] at the given coordinate."""
         if not (math.isfinite(self.radius) and math.isfinite(self.peak_loss)) or self.radius <= 0.0:
             return 0.0
+        if not point.is_finite():
+            raise ValueError("sample point must be finite")
         dist = self.center.distance_to(point)
         if not math.isfinite(dist) or dist >= self.radius:
             return 0.0
