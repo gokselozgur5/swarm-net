@@ -168,6 +168,8 @@ def estimate_poa_irradiance_wm2(
 
 def cell_temperature_c(ambient_temp_c: float, poa_wm2: float, noct_temp_c: float = 45.0) -> float:
     """Estimate photovoltaic cell temperature in Celsius using NOCT thermal model."""
+    if not math.isfinite(poa_wm2):
+        raise ValueError("poa_wm2 must be finite")
     return ambient_temp_c + (noct_temp_c - 20.0) * (max(0.0, poa_wm2) / 800.0)
 
 
