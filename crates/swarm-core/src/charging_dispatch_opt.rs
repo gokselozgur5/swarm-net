@@ -43,6 +43,12 @@ pub struct DispatchAssignment {
     pub cost: f64,
 }
 
+/// Non-finite dispatch weights or threshold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DispatchError {
+    NonFiniteConfig,
+}
+
 /// Complete dispatch plan with assignments and unassigned drones.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DispatchPlan {
@@ -73,7 +79,11 @@ pub fn optimize_charging_dispatch(
     demands: &[DroneChargeDemand],
     docks: &[ChargingDock],
     cfg: DispatchConfig,
-) -> DispatchPlan {
+) -> Result<DispatchPlan, DispatchError> {
+    if !cfg.travel_weight.is_finite() || !cfg.urgency_weight.is_finite() || !cfg.max_soc.is_finite()
+    {
+        return Err(DispatchError::NonFiniteConfig);
+    }
     let mut slots: Vec<(u32, [f64; 2], usize)> = docks
         .iter()
         .filter(|k| k.available_slots > 0 && k.pos[0].is_finite() && k.pos[1].is_finite())
@@ -115,7 +125,7 @@ pub fn optimize_charging_dispatch(
             plan.unassigned_drones.push(d.drone_id);
         }
     }
-    plan
+    Ok(plan)
 }
 
 #[cfg(test)]
@@ -124,7 +134,7 @@ mod tests {
 
     #[test]
     fn empty_inputs_return_empty_plan() {
-        let plan = optimize_charging_dispatch(&[], &[], DispatchConfig::default());
+        let plan = optimize_charging_dispatch(&[], &[], DispatchConfig::default()).unwrap();
         assert!(plan.assignments.is_empty());
         assert!(plan.unassigned_drones.is_empty());
         assert_eq!(plan.total_cost, 0.0);
@@ -151,7 +161,7 @@ mod tests {
             pos: [1.0, 0.0],
             available_slots: 1,
         }];
-        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default());
+        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default()).unwrap();
         assert!(plan.assignments.is_empty());
     }
 
@@ -176,14 +186,14 @@ mod tests {
             pos: [3.0, 4.0],
             available_slots: 1,
         }];
-        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default());
+        let plan = optimize_charging_dispatch(&demands, &docks, DispatchConfig::default()).unwrap();
         assert_eq!(plan.assignments.len(), 1);
         assert_eq!(plan.assignments[0].drone_id, 2);
         assert_eq!(plan.unassigned_drones, vec![1]);
     }
 
     #[test]
-    fn nan_max_soc_keeps_low_battery_drone() {
+    fn non_finite_config_is_rejected() {
         let demands = [DroneChargeDemand {
             drone_id: 1,
             pos: [0.0, 0.0],
@@ -195,9 +205,22 @@ mod tests {
             pos: [10.0, 0.0],
             available_slots: 1,
         }];
-        let mut cfg = DispatchConfig::default();
-        cfg.max_soc = f64::NAN;
-        let plan = optimize_charging_dispatch(&demands, &docks, cfg);
-        assert_eq!(plan.assignments.len(), 1, "plan={plan:?}");
+        for cfg in [
+            DispatchConfig {
+                max_soc: f64::NAN,
+                ..DispatchConfig::default()
+            },
+            DispatchConfig {
+                travel_weight: f64::NAN,
+                ..DispatchConfig::default()
+            },
+            DispatchConfig {
+                urgency_weight: f64::INFINITY,
+                ..DispatchConfig::default()
+            },
+        ] {
+            let err = optimize_charging_dispatch(&demands, &docks, cfg).unwrap_err();
+            assert_eq!(err, DispatchError::NonFiniteConfig);
+        }
     }
 }
