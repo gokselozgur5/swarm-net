@@ -49,6 +49,8 @@ def vee_formation(
     even-indexed wingmen take -y, matching the Rust core convention.
     """
     _validate_formation_args(count, spacing, heading)
+    if not center.is_finite():
+        raise ValueError("center components must be finite")
     if count == 0:
         return []
     points = [center]
