@@ -140,6 +140,8 @@ def compute_bang_bang_duty(
     max_duty: float = 1.0,
 ) -> tuple[float, bool]:
     """Compute hysteresis bang-bang heater duty and latched active state."""
+    if not math.isfinite(temp_c):
+        raise ValueError("temp_c must be finite")
     if temp_c <= target_c - hysteresis_c:
         return max_duty, True
     if temp_c >= target_c:
