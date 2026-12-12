@@ -51,6 +51,8 @@ class MissionAbortFsm:
             elif trigger in (AbortTrigger.CRITICAL_BATTERY, AbortTrigger.HARDWARE_FAULT):
                 self.state = MissionState.EMERGENCY_LANDING
         elif self.state == MissionState.HOLDING and math.isfinite(dt_s) and dt_s > 0.0:
+            if not math.isfinite(self.config.hold_timeout_s):
+                raise ValueError("hold_timeout_s must be finite")
             self._hold_elapsed_s += dt_s
             if self._hold_elapsed_s >= self.config.hold_timeout_s:
                 self.state = MissionState.RETURNING_TO_LAUNCH
