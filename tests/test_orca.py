@@ -10,6 +10,7 @@ from swarm_net.models import Vec3
 from swarm_net.orca import (
     OrcaConfig,
     _clamp_speed,
+    _compute_orca_plane,
     clamp_velocity_3d,
     resolve_swarm_velocities,
 )
@@ -183,6 +184,41 @@ def test_non_finite_responsibility_raises_and_default_avoids() -> None:
         clamp_velocity_3d(
             pos, vel, pref, neighbors, OrcaConfig(responsibility=float("nan"))
         )
+
+
+def test_separation_at_or_below_1e_9_raises() -> None:
+    z = Vec3(0.0, 0.0, 0.0)
+    cfg = OrcaConfig()
+
+    def plane(d: float):
+        return _compute_orca_plane(z, z, Vec3(0.0, d, 0.0), z, cfg)
+
+    coincident = plane(0.0)
+    assert coincident.normal.x == 1.0
+    assert coincident.normal.y == 0.0
+    assert coincident.normal.z == 0.0
+    assert coincident.point.x == 1.5
+    assert coincident.point.y == 0.0
+    assert coincident.point.z == 0.0
+
+    with pytest.raises(ValueError, match="separation must exceed 1e-9"):
+        plane(1e-9)
+
+    just_above = plane(1.000001e-9)
+    assert just_above.normal.x == -0.0
+    assert just_above.normal.y == -1.0
+    assert just_above.normal.z == -0.0
+    assert just_above.point.x == 0.0
+    assert just_above.point.y == -1.4999999994999995
+    assert just_above.point.z == 0.0
+
+    farther = plane(1e-8)
+    assert farther.normal.x == -0.0
+    assert farther.normal.y == -1.0
+    assert farther.normal.z == -0.0
+    assert farther.point.x == 0.0
+    assert farther.point.y == -1.499999995
+    assert farther.point.z == 0.0
 
 
 if __name__ == "__main__":
