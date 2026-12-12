@@ -162,6 +162,8 @@ def pn_intercept_guidance(
     config: LOSConfig = LOSConfig(),
 ) -> InterceptCommand:
     """Compute 3D True Proportional Navigation intercept guidance command."""
+    if not math.isfinite(config.nav_gain) or config.nav_gain <= 0.0:
+        raise ValueError("nav_gain must be positive")
     r = _sub(target_pos, pursuer_pos)
     rng = _norm(r)
     if rng <= _EPS:
