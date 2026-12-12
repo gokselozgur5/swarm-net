@@ -69,6 +69,12 @@ def test_estimate_velocity_rejects_nan_gyro_y() -> None:
         estimate_velocity(OpticalFlowSample(1.0, 0.0, 0.0, float("nan"), altitude_m=10.0))
 
 
+def test_estimate_velocity_rejects_positive_infinite_gyro_y() -> None:
+    assert estimate_velocity(OpticalFlowSample(1.0, 0.0, 0.0, 0.2, altitude_m=10.0)) == (8.0, 0.0)
+    with pytest.raises(ValueError, match="gyro_y_rad_s must be finite"):
+        estimate_velocity(OpticalFlowSample(1.0, 0.0, 0.0, float("inf"), altitude_m=10.0))
+
+
 def test_estimate_velocity_rejects_nan_gyro_x() -> None:
     finite = OpticalFlowSample(0.0, 1.0, 0.2, 0.0, altitude_m=10.0)
     assert estimate_velocity(finite) == (0.0, 12.0)
