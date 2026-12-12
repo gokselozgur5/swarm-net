@@ -30,3 +30,13 @@ def test_releases_on_timeout() -> None:
     assert barrier.poll(12.0) == BarrierState.RELEASED_BY_TIMEOUT
     assert barrier.arrive(2, 12.0) == BarrierState.RELEASED_BY_TIMEOUT
     assert barrier.phase == 1
+
+
+def test_rejects_non_finite_poll_and_still_releases_on_timeout() -> None:
+    barrier = TokenRingBarrier(
+        BarrierConfig(quorum_size=2, timeout_sec=1.0), start_time_sec=0.0
+    )
+    with pytest.raises(ValueError):
+        barrier.poll(float("nan"))
+    assert barrier.poll(1.0) == BarrierState.RELEASED_BY_TIMEOUT
+    assert barrier.phase == 0
