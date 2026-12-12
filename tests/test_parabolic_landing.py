@@ -542,3 +542,11 @@ def test_point_to_segment_distance_rejects_non_finite_ay() -> None:
         _point_to_segment_distance(5, 0, 0, float("nan"), 10, 0)
     with pytest.raises(ValueError):
         _point_to_segment_distance(5, 0, 0, float("inf"), 10, 0)
+
+
+def test_point_to_segment_distance_rejects_non_finite_bx() -> None:
+    assert _point_to_segment_distance(5, 0, 0, 0, 10, 0) == 0.0
+    with pytest.raises(ValueError):
+        _point_to_segment_distance(5, 0, 0, 0, float("nan"), 0)
+    with pytest.raises(ValueError):
+        _point_to_segment_distance(5, 0, 0, 0, float("inf"), 0)
