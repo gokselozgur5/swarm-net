@@ -79,3 +79,12 @@ def test_estimate_distance_rejects_non_finite_max_range() -> None:
     assert estimate_distance(measurement, UWBConfig(max_range_m=10.0)) == 10.0
     with pytest.raises(ValueError):
         estimate_distance(measurement, UWBConfig(max_range_m=float("nan")))
+
+
+def test_estimate_distance_rejects_non_finite_speed_of_light() -> None:
+    c = 299_792_458.0
+    tof = 100.0 / c
+    measurement = TWRMeasurement("a", Vec3(0.0, 0.0, 0.0), tof + 1e-6, 1e-6, tof + 1e-6, 1e-6)
+    assert estimate_distance(measurement) == 50.00000000000001
+    with pytest.raises(ValueError):
+        estimate_distance(measurement, UWBConfig(speed_of_light=float("nan")))
