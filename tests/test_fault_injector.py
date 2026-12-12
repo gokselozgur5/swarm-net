@@ -184,3 +184,10 @@ def test_non_finite_brownout_factor_raises_and_does_not_count() -> None:
     with pytest.raises(ValueError):
         skipped.apply_motor_brownout(10.0, 1.0)
     assert skipped.counts[FaultType.MOTOR_BROWNOUT] == 0
+
+
+def test_non_finite_brownout_thrust_raises() -> None:
+    injector = FaultInjector(seed=1)
+    assert injector.apply_motor_brownout(10.0, 1.0) == 10.0
+    with pytest.raises(ValueError):
+        injector.apply_motor_brownout(float("nan"), 1.0)
