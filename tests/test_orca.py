@@ -3,6 +3,8 @@
 import math
 import unittest
 
+import pytest
+
 from swarm_net.models import Vec3
 from swarm_net.orca import (
     OrcaConfig,
@@ -111,6 +113,21 @@ class TestOrca(unittest.TestCase):
         cfg = OrcaConfig(max_speed=-5.0)
         res = clamp_velocity_3d(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(4.0, 3.0, 0.0), [], cfg)
         self.assertEqual(res, Vec3(0.0, 0.0, 0.0))
+
+
+def test_non_finite_agent_radius_raises_and_default_avoids() -> None:
+    pos = Vec3(0.0, 0.0, 0.0)
+    vel = Vec3(1.0, 0.0, 0.0)
+    pref = Vec3(1.0, 0.0, 0.0)
+    neighbors = [(Vec3(2.0, 0.0, 0.0), Vec3(-1.0, 0.0, 0.0))]
+    default = clamp_velocity_3d(pos, vel, pref, neighbors, OrcaConfig())
+    assert default.x == -0.5
+    assert default.y == 0.0
+    assert default.z == 0.0
+    with pytest.raises(ValueError):
+        clamp_velocity_3d(
+            pos, vel, pref, neighbors, OrcaConfig(agent_radius=float("nan"))
+        )
 
 
 if __name__ == "__main__":
