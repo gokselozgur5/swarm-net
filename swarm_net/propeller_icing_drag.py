@@ -45,6 +45,8 @@ def estimate_icing_drag(
         raise ValueError("accretion_rate_coeff must be finite")
     if not math.isfinite(config.power_penalty_coeff):
         raise ValueError("power_penalty_coeff must be finite")
+    if not math.isfinite(config.drag_penalty_coeff):
+        raise ValueError("drag_penalty_coeff must be finite")
 
     in_band = config.icing_temp_lower_c <= temp_c <= config.icing_temp_upper_c
     ice_mm = (
