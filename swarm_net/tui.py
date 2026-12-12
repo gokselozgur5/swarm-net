@@ -161,7 +161,8 @@ def run_tui(
         state = build_mission_state("patrol")
         planner = LLMPlanner(endpoint=resolve_endpoint(endpoint), model=model, timeout_s=60.0)
         preview = f"ws://{host}:{DEFAULT_FOXGLOVE_PORT}"
-        ready, failed, errors = threading.Event(), threading.Event(), []
+        ready, failed = threading.Event(), threading.Event()
+        errors: list[BaseException] = []
         worker = threading.Thread(
             target=_own_preview,
             args=(state, host, DEFAULT_FOXGLOVE_PORT, ready, failed, stop, errors),
