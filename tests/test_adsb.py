@@ -45,6 +45,21 @@ def test_cpa_zero_relative_velocity():
     assert abs(d_cpa - 12.0) < 1e-6
 
 
+def test_cpa_rejects_subthreshold_relative_speed():
+    own = Vec3(0, 0, 0)
+    still = Vec3(0, 0, 0)
+    intruder = Vec3(10, 0, 0)
+
+    def cpa(s: float):
+        return compute_cpa(own, still, intruder, Vec3(-s, 0, 0))
+
+    assert cpa(0.0) == (0.0, 10.0)
+    with pytest.raises(ValueError, match="relative speed squared must exceed 1e-9"):
+        cpa(math.sqrt(1e-9))
+    assert cpa(math.sqrt(1.000001e-9)) == (316227.60790307354, 1.7763568394002505e-15)
+    assert cpa(1e-4) == (100000.0, 0.0)
+
+
 def test_cpa_rejects_nonfinite_inputs():
     with pytest.raises(ValueError, match="finite"):
         compute_cpa(Vec3(math.nan, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))
