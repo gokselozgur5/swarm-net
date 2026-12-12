@@ -160,6 +160,14 @@ def test_estimator_rejects_non_finite_drift_rate() -> None:
         OpticalFlowEstimator(drift_rate_m_s=float("nan")).update(sample)
 
 
+def test_estimator_rejects_negative_drift_rate() -> None:
+    sample = OpticalFlowSample(1.0, 0.0, altitude_m=10.0, quality=1.0, dt_s=0.02)
+    finite = OpticalFlowEstimator(drift_rate_m_s=0.02).update(sample)
+    assert finite.drift_radius_m == 0.0024000000000000002
+    with pytest.raises(ValueError, match="drift_rate_m_s must be non-negative"):
+        OpticalFlowEstimator(drift_rate_m_s=-1.0).update(sample)
+
+
 def test_estimator_rejects_non_finite_inputs() -> None:
     est = OpticalFlowEstimator()
     out_nan = est.update(OpticalFlowSample(flow_x_rad_s=float("nan"), flow_y_rad_s=0.0))
