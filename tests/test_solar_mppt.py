@@ -67,6 +67,15 @@ def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
     assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
 
 
+def test_estimate_solar_power_w_rejects_thermal_derate_below_floor() -> None:
+    def irr(ambient: float) -> SolarIrradiance:
+        return SolarIrradiance(800.0, 0.0, 180.0, 90.0, ambient_temp_c=ambient)
+
+    assert estimate_solar_power_w(irr(224.0)) == pytest.approx(17.923276799999996)
+    with pytest.raises(ValueError, match="thermal derate must be at least 0.1"):
+        estimate_solar_power_w(irr(225.0))
+
+
 def test_estimate_poa_irradiance_wm2_rejects_non_finite_albedo() -> None:
     irr = SolarIrradiance(1000.0, 0.0, 0.0, 90.0)
     att = WingAttitude(roll_deg=90.0)
