@@ -46,6 +46,8 @@ class OccupancyGrid2D:
             raise ValueError("Grid width and height must be positive")
         if not math.isfinite(self.resolution) or self.resolution <= 0.0:
             raise ValueError("Grid resolution must be positive and finite")
+        if not math.isfinite(self.l_occ):
+            raise ValueError("l_occ must be finite")
         self.grid = [[0.0] * self.width for _ in range(self.height)]
 
     def world_to_grid(self, x: float, y: float) -> tuple[int, int]:
