@@ -27,6 +27,19 @@ class TestDemoTui(unittest.TestCase):
         self.assertIn("X", grid)
         self.assertTrue(grid.startswith("+----------+"))
 
+    def test_render_radar_grid_rejects_world_size_below_one(self) -> None:
+        drones = {"a": DroneState("a", Vec3(0.5, 0.0, 0.0))}
+
+        def row_with_a(world_size: float) -> str:
+            grid = render_radar_grid(drones, world_size=world_size)
+            return next(line for line in grid.splitlines() if "A" in line)
+
+        self.assertEqual(row_with_a(2.0), "|........A.......................|")
+        self.assertEqual(row_with_a(1.0), "|................A...............|")
+        for world_size in (0.5, 0.0, -1.0):
+            with self.assertRaisesRegex(ValueError, "world_size must be at least 1"):
+                render_radar_grid(drones, world_size=world_size)
+
     def test_apply_demo_events_jam_and_failover(self) -> None:
         sim = build_default_sim()
         jammed: set[str] = set()
