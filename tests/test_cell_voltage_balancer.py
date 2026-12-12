@@ -32,3 +32,13 @@ def test_balancing_and_critical_masks_bleed_high_cells() -> None:
     crit = evaluate_pack_balance([3.70, 3.85, 3.92], cfg)
     assert crit.status == BalanceStatus.CRITICAL_IMBALANCE
     assert crit.bleed_mask == [False, True, True]
+
+
+def test_finite_spread_stays_critical_and_nan_critical_delta_raises() -> None:
+    report = evaluate_pack_balance([4.2, 4.0])
+    assert report.status == BalanceStatus.CRITICAL_IMBALANCE
+    assert report.delta_v == 0.20000000000000018
+
+    cfg = BalancerConfig(critical_delta_v=float("nan"))
+    with pytest.raises(ValueError):
+        evaluate_pack_balance([4.2, 4.0], cfg)
