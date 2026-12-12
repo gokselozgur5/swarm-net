@@ -89,7 +89,7 @@ impl RfLinkHandover {
             .iter()
             .enumerate()
             .filter(|(_, &r)| r.is_finite() && r >= self.config.min_rssi_dbm)
-            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            .max_by(|(i, a), (j, b)| a.total_cmp(b).then(j.cmp(i)))
             .map(|(i, &r)| (i, r));
 
         let Some((best_idx, best_rssi)) = best else {
