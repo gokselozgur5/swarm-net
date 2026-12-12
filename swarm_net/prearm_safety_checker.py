@@ -52,7 +52,12 @@ def check_prearm(cfg: PrearmConfig, t: PrearmTelemetry) -> PrearmReport:
     if not math.isfinite(t.battery_v) or t.battery_v < cfg.min_battery_v:
         bitmask |= BIT_BATTERY
         reasons.append("battery_low")
-    if t.gps_fix_type < cfg.min_gps_fix_type or not math.isfinite(t.hdop) or t.hdop > cfg.max_hdop:
+    if (
+        not math.isfinite(t.gps_fix_type)
+        or t.gps_fix_type < cfg.min_gps_fix_type
+        or not math.isfinite(t.hdop)
+        or t.hdop > cfg.max_hdop
+    ):
         bitmask |= BIT_GPS
         reasons.append("gps_unhealthy")
     if not t.imu_calibrated:
