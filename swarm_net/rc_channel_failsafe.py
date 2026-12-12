@@ -41,6 +41,8 @@ def validate_config(cfg: RcFailsafeConfig) -> None:
 
 def normalize_pwm(pwm_us: float, cfg: RcFailsafeConfig) -> float:
     """Normalize a PWM pulse width into [-1.0, 1.0] clamped to [pwm_min_us, pwm_max_us]."""
+    if not math.isfinite(pwm_us):
+        raise ValueError("pwm_us must be finite")
     clamped = max(cfg.pwm_min_us, min(cfg.pwm_max_us, pwm_us))
     return 2.0 * ((clamped - cfg.pwm_min_us) / (cfg.pwm_max_us - cfg.pwm_min_us)) - 1.0
 
