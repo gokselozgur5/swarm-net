@@ -46,8 +46,14 @@ pub mod auction;
 pub mod audit;
 pub mod avoidance;
 pub mod backcalc_pid_awu;
+pub mod baro;
+pub mod baro_qfe_offset;
+pub mod baro_qnh_calibrator;
+pub mod baro_temp_lapse;
+pub mod baro_vario_filter;
 pub mod base32_crockford;
 pub mod battery;
+pub mod battery_failsafe_fsm;
 pub mod battery_heater;
 pub mod battery_peukert_model;
 pub mod battery_soh_estimator;
@@ -56,14 +62,8 @@ pub mod bench_sim;
 pub mod biquad_notch_filter;
 pub mod bitfield_packer;
 pub mod blackbox_ring_buffer;
+pub mod boids_flocking_3d;
 pub mod boustrophedon;
-pub mod boustrophedon_survey;
-pub mod butterworth_biquad;
-pub mod buzzer_tone_queue;
-pub mod catmull_rom_spline;
-pub mod cbf_3d;
-pub mod charging_dispatch_opt;
-pub mod checkpoint;
 pub mod clock_sync;
 pub mod cmd_ack_tracker;
 pub mod cobs_serial_codec;
@@ -807,9 +807,9 @@ pub use gps_spoof_detector::{
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod baro_qnh_calibrator;
+pub mod catmull_rom_spline;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod boids_flocking_3d;
+pub mod charging_dispatch_opt;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -850,7 +850,7 @@ pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod baro_vario_filter;
+pub mod checkpoint;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -887,8 +887,8 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod baro_temp_lapse;
-pub mod baro_qfe_offset;
+pub mod cbf_3d;
+pub mod butterworth_biquad;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
@@ -934,7 +934,7 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod baro;
+pub mod boustrophedon_survey;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod crash_impact_detector;
@@ -1042,7 +1042,7 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod battery_failsafe_fsm;
+pub mod buzzer_tone_queue;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
