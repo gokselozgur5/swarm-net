@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import sys
 from typing import Sequence
 
 
@@ -34,7 +35,7 @@ def point_to_segment_distance_3d(
     """Compute Euclidean distance from point to the 3D segment [start, end]."""
     abx, aby, abz = end.x - start.x, end.y - start.y, end.z - start.z
     len_sq = abx * abx + aby * aby + abz * abz
-    if len_sq <= 1e-15:
+    if len_sq <= sys.float_info.epsilon:
         return math.dist((point.x, point.y, point.z), (start.x, start.y, start.z))
     apx, apy, apz = point.x - start.x, point.y - start.y, point.z - start.z
     t = max(0.0, min(1.0, (apx * abx + apy * aby + apz * abz) / len_sq))
