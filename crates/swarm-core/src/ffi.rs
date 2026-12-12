@@ -424,4 +424,40 @@ mod tests {
         });
         unsafe { swarm_sim_free(handle) };
     }
+
+    #[test]
+    fn ffi_rejects_non_finite_solver_inputs() {
+        let bids = [
+            FfiBid {
+                agent_id: 1,
+                task_id: 10,
+                score: 5.0,
+            },
+            FfiBid {
+                agent_id: 2,
+                task_id: 20,
+                score: f64::NAN,
+            },
+        ];
+        let mut out = [FfiTaskAssignment {
+            agent_id: 0,
+            task_id: 0,
+        }; 2];
+        let count =
+            unsafe { swarm_assign_tasks(bids.as_ptr(), bids.len(), out.as_mut_ptr(), out.len()) };
+        assert_eq!(count, 0);
+        let agent = FfiAgentState {
+            pos: FfiVec3::default(),
+            vel: FfiVec3::default(),
+            pref_vel: FfiVec3 {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        let v = unsafe { swarm_orca_step(&agent, std::ptr::null(), 0, f64::INFINITY) };
+        assert_eq!((v.x, v.y, v.z), (0.0, 0.0, 0.0));
+    }
 }
