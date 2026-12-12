@@ -188,6 +188,8 @@ def _binarize_samples(
     """Bin pulse intensities by bit_period_s and threshold into bit slots."""
     intensities = [s.intensity for s in samples]
     low, high = min(intensities), max(intensities)
+    if 0.0 < low < 1e-9:
+        raise ValueError("positive sample low intensity must be at least 1e-9")
     contrast = high / max(low, 1e-9)
     if contrast < config.min_contrast:
         return samples[0].timestamp_s, contrast, []
