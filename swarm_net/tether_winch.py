@@ -154,6 +154,8 @@ def estimate_catenary_and_tension(
     elif state.paid_out_length_m < chord:
         tension = eff_load + weight_along + cfg.min_tension_n + 2500.0 * (chord - state.paid_out_length_m)
     else:
+        if sag < 0.02:
+            raise ValueError("catenary sag must be at least 0.02")
         tension = (eff_load * state.paid_out_length_m) / (8.0 * max(sag, 0.02)) + weight_along
     return CatenaryEstimate(
         chord, horiz, dz, elev_deg, slack, wind_force, weight, sag, min_z, tension
