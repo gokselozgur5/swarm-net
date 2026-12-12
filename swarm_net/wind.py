@@ -72,7 +72,10 @@ class DriftCompensator:
         vy = desired_velocity.y - self.gain * wind.y
         vz = desired_velocity.z - self.gain * wind.z
         speed = math.sqrt(vx * vx + vy * vy + vz * vz)
-        limit = max(0.0, self.field.config.max_compensation_speed)
+        limit = self.field.config.max_compensation_speed
+        if not math.isfinite(limit):
+            raise ValueError("max_compensation_speed must be finite")
+        limit = max(0.0, limit)
         if limit == 0.0:
             return Vec3(0.0, 0.0, 0.0)
         if speed > limit:
