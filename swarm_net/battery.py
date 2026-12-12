@@ -66,6 +66,8 @@ class BatteryModel:
             return self.state
         if current_a is None and not math.isfinite(self.config.hover_current_a):
             raise ValueError("hover_current_a must be finite")
+        if current_a is not None and current_a < 0.0:
+            raise ValueError("current_a must be non-negative")
         draw_a = self.config.hover_current_a if current_a is None else max(0.0, current_a)
         delta_mah = draw_a * (dt_s / 3600.0) * 1000.0
         if not math.isfinite(self.config.capacity_mah):
