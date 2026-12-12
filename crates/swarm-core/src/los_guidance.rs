@@ -284,4 +284,32 @@ mod tests {
         assert!((finite.y + 6.4).abs() < 1e-12);
         assert!(finite.x.abs() < 1e-12 && finite.z.abs() < 1e-12);
     }
+
+    #[test]
+    fn test_pn_intercept_rejects_non_finite_position() {
+        let cfg = LosConfig::default();
+        let pos = Vec3::new(0.0, 0.0, 0.0);
+        let vel = Vec3::new(10.0, 0.0, 0.0);
+        let target = Vec3::new(100.0, 0.0, 0.0);
+        let target_vel = Vec3::new(0.0, 0.0, 0.0);
+        let finite = pn_intercept_accel(pos, vel, target, target_vel, &cfg).unwrap();
+        assert!(finite.x.abs() < 1e-12 && finite.y.abs() < 1e-12 && finite.z.abs() < 1e-12);
+        let nan_target =
+            pn_intercept_accel(pos, vel, Vec3::new(f64::NAN, 0.0, 0.0), target_vel, &cfg);
+        assert!(
+            matches!(nan_target, Err(LosError::InvalidConfig(_))),
+            "non-finite target position must be rejected, got {nan_target:?}"
+        );
+        assert!(
+            pn_intercept_accel(Vec3::new(f64::NAN, 0.0, 0.0), vel, target, target_vel, &cfg)
+                .is_err()
+        );
+        assert!(
+            pn_intercept_accel(pos, Vec3::new(f64::NAN, 0.0, 0.0), target, target_vel, &cfg)
+                .is_err()
+        );
+        assert!(
+            pn_intercept_accel(pos, vel, target, Vec3::new(0.0, f64::INFINITY, 0.0), &cfg).is_err()
+        );
+    }
 }
