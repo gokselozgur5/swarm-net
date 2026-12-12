@@ -1,4 +1,6 @@
+from dataclasses import replace
 import math
+
 import pytest
 
 from swarm_net.safe_landing_scorer import (
@@ -42,3 +44,19 @@ def test_invalid_inputs_and_empty():
         score_candidate(LandingZoneCandidate(1, -1.0, 0.1, 3.0, 10.0), cfg)
     with pytest.raises(ValueError):
         select_best_zone([], cfg)
+
+
+def test_clearance_floor_stays_one_meter():
+    good = score_candidate(LandingZoneCandidate(1, 0.0, 0.0, 4.0, 0.0))
+    assert good.score == 1.0
+    assert good.feasible is True
+
+    half = replace(LandingScorerConfig(), min_clearance_m=0.5)
+    scored = score_candidate(LandingZoneCandidate(1, 0.0, 0.0, 0.5, 0.0), half)
+    assert scored.score == pytest.approx(0.875)
+    assert scored.feasible is True
+
+    for min_clearance_m, clearance_m in ((0.4, 0.4), (0.1, 0.1), (0.0, 0.0)):
+        cfg = replace(LandingScorerConfig(), min_clearance_m=min_clearance_m)
+        with pytest.raises(ValueError, match="min_clearance_m must be at least 0.5"):
+            score_candidate(LandingZoneCandidate(1, 0.0, 0.0, clearance_m, 0.0), cfg)
