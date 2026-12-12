@@ -147,4 +147,32 @@ mod tests {
         assert_eq!(s3.health, DcirHealthState::Critical);
         assert_eq!(s3.sample_count, 3);
     }
+
+    #[test]
+    fn rejects_non_finite_config() {
+        let mut tiny = LipoDcirEstimator::new(LipoDcirConfig {
+            min_delta_i_a: f64::NAN,
+            ..LipoDcirConfig::default()
+        });
+        assert_eq!(tiny.update(0.05, 0.1), None);
+
+        let mut ratios = LipoDcirEstimator::new(LipoDcirConfig {
+            degraded_ratio: f64::NAN,
+            critical_ratio: f64::NAN,
+            ..LipoDcirConfig::default()
+        });
+        assert_eq!(ratios.update(-0.5, 4.0), None);
+
+        let mut alpha = LipoDcirEstimator::new(LipoDcirConfig {
+            ewma_alpha: f64::NAN,
+            ..LipoDcirConfig::default()
+        });
+        assert_eq!(alpha.update(-0.1, 4.0), None);
+
+        let mut baseline = LipoDcirEstimator::new(LipoDcirConfig {
+            baseline_dcir_ohm: f64::NAN,
+            ..LipoDcirConfig::default()
+        });
+        assert_eq!(baseline.update(-0.5, 4.0), None);
+    }
 }
