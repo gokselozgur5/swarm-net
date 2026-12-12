@@ -12,6 +12,7 @@ from swarm_net.spectrum_radar import (
     detect_interference_spans,
     estimate_noise_floor,
     estimate_noise_mad_db,
+    score_channel,
 )
 
 
@@ -109,3 +110,12 @@ def test_classify_jammer_span_rejects_non_finite_wideband_min() -> None:
     assert classify_jammer_span(6e6, 20e6, RadarConfig()) == "wideband"
     with pytest.raises(ValueError):
         classify_jammer_span(6e6, 20e6, RadarConfig(wideband_min_hz=float("nan")))
+
+
+def test_score_channel_rejects_non_finite_persistence() -> None:
+    frame = SpectrumFrame(0.0, 2.4e9, 1e6, (-90.0,))
+    band = ChannelBand(1, 2.4e9 + 0.5e6, 1e6)
+    scored = score_channel(band, frame, -80.0, 0.0)
+    assert scored.clean_score == 1.0
+    with pytest.raises(ValueError):
+        score_channel(band, frame, -80.0, float("nan"))
