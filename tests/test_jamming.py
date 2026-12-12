@@ -48,8 +48,11 @@ class TestJammingAndRebid(unittest.TestCase):
 
     def test_jam_zone_attenuation_guards_non_finite_inputs(self) -> None:
         nan = float("nan")
-        self.assertEqual(JamZone("jz-nan-r", Vec3(0.0, 0.0, 0.0), radius=nan).attenuation_at(Vec3(0.0, 0.0, 0.0)), 0.0)
-        self.assertEqual(JamZone("jz-nan-p", Vec3(0.0, 0.0, 0.0), radius=10.0, peak_loss=nan).attenuation_at(Vec3(0.0, 0.0, 0.0)), 0.0)
+        point = Vec3(0.0, 0.0, 0.0)
+        with self.assertRaises(ValueError):
+            JamZone("jz-nan-r", Vec3(0.0, 0.0, 0.0), radius=nan).attenuation_at(point)
+        with self.assertRaises(ValueError):
+            JamZone("jz-nan-p", Vec3(0.0, 0.0, 0.0), radius=10.0, peak_loss=nan).attenuation_at(point)
         with self.assertRaises(ValueError):
             JamZone("jz-nan-d", Vec3(0.0, 0.0, 0.0), radius=10.0).attenuation_at(Vec3(nan, 0.0, 0.0))
 
