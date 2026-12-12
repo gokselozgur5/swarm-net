@@ -119,3 +119,9 @@ def test_hop_margin_db_rejects_nan_distance() -> None:
     with pytest.raises(ValueError):
         hop_margin_db(float("nan"), cfg)
 
+
+def test_hop_margin_db_rejects_non_finite_path_loss_exp() -> None:
+    assert hop_margin_db(100.0, ChainConfig()) == 21.0
+    with pytest.raises(ValueError):
+        hop_margin_db(100.0, ChainConfig(path_loss_exp=float("nan")))
+
