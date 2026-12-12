@@ -164,6 +164,8 @@ def evaluate_clearance_guard(
     validate_terrain_following_config(cfg)
     if not math.isfinite(radar.agl_m) or not math.isfinite(radar.min_forward_clearance_m):
         raise ValueError("radar AGL and forward clearance must be finite")
+    if not math.isfinite(profile.ground_speed_mps):
+        raise ValueError("ground_speed_mps must be finite")
     req_climb = 0.0
     speed = profile.ground_speed_mps
     for sample in profile.samples:
