@@ -53,6 +53,8 @@ def compute_time_of_fall(altitude_m: float, gravity_mps2: float, drag: float) ->
         raise ValueError("drag must be finite")
     if drag == float("inf"):
         raise ValueError("drag must be finite")
+    if drag == float("-inf"):
+        raise ValueError("drag must be finite")
     if math.isnan(altitude_m):
         raise ValueError("altitude_m must be finite")
     if math.isnan(gravity_mps2):
