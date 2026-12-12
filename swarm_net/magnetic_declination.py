@@ -107,8 +107,8 @@ def validate_geomagnetic_inputs(
     """Validate geodetic coordinates, decimal year, and geomagnetic model."""
     if not (math.isfinite(lat_deg) and -90.0 <= lat_deg <= 90.0):
         raise ValueError("lat_deg must be finite and in [-90, 90]")
-    if not (math.isfinite(lon_deg) and -180.0 <= lon_deg <= 360.0):
-        raise ValueError("lon_deg must be finite and in [-180, 360]")
+    if not (math.isfinite(lon_deg) and -180.0 <= lon_deg <= 180.0):
+        raise ValueError("lon_deg must be finite and in [-180, 180]")
     if not (math.isfinite(alt_km) and alt_km >= -50.0):
         raise ValueError("alt_km must be finite and >= -50.0")
     if not (math.isfinite(year) and model.min_year <= year <= model.max_year):
