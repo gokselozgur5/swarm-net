@@ -171,6 +171,8 @@ def evaluate_clearance_guard(
             raise ValueError("elevation_m must be finite")
         if not math.isfinite(sample.distance_m):
             raise ValueError("distance_m must be finite")
+    if not math.isfinite(pos.z):
+        raise ValueError("pos.z must be finite")
     req_climb = 0.0
     speed = profile.ground_speed_mps
     for sample in profile.samples:
