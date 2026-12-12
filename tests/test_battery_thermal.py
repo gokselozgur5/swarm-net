@@ -39,6 +39,14 @@ def test_compute_derating_factor_rejects_non_finite_derate_end_c() -> None:
         compute_derating_factor(70.0, ThermalThresholds(derate_end_c=float("nan")))
 
 
+def test_compute_derating_factor_rejects_non_finite_min_derate_factor() -> None:
+    assert compute_derating_factor(70.0) == pytest.approx(0.2)
+    assert compute_derating_factor(25.0) == pytest.approx(1.0)
+    assert compute_derating_factor(52.5) == pytest.approx(0.6)
+    with pytest.raises(ValueError):
+        compute_derating_factor(70.0, ThermalThresholds(min_derate_factor=float("nan")))
+
+
 def test_classify_thermal_alert_regimes() -> None:
     th = ThermalThresholds()
     assert classify_thermal_alert(35.0, th) == ThermalAlert.NOMINAL
