@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 import math
 
+from .angle_wrap_math import wrap_pi
+
 
 @dataclass(frozen=True)
 class CrabAngleResult:
@@ -10,10 +12,6 @@ class CrabAngleResult:
     crab_angle_rad: float
     ground_speed_mps: float
     clamped: bool
-
-
-def _wrap_pi(angle: float) -> float:
-    return (angle + math.pi) % math.tau - math.pi
 
 
 def compute_crab_angle(
@@ -36,7 +34,7 @@ def compute_crab_angle(
     clamped = abs(raw_sin) > 1.0
     sin_crab = max(-1.0, min(1.0, raw_sin))
     crab_angle_rad = math.asin(sin_crab)
-    heading_rad = _wrap_pi(desired_course_rad + crab_angle_rad)
+    heading_rad = wrap_pi(desired_course_rad + crab_angle_rad)
     ground_speed_mps = max(0.0, airspeed_mps * math.cos(crab_angle_rad) + v_tail)
     return CrabAngleResult(
         heading_rad=heading_rad,

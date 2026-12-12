@@ -1,3 +1,5 @@
+use crate::angle_wrap_math::wrap_pi;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrabAngleError {
     InvalidAirspeed,
@@ -31,14 +33,6 @@ pub(crate) fn validate_inputs(
     Ok(())
 }
 
-fn wrap_pi(angle: f64) -> f64 {
-    let mut a = (angle + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU);
-    if a < 0.0 {
-        a += std::f64::consts::TAU;
-    }
-    a - std::f64::consts::PI
-}
-
 /// Computes heading, crab angle, and ground speed for a desired course under wind.
 pub fn compute_crab_angle(
     desired_course_rad: f64,
@@ -59,7 +53,8 @@ pub fn compute_crab_angle(
     let clamped = raw_sin.abs() > 1.0;
     let sin_crab = raw_sin.clamp(-1.0, 1.0);
     let crab_angle_rad = sin_crab.asin();
-    let heading_rad = wrap_pi(desired_course_rad + crab_angle_rad);
+    let heading_rad = wrap_pi(desired_course_rad + crab_angle_rad)
+        .map_err(|_| CrabAngleError::NonFiniteInput)?;
     let ground_speed_mps = (airspeed_mps * crab_angle_rad.cos() + v_tail).max(0.0);
     Ok(CrabAngleResult {
         heading_rad,
