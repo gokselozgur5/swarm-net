@@ -236,6 +236,7 @@ def compute_dispersion_ellipse(
     var_iso = cfg.position_sigma_m ** 2 + (cfg.wind_sigma_mps * descent.total_descent_time_s) ** 2
     sx = release.velocity.x * cfg.deployment_drag_factor * cfg.delay_sigma_s
     sy = release.velocity.y * cfg.deployment_drag_factor * cfg.delay_sigma_s
+    _require_finite(wind_drift[0], "wind_drift_x")
     wx = wind_drift[0] * cfg.sink_sigma_fraction
     wy = wind_drift[1] * cfg.sink_sigma_fraction
     cxx = var_iso + sx * sx + wx * wx
