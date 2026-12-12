@@ -13,6 +13,11 @@ from swarm_net.models import DroneState, Vec3
 class TestCollisionAvoidance(unittest.TestCase):
     """Verify repulsion and separation vector invariants."""
 
+    def test_repulsion_magnitude_follows_separation_gap(self) -> None:
+        cfg = AvoidanceConfig(safe_distance=10.0, repulsion_gain=1.0, max_force=20.0)
+        vec = compute_pairwise_repulsion(Vec3(0.0, 0.0, 0.0), Vec3(4.0, 0.0, 0.0), cfg)
+        self.assertEqual(vec, Vec3(-6.0, 0.0, 0.0))
+
     def test_outside_safe_distance_returns_zero(self) -> None:
         cfg = AvoidanceConfig(safe_distance=5.0)
         vec = compute_pairwise_repulsion(Vec3(0.0, 0.0, 0.0), Vec3(6.0, 0.0, 0.0), cfg)
