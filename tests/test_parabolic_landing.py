@@ -392,3 +392,15 @@ def test_safe_polygon_signed_clearance_rejects_non_finite_x() -> None:
         zone.signed_clearance(float("nan"), 5.0)
     with pytest.raises(ValueError):
         zone.signed_clearance(float("inf"), 5.0)
+
+
+def test_safe_polygon_signed_clearance_rejects_non_finite_y() -> None:
+    zone = SafePolygonZone(
+        "p",
+        ((0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)),
+    )
+    assert zone.signed_clearance(5.0, 5.0) == 5.0
+    with pytest.raises(ValueError):
+        zone.signed_clearance(5.0, float("nan"))
+    with pytest.raises(ValueError):
+        zone.signed_clearance(5.0, float("inf"))
