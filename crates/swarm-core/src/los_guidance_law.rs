@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn wrap_pi_next_below_minus_pi_stays_in_half_open_range() {
-        let below = (-std::f64::consts::PI).next_down();
+        let below = f64::from_bits(0xC00921FB54442D19);
         let wrapped = wrap_pi(below);
         assert!(wrapped < std::f64::consts::PI);
         assert!(wrapped >= -std::f64::consts::PI);
