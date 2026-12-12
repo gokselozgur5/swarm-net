@@ -26,7 +26,7 @@ class ElevationGrid:
 
     def elevation_at(self, x: float, y: float) -> float:
         """Return bilinearly interpolated terrain elevation at (x, y)."""
-        if math.isnan(x) or math.isnan(y):
+        if not math.isfinite(x) or not math.isfinite(y):
             raise ValueError("x and y must be finite")
         rows = len(self.elevations)
         cols = len(self.elevations[0])
