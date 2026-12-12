@@ -37,3 +37,16 @@ def test_byte_budget_limits_batch() -> None:
     batch = queue.dequeue_budget(20)
     assert [pkt.packet_id for pkt in batch] == [1, 2]
     assert len(queue) == 1
+
+
+def test_dequeue_budget_rejects_non_finite_budget() -> None:
+    queue = MeshQosQueue(4)
+    queue.enqueue(QosPacket(1, QosPriority.COMMAND, b"abcd"))
+    with pytest.raises(ValueError):
+        queue.dequeue_budget(float("nan"))
+    assert len(queue) == 1
+    assert queue.dequeue_budget(3) == []
+    assert len(queue) == 1
+    batch = queue.dequeue_budget(8)
+    assert [pkt.packet_id for pkt in batch] == [1]
+    assert len(queue) == 0
