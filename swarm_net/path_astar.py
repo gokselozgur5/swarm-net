@@ -18,6 +18,8 @@ class SphereObstacle:
     radius: float
 
     def __post_init__(self) -> None:
+        if not self.center.is_finite():
+            raise ValueError(f"center must be finite, got {self.center}")
         if not math.isfinite(self.radius):
             raise ValueError(f"radius must be finite, got {self.radius}")
 
