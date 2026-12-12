@@ -261,6 +261,8 @@ def _compile_sweep_plan(
     for nxt in points[1:]:
         dx, dy = nxt.x - cur.x, nxt.y - cur.y
         base_len = math.hypot(dx, dy)
+        if 0.0 < base_len <= 1e-9:
+            raise ValueError("segment length must exceed 1e-9")
         if base_len <= 1e-9:
             continue
         trk = math.atan2(dy, dx)
