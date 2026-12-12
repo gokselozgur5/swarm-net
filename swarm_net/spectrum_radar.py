@@ -179,6 +179,8 @@ def detect_interference_spans(
     cfg: RadarConfig = RadarConfig(),
 ) -> list[InterferenceSpan]:
     """Extract contiguous interference bands above the noise floor margin."""
+    if not math.isfinite(cfg.interference_margin_db):
+        raise ValueError("interference_margin_db must be finite")
     threshold = noise_floor_dbm + cfg.interference_margin_db
     total_span_hz = len(frame.powers_dbm) * frame.bin_width_hz
     spans: list[InterferenceSpan] = []
