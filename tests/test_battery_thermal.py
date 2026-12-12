@@ -80,6 +80,17 @@ def test_classify_thermal_alert_rejects_non_finite_critical_c() -> None:
         classify_thermal_alert(70.0, ThermalThresholds(critical_c=float("nan")))
 
 
+def test_classify_thermal_alert_rejects_inverted_alert_order() -> None:
+    assert classify_thermal_alert(70.0) == ThermalAlert.CRITICAL
+    inverted = replace(
+        ThermalThresholds(),
+        critical_c=90.0,
+        runaway_c=60.0,
+    )
+    with pytest.raises(ValueError, match="thermal alert thresholds must be ordered"):
+        classify_thermal_alert(70.0, inverted)
+
+
 def test_classify_thermal_alert_rejects_non_finite_derate_start_c() -> None:
     assert classify_thermal_alert(50.0) == ThermalAlert.DERATED
     assert classify_thermal_alert(70.0) == ThermalAlert.CRITICAL
