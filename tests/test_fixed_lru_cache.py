@@ -8,6 +8,16 @@ def test_zero_capacity_raises() -> None:
         FixedLruCache(0)
 
 
+def test_non_finite_capacity_rejected_and_capacity_two_still_evicts() -> None:
+    with pytest.raises(ValueError, match="capacity must be finite"):
+        FixedLruCache(float("nan"))
+    cache: FixedLruCache[str, int] = FixedLruCache(2)
+    assert cache.put("a", 1) is None
+    assert cache.put("b", 2) is None
+    assert cache.put("c", 3) == ("a", 1)
+    assert len(cache) == 2
+
+
 def test_put_get_and_lru_eviction() -> None:
     cache: FixedLruCache[str, int] = FixedLruCache(2)
     assert cache.put("a", 1) is None
