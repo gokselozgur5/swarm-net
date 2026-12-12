@@ -42,6 +42,8 @@ def compute_takeoff_roll(cfg: TakeoffConfig) -> TakeoffResult:
     weight_n = cfg.mass_kg * GRAVITY_MPS2
     v_stall = math.sqrt(2.0 * weight_n / (cfg.air_density_kg_m3 * cfg.wing_area_m2 * cfg.cl_max))
     v_liftoff = LIFTOFF_STALL_FACTOR * v_stall
+    if cfg.headwind_mps > v_liftoff:
+        raise ValueError("headwind_mps must not exceed liftoff airspeed")
     v_ground = max(v_liftoff - cfg.headwind_mps, 0.0)
     drag_slope_n = weight_n * (cfg.rolling_friction * math.cos(cfg.slope_rad) + math.sin(cfg.slope_rad))
     net_accel = (cfg.thrust_n - drag_slope_n) / cfg.mass_kg
