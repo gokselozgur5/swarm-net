@@ -85,3 +85,14 @@ def test_drift_compensator_rejects_non_finite_speed_cap() -> None:
         DriftCompensator(nan_field, 0.5).compensate_velocity(
             Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
         )
+
+
+def test_sample_rejects_non_finite_gust_frequency() -> None:
+    amp = Vec3(2.0, 0.0, 0.0)
+    pos = Vec3(0.0, 0.0, 0.0)
+    finite = WindField(WindConfig(gust_amplitude=amp)).sample(pos, 1.0)
+    assert finite.x == 2.0
+    with pytest.raises(ValueError, match="finite"):
+        WindField(
+            WindConfig(gust_amplitude=amp, gust_frequency_hz=float("nan"))
+        ).sample(pos, 1.0)
