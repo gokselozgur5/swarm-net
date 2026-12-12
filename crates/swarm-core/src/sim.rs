@@ -129,7 +129,11 @@ impl SwarmSimulator {
                     } else {
                         Vec3::default()
                     };
+                } else {
+                    next_states[i].pref_vel = Vec3::default();
                 }
+            } else {
+                next_states[i].pref_vel = Vec3::default();
             }
             let orca_v = orca_step(&next_states[i], &neighbors, self.config.orca_horizon);
             let rep = separation_vector(next_states[i].pos, &neighbor_pos, self.config.avoidance);
