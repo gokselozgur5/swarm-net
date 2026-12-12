@@ -97,3 +97,15 @@ def test_rejects_non_positive_min_delta_i() -> None:
     neg = LipoDcirEstimator(replace(LipoDcirConfig(), min_delta_i_a=-1.0))
     with pytest.raises(ValueError, match="min_delta_i_a must be positive"):
         neg.update(0.05, 1.0)
+
+
+def test_rejects_inverted_health_ratios() -> None:
+    snap = LipoDcirEstimator().update(0.085, 2.0)
+    assert snap is not None
+    assert snap.health == DcirHealthState.DEGRADED
+
+    inverted = LipoDcirEstimator(
+        replace(LipoDcirConfig(), degraded_ratio=2.5, critical_ratio=1.5)
+    )
+    with pytest.raises(ValueError, match="DCIR health ratios must be ordered"):
+        inverted.update(0.085, 2.0)
