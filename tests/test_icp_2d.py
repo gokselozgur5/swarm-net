@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from swarm_net.icp_2d import ICPConfig, best_fit_transform, icp_2d
+from swarm_net.icp_2d import ICPConfig, best_fit_transform, find_nearest_neighbors, icp_2d
 
 
 def test_best_fit_transform_exact() -> None:
@@ -46,3 +46,10 @@ def test_icp_2d_rejects_non_finite():
         icp_2d(np.array([[np.nan, 0.0], [1.0, 0.0]]), valid)
     with pytest.raises(ValueError, match="finite"):
         icp_2d(valid, np.array([[0.0, np.inf], [1.0, 0.0]]))
+
+
+def test_find_nearest_neighbors_keeps_first_on_equal_distance() -> None:
+    source = np.array([[0.0, 0.0]])
+    target = np.array([[1.0, 0.0], [-1.0, 0.0]])
+    _, indices, _ = find_nearest_neighbors(source, target, max_distance=1.0)
+    assert indices.tolist() == [0]
