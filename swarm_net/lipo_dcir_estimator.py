@@ -68,6 +68,8 @@ class LipoDcirEstimator:
             raise ValueError("non-finite LiPo DCIR config")
         if self._config.ewma_alpha < 0.0:
             raise ValueError("ewma_alpha must be non-negative")
+        if self._config.ewma_alpha > 1.0:
+            raise ValueError("ewma_alpha must be at most 1")
         r_sample = self._valid_step(delta_v, delta_i)
         if r_sample is None:
             return None
