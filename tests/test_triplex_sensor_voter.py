@@ -3,7 +3,7 @@
 import math
 import pytest
 
-from swarm_net.triplex_sensor_voter import ChannelStatus, TriplexVoter, VoterConfig
+from swarm_net.triplex_sensor_voter import ChannelStatus, TriplexVoter, VoteResult, VoterConfig
 
 
 def test_nominal_median_and_nan_rejection() -> None:
@@ -24,6 +24,24 @@ def test_fault_isolation_and_recovery() -> None:
     voter.vote([10.0, 10.1, 10.0])
     rec = voter.vote([10.0, 10.1, 10.0])
     assert rec.statuses[2] == ChannelStatus.HEALTHY
+
+
+def test_nan_recovery_threshold_rejected() -> None:
+    voter = TriplexVoter(VoterConfig(fault_threshold=1, recovery_threshold=1))
+    first = voter.vote((0.0, 0.0, 100.0))
+    assert first == VoteResult(
+        value=0.0,
+        active_channels=3,
+        statuses=(ChannelStatus.HEALTHY, ChannelStatus.HEALTHY, ChannelStatus.ISOLATED),
+    )
+    second = voter.vote((0.0, 0.0, 0.0))
+    assert second == VoteResult(
+        value=0.0,
+        active_channels=2,
+        statuses=(ChannelStatus.HEALTHY, ChannelStatus.HEALTHY, ChannelStatus.HEALTHY),
+    )
+    with pytest.raises(ValueError, match="Invalid voter configuration"):
+        TriplexVoter(VoterConfig(fault_threshold=1, recovery_threshold=float("nan")))
 
 
 def test_invalid_config_and_all_nan_error() -> None:
