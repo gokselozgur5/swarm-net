@@ -82,3 +82,14 @@ def test_nonfinite_inputs_do_not_corrupt_state() -> None:
     assert (ctrl.state.roll_rad, ctrl.state.pitch_rad, ctrl.state.yaw_rad) == prev
     yaw_cmd, pitch_cmd = ctrl.compute_target_angles((0.0, 0.0, 0.0), (float("nan"), 1.0, 0.0))
     assert math.isfinite(yaw_cmd) and math.isfinite(pitch_cmd)
+
+
+def test_compute_target_angles_rejects_subthreshold_horizontal_offset() -> None:
+    north = (1.5707963267948966, 0.0)
+    coincident = (0.0, 0.0)
+    origin = (0.0, 0.0, 0.0)
+    assert GimbalController().compute_target_angles(origin, (0.0, 1e-5, 0.0)) == pytest.approx(north)
+    assert GimbalController().compute_target_angles(origin, (0.0, 1.000001e-6, 0.0)) == pytest.approx(north)
+    assert GimbalController().compute_target_angles(origin, (0.0, 0.0, 0.0)) == pytest.approx(coincident)
+    with pytest.raises(ValueError, match="horizontal distance must exceed 1e-6"):
+        GimbalController().compute_target_angles(origin, (0.0, 1e-6, 0.0))
