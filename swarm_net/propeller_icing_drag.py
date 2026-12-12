@@ -41,6 +41,8 @@ def estimate_icing_drag(
         config.icing_temp_upper_c
     ):
         raise ValueError("icing temperature band must be finite")
+    if config.icing_temp_lower_c > config.icing_temp_upper_c:
+        raise ValueError("icing temperature band must be ordered")
     if not math.isfinite(config.accretion_rate_coeff):
         raise ValueError("accretion_rate_coeff must be finite")
     if config.accretion_rate_coeff < 0.0:
