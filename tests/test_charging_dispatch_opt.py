@@ -85,6 +85,23 @@ def test_negative_soc_is_rejected() -> None:
         )
 
 
+def test_soc_above_one_is_rejected() -> None:
+    docks = [ChargingDock(7, (10.0, 0.0), 1)]
+    cfg = DispatchConfig(max_soc=2.0)
+    low = optimize_charging_dispatch(
+        [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)], docks, cfg
+    )
+    assert low.assignments[0].cost == 18.0
+    full = optimize_charging_dispatch(
+        [DroneChargeDemand(1, (0.0, 0.0), 1.0, 1.0)], docks, cfg
+    )
+    assert full.assignments[0].cost == 10.0
+    with pytest.raises(ValueError, match="soc must not exceed 1"):
+        optimize_charging_dispatch(
+            [DroneChargeDemand(1, (0.0, 0.0), 1.5, 1.0)], docks, cfg
+        )
+
+
 def test_non_finite_config_raises() -> None:
     demands = [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)]
     docks = [ChargingDock(7, (10.0, 0.0), 1)]
