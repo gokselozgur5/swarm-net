@@ -24,6 +24,8 @@ class PlaneModel:
 
     def tilt_deg(self) -> float:
         """Return angle in degrees between upward plane normal and +Z."""
+        if not math.isfinite(self.normal.z):
+            raise ValueError("plane normal z must be finite")
         clamped = max(-1.0, min(1.0, self.normal.z))
         return math.degrees(math.acos(clamped))
 
