@@ -1,7 +1,7 @@
 import math
 import pytest
 
-from swarm_net.wind_gust_detector import WindGustConfig, WindGustDetector
+from swarm_net.wind_gust_detector import WindGustConfig, WindGustDetector, WindGustStatus
 
 
 def test_rejects_invalid_config_and_samples() -> None:
@@ -41,3 +41,21 @@ def test_detects_sustained_gust_and_latches() -> None:
     det.clear_latch()
     st3 = det.update(4.0)
     assert not st3.alert_latched
+
+
+def _feed(samples: list[float]) -> WindGustStatus:
+    det = WindGustDetector()
+    status = det.update(samples[0])
+    for sample in samples[1:]:
+        status = det.update(sample)
+    return status
+
+
+def test_rejects_mean_at_or_below_1e_9() -> None:
+    assert _feed([0.0]) == WindGustStatus(0.0, 0.0, 0.0, 1.0, 0.0, False, False)
+    with pytest.raises(ValueError, match="mean speed must exceed 1e-9"):
+        _feed([0.0, 2e-9])
+    assert _feed([0.0, 2.000002e-9]) == WindGustStatus(
+        1.000001e-9, 1.000001e-9, 2.000002e-9, 2.0, 1.0, True, False
+    )
+    assert _feed([0.0, 2e-8]) == WindGustStatus(1e-8, 1e-8, 2e-8, 2.0, 1.0, True, False)
