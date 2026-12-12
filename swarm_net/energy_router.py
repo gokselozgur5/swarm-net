@@ -129,6 +129,8 @@ def select_handoff_candidate(
     cfg: EnergyRouterConfig = EnergyRouterConfig(),
 ) -> str | None:
     """Pick the alive candidate with highest feasible Wh margin for target."""
+    if not math.isfinite(cfg.min_handoff_margin_wh):
+        raise ValueError("min_handoff_margin_wh must be finite")
     viable: list[tuple[float, str]] = []
     for cand in candidates:
         if not cand.alive or cand.node_id == current.node_id:
