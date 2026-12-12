@@ -1,5 +1,6 @@
 """Predictive failover telemetry trend analyzer for swarm links."""
 
+import math
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
@@ -61,6 +62,14 @@ class PredictiveFailoverAnalyzer:
 
     def record(self, drone_id: str, sample: TelemetrySample) -> None:
         """Append a telemetry sample to the drone's sliding window."""
+        fields = (
+            sample.timestamp,
+            sample.battery_pct,
+            sample.rssi_dbm,
+            sample.packet_loss,
+        )
+        if not all(math.isfinite(value) for value in fields):
+            raise ValueError("telemetry sample fields must be finite")
         self._history[drone_id].append(sample)
 
     def evaluate(self, drone_id: str) -> FailoverPrediction:
