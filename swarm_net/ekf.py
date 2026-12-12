@@ -67,6 +67,8 @@ class EKF6State:
         R = np.asarray(R_pos, dtype=float).reshape(3, 3)
         if not np.all(np.isfinite(z)):
             raise ValueError("position must be finite")
+        if not np.all(np.isfinite(R)):
+            raise ValueError("position covariance must be finite")
         return self._update(z, H, R)
 
     def update_velocity(self, z_vel: np.ndarray, R_vel: np.ndarray) -> np.ndarray:
