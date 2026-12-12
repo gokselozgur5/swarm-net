@@ -35,3 +35,12 @@ def test_tracks_constant_velocity_and_lookahead():
     assert abs(tracker.state.velocity - vel) < 0.05
     future = tracker.lookahead(4, dt)
     assert abs(future.position - (tracker.state.position + vel * 2.0)) < 0.1
+
+
+def test_lookahead_rejects_non_finite_steps():
+    tracker = AlphaBetaTracker(0.5, 0.1)
+    tracker.update(0.0, 1.0)
+    tracker.update(1.0, 1.0)
+    assert tracker.lookahead(1, 1.0).position == 0.6
+    with pytest.raises(ValueError):
+        tracker.lookahead(float("nan"), 1.0)
