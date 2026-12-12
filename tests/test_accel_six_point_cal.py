@@ -67,3 +67,17 @@ def test_correct_rejects_non_finite_sample() -> None:
     assert finite == AccelSample(x=9.81, y=0.0, z=0.0)
     with pytest.raises(ValueError):
         correct(cal, AccelSample(float("nan"), 0.0, 0.0))
+
+
+def test_correct_rejects_non_finite_scale() -> None:
+    """A NaN scale must not divide the corrected axis into NaN."""
+    finite = correct(
+        AccelCal(0.0, 0.0, 0.0, 1.0, 1.0, 1.0),
+        AccelSample(9.81, 0.0, 0.0),
+    )
+    assert finite == AccelSample(x=9.81, y=0.0, z=0.0)
+    with pytest.raises(ValueError):
+        correct(
+            AccelCal(0.0, 0.0, 0.0, float("nan"), 1.0, 1.0),
+            AccelSample(9.81, 0.0, 0.0),
+        )
