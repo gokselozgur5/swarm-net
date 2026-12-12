@@ -83,6 +83,8 @@ class TensionEstimate:
 
 def compute_total_swing_rad(theta_x_rad: float, theta_y_rad: float) -> float:
     """Return total cone angle from vertical for 2-axis pendulum angles."""
+    if not math.isfinite(theta_x_rad) or not math.isfinite(theta_y_rad):
+        raise ValueError("swing angles must be finite")
     cos_cone = max(-1.0, min(1.0, math.cos(theta_x_rad) * math.cos(theta_y_rad)))
     return math.acos(cos_cone)
 
