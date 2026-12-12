@@ -514,4 +514,22 @@ mod tests {
             assert_eq!(after_shift.severity, WakeSeverity::Clear);
         }
     }
+
+    #[test]
+    fn classify_wake_severity_rejects_non_finite_velocity() {
+        let cfg = WakeConfig::default();
+        assert_ne!(
+            classify_wake_severity(f64::NAN, false, &cfg),
+            WakeSeverity::Clear,
+            "non-finite induced speed must not be Clear"
+        );
+        assert_eq!(
+            classify_wake_severity(cfg.severe_velocity_mps, false, &cfg),
+            WakeSeverity::Severe
+        );
+        assert_eq!(
+            classify_wake_severity(0.1, true, &cfg),
+            WakeSeverity::Caution
+        );
+    }
 }
