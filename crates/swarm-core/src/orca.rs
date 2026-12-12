@@ -167,7 +167,10 @@ fn lp3(planes: &[Plane], radius: f64, opt: Vec3, direction_opt: bool, result: &m
     planes.len()
 }
 
-fn slide_along_tight_planes(planes: &[Plane], radius: f64, velocity: Vec3) -> Vec3 {
+fn slide_along_tight_planes(planes: &[Plane], radius: f64, opt: Vec3, velocity: Vec3) -> Vec3 {
+    if velocity.norm() >= 1.0 || opt.norm() <= 1.0 {
+        return velocity;
+    }
     let room = radius * radius - velocity.dot(velocity);
     if room <= 1e-8 {
         return velocity;
@@ -352,7 +355,7 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
     if failed < planes.len() {
         lp4(&planes, failed, agent.max_speed, &mut velocity);
     }
-    slide_along_tight_planes(&planes, agent.max_speed, velocity)
+    slide_along_tight_planes(&planes, agent.max_speed, agent.pref_vel, velocity)
 }
 
 #[cfg(test)]
