@@ -36,6 +36,15 @@ def test_nan_chi2_threshold_raises_and_finite_cases_hold() -> None:
         GpsSpoofDetector(SpoofConfig(chi2_threshold=float("nan"))).evaluate(anomaly)
 
 
+def test_nan_max_velocity_delta_raises_and_finite_cases_hold() -> None:
+    mismatch = GpsSample((0.0, 0.0, 0.0), 1.0, (20.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 1.0)
+    nominal = GpsSample((0.0, 0.0, 0.0), 1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 1.0)
+    assert GpsSpoofDetector().evaluate(mismatch) == SpoofStatus.VELOCITY_MISMATCH
+    assert GpsSpoofDetector().evaluate(nominal) == SpoofStatus.NOMINAL
+    with pytest.raises(ValueError):
+        GpsSpoofDetector(SpoofConfig(max_velocity_delta_mps=float("nan"))).evaluate(mismatch)
+
+
 def test_non_finite_guards() -> None:
     det = GpsSpoofDetector()
     assert det.evaluate(_nominal(pos_std_m=math.nan)) == SpoofStatus.INVALID_INPUT
