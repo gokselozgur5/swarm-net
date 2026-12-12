@@ -93,6 +93,24 @@ def test_negative_accretion_rate_coeff_raises():
         )
 
 
+def test_inverted_icing_temperature_band_raises():
+    est = estimate_icing_drag(
+        lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.5
+    )
+    assert est.ice_thickness_mm == 0.08
+    cfg = replace(
+        IcingDragConfig(), icing_temp_lower_c=2.0, icing_temp_upper_c=-20.0
+    )
+    with pytest.raises(ValueError, match="icing temperature band must be ordered"):
+        estimate_icing_drag(
+            lwc_g_m3=1.0,
+            exposure_s=60.0,
+            temp_c=0.0,
+            base_hover_margin=0.5,
+            config=cfg,
+        )
+
+
 def test_negative_drag_penalty_coeff_raises():
     est = estimate_icing_drag(
         lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.5
