@@ -59,3 +59,14 @@ def test_evaluate_intruder_rejects_nonfinite_warn_distance():
     assert evaluate_intruder(own, still, intruder, warn_distance=50.0) is None
     with pytest.raises(ValueError, match="finite"):
         evaluate_intruder(own, still, intruder, warn_distance=float("nan"))
+
+
+def test_evaluate_intruder_rejects_nonfinite_critical_distance():
+    own = Vec3(0.0, 0.0, 0.0)
+    still = Vec3(0.0, 0.0, 0.0)
+    intruder = AdsbBroadcast("c", Vec3(5.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
+    alert = evaluate_intruder(own, still, intruder, critical_distance=20.0)
+    assert alert is not None
+    assert alert.severity == "CRITICAL"
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_intruder(own, still, intruder, critical_distance=float("nan"))
