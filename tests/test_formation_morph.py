@@ -6,6 +6,7 @@ import pytest
 from swarm_net.formation_morph import (
     FormationAgent,
     MorphConfig,
+    _resolve_step_collisions,
     assign_formation_roles,
     compute_corridor_slots,
     morph_formation,
@@ -110,3 +111,24 @@ def test_non_finite_corridor_width_and_min_separation_rejected() -> None:
                 {"a": Vec3(1.0, 0.0, 0.0)},
                 min_separation=bad,
             )
+
+
+def _pair_at(d: float) -> tuple[dict[str, Vec3], float]:
+    return _resolve_step_collisions({"a": Vec3(0.0, 0.0, 0.0), "b": Vec3(d, 0.0, 0.0)}, 1.0)
+
+
+def test_pair_gap_at_or_below_1e_9_rejected() -> None:
+    pos, min_dist = _pair_at(0.0)
+    assert (pos["a"].x, pos["a"].y, pos["a"].z) == (0.0, -0.500001, 0.0)
+    assert (pos["b"].x, pos["b"].y, pos["b"].z) == (0.0, 0.500001, 0.0)
+    assert min_dist == 1.000002
+    with pytest.raises(ValueError, match="pair separation must exceed 1e-9"):
+        _pair_at(1e-9)
+    pos, min_dist = _pair_at(1.000001e-9)
+    assert (pos["a"].x, pos["a"].y, pos["a"].z) == (-0.5000009994999995, 0.0, 0.0)
+    assert (pos["b"].x, pos["b"].y, pos["b"].z) == (0.5000010005000005, 0.0, 0.0)
+    assert min_dist == 1.000002
+    pos, min_dist = _pair_at(1e-8)
+    assert (pos["a"].x, pos["a"].y, pos["a"].z) == (-0.500000995, 0.0, 0.0)
+    assert (pos["b"].x, pos["b"].y, pos["b"].z) == (0.500001005, 0.0, 0.0)
+    assert min_dist == 1.0000019999999998
