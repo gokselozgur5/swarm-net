@@ -243,6 +243,15 @@ def test_dispersion_ellipse_area_rejects_non_finite_semi_major() -> None:
         _ = DispersionEllipse(0.0, 0.0, float("inf"), 5.0, 0.0).area_m2
 
 
+def test_dispersion_ellipse_area_rejects_non_finite_semi_minor() -> None:
+    locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
+    assert locked.area_m2 == pytest.approx(math.pi * 10 * 5)
+    with pytest.raises(ValueError):
+        _ = DispersionEllipse(0.0, 0.0, 10.0, float("nan"), 0.0).area_m2
+    with pytest.raises(ValueError):
+        _ = DispersionEllipse(0.0, 0.0, 10.0, float("inf"), 0.0).area_m2
+
+
 def test_safe_zone_evaluation_checks_full_2_sigma_footprint_and_hazards() -> None:
     cfg = ParachuteConfig(wind_sigma_mps=0.5, position_sigma_m=1.0, delay_sigma_s=0.0, sink_sigma_fraction=0.0)
     pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 50.0), Vec3(0.0, 0.0, 0.0)), cfg=cfg)
