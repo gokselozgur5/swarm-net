@@ -97,6 +97,8 @@ def radec_to_unit_vector(ra_deg: float, dec_deg: float) -> Vec3:
 def quaternion_to_matrix(quat: Quat) -> Mat3:
     """Convert unit quaternion (w, x, y, z) to a 3x3 proper rotation matrix."""
     w, x, y, z = quat
+    if not (math.isfinite(w) and math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
+        raise ValueError("quaternion must be finite")
     xx, yy, zz = x * x, y * y, z * z
     xy, xz, yz = x * y, x * z, y * z
     wx, wy, wz = w * x, w * y, w * z
