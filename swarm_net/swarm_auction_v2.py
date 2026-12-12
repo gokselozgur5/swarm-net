@@ -254,6 +254,8 @@ def solve_marginal_auction(
 ) -> AuctionResult:
     """Allocate tasks iteratively to maximize marginal bundle net value."""
     cfg = config or AuctionConfig()
+    if not math.isfinite(cfg.max_bundle_size):
+        raise ValueError("max_bundle_size must be finite")
     active_agents = {a.agent_id: a for a in agents if a.alive}
     bundles: dict[str, list[AuctionTask]] = {aid: [] for aid in active_agents}
     current_bids: dict[str, BundleBid | None] = {aid: None for aid in active_agents}
