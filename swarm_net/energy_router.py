@@ -48,6 +48,8 @@ def wind_adjusted_ground_speed(
     cruise_speed_mps: float,
 ) -> float:
     """Compute effective ground speed along direction under a 3D wind vector."""
+    if not math.isfinite(cruise_speed_mps):
+        raise ValueError("cruise_speed_mps must be finite")
     if cruise_speed_mps <= 0.0:
         raise ValueError("cruise_speed_mps must be positive")
     dist = math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2)
