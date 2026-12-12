@@ -34,6 +34,16 @@ def test_tiny_negative_declination_wraps_north_to_zero() -> None:
     assert heading < math.tau
 
 
+def test_non_finite_min_horiz_norm_raises_and_default_floor_holds() -> None:
+    weak = TiltCompCompass(TiltCompConfig(min_horiz_norm=float("nan")))
+    with pytest.raises(ValueError):
+        weak.estimate((1e-9, 0.0, 0.0), 0.0, 0.0)
+
+    strong = TiltCompCompass().estimate((1.0, 0.0, 0.0), 0.0, 0.0)
+    assert strong.heading_rad == 0.0
+    assert strong.horiz_norm == 1.0
+
+
 def test_declination_and_error_guards() -> None:
     c = TiltCompCompass(TiltCompConfig(declination_rad=-0.2, min_horiz_norm=1e-3))
     out = c.estimate((1.0, 0.0, 0.0), 0.0, 0.0)
