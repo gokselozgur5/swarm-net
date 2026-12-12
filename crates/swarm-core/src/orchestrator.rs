@@ -36,8 +36,10 @@ impl Default for OrchestratorConfig {
 pub enum OrchestratorError {
     CapacityReached,
     DuplicateDrone(u32),
+    DuplicateTask(u32),
     DroneNotFound(u32),
     InvalidPhaseTransition,
+    InvalidTelemetry,
 }
 
 /// Tracked state of a single drone in the orchestrator.
@@ -101,6 +103,13 @@ impl SwarmOrchestrator {
 
     /// Assigns a task to an available drone and transitions it to Takeoff.
     pub fn assign_task(&mut self, drone_id: u32, task_id: u32) -> Result<(), OrchestratorError> {
+        if self
+            .drones
+            .iter()
+            .any(|d| d.id != drone_id && d.assigned_task == Some(task_id))
+        {
+            return Err(OrchestratorError::DuplicateTask(task_id));
+        }
         let drone = self
             .drones
             .iter_mut()
@@ -131,6 +140,7 @@ impl SwarmOrchestrator {
                 )
             {
                 drone.phase = MissionPhase::Returning;
+                drone.assigned_task = None;
             }
         }
         self.tick_count
@@ -155,6 +165,13 @@ impl SwarmOrchestrator {
         position: Vec3,
         battery_soc: f64,
     ) -> Result<(), OrchestratorError> {
+        if !position.x.is_finite()
+            || !position.y.is_finite()
+            || !position.z.is_finite()
+            || !battery_soc.is_finite()
+        {
+            return Err(OrchestratorError::InvalidTelemetry);
+        }
         let drone = self.drone_mut(drone_id)?;
         drone.position = position;
         drone.battery_soc = battery_soc.clamp(0.0, 1.0);
@@ -172,7 +189,10 @@ impl SwarmOrchestrator {
             return Err(OrchestratorError::InvalidPhaseTransition);
         }
         drone.phase = next;
-        if next == MissionPhase::Landed {
+        if matches!(
+            next,
+            MissionPhase::Landed | MissionPhase::Returning | MissionPhase::Emergency
+        ) {
             drone.assigned_task = None;
         }
         Ok(())
