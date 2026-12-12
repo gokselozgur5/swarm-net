@@ -121,3 +121,13 @@ def test_sample_rejects_non_finite_gust_amplitude() -> None:
         WindField(
             WindConfig(gust_amplitude=Vec3(float("nan"), 0.0, 0.0))
         ).sample(pos, 1.0)
+
+
+def test_sample_rejects_non_finite_base_wind() -> None:
+    pos = Vec3(0.0, 0.0, 0.0)
+    finite = WindField(WindConfig(base_wind=Vec3(3.0, 0.0, 0.0))).sample(pos, 0.0)
+    assert finite.x == 3.0
+    with pytest.raises(ValueError, match="finite"):
+        WindField(
+            WindConfig(base_wind=Vec3(float("nan"), 0.0, 0.0))
+        ).sample(pos, 0.0)
