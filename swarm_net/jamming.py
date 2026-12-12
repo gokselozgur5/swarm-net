@@ -19,7 +19,13 @@ class JamZone:
 
     def attenuation_at(self, point: Vec3) -> float:
         """Return packet-loss probability [0.0, 1.0] at the given coordinate."""
-        if not (math.isfinite(self.radius) and math.isfinite(self.peak_loss)) or self.radius <= 0.0:
+        if (
+            not self.center.is_finite()
+            or not math.isfinite(self.radius)
+            or not math.isfinite(self.peak_loss)
+        ):
+            raise ValueError("jam zone must be finite")
+        if self.radius <= 0.0:
             return 0.0
         if not point.is_finite():
             raise ValueError("sample point must be finite")
