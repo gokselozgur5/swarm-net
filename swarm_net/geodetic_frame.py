@@ -90,6 +90,7 @@ def wrap_lon_deg(lon_deg: float) -> float:
 
 def prime_vertical_radius(lat_rad: float) -> float:
     """Return WGS84 prime vertical radius of curvature N(phi) in meters."""
+    _require_finite(lat_rad, "lat_rad")
     sin_lat = math.sin(lat_rad)
     return WGS84_A_M / math.sqrt(1.0 - WGS84_E2 * sin_lat * sin_lat)
 
