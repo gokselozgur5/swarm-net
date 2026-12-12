@@ -233,18 +233,18 @@ pub mod obb_2d_sat_collision;
 pub mod obstacle_cylinder_avoid;
 pub mod optical_beacon;
 pub mod optical_flow;
-pub mod patrol_flyoff;
-pub mod patrol_flyover;
-pub mod patrol_flypast;
-pub mod patrol_flyway;
-pub mod patrol_flywheel;
-pub mod patrol_flywire;
-pub mod patrol_flywise;
-pub mod patrol_flywolf;
-pub mod patrol_flyworm;
-pub mod patrol_flywort;
-pub mod patrol_flywound;
-pub mod patrol_flywoven;
+pub mod optical_flow_odometry;
+pub mod orca;
+pub mod orchestrator;
+pub mod ota;
+pub mod packet_bloom_filter;
+pub mod parabolic_landing;
+pub mod parachute_deploy_logic;
+pub mod param_hash_sync;
+pub mod particle_resample_sys;
+pub mod path_astar;
+pub mod patrol_accept;
+pub mod patrol_after;
 pub mod patrol_flywrap;
 pub mod patrol_flywright;
 pub mod patrol_flywrite;
@@ -807,7 +807,7 @@ pub use gps_spoof_detector::{
 pub mod patrol_alight;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod patrol_accept;
+pub mod patrol_flywound;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod patrol_fetch;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -861,7 +861,7 @@ pub mod patrol_closure;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
-pub mod parachute_deploy_logic;
+pub mod patrol_flywise;
 pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
@@ -891,7 +891,7 @@ pub mod patrol_dock;
 pub mod patrol_fling;
 pub mod patrol_aim_heading;
 pub mod patrol_flock;
-pub mod path_astar;
+pub mod patrol_flywort;
 pub mod patrol_creep;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod patrol_flip;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod optical_flow_odometry;
+pub mod patrol_flyoff;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod orca;
+pub mod patrol_flyover;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -969,13 +969,13 @@ pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod packet_bloom_filter;
+pub mod patrol_flywheel;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 pub mod patrol_fire;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod ota;
+pub mod patrol_flyway;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod patrol_ferry;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod orchestrator;
+pub mod patrol_flypast;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod patrol_catch;
 pub use goertzel_tone_detector::{
@@ -1001,19 +1001,19 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod param_hash_sync;
+pub mod patrol_flywolf;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod parabolic_landing;
+pub mod patrol_flywire;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod patrol_after;
+pub mod patrol_flywoven;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod particle_resample_sys;
+pub mod patrol_flyworm;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
