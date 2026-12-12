@@ -130,3 +130,15 @@ def test_classify_rejects_non_finite_moderate_shear_threshold() -> None:
             0.0,
             ShearThresholds(moderate_shear_s=float("nan")),
         )
+
+
+def test_classify_rejects_non_finite_gust_delta_threshold() -> None:
+    assert classify_wind_shear(0.0, 7.0) is ShearAlertLevel.MODERATE
+    assert classify_wind_shear(0.06, 0.0) is ShearAlertLevel.MODERATE
+    assert classify_wind_shear(0.0, 0.0) is ShearAlertLevel.NONE
+    with pytest.raises(ValueError):
+        classify_wind_shear(
+            0.0,
+            7.0,
+            ShearThresholds(gust_delta_mps=float("nan")),
+        )
