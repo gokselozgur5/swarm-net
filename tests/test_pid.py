@@ -68,3 +68,9 @@ def test_non_finite_sample_raises_and_preserves_state(bad: float) -> None:
             pid.update(*args)
         assert pid._integral == pytest.approx(saved_integral)
     assert pid.update(0.0, 1.0, 0.1) == pytest.approx(clean.update(0.0, 1.0, 0.1))
+
+
+def test_non_finite_kp_raises_and_default_step_stays_one() -> None:
+    with pytest.raises(ValueError):
+        PIDGains(kp=float("nan"))
+    assert AxisPID(PIDGains()).update(1.0, 0.0, 1.0) == pytest.approx(1.0)
