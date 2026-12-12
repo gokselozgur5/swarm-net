@@ -51,6 +51,15 @@ def test_estimator_rejects_low_quality_and_resets() -> None:
     assert est.drift_radius_m == 0.0
 
 
+def test_estimator_rejects_non_finite_min_quality() -> None:
+    sample = OpticalFlowSample(1.0, 0.0, altitude_m=2.0, quality=0.1, dt_s=1.0)
+    low = OpticalFlowEstimator(min_quality=0.5).update(sample)
+    assert low.valid is False
+    assert low.pos_x_m == 0.0
+    with pytest.raises(ValueError):
+        OpticalFlowEstimator(min_quality=float("nan")).update(sample)
+
+
 def test_estimator_rejects_non_finite_inputs() -> None:
     est = OpticalFlowEstimator()
     out_nan = est.update(OpticalFlowSample(flow_x_rad_s=float("nan"), flow_y_rad_s=0.0))
