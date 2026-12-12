@@ -4,9 +4,11 @@ import math
 import pytest
 
 from swarm_net.relay_pid_autotuner import (
+    PidGains,
     RelayConfig,
     TuningRule,
     autotune_relay,
+    synthesize_gains,
 )
 
 
@@ -60,3 +62,13 @@ def test_nan_min_cycles_rejected_and_long_sample_locks_gains():
     gains = autotune_relay(_LONG_SQUARE, RelayConfig(relay_amplitude=1.0, min_cycles=3))
     assert gains.ku == 1.2732395447351628
     assert gains.tu == 2.0
+
+
+def test_synthesize_gains_rejects_non_finite_ultimate():
+    assert synthesize_gains(1.0, 1.0, TuningRule.ZIEGLER_NICHOLS) == PidGains(
+        kp=0.6, ki=1.2, kd=0.075, ku=1.0, tu=1.0
+    )
+    with pytest.raises(ValueError):
+        synthesize_gains(float("nan"), 1.0, TuningRule.ZIEGLER_NICHOLS)
+    with pytest.raises(ValueError):
+        synthesize_gains(1.0, float("nan"), TuningRule.ZIEGLER_NICHOLS)
