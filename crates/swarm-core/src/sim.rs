@@ -238,6 +238,25 @@ mod tests {
     }
 
     #[test]
+    fn unassigned_agent_decelerates_to_zero() {
+        let mut agent = mk_agent(1, Vec3::new(1.0, 2.0, 0.0));
+        agent.state.vel = Vec3::new(2.0, 0.0, 0.0);
+        agent.state.pref_vel = Vec3::new(2.0, 0.0, 0.0);
+        let mut sim = SwarmSimulator::new(
+            vec![agent],
+            Vec::new(),
+            JammingFilter::default(),
+            SimConfig::default(),
+        );
+        sim.step();
+        assert!(sim.agents[0].state.pref_vel.norm() < 1e-9);
+        assert!(sim.agents[0].state.vel.norm() < 1e-9);
+        let stopped = sim.agents[0].state.pos;
+        sim.step();
+        assert_eq!(sim.agents[0].state.pos, stopped);
+    }
+
+    #[test]
     fn non_finite_or_negative_dt_does_not_corrupt_positions() {
         for bad_dt in [f64::NAN, f64::INFINITY, -1.0] {
             let agents = vec![mk_agent(1, Vec3::new(0.0, 0.0, 0.0))];
