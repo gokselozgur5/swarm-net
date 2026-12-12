@@ -80,3 +80,10 @@ def test_free_goal_with_blocked_rounded_cell_is_reachable() -> None:
 def test_astar_config_rejects_non_positive_or_non_finite_resolution(bad_res: float) -> None:
     with pytest.raises(ValueError, match="resolution"):
         AStarConfig(resolution=bad_res)
+
+
+def test_nan_max_z_rejected_and_low_cap_blocks_start() -> None:
+    with pytest.raises(ValueError):
+        AStarConfig(max_z=float("nan"))
+    planner = AStarPlanner(AStarConfig(max_z=1.0))
+    assert planner.plan(Vec3(0.0, 0.0, 5.0), Vec3(1.0, 0.0, 5.0)) is None
