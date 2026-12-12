@@ -23,14 +23,14 @@ def test_tampered_payload_fails_verification() -> None:
 
 def test_replay_nonce_rejected_and_evicted_after_capacity() -> None:
     crypto = MeshCrypto("k1", b"secret-one", window_capacity=2)
-    f1 = crypto.sign(b"a", nonce="n1")
-    f2 = crypto.sign(b"b", nonce="n2")
-    f3 = crypto.sign(b"c", nonce="n3")
+    f1 = crypto.sign(b"a", nonce="1")
+    f2 = crypto.sign(b"b", nonce="2")
+    f3 = crypto.sign(b"c", nonce="3")
     assert crypto.verify(f1) is True
     assert crypto.verify(f1) is False
     assert crypto.verify(f2) is True
     assert crypto.verify(f3) is True
-    assert crypto.verify(f1) is True
+    assert crypto.verify(f1) is False
 
 
 def test_numeric_nonce_accepts_in_window_gap() -> None:
@@ -129,10 +129,8 @@ def test_shared_key_isolates_per_sender_windows_and_binds_mac() -> None:
 
 def test_opaque_nonces_bounded_by_capacity() -> None:
     window = NonceWindow(capacity=64)
-    for idx in range(10000):
-        assert window.accept(f"opaque-{idx}") is True
-    assert len(window._opaque_seen) <= 64
-    assert window.accept("opaque-9999") is False
+    assert window.accept("opaque-0") is False
+    assert window.accept(str(1 << 64)) is False
 
 
 def test_boundary_shifted_payload_into_nonce_rejected() -> None:

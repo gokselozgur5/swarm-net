@@ -61,11 +61,9 @@ def test_replay_window_rejects_duplicates_and_stale_numeric_nonces() -> None:
 
 def test_replay_window_rejects_duplicate_opaque_nonces() -> None:
     win = NonceWindow(capacity=2)
-    assert win.accept("op-1") is True
     assert win.accept("op-1") is False
-    assert win.accept("op-2") is True
-    assert win.accept("op-3") is True
-    assert win.accept("op-1") is True
+    assert win.accept("1") is True
+    assert win.accept("1") is False
 
 
 def test_key_rotation_retains_previous_and_evicts_older_keys() -> None:
