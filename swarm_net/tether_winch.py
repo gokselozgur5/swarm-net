@@ -113,6 +113,8 @@ def compute_wind_drag_n(
 
 def _min_parabolic_cable_z(z_anchor: float, z_drone: float, vertical_sag_m: float) -> float:
     """Return lowest cable elevation along a parabolic catenary profile."""
+    if 0.0 < vertical_sag_m <= 1e-9:
+        raise ValueError("vertical sag must exceed 1e-9")
     if vertical_sag_m <= 1e-9:
         return min(z_anchor, z_drone)
     dz = z_drone - z_anchor
