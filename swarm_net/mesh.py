@@ -1,5 +1,6 @@
 """Decentralized peer-to-peer mesh link with jamming and packet-loss simulation."""
 
+import math
 import random
 from typing import Dict, List
 
@@ -83,6 +84,8 @@ class MeshNetwork:
                 span = _opened_number(self.comm_range)
                 if isinstance(span, bool) or not isinstance(span, (int, float)):
                     continue
+                if not math.isfinite(span):
+                    raise ValueError("comm_range must be finite")
                 self.comm_range = span
                 if src.position.distance_to(dst.position) <= span:
                     loss = _opened_number(self.packet_loss)
