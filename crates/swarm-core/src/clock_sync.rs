@@ -454,6 +454,29 @@ mod tests {
     }
 
     #[test]
+    fn test_reject_outliers_keeps_exact_mad_consistency_boundary() {
+        let cfg = ClockSyncConfig {
+            max_rtt_s: 1.0,
+            mad_sigma: 3.0,
+            min_mad_floor_s: 0.0,
+            ..ClockSyncConfig::default()
+        };
+        let offsets = [-1.0, 0.0, 0.0, 0.0, 1.0, 2.223901];
+        let samples: Vec<ClockSample> = offsets
+            .iter()
+            .map(|&offset_s| ClockSample {
+                local_midpoint_s: 0.0,
+                remote_midpoint_s: 0.0,
+                rtt_s: 0.01,
+                one_way_delay_s: 0.005,
+                offset_s,
+            })
+            .collect();
+        let clean = reject_outliers(&samples, cfg).unwrap();
+        assert_eq!(clean.len(), 6);
+    }
+
+    #[test]
     fn test_filter_drift_recovery_and_epoch_round_trip() {
         let mut filter = ClockSyncFilter::new(ClockSyncConfig::default()).unwrap();
         let skew = 50e-6;
