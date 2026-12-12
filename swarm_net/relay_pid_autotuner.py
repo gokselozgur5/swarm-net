@@ -41,6 +41,8 @@ class PidGains:
 
 
 def synthesize_gains(ku: float, tu: float, rule: TuningRule) -> PidGains:
+    if not math.isfinite(ku) or not math.isfinite(tu):
+        raise ValueError("non-finite ultimate gain or period")
     if rule == TuningRule.ZIEGLER_NICHOLS:
         return PidGains(0.6 * ku, 1.2 * ku / tu, 0.075 * ku * tu, ku, tu)
     kp = ku / 2.2
