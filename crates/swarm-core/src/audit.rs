@@ -160,6 +160,14 @@ mod tests {
     }
 
     #[test]
+    fn sha256_boot_tag_matches_known_vector() {
+        let _guard = audit_serial();
+        let mut log = AuditLog::new();
+        let entry = log.record(100, 1, AuditSeverity::Info, "boot");
+        assert_eq!(entry.hash, 0x9e25_3090_3ce4_eb50);
+    }
+
+    #[test]
     fn record_and_verify_chain() {
         let _guard = audit_serial();
         let mut log = AuditLog::new();
