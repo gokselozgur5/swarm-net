@@ -139,6 +139,8 @@ def compute_wake_cone_geometry(
     if is_hover:
         downstream_m, lateral_m, vert_m = -dz, math.hypot(dx, dy), dz
         radial_m = lateral_m
+        if cfg.downwash_sink_mps < 0.5:
+            raise ValueError("downwash_sink_mps must be at least 0.5")
         age_s = max(0.0, downstream_m) / max(cfg.downwash_sink_mps, 0.5)
     else:
         ux, uy, uz = vx / speed, vy / speed, vz / speed
