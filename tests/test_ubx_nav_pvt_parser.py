@@ -61,3 +61,12 @@ def test_rejects_non_finite_and_out_of_range_nav():
         fields.update(override)
         with pytest.raises(ValueError, match="UBX field"):
             encode_nav_pvt(UbxNavPvt(**fields))
+
+
+def test_half_away_from_zero_scaling():
+    height = parse_nav_pvt(encode_nav_pvt(UbxNavPvt(3, 0.0, 0.0, 0.0025, 0.0)))
+    assert height.height_m == pytest.approx(0.003)
+    below = parse_nav_pvt(encode_nav_pvt(UbxNavPvt(3, 0.0, 0.0, -0.0025, 0.0)))
+    assert below.height_m == pytest.approx(-0.003)
+    speed = parse_nav_pvt(encode_nav_pvt(UbxNavPvt(3, 0.0, 0.0, 0.0, 0.0005)))
+    assert speed.gspeed_mps == pytest.approx(0.001)
