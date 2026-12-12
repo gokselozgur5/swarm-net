@@ -3,6 +3,7 @@
 import random
 from typing import Dict, List
 
+from swarm_net.geofence import _unwrap_singleton
 from swarm_net.models import DroneState, Task, _opened_number
 
 
@@ -31,32 +32,18 @@ class MeshNetwork:
 
     def discover_neighbors(self, drones: Dict[str, DroneState]) -> None:
         """Update neighbor sets for all alive drones within communication range."""
-        nodes = self.jammed_nodes
-        while isinstance(nodes, (list, tuple)) and len(nodes) == 1:
-            nodes = nodes[0]
+        nodes = _unwrap_singleton(self.jammed_nodes, (list, tuple))
         if isinstance(nodes, (list, tuple, frozenset, set)):
             names = set()
             for name in nodes:
-                while True:
-                    if isinstance(name, (list, tuple)) and len(name) == 1:
-                        name = name[0]
-                    elif isinstance(name, (set, frozenset)) and len(name) == 1:
-                        name = next(iter(name))
-                    else:
-                        break
+                name = _unwrap_singleton(name)
                 if isinstance(name, str) and name:
                     names.add(name)
             self.jammed_nodes = names
         elif isinstance(nodes, dict):
             names = set()
             for name in nodes:
-                while True:
-                    if isinstance(name, tuple) and len(name) == 1:
-                        name = name[0]
-                    elif isinstance(name, (set, frozenset)) and len(name) == 1:
-                        name = next(iter(name))
-                    else:
-                        break
+                name = _unwrap_singleton(name, (tuple, set, frozenset))
                 if isinstance(name, str) and name:
                     names.add(name)
             self.jammed_nodes = names
