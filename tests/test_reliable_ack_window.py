@@ -12,6 +12,16 @@ def test_guards_reject_invalid_config() -> None:
         ReliableAckWindow(4, 0)
 
 
+def test_non_finite_window_size_rejected_and_unit_window_stays_full() -> None:
+    with pytest.raises(ValueError):
+        ReliableAckWindow(float("nan"), 100)
+    win = ReliableAckWindow(1, 100)
+    assert win.send(1, 0) == 0
+    with pytest.raises(RuntimeError, match="ack window is full"):
+        win.send(2, 0)
+    assert win.in_flight_len() == 1
+
+
 def test_send_ack_and_window_full() -> None:
     win = ReliableAckWindow(2, 100)
     s0 = win.send(10, 0)
