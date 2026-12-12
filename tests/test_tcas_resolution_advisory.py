@@ -2,6 +2,8 @@
 
 import math
 
+import pytest
+
 from swarm_net.tcas_resolution_advisory import TcasAdvisory, TcasConfig, solve_tcas_advisory
 
 
@@ -16,6 +18,13 @@ def test_ta_and_ra_climb_descend() -> None:
     assert solve_tcas_advisory(3000.0, -100.0, 1000.0, 0.0, 1000.0, 0.0, cfg) == TcasAdvisory.TRAFFIC_ADVISORY
     assert solve_tcas_advisory(1000.0, -100.0, 1020.0, 0.0, 1000.0, 0.0, cfg) == TcasAdvisory.CLIMB
     assert solve_tcas_advisory(1000.0, -100.0, 980.0, 0.0, 1000.0, 0.0, cfg) == TcasAdvisory.DESCEND
+
+
+def test_nan_tau_ta_raises_and_finite_cases_hold() -> None:
+    assert solve_tcas_advisory(10000, -1, 100, 0, 100, 0) == TcasAdvisory.CLEAR
+    assert solve_tcas_advisory(100, -10, 100, 0, 100, 0) == TcasAdvisory.CLIMB
+    with pytest.raises(ValueError):
+        solve_tcas_advisory(10000, -1, 100, 0, 100, 0, TcasConfig(tau_ta_s=float("nan")))
 
 
 def test_level_off_when_vertically_separated() -> None:
