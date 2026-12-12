@@ -583,6 +583,18 @@ def test_polygon_enters_ellipse_rejects_non_finite_semi_major() -> None:
         _polygon_enters_ellipse(DispersionEllipse(0, 0, float("inf"), 5, 0), box)
 
 
+def test_polygon_enters_ellipse_rejects_semi_major_below_axis_floor() -> None:
+    east = ((9.0, -0.2), (11.0, -0.2), (11.0, 0.2), (9.0, 0.2))
+    assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, 0), east) is True
+    one_m = ((1.0, -0.1), (1.2, -0.1), (1.2, 0.1), (1.0, 0.1))
+    assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 1e-9, 5, 0), one_m) is False
+    near = ((5e-10, -1e-12), (2e-9, -1e-12), (2e-9, 1e-12), (5e-10, 1e-12))
+    for semi_major in (1e-12, 0.0, -1.0):
+        with pytest.raises(ValueError, match="semi_major_m must be at least 1e-9"):
+            _polygon_enters_ellipse(DispersionEllipse(0, 0, semi_major, 5, 0), near)
+    assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 1e-9, 5, 0), near) is True
+
+
 def test_polygon_enters_ellipse_rejects_non_finite_semi_minor() -> None:
     box = ((9.0, -0.2), (11.0, -0.2), (11.0, 0.2), (9.0, 0.2))
     assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, 0), box) is True
