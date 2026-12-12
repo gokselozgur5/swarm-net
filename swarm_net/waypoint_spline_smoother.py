@@ -65,6 +65,10 @@ def smooth_waypoints(
     cfg = cfg or SmootherConfig()
     if not math.isfinite(cfg.max_turn_rad) or cfg.max_turn_rad <= 0.0:
         raise ValueError("max_turn_rad must be finite and positive")
+    if cfg.method == SplineMethod.CHAIKIN and cfg.iterations > 8:
+        raise ValueError("iterations exceed cap")
+    if cfg.method == SplineMethod.CATMULL_ROM and cfg.subdivisions > 64:
+        raise ValueError("subdivisions exceed cap")
     pts: list[Waypoint] = []
     for wp in waypoints:
         p = (float(wp[0]), float(wp[1]), float(wp[2]) if len(wp) > 2 else 0.0)

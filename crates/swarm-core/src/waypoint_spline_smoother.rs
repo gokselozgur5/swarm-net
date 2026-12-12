@@ -47,6 +47,13 @@ pub(crate) fn validate_inputs(
     if !cfg.max_turn_rad.is_finite() || cfg.max_turn_rad <= 0.0 {
         return Err(SmootherError::InvalidConfig);
     }
+    let over_cap = match cfg.method {
+        SplineMethod::Chaikin => cfg.iterations > MAX_CHAIKIN_ITERATIONS,
+        SplineMethod::CatmullRom => cfg.subdivisions > MAX_CATMULL_ROM_SUBDIVISIONS,
+    };
+    if over_cap {
+        return Err(SmootherError::InvalidConfig);
+    }
     for wp in waypoints {
         if !wp[0].is_finite() || !wp[1].is_finite() || !wp[2].is_finite() {
             return Err(SmootherError::NonFiniteCoordinate);
