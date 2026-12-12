@@ -96,3 +96,10 @@ def test_snr_rejects_non_finite_tx_gain():
     assert snr == 32.9479919438845
     with pytest.raises(ValueError):
         snr_link_budget_db(20, float("nan"), 2, 1000, 2.4e9, 1e6, 5.0)
+
+
+def test_snr_rejects_non_finite_rx_gain():
+    snr = snr_link_budget_db(20, 2, 2, 1000, 2.4e9, 1e6, 5.0)
+    assert snr == 32.9479919438845
+    with pytest.raises(ValueError):
+        snr_link_budget_db(20, 2, float("nan"), 1000, 2.4e9, 1e6, 5.0)
