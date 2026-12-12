@@ -163,6 +163,8 @@ def record_window_overlap_s(record: TxRecord, win_start_s: float, win_end_s: flo
         raise ValueError("timestamp_s and airtime_s must be finite")
     if not math.isfinite(win_start_s):
         raise ValueError("win_start_s must be finite")
+    if not math.isfinite(win_end_s):
+        raise ValueError("win_end_s must be finite")
     start = max(record.timestamp_s, win_start_s)
     end = min(record.end_s, win_end_s)
     return max(0.0, end - start)
