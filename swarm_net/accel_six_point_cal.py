@@ -66,6 +66,10 @@ def calibrate(samples: SixPointSamples, gravity_mps2: float) -> AccelCal:
 
 
 def correct(cal: AccelCal, sample: AccelSample) -> AccelSample:
+    if not (
+        math.isfinite(sample.x) and math.isfinite(sample.y) and math.isfinite(sample.z)
+    ):
+        raise ValueError("sample components must be finite")
     return AccelSample(
         (sample.x - cal.bias_x) / cal.scale_x,
         (sample.y - cal.bias_y) / cal.scale_y,
