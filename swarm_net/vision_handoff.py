@@ -63,6 +63,8 @@ def select_nearest_drone(
     """Select the nearest alive, idle drone with sufficient battery."""
     if not target.is_finite():
         return None
+    if not math.isfinite(min_battery):
+        raise ValueError("min_battery must be finite")
     candidates = [
         drone
         for drone in drones.values()
