@@ -134,6 +134,8 @@ def clamp_velocity_3d(
         raise ValueError("responsibility must be finite")
     if not math.isfinite(cfg.time_horizon):
         raise ValueError("time_horizon must be finite")
+    if cfg.time_horizon < 1e-6:
+        raise ValueError("time_horizon must be at least 1e-6")
     for pos_other, vel_other in neighbors:
         _require_finite_vec3(pos_other, "pos_other")
         _require_finite_vec3(vel_other, "vel_other")
