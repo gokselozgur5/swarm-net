@@ -19,7 +19,10 @@ def _require_finite(value: float, name: str) -> None:
 def wrap_angle_rad(angle_rad: float) -> float:
     """Wrap finite angle in radians into [-pi, pi)."""
     _require_finite(angle_rad, "angle_rad")
-    return ((angle_rad + math.pi) % (2.0 * math.pi)) - math.pi
+    wrapped = ((angle_rad + math.pi) % (2.0 * math.pi)) - math.pi
+    if wrapped >= math.pi:
+        wrapped -= 2.0 * math.pi
+    return wrapped
 
 
 def shortest_angle_diff_rad(target_rad: float, current_rad: float) -> float:
