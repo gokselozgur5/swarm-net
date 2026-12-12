@@ -75,4 +75,6 @@ class EKF6State:
         H[0:3, 3:6] = np.eye(3, dtype=float)
         z = np.asarray(z_vel, dtype=float).reshape(3)
         R = np.asarray(R_vel, dtype=float).reshape(3, 3)
+        if not np.all(np.isfinite(z)):
+            raise ValueError("velocity must be finite")
         return self._update(z, H, R)
