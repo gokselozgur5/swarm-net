@@ -139,10 +139,10 @@ pub fn sample_lookahead_profile(
     }
     let dir_x = heading_rad.cos();
     let dir_y = heading_rad.sin();
-    let steps = (config.lookahead_distance_m / config.lookahead_step_m).floor() as usize;
+    let steps = (config.lookahead_distance_m / config.lookahead_step_m).ceil() as usize;
     let mut samples = Vec::with_capacity(steps + 1);
     for i in 0..=steps {
-        let dist = i as f64 * config.lookahead_step_m;
+        let dist = (i as f64 * config.lookahead_step_m).min(config.lookahead_distance_m);
         let ground_elevation_m =
             grid.elevation_at(position.x + dir_x * dist, position.y + dir_y * dist);
         let measured_agl_m = position.z - ground_elevation_m;
