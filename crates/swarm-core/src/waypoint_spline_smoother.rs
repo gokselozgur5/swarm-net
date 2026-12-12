@@ -30,6 +30,9 @@ impl Default for SmootherConfig {
     }
 }
 
+pub(crate) const MAX_CHAIKIN_ITERATIONS: usize = 8;
+pub(crate) const MAX_CATMULL_ROM_SUBDIVISIONS: usize = 64;
+
 /// Validation errors for waypoint smoothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmootherError {
@@ -192,5 +195,27 @@ mod tests {
         let out = smooth_waypoints(&sharp, &cfg).unwrap();
         assert_eq!(out.first().unwrap(), &sharp[0]);
         assert_eq!(out.last().unwrap(), &sharp[2]);
+    }
+
+    #[test]
+    fn rejects_unbounded_iteration_counts() {
+        let path = [[0.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 0.0, 0.0]];
+        let chaikin = SmootherConfig {
+            iterations: MAX_CHAIKIN_ITERATIONS + 1,
+            ..SmootherConfig::default()
+        };
+        assert_eq!(
+            smooth_waypoints(&path, &chaikin),
+            Err(SmootherError::InvalidConfig)
+        );
+        let catmull = SmootherConfig {
+            method: SplineMethod::CatmullRom,
+            subdivisions: MAX_CATMULL_ROM_SUBDIVISIONS + 1,
+            ..SmootherConfig::default()
+        };
+        assert_eq!(
+            smooth_waypoints(&path, &catmull),
+            Err(SmootherError::InvalidConfig)
+        );
     }
 }
