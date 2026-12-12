@@ -38,6 +38,20 @@ def test_retransmit_and_duplicate_rx_filter() -> None:
 
 
 @pytest.mark.parametrize("now_ms", [math.nan, math.inf, -math.inf])
+def test_send_rejects_non_finite_clock(now_ms: float) -> None:
+    win = ReliableAckWindow(4, 100)
+    with pytest.raises(ValueError):
+        win.send(7, now_ms)
+    assert win.in_flight_len() == 0
+    seq = win.send(7, 0)
+    due = win.collect_retransmits(100)
+    assert len(due) == 1
+    assert due[0].seq == seq
+    assert due[0].payload_id == 7
+    assert due[0].retries == 1
+
+
+@pytest.mark.parametrize("now_ms", [math.nan, math.inf, -math.inf])
 def test_collect_retransmits_rejects_non_finite_clock(now_ms: float) -> None:
     win = ReliableAckWindow(4, 100)
     win.send(7, 0)
