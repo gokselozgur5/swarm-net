@@ -330,4 +330,51 @@ mod tests {
         assert_eq!(orch.drones()[0].assigned_task, None);
         assert!(orch.assign_task(1, 11).is_ok());
     }
+
+    #[test]
+    fn non_finite_telemetry_is_rejected() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        let cases = [
+            (Vec3::new(f64::NAN, 0.0, 0.0), 0.5),
+            (Vec3::new(0.0, f64::INFINITY, 0.0), 0.5),
+            (Vec3::new(0.0, 0.0, f64::NEG_INFINITY), 0.5),
+            (Vec3::new(1.0, 2.0, 3.0), f64::NAN),
+            (Vec3::new(1.0, 2.0, 3.0), f64::INFINITY),
+        ];
+        for (pos, soc) in cases {
+            assert!(orch.update_telemetry(1, pos, soc).is_err());
+            assert_eq!(orch.drones()[0].position, Vec3::new(0.0, 0.0, 0.0));
+            assert_eq!(orch.drones()[0].battery_soc, 1.0);
+        }
+    }
+
+    #[test]
+    fn duplicate_task_id_is_rejected() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        orch.register_drone(2, Vec3::new(1.0, 0.0, 0.0)).unwrap();
+        orch.assign_task(1, 42).unwrap();
+        assert!(orch.assign_task(2, 42).is_err());
+        assert_eq!(orch.drones()[1].assigned_task, None);
+        assert_eq!(orch.drones()[1].phase, MissionPhase::Idle);
+    }
+
+    #[test]
+    fn rtl_and_emergency_release_assigned_task() {
+        let mut orch = SwarmOrchestrator::new(OrchestratorConfig::default());
+        orch.register_drone(1, Vec3::new(0.0, 0.0, 0.0)).unwrap();
+        orch.assign_task(1, 7).unwrap();
+        orch.update_telemetry(1, Vec3::new(1.0, 0.0, 0.0), 0.1)
+            .unwrap();
+        orch.step();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Returning);
+        assert_eq!(orch.drones()[0].assigned_task, None);
+
+        orch.land(1).unwrap();
+        orch.assign_task(1, 8).unwrap();
+        orch.advance_phase(1, MissionPhase::Emergency).unwrap();
+        assert_eq!(orch.drones()[0].phase, MissionPhase::Emergency);
+        assert_eq!(orch.drones()[0].assigned_task, None);
+    }
 }
