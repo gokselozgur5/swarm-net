@@ -67,6 +67,14 @@ def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
     assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
 
 
+def test_estimate_poa_irradiance_wm2_rejects_non_finite_albedo() -> None:
+    irr = SolarIrradiance(1000.0, 0.0, 0.0, 90.0)
+    att = WingAttitude(roll_deg=90.0)
+    assert estimate_poa_irradiance_wm2(irr, att, 0.15) == 75.00000000000004
+    with pytest.raises(ValueError):
+        estimate_poa_irradiance_wm2(irr, att, float("nan"))
+
+
 def test_cell_temperature_c_rejects_non_finite_poa() -> None:
     assert cell_temperature_c(20.0, 800.0) == 45.0
     with pytest.raises(ValueError):
