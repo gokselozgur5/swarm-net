@@ -63,6 +63,8 @@ def validate_beacon_config(cfg: BeaconConfig) -> None:
         raise ValueError("speed_of_sound_mps, tolerance_m, and residual_scale_m must be positive")
     if cfg.damping < 0.0 or cfg.max_iterations < 1:
         raise ValueError("damping must be non-negative and max_iterations >= 1")
+    if cfg.damping < 1e-9:
+        raise ValueError("damping must be at least 1e-9")
 
 
 def _is_valid_obs(obs: AcousticObservation) -> bool:
