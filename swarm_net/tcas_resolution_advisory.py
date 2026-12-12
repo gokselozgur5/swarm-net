@@ -44,6 +44,8 @@ def solve_tcas_advisory(
     if not all(math.isfinite(v) for v in vals) or range_m < 0.0:
         return TcasAdvisory.CLEAR
     tau = modified_tau_s(range_m, range_rate_mps, config.dmod_m)
+    if not math.isfinite(config.tau_ta_s):
+        raise ValueError("tau_ta_s must be finite")
     if tau > config.tau_ta_s and range_m > config.dmod_m:
         return TcasAdvisory.CLEAR
     if tau > config.tau_ra_s and range_m > config.dmod_m:
