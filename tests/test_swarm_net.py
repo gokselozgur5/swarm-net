@@ -4,6 +4,8 @@ import json
 import math
 import unittest
 
+import pytest
+
 from swarm_net.coordinator import SwarmCoordinator
 from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
 from swarm_net.mesh import MeshNetwork
@@ -4495,6 +4497,17 @@ class TestSwarmNet(unittest.TestCase):
         sim.step(dt=1.5)
         self.assertEqual(sim.sim_time, 1.5)
         json.dumps({"sim_time": sim.sim_time}, allow_nan=False)
+
+
+def test_non_finite_heartbeat_timeout_is_rejected() -> None:
+    """A NaN timeout is refused; one second still reclaims a stale task."""
+    with pytest.raises(ValueError):
+        SwarmCoordinator(float("nan"))
+    drone = DroneState("a", Vec3(0, 0, 0), last_heartbeat=0.0, active_task_id="t")
+    task = Task("t", Vec3(1, 0, 0), assigned_to="a")
+    reclaimed = SwarmCoordinator(1.0).reclaim_stale_tasks({"a": drone}, {"t": task}, 10.0)
+    assert reclaimed == 1
+    assert task.assigned_to is None
 
 
 if __name__ == "__main__":
