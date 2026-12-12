@@ -1,7 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import struct
+
+_I32_MIN = -2147483648
+_I32_MAX = 2147483647
+
+
+def _scaled_i32(value: float, scale: float) -> int:
+    if not math.isfinite(value):
+        raise ValueError("non-finite UBX field")
+    scaled = round(value * scale)
+    if scaled < _I32_MIN or scaled > _I32_MAX:
+        raise ValueError("UBX field out of int32 range")
+    return scaled
 
 
 @dataclass(frozen=True)
@@ -40,10 +53,16 @@ def parse_nav_pvt(frame: bytes) -> UbxNavPvt:
 
 
 def encode_nav_pvt(nav: UbxNavPvt) -> bytes:
+    if not (-90.0 <= nav.lat_deg <= 90.0) or not (-180.0 <= nav.lon_deg <= 180.0):
+        raise ValueError("UBX field out of range")
+    lon = _scaled_i32(nav.lon_deg, 1e7)
+    lat = _scaled_i32(nav.lat_deg, 1e7)
+    height = _scaled_i32(nav.height_m, 1e3)
+    speed = _scaled_i32(nav.gspeed_mps, 1e3)
     payload = bytearray(92)
     payload[20] = nav.fix_type & 0xFF
-    struct.pack_into("<iii", payload, 24, round(nav.lon_deg * 1e7), round(nav.lat_deg * 1e7), round(nav.height_m * 1e3))
-    struct.pack_into("<i", payload, 60, round(nav.gspeed_mps * 1e3))
+    struct.pack_into("<iii", payload, 24, lon, lat, height)
+    struct.pack_into("<i", payload, 60, speed)
     body = b"\x01\x07" + struct.pack("<H", 92) + bytes(payload)
     ck_a, ck_b = fletcher8(body)
     return b"\xb5\x62" + body + bytes([ck_a, ck_b])
