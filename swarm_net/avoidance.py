@@ -62,6 +62,8 @@ def compute_pairwise_repulsion(
         return Vec3(0.0, 0.0, 0.0)
     if dist < config.epsilon:
         return Vec3(fallback_sign * config.max_force, 0.0, 0.0)
+    if not math.isfinite(config.repulsion_gain):
+        raise ValueError("repulsion_gain must be finite")
     strength = config.repulsion_gain * (config.safe_distance - dist)
     unit_dir = _scale(diff, 1.0 / dist)
     return _scale(unit_dir, strength)
