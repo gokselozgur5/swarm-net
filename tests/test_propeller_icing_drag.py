@@ -75,3 +75,19 @@ def test_negative_power_penalty_coeff_raises():
             base_hover_margin=0.5,
             config=cfg,
         )
+
+
+def test_negative_accretion_rate_coeff_raises():
+    est = estimate_icing_drag(
+        lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.5
+    )
+    assert est.ice_thickness_mm == 0.08
+    cfg = replace(IcingDragConfig(), accretion_rate_coeff=-1.0)
+    with pytest.raises(ValueError):
+        estimate_icing_drag(
+            lwc_g_m3=1.0,
+            exposure_s=60.0,
+            temp_c=0.0,
+            base_hover_margin=0.5,
+            config=cfg,
+        )
