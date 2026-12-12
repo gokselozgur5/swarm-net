@@ -69,6 +69,8 @@ class AprilTagAlignController:
             self.config.max_yaw_rate_rps,
         )
         radial_err = math.hypot(obs.dx_m, obs.dy_m)
+        if not math.isfinite(self.config.align_radius_m):
+            raise ValueError("align_radius_m must be finite")
         aligned = radial_err <= self.config.align_radius_m
         vz = -self.config.descent_speed_mps if aligned else 0.0
         return AlignCommand(
