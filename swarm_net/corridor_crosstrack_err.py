@@ -53,6 +53,8 @@ def evaluate_corridor(
     ex, ey, ez = pos.x - cx, pos.y - cy, pos.z - cz
 
     h_len = math.hypot(dx, dy)
+    if 0.0 < h_len <= 1e-12:
+        raise ValueError("horizontal span must exceed 1e-12")
     h_cte = (dx * ey - dy * ex) / h_len if h_len > 1e-12 else math.hypot(ex, ey)
     breach = abs(h_cte) > cfg.max_horizontal_m or abs(ez) > cfg.max_vertical_m
     return CrossTrackResult(ratio, h_cte, ez, breach)
