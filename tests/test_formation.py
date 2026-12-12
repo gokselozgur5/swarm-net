@@ -9,6 +9,7 @@ from swarm_net.formation import (
     generate_formation,
     grid_formation,
     line_formation,
+    ring_formation,
     vee_formation,
 )
 from swarm_net.models import Vec3
@@ -97,6 +98,19 @@ def test_grid_formation_rejects_non_finite_center() -> None:
     assert finite == [Vec3(0.0, 0.0, 0.0)]
     with pytest.raises(ValueError):
         grid_formation(Vec3(float("nan"), 0.0, 0.0), 1, 5.0, 0.0)
+
+
+def test_ring_formation_rejects_non_finite_center() -> None:
+    """A NaN center component must not be copied into the ring."""
+    finite = ring_formation(Vec3(0.0, 0.0, 0.0), 4, 5.0, 0.0)
+    assert finite == [
+        Vec3(3.5355339059327378, 0.0, 0.0),
+        Vec3(2.1648901405887333e-16, 3.5355339059327378, 0.0),
+        Vec3(-3.5355339059327378, 4.3297802811774667e-16, 0.0),
+        Vec3(-6.4946704217662e-16, -3.5355339059327378, 0.0),
+    ]
+    with pytest.raises(ValueError):
+        ring_formation(Vec3(float("nan"), 0.0, 0.0), 4, 5.0, 0.0)
 
 
 def test_line_formation_rejects_non_finite_center() -> None:
