@@ -91,7 +91,8 @@ def test_gps_spoof_and_brownout_respect_partial_probability() -> None:
 def test_nan_timestamp_and_probability_are_inactive_and_never_trigger() -> None:
     nan = float("nan")
     rule = FaultRule("drop-nan", FaultType.PACKET_DROP, probability=nan)
-    assert rule.is_active(nan) is False
+    with pytest.raises(ValueError):
+        rule.is_active(nan)
 
     injector = FaultInjector(seed=1)
     injector.add_rule(rule)
