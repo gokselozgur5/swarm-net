@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import math
+import sys
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ def estimate_accel_tilt(
     if not math.isfinite(cfg.max_dyn_accel_mps2) or cfg.max_dyn_accel_mps2 < 0.0:
         raise ValueError("max_dyn_accel_mps2 must be finite and non-negative")
     norm = math.sqrt(ax * ax + ay * ay + az * az)
-    if norm <= 1e-12:
+    if norm <= sys.float_info.epsilon:
         raise ValueError("Accelerometer norm must be non-zero")
     roll_rad = math.atan2(ay, az)
     pitch_rad = math.atan2(-ax, math.hypot(ay, az))
