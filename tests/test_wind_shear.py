@@ -106,3 +106,15 @@ def test_classify_rejects_non_finite_extreme_shear_threshold() -> None:
             0.0,
             ShearThresholds(extreme_shear_s=float("nan")),
         )
+
+
+def test_classify_rejects_non_finite_severe_shear_threshold() -> None:
+    assert classify_wind_shear(0.12, 0.0) is ShearAlertLevel.SEVERE
+    assert classify_wind_shear(1.0, 0.0) is ShearAlertLevel.EXTREME
+    assert classify_wind_shear(0.0, 0.0) is ShearAlertLevel.NONE
+    with pytest.raises(ValueError):
+        classify_wind_shear(
+            0.12,
+            0.0,
+            ShearThresholds(severe_shear_s=float("nan")),
+        )
