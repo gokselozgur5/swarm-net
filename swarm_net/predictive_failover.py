@@ -83,6 +83,8 @@ class PredictiveFailoverAnalyzer:
             raise ValueError("min_rssi_dbm must be finite")
         if not math.isfinite(self.config.max_packet_loss):
             raise ValueError("max_packet_loss must be finite")
+        if not math.isfinite(self.config.horizon_sec):
+            raise ValueError("horizon_sec must be finite")
         times = [s.timestamp for s in samples]
         latest = samples[-1]
         reasons: list[str] = []
