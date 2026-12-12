@@ -59,6 +59,8 @@ def compute_corridor_slots(
     lat_x, lat_y = -math.sin(heading), math.cos(heading)
     lats = [(p.x - center.x) * lat_x + (p.y - center.y) * lat_y for p in slots]
     span = max(lats) - min(lats)
+    if corridor_width < span <= 1e-9:
+        raise ValueError("lateral span must exceed 1e-9")
     if span <= corridor_width or span <= 1e-9:
         return slots
     scale = corridor_width / span
