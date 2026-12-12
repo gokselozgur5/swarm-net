@@ -106,6 +106,22 @@ def test_evaluate_rejects_non_finite_min_rssi_dbm() -> None:
         broken.evaluate("d")
 
 
+def test_evaluate_rejects_non_finite_horizon_sec() -> None:
+    finite = PredictiveFailoverAnalyzer()
+    finite.record("d", TelemetrySample(0.0, 20.0, -50.0, 0.0))
+    finite.record("d", TelemetrySample(1.0, 16.0, -50.0, 0.0))
+    pred = finite.evaluate("d")
+    assert pred.imminent_loss is True
+    assert pred.trigger_handoff is True
+    assert pred.reasons == ("battery_trend",)
+    assert pred.time_to_failure_sec == 0.25
+    broken = PredictiveFailoverAnalyzer(FailoverConfig(horizon_sec=float("nan")))
+    broken.record("d", TelemetrySample(0.0, 20.0, -50.0, 0.0))
+    broken.record("d", TelemetrySample(1.0, 16.0, -50.0, 0.0))
+    with pytest.raises(ValueError):
+        broken.evaluate("d")
+
+
 def test_evaluate_rejects_non_finite_max_packet_loss() -> None:
     sample = TelemetrySample(0.0, 50.0, -50.0, 0.5)
     finite = PredictiveFailoverAnalyzer()
