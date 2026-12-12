@@ -17,6 +17,7 @@ from swarm_net.parabolic_landing import (
     _point_to_segment_distance,
     _polygon_enters_ellipse,
     compute_descent_profile,
+    compute_dispersion_ellipse,
     compute_terminal_sink_speed,
     compute_wind_drift,
     evaluate_landing_safety,
@@ -120,6 +121,18 @@ def test_dispersion_ellipse_scales_to_2_sigma_and_aligns_with_wind_axis() -> Non
     assert len(boundary) == 16
     assert all(ell.contains_point(px, py) for px, py in boundary)
     assert not ell.contains_point(ell.center_x_m + ell.semi_major_m * 1.05, ell.center_y_m + ell.semi_major_m * 1.05)
+
+
+def test_compute_dispersion_ellipse_rejects_non_finite_center_x() -> None:
+    release = ReleaseState(Vec3(0.0, 0.0, 80.0), Vec3(0.0, 0.0, 0.0))
+    descent = predict_parabolic_landing(release).descent
+    locked = compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, 0.0))
+    assert locked.center_x_m == 0.0
+    assert locked.semi_major_m == pytest.approx(51.91450928237146)
+    with pytest.raises(ValueError):
+        compute_dispersion_ellipse((float("nan"), 0.0), release, descent, (0.0, 0.0))
+    with pytest.raises(ValueError):
+        compute_dispersion_ellipse((float("inf"), 0.0), release, descent, (0.0, 0.0))
 
 
 def test_dispersion_ellipse_rejects_non_finite_orientation() -> None:
