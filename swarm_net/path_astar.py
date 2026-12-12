@@ -33,6 +33,8 @@ class AStarConfig:
             raise ValueError(
                 f"resolution must be finite and positive, got {self.resolution}"
             )
+        if not math.isfinite(self.max_z):
+            raise ValueError(f"max_z must be finite, got {self.max_z}")
 
 
 def _to_grid(pos: Vec3, res: float) -> GridIdx:
