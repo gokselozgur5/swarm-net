@@ -29,6 +29,18 @@ def test_altitude_clearance_passes_through() -> None:
     assert compute_avoid_velocity((0.0, 0.0, 60.0), vel, _obs(), cfg) == vel
 
 
+def test_horizontal_speed_below_half_max_speed_rejected() -> None:
+    cfg = AvoidConfig()
+    obs = CylinderObstacle(0.0, 0.0, 10.0, 0.0, 50.0)
+    pos = (0.0, 5.0, 10.0)
+    fast = compute_avoid_velocity(pos, (8.0, 0.0, 0.0), obs, cfg)
+    assert fast == pytest.approx((7.0588235294117645, 13.235294117647058, 0.0))
+    half = compute_avoid_velocity(pos, (7.5, 0.0, 0.0), obs, cfg)
+    assert half == pytest.approx((6.708203932499369, 13.416407864998739, 0.0))
+    with pytest.raises(ValueError, match="horizontal speed must be at least half max_speed"):
+        compute_avoid_velocity(pos, (1.0, 0.0, 0.0), obs, cfg)
+
+
 def test_tangent_bypass_and_speed_cap() -> None:
     cfg = AvoidConfig()
     out = compute_avoid_velocity((-12.0, 1.0, 20.0), (10.0, 0.0, 0.0), _obs(), cfg)
