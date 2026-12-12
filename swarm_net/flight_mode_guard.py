@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import IntEnum, IntFlag
+import math
 
 
 class SensorHealth(IntFlag):
@@ -52,6 +53,8 @@ class TransitionRecord:
 
 class FlightModeGuard:
     def __init__(self, mode: FlightMode, health: SensorHealth, max_history: int = 16) -> None:
+        if not math.isfinite(max_history):
+            raise ValueError("max_history must be finite")
         self.mode = mode
         self.health = health
         self.max_history = max(1, max_history)
