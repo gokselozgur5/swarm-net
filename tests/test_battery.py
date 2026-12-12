@@ -114,6 +114,14 @@ def test_step_rejects_non_finite_capacity() -> None:
     assert state.soc == 0.9990384615384615
 
 
+def test_step_rejects_non_finite_hover_current() -> None:
+    battery = BatteryModel(BatteryConfig(hover_current_a=float("nan")))
+    with pytest.raises(ValueError):
+        battery.step(1.0)
+    state = BatteryModel(BatteryConfig()).step(1.0)
+    assert state.soc == 0.9990384615384615
+
+
 def test_should_rth_rejects_non_finite_threshold() -> None:
     battery = BatteryModel(BatteryConfig(rth_soc_threshold=float("nan")))
     battery.state.soc = 0.0
