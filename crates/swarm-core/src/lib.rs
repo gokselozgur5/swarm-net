@@ -1017,58 +1017,58 @@ pub mod voronoi;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
-pub mod waypoint_spline_smoother;
+pub mod vtol_transition_blend;
 pub use rms_schedulability::{
     analyze_rms, validate_tasks as validate_rms_tasks, RmsError, RmsResult, RmsTask,
 };
-pub mod wake_turbulence;
+pub mod vtx_channel_deconflict;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
-pub mod wind_shear;
+pub mod wake_turbulence;
 pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod wind_triangle_solver;
+pub mod waypoint_loiter_orbit;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod vtol_transition_blend;
+pub mod waypoint_radius_check;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod weighted_grid_dijkstra;
+pub mod waypoint_spline_smoother;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
-pub mod welford_online_stats;
+pub mod weighted_grid_dijkstra;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod waypoint_radius_check;
+pub mod welford_online_stats;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
-pub mod wind_gust_detector;
+pub mod wind;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod zenoh_bus;
+pub mod wind_estimator_ekf;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
-pub mod wind;
+pub mod wind_gust_detector;
 pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod waypoint_loiter_orbit;
+pub mod wind_gust_rejector;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
-pub mod wind_estimator_ekf;
+pub mod wind_shear;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
-pub mod vtx_channel_deconflict;
+pub mod wind_triangle_solver;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod wind_gust_rejector;
+pub mod zenoh_bus;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
