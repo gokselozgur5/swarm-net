@@ -222,4 +222,37 @@ mod tests {
         let clear = stopped(0.5, Vec3::new(1.0, 0.0, 0.0), 2.0);
         assert_eq!(orca_step(&clear, &[nan_neighbor], 1.0), clear.pref_vel);
     }
+
+    #[test]
+    fn non_finite_state_stays_finite() {
+        let mut agent = stopped(0.5, Vec3::new(1.0, 0.0, 0.0), 2.0);
+        agent.pos.x = f64::NAN;
+        assert_eq!(orca_step(&agent, &[], 1.0), Vec3::new(0.0, 0.0, 0.0));
+        let mut nan_neighbor = stopped(0.5, Vec3::new(0.0, 0.0, 0.0), 2.0);
+        nan_neighbor.pos.x = f64::INFINITY;
+        let clear = stopped(0.5, Vec3::new(1.0, 0.0, 0.0), 2.0);
+        assert_eq!(orca_step(&clear, &[nan_neighbor], f64::INFINITY), clear.pref_vel);
+    }
+
+    #[test]
+    fn crowded_half_planes_stay_on_the_speed_sphere() {
+        let agent = AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: Vec3::new(2.0, 2.0, 0.0),
+            radius: 0.5,
+            max_speed: 1.0,
+        };
+        let blocker = AgentState {
+            pos: Vec3::new(-0.5, 0.0, 0.0),
+            vel: Vec3::new(-2.0, 0.0, 0.0),
+            pref_vel: Vec3::new(-2.0, 0.0, 0.0),
+            radius: 0.5,
+            max_speed: 1.0,
+        };
+        let velocity = orca_step(&agent, &[blocker, blocker, blocker], 1.0);
+        assert!((velocity.x - 1.0).abs() < 1e-6);
+        assert!(velocity.y.abs() < 1e-6 && velocity.z.abs() < 1e-6);
+        assert!(velocity.norm() <= 1.0 + 1e-9);
+    }
 }
