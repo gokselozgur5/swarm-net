@@ -33,6 +33,7 @@ class TriplexVoter:
         if (
             not math.isfinite(self.config.max_deviation)
             or self.config.max_deviation <= 0.0
+            or not math.isfinite(self.config.fault_threshold)
             or self.config.fault_threshold <= 0
             or not math.isfinite(self.config.recovery_threshold)
             or self.config.recovery_threshold <= 0
