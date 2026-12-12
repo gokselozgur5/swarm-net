@@ -90,6 +90,8 @@ class SoaringController:
         max_altitude_m: float = 400.0,
         orbit_radius_m: float = 35.0,
     ) -> None:
+        if not math.isfinite(orbit_radius_m):
+            raise ValueError("orbit_radius_m must be finite")
         self.detector = detector or ThermalDetector()
         self.cruise_throttle = cruise_throttle
         self.soar_throttle = soar_throttle
