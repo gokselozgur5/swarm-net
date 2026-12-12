@@ -48,6 +48,8 @@ class BatterySohEstimator:
         cycle_factor = max(0.0, min(1.0, 1.0 - self.config.cycle_fade_rate * cycles))
         soh_capacity = min(cap_ratio, cycle_factor)
         expected_rint = self.config.nominal_rint_mohm * (1.0 + self.config.rint_growth_per_cycle * cycles)
+        if rint < expected_rint:
+            raise ValueError("measured rint must be at least the expected rint")
         effective_rint = max(rint, expected_rint)
         soh_rint = max(0.0, min(1.0, self.config.nominal_rint_mohm / effective_rint))
         soh_combined = 0.6 * soh_capacity + 0.4 * soh_rint
