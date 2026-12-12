@@ -149,18 +149,18 @@ pub mod gimbal_stabilizer;
 pub mod glide_slope_cone;
 pub mod glideslope;
 pub mod gnss_cn0_jam_detector;
-pub mod lora_duty_cycle;
-pub mod los_guidance;
-pub mod lww_register_crdt;
-pub mod mag_cal;
-pub mod magnetic_anomaly;
-pub mod magnetic_declination;
-pub mod mahony_ahrs_filter;
-pub mod mavlink;
-pub mod median_3_filter;
-pub mod mesh_congestion;
-pub mod mesh_crypto;
-pub mod mesh_gossip_digest;
+pub mod gnss_raim_fault;
+pub mod gnss_week_rollover;
+pub mod goertzel_tone_detector;
+pub mod gossip;
+pub mod gps_dop_evaluator;
+pub mod gps_spoof_detector;
+pub mod great_circle_nav;
+pub mod greedy_task_matcher;
+pub mod gyro_static_bias_cal;
+pub mod hamming_74_ecc;
+pub mod hampel_outlier_filter;
+pub mod health;
 pub mod mesh_qos_queue;
 pub mod mesh_ttl_flood_guard;
 pub mod metrics;
@@ -800,7 +800,7 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
-pub mod gps_spoof_detector;
+pub mod magnetic_declination;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod lidar_voxel_filter;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod health;
+pub mod mesh_gossip_digest;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -822,7 +822,7 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod gnss_raim_fault;
+pub mod lora_duty_cycle;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 pub mod jammer_loc;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
@@ -843,9 +843,9 @@ pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod gps_dop_evaluator;
+pub mod magnetic_anomaly;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod gyro_static_bias_cal;
+pub mod median_3_filter;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
@@ -866,7 +866,7 @@ pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
-pub mod gnss_week_rollover;
+pub mod los_guidance;
 pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
@@ -887,7 +887,7 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod greedy_task_matcher;
+pub mod mavlink;
 pub mod icing_guard;
 pub mod link_budget;
 pub mod imu_allan_variance;
@@ -981,11 +981,11 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod hampel_outlier_filter;
+pub mod mesh_crypto;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod lead_lag_compensator;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod goertzel_tone_detector;
+pub mod lww_register_crdt;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
@@ -1028,12 +1028,12 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod hamming_74_ecc;
+pub mod mesh_congestion;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod great_circle_nav;
+pub mod mahony_ahrs_filter;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
@@ -1068,7 +1068,7 @@ pub use motorola_srec_parser::{
 };
 pub mod radix2_fft_small;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod gossip;
+pub mod mag_cal;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
