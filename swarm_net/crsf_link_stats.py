@@ -1,6 +1,7 @@
 """CRSF/ELRS 10-byte link-statistics parser and RF link quality scorer."""
 
 from dataclasses import dataclass
+import math
 import struct
 
 
@@ -56,6 +57,8 @@ class CrsfLinkStats:
         return self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm
 
     def is_failsafe_risk(self, cfg: CrsfLinkConfig) -> bool:
+        if not math.isfinite(self.uplink_snr_db):
+            raise ValueError("uplink_snr_db must be finite")
         return (
             self.best_uplink_rssi_dbm() <= cfg.failsafe_rssi_dbm
             or self.uplink_lq < cfg.failsafe_lq
@@ -63,6 +66,8 @@ class CrsfLinkStats:
         )
 
     def link_quality_score(self, cfg: CrsfLinkConfig) -> float:
+        if not math.isfinite(self.uplink_snr_db):
+            raise ValueError("uplink_snr_db must be finite")
         lq_norm = self.uplink_lq / 100.0
         rssi_span = max(1.0, float(-50 - cfg.failsafe_rssi_dbm))
         rssi_norm = max(0.0, min(1.0, (self.best_uplink_rssi_dbm() - cfg.failsafe_rssi_dbm) / rssi_span))
