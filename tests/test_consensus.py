@@ -129,6 +129,22 @@ def test_non_finite_snapshot_version_rejects_sync() -> None:
     assert node.state == {"x": 1}
 
 
+def test_receive_vote_request_rejects_non_finite_term() -> None:
+    stale = ConsensusNode("a", 3, term=2)
+    assert stale.receive_vote_request(1, "b", 0) is False
+    assert stale.voted_for is None
+
+    current = ConsensusNode("a", 3, term=2)
+    assert current.receive_vote_request(2, "b", 0) is True
+    assert current.voted_for == "b"
+
+    voter = ConsensusNode("a", 3, term=2)
+    with pytest.raises(ValueError, match="term must be finite"):
+        voter.receive_vote_request(float("nan"), "b", 0)
+    assert voter.term == 2
+    assert voter.voted_for is None
+
+
 def test_non_finite_state_version_rejects_vote() -> None:
     fresh = ConsensusNode("a", 3)
     assert fresh.receive_vote_request(1, "b", 0) is True
