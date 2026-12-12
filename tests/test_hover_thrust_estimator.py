@@ -36,3 +36,23 @@ def test_rejects_invalid_inputs_and_configs() -> None:
         est.update(0.0, 0.0)
     with pytest.raises(ValueError):
         est.update(1.1, 0.0)
+
+
+def test_rejects_hover_variance_below_floor() -> None:
+    allowed = (
+        (1e-6, 2.59955275083712e-09),
+        (3.8468154706095003e-07, 1.0000000105758744e-09),
+    )
+    for noise, variance in allowed:
+        est = HoverThrustEstimator(
+            HoverThrustConfig(measurement_noise=noise, process_noise=0.0)
+        )
+        hover = est.update(0.5, 0.0)
+        assert hover == pytest.approx(0.5)
+        assert est.variance == pytest.approx(variance)
+
+    est = HoverThrustEstimator(
+        HoverThrustConfig(measurement_noise=1e-12, process_noise=0.0)
+    )
+    with pytest.raises(ValueError, match="variance must be at least 1e-9"):
+        est.update(0.5, 0.0)
