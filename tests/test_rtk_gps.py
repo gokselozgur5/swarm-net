@@ -122,3 +122,19 @@ def test_is_rtk_fixed_rejects_negative_hdop() -> None:
         alt_m=10.0,
     )
     assert is_rtk_fixed(fix) is False
+
+
+def test_apply_baseline_correction_rejects_latitude_cosine_below_floor() -> None:
+    from swarm_net.rtk_gps import GgaFix
+
+    def corrected(lat_deg: float) -> float:
+        fix = GgaFix("t", lat_deg, 0.0, FixQuality.GPS, 8, 1.0, 0.0)
+        return apply_baseline_correction(
+            fix, north_m=0.0, east_m=1000.0, up_m=0.0
+        ).lon_deg
+
+    assert corrected(0.0) == pytest.approx(0.008983152841195215)
+    assert corrected(89.999) == pytest.approx(514.6967445471068)
+    for lat_deg in (90.0, 91.0):
+        with pytest.raises(ValueError, match="latitude cosine must be at least 1e-6"):
+            corrected(lat_deg)
