@@ -79,6 +79,8 @@ class ConsensusNode:
 
     def receive_heartbeat(self, term: int, leader_id: str) -> bool:
         """Accept leader heartbeat if term is at least current."""
+        if not math.isfinite(term):
+            raise ValueError("term must be finite")
         if term < self.term:
             return False
         if term > self.term:
