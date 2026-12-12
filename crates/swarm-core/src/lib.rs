@@ -209,18 +209,18 @@ pub mod mavlink_crc_frame;
 pub mod median_3_filter;
 pub mod mesh_congestion;
 pub mod mesh_crypto;
-pub mod patrol_fetch;
-pub mod patrol_file;
-pub mod patrol_fire;
-pub mod patrol_flare;
-pub mod patrol_flash;
-pub mod patrol_flat;
-pub mod patrol_fleet_dispatcher;
-pub mod patrol_flick;
-pub mod patrol_fling;
-pub mod patrol_flip;
-pub mod patrol_flit;
-pub mod patrol_flock;
+pub mod mesh_gossip_digest;
+pub mod mesh_qos_queue;
+pub mod mesh_ttl_flood_guard;
+pub mod metrics;
+pub mod min_snap_segment;
+pub mod mission_abort_fsm;
+pub mod mission_checksum;
+pub mod mission_dag_scheduler;
+pub mod mission_dsl;
+pub mod mission_energy_budget;
+pub mod mission_interval_tick;
+pub mod monte_carlo;
 pub mod patrol_flog;
 pub mod patrol_flop;
 pub mod patrol_flow;
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod patrol_accept;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod mesh_gossip_digest;
+pub mod patrol_fetch;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod mission_abort_fsm;
+pub mod patrol_flat;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -850,7 +850,7 @@ pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod mesh_qos_queue;
+pub mod patrol_file;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -888,9 +888,9 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod patrol_dock;
-pub mod mission_dsl;
+pub mod patrol_fling;
 pub mod patrol_aim_heading;
-pub mod monte_carlo;
+pub mod patrol_flock;
 pub mod path_astar;
 pub mod patrol_creep;
 pub mod polygon_geofence_check;
@@ -901,7 +901,7 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod metrics;
+pub mod patrol_flare;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
 pub mod motor_thermal_derate;
 pub use imu_temp_compensator::{
@@ -911,7 +911,7 @@ pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod mission_dag_scheduler;
+pub mod patrol_flick;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod nmea_gga_parser;
 pub mod ntp_clock_offset;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod mission_checksum;
+pub mod patrol_fleet_dispatcher;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,10 +934,10 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod min_snap_segment;
+pub mod patrol_flash;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod mission_energy_budget;
+pub mod patrol_flip;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod optical_flow_odometry;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod packet_bloom_filter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod mesh_ttl_flood_guard;
+pub mod patrol_fire;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
@@ -1038,7 +1038,7 @@ pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod mission_interval_tick;
+pub mod patrol_flit;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
