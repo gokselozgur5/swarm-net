@@ -400,6 +400,21 @@ mod tests {
     }
 
     #[test]
+    fn samples_lookahead_horizon_when_step_does_not_divide() {
+        let grid = ridge_grid();
+        let cfg = TerrainFollowingConfig {
+            lookahead_distance_m: 80.0,
+            lookahead_step_m: 7.0,
+            ..Default::default()
+        };
+        let samples =
+            sample_lookahead_profile(&grid, Vec3::new(0.0, 10.0, 50.0), 0.0, &cfg).unwrap();
+        assert_eq!(samples.len(), 13);
+        assert!((samples[11].distance_ahead_m - 77.0).abs() < 1e-12);
+        assert!((samples[12].distance_ahead_m - 80.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn analyzes_ridge_peak_and_clearance_bands() {
         let grid = ridge_grid();
         let cfg = TerrainFollowingConfig::default();
