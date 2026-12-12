@@ -5,7 +5,7 @@ import math
 import pytest
 
 from swarm_net.models import Vec3
-from swarm_net.orca_step import AgentState, _clamp_norm, orca_step
+from swarm_net.orca_step import AgentState, _clamp_norm, _cut_plane, orca_step
 
 
 def test_head_on_agents_decelerate_or_deflect() -> None:
@@ -160,6 +160,13 @@ def test_crowded_half_planes_stay_on_the_speed_sphere() -> None:
     assert abs(velocity.x - 1.0) < 1e-6
     assert abs(velocity.y) < 1e-6 and abs(velocity.z) < 1e-6
     assert math.sqrt(velocity.x**2 + velocity.y**2 + velocity.z**2) <= 1.0 + 1e-9
+
+
+def test_cut_plane_rejects_w_length_at_or_below_1e_12() -> None:
+    direction = Vec3(1.0, 0.0, 0.0)
+    eps = 1e-12
+    with pytest.raises(ValueError, match="w length must exceed 1e-12"):
+        _cut_plane(Vec3(0.0, 0.0, 0.0), Vec3(eps, 0.0, 0.0), direction, 1.0, 1.0)
 
 
 def test_clamp_norm_rejects_non_finite_max_norm() -> None:
