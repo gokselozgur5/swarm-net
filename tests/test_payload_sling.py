@@ -81,3 +81,10 @@ def test_validate_sling_config_rejects_nonfinite_fields() -> None:
     ):
         with pytest.raises(ValueError):
             validate_sling_config(bad_cfg)
+
+
+def test_compute_total_swing_rad_rejects_nonfinite_angle() -> None:
+    assert compute_total_swing_rad(0.0, 0.0) == 0.0
+    assert compute_total_swing_rad(0.1, 0.0) == 0.09999999999999945
+    with pytest.raises(ValueError, match="swing angles must be finite"):
+        compute_total_swing_rad(float("nan"), 0.0)
