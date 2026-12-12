@@ -119,6 +119,8 @@ def l1_los_guidance(
         raise ValueError("lookahead_distance_m must be positive")
     if not math.isfinite(config.max_accel_mps2) or config.max_accel_mps2 <= 0.0:
         raise ValueError("max_accel_mps2 must be positive")
+    if not math.isfinite(config.cruise_speed_mps) or config.cruise_speed_mps <= 0.0:
+        raise ValueError("cruise_speed_mps must be positive")
     if not (
         _components_finite(pos)
         and _components_finite(vel)
