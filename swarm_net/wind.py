@@ -33,6 +33,8 @@ class WindField:
         ):
             raise ValueError("position and time_s must be finite")
         cfg = self.config
+        if not math.isfinite(cfg.gust_frequency_hz):
+            raise ValueError("gust_frequency_hz must be finite")
         omega = 2.0 * math.pi * cfg.gust_frequency_hz
         scale = max(cfg.spatial_scale_m, 1e-6)
         gx = cfg.gust_amplitude.x * math.sin(omega * time_s + position.x / scale)
