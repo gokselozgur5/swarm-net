@@ -123,3 +123,17 @@ def test_rejects_non_positive_baseline() -> None:
     neg = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=-1.0))
     with pytest.raises(ValueError, match="baseline_dcir_ohm must be positive"):
         neg.update(0.05, 2.0)
+
+
+def test_rejects_non_positive_degraded_ratio() -> None:
+    snap = LipoDcirEstimator().update(0.05, 2.0)
+    assert snap is not None
+    assert snap.health == DcirHealthState.NOMINAL
+
+    neg = LipoDcirEstimator(replace(LipoDcirConfig(), degraded_ratio=-1.0))
+    with pytest.raises(ValueError, match="degraded_ratio must be positive"):
+        neg.update(0.05, 2.0)
+
+    zero = LipoDcirEstimator(replace(LipoDcirConfig(), degraded_ratio=0.0))
+    with pytest.raises(ValueError, match="degraded_ratio must be positive"):
+        zero.update(0.05, 2.0)
