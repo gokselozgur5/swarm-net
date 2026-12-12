@@ -56,3 +56,15 @@ def test_wind_rejects_non_finite_inputs_and_clamps_zero_limit() -> None:
     with pytest.raises(ValueError, match="finite"):
         comp.compensate_velocity(Vec3(math.inf, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
     assert comp.compensate_velocity(Vec3(5.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0) == Vec3(0.0, 0.0, 0.0)
+
+
+def test_drift_compensator_rejects_non_finite_gain() -> None:
+    field = WindField(WindConfig(base_wind=Vec3(4.0, 0.0, 0.0)))
+    finite = DriftCompensator(field, 0.5).compensate_velocity(
+        Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+    )
+    assert finite.x == 8.0
+    with pytest.raises(ValueError, match="finite"):
+        DriftCompensator(field, float("nan")).compensate_velocity(
+            Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+        )
