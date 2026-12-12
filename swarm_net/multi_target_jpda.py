@@ -84,6 +84,8 @@ class JpdaTracker:
                 t.misses += 1
                 if t.state == TrackState.CONFIRMED:
                     t.state = TrackState.COASTED
+        if not math.isfinite(self.config.max_coast_misses):
+            raise ValueError("max_coast_misses must be finite")
         self.tracks = [t for t in self.tracks if t.misses <= self.config.max_coast_misses]
         for idx, d in enumerate(detections):
             if not used[idx]:
