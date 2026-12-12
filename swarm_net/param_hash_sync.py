@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 import struct
+import sys
 from typing import Mapping
 
 FNV_OFFSET_BASIS = 0xCBF29CE484222325
@@ -49,7 +50,7 @@ def compute_param_table_hash(params: Mapping[str, float]) -> int:
 def diff_param_tables(
     local: Mapping[str, float],
     remote: Mapping[str, float],
-    eps: float = 1e-12,
+    eps: float = sys.float_info.epsilon,
 ) -> ParamDiff:
     """Compute sorted added, removed, and changed parameter names between two tables."""
     validate_params(local)
