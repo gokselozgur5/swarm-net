@@ -179,6 +179,8 @@ def generate_agent_bids(
         t for t in tasks
         if t.required_capability is None or t.required_capability in agent.capabilities
     ]
+    if candidate_limit is not None and not math.isfinite(candidate_limit):
+        raise ValueError("candidate_limit must be finite")
     if candidate_limit is not None and candidate_limit > 0 and len(eligible) > candidate_limit:
         eligible.sort(key=lambda t: (agent.position.distance_to(t.position), t.task_id))
         eligible = eligible[:candidate_limit]
