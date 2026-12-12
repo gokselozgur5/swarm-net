@@ -111,6 +111,22 @@ def test_inverted_icing_temperature_band_raises():
         )
 
 
+def test_negative_min_hover_margin_ratio_raises():
+    est = estimate_icing_drag(
+        lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.1
+    )
+    assert est.safety_alert is True
+    cfg = replace(IcingDragConfig(), min_hover_margin_ratio=-1.0)
+    with pytest.raises(ValueError, match="min_hover_margin_ratio must be non-negative"):
+        estimate_icing_drag(
+            lwc_g_m3=1.0,
+            exposure_s=60.0,
+            temp_c=0.0,
+            base_hover_margin=0.1,
+            config=cfg,
+        )
+
+
 def test_negative_drag_penalty_coeff_raises():
     est = estimate_icing_drag(
         lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.5
