@@ -56,6 +56,8 @@ def drag_vector_2d(vx: float, vy: float, params: AeroParams) -> tuple[float, flo
 
 def thrust_to_weight_ratio(total_thrust_n: float, params: AeroParams) -> float:
     """Compute dimensionless thrust-to-weight ratio (T/W)."""
+    if not math.isfinite(total_thrust_n):
+        raise ValueError("total_thrust_n must be finite")
     return total_thrust_n / (params.mass_kg * GRAVITY)
 
 
