@@ -44,5 +44,8 @@ class HoverThrustEstimator:
         p_pred = self.variance + self.config.process_noise
         gain = (p_pred * jacobian) / (jacobian * p_pred * jacobian + self.config.measurement_noise)
         self.hover_thrust = min(max(h + gain * innovation, self.config.min_hover_thrust), self.config.max_hover_thrust)
-        self.variance = max((1.0 - gain * jacobian) * p_pred, 1e-9)
+        raw_variance = (1.0 - gain * jacobian) * p_pred
+        if raw_variance < 1e-9:
+            raise ValueError("variance must be at least 1e-9")
+        self.variance = max(raw_variance, 1e-9)
         return self.hover_thrust
