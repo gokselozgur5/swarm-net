@@ -344,3 +344,12 @@ def test_east_slit_in_safe_polygon_between_samples_is_unsafe() -> None:
     assert not res.is_safe
     assert not res.ellipse_fully_contained
     assert res.min_boundary_clearance_m < 0.0
+
+
+def test_safe_circle_signed_clearance_rejects_non_finite_x() -> None:
+    zone = SafeCircleZone("a", 0, 0, 10)
+    assert zone.signed_clearance(0, 0) == 10.0
+    with pytest.raises(ValueError):
+        zone.signed_clearance(float("nan"), 0)
+    with pytest.raises(ValueError):
+        zone.signed_clearance(float("inf"), 0)
