@@ -63,6 +63,8 @@ def compute_pairwise_repulsion(
     if dist < config.epsilon:
         if not math.isfinite(config.max_force):
             raise ValueError("max_force must be finite")
+        if not math.isfinite(fallback_sign):
+            raise ValueError("fallback_sign must be finite")
         return Vec3(fallback_sign * config.max_force, 0.0, 0.0)
     if not math.isfinite(config.repulsion_gain):
         raise ValueError("repulsion_gain must be finite")
