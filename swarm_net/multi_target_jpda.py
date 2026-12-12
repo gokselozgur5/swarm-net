@@ -54,6 +54,8 @@ class JpdaTracker:
             for i in range(3):
                 t.pos[i] += t.vel[i] * dt
                 t.cov_diag[i] += self.config.process_noise * dt
+        if not math.isfinite(self.config.gate_threshold):
+            raise ValueError("gate_threshold must be finite")
         used = [False] * len(detections)
         for t in self.tracks:
             best = min(
