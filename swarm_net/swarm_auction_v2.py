@@ -150,6 +150,8 @@ def evaluate_bundle(
     remaining = agent.battery - battery_used
     if remaining < cfg.min_reserve_battery:
         return None
+    if agent.battery < 1.0:
+        raise ValueError("battery must be at least 1")
     depletion_ratio = battery_used / max(agent.battery, 1.0)
     battery_penalty = cfg.battery_penalty_weight * depletion_ratio * (100.0 / max(remaining, 1.0))
     total_cost = dist * cfg.travel_cost_weight + battery_penalty
