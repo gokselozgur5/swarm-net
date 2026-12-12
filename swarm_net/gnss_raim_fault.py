@@ -38,6 +38,8 @@ def detect_and_exclude(
     cfg: RaimConfig = RaimConfig(),
 ) -> RaimResult:
     """Run RAIM residual fault detection and single-satellite exclusion."""
+    if not math.isfinite(cfg.min_sats):
+        return RaimResult(RaimStatus.INSUFFICIENT_SATS, 0.0, 0.0)
     if len(prns) != len(residuals) or len(prns) < cfg.min_sats or cfg.min_sats < 5:
         return RaimResult(RaimStatus.INSUFFICIENT_SATS, 0.0, 0.0)
     if not math.isfinite(cfg.threshold) or cfg.threshold <= 0.0 or any(not math.isfinite(r) for r in residuals):
