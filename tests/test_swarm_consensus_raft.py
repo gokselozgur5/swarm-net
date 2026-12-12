@@ -248,4 +248,15 @@ def test_promotion_and_loopback_do_not_establish_a_quorum_lease() -> None:
     assert leader.tick(2.9) and leader.role == RaftRole.FOLLOWER
 
 
+def test_tick_rejects_non_finite_clock_and_still_elects() -> None:
+    node = SwarmConsensusRaft("a", RaftConfig(cluster_size=3))
+    with pytest.raises(ValueError):
+        node.tick(float("nan"))
+    assert node.role == RaftRole.FOLLOWER and node.current_term == 0
+    with pytest.raises(ValueError):
+        node.is_election_due(float("nan"))
+    assert node.tick(2.0) is True
+    assert node.role == RaftRole.CANDIDATE and node.current_term == 1
+
+
 
