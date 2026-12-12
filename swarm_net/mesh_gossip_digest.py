@@ -1,5 +1,6 @@
 """Anti-entropy version-vector gossip digest comparator and delta generator."""
 
+import math
 from dataclasses import dataclass, field
 
 
@@ -34,11 +35,19 @@ class GossipDigest:
                 raise ValueError("Digest key must not be empty")
             if entry.key in mapped:
                 raise ValueError(f"Duplicate digest key: {entry.key}")
+            if not math.isfinite(entry.version):
+                raise ValueError("version must be finite")
             mapped[entry.key] = entry.version
         return cls(entries=mapped)
 
     def compute_delta(self, remote: "GossipDigest") -> DigestDelta:
         """Compute pull (missing/stale locally) and push (newer/extra locally) keys."""
+        for version in self.entries.values():
+            if not math.isfinite(version):
+                raise ValueError("version must be finite")
+        for version in remote.entries.values():
+            if not math.isfinite(version):
+                raise ValueError("version must be finite")
         pull_keys = [
             k for k, v in remote.entries.items() if self.entries.get(k, -1) < v
         ]
