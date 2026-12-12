@@ -34,6 +34,8 @@ def slots_conflict(a: CorridorSlot, b: CorridorSlot, cfg: BookingConfig) -> bool
         raise ValueError("Config separation values must be finite")
     if cfg.min_sep_s < 0.0:
         raise ValueError("min_sep_s must be non-negative")
+    if cfg.min_alt_sep_m < 0.0:
+        raise ValueError("min_alt_sep_m must be non-negative")
     sep_t = max(cfg.min_sep_s, 0.0)
     sep_a = max(cfg.min_alt_sep_m, 0.0)
     time_overlap = a.start_s < b.end_s + sep_t and b.start_s < a.end_s + sep_t
