@@ -26,6 +26,8 @@ class EKF6State:
             if initial_cov is None
             else np.asarray(initial_cov, dtype=float).reshape(6, 6)
         )
+        if initial_cov is not None and not np.all(np.isfinite(self.P)):
+            raise ValueError("initial_cov must be finite")
         self.process_noise = float(process_noise)
         if not np.isfinite(self.process_noise):
             raise ValueError("process_noise must be finite")
