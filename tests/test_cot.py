@@ -54,6 +54,21 @@ class CoTSerializerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             local_to_wgs84(Vec3(0.0, 0.0, 0.0), CoTConfig(origin_lat=math.inf))
 
+    def test_local_to_wgs84_clamps_lat_and_wraps_lon(self) -> None:
+        cfg = CoTConfig(origin_lat=89.0, origin_lon=179.0, origin_hae=0.0)
+        lat, lon, hae = local_to_wgs84(Vec3(1_000_000.0, 1_000_000.0, 5.0), cfg)
+        self.assertGreaterEqual(lat, -90.0)
+        self.assertLessEqual(lat, 90.0)
+        self.assertGreaterEqual(lon, -180.0)
+        self.assertLessEqual(lon, 180.0)
+        self.assertAlmostEqual(hae, 5.0, places=2)
+
+    def test_naive_cot_time_is_utc(self) -> None:
+        naive = datetime(2026, 6, 15, 12, 0, 0)
+        drone = DroneState("d1", Vec3(0.0, 0.0, 0.0))
+        root = ET.fromstring(drone_to_cot_xml(drone, now=naive))
+        self.assertEqual(root.attrib["time"], "2026-06-15T12:00:00.000Z")
+
     def test_local_to_wgs84_pole_guard_returns_finite_lon(self) -> None:
         cfg = CoTConfig(origin_lat=90.0, origin_lon=29.0, origin_hae=100.0)
         lat, lon, hae = local_to_wgs84(Vec3(10.0, 0.0, 0.0), cfg)
