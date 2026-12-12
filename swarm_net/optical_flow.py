@@ -43,6 +43,8 @@ def compensate_gyro(
 
 def estimate_velocity(sample: OpticalFlowSample) -> tuple[float, float]:
     """Convert compensated angular flow and altitude into m/s velocity."""
+    if not math.isfinite(sample.altitude_m):
+        raise ValueError("altitude_m must be finite")
     alt = max(0.0, sample.altitude_m)
     comp_x, comp_y = compensate_gyro(
         sample.flow_x_rad_s,
