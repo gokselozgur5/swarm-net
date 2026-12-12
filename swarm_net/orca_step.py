@@ -206,8 +206,10 @@ def _lp4(planes: list[tuple[Vec3, Vec3]], begin: int, radius: float, result: Vec
 
 
 def _slide_along_tight_planes(
-    planes: list[tuple[Vec3, Vec3]], radius: float, velocity: Vec3
+    planes: list[tuple[Vec3, Vec3]], radius: float, opt: Vec3, velocity: Vec3
 ) -> Vec3:
+    if _norm(velocity) >= 1.0 or _norm(opt) <= 1.0:
+        return velocity
     room = radius * radius - _dot(velocity, velocity)
     if room <= 1e-8:
         return velocity
@@ -252,7 +254,7 @@ def _solve_planes(planes: list[tuple[Vec3, Vec3]], radius: float, opt: Vec3) -> 
     failed, velocity = _lp3(planes, radius, opt, False)
     if failed < len(planes):
         velocity = _lp4(planes, failed, radius, velocity)
-    return _slide_along_tight_planes(planes, radius, velocity)
+    return _slide_along_tight_planes(planes, radius, opt, velocity)
 
 
 def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) -> Vec3:
