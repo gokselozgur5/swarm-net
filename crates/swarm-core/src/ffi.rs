@@ -97,12 +97,24 @@ fn ffi_agent_finite(a: &FfiAgentState) -> bool {
         && a.max_speed.is_finite()
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_assign_tasks(
+    bids_ptr: *const FfiBid,
+    bids_len: usize,
+    out_ptr: *mut FfiTaskAssignment,
+    out_cap: usize,
+) -> usize {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_assign_tasks_body(bids_ptr, bids_len, out_ptr, out_cap)
+    }))
+    .unwrap_or(0)
+}
+
 /// Solve 1-to-1 task auction from C-allocated bid array into `out_ptr`.
 ///
 /// # Safety
 /// `bids_ptr` must be valid for `bids_len` reads and `out_ptr` for `out_cap` writes.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_assign_tasks(
+unsafe fn swarm_assign_tasks_body(
     bids_ptr: *const FfiBid,
     bids_len: usize,
     out_ptr: *mut FfiTaskAssignment,
@@ -137,12 +149,24 @@ pub unsafe extern "C" fn swarm_assign_tasks(
     count
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_orca_step(
+    agent: *const FfiAgentState,
+    neighbors_ptr: *const FfiAgentState,
+    neighbors_len: usize,
+    horizon: f64,
+) -> FfiVec3 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_orca_step_body(agent, neighbors_ptr, neighbors_len, horizon)
+    }))
+    .unwrap_or_default()
+}
+
 /// Compute ORCA collision-avoiding velocity for one agent.
 ///
 /// # Safety
 /// `agent` must be non-null; `neighbors_ptr` must be valid for `neighbors_len` reads if non-null.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_orca_step(
+unsafe fn swarm_orca_step_body(
     agent: *const FfiAgentState,
     neighbors_ptr: *const FfiAgentState,
     neighbors_len: usize,
@@ -170,9 +194,16 @@ pub unsafe extern "C" fn swarm_orca_step(
     orca_step(&a, &neighbors, horizon).into()
 }
 
-/// Create a new heap-allocated `SwarmSimHandle` with default config.
 #[no_mangle]
 pub extern "C" fn swarm_sim_new(dt: f64, orca_horizon: f64) -> *mut SwarmSimHandle {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        swarm_sim_new_body(dt, orca_horizon)
+    }))
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// Create a new heap-allocated `SwarmSimHandle` with default config.
+fn swarm_sim_new_body(dt: f64, orca_horizon: f64) -> *mut SwarmSimHandle {
     if !dt.is_finite() || !orca_horizon.is_finite() {
         return std::ptr::null_mut();
     }
