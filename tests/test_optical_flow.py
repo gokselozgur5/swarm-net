@@ -23,6 +23,13 @@ def test_estimate_velocity_scales_by_altitude() -> None:
     assert vy == pytest.approx(-3.0)
 
 
+def test_estimate_velocity_rejects_nan_flow_x() -> None:
+    finite = OpticalFlowSample(1.0, 0.0, altitude_m=10.0)
+    assert estimate_velocity(finite) == (10.0, 0.0)
+    with pytest.raises(ValueError):
+        estimate_velocity(OpticalFlowSample(float("nan"), 0.0, altitude_m=10.0))
+
+
 def test_estimate_velocity_rejects_non_finite_altitude() -> None:
     finite = OpticalFlowSample(flow_x_rad_s=1.0, flow_y_rad_s=0.0, altitude_m=2.0)
     vx, vy = estimate_velocity(finite)
