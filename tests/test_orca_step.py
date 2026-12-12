@@ -5,7 +5,7 @@ import math
 import pytest
 
 from swarm_net.models import Vec3
-from swarm_net.orca_step import AgentState, _clamp_norm, _cut_plane, orca_step
+from swarm_net.orca_step import AgentState, _clamp_norm, _cut_plane, _lp3, orca_step
 
 
 def test_head_on_agents_decelerate_or_deflect() -> None:
@@ -175,6 +175,18 @@ def test_clamp_norm_rejects_non_finite_max_norm() -> None:
     assert _clamp_norm(Vec3(3, 0, 0), 0.0) == Vec3(0.0, 0.0, 0.0)
     with pytest.raises(ValueError, match="max_norm must be finite"):
         _clamp_norm(Vec3(3, 0, 0), float("nan"))
+
+
+def test_lp3_rejects_optimum_length_outside_radius_at_or_below_1e_12() -> None:
+    assert _lp3([], 1e-15, Vec3(0.0, 0.0, 0.0), False) == (0, Vec3(0.0, 0.0, 0.0))
+    assert _lp3([], 1.0, Vec3(1e-12, 0.0, 0.0), False) == (0, Vec3(1e-12, 0.0, 0.0))
+    with pytest.raises(ValueError, match="length outside the radius must exceed 1e-12"):
+        _lp3([], 1e-15, Vec3(1e-12, 0.0, 0.0), False)
+    assert _lp3([], 1e-15, Vec3(1.000001e-12, 0.0, 0.0), False) == (
+        0,
+        Vec3(1e-15, 0.0, 0.0),
+    )
+    assert _lp3([], 1e-15, Vec3(1e-11, 0.0, 0.0), False) == (0, Vec3(1e-15, 0.0, 0.0))
 
 
 def test_clamp_norm_rejects_length_above_max_norm_at_or_below_1e_12() -> None:
