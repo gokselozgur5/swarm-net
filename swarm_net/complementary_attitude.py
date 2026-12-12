@@ -45,6 +45,8 @@ class ComplementaryAttitudeFilter:
         self._initialized = False
 
     def accel_trust(self, ax: float, ay: float, az: float) -> float:
+        if not all(math.isfinite(v) for v in (ax, ay, az)):
+            raise ValueError("accelerometer axes must be finite")
         norm_g = math.sqrt(ax * ax + ay * ay + az * az) / self._config.gravity
         dev_g = abs(norm_g - 1.0)
         return max(0.0, min(1.0, 1.0 - dev_g / self._config.accel_gate_g))
