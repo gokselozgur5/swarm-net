@@ -50,6 +50,8 @@ class JpdaTracker:
             raise ValueError("dt must be finite and non-negative")
         for d in detections:
             _validate_vec3(d)
+        if not math.isfinite(self.config.process_noise):
+            raise ValueError("process_noise must be finite")
         for t in self.tracks:
             for i in range(3):
                 t.pos[i] += t.vel[i] * dt
