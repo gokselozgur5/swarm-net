@@ -56,6 +56,8 @@ def compute_pairwise_repulsion(
     """Compute repulsion vector pushing origin away from a single neighbor."""
     diff = _sub(origin, neighbor)
     dist = _magnitude(diff)
+    if not math.isfinite(config.safe_distance):
+        raise ValueError("safe_distance must be finite")
     if not math.isfinite(dist) or dist >= config.safe_distance:
         return Vec3(0.0, 0.0, 0.0)
     if dist < config.epsilon:
