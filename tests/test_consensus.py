@@ -116,3 +116,13 @@ def test_higher_election_term_does_not_replace_committed_state() -> None:
     assert not node.sync_state(9, 2, {}, sender_id="c")
     assert not node.sync_state(9, 0, {}, sender_id="b")
     assert node.sync_state(9, 2, {"value": 43}, sender_id="b")
+
+
+def test_non_finite_state_version_rejects_vote() -> None:
+    fresh = ConsensusNode("a", 3)
+    assert fresh.receive_vote_request(1, "b", 0) is True
+
+    voter = ConsensusNode("b", 3)
+    voter.state_version = float("nan")
+    with pytest.raises(ValueError, match="state version must be finite"):
+        voter.receive_vote_request(1, "c", 2)
