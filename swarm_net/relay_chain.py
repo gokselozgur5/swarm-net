@@ -62,6 +62,8 @@ def hop_margin_db(distance_m: float, cfg: ChainConfig) -> float:
         raise ValueError("path_loss_exp must be finite")
     d = max(distance_m, 1.0)
     path_loss_db = 40.0 + 10.0 * cfg.path_loss_exp * math.log10(d)
+    if not math.isfinite(cfg.tx_power_dbm):
+        raise ValueError("tx_power_dbm must be finite")
     rx_power_dbm = cfg.tx_power_dbm - path_loss_db
     return rx_power_dbm - cfg.rx_sensitivity_dbm
 
