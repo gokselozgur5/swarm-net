@@ -140,3 +140,21 @@ def test_stopped_pursuer_on_collision_course_accelerates() -> None:
     assert cmd.accel_cmd.z == pytest.approx(0.0, abs=1e-12)
     assert cmd.velocity_cmd.x == pytest.approx(12.0)
 
+
+def test_l1_los_guidance_rejects_non_finite_lookahead() -> None:
+    pos = Vec3(0.0, 5.0, 0.0)
+    vel = Vec3(12.0, 0.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(100.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="lookahead_distance_m must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(lookahead_distance_m=math.nan))
+    with pytest.raises(ValueError, match="lookahead_distance_m must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(lookahead_distance_m=math.inf))
+    with pytest.raises(ValueError, match="lookahead_distance_m must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(lookahead_distance_m=0.0))
+    with pytest.raises(ValueError, match="lookahead_distance_m must be positive"):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(lookahead_distance_m=-1.0))
+    cmd = l1_los_guidance(pos, vel, seg_start, seg_end)
+    assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
+    assert cmd.cross_track_error_m == 5.0
+
