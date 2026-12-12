@@ -1,5 +1,7 @@
 """Unit tests for LiPo battery discharge, RTH threshold, and flight time estimator."""
 
+import math
+
 import pytest
 
 from swarm_net.battery import BatteryConfig, BatteryModel, lipo_cell_voltage
@@ -184,3 +186,10 @@ def test_step_rejects_negative_current() -> None:
     assert state.voltage_v == pytest.approx(16.8)
     with pytest.raises(ValueError, match="current_a must be non-negative"):
         BatteryModel(BatteryConfig()).step(1.0, -1.0)
+
+
+def test_remaining_flight_time_rejects_negative_current() -> None:
+    assert BatteryModel(BatteryConfig()).remaining_flight_time_s(1.0) == 16848.0
+    assert BatteryModel(BatteryConfig()).remaining_flight_time_s(0.0) == math.inf
+    with pytest.raises(ValueError, match="current_a must be non-negative"):
+        BatteryModel(BatteryConfig()).remaining_flight_time_s(-1.0)
