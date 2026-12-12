@@ -63,3 +63,25 @@ def test_rejects_chaikin_iteration_count_below_one() -> None:
     for n in (0, -1):
         with pytest.raises(ValueError, match="iterations must be at least 1"):
             smooth_waypoints(path, replace(SmootherConfig(), iterations=n))
+
+
+def test_rejects_catmull_rom_subdivision_count_below_two() -> None:
+    path = [(0.0, 0.0, 0.0), (0.0, 10.0, 0.0), (10.0, 10.0, 0.0)]
+    three = smooth_waypoints(
+        path,
+        SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=3),
+    )
+    assert len(three) == 7
+    assert three[1] == (-0.3703703703703704, 2.962962962962963, 0.0)
+    two = smooth_waypoints(
+        path,
+        SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=2),
+    )
+    assert len(two) == 5
+    assert two[1] == (-0.625, 5.0, 0.0)
+    for n in (1, 0, -1):
+        with pytest.raises(ValueError, match="subdivisions must be at least 2"):
+            smooth_waypoints(
+                path,
+                SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=n),
+            )
