@@ -1,5 +1,6 @@
 """Unit tests for 3D pairwise ORCA velocity clamping."""
 
+from dataclasses import replace
 import math
 import unittest
 
@@ -143,6 +144,30 @@ def test_non_finite_time_horizon_raises_and_default_avoids() -> None:
         clamp_velocity_3d(
             pos, vel, pref, neighbors, OrcaConfig(time_horizon=float("nan"))
         )
+
+
+def test_time_horizon_below_tau_floor_raises() -> None:
+    neighbors = [(Vec3(5, 0, 0), Vec3(0, 0, 0))]
+    pos = Vec3(0, 0, 0)
+    vel = Vec3(1, 0, 0)
+    pref = Vec3(1, 0, 0)
+    result = clamp_velocity_3d(
+        pos, vel, pref, neighbors, replace(OrcaConfig(), time_horizon=3.0)
+    )
+    assert result.x == pytest.approx(0.8333333333333333)
+    for horizon in (1e-12, 0.0, -1.0):
+        with pytest.raises(ValueError, match="time_horizon must be at least 1e-6"):
+            clamp_velocity_3d(
+                pos,
+                vel,
+                pref,
+                neighbors,
+                replace(OrcaConfig(), time_horizon=horizon),
+            )
+    at_floor = clamp_velocity_3d(
+        pos, vel, pref, neighbors, replace(OrcaConfig(), time_horizon=1e-6)
+    )
+    assert at_floor.x == 1.0
 
 
 def test_non_finite_responsibility_raises_and_default_avoids() -> None:
