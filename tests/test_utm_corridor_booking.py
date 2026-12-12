@@ -43,3 +43,12 @@ def test_slots_conflict_rejects_non_finite_separation() -> None:
         slots_conflict(a, b, BookingConfig(min_sep_s=5.0, min_alt_sep_m=float("nan")))
     with pytest.raises(ValueError, match="separation values must be finite"):
         slots_conflict(a, b, BookingConfig(min_sep_s=float("inf"), min_alt_sep_m=10.0))
+
+
+def test_slots_conflict_rejects_negative_time_separation() -> None:
+    a = CorridorSlot(1, 0, 10, 0, 100)
+    b = CorridorSlot(1, 10.5, 20, 0, 100)
+    assert slots_conflict(a, b, BookingConfig(min_sep_s=1.0, min_alt_sep_m=10.0))
+    assert slots_conflict(a, b, BookingConfig(min_sep_s=0.0, min_alt_sep_m=10.0)) is False
+    with pytest.raises(ValueError, match="min_sep_s must be non-negative"):
+        slots_conflict(a, b, BookingConfig(min_sep_s=-1.0, min_alt_sep_m=10.0))
