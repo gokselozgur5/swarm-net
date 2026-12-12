@@ -140,3 +140,13 @@ def test_severe_spike_body_flight_and_reference_update() -> None:
     assert not det.update_ned(18000.0, -3000.0, -32000.0, dt_s=0.1).mag_rejected
     with pytest.raises(ValueError):
         det.update_ned(18000.0, -3000.0, -32000.0, dt_s=-0.01)
+
+
+def test_enter_confirm_samples_must_be_finite() -> None:
+    with pytest.raises(ValueError):
+        MagneticAnomalyConfig(enter_confirm_samples=float("nan"))
+    cfg = MagneticAnomalyConfig(enter_confirm_samples=1)
+    status = MagneticAnomalyDetector(
+        MagneticReference(50000, 0, 0), cfg,
+    ).update_ned(100000, 0, 0, 0.1)
+    assert status.mag_rejected is True
