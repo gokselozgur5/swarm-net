@@ -2,7 +2,12 @@
 
 import math
 import pytest
-from swarm_net.payload_drop_point import DropConfig, DropState, solve_drop_point
+from swarm_net.payload_drop_point import (
+    DropConfig,
+    DropState,
+    compute_time_of_fall,
+    solve_drop_point,
+)
 
 
 def test_vacuum_drop_matches_analytic_kinematics() -> None:
@@ -31,6 +36,19 @@ def test_linear_drag_increases_fall_time_and_wind_drift() -> None:
     t_vac = math.sqrt(2.0 * 50.0 / 9.80665)
     assert sol.time_of_fall_s > t_vac
     assert sol.impact_point_m[1] > 20.0
+
+
+def test_time_of_fall_rejects_nan_drag() -> None:
+    altitude_m = 80.0
+    gravity_mps2 = 9.80665
+    assert compute_time_of_fall(altitude_m, gravity_mps2, 0.1) == pytest.approx(
+        4.330478161716262
+    )
+    assert compute_time_of_fall(altitude_m, gravity_mps2, 0.0) == pytest.approx(
+        4.0392399542051045
+    )
+    with pytest.raises(ValueError, match="drag must be finite"):
+        compute_time_of_fall(altitude_m, gravity_mps2, float("nan"))
 
 
 def test_rejects_invalid_inputs() -> None:
