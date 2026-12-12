@@ -204,6 +204,16 @@ def test_non_finite_lookahead_distance_is_rejected() -> None:
         evaluate_clearance_guard(pos, nan_dist, radar)
 
 
+def test_non_finite_clearance_altitude_is_rejected() -> None:
+    sample = ElevationSample(10.0, 10.0, 0.0, 100.0)
+    profile = LookaheadProfile((sample,), 10.0, 10.0, 0.0, 100.0, 10.0, 0.0)
+    radar = RadarReturn(40.0, True, 10.0, 100.0, 40.0)
+    finite = evaluate_clearance_guard(Vec3(0.0, 0.0, 100.0), profile, radar)
+    assert finite.status == ClearanceStatus.RIDGE_PULL_UP
+    with pytest.raises(ValueError):
+        evaluate_clearance_guard(Vec3(0.0, 0.0, float("nan")), profile, radar)
+
+
 def test_non_finite_config_values_are_rejected() -> None:
     with pytest.raises(ValueError, match="finite"):
         TerrainFollowingController(TerrainFollowingConfig(target_agl_m=float("nan")))
