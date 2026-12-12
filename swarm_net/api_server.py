@@ -1,8 +1,9 @@
 """Stdlib HTTP REST API server for swarm mission planning and control."""
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import math
+import threading
 from typing import Any
 
 from swarm_net.llm_planner import LLMPlanner
@@ -12,6 +13,8 @@ from swarm_net.sim import SwarmSimulation
 
 # Documented maximum JSON request body, in bytes.
 MAX_JSON_BODY_BYTES = 65536
+# Accepted-connection timeout. A stalled client cannot pin a worker past this.
+REQUEST_SOCKET_TIMEOUT_S = 5.0
 
 
 def _finite_field(value: object, name: str) -> float:
@@ -41,6 +44,7 @@ class SwarmAPIState:
     ) -> None:
         self.sim = sim or SwarmSimulation(drones={}, tasks={})
         self.planner = planner or LLMPlanner()
+        self._lock = threading.RLock()
         # Retained vision records. Lifetime submissions are detections_total.
         self.detection_history_limit = detection_history_limit
         self.detections: list[dict[str, Any]] = []
@@ -48,6 +52,10 @@ class SwarmAPIState:
 
     def get_state(self) -> dict[str, Any]:
         """Return JSON-serializable snapshot of swarm state."""
+        with self._lock:
+            return self._snapshot()
+
+    def _snapshot(self) -> dict[str, Any]:
         return {
             "sim_time": self.sim.sim_time,
             "drones": {
@@ -70,12 +78,13 @@ class SwarmAPIState:
 
     def record_detection(self, detection: dict[str, Any]) -> int:
         """Append one detection, drop records past the history limit, return the lifetime total."""
-        self.detections_total += 1
-        self.detections.append(detection)
-        overflow = len(self.detections) - self.detection_history_limit
-        if overflow > 0:
-            del self.detections[:overflow]
-        return self.detections_total
+        with self._lock:
+            self.detections_total += 1
+            self.detections.append(detection)
+            overflow = len(self.detections) - self.detection_history_limit
+            if overflow > 0:
+                del self.detections[:overflow]
+            return self.detections_total
 
 
 class JsonBodyHandler(BaseHTTPRequestHandler):
@@ -140,7 +149,7 @@ class SwarmRequestHandler(JsonBodyHandler):
     def do_POST(self) -> None:
         """Handle POST requests."""
         try:
-            if self.path in {"/mission/plan", "/swarm/step", "/vision/detect"} and not self._require_auth():
+            if not self._require_auth():
                 return
             body = self._read_json()
             if self.path == "/mission/plan":
@@ -150,12 +159,12 @@ class SwarmRequestHandler(JsonBodyHandler):
                 plan = self.api_state.planner.plan(prompt)
                 self._send_json(200, plan.to_dict())
             elif self.path == "/swarm/step":
-                self.api_state.sim.step(dt=_finite_field(body.get("dt", 1.0), "dt"))
-                self._send_json(200, self.api_state.get_state())
+                dt = _finite_field(body.get("dt", 1.0), "dt")
+                with self.api_state._lock:
+                    self.api_state.sim.step(dt=dt)
+                    snapshot = self.api_state._snapshot()
+                self._send_json(200, snapshot)
             elif self.path == "/vision/detect":
-                if self.api_state.detections_total >= MAX_VISION_DETECTIONS:
-                    self._send_json(429, {"error": "detection_limit_reached", "max": MAX_VISION_DETECTIONS})
-                    return
                 label = str(body.get("label", "unknown"))
                 conf = _finite_field(body.get("confidence", 0.0), "confidence")
                 det = {"label": label, "confidence": conf, "frame_id": body.get("frame_id", 0)}
@@ -174,13 +183,17 @@ def create_server(
     port: int = 0,
     api_state: SwarmAPIState | None = None,
     api_token: str | None = None,
-) -> HTTPServer:
-    """Create configured HTTPServer bound to host and port."""
+) -> ThreadingHTTPServer:
+    """Create a threaded HTTP server bound to host and port."""
     state = api_state or SwarmAPIState()
     token = resolve_service_token(api_token)
 
     class BoundHandler(SwarmRequestHandler):
         api_state = state
         api_token = token
+        timeout = REQUEST_SOCKET_TIMEOUT_S
 
-    return HTTPServer((host, port), BoundHandler)
+    server = ThreadingHTTPServer((host, port), BoundHandler)
+    server.timeout = REQUEST_SOCKET_TIMEOUT_S
+    server.daemon_threads = True
+    return server

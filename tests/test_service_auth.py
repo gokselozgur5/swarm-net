@@ -51,7 +51,7 @@ def test_create_server_stops_before_bind(monkeypatch):
     def opened(*_args, **_kwargs):
         raise AssertionError("listener opened")
 
-    with patch("swarm_net.api_server.HTTPServer", opened):
+    with patch("swarm_net.api_server.ThreadingHTTPServer", opened):
         with pytest.raises(ValueError, match=TOKEN_ENV_VAR):
             create_server()
 
