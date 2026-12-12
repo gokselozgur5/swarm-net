@@ -1,5 +1,7 @@
 """Unit tests for 3D airspace corridor reservation and deconfliction."""
 
+import math
+
 import pytest
 
 from swarm_net.geo_corridor import (
@@ -175,5 +177,15 @@ def test_altitude_allowed_rejects_non_finite() -> None:
     assert _altitude_allowed(c, 10, 200) is False
     with pytest.raises(ValueError, match="altitudes must be finite"):
         _altitude_allowed(c, float("nan"), 20)
+
+
+def test_point_to_segment_distance_rejects_near_zero_length() -> None:
+    point, start = Vec3(1, 0, 0), Vec3(0, 0, 0)
+    assert point_to_segment_distance(point, start, Vec3(0.0, 0, 0)) == 1.0
+    with pytest.raises(ValueError, match="segment length squared must exceed 1e-12"):
+        point_to_segment_distance(point, start, Vec3(1e-6, 0, 0))
+    just_over = math.sqrt(1.000001e-12)
+    assert point_to_segment_distance(point, start, Vec3(just_over, 0, 0)) == 0.9999989999995
+    assert point_to_segment_distance(point, start, Vec3(1e-5, 0, 0)) == 0.99999
 
 
