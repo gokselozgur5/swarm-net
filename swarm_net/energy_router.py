@@ -56,6 +56,8 @@ def wind_adjusted_ground_speed(
     if dist <= 1e-9:
         return cruise_speed_mps
     ux, uy, uz = direction.x / dist, direction.y / dist, direction.z / dist
+    if not all(math.isfinite(c) for c in (wind.x, wind.y, wind.z)):
+        raise ValueError("wind must be finite")
     wind_along = ux * wind.x + uy * wind.y + uz * wind.z
     wind_sq = wind.x ** 2 + wind.y ** 2 + wind.z ** 2
     wind_perp_sq = max(0.0, wind_sq - wind_along ** 2)
