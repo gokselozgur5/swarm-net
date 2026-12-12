@@ -148,19 +148,10 @@ class SwarmSimulation:
         if not isinstance(self.drones, dict):
             raise ValueError("drones must be a map")
         for key, drone in list(self.drones.items()):
-            opened = drone
-            while isinstance(opened, (list, tuple)) and len(opened) == 1:
-                opened = opened[0]
+            opened = _unwrap_singleton(drone, (list, tuple))
             if opened is not drone:
                 self.drones[key] = opened
-        mesh = self.mesh
-        while True:
-            if isinstance(mesh, (list, tuple)) and len(mesh) == 1:
-                mesh = mesh[0]
-            elif isinstance(mesh, (set, frozenset)) and len(mesh) == 1:
-                mesh = next(iter(mesh))
-            else:
-                break
+        mesh = _unwrap_singleton(self.mesh)
         if mesh is not self.mesh:
             self.mesh = mesh
         if not isinstance(self.mesh, MeshNetwork):
@@ -218,26 +209,15 @@ class SwarmSimulation:
     def _deliver_pending_mission(self) -> None:
         """Hand a pending order to the named drone unless that drone is jammed."""
         pending = self.mesh.pending_mission
-        opened = pending
-        while isinstance(opened, (list, tuple)) and len(opened) == 1:
-            opened = opened[0]
+        opened = _unwrap_singleton(pending, (list, tuple))
         if opened is not pending:
             pending = opened
             self.mesh.pending_mission = pending
         if not isinstance(pending, dict) or not pending:
             return
         for stored_id, task in list(pending.items()):
-            drone_id = stored_id
-            while True:
-                if isinstance(drone_id, tuple) and len(drone_id) == 1:
-                    drone_id = drone_id[0]
-                elif isinstance(drone_id, (set, frozenset)) and len(drone_id) == 1:
-                    drone_id = next(iter(drone_id))
-                else:
-                    break
-            opened = task
-            while isinstance(opened, (list, tuple)) and len(opened) == 1:
-                opened = opened[0]
+            drone_id = _unwrap_singleton(stored_id, (tuple, set, frozenset))
+            opened = _unwrap_singleton(task, (list, tuple))
             if opened is not task:
                 task = opened
                 pending[stored_id] = task
