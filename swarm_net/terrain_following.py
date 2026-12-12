@@ -195,6 +195,8 @@ class TerrainFollowCommand:
 def compute_climb_rate_cmd(pos: Vec3, alert: ClearanceAlert, cfg: TerrainFollowingConfig = TerrainFollowingConfig()) -> float:
     """Compute clamped vertical climb-rate command (m/s) for ridge clearance."""
     validate_terrain_following_config(cfg)
+    if not math.isfinite(alert.target_envelope_z_m):
+        raise ValueError("target_envelope_z_m must be finite")
     raw = cfg.kp_agl * (alert.target_envelope_z_m - pos.z)
     if alert.status == ClearanceStatus.MIN_AGL_BREACH:
         raw = max(raw, alert.required_climb_mps, cfg.max_climb_rate_mps)
