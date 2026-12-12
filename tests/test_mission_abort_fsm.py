@@ -35,3 +35,14 @@ def test_resume_only_allowed_from_holding() -> None:
     fsm.evaluate(AbortTrigger.OPERATOR_ABORT)
     with pytest.raises(RuntimeError):
         fsm.resume()
+
+
+def test_non_finite_hold_timeout_raises_before_compare() -> None:
+    finite = MissionAbortFsm()
+    assert finite.evaluate(AbortTrigger.COMMS_LOSS, 0.0) == MissionState.HOLDING
+    assert finite.evaluate(AbortTrigger.NONE, 16.0) == MissionState.RETURNING_TO_LAUNCH
+
+    nan_fsm = MissionAbortFsm(AbortConfig(hold_timeout_s=float("nan")))
+    assert nan_fsm.evaluate(AbortTrigger.COMMS_LOSS, 0.0) == MissionState.HOLDING
+    with pytest.raises(ValueError):
+        nan_fsm.evaluate(AbortTrigger.NONE, 16.0)
