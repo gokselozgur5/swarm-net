@@ -95,6 +95,8 @@ def compute_cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> Cros
 
 
 def _clamp_norm(v: Vec3, max_mag: float) -> Vec3:
+    if not math.isfinite(max_mag):
+        raise ValueError("max_mag must be finite")
     mag = _norm(v)
     return v if (mag <= max_mag or mag <= _EPS) else _scale(v, max_mag / mag)
 
