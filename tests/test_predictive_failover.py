@@ -2,6 +2,8 @@
 
 import unittest
 
+import pytest
+
 from swarm_net.predictive_failover import (
     FailoverConfig,
     PredictiveFailoverAnalyzer,
@@ -72,6 +74,21 @@ class TestPredictiveFailover(unittest.TestCase):
         self.assertFalse(pred.imminent_loss)
         self.assertFalse(pred.trigger_handoff)
         self.assertEqual(pred.reasons, ())
+
+
+def test_evaluate_rejects_non_finite_min_battery_pct() -> None:
+    sample = TelemetrySample(0.0, 10.0, -50.0, 0.0)
+    finite = PredictiveFailoverAnalyzer()
+    finite.record("d", sample)
+    pred = finite.evaluate("d")
+    assert pred.imminent_loss is True
+    assert pred.trigger_handoff is True
+    assert pred.reasons == ("battery_threshold",)
+    assert pred.time_to_failure_sec == 0.0
+    broken = PredictiveFailoverAnalyzer(FailoverConfig(min_battery_pct=float("nan")))
+    broken.record("d", sample)
+    with pytest.raises(ValueError):
+        broken.evaluate("d")
 
 
 if __name__ == "__main__":
