@@ -3,7 +3,12 @@
 import math
 import pytest
 
-from swarm_net.solar_irradiance_model import SolarConfig, estimate_solar_harvest
+from swarm_net.solar_irradiance_model import (
+    SolarConfig,
+    air_mass_kasten_young,
+    estimate_solar_harvest,
+    incidence_cosine,
+)
 
 
 def test_zenith_harvest_is_positive_and_bounded() -> None:
@@ -27,3 +32,18 @@ def test_invalid_inputs_raise_value_error() -> None:
         estimate_solar_harvest(SolarConfig(panel_efficiency=1.2), 45.0)
     with pytest.raises(ValueError):
         estimate_solar_harvest(SolarConfig(), math.nan)
+
+
+def test_non_finite_elevation_and_tilt_are_rejected() -> None:
+    with pytest.raises(ValueError):
+        air_mass_kasten_young(math.nan)
+    with pytest.raises(ValueError):
+        air_mass_kasten_young(math.inf)
+    with pytest.raises(ValueError):
+        incidence_cosine(math.nan, 0.0)
+    with pytest.raises(ValueError):
+        incidence_cosine(45.0, math.nan)
+    assert abs(air_mass_kasten_young(90.0) - 0.9997119918558381) < 1e-12
+    assert incidence_cosine(-1.0, 0.0) == 0.0
+    cos = incidence_cosine(45.0, 0.0)
+    assert abs(cos - math.sin(math.radians(45.0))) < 1e-12
