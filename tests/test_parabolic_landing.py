@@ -371,3 +371,12 @@ def test_hazard_circle_clearance_rejects_non_finite_x() -> None:
         zone.clearance_from(float("nan"), 0)
     with pytest.raises(ValueError):
         zone.clearance_from(float("inf"), 0)
+
+
+def test_hazard_circle_clearance_rejects_non_finite_y() -> None:
+    zone = HazardCircleZone("h", 0, 0, 10)
+    assert zone.clearance_from(20, 0) == 10.0
+    with pytest.raises(ValueError):
+        zone.clearance_from(20, float("nan"))
+    with pytest.raises(ValueError):
+        zone.clearance_from(20, float("inf"))
