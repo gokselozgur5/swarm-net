@@ -88,3 +88,18 @@ def test_spectrum_radar_rejects_non_finite_helper_inputs() -> None:
         classify_jammer_span(float("nan"), 10_000_000.0)
     with pytest.raises(ValueError):
         classify_jammer_span(1_000_000.0, float("inf"))
+
+
+def test_detect_interference_spans_rejects_non_finite_margin() -> None:
+    frame = SpectrumFrame(0.0, 2.4e9, 1e6, (-50.0, -90.0))
+    spans = detect_interference_spans(frame, -80.0, RadarConfig())
+    assert len(spans) == 1
+    assert spans[0].kind == "wideband"
+    assert spans[0].peak_dbm == -50.0
+    assert spans[0].bin_count == 1
+    with pytest.raises(ValueError):
+        detect_interference_spans(
+            frame,
+            -80.0,
+            RadarConfig(interference_margin_db=float("nan")),
+        )
