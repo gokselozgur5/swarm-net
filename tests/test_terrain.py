@@ -85,3 +85,10 @@ def test_terrain_rejects_nan_inputs() -> None:
         AGLController(grid=grid, kp_z=nan)
     with pytest.raises(ValueError, match="finite"):
         AGLController(grid=grid, max_vz=nan)
+
+
+def test_elevation_grid_rejects_non_finite_cell() -> None:
+    grid = ElevationGrid(elevations=((0.0, 100.0), (0.0, 0.0)))
+    assert grid.elevation_at(0.0, 0.0) == 0.0
+    with pytest.raises(ValueError):
+        ElevationGrid(elevations=((float("inf"), 0.0), (0.0, 0.0)))
