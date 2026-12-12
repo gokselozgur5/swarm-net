@@ -159,7 +159,7 @@ def pn_intercept_guidance(
     closing = -_dot(v_rel, r_hat)
     omega = _scale(_cross(r, v_rel), 1.0 / (rng * rng))
     los_rate = _norm(omega)
-    if closing > _EPS:
+    if closing > _EPS and _norm(pursuer_vel) > _EPS:
         a_raw = _scale(_cross(omega, r_hat), config.nav_gain * closing)
         steer = _add(pursuer_vel, a_raw)
         s_norm = _norm(steer)
