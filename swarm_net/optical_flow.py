@@ -116,6 +116,8 @@ class OpticalFlowEstimator:
             raise ValueError("min_quality must be non-negative")
         if not math.isfinite(self.drift_rate_m_s):
             raise ValueError("drift_rate_m_s must be finite")
+        if self.drift_rate_m_s < 0.0:
+            raise ValueError("drift_rate_m_s must be non-negative")
         if sample.quality < self.min_quality or sample.dt_s <= 0.0:
             return FlowEstimate(0.0, 0.0, self.pos_x_m, self.pos_y_m, self.drift_radius_m, False)
         vx, vy = estimate_velocity(sample)
