@@ -87,3 +87,13 @@ def test_nan_max_z_rejected_and_low_cap_blocks_start() -> None:
         AStarConfig(max_z=float("nan"))
     planner = AStarPlanner(AStarConfig(max_z=1.0))
     assert planner.plan(Vec3(0.0, 0.0, 5.0), Vec3(1.0, 0.0, 5.0)) is None
+
+
+def test_nan_min_z_rejected_and_floor_blocks_start() -> None:
+    with pytest.raises(ValueError):
+        AStarConfig(min_z=float("nan"))
+    blocked = AStarPlanner(AStarConfig(min_z=1.0))
+    assert blocked.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)) is None
+    open_floor = AStarPlanner(AStarConfig(min_z=0.0))
+    path = open_floor.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0))
+    assert path is not None and len(path) == 2
