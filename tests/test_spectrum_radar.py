@@ -119,3 +119,12 @@ def test_score_channel_rejects_non_finite_persistence() -> None:
     assert scored.clean_score == 1.0
     with pytest.raises(ValueError):
         score_channel(band, frame, -80.0, float("nan"))
+
+
+def test_score_channel_rejects_non_finite_noise_floor() -> None:
+    frame = SpectrumFrame(0.0, 2.4e9, 1e6, (-50.0,))
+    band = ChannelBand(1, 2.4e9 + 0.5e6, 1e6)
+    scored = score_channel(band, frame, -80.0, 0.0)
+    assert scored.jammed is True
+    with pytest.raises(ValueError):
+        score_channel(band, frame, float("nan"), 0.0)
