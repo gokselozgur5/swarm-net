@@ -123,3 +123,31 @@ def test_packet_drop_window_rejects_non_finite_bounds() -> None:
         nan_duration.is_active(1.0)
     open_ended = FaultRule("drop-open", FaultType.PACKET_DROP, start_time=0.0, duration=None)
     assert open_ended.is_active(100.0) is True
+
+
+def test_non_finite_probability_raises_and_does_not_count() -> None:
+    sure = FaultInjector(seed=1)
+    sure.add_rule(
+        FaultRule(
+            "drop-sure",
+            FaultType.PACKET_DROP,
+            start_time=0.0,
+            duration=5.0,
+            probability=1.0,
+        )
+    )
+    assert sure.should_drop_packet(1.0) is True
+
+    skipped = FaultInjector(seed=1)
+    skipped.add_rule(
+        FaultRule(
+            "drop-nan",
+            FaultType.PACKET_DROP,
+            start_time=0.0,
+            duration=5.0,
+            probability=float("nan"),
+        )
+    )
+    with pytest.raises(ValueError):
+        skipped.should_drop_packet(1.0)
+    assert skipped.counts[FaultType.PACKET_DROP] == 0
