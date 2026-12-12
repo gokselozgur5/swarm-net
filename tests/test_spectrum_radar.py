@@ -103,3 +103,9 @@ def test_detect_interference_spans_rejects_non_finite_margin() -> None:
             -80.0,
             RadarConfig(interference_margin_db=float("nan")),
         )
+
+
+def test_classify_jammer_span_rejects_non_finite_wideband_min() -> None:
+    assert classify_jammer_span(6e6, 20e6, RadarConfig()) == "wideband"
+    with pytest.raises(ValueError):
+        classify_jammer_span(6e6, 20e6, RadarConfig(wideband_min_hz=float("nan")))
