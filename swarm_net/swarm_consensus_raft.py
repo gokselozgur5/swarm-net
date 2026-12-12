@@ -87,6 +87,7 @@ class HeartbeatResponse:
     follower_id: str
     accepted: bool
     lease_until_s: float = 0.0
+    sent_at_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,7 @@ class SwarmConsensusRaft:
     votes_received: set[str] = field(default_factory=set)
     last_heartbeat_s: float = 0.0
     last_heartbeat_sent_s: float | None = None
+    heartbeat_grace_until_s: float = 0.0
     lease_expires_s: float = 0.0
     commit_index: int = 0
     last_log_index: int = 0
@@ -132,6 +134,7 @@ class SwarmConsensusRaft:
         self.leader_id = None
         self.votes_received.clear()
         self.last_heartbeat_sent_s = None
+        self.heartbeat_grace_until_s = 0.0
         self.lease_expires_s = 0.0
 
     def has_valid_lease(self, now_s: float) -> bool:
@@ -149,7 +152,13 @@ class SwarmConsensusRaft:
         self.leader_id = self.node_id
         self.last_heartbeat_s = now_s
         self.last_heartbeat_sent_s = None
-        self.lease_expires_s = now_s + self.config.lease_duration_s
+        self.heartbeat_grace_until_s = now_s + self.config.lease_duration_s
+        solo = quorum_size(self.config.cluster_size) == 1
+        self.lease_expires_s = self.heartbeat_grace_until_s if solo else 0.0
+
+    def _may_renew(self, now_s: float) -> bool:
+        """Leader may heartbeat until a quorum lease or the promotion grace ends."""
+        return self.has_valid_lease(now_s) or now_s < self.heartbeat_grace_until_s
 
     def start_election(self, now_s: float) -> VoteRequest:
         """Increment term, vote for self, and promote immediately if quorum is 1."""
@@ -198,7 +207,7 @@ class SwarmConsensusRaft:
         """Create a leader heartbeat if role is leader and lease is valid."""
         if self.role != RaftRole.LEADER:
             raise RuntimeError("only leader can issue heartbeats")
-        if not self.has_valid_lease(now_s):
+        if not self._may_renew(now_s):
             self.step_down(self.current_term)
             raise RuntimeError("leader lease expired; stepped down")
         self.last_heartbeat_sent_s = now_s
@@ -213,8 +222,7 @@ class SwarmConsensusRaft:
             self.last_heartbeat_s = now_s
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         if self.role == RaftRole.LEADER:
-            if req.leader_id != self.node_id:
-                return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
+            return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         elif self.leader_id is not None and req.leader_id != self.leader_id:
             return HeartbeatResponse(self.current_term, self.node_id, False, 0.0)
         if self.role == RaftRole.CANDIDATE:
@@ -225,7 +233,9 @@ class SwarmConsensusRaft:
         self.last_heartbeat_s = now_s
         self.lease_expires_s = now_s + self.config.lease_duration_s
         self.commit_index = max(self.commit_index, req.commit_index)
-        return HeartbeatResponse(self.current_term, self.node_id, True, self.lease_expires_s)
+        return HeartbeatResponse(
+            self.current_term, self.node_id, True, self.lease_expires_s, req.now_s
+        )
 
     def handle_heartbeat_response(self, resp: HeartbeatResponse) -> bool:
         """Step down on a higher-term heartbeat reply; return True if ack is valid."""
@@ -243,17 +253,19 @@ class SwarmConsensusRaft:
         """Extend leader lease anchored at heartbeat send time when quorum acknowledges."""
         if self.role != RaftRole.LEADER:
             return False
-        if not self.has_valid_lease(now_s):
+        if not self._may_renew(now_s):
             self.step_down(self.current_term)
             return False
         voters = {self.node_id}
         highest_term = self.current_term
+        reply_sent: list[float] = []
         for item in ack_ids:
             if isinstance(item, HeartbeatResponse):
                 if item.term > highest_term:
                     highest_term = item.term
                 elif item.accepted and item.term == self.current_term and item.follower_id:
                     voters.add(item.follower_id)
+                    reply_sent.append(item.sent_at_s)
             elif item:
                 voters.add(item)
         if highest_term > self.current_term:
@@ -261,7 +273,12 @@ class SwarmConsensusRaft:
             return False
         if len(voters) < quorum_size(self.config.cluster_size):
             return False
-        anchor_s = sent_at_s if sent_at_s is not None else self.last_heartbeat_sent_s
+        if sent_at_s is not None:
+            anchor_s = sent_at_s
+        elif reply_sent:
+            anchor_s = min(reply_sent)
+        else:
+            anchor_s = self.last_heartbeat_sent_s
         if anchor_s is None:
             return False
         anchor_s = min(anchor_s, now_s)
@@ -274,7 +291,7 @@ class SwarmConsensusRaft:
 
     def check_lease_expiry(self, now_s: float) -> bool:
         """Step down leader if its term lease expired to prevent split-brain."""
-        if self.role == RaftRole.LEADER and not self.has_valid_lease(now_s):
+        if self.role == RaftRole.LEADER and not self._may_renew(now_s):
             self.step_down(self.current_term)
             return True
         return False
