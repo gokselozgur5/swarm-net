@@ -257,8 +257,10 @@ def suggest_altitude_shift(
     clearance_m: float = 0.0,
 ) -> ShiftSuggestion | None:
     """Find the smallest conflict-free vertical altitude shift within bounds."""
-    if step_m <= 0.0 or max_shift_m < 0.0:
-        raise ValueError("step_m must be positive and max_shift_m non-negative")
+    if not math.isfinite(step_m) or step_m <= 0.0:
+        raise ValueError("step_m must be finite and positive")
+    if not math.isfinite(max_shift_m) or max_shift_m < 0.0:
+        raise ValueError("max_shift_m must be finite and non-negative")
     if not manager.find_conflicts(corridor, clearance_m=clearance_m):
         return ShiftSuggestion(kind="none", corridor=corridor)
     offset = step_m
@@ -281,8 +283,10 @@ def suggest_time_shift(
     clearance_m: float = 0.0,
 ) -> ShiftSuggestion | None:
     """Find the earliest conflict-free forward time-slot shift."""
-    if step_s <= 0.0 or max_shift_s < 0.0:
-        raise ValueError("step_s must be positive and max_shift_s non-negative")
+    if not math.isfinite(step_s) or step_s <= 0.0:
+        raise ValueError("step_s must be finite and positive")
+    if not math.isfinite(max_shift_s) or max_shift_s < 0.0:
+        raise ValueError("max_shift_s must be finite and non-negative")
     if not manager.find_conflicts(corridor, clearance_m=clearance_m):
         return ShiftSuggestion(kind="none", corridor=corridor)
     dt = step_s
