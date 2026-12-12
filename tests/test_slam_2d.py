@@ -87,6 +87,14 @@ def test_occupancy_grid_rejects_nonfinite_l_max():
     assert grid.grid[0][0] == 0.85
 
 
+def test_occupancy_grid_rejects_nonfinite_l_free():
+    with pytest.raises(ValueError):
+        OccupancyGrid2D(2, 2, l_free=float("nan"))
+    grid = OccupancyGrid2D(2, 2)
+    grid.update_cell(0, 0, grid.l_free)
+    assert grid.grid[0][0] == -0.4
+
+
 def test_occupancy_grid_rejects_invalid_resolution_or_dimensions():
     with pytest.raises(ValueError):
         OccupancyGrid2D(width=10, height=10, resolution=0.0)
