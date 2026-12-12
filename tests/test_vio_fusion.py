@@ -84,3 +84,12 @@ def test_non_finite_max_scale_raises_and_default_scale_holds() -> None:
         VioFusionFilter(VioConfig(max_scale=float("nan"))).update(vio, imu)
     state = VioFusionFilter().update(vio, imu)
     assert state.scale == 1.15
+
+
+def test_non_finite_min_scale_raises_and_default_scale_holds() -> None:
+    vio = VioSample(delta_pos=(1.0, 0.0, 0.0), dt=1.0, confidence=1.0)
+    imu = ImuDelta(delta_pos=(2.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=1.0)
+    with pytest.raises(ValueError):
+        VioFusionFilter(VioConfig(min_scale=float("nan"))).update(vio, imu)
+    state = VioFusionFilter().update(vio, imu)
+    assert state.scale == 1.15
