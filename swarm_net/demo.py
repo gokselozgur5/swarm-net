@@ -46,14 +46,14 @@ def apply_demo_events(
         target = ordered[0]
         jammed_ids.add(target)
         sim.drones[target].alive = False
-        events.append(f"JAMMING: {target} link lost; failover triggered")
+        events.append(f"SCRIPTED JAMMING: {target} link lost; no failover")
     elif step_idx == 6 and jammed_ids:
         recovered = sorted(jammed_ids)[0]
         jammed_ids.remove(recovered)
         sim.drones[recovered].alive = True
-        events.append(f"FAILOVER: {recovered} recovered and rejoined mesh")
+        events.append(f"SCRIPTED FAILOVER: {recovered} marked alive; no task moved")
     elif step_idx == 9 and ordered:
-        events.append(f"VISION HANDOFF: target detected; {ordered[-1]} tasked")
+        events.append(f"SCRIPTED VISION HANDOFF: no new task; {ordered[-1]} stays idle")
     return events
 
 
