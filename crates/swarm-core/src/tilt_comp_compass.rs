@@ -71,8 +71,8 @@ impl TiltCompCompass {
             return Err(CompassError::WeakHorizontalField);
         }
         let raw = (-yh).atan2(xh) + self.config.declination_rad;
-        let heading_rad = crate::angle_wrap_math::wrap_2pi(raw)
-            .map_err(|_| CompassError::NonFiniteInput)?;
+        let heading_rad =
+            crate::angle_wrap_math::wrap_2pi(raw).map_err(|_| CompassError::NonFiniteInput)?;
         Ok(CompassHeading {
             heading_rad,
             horiz_norm,
@@ -122,10 +122,7 @@ mod tests {
             declination_rad: -1e-16,
             min_horiz_norm: 1e-6,
         });
-        let heading = c
-            .estimate([1.0, 0.0, 0.0], 0.0, 0.0)
-            .unwrap()
-            .heading_rad;
+        let heading = c.estimate([1.0, 0.0, 0.0], 0.0, 0.0).unwrap().heading_rad;
         assert_eq!(heading, 0.0);
         assert!(heading < TAU);
     }
