@@ -70,3 +70,11 @@ def test_modified_tau_rejects_non_finite_dmod() -> None:
     assert modified_tau_s(300.0, -10.0, 150.0) == 15.0
     with pytest.raises(ValueError, match="dmod_m must be finite"):
         modified_tau_s(300.0, -10.0, float("nan"))
+
+
+def test_modified_tau_rejects_nan_range_rate() -> None:
+    assert modified_tau_s(300.0, -10.0, 150.0) == 15.0
+    assert modified_tau_s(300.0, float("inf"), 150.0) == math.inf
+    assert modified_tau_s(300.0, 0.0, 150.0) == math.inf
+    with pytest.raises(ValueError, match="range_rate_mps must be finite"):
+        modified_tau_s(300.0, float("nan"), 150.0)
