@@ -435,6 +435,8 @@ def triangulate_bearings(
         raise ValueError("observer baseline is below min_baseline_m")
     if max_cross < config.min_cross_sin:
         raise ValueError("bearing rays are nearly parallel (insufficient crossing angle)")
+    if max_cross < 1e-6:
+        raise ValueError("bearing cross sine must be at least 1e-6")
     est = _solve_ray_intersection(selected, rays, is_3d, config.regularization)
     rms = _evaluate_bearing_fit(est, selected, rays, is_3d, config.max_range_m)
     gdop_proxy = 1.0 / max(max_cross, 1e-6)
