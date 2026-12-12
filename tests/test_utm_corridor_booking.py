@@ -52,3 +52,12 @@ def test_slots_conflict_rejects_negative_time_separation() -> None:
     assert slots_conflict(a, b, BookingConfig(min_sep_s=0.0, min_alt_sep_m=10.0)) is False
     with pytest.raises(ValueError, match="min_sep_s must be non-negative"):
         slots_conflict(a, b, BookingConfig(min_sep_s=-1.0, min_alt_sep_m=10.0))
+
+
+def test_slots_conflict_rejects_negative_altitude_separation() -> None:
+    c = CorridorSlot(1, 0, 10, 0, 100)
+    d = CorridorSlot(1, 0, 10, 110, 200)
+    assert slots_conflict(c, d, BookingConfig(min_sep_s=5.0, min_alt_sep_m=20.0))
+    assert slots_conflict(c, d, BookingConfig(min_sep_s=5.0, min_alt_sep_m=0.0)) is False
+    with pytest.raises(ValueError, match="min_alt_sep_m must be non-negative"):
+        slots_conflict(c, d, BookingConfig(min_sep_s=5.0, min_alt_sep_m=-1.0))
