@@ -91,11 +91,14 @@ class FaultInjector:
         """Return position perturbed by any active GPS spoof rules."""
         x, y, z = position.x, position.y, position.z
         for rule in self._matching_rules(FaultType.GPS_SPOOF, now, target_id):
+            offset = rule.spoof_offset
+            if not (math.isfinite(offset.x) and math.isfinite(offset.y) and math.isfinite(offset.z)):
+                raise ValueError("spoof offset must be finite")
             if not self._triggers(rule):
                 continue
-            x += rule.spoof_offset.x
-            y += rule.spoof_offset.y
-            z += rule.spoof_offset.z
+            x += offset.x
+            y += offset.y
+            z += offset.z
             self.counts[FaultType.GPS_SPOOF] += 1
         return Vec3(x, y, z)
 
