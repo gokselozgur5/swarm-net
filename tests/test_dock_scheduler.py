@@ -116,3 +116,19 @@ def test_refresh_of_reserved_request_cannot_claim_another_pad() -> None:
     scheduler.release_pad("p1")
     scheduler.enqueue(request)
     assert scheduler.pending_queue() == [request]
+
+
+def test_reserve_next_rejects_non_finite_now_s() -> None:
+    sched = DockScheduler(["p1"])
+    sched.enqueue(TurnaroundRequest("u", 20.0))
+    with pytest.raises(ValueError, match="now_s must be"):
+        sched.reserve_next(math.nan)
+    with pytest.raises(ValueError, match="now_s must be"):
+        sched.plan_turnaround_wave(math.inf)
+    with pytest.raises(ValueError, match="now_s must be"):
+        sched.reserve_next(-1.0)
+    reserved = sched.reserve_next(10.0)
+    assert reserved is not None
+    assert reserved.start_s == 10.0
+    assert reserved.ready_at_s == 1845.0
+    assert reserved.charge_time_s == 1800.0
