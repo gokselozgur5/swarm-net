@@ -57,3 +57,10 @@ def test_quadratic_drag_rejects_non_finite_speed() -> None:
     assert quadratic_drag_force(10.0, params) == 5.1450000000000005
     with pytest.raises(ValueError):
         quadratic_drag_force(float("nan"), params)
+
+
+def test_thrust_to_weight_rejects_non_finite_thrust() -> None:
+    params = AeroParams(mass_kg=1.2)
+    assert thrust_to_weight_ratio(20.0, params) == 1.6995270216298806
+    with pytest.raises(ValueError):
+        thrust_to_weight_ratio(float("nan"), params)
