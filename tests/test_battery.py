@@ -171,3 +171,16 @@ def test_lipo_cell_voltage_rejects_non_finite_cell_empty_v() -> None:
     with pytest.raises(ValueError, match="cell_empty_v must be finite"):
         lipo_cell_voltage(0.0, cfg)
     assert lipo_cell_voltage(0.0, BatteryConfig()) == 3.3
+
+
+def test_step_rejects_negative_current() -> None:
+    state = BatteryModel(BatteryConfig()).step(1.0, 1.0)
+    assert state.soc == pytest.approx(0.9999465811965812)
+    assert state.consumed_mah == pytest.approx(0.2777777777777778)
+    assert state.voltage_v == pytest.approx(16.799866452991452)
+    state = BatteryModel(BatteryConfig()).step(1.0, 0.0)
+    assert state.soc == pytest.approx(1.0)
+    assert state.consumed_mah == pytest.approx(0.0)
+    assert state.voltage_v == pytest.approx(16.8)
+    with pytest.raises(ValueError, match="current_a must be non-negative"):
+        BatteryModel(BatteryConfig()).step(1.0, -1.0)
