@@ -158,3 +158,21 @@ def test_l1_los_guidance_rejects_non_finite_lookahead() -> None:
     assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
     assert cmd.cross_track_error_m == 5.0
 
+
+def test_l1_los_guidance_rejects_non_finite_position() -> None:
+    pos = Vec3(0.0, 5.0, 0.0)
+    vel = Vec3(12.0, 0.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(100.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="position, velocity, and segment endpoints must be finite"):
+        l1_los_guidance(Vec3(math.nan, 0.0, 0.0), vel, seg_start, seg_end)
+    with pytest.raises(ValueError, match="position, velocity, and segment endpoints must be finite"):
+        l1_los_guidance(pos, Vec3(math.nan, 0.0, 0.0), seg_start, seg_end)
+    with pytest.raises(ValueError, match="position, velocity, and segment endpoints must be finite"):
+        l1_los_guidance(pos, vel, Vec3(math.nan, 0.0, 0.0), seg_end)
+    with pytest.raises(ValueError, match="position, velocity, and segment endpoints must be finite"):
+        l1_los_guidance(pos, vel, seg_start, Vec3(0.0, math.inf, 0.0))
+    cmd = l1_los_guidance(pos, vel, seg_start, seg_end)
+    assert cmd.arrived is False
+    assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
+
