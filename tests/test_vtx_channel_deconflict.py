@@ -26,6 +26,15 @@ def test_avoids_imd3_and_enforces_spacing() -> None:
     assert not is_channel_conflict_free(5732.0, [5658.0, 5695.0], cfg)
 
 
+def test_rejects_non_finite_channel_as_free() -> None:
+    cfg = VtxDeconflictConfig(min_spacing_mhz=35, imd3_guard_mhz=20)
+    assert not is_channel_conflict_free(5740, [5760], cfg)
+    assert is_channel_conflict_free(5800, [5760], cfg)
+    assert not is_channel_conflict_free(float("nan"), [5760], cfg)
+    assert not is_channel_conflict_free(float("inf"), [5760], cfg)
+    assert not is_channel_conflict_free(5740, [float("nan")], cfg)
+
+
 def test_reports_insufficient_channels() -> None:
     with pytest.raises(ValueError, match="Insufficient channels"):
         allocate_vtx_channels(RACEBAND, 8)
