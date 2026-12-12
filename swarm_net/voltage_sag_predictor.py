@@ -26,7 +26,13 @@ class SagPrediction:
 
 
 def _validate_config(cfg: SagConfig) -> None:
-    vals = (cfg.min_cell_v, cfg.internal_resistance_ohm, cfg.max_burst_current_a, cfg.sag_gain)
+    vals = (
+        cfg.cell_count,
+        cfg.min_cell_v,
+        cfg.internal_resistance_ohm,
+        cfg.max_burst_current_a,
+        cfg.sag_gain,
+    )
     if any(not math.isfinite(v) for v in vals):
         raise ValueError("configuration values must be finite")
     if (
