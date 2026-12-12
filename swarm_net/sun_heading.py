@@ -18,7 +18,10 @@ def wrap_deg_360(angle_deg: float) -> float:
 
 def wrap_deg_180(angle_deg: float) -> float:
     """Wrap angle in degrees into [-180, 180)."""
-    return ((angle_deg + 180.0) % 360.0) - 180.0
+    wrapped = ((angle_deg + 180.0) % 360.0) - 180.0
+    if wrapped >= 180.0:
+        wrapped -= 360.0
+    return wrapped
 
 
 @dataclass(frozen=True)
