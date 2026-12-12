@@ -117,6 +117,8 @@ class SwarmSimulation:
         dt = _opened_number(dt)
         if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
             raise ValueError("dt must be a finite, non-negative number")
+        if dt > 1.0 and dt - 1.0 == dt:
+            raise ValueError("dt cannot be split into one-second slices")
         speed = _opened_number(self.speed_mps)
         if (
             isinstance(speed, bool)
