@@ -34,3 +34,10 @@ def test_bayesian_update_and_highest_cell() -> None:
     grid.update(1, 0, False, sensor)
     _, _, p_after = grid.highest_prob_cell()
     assert math.isclose(p_after, 0.25, rel_tol=1e-9)
+
+
+def test_uniform_grid_keeps_lowest_index() -> None:
+    grid = SarProbabilityMap(2, 2)
+    r, c, p = grid.highest_prob_cell()
+    assert (r, c) == (0, 0)
+    assert math.isclose(p, 0.25, rel_tol=1e-9)
