@@ -191,6 +191,8 @@ def evaluate_landing_site(
         reason = "insufficient_inliers"
     elif tilt > thresholds.max_tilt_deg:
         reason = "excessive_tilt"
+    elif not math.isfinite(roughness_rms_m):
+        raise ValueError("roughness_rms_m must be finite")
     elif roughness_rms_m > thresholds.max_roughness_m:
         reason = "excessive_roughness"
     return GroundPlaneEstimate(
