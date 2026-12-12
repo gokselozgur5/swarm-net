@@ -55,6 +55,7 @@ class ClockFilterConfig:
     max_history: int = DEFAULT_MAX_HISTORY
     min_samples_for_drift: int = 2
     min_mad_floor_s: float = DEFAULT_MIN_MAD_FLOOR_S
+    max_skew_ppm: float = 500.0
 
 
 def _require_finite(value: float, name: str) -> float:
@@ -79,6 +80,8 @@ def validate_filter_config(config: ClockFilterConfig) -> None:
         raise ValueError("min_samples_for_drift must be an integer >= 2")
     if not (math.isfinite(config.min_mad_floor_s) and config.min_mad_floor_s >= 0.0):
         raise ValueError("min_mad_floor_s must be finite and non-negative")
+    if not (math.isfinite(config.max_skew_ppm) and config.max_skew_ppm > 0.0):
+        raise ValueError("max_skew_ppm must be finite and positive")
 
 
 def validate_exchange(exchange: SyncExchange) -> None:
@@ -186,6 +189,11 @@ def estimate_skew_drift(
     s_xx = sum((x - x_mean) ** 2 for x in xs)
     if len(ordered) >= cfg.min_samples_for_drift and s_xx > 0.0:
         drift_rate = sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, ys)) / s_xx
+        limit = cfg.max_skew_ppm * 1e-6
+        if drift_rate > limit:
+            drift_rate = limit
+        elif drift_rate < -limit:
+            drift_rate = -limit
         offset_s = y_mean - drift_rate * x_mean
     else:
         drift_rate = 0.0
