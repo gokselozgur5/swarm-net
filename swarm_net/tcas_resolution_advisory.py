@@ -48,6 +48,8 @@ def solve_tcas_advisory(
         raise ValueError("tau_ta_s must be finite")
     if not math.isfinite(config.dmod_m):
         raise ValueError("dmod_m must be finite")
+    if not math.isfinite(config.tau_ra_s):
+        raise ValueError("tau_ra_s must be finite")
     if tau > config.tau_ta_s and range_m > config.dmod_m:
         return TcasAdvisory.CLEAR
     if tau > config.tau_ra_s and range_m > config.dmod_m:
