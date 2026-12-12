@@ -85,3 +85,15 @@ def test_rejects_ewma_alpha_above_one() -> None:
     with pytest.raises(ValueError, match="ewma_alpha must be at most 1"):
         heavy.update(0.05, 2.0)
         heavy.update(0.10, 2.0)
+
+
+def test_rejects_non_positive_min_delta_i() -> None:
+    assert LipoDcirEstimator().update(0.05, 1.0) is None
+
+    zero = LipoDcirEstimator(replace(LipoDcirConfig(), min_delta_i_a=0.0))
+    with pytest.raises(ValueError, match="min_delta_i_a must be positive"):
+        zero.update(0.05, 1.0)
+
+    neg = LipoDcirEstimator(replace(LipoDcirConfig(), min_delta_i_a=-1.0))
+    with pytest.raises(ValueError, match="min_delta_i_a must be positive"):
+        neg.update(0.05, 1.0)
