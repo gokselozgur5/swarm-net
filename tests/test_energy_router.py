@@ -30,6 +30,13 @@ def test_non_finite_wind_raises() -> None:
     assert wind_adjusted_ground_speed(direction, Vec3(0.0, 0.0, 0.0), 10.0) == 10.0
 
 
+def test_non_finite_direction_raises() -> None:
+    wind = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        wind_adjusted_ground_speed(Vec3(float("nan"), 0.0, 0.0), wind, 10.0)
+    assert wind_adjusted_ground_speed(Vec3(0.0, 0.0, 0.0), wind, 10.0) == 10.0
+
+
 def test_wind_adjusted_energy_cost_and_unreachable() -> None:
     cfg = EnergyRouterConfig(cruise_speed_mps=10.0, cruise_power_w=180.0)
     a, b = Vec3(0.0, 0.0, 50.0), Vec3(1000.0, 0.0, 50.0)
