@@ -401,18 +401,18 @@ pub mod patrol_run;
 pub mod patrol_sector_scorer;
 pub mod patrol_settle;
 pub mod patrol_slip;
-pub mod sim;
-pub mod slam_2d;
-pub mod slope_hazard_detector;
-pub mod solar_endurance_planner;
-pub mod solar_mppt;
-pub mod spectrum;
-pub mod spectrum_radar;
-pub mod stall_envelope_guard;
-pub mod stanley_path_tracker;
-pub mod star_tracker;
-pub mod status_led_pattern;
-pub mod streaming_histogram;
+pub mod patrol_sortie;
+pub mod patrol_steady;
+pub mod patrol_steer;
+pub mod patrol_stick;
+pub mod patrol_stride;
+pub mod patrol_surge;
+pub mod patrol_sweep;
+pub mod patrol_time_to_go;
+pub mod patrol_track_step;
+pub mod patrol_true;
+pub mod patrol_turn;
+pub mod patrol_watch;
 pub mod sun_heading;
 pub mod swarm_auction_v2;
 pub mod swarm_comm_mst;
@@ -824,7 +824,7 @@ pub use formation_leader_elect::{
 };
 pub mod pid;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod patrol_sortie;
+pub mod sim;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
@@ -861,7 +861,7 @@ pub mod propeller_efficiency;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
-pub mod patrol_true;
+pub mod star_tracker;
 pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod patrol_steady;
+pub mod slam_2d;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod patrol_steer;
+pub mod slope_hazard_detector;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod rtl_climb_profile;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod patrol_stick;
+pub mod solar_endurance_planner;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod patrol_stride;
+pub mod solar_mppt;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -969,13 +969,13 @@ pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod patrol_time_to_go;
+pub mod stall_envelope_guard;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 pub mod rf_prop;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod patrol_sweep;
+pub mod spectrum_radar;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod reliable_ack_window;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod patrol_surge;
+pub mod spectrum;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod prearm_safety_checker;
 pub use goertzel_tone_detector::{
@@ -1001,19 +1001,19 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod patrol_turn;
+pub mod status_led_pattern;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod patrol_track_step;
+pub mod stanley_path_tracker;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod payload;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod patrol_watch;
+pub mod streaming_histogram;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
