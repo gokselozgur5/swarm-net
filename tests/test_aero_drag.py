@@ -50,3 +50,10 @@ def test_non_finite_inputs_raise() -> None:
         climb_power_watts(float("nan"), 0.0, params)
     with pytest.raises(ValueError):
         climb_power_watts(0.0, float("nan"), params)
+
+
+def test_quadratic_drag_rejects_non_finite_speed() -> None:
+    params = AeroParams(mass_kg=1.2)
+    assert quadratic_drag_force(10.0, params) == 5.1450000000000005
+    with pytest.raises(ValueError):
+        quadratic_drag_force(float("nan"), params)
