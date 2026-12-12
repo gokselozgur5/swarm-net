@@ -52,3 +52,10 @@ def test_non_finite_failsafe_rssi_threshold_raises() -> None:
     assert stats.is_failsafe_risk(CrsfLinkConfig())
     with pytest.raises(ValueError, match="failsafe threshold must be finite"):
         stats.is_failsafe_risk(CrsfLinkConfig(failsafe_rssi_dbm=float("nan")))
+
+
+def test_non_finite_failsafe_snr_floor_raises() -> None:
+    stats = CrsfLinkStats(-40, -40, 100, 5, 0, 0, 0, -40, 100, 0)
+    assert stats.link_quality_score(CrsfLinkConfig()) == pytest.approx(0.95)
+    with pytest.raises(ValueError, match="failsafe_snr_db must be finite"):
+        stats.link_quality_score(CrsfLinkConfig(failsafe_snr_db=float("nan")))
