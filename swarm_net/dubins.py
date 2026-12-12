@@ -34,6 +34,8 @@ class DubinsPath:
 
 def _mod2pi(angle: float) -> float:
     """Wrap angle into [0, 2*pi)."""
+    if not math.isfinite(angle):
+        raise ValueError("angle must be finite")
     wrapped = angle % (2.0 * math.pi)
     if wrapped >= 2.0 * math.pi:
         return 0.0
