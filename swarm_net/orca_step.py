@@ -232,6 +232,13 @@ def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) ->
             continue
         rel_pos = _sub(neighbor.pos, agent.pos)
         dist_sq = _dot(rel_pos, rel_pos)
+        if (
+            dist_sq < 1e-18
+            and neighbor.vel == agent.vel
+            and neighbor.pref_vel == agent.pref_vel
+            and neighbor.radius == agent.radius
+        ):
+            continue
         min_sep = agent.radius + neighbor.radius
         if dist_sq < 1e-18:
             dist = 0.0
