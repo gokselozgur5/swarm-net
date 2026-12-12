@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from swarm_net.mesh_ttl_flood_guard import FloodDecision, MeshTtlFloodGuard
@@ -28,3 +30,12 @@ def test_fifo_eviction() -> None:
     assert len(guard) == 2
     assert guard.evaluate(1, 1, 2).forward is True
     assert guard.evaluate(1, 3, 2).reason == "duplicate"
+
+
+def test_non_finite_ttl_rejected_and_finite_still_forwards() -> None:
+    guard = MeshTtlFloodGuard(4)
+    with pytest.raises(ValueError, match="finite"):
+        guard.evaluate(1, 11, math.nan)
+    with pytest.raises(ValueError, match="finite"):
+        MeshTtlFloodGuard.validate_ttl(math.nan)
+    assert guard.evaluate(1, 10, 3) == FloodDecision(True, 2, "forward")
