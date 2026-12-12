@@ -73,6 +73,8 @@ def compute_derating_factor(
         return 0.0
     if not math.isfinite(thresholds.derate_end_c):
         raise ValueError("derate_end_c must be finite")
+    if not math.isfinite(thresholds.min_derate_factor):
+        raise ValueError("min_derate_factor must be finite")
     if temp_c <= thresholds.derate_start_c:
         return 1.0
     if temp_c >= thresholds.derate_end_c:
