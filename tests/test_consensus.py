@@ -137,3 +137,22 @@ def test_non_finite_state_version_rejects_vote() -> None:
     voter.state_version = float("nan")
     with pytest.raises(ValueError, match="state version must be finite"):
         voter.receive_vote_request(1, "c", 2)
+
+
+def test_propose_state_rejects_non_finite_reachable_peers() -> None:
+    stepped = ConsensusNode("a", 3, term=1, role=NodeRole.LEADER)
+    assert stepped.propose_state({"k": 1}, 0) is False
+    assert stepped.role == NodeRole.FOLLOWER
+    assert stepped.state == {}
+
+    applied = ConsensusNode("a", 3, term=1, role=NodeRole.LEADER)
+    assert applied.propose_state({"k": 1}, 1) is True
+    assert applied.state_version == 1
+    assert applied.state == {"k": 1}
+
+    leader = ConsensusNode("a", 3, term=1, role=NodeRole.LEADER)
+    with pytest.raises(ValueError, match="reachable_peers must be finite"):
+        leader.propose_state({"k": 9}, float("nan"))
+    assert leader.role == NodeRole.LEADER
+    assert leader.state_version == 0
+    assert leader.state == {}
