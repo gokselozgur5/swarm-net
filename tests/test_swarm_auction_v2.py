@@ -137,3 +137,14 @@ def test_marginal_auction_rejects_non_finite_bundle_size() -> None:
         solve_marginal_auction(
             [agent], tasks, AuctionConfig(max_bundle_size=float("nan"))
         )
+
+
+def test_evaluate_bundle_rejects_non_finite_bundle_size() -> None:
+    agent = AuctionAgent("a", Vec3(0, 0, 0), battery=100)
+    tasks = [
+        AuctionTask("t1", Vec3(1, 0, 0), 20),
+        AuctionTask("t2", Vec3(2, 0, 0), 20),
+    ]
+    assert evaluate_bundle(agent, tasks, AuctionConfig(max_bundle_size=1)) is None
+    with pytest.raises(ValueError):
+        evaluate_bundle(agent, tasks, AuctionConfig(max_bundle_size=float("nan")))
