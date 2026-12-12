@@ -437,18 +437,18 @@ pub mod quat_slerp_interp;
 pub mod quorum_vote_latch;
 pub mod radix2_fft_small;
 pub mod range_bearing_ekf;
-pub mod triplex_sensor_voter;
-pub mod utm_corridor_booking;
-pub mod uwb;
-pub mod uwb_nlos_classifier;
-pub mod uwb_twr_clock_drift;
-pub mod uxrce;
-pub mod varint_zigzag_codec;
-pub mod vec3;
-pub mod vision;
-pub mod voltage_sag_predictor;
-pub mod voronoi;
-pub mod vtol_transition_blend;
+pub mod rc_channel_failsafe;
+pub mod rc_expo_rates;
+pub mod rdp_path_simplifier;
+pub mod relay;
+pub mod relay_chain_placement;
+pub mod relay_pid_autotuner;
+pub mod reliable_ack_window;
+pub mod replay;
+pub mod rf_fresnel_clearance;
+pub mod rf_link_budget_fspl;
+pub mod rf_link_handover;
+pub mod rf_prop;
 pub mod wake_turbulence;
 pub mod waypoint_radius_check;
 pub mod waypoint_spline_smoother;
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod swarm_auction_v2;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod replay;
+pub mod vec3;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -837,7 +837,7 @@ pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
     compute_loiter_orbit, LoiterOrbitCommand, LoiterOrbitConfig, LoiterOrbitError, OrbitDirection,
 };
-pub mod rf_fresnel_clearance;
+pub mod vision;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
 pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
@@ -845,12 +845,12 @@ pub use terrain_los_occlusion::{
 };
 pub mod thermal;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod relay_chain_placement;
+pub mod uwb_twr_clock_drift;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod rf_link_handover;
+pub mod voronoi;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -871,7 +871,7 @@ pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
-pub mod relay;
+pub mod uwb_nlos_classifier;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
@@ -887,7 +887,7 @@ pub mod thermal_camera_hotspot;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod rc_expo_rates;
+pub mod utm_corridor_booking;
 pub mod rtk_gps;
 pub mod swarm_consensus_raft;
 pub mod safe_landing_scorer;
@@ -895,7 +895,7 @@ pub mod sun_heading;
 pub mod tether_winch;
 pub mod telemetry;
 pub mod thermal_runaway;
-pub mod rf_link_budget_fspl;
+pub mod voltage_sag_predictor;
 pub mod vtx_channel_deconflict;
 pub mod wind_gust_detector;
 pub use wind_gust_detector::{
@@ -952,7 +952,7 @@ pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
     TrapezoidConfig, TrapezoidError, TrapezoidProfile, TrapezoidState,
 };
-pub mod rdp_path_simplifier;
+pub mod uwb;
 pub use rdp_path_simplifier::{simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint};
 pub mod thermal_drift_table;
 pub use quat_slerp_interp::{
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod stall_envelope_guard;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod rf_prop;
+pub mod vtol_transition_blend;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
@@ -981,7 +981,7 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod reliable_ack_window;
+pub mod varint_zigzag_codec;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod spectrum;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
@@ -1028,12 +1028,12 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod relay_pid_autotuner;
+pub mod uxrce;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod rc_channel_failsafe;
+pub mod triplex_sensor_voter;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
