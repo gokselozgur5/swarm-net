@@ -51,6 +51,17 @@ def test_time_of_fall_rejects_nan_drag() -> None:
         compute_time_of_fall(altitude_m, gravity_mps2, float("nan"))
 
 
+def test_time_of_fall_rejects_nan_altitude() -> None:
+    gravity_mps2 = 9.80665
+    drag = 0.0
+    assert compute_time_of_fall(80.0, gravity_mps2, drag) == pytest.approx(
+        4.0392399542051045
+    )
+    assert math.isinf(compute_time_of_fall(float("inf"), gravity_mps2, drag))
+    with pytest.raises(ValueError, match="altitude_m must be finite"):
+        compute_time_of_fall(float("nan"), gravity_mps2, drag)
+
+
 def test_rejects_invalid_inputs() -> None:
     cfg = DropConfig()
     bad_alt = DropState((0.0, 0.0), (10.0, 0.0), (0.0, 0.0), 0.0)
