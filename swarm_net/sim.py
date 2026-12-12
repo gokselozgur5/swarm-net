@@ -691,13 +691,12 @@ class SwarmSimulation:
                 or charge is None
                 or charge <= 0.0
                 or not drone.position_is_finite()
-                or self._name_is_jammed(drone.drone_id)
             ):
                 continue
             velocity = drone.velocity
             if not isinstance(velocity, Vec3) or not velocity.is_finite():
                 velocity = Vec3(0.0, 0.0, 0.0)
-            if drone.active_task_id is None:
+            if self._name_is_jammed(drone.drone_id) or drone.active_task_id is None:
                 velocity = Vec3(0.0, 0.0, 0.0)
                 drone.velocity = velocity
                 idles.append(
@@ -712,19 +711,19 @@ class SwarmSimulation:
                 continue
             movers.append((drone, task, drone.position, velocity))
         plans = []
-        for index, (drone, task, position, velocity) in enumerate(movers):
+        aimed = []
+        for drone, task, position, velocity in movers:
             aim = self._aim_step(drone, task, dt)
-            if dt == 0:
-                preferred = Vec3(0.0, 0.0, 0.0)
-            else:
-                preferred = Vec3(
-                    (aim.x - position.x) / dt,
-                    (aim.y - position.y) / dt,
-                    (aim.z - position.z) / dt,
-                )
+            preferred = Vec3(0.0, 0.0, 0.0) if dt == 0 else Vec3(
+                (aim.x - position.x) / dt,
+                (aim.y - position.y) / dt,
+                (aim.z - position.z) / dt,
+            )
+            aimed.append((drone, task, position, velocity, aim, preferred))
+        for index, (drone, task, position, velocity, aim, preferred) in enumerate(aimed):
             neighbors = [
-                AgentState(other_pos, other_vel, other_vel, 0.5, self.speed_mps)
-                for other_index, (_, _, other_pos, other_vel) in enumerate(movers)
+                AgentState(other_pos, other_vel, other_pref, 0.5, self.speed_mps)
+                for other_index, (_, _, other_pos, other_vel, _, other_pref) in enumerate(aimed)
                 if other_index != index
             ]
             neighbors.extend(idles)

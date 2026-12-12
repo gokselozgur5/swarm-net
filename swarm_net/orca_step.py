@@ -92,7 +92,8 @@ def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) ->
                     effort = _scale(normal, _dot(rel_vel, direction) - (dist - min_sep) * inv_tau)
         else:
             normal, effort = _cut_plane(rel_pos, rel_vel, direction, min_sep, 1.0 / min(tau, 0.1))
-        planes.append((_add(agent.vel, _scale(effort, 0.5)), normal))
+        still = neighbor.vel == Vec3(0.0, 0.0, 0.0) and neighbor.pref_vel == Vec3(0.0, 0.0, 0.0)
+        planes.append((_add(agent.vel, _scale(effort, 1.0 if still else 0.5)), normal))
     velocity = agent.pref_vel
     for _ in range(4):
         for point, normal in planes:
