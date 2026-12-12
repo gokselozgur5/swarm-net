@@ -45,14 +45,19 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
             raise ValueError("plan returned no waypoints")
         wp = plan.waypoints[0]
         tx, ty, tz = wp.x, wp.y, wp.z
-    state["goal"] = "return" if is_home else plan.mission_name
-    state["formation"] = formation
-    state["target_x"] = tx
-    state["target_y"] = ty
-    state["target_z"] = tz
-    if state.get("sim") is not None:
-        from swarm_net.models import Task, Vec3
-        state["sim"].tasks["active"] = Task(task_id="active", target=Vec3(tx, ty, tz))
+    lock = state.setdefault("lock", threading.Lock())
+    with lock:
+        state["goal"] = "return" if is_home else plan.mission_name
+        state["formation"] = formation
+        state["target_x"] = tx
+        state["target_y"] = ty
+        state["target_z"] = tz
+        if state.get("sim") is not None:
+            from swarm_net.models import Task, Vec3
+            sim = state["sim"]
+            for drone in sim.drones.values():
+                (drone.drone_id, drone.position.x, drone.position.y, drone.position.z)
+            sim.tasks["active"] = Task(task_id="active", target=Vec3(tx, ty, tz))
     return {"mission": plan.mission_name, "formation": formation, "target": (tx, ty, tz)}
 
 
