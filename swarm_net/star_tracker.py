@@ -111,6 +111,8 @@ def quaternion_to_matrix(quat: Quat) -> Mat3:
 
 def rotate_vector(rot: Mat3, vec: Vec3) -> Vec3:
     """Apply a 3x3 rotation matrix to a 3D vector."""
+    if not (math.isfinite(vec[0]) and math.isfinite(vec[1]) and math.isfinite(vec[2])):
+        raise ValueError("vector must be finite")
     return (
         rot[0][0] * vec[0] + rot[0][1] * vec[1] + rot[0][2] * vec[2],
         rot[1][0] * vec[0] + rot[1][1] * vec[1] + rot[1][2] * vec[2],
