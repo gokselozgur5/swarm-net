@@ -117,6 +117,33 @@ def test_non_finite_shift_bounds_raise() -> None:
         suggest_time_shift(mgr, cand, step_s=float("inf"), max_shift_s=30)
 
 
+def test_non_finite_clearance_rejects_crossing() -> None:
+    a = CorridorSpec(Vec3(0, 0, 50), Vec3(100, 0, 50), 5.0, 0.0, 20.0)
+    b = CorridorSpec(Vec3(50, -10, 50), Vec3(50, 10, 50), 5.0, 5.0, 25.0)
+    nan = float("nan")
+    assert corridors_conflict(a, b, 0.0) is True
+    for bad in (nan, float("inf")):
+        with pytest.raises(ValueError):
+            corridors_conflict(a, b, bad)
+    with pytest.raises(ValueError, match="clearance_m cannot be negative"):
+        corridors_conflict(a, b, -1.0)
+    with pytest.raises(ValueError, match="clearance_m cannot be negative"):
+        corridors_conflict(a, b, float("-inf"))
+    mgr = GeoCorridorManager()
+    assert mgr.reserve("uav-1", a) is not None
+    with pytest.raises(ValueError):
+        mgr.find_conflicts(b, clearance_m=nan)
+    with pytest.raises(ValueError):
+        mgr.reserve("uav-2", b, clearance_m=nan)
+    assert mgr.find_conflicts(b, clearance_m=0.0)
+    banded = CorridorSpec(
+        Vec3(50, -10, 50), Vec3(50, 10, 50), 5.0, 5.0, 25.0, min_alt_m=45.0, max_alt_m=55.0
+    )
+    assert suggest_altitude_shift(mgr, banded, step_m=5.0, max_shift_m=5.0) is None
+    with pytest.raises(ValueError):
+        suggest_time_shift(mgr, b, clearance_m=float("inf"))
+
+
 def test_corridor_spec_rejects_non_finite_bounds() -> None:
     p0, p1 = Vec3(0, 0, 50), Vec3(100, 0, 50)
     for bad in (float("nan"), float("inf"), float("-inf")):
