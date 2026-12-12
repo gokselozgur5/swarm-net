@@ -95,6 +95,8 @@ def evaluate_intruder(
         raise ValueError("warn_distance must be finite")
     if t_cpa > horizon or d_cpa > warn_distance:
         return None
+    if not math.isfinite(critical_distance):
+        raise ValueError("critical_distance must be finite")
     severity = "CRITICAL" if d_cpa <= critical_distance else "WARNING"
     return ConflictAlert(
         intruder_id=intruder.icao_id,
