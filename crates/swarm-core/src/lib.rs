@@ -269,18 +269,18 @@ pub mod patrol_ferry;
 pub mod patrol_fetch;
 pub mod patrol_file;
 pub mod patrol_fire;
-pub mod patrol_flyzg;
-pub mod patrol_flyzh;
-pub mod patrol_flyzi;
-pub mod patrol_flyzj;
-pub mod patrol_flyzk;
-pub mod patrol_flyzl;
-pub mod patrol_flyzm;
-pub mod patrol_flyzn;
-pub mod patrol_flyzo;
-pub mod patrol_flyzp;
-pub mod patrol_flyzq;
-pub mod patrol_flyzr;
+pub mod patrol_flare;
+pub mod patrol_flash;
+pub mod patrol_flat;
+pub mod patrol_fleet_dispatcher;
+pub mod patrol_flick;
+pub mod patrol_fling;
+pub mod patrol_flip;
+pub mod patrol_flit;
+pub mod patrol_flock;
+pub mod patrol_flog;
+pub mod patrol_flop;
+pub mod patrol_flow;
 pub mod patrol_flyzs;
 pub mod patrol_flyzt;
 pub mod patrol_flyzu;
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod patrol_flat;
+pub mod patrol_flyzi;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -888,9 +888,9 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod patrol_flyyed;
-pub mod patrol_fling;
+pub mod patrol_flyzl;
 pub mod patrol_flywrap;
-pub mod patrol_flock;
+pub mod patrol_flyzo;
 pub mod patrol_flywort;
 pub mod patrol_flyxes;
 pub mod polygon_geofence_check;
@@ -901,9 +901,9 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod patrol_flare;
+pub mod patrol_flyzg;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod patrol_flop;
+pub mod patrol_flyzq;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
@@ -911,7 +911,7 @@ pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod patrol_flick;
+pub mod patrol_flyzk;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod patrol_flush;
 pub mod patrol_flute;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod patrol_fleet_dispatcher;
+pub mod patrol_flyzj;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,10 +934,10 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod patrol_flash;
+pub mod patrol_flyzh;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod patrol_flip;
+pub mod patrol_flyzm;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod patrol_flyoff;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -958,7 +958,7 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod patrol_flog;
+pub mod patrol_flyzp;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
@@ -1038,7 +1038,7 @@ pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod patrol_flit;
+pub mod patrol_flyzn;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
@@ -1062,7 +1062,7 @@ pub mod patrol_fluff;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
-pub mod patrol_flow;
+pub mod patrol_flyzr;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
