@@ -221,5 +221,37 @@ def test_separation_at_or_below_1e_9_raises() -> None:
     assert farther.point.z == 0.0
 
 
+def test_w_length_at_or_below_1e_9_raises() -> None:
+    cfg = OrcaConfig()
+
+    def plane(eps: float):
+        return _compute_orca_plane(
+            Vec3(0.0, 0.0, 0.0),
+            Vec3(10.0 / 3.0 - eps, 0.0, 0.0),
+            Vec3(10.0, 0.0, 0.0),
+            Vec3(0.0, 0.0, 0.0),
+            cfg,
+        )
+
+    with pytest.raises(ValueError, match="w length must exceed 1e-9"):
+        plane(1e-9)
+
+    just_above = plane(1.000001e-9)
+    assert just_above.point.x == 2.833333332833333
+    assert just_above.point.y == 0.0
+    assert just_above.point.z == 0.0
+    assert just_above.normal.x == -1.0
+    assert just_above.normal.y == 0.0
+    assert just_above.normal.z == 0.0
+
+    farther = plane(1e-8)
+    assert farther.point.x == 2.8333333283333335
+    assert farther.point.y == 0.0
+    assert farther.point.z == 0.0
+    assert farther.normal.x == -1.0
+    assert farther.normal.y == 0.0
+    assert farther.normal.z == 0.0
+
+
 if __name__ == "__main__":
     unittest.main()
