@@ -101,13 +101,15 @@ def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
     from swarm_net.sim import SwarmSimulation
 
     lock = state.setdefault("lock", threading.Lock())
-    previous: dict[str, Vec3] = {}
-    speed = 2.0
-    mesh = None
-    if state.get("sim") is not None:
-        speed = state["sim"].speed_mps
-        mesh = state["sim"].mesh
-        previous = {d.drone_id: d.position for d in state["sim"].drones.values()}
+    with lock:
+        previous: dict[str, Vec3] = {}
+        speed = 2.0
+        mesh = None
+        live = state.get("sim")
+        if live is not None:
+            speed = live.speed_mps
+            mesh = live.mesh
+            previous = {d.drone_id: d.position for d in live.drones.values()}
     if previous:
         cx = sum(p.x for p in previous.values()) / len(previous)
         cy = sum(p.y for p in previous.values()) / len(previous)
@@ -150,13 +152,17 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
         mission_state["_last_t"] = t
         if dt > 0.0:
             sim.step(dt)
+        poses = [
+            (drone.drone_id, drone.position.x, drone.position.y, drone.position.z)
+            for drone in sim.drones.values()
+        ]
     ts = _timestamp()
     entities = []
-    for drone in sim.drones.values():
+    for drone_id, x, y, z in poses:
         entities.append({
-            "timestamp": ts, "frame_id": "map", "id": drone.drone_id,
+            "timestamp": ts, "frame_id": "map", "id": drone_id,
             "lifetime": {"sec": 1, "nsec": 0}, "frame_locked": True,
-            "cubes": [{"pose": {"position": {"x": drone.position.x, "y": drone.position.y, "z": drone.position.z},
+            "cubes": [{"pose": {"position": {"x": x, "y": y, "z": z},
                                 "orientation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0}},
                        "size": {"x": 0.6, "y": 0.6, "z": 0.25},
                        "color": {"r": 0.1, "g": 0.9, "b": 0.4, "a": 1.0}}],
@@ -166,7 +172,9 @@ def _scene_payload(t: float, mission_state: dict[str, Any] | None = None) -> byt
 
 def build_mission_state(goal: str = "patrol") -> dict[str, Any]:
     """Build mission state hook from thor / llm_planner and real SwarmSimulation."""
-    state: dict[str, Any] = {"goal": goal, "planner": "thor", "jammed_ids": [2, 4], "locked_ids": [1, 3]}
+    state: dict[str, Any] = {
+        "goal": goal, "planner": "thor", "jammed_ids": [2, 4], "locked_ids": [1, 3], "lock": threading.Lock(),
+    }
     try:
         from swarm_net import llm_planner  # noqa: F401
         from swarm_net.models import DroneState, Task, Vec3
