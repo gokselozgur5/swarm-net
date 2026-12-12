@@ -90,6 +90,8 @@ def sample_lookahead_profile(
 ) -> LookaheadProfile:
     """Sample terrain elevation forward along the horizontal track."""
     validate_terrain_following_config(cfg)
+    if not math.isfinite(vel.x) or not math.isfinite(vel.y):
+        raise ValueError("vel.x and vel.y must be finite")
     elev_fn = _resolve_elevation_fn(source)
     speed = math.hypot(vel.x, vel.y)
     ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
