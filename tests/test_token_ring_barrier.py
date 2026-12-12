@@ -14,6 +14,13 @@ def test_rejects_zero_quorum_and_invalid_timeout() -> None:
         TokenRingBarrier(BarrierConfig(quorum_size=2, timeout_sec=-0.5))
 
 
+def test_rejects_non_finite_quorum_and_quorum_one_releases() -> None:
+    with pytest.raises(ValueError, match="quorum_size must be finite"):
+        TokenRingBarrier(BarrierConfig(quorum_size=float("nan"), timeout_sec=5.0))
+    barrier = TokenRingBarrier(BarrierConfig(quorum_size=1, timeout_sec=5.0))
+    assert barrier.arrive(1, 0.1) == BarrierState.RELEASED_BY_QUORUM
+
+
 def test_releases_on_quorum_and_advances_phase() -> None:
     barrier = TokenRingBarrier(BarrierConfig(quorum_size=2, timeout_sec=5.0), 0.0)
     assert barrier.arrive(1, 1.0) == BarrierState.WAITING
