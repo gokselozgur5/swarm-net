@@ -1,6 +1,7 @@
 """Swarm KPI metrics: formation error, link uptime, energy, and collision margin."""
 
 from dataclasses import dataclass
+import math
 from statistics import mean
 import sys
 from typing import Mapping, Sequence
@@ -81,6 +82,8 @@ def compute_collision_margin(
 
 
 def _collision_margin(positions: Sequence[Vec3], safe_radius_m: float) -> tuple[float, float]:
+    if not math.isfinite(safe_radius_m) or safe_radius_m < 0.0:
+        raise ValueError("safe_radius_m must be finite and non-negative")
     if len(positions) < 2:
         return (float("inf"), float("inf"))
     min_dist = min(
