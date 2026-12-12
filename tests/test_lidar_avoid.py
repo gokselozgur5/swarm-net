@@ -129,6 +129,17 @@ def test_gain_must_be_finite() -> None:
         )
 
 
+def test_min_range_below_force_floor_is_rejected() -> None:
+    """A range below 1e-6 is rejected; the floor and a unit range stay measured."""
+    nominal = compute_repulsive_field([SectorBin(0, 0.0, 1.0)], 3.0, 1.0)
+    assert nominal.x == pytest.approx(-0.6666666666666667)
+    for min_range in (1e-12, 0.0, -1.0):
+        with pytest.raises(ValueError, match="min_range must be at least 1e-6"):
+            compute_repulsive_field([SectorBin(0, 0.0, min_range)], 3.0, 1.0)
+    floor = compute_repulsive_field([SectorBin(0, 0.0, 1e-6)], 3.0, 1.0)
+    assert floor.x == pytest.approx(-9.999996666666666e+17)
+
+
 def test_invalid_parameters_raise() -> None:
     """Invalid scan or binning parameters raise ValueError."""
     with pytest.raises(ValueError):
