@@ -53,8 +53,8 @@ pub fn compute_crab_angle(
     let clamped = raw_sin.abs() > 1.0;
     let sin_crab = raw_sin.clamp(-1.0, 1.0);
     let crab_angle_rad = sin_crab.asin();
-    let heading_rad = wrap_pi(desired_course_rad + crab_angle_rad)
-        .map_err(|_| CrabAngleError::NonFiniteInput)?;
+    let heading_rad =
+        wrap_pi(desired_course_rad + crab_angle_rad).map_err(|_| CrabAngleError::NonFiniteInput)?;
     let ground_speed_mps = (airspeed_mps * crab_angle_rad.cos() + v_tail).max(0.0);
     Ok(CrabAngleResult {
         heading_rad,
@@ -112,14 +112,12 @@ mod tests {
     #[test]
     fn heading_wraps_next_float_below_neg_pi() {
         let pi = std::f64::consts::PI;
-        let below = (-pi).next_down();
+        let below = f64::from_bits(0xC00921FB54442D19);
         let wrapped = compute_crab_angle(below, 20.0, 0.0, 0.0)
             .unwrap()
             .heading_rad;
         assert!(wrapped >= -pi && wrapped < pi);
-        let at_neg_pi = compute_crab_angle(-pi, 20.0, 0.0, 0.0)
-            .unwrap()
-            .heading_rad;
+        let at_neg_pi = compute_crab_angle(-pi, 20.0, 0.0, 0.0).unwrap().heading_rad;
         assert_eq!(at_neg_pi, -pi);
     }
 }
