@@ -11,6 +11,7 @@ pub enum CircuitState {
 pub enum CircuitBreakerError {
     InvalidThreshold,
     InvalidCooldown,
+    NonFiniteTime,
 }
 
 /// Configuration for the telemetry-link circuit breaker FSM.
@@ -93,7 +94,7 @@ impl CircuitBreakerFsm {
     }
 
     /// Records a failed request, opening the circuit when threshold is reached.
-    pub fn record_failure(&mut self, now_secs: f64) {
+    pub fn record_failure(&mut self, now_secs: f64) -> Result<(), CircuitBreakerError> {
         self.consecutive_failures = self.consecutive_failures.saturating_add(1);
         let should_open = match self.state {
             CircuitState::Closed => self.consecutive_failures >= self.config.failure_threshold,
@@ -104,6 +105,7 @@ impl CircuitBreakerFsm {
             self.opened_at_secs = Some(now_secs);
             self.probe_in_flight = false;
         }
+        Ok(())
     }
 }
 
@@ -139,23 +141,44 @@ mod tests {
         })
         .unwrap();
         assert!(fsm.allow_request(0.0));
-        fsm.record_failure(1.0);
+        fsm.record_failure(1.0).unwrap();
         assert_eq!(fsm.state(), CircuitState::Closed);
         fsm.record_success();
         assert_eq!(fsm.consecutive_failures(), 0);
 
-        fsm.record_failure(2.0);
-        fsm.record_failure(3.0);
+        fsm.record_failure(2.0).unwrap();
+        fsm.record_failure(3.0).unwrap();
         assert_eq!(fsm.state(), CircuitState::Open);
         assert!(!fsm.allow_request(12.9));
         assert!(fsm.allow_request(13.0));
         assert_eq!(fsm.state(), CircuitState::HalfOpen);
         assert!(!fsm.allow_request(13.5));
 
-        fsm.record_failure(14.0);
+        fsm.record_failure(14.0).unwrap();
         assert_eq!(fsm.state(), CircuitState::Open);
         assert!(fsm.allow_request(24.0));
         fsm.record_success();
         assert_eq!(fsm.state(), CircuitState::Closed);
+    }
+
+    #[test]
+    fn test_non_finite_failure_time_stays_closed() {
+        let mut fsm = CircuitBreakerFsm::new(CircuitBreakerConfig {
+            failure_threshold: 1,
+            cooldown_secs: 1.0,
+        })
+        .unwrap();
+        assert_eq!(
+            fsm.record_failure(f64::NAN),
+            Err(CircuitBreakerError::NonFiniteTime)
+        );
+        assert_eq!(fsm.state(), CircuitState::Closed);
+        assert_eq!(fsm.consecutive_failures(), 0);
+
+        fsm.record_failure(0.0).unwrap();
+        assert_eq!(fsm.state(), CircuitState::Open);
+        assert!(!fsm.allow_request(0.9));
+        assert!(fsm.allow_request(1.0));
+        assert_eq!(fsm.state(), CircuitState::HalfOpen);
     }
 }
