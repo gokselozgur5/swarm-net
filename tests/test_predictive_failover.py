@@ -91,5 +91,20 @@ def test_evaluate_rejects_non_finite_min_battery_pct() -> None:
         broken.evaluate("d")
 
 
+def test_evaluate_rejects_non_finite_min_rssi_dbm() -> None:
+    sample = TelemetrySample(0.0, 50.0, -90.0, 0.0)
+    finite = PredictiveFailoverAnalyzer()
+    finite.record("d", sample)
+    pred = finite.evaluate("d")
+    assert pred.imminent_loss is True
+    assert pred.trigger_handoff is True
+    assert pred.reasons == ("rssi_threshold",)
+    assert pred.time_to_failure_sec == 0.0
+    broken = PredictiveFailoverAnalyzer(FailoverConfig(min_rssi_dbm=float("nan")))
+    broken.record("d", sample)
+    with pytest.raises(ValueError):
+        broken.evaluate("d")
+
+
 if __name__ == "__main__":
     unittest.main()
