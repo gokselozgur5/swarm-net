@@ -19,6 +19,8 @@ class RelayConfig:
     rule: TuningRule = TuningRule.ZIEGLER_NICHOLS
 
     def validate(self) -> None:
+        if not math.isfinite(self.min_cycles):
+            raise ValueError("invalid relay autotuner configuration")
         if (
             not math.isfinite(self.relay_amplitude)
             or self.relay_amplitude <= 0.0
