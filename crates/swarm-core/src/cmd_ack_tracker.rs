@@ -165,4 +165,16 @@ mod tests {
         assert_eq!(expired.failed, vec![7]);
         assert_eq!(tracker.pending_count(), 0);
     }
+
+    #[test]
+    fn poll_rejects_non_finite_clock() {
+        let cfg = CmdAckConfig {
+            retry_timeout_s: 1.0,
+            max_retries: 2,
+        };
+        let mut tracker = CmdAckTracker::new(cfg).unwrap();
+        assert!(tracker.register(7, 0.0));
+        assert_eq!(tracker.poll(f64::NAN), Err(CmdAckError::NonFiniteClock));
+        assert_eq!(tracker.pending_count(), 1);
+    }
 }
