@@ -420,6 +420,7 @@ def _polygon_enters_ellipse(ellipse: DispersionEllipse, vertices: tuple[tuple[fl
     _require_finite(ellipse.orientation_rad, "orientation_rad")
     _require_finite(ellipse.semi_major_m, "semi_major_m")
     _require_finite(ellipse.semi_minor_m, "semi_minor_m")
+    _require_finite(ellipse.center_x_m, "center_x_m")
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
     cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
     unit = [(((vx - ellipse.center_x_m) * cos_a + (vy - ellipse.center_y_m) * sin_a) / a,
