@@ -17,6 +17,10 @@ class SphereObstacle:
     center: Vec3
     radius: float
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.radius):
+            raise ValueError(f"radius must be finite, got {self.radius}")
+
 
 @dataclass(frozen=True)
 class AStarConfig:
