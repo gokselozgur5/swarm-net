@@ -38,3 +38,14 @@ def test_reduces_sharp_turn_angle() -> None:
     assert out[0] == sharp[0]
     assert out[-1] == sharp[-1]
     assert len(out) > len(sharp)
+
+
+def test_rejects_unbounded_iteration_counts() -> None:
+    path = [(0.0, 0.0, 0.0), (1.0, 1.0, 0.0), (2.0, 0.0, 0.0)]
+    with pytest.raises(ValueError, match="iterations"):
+        smooth_waypoints(path, SmootherConfig(iterations=9))
+    with pytest.raises(ValueError, match="subdivisions"):
+        smooth_waypoints(
+            path,
+            SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=65),
+        )
