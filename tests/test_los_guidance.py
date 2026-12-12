@@ -335,3 +335,14 @@ def test_compute_l1_lookahead_rejects_non_finite() -> None:
     with pytest.raises(ValueError, match="lookahead_m must be finite"):
         compute_l1_lookahead(pos, seg_start, seg_end, float("nan"))
 
+
+def test_cross_track_error_rejects_non_finite_position() -> None:
+    start = Vec3(0.0, 0.0, 0.0)
+    end = Vec3(100.0, 0.0, 0.0)
+    finite = compute_cross_track_error(Vec3(0.0, 1.0, 0.0), start, end)
+    assert finite.error_m == pytest.approx(1.0)
+    assert finite.closest_point == Vec3(0.0, 0.0, 0.0)
+    assert finite.progress == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="position and segment endpoints must be finite"):
+        compute_cross_track_error(Vec3(float("nan"), 1.0, 0.0), start, end)
+
