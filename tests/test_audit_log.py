@@ -291,9 +291,11 @@ def test_concurrent_append_and_verify_archive(monkeypatch):
     log = MissionAuditLog()
     log.append("NOTE", "drone-1", {"i": 0}, timestamp="2026-01-01T00:00:00Z")
     started = threading.Event()
+    release = threading.Event()
 
     def probing_hash(*args, **kwargs):
         started.set()
+        assert release.wait(timeout=2)
         return compute_entry_hash(*args, **kwargs)
 
     monkeypatch.setattr("swarm_net.audit_log.compute_entry_hash", probing_hash)
@@ -301,10 +303,11 @@ def test_concurrent_append_and_verify_archive(monkeypatch):
 
     def watcher() -> None:
         assert started.wait(timeout=2)
-        acquired = log._append_lock.acquire(timeout=0.2)
+        acquired = log._append_lock.acquire(blocking=False)
         held.append(acquired)
         if acquired:
             log._append_lock.release()
+        release.set()
 
     worker = threading.Thread(target=watcher)
     worker.start()
