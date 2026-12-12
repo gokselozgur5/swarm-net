@@ -42,4 +42,6 @@ class DoubleExpSmooth:
         """Forecast `steps` ahead from the current level and trend."""
         if self.count == 0:
             return None
+        if not math.isfinite(steps):
+            raise ValueError("steps must be finite")
         return self.level + self.trend * float(steps)
