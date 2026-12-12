@@ -14,7 +14,7 @@ class PendingPacket:
 
 class ReliableAckWindow:
     def __init__(self, window_size: int, timeout_ms: int) -> None:
-        if window_size <= 0:
+        if not math.isfinite(window_size) or window_size <= 0:
             raise ValueError("window_size must be positive")
         if timeout_ms <= 0:
             raise ValueError("timeout_ms must be positive")
