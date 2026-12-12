@@ -64,3 +64,9 @@ def test_modified_tau_rejects_non_finite_range() -> None:
     assert modified_tau_s(300.0, -10.0, 150.0) == 15.0
     with pytest.raises(ValueError, match="range_m must be finite"):
         modified_tau_s(float("nan"), -10.0, 150.0)
+
+
+def test_modified_tau_rejects_non_finite_dmod() -> None:
+    assert modified_tau_s(300.0, -10.0, 150.0) == 15.0
+    with pytest.raises(ValueError, match="dmod_m must be finite"):
+        modified_tau_s(300.0, -10.0, float("nan"))
