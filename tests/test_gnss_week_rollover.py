@@ -25,6 +25,13 @@ def test_gps_to_utc_unix_sec():
     assert utc == pytest.approx(expected)
 
 
+def test_nan_week_raises_and_known_epochs_stay_locked():
+    assert resolve_gps_week(100, 2295) == 3172
+    assert gps_to_utc_unix_sec(2295, 0.0) == 1703980782.0
+    with pytest.raises(ValueError):
+        resolve_gps_week(float("nan"), 2295)
+
+
 def test_rejects_invalid_inputs():
     cfg = GnssRolloverConfig()
     with pytest.raises(ValueError, match="week"):
