@@ -24,6 +24,8 @@ class CoTConfig:
 
 def _clamp_lat(lat: float) -> float:
     """Fold a latitude into the closed WGS84 range [-90, 90]."""
+    if not math.isfinite(lat):
+        raise ValueError("lat must be finite")
     return max(-90.0, min(90.0, lat))
 
 
