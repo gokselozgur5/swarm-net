@@ -376,7 +376,7 @@ mod tests {
             .record_link_fix(Vec3::new(0.0, 0.0, 20.0), Vec3::new(2.0, 0.0, 0.0))
             .unwrap();
         let snap = tracker.step_blackout(5.0).unwrap();
-        let jam = JamZone::new(Vec3::new(15.0, 0.0, 20.0), 12.0, 0.8);
+        let jam = JamZone::new(Vec3::new(15.0, 0.0, 20.0), 12.0, 0.8).unwrap();
         let rallies = [
             RallyPoint {
                 id: 1,
@@ -420,7 +420,7 @@ mod tests {
         ];
         let picked = select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[], &cfg).unwrap();
         assert_eq!(picked.rally_id, 4);
-        let jam_all = JamZone::new(Vec3::default(), 200.0, 1.0);
+        let jam_all = JamZone::new(Vec3::default(), 200.0, 1.0).unwrap();
         assert_eq!(
             select_nearest_safe_rally(Vec3::default(), 2.0, &rallies, &[jam_all], &cfg),
             Err(BlackoutError::NoSafeRallyPoint)
@@ -435,16 +435,12 @@ mod tests {
             position: Vec3::new(100.0, 0.0, 0.0),
             safe_radius_m: 20.0,
         }];
-        let inf_zone = JamZone::new(Vec3::default(), f64::INFINITY, 1.0);
+        let inf_zone = JamZone::new(Vec3::default(), f64::INFINITY, 1.0).unwrap();
         assert_eq!(
             select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[inf_zone], &cfg),
             Err(BlackoutError::NoSafeRallyPoint)
         );
-        let nan_center = JamZone::new(Vec3::new(f64::NAN, 0.0, 0.0), 10.0, 1.0);
-        assert_eq!(
-            select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[nan_center], &cfg),
-            Err(BlackoutError::InvalidInput)
-        );
+        assert!(JamZone::new(Vec3::new(f64::NAN, 0.0, 0.0), 10.0, 1.0).is_err());
         let nan_radius = JamZone {
             center: Vec3::default(),
             radius: f64::NAN,
@@ -454,10 +450,6 @@ mod tests {
             select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[nan_radius], &cfg),
             Err(BlackoutError::InvalidInput)
         );
-        let nan_loss = JamZone::new(Vec3::default(), 10.0, f64::NAN);
-        assert_eq!(
-            select_nearest_safe_rally(Vec3::default(), 2.0, &rally, &[nan_loss], &cfg),
-            Err(BlackoutError::InvalidInput)
-        );
+        assert!(JamZone::new(Vec3::default(), 10.0, f64::NAN).is_err());
     }
 }
