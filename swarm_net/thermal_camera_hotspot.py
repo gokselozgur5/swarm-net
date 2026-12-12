@@ -37,6 +37,8 @@ def detect_hotspot(
         if not math.isfinite(temp):
             raise ValueError("frame contains non-finite value")
         if temp >= threshold_c:
+            if temp - threshold_c < 1e-9:
+                raise ValueError("hotspot excess must be at least 1e-9")
             weight = max(temp - threshold_c, 1e-9)
             sum_w += weight
             sum_x += (idx % width) * weight
