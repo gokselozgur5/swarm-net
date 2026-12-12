@@ -6,6 +6,10 @@ import pytest
 from swarm_net.quad_motor_mixer import MixerCommand, MixerConfig, mix_quad_motors
 
 
+def test_half_pwm_rounds_away_from_zero():
+    assert mix_quad_motors(MixerCommand(0.0025, 0.0, 0.0, 0.0)) == (1003, 1003, 1003, 1003)
+
+
 def test_hover_and_axis_signs():
     assert mix_quad_motors(MixerCommand(0.5, 0.0, 0.0, 0.0)) == (1500, 1500, 1500, 1500)
     assert mix_quad_motors(MixerCommand(0.5, 0.1, 0.0, 0.0)) == (1400, 1400, 1600, 1600)
