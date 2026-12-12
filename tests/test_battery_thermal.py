@@ -122,3 +122,14 @@ def test_compute_derating_factor_rejects_negative_min_derate_factor() -> None:
     negative_floor = replace(ThermalThresholds(), min_derate_factor=-1.0)
     with pytest.raises(ValueError, match="min_derate_factor must be non-negative"):
         compute_derating_factor(70.0, negative_floor)
+
+
+def test_compute_derating_factor_rejects_inverted_derate_band() -> None:
+    assert compute_derating_factor(50.0) == 0.7333333333333334
+    inverted = replace(
+        ThermalThresholds(),
+        derate_start_c=60.0,
+        derate_end_c=45.0,
+    )
+    with pytest.raises(ValueError, match="derate band must be ordered"):
+        compute_derating_factor(50.0, inverted)
