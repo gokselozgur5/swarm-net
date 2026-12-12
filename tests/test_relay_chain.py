@@ -106,6 +106,12 @@ def test_plan_relay_chain_rejects_non_finite_config() -> None:
         signal.signal(signal.SIGALRM, previous)
 
 
+def test_distance_3d_rejects_nan_component() -> None:
+    assert distance_3d(Point3D(0, 0, 0), Point3D(3, 4, 0)) == 5.0
+    with pytest.raises(ValueError):
+        distance_3d(Point3D(float("nan"), 0, 0), Point3D(3, 4, 0))
+
+
 def test_hop_margin_db_rejects_nan_distance() -> None:
     cfg = ChainConfig()
     assert hop_margin_db(100.0, cfg) == 21.0
