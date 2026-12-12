@@ -1,5 +1,6 @@
 """Unit tests for ballistic parachute descent and 2-sigma footprint prediction."""
 
+from dataclasses import replace
 import math
 
 import pytest
@@ -167,6 +168,18 @@ def test_compute_dispersion_ellipse_rejects_non_finite_wind_drift_y() -> None:
     assert locked.semi_major_m == pytest.approx(51.91450928237146)
     with pytest.raises(ValueError):
         compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, float("nan")))
+
+
+def test_compute_dispersion_ellipse_rejects_non_finite_total_descent_time() -> None:
+    release = ReleaseState(Vec3(0.0, 0.0, 80.0), Vec3(0.0, 0.0, 0.0))
+    descent = predict_parabolic_landing(release).descent
+    locked = compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, 0.0))
+    assert locked.center_x_m == 0.0
+    assert locked.center_y_m == 0.0
+    assert locked.semi_major_m == pytest.approx(51.91450928237146)
+    bad = replace(descent, total_descent_time_s=float("nan"))
+    with pytest.raises(ValueError):
+        compute_dispersion_ellipse((0.0, 0.0), release, bad, (0.0, 0.0))
 
 
 def test_dispersion_ellipse_rejects_non_finite_orientation() -> None:
