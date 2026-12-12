@@ -105,6 +105,15 @@ mod tests {
     }
 
     #[test]
+    fn new_rejects_nan_radius_and_keeps_clamped_loss() {
+        let origin = Vec3::new(0.0, 0.0, 0.0);
+        assert!(JamZone::new(origin, f64::NAN, 1.0).is_err());
+        let z = JamZone::new(origin, 10.0, 1.5).unwrap();
+        assert_eq!(z.loss_prob, 1.0);
+        assert_eq!(z.contains(Vec3::new(6.0, 8.0, 0.0)), Ok(true));
+    }
+
+    #[test]
     fn contains_rejects_non_finite_position() {
         let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.0);
         assert!(z.contains(Vec3::new(f64::NAN, 0.0, 0.0)).is_err());
