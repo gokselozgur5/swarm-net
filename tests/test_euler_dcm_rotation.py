@@ -39,3 +39,11 @@ def test_rejects_non_finite_inputs() -> None:
     dcm = Dcm3x3.from_euler(EulerAngles(0.0, 0.0, 0.0))
     with pytest.raises(ValueError):
         dcm.body_to_ned((math.inf, 0.0, 0.0))
+
+
+def test_body_to_ned_rejects_non_finite_dcm() -> None:
+    identity = Dcm3x3.from_euler(EulerAngles(0.0, 0.0, 0.0))
+    assert identity.body_to_ned((1.0, 0.0, 0.0)) == (1.0, 0.0, 0.0)
+    bad = Dcm3x3(data=((float("nan"), 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)))
+    with pytest.raises(ValueError):
+        bad.body_to_ned((1.0, 0.0, 0.0))
