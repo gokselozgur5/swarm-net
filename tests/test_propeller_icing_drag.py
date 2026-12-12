@@ -26,3 +26,9 @@ def test_icing_degrades_margin_and_alerts():
 def test_invalid_inputs_raise(bad_val):
     with pytest.raises(ValueError):
         estimate_icing_drag(bad_val, 10.0, -2.0, 0.3, IcingDragConfig())
+
+
+def test_non_finite_min_hover_margin_raises():
+    cfg = IcingDragConfig(min_hover_margin_ratio=float("nan"))
+    with pytest.raises(ValueError):
+        estimate_icing_drag(0, 0, 20, 0.05, cfg)
