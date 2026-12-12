@@ -4,7 +4,12 @@ import math
 import unittest
 
 from swarm_net.models import Vec3
-from swarm_net.orca import OrcaConfig, clamp_velocity_3d, resolve_swarm_velocities
+from swarm_net.orca import (
+    OrcaConfig,
+    _clamp_speed,
+    clamp_velocity_3d,
+    resolve_swarm_velocities,
+)
 
 
 class TestOrca(unittest.TestCase):
@@ -90,6 +95,17 @@ class TestOrca(unittest.TestCase):
                 }
                 dist = math.dist((pos["a"].x, pos["a"].y, pos["a"].z), (pos["b"].x, pos["b"].y, pos["b"].z))
                 self.assertGreaterEqual(dist, min_sep - 1e-3)
+
+    def test_clamp_speed_finite_results_and_rejects_nan(self) -> None:
+        self.assertEqual(
+            _clamp_speed(Vec3(3, 0, 0), 2.0), Vec3(x=2.0, y=0.0, z=0.0)
+        )
+        self.assertEqual(_clamp_speed(Vec3(1, 0, 0), 2.0), Vec3(x=1, y=0, z=0))
+        self.assertEqual(
+            _clamp_speed(Vec3(3, 0, 0), 0.0), Vec3(x=0.0, y=0.0, z=0.0)
+        )
+        with self.assertRaises(ValueError):
+            _clamp_speed(Vec3(3, 0, 0), float("nan"))
 
     def test_negative_max_speed_clamps_to_zero(self) -> None:
         cfg = OrcaConfig(max_speed=-5.0)
