@@ -59,7 +59,25 @@ pub fn parse_nav_pvt(frame: &[u8]) -> Result<UbxNavPvt, UbxError> {
     })
 }
 
+fn scaled_i32(value: f64, scale: f64) -> Result<i32, UbxError> {
+    if !value.is_finite() {
+        return Err(UbxError::InvalidField);
+    }
+    let scaled = (value * scale).round();
+    if !scaled.is_finite() || scaled < i32::MIN as f64 || scaled > i32::MAX as f64 {
+        return Err(UbxError::InvalidField);
+    }
+    Ok(scaled as i32)
+}
+
 pub fn encode_nav_pvt(nav: &UbxNavPvt) -> Result<[u8; 100], UbxError> {
+    if !(-90.0..=90.0).contains(&nav.lat_deg) || !(-180.0..=180.0).contains(&nav.lon_deg) {
+        return Err(UbxError::InvalidField);
+    }
+    let lon = scaled_i32(nav.lon_deg, 1e7)?;
+    let lat = scaled_i32(nav.lat_deg, 1e7)?;
+    let height = scaled_i32(nav.height_m, 1e3)?;
+    let speed = scaled_i32(nav.gspeed_mps, 1e3)?;
     let mut frame = [0u8; 100];
     frame[0] = 0xB5;
     frame[1] = 0x62;
@@ -67,24 +85,14 @@ pub fn encode_nav_pvt(nav: &UbxNavPvt) -> Result<[u8; 100], UbxError> {
     frame[3] = 0x07;
     frame[4..6].copy_from_slice(&92u16.to_le_bytes());
     frame[6 + 20] = nav.fix_type;
-    frame[6 + 24..6 + 28].copy_from_slice(&(nav.lon_deg * 1e7).round().to_i32_le());
-    frame[6 + 28..6 + 32].copy_from_slice(&(nav.lat_deg * 1e7).round().to_i32_le());
-    frame[6 + 32..6 + 36].copy_from_slice(&(nav.height_m * 1e3).round().to_i32_le());
-    frame[6 + 60..6 + 64].copy_from_slice(&(nav.gspeed_mps * 1e3).round().to_i32_le());
+    frame[6 + 24..6 + 28].copy_from_slice(&lon.to_le_bytes());
+    frame[6 + 28..6 + 32].copy_from_slice(&lat.to_le_bytes());
+    frame[6 + 32..6 + 36].copy_from_slice(&height.to_le_bytes());
+    frame[6 + 60..6 + 64].copy_from_slice(&speed.to_le_bytes());
     let (ck_a, ck_b) = fletcher8(&frame[2..98]);
     frame[98] = ck_a;
     frame[99] = ck_b;
     Ok(frame)
-}
-
-trait ToI32Le {
-    fn to_i32_le(self) -> [u8; 4];
-}
-
-impl ToI32Le for f64 {
-    fn to_i32_le(self) -> [u8; 4] {
-        (self as i32).to_le_bytes()
-    }
 }
 
 #[cfg(test)]
