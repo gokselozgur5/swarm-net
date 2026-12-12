@@ -10,12 +10,26 @@ pub struct AgentState {
     pub max_speed: f64,
 }
 
+fn finite_vec(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
 /// Compute a collision-avoiding velocity using 3D ORCA half-plane projection.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
-    if agent.radius < 0.0 {
+    if !agent.max_speed.is_finite() || agent.max_speed <= 0.0 {
+        return Vec3::new(0.0, 0.0, 0.0);
+    }
+    if !agent.radius.is_finite() || agent.radius < 0.0 {
         return agent.pref_vel.clamp_norm(agent.max_speed);
     }
-    let tau = horizon.max(1e-3);
+    if !finite_vec(agent.pos) || !finite_vec(agent.vel) || !finite_vec(agent.pref_vel) {
+        return Vec3::new(0.0, 0.0, 0.0);
+    }
+    let tau = if horizon.is_finite() {
+        horizon.max(1e-3)
+    } else {
+        1e-3
+    };
     let mut planes = Vec::with_capacity(neighbors.len());
     let cut_plane = |rel_pos: Vec3, rel_vel: Vec3, dir: Vec3, min_sep: f64, inv_t: f64| {
         let w = rel_vel.sub(rel_pos.scale(inv_t));
@@ -28,16 +42,18 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
         (n, n.scale(min_sep * inv_t - w_len))
     };
     for n in neighbors {
-        if n.radius < 0.0 {
+        if !n.radius.is_finite() || n.radius < 0.0 || !finite_vec(n.pos) || !finite_vec(n.vel) {
             continue;
         }
         let rel_pos = n.pos.sub(agent.pos);
         let dist_sq = rel_pos.dot(rel_pos);
-        if dist_sq < 1e-18 {
-            continue;
-        }
-        let (dist, min_sep) = (dist_sq.sqrt(), agent.radius + n.radius);
-        let (dir, rel_vel) = (rel_pos.scale(1.0 / dist), agent.vel.sub(n.vel));
+        let min_sep = agent.radius + n.radius;
+        let (dist, dir, rel_vel) = if dist_sq < 1e-18 {
+            (0.0, Vec3::new(1.0, 0.0, 0.0), agent.vel.sub(n.vel))
+        } else {
+            let dist = dist_sq.sqrt();
+            (dist, rel_pos.scale(1.0 / dist), agent.vel.sub(n.vel))
+        };
         let (normal, u) = if dist > min_sep {
             let inv_tau = 1.0 / tau;
             let w = rel_vel.sub(rel_pos.scale(inv_tau));
