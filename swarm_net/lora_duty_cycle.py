@@ -184,7 +184,13 @@ def prune_expired_records(records: Sequence[TxRecord], now_s: float, window_s: f
     if not math.isfinite(window_s):
         raise ValueError("window_s must be finite")
     cutoff_s = now_s - window_s
-    return [rec for rec in records if rec.end_s > cutoff_s]
+    kept: List[TxRecord] = []
+    for rec in records:
+        if not math.isfinite(rec.timestamp_s) or not math.isfinite(rec.airtime_s):
+            raise ValueError("timestamp_s and airtime_s must be finite")
+        if rec.end_s > cutoff_s:
+            kept.append(rec)
+    return kept
 
 
 def latest_tx_end_s(records: Sequence[TxRecord]) -> Optional[float]:
