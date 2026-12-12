@@ -37,3 +37,26 @@ def test_rejects_invalid_config_and_short_data():
         autotune_relay([], RelayConfig(relay_amplitude=math.nan))
     with pytest.raises(ValueError):
         autotune_relay(_sine_samples(0.5, 2.0, 1), RelayConfig(relay_amplitude=1.0, min_cycles=3))
+
+
+_SHORT_SQUARE = [(0.0, 1.0), (1.0, -1.0), (2.0, 1.0)]
+_LONG_SQUARE = [
+    (0.0, 1.0),
+    (1.0, -1.0),
+    (2.0, 1.0),
+    (3.0, -1.0),
+    (4.0, 1.0),
+    (5.0, -1.0),
+    (6.0, 1.0),
+]
+
+
+def test_nan_min_cycles_rejected_and_long_sample_locks_gains():
+    with pytest.raises(ValueError):
+        autotune_relay(
+            _SHORT_SQUARE,
+            RelayConfig(relay_amplitude=1.0, min_cycles=float("nan")),
+        )
+    gains = autotune_relay(_LONG_SQUARE, RelayConfig(relay_amplitude=1.0, min_cycles=3))
+    assert gains.ku == 1.2732395447351628
+    assert gains.tu == 2.0
