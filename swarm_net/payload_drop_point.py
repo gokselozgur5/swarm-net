@@ -55,6 +55,8 @@ def compute_time_of_fall(altitude_m: float, gravity_mps2: float, drag: float) ->
         raise ValueError("altitude_m must be finite")
     if math.isnan(gravity_mps2):
         raise ValueError("gravity_mps2 must be finite")
+    if gravity_mps2 == float("inf"):
+        raise ValueError("gravity_mps2 must be finite")
     t_vac = math.sqrt(2.0 * altitude_m / gravity_mps2)
     if drag <= 1e-12:
         return t_vac
