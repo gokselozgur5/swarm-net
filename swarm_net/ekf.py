@@ -41,6 +41,8 @@ class EKF6State:
         self.x = F @ self.x
         if accel is not None:
             a = np.asarray(accel, dtype=float).reshape(3)
+            if not np.all(np.isfinite(a)):
+                raise ValueError("accel must be finite")
             self.x[0:3] += 0.5 * a * (dt ** 2)
             self.x[3:6] += a * dt
         Q = np.eye(6, dtype=float) * (self.process_noise * dt)
