@@ -82,3 +82,11 @@ def test_should_rth_rejects_non_finite_soc() -> None:
     assert battery.should_rth() is True
     battery.state.soc = 0.5
     assert battery.should_rth() is False
+
+
+def test_should_rth_rejects_non_finite_return_time() -> None:
+    battery = BatteryModel()
+    with pytest.raises(ValueError):
+        battery.should_rth(float("nan"))
+    assert battery.should_rth(1e9) is True
+    assert battery.should_rth(1.0) is False
