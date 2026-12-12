@@ -7,6 +7,22 @@ from typing import Iterable, List
 from swarm_net.models import Vec3, _opened_number
 
 
+_UNWRAP_DEPTH = 32
+
+
+def _unwrap_singleton(value, kinds=(list, tuple, set, frozenset), stop=None):
+    """Open nested one-item containers, stopping on a cycle or the depth limit."""
+    seen = set()
+    for _ in range(_UNWRAP_DEPTH):
+        if stop is not None and stop(value):
+            return value
+        if not isinstance(value, kinds) or len(value) != 1 or id(value) in seen:
+            return value
+        seen.add(id(value))
+        value = value[0] if isinstance(value, (list, tuple)) else next(iter(value))
+    return value
+
+
 def _real_number(value) -> bool:
     """Return True when value is a finite number."""
     return (
@@ -52,13 +68,7 @@ def _box_is_real(lo, hi) -> bool:
 
 def _point_from(value):
     """Return a point from a Vec3, three numbers, or x/y/z fields."""
-    while True:
-        if isinstance(value, (list, tuple)) and len(value) == 1:
-            value = value[0]
-        elif isinstance(value, (set, frozenset)) and len(value) == 1:
-            value = next(iter(value))
-        else:
-            break
+    value = _unwrap_singleton(value)
     if _point_is_real(value):
         return value
     coords = None
@@ -84,13 +94,7 @@ def _box_from_center(center, size):
 
 def _center_xy(center):
     """Return the horizontal center from a point, numbers, or x/y fields."""
-    while True:
-        if isinstance(center, (list, tuple)) and len(center) == 1:
-            center = center[0]
-        elif isinstance(center, (set, frozenset)) and len(center) == 1:
-            center = next(iter(center))
-        else:
-            break
+    center = _unwrap_singleton(center)
     if isinstance(center, (list, tuple)) and len(center) in (2, 3):
         opened = tuple(_opened_number(item) for item in center)
         if all(_real_number(n) for n in opened):
@@ -399,22 +403,12 @@ class GeofenceManager:
             return []
         flat = []
         for item in zones:
-            while (
-                isinstance(item, (list, tuple))
-                and len(item) == 1
-                and _as_zone(item) is None
-            ):
-                item = item[0]
+            item = _unwrap_singleton(item, (list, tuple), _as_zone)
             if isinstance(item, (set, frozenset)) or (
                 isinstance(item, (list, tuple)) and _as_zone(item) is None
             ):
                 for inner in item:
-                    while (
-                        isinstance(inner, (list, tuple))
-                        and len(inner) == 1
-                        and _as_zone(inner) is None
-                    ):
-                        inner = inner[0]
+                    inner = _unwrap_singleton(inner, (list, tuple), _as_zone)
                     if isinstance(inner, (set, frozenset)) or (
                         isinstance(inner, (list, tuple)) and _as_zone(inner) is None
                     ):
