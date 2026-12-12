@@ -109,6 +109,8 @@ class BatteryModel:
             return True
         if not math.isfinite(return_time_s):
             raise ValueError("return_time_s must be finite")
+        if return_time_s < 0.0:
+            raise ValueError("return_time_s must be non-negative")
         if return_time_s > 0.0:
             return self.remaining_flight_time_s(current_a) <= return_time_s
         return False
