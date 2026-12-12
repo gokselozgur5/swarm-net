@@ -11,6 +11,12 @@ def test_normalize_deg_upper_bound_is_zero(deg):
     assert normalize_deg(deg) == 0.0
 
 
+@pytest.mark.parametrize("deg", [float("nan"), float("inf")])
+def test_normalize_deg_rejects_non_finite(deg):
+    with pytest.raises(ValueError, match="deg must be finite"):
+        normalize_deg(deg)
+
+
 def test_calm_and_head_tailwind():
     calm = solve_wind_triangle(100.0, 45.0, 0.0, 0.0)
     assert math.isclose(calm.wca_deg, 0.0, abs_tol=1e-9)
