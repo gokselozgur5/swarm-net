@@ -64,6 +64,8 @@ def compute_repulsive_field(
     gain: float = 1.0,
 ) -> Vec3:
     """Compute net 2D repulsive force vector from binned LiDAR sectors."""
+    if not math.isfinite(influence_radius):
+        raise ValueError("influence_radius must be finite")
     if influence_radius <= 0.0:
         raise ValueError("influence_radius must be positive")
     fx = 0.0
