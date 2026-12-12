@@ -29,6 +29,14 @@ def test_update_rejects_bad_dt_and_non_finite_inputs() -> None:
         f.update(math.nan, 0.0, 0.0, 0.0, 9.80665, 0.01)
 
 
+def test_accel_trust_rejects_non_finite_axis() -> None:
+    f = ComplementaryAttitudeFilter()
+    assert math.isclose(f.accel_trust(0.0, 0.0, 9.80665), 1.0, abs_tol=1e-9)
+    assert math.isclose(f.accel_trust(0.0, 0.0, 0.0), 0.0, abs_tol=1e-9)
+    with pytest.raises(ValueError, match="accelerometer axes must be finite"):
+        f.accel_trust(float("nan"), 0.0, 0.0)
+
+
 def test_gates_out_accel_when_deviating_from_1g_and_resets() -> None:
     f = ComplementaryAttitudeFilter()
     s0 = f.update(0.0, 0.0, 0.0, 0.0, 9.80665, 0.01)
