@@ -229,6 +229,8 @@ def estimate_next_available_s(
         return math.inf
     last_end = latest_tx_end_s(records)
     if last_tx_end_s is not None:
+        if not math.isfinite(last_tx_end_s):
+            raise ValueError("last_tx_end_s must be finite")
         last_end = last_tx_end_s if last_end is None else max(last_end, last_tx_end_s)
     t_prev = max(now_s, last_end + cfg.min_gap_s) if last_end is not None else now_s
     target_used = max(0.0, budget_s - airtime_s)
