@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from swarm_net.ubx_nav_pvt_parser import UbxNavPvt, encode_nav_pvt, fletcher8, parse_nav_pvt
@@ -45,3 +47,17 @@ def test_rejects_bad_frames():
     bad_sync[0] = 0x00
     with pytest.raises(ValueError, match="sync"):
         parse_nav_pvt(bytes(bad_sync))
+
+
+def test_rejects_non_finite_and_out_of_range_nav():
+    base = dict(fix_type=3, lat_deg=0.0, lon_deg=0.0, height_m=0.0, gspeed_mps=0.0)
+    for override in (
+        {"lat_deg": math.nan},
+        {"lon_deg": 181.0},
+        {"lat_deg": -90.1},
+        {"height_m": math.inf},
+    ):
+        fields = dict(base)
+        fields.update(override)
+        with pytest.raises(ValueError, match="UBX field"):
+            encode_nav_pvt(UbxNavPvt(**fields))
