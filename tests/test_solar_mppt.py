@@ -73,6 +73,12 @@ def test_cell_temperature_c_rejects_non_finite_poa() -> None:
         cell_temperature_c(20.0, float("nan"))
 
 
+def test_cell_temperature_c_rejects_non_finite_ambient() -> None:
+    assert cell_temperature_c(20.0, 800.0) == 45.0
+    with pytest.raises(ValueError):
+        cell_temperature_c(float("nan"), 800.0)
+
+
 def test_pv_power_at_voltage_rejects_non_finite_v_oc() -> None:
     assert pv_power_at_voltage(17.5, 100.0, 17.5, 21.6) == 100.0
     with pytest.raises(ValueError):
