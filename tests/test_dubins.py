@@ -71,3 +71,12 @@ def test_mod2pi_negative_epsilon_and_full_turns_are_zero() -> None:
     assert _mod2pi(-1e-16) == 0.0
     assert _mod2pi(two_pi) == 0.0
     assert _mod2pi(-two_pi) == 0.0
+
+
+def test_mod2pi_rejects_nan_and_keeps_finite_wrap() -> None:
+    two_pi = 2.0 * math.pi
+    assert _mod2pi(0.0) == 0.0
+    assert _mod2pi(two_pi) == 0.0
+    assert _mod2pi(two_pi + 0.5) == 0.5
+    with pytest.raises(ValueError, match="angle must be finite"):
+        _mod2pi(float("nan"))
