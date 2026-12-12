@@ -103,7 +103,9 @@ def test_nan_timestamp_and_probability_are_inactive_and_never_trigger() -> None:
     injector.add_rule(
         FaultRule("brownout-nan", FaultType.MOTOR_BROWNOUT, probability=1.0, brownout_factor=nan)
     )
-    assert injector.apply_motor_brownout(100.0, now=1.0) == 100.0
+    with pytest.raises(ValueError):
+        injector.apply_motor_brownout(100.0, now=1.0)
+    assert injector.counts[FaultType.MOTOR_BROWNOUT] == 0
 
 
 def test_packet_drop_window_rejects_non_finite_bounds() -> None:
@@ -152,3 +154,33 @@ def test_non_finite_probability_raises_and_does_not_count() -> None:
     with pytest.raises(ValueError):
         skipped.should_drop_packet(1.0)
     assert skipped.counts[FaultType.PACKET_DROP] == 0
+
+
+def test_non_finite_brownout_factor_raises_and_does_not_count() -> None:
+    sure = FaultInjector(seed=1)
+    sure.add_rule(
+        FaultRule(
+            "brownout-sure",
+            FaultType.MOTOR_BROWNOUT,
+            start_time=0.0,
+            duration=5.0,
+            probability=1.0,
+            brownout_factor=0.5,
+        )
+    )
+    assert sure.apply_motor_brownout(10.0, 1.0) == 5.0
+
+    skipped = FaultInjector(seed=1)
+    skipped.add_rule(
+        FaultRule(
+            "brownout-nan",
+            FaultType.MOTOR_BROWNOUT,
+            start_time=0.0,
+            duration=5.0,
+            probability=1.0,
+            brownout_factor=float("nan"),
+        )
+    )
+    with pytest.raises(ValueError):
+        skipped.apply_motor_brownout(10.0, 1.0)
+    assert skipped.counts[FaultType.MOTOR_BROWNOUT] == 0
