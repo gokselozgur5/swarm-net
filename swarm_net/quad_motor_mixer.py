@@ -47,7 +47,7 @@ def mix_quad_motors(cmd: MixerCommand, cfg: MixerConfig = MixerConfig()) -> tupl
 
     pwm_span = cfg.pwm_max - cfg.pwm_min
     out = [
-        max(cfg.pwm_min, min(cfg.pwm_max, round(cfg.pwm_min + max(0.0, min(1.0, v)) * pwm_span)))
+        max(cfg.pwm_min, min(cfg.pwm_max, int(math.floor(cfg.pwm_min + max(0.0, min(1.0, v)) * pwm_span + 0.5))))
         for v in motors
     ]
     return (out[0], out[1], out[2], out[3])
