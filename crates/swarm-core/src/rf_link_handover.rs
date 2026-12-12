@@ -201,6 +201,14 @@ mod tests {
     }
 
     #[test]
+    fn equal_rssi_keeps_first_relay() {
+        let mut ctrl = RfLinkHandover::new(HandoverConfig::default()).unwrap();
+        let d = ctrl.update(&[-70.0, -70.0], 0.1).unwrap();
+        assert_eq!(d.active_relay, Some(0));
+        assert!(d.switched);
+    }
+
+    #[test]
     fn all_relays_lost_resets_state() {
         let mut ctrl = RfLinkHandover::new(HandoverConfig::default()).unwrap();
         ctrl.update(&[-70.0, -80.0], 0.1).unwrap();
