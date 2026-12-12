@@ -90,5 +90,7 @@ class AGLController:
 
     def vertical_command(self, x: float, y: float, z: float) -> float:
         """Return clamped vertical velocity command (m/s) toward target_agl."""
+        if not math.isfinite(z):
+            raise ValueError("z must be finite")
         error = self.target_altitude(x, y) - z
         return max(-self.max_vz, min(self.max_vz, self.kp_z * error))
