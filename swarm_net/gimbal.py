@@ -58,6 +58,8 @@ class GimbalController:
         dy = target_pos[1] - gimbal_pos[1]
         dz = target_pos[2] - gimbal_pos[2]
         horiz_dist = math.hypot(dx, dy)
+        if 0.0 < horiz_dist <= 1e-6:
+            raise ValueError("horizontal distance must exceed 1e-6")
         yaw = math.atan2(dy, dx) if horiz_dist > 1e-6 else self.state.yaw_rad
         pitch = math.atan2(dz, horiz_dist) if (horiz_dist > 1e-6 or abs(dz) > 1e-6) else 0.0
         return wrap_angle(yaw), clamp(pitch, -self.config.max_pitch_rad, self.config.max_pitch_rad)
