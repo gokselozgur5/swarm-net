@@ -181,4 +181,23 @@ mod tests {
         assert_eq!(plan.assignments[0].drone_id, 2);
         assert_eq!(plan.unassigned_drones, vec![1]);
     }
+
+    #[test]
+    fn nan_max_soc_keeps_low_battery_drone() {
+        let demands = [DroneChargeDemand {
+            drone_id: 1,
+            pos: [0.0, 0.0],
+            soc: 0.2,
+            priority: 1.0,
+        }];
+        let docks = [ChargingDock {
+            dock_id: 7,
+            pos: [10.0, 0.0],
+            available_slots: 1,
+        }];
+        let mut cfg = DispatchConfig::default();
+        cfg.max_soc = f64::NAN;
+        let plan = optimize_charging_dispatch(&demands, &docks, cfg);
+        assert_eq!(plan.assignments.len(), 1, "plan={plan:?}");
+    }
 }
