@@ -219,6 +219,8 @@ class ShiftSuggestion:
 
 
 def _altitude_allowed(corridor: CorridorSpec, z_a: float, z_b: float) -> bool:
+    if not (math.isfinite(z_a) and math.isfinite(z_b)):
+        raise ValueError("altitudes must be finite")
     floor_m = corridor.min_alt_m if corridor.min_alt_m is not None else 0.0
     if min(z_a, z_b) < floor_m:
         return False
