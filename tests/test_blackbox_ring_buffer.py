@@ -14,6 +14,15 @@ def test_rejects_invalid_config() -> None:
         BlackboxRingBuffer(BlackboxConfig(capacity=4, post_trigger_samples=-1))
 
 
+def test_rejects_non_finite_post_trigger_and_zero_still_freezes() -> None:
+    with pytest.raises(ValueError, match="post_trigger_samples must be finite"):
+        BlackboxRingBuffer(BlackboxConfig(capacity=4, post_trigger_samples=float("nan")))
+    rb: BlackboxRingBuffer[int] = BlackboxRingBuffer(BlackboxConfig(capacity=4, post_trigger_samples=0))
+    assert rb.push(1)
+    assert rb.trigger()
+    assert rb.is_frozen
+
+
 def test_overwrites_pre_trigger_and_freezes_after_countdown() -> None:
     rb: BlackboxRingBuffer[int] = BlackboxRingBuffer(BlackboxConfig(capacity=5, post_trigger_samples=2))
     for i in range(1, 8):
