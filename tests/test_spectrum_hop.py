@@ -59,3 +59,12 @@ def test_sense_rejects_non_finite_noise_dbm(bad_noise: float) -> None:
         hopper.sense(1, noise_dbm=-30.0)
     assert hopper.is_jammed(1)
     assert hopper.healthy_channels() == [6, 11]
+
+
+def test_sense_rejects_non_finite_jam_rssi_threshold() -> None:
+    loud = SpectrumHopper()
+    metric = loud.sense(1, noise_dbm=-40.0, loss_rate=0.0)
+    assert metric.jammed is True
+    hopper = SpectrumHopper(SpectrumConfig(jam_rssi_threshold_dbm=float("nan")))
+    with pytest.raises(ValueError):
+        hopper.sense(1, noise_dbm=-40.0, loss_rate=0.0)
