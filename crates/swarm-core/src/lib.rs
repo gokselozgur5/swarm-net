@@ -197,18 +197,18 @@ pub mod los_guidance_law;
 pub mod lrc_ascii_checksum;
 pub mod luhn_mod10_check;
 pub mod lww_register_crdt;
-pub mod patrol_claim;
-pub mod patrol_closure;
-pub mod patrol_commit;
-pub mod patrol_creep;
-pub mod patrol_dash;
-pub mod patrol_decline;
-pub mod patrol_depart;
-pub mod patrol_dock;
-pub mod patrol_draft;
-pub mod patrol_escort;
-pub mod patrol_extend;
-pub mod patrol_ferry;
+pub mod mag_cal;
+pub mod mag_declination_grid;
+pub mod mag_hard_iron_cal;
+pub mod mag_inclination_guard;
+pub mod magnetic_anomaly;
+pub mod magnetic_declination;
+pub mod mahony_ahrs_filter;
+pub mod mavlink;
+pub mod mavlink_crc_frame;
+pub mod median_3_filter;
+pub mod mesh_congestion;
+pub mod mesh_crypto;
 pub mod patrol_fetch;
 pub mod patrol_file;
 pub mod patrol_fire;
@@ -800,7 +800,7 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
-pub mod magnetic_declination;
+pub mod patrol_decline;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -843,9 +843,9 @@ pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod magnetic_anomaly;
+pub mod patrol_dash;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod median_3_filter;
+pub mod patrol_escort;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
@@ -857,7 +857,7 @@ pub use swarm_task_rebalance::{
     swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
     TaskMigration,
 };
-pub mod mag_declination_grid;
+pub mod patrol_closure;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
@@ -871,7 +871,7 @@ pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
-pub mod mavlink_crc_frame;
+pub mod patrol_draft;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
@@ -887,12 +887,12 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod mavlink;
+pub mod patrol_dock;
 pub mod mission_dsl;
 pub mod patrol_aim_heading;
 pub mod monte_carlo;
 pub mod path_astar;
-pub mod mag_inclination_guard;
+pub mod patrol_creep;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
@@ -981,7 +981,7 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod mesh_crypto;
+pub mod patrol_ferry;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod orchestrator;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
@@ -996,7 +996,7 @@ pub use dead_reckoning_2d::{
 };
 pub mod piecewise_linear_lut;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
-pub mod mag_hard_iron_cal;
+pub mod patrol_commit;
 pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
@@ -1028,12 +1028,12 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod mesh_congestion;
+pub mod patrol_extend;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod mahony_ahrs_filter;
+pub mod patrol_depart;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
@@ -1068,7 +1068,7 @@ pub use motorola_srec_parser::{
 };
 pub mod radix2_fft_small;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod mag_cal;
+pub mod patrol_claim;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
