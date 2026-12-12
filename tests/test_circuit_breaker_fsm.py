@@ -39,3 +39,19 @@ def test_closed_open_half_open_recovery_and_reopen() -> None:
     assert fsm.allow_request(24.0)
     fsm.record_success()
     assert fsm.state == CircuitState.CLOSED
+
+
+def test_record_failure_rejects_non_finite_open_time() -> None:
+    fsm = CircuitBreakerFsm(CircuitBreakerConfig(failure_threshold=1, cooldown_secs=1.0))
+    with pytest.raises(ValueError):
+        fsm.record_failure(float("nan"))
+    assert fsm.state == CircuitState.CLOSED
+    assert fsm.consecutive_failures == 0
+
+    fsm.record_failure(0.0)
+    assert fsm.allow_request(1.0) is True
+    assert fsm.state == CircuitState.HALF_OPEN
+
+    fsm.record_failure(0.0)
+    assert fsm.allow_request(0.9) is False
+    assert fsm.state == CircuitState.OPEN
