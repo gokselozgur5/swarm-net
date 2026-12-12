@@ -111,6 +111,7 @@ impl SwarmSimulator {
                 .map(|(_, p)| *p)
                 .collect();
 
+            let mut goal = None;
             if let Some(a) = assignments.iter().find(|a| a.agent_id == agent.id) {
                 if self.jamming.should_drop(
                     agent.state.pos,
@@ -120,6 +121,7 @@ impl SwarmSimulator {
                 ) {
                     dropped_packets += 1;
                 } else if let Some(task) = self.tasks.iter().find(|t| t.id == a.task_id) {
+                    goal = Some(task.pos);
                     let dir = task.pos.sub(agent.state.pos);
                     let dist = dir.norm();
                     next_states[i].pref_vel = if dist > 1e-6 {
@@ -138,7 +140,19 @@ impl SwarmSimulator {
                 0.0
             };
             next_states[i].vel = vel;
-            next_states[i].pos = next_states[i].pos.add(vel.scale(dt));
+            let mut disp = vel.scale(dt);
+            if let Some(goal) = goal {
+                let to_goal = goal.sub(next_states[i].pos);
+                let dist = to_goal.norm();
+                let step_len = disp.norm();
+                let aligned = dist > 0.0
+                    && step_len > dist
+                    && disp.dot(to_goal) >= step_len * dist * (1.0 - 1e-9);
+                if aligned {
+                    disp = to_goal;
+                }
+            }
+            next_states[i].pos = next_states[i].pos.add(disp);
         }
         for (agent, st) in self.agents.iter_mut().zip(next_states) {
             agent.state = st;
