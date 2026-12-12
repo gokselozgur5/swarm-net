@@ -233,11 +233,12 @@ def compute_dispersion_ellipse(
     _require_finite(center_xy[0], "center_x_m")
     _require_finite(center_xy[1], "center_y_m")
     _require_bound(sigma_scale, "sigma_scale", positive=True)
-    var_iso = cfg.position_sigma_m ** 2 + (cfg.wind_sigma_mps * descent.total_descent_time_s) ** 2
     sx = release.velocity.x * cfg.deployment_drag_factor * cfg.delay_sigma_s
     sy = release.velocity.y * cfg.deployment_drag_factor * cfg.delay_sigma_s
     _require_finite(wind_drift[0], "wind_drift_x")
     _require_finite(wind_drift[1], "wind_drift_y")
+    _require_finite(descent.total_descent_time_s, "total_descent_time_s")
+    var_iso = cfg.position_sigma_m ** 2 + (cfg.wind_sigma_mps * descent.total_descent_time_s) ** 2
     wx = wind_drift[0] * cfg.sink_sigma_fraction
     wy = wind_drift[1] * cfg.sink_sigma_fraction
     cxx = var_iso + sx * sx + wx * wx
