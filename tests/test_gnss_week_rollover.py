@@ -32,6 +32,16 @@ def test_nan_week_raises_and_known_epochs_stay_locked():
         resolve_gps_week(float("nan"), 2295)
 
 
+def test_nan_reference_week_raises_and_known_epoch_stays_locked():
+    assert resolve_gps_week(100, 2295) == 3172
+    with pytest.raises(ValueError, match="reference_week"):
+        resolve_gps_week(100, float("nan"))
+    with pytest.raises(ValueError, match="reference_week"):
+        validate_gnss_inputs(
+            100, 0.0, GnssRolloverConfig(reference_week=float("nan"))
+        )
+
+
 def test_rejects_invalid_inputs():
     cfg = GnssRolloverConfig()
     with pytest.raises(ValueError, match="week"):
