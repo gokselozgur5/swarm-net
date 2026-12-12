@@ -89,6 +89,8 @@ def compute_wind_drag_n(
     validate_winch_config(cfg)
     if not all(math.isfinite(v) for v in (wind_mps.x, wind_mps.y, wind_mps.z)):
         raise ValueError("wind_mps components must be finite")
+    if not math.isfinite(paid_out_length_m):
+        raise ValueError("paid_out_length_m must be finite")
     if paid_out_length_m <= 0.0:
         return 0.0
     if not all(
