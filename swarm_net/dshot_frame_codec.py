@@ -46,5 +46,7 @@ def encode_normalized_throttle(norm: float, telemetry: bool = False) -> int:
     """Map normalized throttle [0.0, 1.0] to armed DShot range [48, 2047] (0.0 -> 0)."""
     if not math.isfinite(norm) or not (0.0 <= norm <= 1.0):
         raise ValueError(f"normalized throttle must be in [0.0, 1.0], got {norm}")
-    throttle = 0 if norm == 0.0 else DSHOT_MIN_ARMED_THROTTLE + round(norm * (DSHOT_MAX_THROTTLE - DSHOT_MIN_ARMED_THROTTLE))
+    span = DSHOT_MAX_THROTTLE - DSHOT_MIN_ARMED_THROTTLE
+    product = norm * span
+    throttle = 0 if norm == 0.0 else DSHOT_MIN_ARMED_THROTTLE + int(math.floor(product + 0.5))
     return encode_dshot_frame(throttle, telemetry)
