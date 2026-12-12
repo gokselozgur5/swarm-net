@@ -34,7 +34,10 @@ class DubinsPath:
 
 def _mod2pi(angle: float) -> float:
     """Wrap angle into [0, 2*pi)."""
-    return angle % (2.0 * math.pi)
+    wrapped = angle % (2.0 * math.pi)
+    if wrapped >= 2.0 * math.pi:
+        return 0.0
+    return wrapped
 
 
 def _lsl(alpha: float, beta: float, d: float) -> tuple[float, float, float] | None:
