@@ -37,6 +37,16 @@ def test_non_finite_direction_raises() -> None:
     assert wind_adjusted_ground_speed(Vec3(0.0, 0.0, 0.0), wind, 10.0) == 10.0
 
 
+def test_non_finite_cruise_power_raises() -> None:
+    start, end, calm = Vec3(0.0, 0.0, 0.0), Vec3(1200.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        estimate_leg_energy_wh(start, end, calm, EnergyRouterConfig(cruise_power_w=float("nan")))
+    assert estimate_leg_energy_wh(start, end, calm) == 5.0
+    with pytest.raises(ValueError):
+        estimate_leg_energy_wh(start, end, cfg=EnergyRouterConfig(cruise_power_w=0.0))
+    assert estimate_leg_energy_wh(start, start) == 0.0
+
+
 def test_wind_adjusted_energy_cost_and_unreachable() -> None:
     cfg = EnergyRouterConfig(cruise_speed_mps=10.0, cruise_power_w=180.0)
     a, b = Vec3(0.0, 0.0, 50.0), Vec3(1000.0, 0.0, 50.0)
