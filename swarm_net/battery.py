@@ -42,6 +42,8 @@ def lipo_cell_voltage(soc: float, cfg: BatteryConfig) -> float:
     if clamped >= 0.2:
         t = (clamped - 0.2) / 0.8
         return cfg.cell_nominal_v + t * (cfg.cell_full_v - cfg.cell_nominal_v)
+    if not math.isfinite(cfg.cell_empty_v):
+        raise ValueError("cell_empty_v must be finite")
     t = clamped / 0.2
     return cfg.cell_empty_v + (t**1.5) * (cfg.cell_nominal_v - cfg.cell_empty_v)
 
