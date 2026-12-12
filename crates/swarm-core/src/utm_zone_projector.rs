@@ -148,4 +148,14 @@ mod tests {
             Err(UtmZoneError::LongitudeOutOfBounds)
         );
     }
+
+    #[test]
+    fn test_longitude_180_is_zone_60() {
+        assert_eq!(compute_utm_zone(0.0, 180.0), 60);
+        let p = project_to_utm(0.0, 180.0).unwrap();
+        assert_eq!(p.zone, 60);
+        assert!((p.easting - 833_978.556_820_668_2).abs() < 1e-6);
+        assert!(p.northing.abs() < 1e-6);
+        assert_eq!(compute_utm_zone(0.0, -180.0), 1);
+    }
 }
