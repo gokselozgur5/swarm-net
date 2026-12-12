@@ -93,3 +93,14 @@ def test_non_finite_max_coast_misses_raises_and_finite_coast_keeps_track() -> No
     finite.step([], 1.0)
     assert len(finite.tracks) == 1
     assert finite.tracks[0].misses == 1
+
+
+def test_mahalanobis_sq_rejects_covariance_below_floor() -> None:
+    track = Track(1, [0, 0, 0], cov_diag=[1, 1, 1])
+    assert JpdaTracker.mahalanobis_sq(track, (1, 0, 0)) == 1.0
+    for cov_x in (1e-12, 0.0, -1.0):
+        low = Track(1, [0, 0, 0], cov_diag=[cov_x, 1.0, 1.0])
+        with pytest.raises(ValueError, match="cov_diag must be at least 1e-6"):
+            JpdaTracker.mahalanobis_sq(low, (1.0, 0.0, 0.0))
+    floor = Track(1, [0, 0, 0], cov_diag=[1e-6, 1.0, 1.0])
+    assert JpdaTracker.mahalanobis_sq(floor, (1.0, 0.0, 0.0)) == 1000000.0
