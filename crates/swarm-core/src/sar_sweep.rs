@@ -537,8 +537,7 @@ mod tests {
     #[test]
     fn tiny_positive_groundspeed_is_accepted() {
         let wind = Vec3::new(-10.0 + 5e-7, 0.0, 0.0);
-        let (gs, air_h, crab) =
-            solve_wind_crab([1.0, 0.0], 10.0, wind).expect("tiny groundspeed");
+        let (gs, air_h, crab) = solve_wind_crab([1.0, 0.0], 10.0, wind).expect("tiny groundspeed");
         assert!(gs > 0.0 && gs < 1e-6);
         assert!(air_h.abs() < 1e-12);
         assert!(crab.abs() < 1e-12);
