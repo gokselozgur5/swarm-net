@@ -91,6 +91,13 @@ def test_classify_thermal_alert_rejects_inverted_alert_order() -> None:
         classify_thermal_alert(70.0, inverted)
 
 
+def test_classify_thermal_alert_rejects_critical_below_derate_start() -> None:
+    assert classify_thermal_alert(50.0) == ThermalAlert.DERATED
+    below = replace(ThermalThresholds(), critical_c=40.0)
+    with pytest.raises(ValueError, match="thermal alert thresholds must be ordered"):
+        classify_thermal_alert(50.0, below)
+
+
 def test_classify_thermal_alert_rejects_non_finite_derate_start_c() -> None:
     assert classify_thermal_alert(50.0) == ThermalAlert.DERATED
     assert classify_thermal_alert(70.0) == ThermalAlert.CRITICAL
