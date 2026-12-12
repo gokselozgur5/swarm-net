@@ -212,3 +212,19 @@ def test_optical_beacon_rejects_non_finite_timestamps():
             tracker.add_bearing(obs)
         with pytest.raises(ValueError, match="min_timestamp_s"):
             tracker.prune(bad_ts)
+
+
+def test_strobe_rejects_positive_dark_level_below_contrast_floor() -> None:
+    cfg = StrobeConfig(bit_period_s=0.02, id_bits=8, parity_bit=True)
+    nominal = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.05, high_intensity=1.0)
+    frames = decode_strobe_stream(nominal, cfg)
+    assert len(frames) == 1 and frames[0].beacon_id == 90
+    buried = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=1e-12, high_intensity=2e-12)
+    with pytest.raises(ValueError, match="positive sample low intensity must be at least 1e-9"):
+        decode_strobe_stream(buried, cfg)
+    at_floor = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=1e-9, high_intensity=2e-9)
+    floor_frames = decode_strobe_stream(at_floor, cfg)
+    assert len(floor_frames) == 1 and floor_frames[0].beacon_id == 90
+    zero_dark = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=1.0)
+    zero_frames = decode_strobe_stream(zero_dark, cfg)
+    assert len(zero_frames) == 1 and zero_frames[0].beacon_id == 90
