@@ -171,6 +171,12 @@ pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize
     jammed_count
 }
 
+fn drone_numeric_id(id: &str) -> u32 {
+    id.rsplit_once('-')
+        .and_then(|(_, raw)| raw.parse().ok())
+        .unwrap_or(0)
+}
+
 /// Simulate Drone-1 detecting a vehicle target and handing off lock to nearest 2 drones.
 pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<String> {
     let detections = vec![
@@ -189,10 +195,9 @@ pub fn apply_vision_handoff(drones: &mut [DemoDrone], target_pos: Vec3) -> Vec<S
     ];
     let candidates: Vec<DroneCandidate> = drones
         .iter()
-        .enumerate()
-        .filter(|(_, d)| !d.jammed && d.id != "drone-1")
-        .map(|(idx, d)| DroneCandidate {
-            drone_id: (idx + 1) as u32,
+        .filter(|d| !d.jammed && d.id != "drone-1")
+        .map(|d| DroneCandidate {
+            drone_id: drone_numeric_id(&d.id),
             position: d.state.pos,
             available: true,
         })
