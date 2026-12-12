@@ -1,5 +1,6 @@
 """Fixed-capacity pre-trigger/post-trigger blackbox flight-recorder ring buffer."""
 
+import math
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
@@ -26,6 +27,8 @@ class BlackboxRingBuffer(Generic[T]):
     def __init__(self, config: BlackboxConfig) -> None:
         if config.capacity <= 0:
             raise ValueError("capacity must be greater than zero")
+        if not math.isfinite(config.post_trigger_samples):
+            raise ValueError("post_trigger_samples must be finite")
         if config.post_trigger_samples < 0 or config.post_trigger_samples > config.capacity:
             raise ValueError("post_trigger_samples must be in [0, capacity]")
         self._config = config
