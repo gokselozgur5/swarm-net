@@ -50,6 +50,13 @@ def test_angular_distance_rad_rejects_non_finite_component() -> None:
     assert same == 0.0
 
 
+def test_quaternion_to_matrix_rejects_non_finite_and_keeps_identity() -> None:
+    row0 = quaternion_to_matrix((1.0, 0.0, 0.0, 0.0))[0]
+    assert row0 == (1.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        quaternion_to_matrix((float("nan"), 0.0, 0.0, 0.0))
+
+
 def test_davenport_wahba_recovers_arbitrary_rotation() -> None:
     q_true = _quat_from_axis_angle((1.0, -2.0, 0.5), 1.15)
     r_true = quaternion_to_matrix(q_true)
