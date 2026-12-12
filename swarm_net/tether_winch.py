@@ -153,6 +153,8 @@ def estimate_catenary_and_tension(
     sag = min(0.5 * state.paid_out_length_m, raw_sag)
     v_sag = sag * (weight_perp / eff_load) if eff_load > 1e-9 else sag
     min_z = _min_parabolic_cable_z(state.anchor.z, state.drone_pos.z, v_sag)
+    if 0.0 < state.paid_out_length_m <= 1e-9:
+        raise ValueError("paid_out_length_m must exceed 1e-9")
     if state.paid_out_length_m <= 1e-9:
         tension = 0.0
     elif state.paid_out_length_m < chord:
