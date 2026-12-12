@@ -206,6 +206,7 @@ class DispersionEllipse:
             raise ValueError("num_points must be at least 8")
         _require_finite(self.orientation_rad, "orientation_rad")
         _require_finite(self.semi_major_m, "semi_major_m")
+        _require_finite(self.semi_minor_m, "semi_minor_m")
         cos_a, sin_a = math.cos(self.orientation_rad), math.sin(self.orientation_rad)
         pts: list[tuple[float, float]] = []
         for idx in range(num_points):
