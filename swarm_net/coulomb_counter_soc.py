@@ -44,6 +44,8 @@ class CoulombCounter:
                 raise ValueError("ocv_soc must be finite")
             if not math.isfinite(self.config.ocv_blend_alpha):
                 raise ValueError("ocv_blend_alpha must be finite")
+            if self.config.ocv_blend_alpha < 0.0:
+                raise ValueError("ocv_blend_alpha must be non-negative")
             alpha = max(0.0, min(1.0, self.config.ocv_blend_alpha))
             target = max(0.0, min(1.0, ocv_soc))
             self.soc = max(0.0, min(1.0, (1.0 - alpha) * self.soc + alpha * target))
