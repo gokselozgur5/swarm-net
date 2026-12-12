@@ -30,6 +30,25 @@ def test_config_validation_rejects_invalid_bounds() -> None:
         validate_terrain_following_config(TerrainFollowingConfig(max_climb_rate_mps=-1.0))
 
 
+def test_lookahead_horizon_is_sampled_when_step_does_not_divide() -> None:
+    cfg = TerrainFollowingConfig(
+        lookahead_time_s=1.0,
+        min_lookahead_m=80.0,
+        max_lookahead_m=80.0,
+        sample_step_m=7.0,
+    )
+    prof = sample_lookahead_profile(
+        lambda _x, _y: 0.0,
+        Vec3(0.0, 0.0, 50.0),
+        Vec3(0.0, 0.0, 0.0),
+        cfg,
+        heading_rad=0.0,
+    )
+    assert [s.distance_m for s in prof.samples] == pytest.approx(
+        [0, 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 80]
+    )
+
+
 def test_lookahead_profile_samples_grid_and_callable() -> None:
     cfg = TerrainFollowingConfig(lookahead_time_s=4.0, min_lookahead_m=20.0, max_lookahead_m=80.0, sample_step_m=10.0)
     grid = ElevationGrid(elevations=((10.0, 20.0, 40.0), (10.0, 20.0, 40.0)), cell_size=20.0)
