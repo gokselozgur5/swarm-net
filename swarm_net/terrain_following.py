@@ -166,6 +166,9 @@ def evaluate_clearance_guard(
         raise ValueError("radar AGL and forward clearance must be finite")
     if not math.isfinite(profile.ground_speed_mps):
         raise ValueError("ground_speed_mps must be finite")
+    for sample in profile.samples:
+        if not math.isfinite(sample.elevation_m):
+            raise ValueError("elevation_m must be finite")
     req_climb = 0.0
     speed = profile.ground_speed_mps
     for sample in profile.samples:
