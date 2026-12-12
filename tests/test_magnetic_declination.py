@@ -143,3 +143,11 @@ def test_geodetic_to_geocentric_rejects_non_finite_latitude_and_altitude() -> No
             geodetic_to_geocentric(bad, 0.0)
         with pytest.raises(ValueError):
             geodetic_to_geocentric(0.0, bad)
+
+
+def test_schmidt_legendre_rejects_non_finite_colatitude() -> None:
+    p, _ = schmidt_legendre(1, math.pi / 2)
+    assert p[1] == [6.123233995736766e-17, 1.0]
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            schmidt_legendre(1, bad)
