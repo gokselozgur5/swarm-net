@@ -55,6 +55,8 @@ def project_halfspace(u: Vec3, normal: Vec3, rhs: float) -> Vec3:
 
 def clamp_speed(v: Vec3, max_speed: float) -> Vec3:
     """Clamp 3D velocity vector magnitude to max_speed."""
+    if not math.isfinite(max_speed):
+        raise ValueError("max_speed must be finite")
     if max_speed <= 0.0:
         return (0.0, 0.0, 0.0)
     spd = math.sqrt(_norm_sq(v))
