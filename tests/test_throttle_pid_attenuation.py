@@ -35,3 +35,8 @@ def test_rejects_non_finite_and_out_of_range() -> None:
         tpa_multiplier(-0.05)
     with pytest.raises(ValueError):
         apply_tpa(math.inf, 1.0, 1.0, 0.5)
+
+
+def test_near_full_breakpoint_still_attenuates() -> None:
+    cfg = TpaConfig(breakpoint=1.0 - 1e-13, rate=1.0)
+    assert tpa_multiplier(1.0, cfg) == pytest.approx(0.0, abs=1e-12)
