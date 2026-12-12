@@ -76,3 +76,11 @@ class CoTSerializerTests(unittest.TestCase):
         self.assertTrue(math.isfinite(lon))
         self.assertTrue(math.isfinite(hae))
         self.assertEqual(lon, 29.0)
+
+    def test_wrap_lon_stays_below_positive_180(self) -> None:
+        below = math.nextafter(-180.0, -math.inf)
+        lat, lon, _hae = local_to_wgs84(Vec3(0.0, 0.0, 0.0), CoTConfig(origin_lon=below))
+        self.assertEqual(lon, -180.0)
+        self.assertLess(lon, 180.0)
+        _lat, lon_180, _hae = local_to_wgs84(Vec3(0.0, 0.0, 0.0), CoTConfig(origin_lon=180.0))
+        self.assertEqual(lon_180, -180.0)
