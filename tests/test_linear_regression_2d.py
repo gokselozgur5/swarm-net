@@ -41,3 +41,13 @@ def test_guards_invalid_inputs() -> None:
     model = fit_linear_regression([(0.0, 0.0), (1.0, 1.0)])
     with pytest.raises(ValueError, match="finite"):
         predict_y(model, math.inf)
+
+
+def test_tiny_y_spread_is_not_a_perfect_fit() -> None:
+    res = fit_linear_regression([(0.0, 0.0), (1.0, 3e-8), (2.0, 0.0)])
+    assert res.r_squared == pytest.approx(0.0, abs=1e-9)
+
+
+def test_small_real_x_spread_is_fit() -> None:
+    res = fit_linear_regression([(0.0, 0.0), (3e-8, 1.0)])
+    assert res.slope == pytest.approx(1.0 / 3e-8, rel=1e-9)
