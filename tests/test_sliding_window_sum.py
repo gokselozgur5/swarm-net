@@ -26,3 +26,13 @@ def test_tracks_sliding_sum_mean_min_and_max() -> None:
     assert (s4.count, s4.sum, s4.min, s4.max) == (3, 40.0, 5.0, 20.0)
     s5 = tracker.push(25.0)
     assert (s5.count, s5.sum, s5.min, s5.max) == (3, 45.0, 5.0, 25.0)
+
+
+def test_rejects_non_finite_capacity_and_keeps_unit_window() -> None:
+    with pytest.raises(ValueError):
+        SlidingWindowSum(float("nan"))
+    tracker = SlidingWindowSum(1)
+    tracker.push(1.0)
+    snap = tracker.push(2.0)
+    assert snap.mean == 2.0
+    assert snap.count == 1
