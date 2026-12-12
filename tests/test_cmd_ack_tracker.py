@@ -28,6 +28,16 @@ def test_ack_removes_pending_command() -> None:
     assert tracker.pending_count() == 0
 
 
+@pytest.mark.parametrize("now_s", [math.nan, math.inf, -math.inf])
+def test_poll_rejects_non_finite_now(now_s: float) -> None:
+    tracker = CmdAckTracker(CmdAckConfig(retry_timeout_s=1.0, max_retries=2))
+    assert tracker.register(1, 0.0)
+    with pytest.raises(ValueError):
+        tracker.poll(now_s)
+    assert tracker.pending_count() == 1
+    assert tracker.poll(1.0).due_retries == [1]
+
+
 def test_poll_schedules_retries_and_expires_after_max() -> None:
     tracker = CmdAckTracker(CmdAckConfig(retry_timeout_s=1.0, max_retries=2))
     tracker.register(7, 0.0)
