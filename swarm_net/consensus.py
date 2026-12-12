@@ -51,6 +51,8 @@ class ConsensusNode:
 
     def receive_vote_request(self, term: int, candidate_id: str, candidate_version: int) -> bool:
         """Grant vote if term is current and candidate state is at least as fresh."""
+        if not math.isfinite(term):
+            raise ValueError("term must be finite")
         if term < self.term:
             return False
         if term > self.term:
