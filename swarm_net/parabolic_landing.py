@@ -394,6 +394,7 @@ def _point_to_ellipse_distance(ellipse: DispersionEllipse, px: float, py: float)
     _require_finite(py, "py")
     _require_finite(ellipse.orientation_rad, "orientation_rad")
     _require_finite(ellipse.semi_major_m, "semi_major_m")
+    _require_finite(ellipse.semi_minor_m, "semi_minor_m")
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
     cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
     dx, dy = px - ellipse.center_x_m, py - ellipse.center_y_m
