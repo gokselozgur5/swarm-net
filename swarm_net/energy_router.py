@@ -84,6 +84,8 @@ def estimate_leg_energy_wh(
     if cfg.cruise_power_w <= 0.0:
         raise ValueError("cruise_power_w must be positive")
     dist = start.distance_to(end)
+    if 0.0 < dist <= 1e-9:
+        raise ValueError("leg length must exceed 1e-9")
     if dist <= 1e-9:
         return 0.0
     delta = Vec3(end.x - start.x, end.y - start.y, end.z - start.z)
