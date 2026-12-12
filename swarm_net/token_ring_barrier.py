@@ -19,6 +19,11 @@ class BarrierConfig:
     timeout_sec: float
 
 
+def _require_finite_time(time_sec: float) -> None:
+    if not math.isfinite(time_sec):
+        raise ValueError("time_sec must be finite")
+
+
 class TokenRingBarrier:
     """Deterministic phase-synchronization barrier with quorum and timeout release."""
 
@@ -27,6 +32,7 @@ class TokenRingBarrier:
             raise ValueError("quorum_size must be positive")
         if not math.isfinite(config.timeout_sec) or config.timeout_sec <= 0.0:
             raise ValueError("timeout_sec must be finite and positive")
+        _require_finite_time(start_time_sec)
         self.config = config
         self.phase: int = 0
         self._arrived: set[int] = set()
@@ -37,6 +43,7 @@ class TokenRingBarrier:
         return len(self._arrived)
 
     def poll(self, now_sec: float) -> BarrierState:
+        _require_finite_time(now_sec)
         if len(self._arrived) >= self.config.quorum_size:
             return BarrierState.RELEASED_BY_QUORUM
         if now_sec - self._phase_start_sec >= self.config.timeout_sec:
@@ -44,6 +51,7 @@ class TokenRingBarrier:
         return BarrierState.WAITING
 
     def arrive(self, node_id: int, now_sec: float) -> BarrierState:
+        _require_finite_time(now_sec)
         self._arrived.add(node_id)
         state = self.poll(now_sec)
         if state != BarrierState.WAITING:
@@ -51,6 +59,7 @@ class TokenRingBarrier:
         return state
 
     def advance_phase(self, now_sec: float) -> None:
+        _require_finite_time(now_sec)
         self.phase += 1
         self._arrived.clear()
         self._phase_start_sec = now_sec
