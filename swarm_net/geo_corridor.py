@@ -67,6 +67,8 @@ def point_to_segment_distance(point: Vec3, start: Vec3, end: Vec3) -> float:
     """Return shortest 3D Euclidean distance from point to segment [start, end]."""
     seg = _sub(end, start)
     len_sq = _dot(seg, seg)
+    if 0.0 < len_sq <= 1e-12:
+        raise ValueError("segment length squared must exceed 1e-12")
     if len_sq <= 1e-12:
         return point.distance_to(start)
     t = max(0.0, min(1.0, _dot(_sub(point, start), seg) / len_sq))
