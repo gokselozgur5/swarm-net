@@ -38,6 +38,16 @@ def test_compute_wind_drag_ignores_parallel_wind_and_scales_quadratically() -> N
     assert math.isclose(compute_wind_drag_n(0.0, anchor, drone, Vec3(10.0, 0.0, 0.0)), 0.0)
 
 
+def test_non_finite_wind_drag_raises() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(10.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        compute_wind_drag_n(10.0, anchor, drone, Vec3(float("nan"), 0.0, 0.0))
+    cross = compute_wind_drag_n(10.0, anchor, drone, Vec3(0.0, 5.0, 0.0))
+    assert math.isclose(cross, 0.67375, rel_tol=1e-6)
+    assert compute_wind_drag_n(0.0, anchor, drone, Vec3(0.0, 5.0, 0.0)) == 0.0
+
+
 def test_catenary_sag_and_wind_tension_increase() -> None:
     anchor = Vec3(0.0, 0.0, 1.0)
     drone = Vec3(20.0, 0.0, 21.0)
