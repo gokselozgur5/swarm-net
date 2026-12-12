@@ -55,3 +55,13 @@ def test_record_failure_rejects_non_finite_open_time() -> None:
     fsm.record_failure(0.0)
     assert fsm.allow_request(0.9) is False
     assert fsm.state == CircuitState.OPEN
+
+
+def test_nan_failure_threshold_rejected_and_one_opens() -> None:
+    with pytest.raises(ValueError, match="failure_threshold"):
+        CircuitBreakerFsm(
+            CircuitBreakerConfig(failure_threshold=float("nan"), cooldown_secs=1.0)
+        )
+    fsm = CircuitBreakerFsm(CircuitBreakerConfig(failure_threshold=1, cooldown_secs=1.0))
+    fsm.record_failure(0.0)
+    assert fsm.state == CircuitState.OPEN
