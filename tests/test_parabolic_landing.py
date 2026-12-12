@@ -6,6 +6,7 @@ import pytest
 
 from swarm_net.models import Vec3
 from swarm_net.parabolic_landing import (
+    DispersionEllipse,
     HazardCircleZone,
     ParachuteConfig,
     ReleaseState,
@@ -116,6 +117,16 @@ def test_dispersion_ellipse_scales_to_2_sigma_and_aligns_with_wind_axis() -> Non
     assert len(boundary) == 16
     assert all(ell.contains_point(px, py) for px, py in boundary)
     assert not ell.contains_point(ell.center_x_m + ell.semi_major_m * 1.05, ell.center_y_m + ell.semi_major_m * 1.05)
+
+
+def test_dispersion_ellipse_rejects_non_finite_orientation() -> None:
+    locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
+    assert locked.contains_point(0.0, 0.0)
+    assert locked.contains_point(10.0, 0.0)
+    with pytest.raises(ValueError):
+        DispersionEllipse(0.0, 0.0, 10.0, 5.0, float("nan")).contains_point(0.0, 0.0)
+    with pytest.raises(ValueError):
+        DispersionEllipse(0.0, 0.0, 10.0, 5.0, float("inf")).contains_point(0.0, 0.0)
 
 
 def test_safe_zone_evaluation_checks_full_2_sigma_footprint_and_hazards() -> None:
