@@ -58,6 +58,8 @@ def hop_margin_db(distance_m: float, cfg: ChainConfig) -> float:
     """Compute RF link margin in dB for a single hop."""
     if not math.isfinite(distance_m):
         raise ValueError("distance_m must be finite")
+    if not math.isfinite(cfg.path_loss_exp):
+        raise ValueError("path_loss_exp must be finite")
     d = max(distance_m, 1.0)
     path_loss_db = 40.0 + 10.0 * cfg.path_loss_exp * math.log10(d)
     rx_power_dbm = cfg.tx_power_dbm - path_loss_db
