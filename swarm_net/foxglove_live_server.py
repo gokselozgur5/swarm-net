@@ -95,14 +95,21 @@ def formation_offsets(formation: str, count: int, spacing: float = 3.0) -> list[
     return [((i % cols) * spacing, (i // cols) * spacing) for i in range(count)]
 
 
-def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
+def apply_mission_plan(state: dict[str, Any], plan: Any, *, reset: bool = False) -> None:
     """Replace the live simulation with drones and tasks from a validated plan."""
     from swarm_net.models import DroneState, Task, Vec3
     from swarm_net.sim import SwarmSimulation
 
+    waypoints = tuple(plan.waypoints)
+    if len({wp.task_id for wp in waypoints}) != len(waypoints) or (
+        len(waypoints) not in (1, plan.drone_count) and plan.drone_count != 1
+    ):
+        raise ValueError("unsupported mission plan")
+    multi = plan.drone_count == 1 and len(waypoints) > 1
     lock = state.setdefault("lock", threading.Lock())
     with lock:
         previous: dict[str, Vec3] = {}
+        retained: dict[str, Any] = {}
         speed = 2.0
         mesh = None
         live = state.get("sim")
@@ -110,6 +117,7 @@ def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
             speed = live.speed_mps
             mesh = live.mesh
             previous = {d.drone_id: d.position for d in live.drones.values()}
+            retained = {d.drone_id: d for d in live.drones.values()}
     if previous:
         cx = sum(p.x for p in previous.values()) / len(previous)
         cy = sum(p.y for p in previous.values()) / len(previous)
@@ -120,22 +128,37 @@ def apply_mission_plan(state: dict[str, Any], plan: Any) -> None:
     drones: dict[str, DroneState] = {}
     tasks: dict[str, Task] = {}
     for i, (ox, oy) in enumerate(offsets):
-        wp = plan.waypoints[i % len(plan.waypoints)]
+        wp = waypoints[i % len(waypoints)]
         drone_id = f"drone-{i + 1}"
         pos = previous.get(drone_id, Vec3(cx + ox, cy + oy, cz))
-        drones[drone_id] = DroneState(drone_id=drone_id, position=pos)
+        drone = DroneState(drone_id=drone_id, position=pos)
+        prior = retained.get(drone_id)
+        if prior is not None and not reset:
+            drone.battery, drone.alive = prior.battery, prior.alive
+        drones[drone_id] = drone
+        if multi:
+            continue
         tasks[f"wp-{i + 1}"] = Task(
             task_id=f"wp-{i + 1}",
             target=Vec3(wp.x + ox, wp.y + oy, wp.z),
             priority=wp.priority,
         )
+    if multi:
+        ox, oy = offsets[0]
+        for wp in waypoints:
+            tasks[wp.task_id] = Task(
+                task_id=wp.task_id,
+                target=Vec3(wp.x + ox, wp.y + oy, wp.z),
+                priority=wp.priority,
+            )
     with lock:
         state["goal"] = plan.mission_name
         state["formation"] = plan.formation
         state["_last_t"] = None
         sim = SwarmSimulation(drones=drones, tasks=tasks, speed_mps=speed, mesh=mesh)
+        first = waypoints[0].task_id if multi else None
         sim.mesh.pending_mission = {
-            f"drone-{i + 1}": tasks[f"wp-{i + 1}"] for i in range(len(offsets))
+            f"drone-{i + 1}": tasks[first or f"wp-{i + 1}"] for i in range(len(offsets))
         }
         state["sim"] = sim
 
@@ -225,7 +248,11 @@ def _serve_prompts(state: dict[str, Any], token: str) -> None:
                 return
             prompt = prompt.strip()
             plan = planner.plan(prompt)
-            apply_mission_plan(state, plan)
+            try:
+                apply_mission_plan(state, plan, reset=body.get("reset") is True)
+            except ValueError:
+                self.send_error(400)
+                return
             data = json.dumps(plan.to_dict()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
