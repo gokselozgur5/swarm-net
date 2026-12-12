@@ -47,6 +47,8 @@ def project_halfspace(u: Vec3, normal: Vec3, rhs: float) -> Vec3:
     if margin >= 0.0:
         return u
     n_sq = _norm_sq(normal)
+    if 0.0 < n_sq <= 1e-12:
+        raise ValueError("normal length squared must exceed 1e-12")
     if n_sq <= 1e-12:
         return u
     scale = margin / n_sq
