@@ -113,4 +113,18 @@ mod tests {
         assert!((clamped.crab_angle_rad + FRAC_PI_2).abs() < 1e-12);
         assert!((clamped.ground_speed_mps).abs() < 1e-12);
     }
+
+    #[test]
+    fn heading_wraps_next_float_below_neg_pi() {
+        let pi = std::f64::consts::PI;
+        let below = (-pi).next_down();
+        let wrapped = compute_crab_angle(below, 20.0, 0.0, 0.0)
+            .unwrap()
+            .heading_rad;
+        assert!(wrapped >= -pi && wrapped < pi);
+        let at_neg_pi = compute_crab_angle(-pi, 20.0, 0.0, 0.0)
+            .unwrap()
+            .heading_rad;
+        assert_eq!(at_neg_pi, -pi);
+    }
 }
