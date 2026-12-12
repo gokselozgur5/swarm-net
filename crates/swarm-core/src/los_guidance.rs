@@ -147,6 +147,15 @@ pub fn pn_intercept_accel(
             "nav_gain and max_accel must be positive",
         ));
     }
+    if !components_finite(pos)
+        || !components_finite(vel)
+        || !components_finite(target_pos)
+        || !components_finite(target_vel)
+    {
+        return Err(LosError::InvalidConfig(
+            "pursuer and target position and velocity must be finite",
+        ));
+    }
     let rel_pos = target_pos.sub(pos);
     let range_sq = rel_pos.dot(rel_pos);
     if range_sq < 1e-12 {
