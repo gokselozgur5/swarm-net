@@ -365,18 +365,18 @@ pub mod patrol_flyzzp;
 pub mod patrol_flyzzq;
 pub mod patrol_flyzzr;
 pub mod patrol_flyzzs;
-pub mod pn_counter_crdt;
-pub mod poly_fence;
-pub mod prearm_safety_checker;
-pub mod priority_msg_queue;
-pub mod propeller_efficiency;
-pub mod propeller_icing_drag;
-pub mod propeller_thrust_eff;
-pub mod pure_pursuit_curve;
-pub mod range_bearing_ekf;
-pub mod rc_channel_failsafe;
-pub mod rc_expo_rates;
-pub mod relay;
+pub mod patrol_flyzzt;
+pub mod patrol_flyzzu;
+pub mod patrol_flyzzv;
+pub mod patrol_flyzzw;
+pub mod patrol_flyzzx;
+pub mod patrol_flyzzy;
+pub mod patrol_flyzzz;
+pub mod patrol_follow;
+pub mod patrol_glance;
+pub mod patrol_glide;
+pub mod patrol_go;
+pub mod patrol_grip;
 pub mod relay_chain_placement;
 pub mod relay_pid_autotuner;
 pub mod reliable_ack_window;
@@ -800,7 +800,7 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
-pub mod patrol_glance;
+pub mod range_bearing_ekf;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -843,7 +843,7 @@ pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod patrol_follow;
+pub mod pure_pursuit_curve;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
 pub mod patrol_handoff;
 pub use cell_voltage_balancer::{
@@ -857,7 +857,7 @@ pub use swarm_task_rebalance::{
     swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
     TaskMigration,
 };
-pub mod patrol_flyzzx;
+pub mod propeller_efficiency;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
@@ -871,7 +871,7 @@ pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
-pub mod patrol_grip;
+pub mod relay;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
@@ -887,12 +887,12 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod patrol_go;
+pub mod rc_expo_rates;
 pub mod patrol_press;
 pub mod payload_cg_trim;
 pub mod patrol_recall;
 pub mod patrol_yaw_step;
-pub mod patrol_flyzzz;
+pub mod propeller_thrust_eff;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
@@ -985,7 +985,7 @@ pub mod patrol_inch;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod patrol_surge;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod patrol_flyzzv;
+pub mod prearm_safety_checker;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
@@ -996,7 +996,7 @@ pub use dead_reckoning_2d::{
 };
 pub mod piecewise_linear_lut;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
-pub mod patrol_flyzzy;
+pub mod propeller_icing_drag;
 pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
@@ -1033,7 +1033,7 @@ pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod patrol_glide;
+pub mod rc_channel_failsafe;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
@@ -1048,12 +1048,12 @@ pub use battery_failsafe_fsm::{
 };
 pub mod telemetry_pool_alloc;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod patrol_flyzzu;
+pub mod poly_fence;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
-pub mod patrol_flyzzt;
+pub mod pn_counter_crdt;
 pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
@@ -1068,7 +1068,7 @@ pub use motorola_srec_parser::{
 };
 pub mod radix2_fft_small;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod patrol_flyzzw;
+pub mod priority_msg_queue;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
