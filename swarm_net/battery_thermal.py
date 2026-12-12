@@ -50,6 +50,8 @@ def step_thermal_state(
         and math.isfinite(state.thermal_resistance_k_per_w)
     ):
         raise ValueError("thermal inputs must be finite")
+    if power_loss_w < 0.0:
+        raise ValueError("power_loss_w must be non-negative")
     if dt_s <= 0.0:
         raise ValueError("dt_s must be positive")
     if state.heat_capacity_j_per_k <= 0.0 or state.thermal_resistance_k_per_w <= 0.0:
