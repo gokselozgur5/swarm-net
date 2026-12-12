@@ -180,6 +180,7 @@ class DispersionEllipse:
     @property
     def area_m2(self) -> float:
         """Return ellipse footprint area in square meters."""
+        _require_finite(self.semi_major_m, "semi_major_m")
         return math.pi * self.semi_major_m * self.semi_minor_m
 
     def contains_point(self, x_m: float, y_m: float) -> bool:
