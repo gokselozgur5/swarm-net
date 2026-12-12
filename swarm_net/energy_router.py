@@ -103,6 +103,8 @@ def should_trigger_rth(
     cfg: EnergyRouterConfig = EnergyRouterConfig(),
 ) -> bool:
     """Return True when node must return home immediately or is offline."""
+    if not math.isfinite(node.remaining_wh):
+        raise ValueError("remaining_wh must be finite")
     if not node.alive:
         return True
     home_wh = estimate_leg_energy_wh(node.position, node.home, wind, cfg)
