@@ -237,4 +237,11 @@ mod tests {
             assert!(plan_dubins_path(valid, bad, 1.0).is_err());
         }
     }
+
+    #[test]
+    fn mod2pi_negative_epsilon_and_full_turns_are_zero() {
+        assert_eq!(mod2pi(-1e-16), 0.0);
+        assert_eq!(mod2pi(TAU), 0.0);
+        assert_eq!(mod2pi(-TAU), 0.0);
+    }
 }

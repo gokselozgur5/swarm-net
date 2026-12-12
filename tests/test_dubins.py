@@ -3,7 +3,7 @@
 import math
 import pytest
 
-from swarm_net.dubins import DubinsWord, plan_dubins_path, sample_dubins_path
+from swarm_net.dubins import DubinsWord, _mod2pi, plan_dubins_path, sample_dubins_path
 
 
 def _angle_diff(a: float, b: float) -> float:
@@ -64,3 +64,10 @@ def test_nonfinite_inputs_raise_value_error(bad_val: float) -> None:
         sample_dubins_path((0.0, 0.0, 0.0), path, step_size=bad_val)
     with pytest.raises(ValueError, match="finite"):
         sample_dubins_path((0.0, 0.0, bad_val), path, step_size=0.5)
+
+
+def test_mod2pi_negative_epsilon_and_full_turns_are_zero() -> None:
+    two_pi = 2.0 * math.pi
+    assert _mod2pi(-1e-16) == 0.0
+    assert _mod2pi(two_pi) == 0.0
+    assert _mod2pi(-two_pi) == 0.0
