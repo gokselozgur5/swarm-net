@@ -30,7 +30,13 @@ class TriplexVoter:
 
     def __init__(self, config: VoterConfig | None = None) -> None:
         self.config = config or VoterConfig()
-        if not math.isfinite(self.config.max_deviation) or self.config.max_deviation <= 0.0 or self.config.fault_threshold <= 0:
+        if (
+            not math.isfinite(self.config.max_deviation)
+            or self.config.max_deviation <= 0.0
+            or self.config.fault_threshold <= 0
+            or not math.isfinite(self.config.recovery_threshold)
+            or self.config.recovery_threshold <= 0
+        ):
             raise ValueError("Invalid voter configuration")
         self._faults = [0, 0, 0]
         self._recoveries = [0, 0, 0]
