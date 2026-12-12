@@ -71,7 +71,8 @@ impl TiltCompCompass {
             return Err(CompassError::WeakHorizontalField);
         }
         let raw = (-yh).atan2(xh) + self.config.declination_rad;
-        let heading_rad = raw.rem_euclid(std::f64::consts::TAU);
+        let heading_rad = crate::angle_wrap_math::wrap_2pi(raw)
+            .map_err(|_| CompassError::NonFiniteInput)?;
         Ok(CompassHeading {
             heading_rad,
             horiz_norm,
