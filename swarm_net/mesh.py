@@ -90,6 +90,8 @@ class MeshNetwork:
                 if src.position.distance_to(dst.position) <= span:
                     loss = _opened_number(self.packet_loss)
                     if not isinstance(loss, bool) and isinstance(loss, (int, float)):
+                        if not math.isfinite(loss):
+                            raise ValueError("packet_loss must be finite")
                         self.packet_loss = loss
                     roll = getattr(self._rng, "random", None)
                     rolled = roll() if callable(roll) else None
