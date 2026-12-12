@@ -154,6 +154,64 @@ def _lp2(
     return result
 
 
+def _lp3(
+    planes: list[tuple[Vec3, Vec3]], radius: float, opt: Vec3, direction_opt: bool
+) -> tuple[int, Vec3]:
+    if direction_opt:
+        result = _scale(opt, radius)
+    elif _dot(opt, opt) > radius * radius:
+        length = _norm(opt)
+        result = _scale(opt, radius / length) if length > 1e-12 else Vec3(0.0, 0.0, 0.0)
+    else:
+        result = opt
+    for index, (point, normal) in enumerate(planes):
+        if _dot(normal, _sub(point, result)) > 0.0:
+            previous = result
+            solved = _lp2(planes, index, radius, opt, direction_opt)
+            if solved is None:
+                return index, previous
+            result = solved
+    return len(planes), result
+
+
+def _lp4(planes: list[tuple[Vec3, Vec3]], begin: int, radius: float, result: Vec3) -> Vec3:
+    distance = 0.0
+    for index in range(begin, len(planes)):
+        point, normal = planes[index]
+        if _dot(normal, _sub(point, result)) <= distance:
+            continue
+        projected: list[tuple[Vec3, Vec3]] = []
+        for earlier_point, earlier_normal in planes[:index]:
+            crossed = _cross(earlier_normal, normal)
+            if _dot(crossed, crossed) <= _LP_EPS:
+                if _dot(normal, earlier_normal) > 0.0:
+                    continue
+                plane_point = _scale(_add(point, earlier_point), 0.5)
+            else:
+                line_normal = _cross(crossed, normal)
+                along = _dot(_sub(earlier_point, point), earlier_normal) / _dot(
+                    line_normal, earlier_normal
+                )
+                plane_point = _add(point, _scale(line_normal, along))
+            difference = _sub(earlier_normal, normal)
+            length = _norm(difference)
+            plane_normal = _scale(difference, 1.0 / length) if length > 1e-12 else difference
+            projected.append((plane_point, plane_normal))
+        previous = result
+        failed, result = _lp3(projected, radius, normal, True)
+        if failed < len(projected):
+            result = previous
+        distance = _dot(normal, _sub(point, result))
+    return result
+
+
+def _solve_planes(planes: list[tuple[Vec3, Vec3]], radius: float, opt: Vec3) -> Vec3:
+    failed, velocity = _lp3(planes, radius, opt, False)
+    if failed < len(planes):
+        velocity = _lp4(planes, failed, radius, velocity)
+    return velocity
+
+
 def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) -> Vec3:
     """Return a collision-avoiding velocity for one agent."""
     if not math.isfinite(agent.max_speed) or agent.max_speed <= 0.0:
@@ -204,10 +262,4 @@ def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) ->
             normal, effort = _cut_plane(rel_pos, rel_vel, direction, min_sep, 1.0 / min(tau, 0.1))
         still = neighbor.vel == Vec3(0.0, 0.0, 0.0) and neighbor.pref_vel == Vec3(0.0, 0.0, 0.0)
         planes.append((_add(agent.vel, _scale(effort, 1.0 if still else 0.5)), normal))
-    velocity = agent.pref_vel
-    for _ in range(4):
-        for point, normal in planes:
-            signed = _dot(_sub(velocity, point), normal)
-            if signed < 0.0:
-                velocity = _sub(velocity, _scale(normal, signed))
-    return _clamp_norm(velocity, agent.max_speed)
+    return _solve_planes(planes, agent.max_speed, agent.pref_vel)
