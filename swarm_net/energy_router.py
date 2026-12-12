@@ -77,6 +77,8 @@ def estimate_leg_energy_wh(
     cfg: EnergyRouterConfig = EnergyRouterConfig(),
 ) -> float:
     """Estimate battery energy in Wh needed to fly from start to end."""
+    if not math.isfinite(cfg.cruise_power_w):
+        raise ValueError("cruise_power_w must be finite")
     if cfg.cruise_power_w <= 0.0:
         raise ValueError("cruise_power_w must be positive")
     dist = start.distance_to(end)
