@@ -58,6 +58,8 @@ def predict_sag(
     if resting_voltage_v < 0.0 or burst_current_a < 0.0:
         raise ValueError("inputs must be non-negative")
     min_pack_v = config.min_cell_v * config.cell_count
+    if resting_voltage_v < min_pack_v:
+        raise ValueError("resting voltage must be at least the pack minimum")
     effective_r = config.internal_resistance_ohm * config.sag_gain
     voltage_drop_v = min(burst_current_a * effective_r, resting_voltage_v)
     predicted_voltage_v = max(resting_voltage_v - voltage_drop_v, 0.0)
