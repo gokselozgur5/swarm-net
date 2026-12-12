@@ -157,7 +157,7 @@ pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
 pub fn apply_jamming_failover(drones: &mut [DemoDrone], zone: &JamZone) -> usize {
     let mut jammed_count = 0;
     for drone in drones.iter_mut() {
-        if jammed_count < 2 && zone.contains(drone.state.pos) {
+        if jammed_count < 2 && zone.contains(drone.state.pos).unwrap() {
             drone.jammed = true;
             drone.task = "jammed-failover".to_string();
             jammed_count += 1;
@@ -470,12 +470,12 @@ mod tests {
         let jammed = apply_jamming_failover(&mut drones, &zone);
         let expected_inside = drones
             .iter()
-            .filter(|d| zone.contains(d.state.pos))
+            .filter(|d| zone.contains(d.state.pos).unwrap())
             .count()
             .min(2);
         assert_eq!(jammed, expected_inside);
         for drone in &drones {
-            if !zone.contains(drone.state.pos) {
+            if !zone.contains(drone.state.pos).unwrap() {
                 assert!(
                     !drone.jammed,
                     "{} at {:?} is outside jam zone",
