@@ -307,3 +307,16 @@ pub struct FlyzzwInput {
     pub headwind_factor: f64,
 }
 
+/// The pose after the flyzzw order leaves, or the flyzzv pose that stayed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FlyzzwOutput {
+    pub x_m: f64,
+    pub y_m: f64,
+    pub heading_rad: f64,
+    pub applied_rad: f64,
+    pub speed_mps: f64,
+    pub remaining_m: f64,
+    pub flyzzw: bool,
+    pub closure_mps: f64,
+}
+
