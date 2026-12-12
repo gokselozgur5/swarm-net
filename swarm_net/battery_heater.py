@@ -144,6 +144,8 @@ def compute_bang_bang_duty(
         raise ValueError("temp_c must be finite")
     if not math.isfinite(hysteresis_c):
         raise ValueError("hysteresis_c must be finite")
+    if not math.isfinite(target_c):
+        raise ValueError("target_c must be finite")
     if temp_c <= target_c - hysteresis_c:
         return max_duty, True
     if temp_c >= target_c:
