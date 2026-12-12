@@ -15,6 +15,8 @@ class MeshTtlFloodGuard:
     """Bounded FIFO seen-packet cache with TTL decrementing flood suppression."""
 
     def __init__(self, capacity: int) -> None:
+        if not math.isfinite(capacity):
+            raise ValueError("capacity must be finite")
         if capacity <= 0:
             raise ValueError("capacity must be positive")
         self._capacity = capacity
