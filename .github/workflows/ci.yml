@@ -16,6 +16,8 @@ jobs:
           python-version: "3.11"
       - name: Install test dependencies
         run: python -m pip install --upgrade pip && python -m pip install ".[test]"
+      - name: Type-check swarm_net
+        run: python -m mypy swarm_net --ignore-missing-imports
       - name: Run Python tests
         run: python -m pytest -q
 
