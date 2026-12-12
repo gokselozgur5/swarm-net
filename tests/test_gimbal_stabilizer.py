@@ -40,6 +40,14 @@ def test_angle_helpers_and_validation() -> None:
         apply_slew_and_limits(GimbalAngles(), GimbalAngles(), GimbalLimits(), dt=-0.1)
 
 
+def test_wrap_angle_rad_stays_below_pi() -> None:
+    just_below_neg_pi = wrap_angle_rad(math.nextafter(-math.pi, -math.inf))
+    assert just_below_neg_pi >= -math.pi
+    assert just_below_neg_pi < math.pi
+    assert wrap_angle_rad(-math.pi) == -math.pi
+    assert wrap_angle_rad(math.pi) == -math.pi
+
+
 def test_enu_look_at_and_3d_attitude_compensation() -> None:
     look_ne = compute_enu_look_at(Vec3(0.0, 0.0, 100.0), Vec3(100.0, 100.0, 0.0))
     assert look_ne.yaw_rad == pytest.approx(math.pi / 4.0, abs=1e-9)
