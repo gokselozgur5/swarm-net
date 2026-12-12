@@ -12,10 +12,11 @@ from swarm_net.models import DroneState, Task, Vec3
 GHOSTMESH_MAGIC = b"GM01"
 PROTOCOL_VERSION = 1
 FRAME_BEACON = "beacon"
+FRAME_HEARTBEAT = "heartbeat"
 FRAME_TASK = "task"
 _HEADER_STRUCT = struct.Struct(">4sBBIIH")
-_KIND_BY_TYPE = {FRAME_BEACON: 1, FRAME_TASK: 3}
-_TYPE_BY_KIND = {1: FRAME_BEACON, 3: FRAME_TASK}
+_KIND_BY_TYPE = {FRAME_BEACON: 1, FRAME_HEARTBEAT: 2, FRAME_TASK: 3}
+_TYPE_BY_KIND = {1: FRAME_BEACON, 2: FRAME_HEARTBEAT, 3: FRAME_TASK}
 
 
 def _node_id_to_u32(node_id: str) -> int:
@@ -91,7 +92,7 @@ def decode_wire_frame(raw: bytes) -> tuple[str, Dict[str, Any]]:
         raise ValueError("Ghostmesh frame length mismatch")
     body = raw[_HEADER_STRUCT.size :]
     if not body:
-        if frame_type != FRAME_BEACON:
+        if frame_type not in (FRAME_BEACON, FRAME_HEARTBEAT):
             raise ValueError(f"Empty payload not allowed for {frame_type} frame")
         return frame_type, {
             "node_id": str(sender_id),
@@ -101,7 +102,10 @@ def decode_wire_frame(raw: bytes) -> tuple[str, Dict[str, Any]]:
             "seq": seq,
             "neighbors": [],
         }
-    data = json.loads(body.decode("utf-8"))
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except RecursionError as exc:
+        raise ValueError("Ghostmesh payload JSON exceeded recursion limit") from exc
     if not isinstance(data, dict):
         raise ValueError("Ghostmesh frame payload must be a JSON object")
     return frame_type, data
