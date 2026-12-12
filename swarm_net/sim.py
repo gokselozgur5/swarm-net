@@ -4,7 +4,13 @@ import math
 from typing import Dict
 
 from swarm_net.coordinator import SwarmCoordinator, key_is_usable, named_drone, storage_key
-from swarm_net.geofence import GeofenceBounds, GeofenceManager, NoFlyBox, NoFlyCylinder
+from swarm_net.geofence import (
+    GeofenceBounds,
+    GeofenceManager,
+    NoFlyBox,
+    NoFlyCylinder,
+    _unwrap_singleton,
+)
 from swarm_net.mesh import MeshNetwork
 from swarm_net.models import DroneState, Task, Vec3, _opened_number
 from swarm_net.orca_step import AgentState, orca_step
@@ -12,13 +18,7 @@ from swarm_net.orca_step import AgentState, orca_step
 
 def _finite_point(value):
     """Return a finite point from a Vec3, three numbers, or x/y/z fields."""
-    while True:
-        if isinstance(value, (list, tuple)) and len(value) == 1:
-            value = value[0]
-        elif isinstance(value, (set, frozenset)) and len(value) == 1:
-            value = next(iter(value))
-        else:
-            break
+    value = _unwrap_singleton(value)
     if isinstance(value, Vec3) and value.is_finite():
         return value
     coords = None
@@ -61,14 +61,7 @@ class SwarmSimulation:
                 yield drone
 
     def _fence(self) -> GeofenceManager | None:
-        fence = self.geofence
-        while True:
-            if isinstance(fence, (list, tuple)) and len(fence) == 1:
-                fence = fence[0]
-            elif isinstance(fence, (set, frozenset)) and len(fence) == 1:
-                fence = next(iter(fence))
-            else:
-                break
+        fence = _unwrap_singleton(self.geofence)
         if fence is not self.geofence:
             self.geofence = fence
         if isinstance(self.geofence, GeofenceManager):
@@ -128,14 +121,7 @@ class SwarmSimulation:
         ):
             raise ValueError("speed_mps must be a finite, non-negative number")
         self.speed_mps = speed
-        coordinator = self.coordinator
-        while True:
-            if isinstance(coordinator, (list, tuple)) and len(coordinator) == 1:
-                coordinator = coordinator[0]
-            elif isinstance(coordinator, (set, frozenset)) and len(coordinator) == 1:
-                coordinator = next(iter(coordinator))
-            else:
-                break
+        coordinator = _unwrap_singleton(self.coordinator)
         if coordinator is not self.coordinator:
             self.coordinator = coordinator
         timeout = _opened_number(self.coordinator.heartbeat_timeout)
@@ -147,22 +133,16 @@ class SwarmSimulation:
         ):
             raise ValueError("heartbeat_timeout must be a finite, non-negative number")
         self.coordinator.heartbeat_timeout = timeout
-        tasks = self.tasks
-        while isinstance(tasks, (list, tuple)) and len(tasks) == 1:
-            tasks = tasks[0]
+        tasks = _unwrap_singleton(self.tasks, (list, tuple))
         if tasks is not self.tasks:
             self.tasks = tasks
         if not isinstance(self.tasks, dict):
             raise ValueError("tasks must be a map")
         for key, task in list(self.tasks.items()):
-            opened = task
-            while isinstance(opened, (list, tuple)) and len(opened) == 1:
-                opened = opened[0]
+            opened = _unwrap_singleton(task, (list, tuple))
             if opened is not task:
                 self.tasks[key] = opened
-        drones = self.drones
-        while isinstance(drones, (list, tuple)) and len(drones) == 1:
-            drones = drones[0]
+        drones = _unwrap_singleton(self.drones, (list, tuple))
         if drones is not self.drones:
             self.drones = drones
         if not isinstance(self.drones, dict):
