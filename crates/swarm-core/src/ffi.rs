@@ -218,24 +218,41 @@ fn swarm_sim_new_body(dt: f64, orca_horizon: f64) -> *mut SwarmSimHandle {
     Box::into_raw(Box::new(SwarmSimHandle(sim)))
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_sim_free_body(handle);
+    }));
+}
+
 /// Free a `SwarmSimHandle` previously created by `swarm_sim_new`.
 ///
 /// # Safety
 /// `handle` must be null or a valid pointer returned by `swarm_sim_new`.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_sim_free(handle: *mut SwarmSimHandle) {
+unsafe fn swarm_sim_free_body(handle: *mut SwarmSimHandle) {
     if !handle.is_null() {
         // SAFETY: Caller guarantees a non-null `handle` was returned by `swarm_sim_new`.
         drop(unsafe { Box::from_raw(handle) });
     }
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_add_agent(
+    handle: *mut SwarmSimHandle,
+    id: u32,
+    state: *const FfiAgentState,
+) -> bool {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_sim_add_agent_body(handle, id, state)
+    }))
+    .unwrap_or(false)
+}
+
 /// Add an agent to the simulator handle.
 ///
 /// # Safety
 /// `handle` must be a valid pointer returned by `swarm_sim_new` and `state` must be non-null.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_sim_add_agent(
+unsafe fn swarm_sim_add_agent_body(
     handle: *mut SwarmSimHandle,
     id: u32,
     state: *const FfiAgentState,
@@ -258,16 +275,23 @@ pub unsafe extern "C" fn swarm_sim_add_agent(
     true
 }
 
-/// Add a target task to the simulator handle.
-///
-/// # Safety
-/// `handle` must be a valid pointer returned by `swarm_sim_new`.
 #[no_mangle]
 pub unsafe extern "C" fn swarm_sim_add_task(
     handle: *mut SwarmSimHandle,
     id: u32,
     pos: FfiVec3,
 ) -> bool {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_sim_add_task_body(handle, id, pos)
+    }))
+    .unwrap_or(false)
+}
+
+/// Add a target task to the simulator handle.
+///
+/// # Safety
+/// `handle` must be a valid pointer returned by `swarm_sim_new`.
+unsafe fn swarm_sim_add_task_body(handle: *mut SwarmSimHandle, id: u32, pos: FfiVec3) -> bool {
     if handle.is_null() || !ffi_vec3_finite(pos) {
         return false;
     }
