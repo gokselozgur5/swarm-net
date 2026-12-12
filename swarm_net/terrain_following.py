@@ -197,6 +197,8 @@ def compute_climb_rate_cmd(pos: Vec3, alert: ClearanceAlert, cfg: TerrainFollowi
     validate_terrain_following_config(cfg)
     if not math.isfinite(alert.target_envelope_z_m):
         raise ValueError("target_envelope_z_m must be finite")
+    if not math.isfinite(alert.required_climb_mps):
+        raise ValueError("required_climb_mps must be finite")
     raw = cfg.kp_agl * (alert.target_envelope_z_m - pos.z)
     if alert.status == ClearanceStatus.MIN_AGL_BREACH:
         raw = max(raw, alert.required_climb_mps, cfg.max_climb_rate_mps)
