@@ -25,6 +25,14 @@ def test_angle_wrappers_and_input_validation() -> None:
         validate_geomagnetic_inputs(0.0, 0.0, 0.0, 2025.0, bad_coeff)
 
 
+def test_longitude_rejects_outside_closed_180() -> None:
+    for lon in (180.0, -180.0):
+        validate_geomagnetic_inputs(0.0, lon, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
+    for lon in (180.1, 360.0, float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            validate_geomagnetic_inputs(0.0, lon, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
+
+
 def test_wgs84_projection_and_schmidt_legendre() -> None:
     r_eq, colat_eq, psi_eq = geodetic_to_geocentric(0.0, 0.0)
     assert r_eq == pytest.approx(WGS84_A_KM, abs=1e-9)
