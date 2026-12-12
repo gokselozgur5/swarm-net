@@ -56,6 +56,9 @@ def _run_single_trial(trial_index: int, config: MonteCarloConfig, rng: random.Ra
     delivered = 0
     dropped = 0
     quorum_steps = 0
+    raw = config.num_nodes * config.quorum_ratio
+    if math.ceil(raw) != math.ceil(raw - 1e-9):
+        raise ValueError("quorum ratio must not sit inside the ceil epsilon")
     quorum_threshold = max(1, math.ceil(config.num_nodes * config.quorum_ratio - 1e-9))
     for _ in range(config.steps_per_trial):
         step_delivered = 0
