@@ -1,6 +1,9 @@
 """Unit tests for priority-weighted charging dock dispatch optimizer."""
 
 import math
+
+import pytest
+
 from swarm_net.charging_dispatch_opt import (
     ChargingDock,
     DispatchConfig,
@@ -36,3 +39,26 @@ def test_priority_weighted_assignment_respects_slots() -> None:
     assert len(plan.assignments) == 1
     assert plan.assignments[0].drone_id == 2
     assert plan.unassigned_drones == [1]
+
+
+def test_finite_low_battery_assignment_cost() -> None:
+    demands = [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)]
+    docks = [ChargingDock(7, (10.0, 0.0), 1)]
+    plan = optimize_charging_dispatch(demands, docks, DispatchConfig(max_soc=0.35))
+    assert plan.assignments[0].dock_id == 7
+    assert plan.assignments[0].cost == 18.0
+    assert plan.total_cost == 18.0
+    assert plan.unassigned_drones == []
+
+
+def test_non_finite_config_raises() -> None:
+    demands = [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)]
+    docks = [ChargingDock(7, (10.0, 0.0), 1)]
+    configs = [
+        DispatchConfig(max_soc=math.nan),
+        DispatchConfig(travel_weight=math.nan),
+        DispatchConfig(urgency_weight=math.inf),
+    ]
+    for cfg in configs:
+        with pytest.raises(ValueError):
+            optimize_charging_dispatch(demands, docks, cfg)

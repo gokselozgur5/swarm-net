@@ -56,6 +56,12 @@ def optimize_charging_dispatch(
     cfg: DispatchConfig | None = None,
 ) -> DispatchPlan:
     cfg = cfg or DispatchConfig()
+    if not (
+        math.isfinite(cfg.travel_weight)
+        and math.isfinite(cfg.urgency_weight)
+        and math.isfinite(cfg.max_soc)
+    ):
+        raise ValueError("dispatch config must be finite")
     slots: list[tuple[int, tuple[float, float], int]] = [
         (k.dock_id, k.pos, k.available_slots)
         for k in docks
