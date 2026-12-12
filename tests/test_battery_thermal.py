@@ -26,6 +26,14 @@ def test_step_thermal_state_rejects_non_positive_dt() -> None:
         step_thermal_state(ThermalState(temp_c=25.0), power_loss_w=10.0, dt_s=0.0)
 
 
+def test_step_thermal_state_rejects_negative_power_loss() -> None:
+    state = ThermalState(temp_c=25.0)
+    heated = step_thermal_state(state, power_loss_w=10.0, dt_s=1.0)
+    assert heated.temp_c == 25.011111111111113
+    with pytest.raises(ValueError, match="power_loss_w must be non-negative"):
+        step_thermal_state(state, power_loss_w=-10.0, dt_s=1.0)
+
+
 def test_compute_derating_factor_piecewise_linear() -> None:
     th = ThermalThresholds()
     assert compute_derating_factor(30.0, th) == pytest.approx(1.0)
