@@ -106,6 +106,8 @@ def classify_wind_shear(
         raise ValueError("extreme_shear_s must be finite")
     if not isfinite(cfg.severe_shear_s):
         raise ValueError("severe_shear_s must be finite")
+    if not isfinite(cfg.moderate_shear_s):
+        raise ValueError("moderate_shear_s must be finite")
     if vertical_shear_s >= cfg.extreme_shear_s:
         return ShearAlertLevel.EXTREME
     if vertical_shear_s >= cfg.severe_shear_s or gust_delta_mps >= cfg.gust_delta_mps * 1.5:
