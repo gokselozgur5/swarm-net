@@ -50,6 +50,8 @@ class OccupancyGrid2D:
             raise ValueError("l_occ must be finite")
         if not math.isfinite(self.l_free):
             raise ValueError("l_free must be finite")
+        if not math.isfinite(self.l_min):
+            raise ValueError("l_min must be finite")
         if not math.isfinite(self.l_max):
             raise ValueError("l_max must be finite")
         self.grid = [[0.0] * self.width for _ in range(self.height)]
