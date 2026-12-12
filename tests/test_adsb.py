@@ -50,3 +50,12 @@ def test_cpa_rejects_nonfinite_inputs():
         compute_cpa(Vec3(math.nan, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))
     with pytest.raises(ValueError, match="finite"):
         compute_cpa(Vec3(0.0, 0.0, 0.0), Vec3(0.0, math.inf, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0))
+
+
+def test_evaluate_intruder_rejects_nonfinite_warn_distance():
+    own = Vec3(0.0, 0.0, 0.0)
+    still = Vec3(0.0, 0.0, 0.0)
+    intruder = AdsbBroadcast("x", Vec3(1000.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0)
+    assert evaluate_intruder(own, still, intruder, warn_distance=50.0) is None
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_intruder(own, still, intruder, warn_distance=float("nan"))
