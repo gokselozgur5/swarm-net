@@ -73,3 +73,12 @@ def test_non_finite_observation_fields_zero_command(obs: AprilTagObservation) ->
         0.0,
         False,
     )
+
+
+def test_non_finite_align_radius_raises_and_default_descends() -> None:
+    obs = AprilTagObservation(tag_id=1, dx_m=0.0, dy_m=0.0, altitude_m=1.0, yaw_err_rad=0.0)
+    cmd = AprilTagAlignController().compute_command(obs)
+    assert cmd.aligned is True
+    assert cmd.vz_mps == -0.25
+    with pytest.raises(ValueError):
+        AprilTagAlignController(AlignConfig(align_radius_m=float("nan"))).compute_command(obs)
