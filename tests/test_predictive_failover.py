@@ -106,5 +106,20 @@ def test_evaluate_rejects_non_finite_min_rssi_dbm() -> None:
         broken.evaluate("d")
 
 
+def test_evaluate_rejects_non_finite_max_packet_loss() -> None:
+    sample = TelemetrySample(0.0, 50.0, -50.0, 0.5)
+    finite = PredictiveFailoverAnalyzer()
+    finite.record("d", sample)
+    pred = finite.evaluate("d")
+    assert pred.imminent_loss is True
+    assert pred.trigger_handoff is True
+    assert pred.reasons == ("packet_loss_threshold",)
+    assert pred.time_to_failure_sec == 0.0
+    broken = PredictiveFailoverAnalyzer(FailoverConfig(max_packet_loss=float("nan")))
+    broken.record("d", sample)
+    with pytest.raises(ValueError):
+        broken.evaluate("d")
+
+
 if __name__ == "__main__":
     unittest.main()
