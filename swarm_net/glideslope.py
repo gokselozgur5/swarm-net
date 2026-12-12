@@ -217,6 +217,8 @@ def evaluate_go_around(
     """Evaluate approach safety envelope and return go-around trigger status."""
     validate_glideslope_config(cfg)
     _validate_vec3(vel, "vel")
+    if not math.isfinite(error.vertical_error_m):
+        raise ValueError("vertical_error_m must be finite")
     if error.along_track_m < -cfg.max_lateral_error_m and error.height_above_touchdown_m > cfg.touchdown_altitude_m:
         return GoAroundStatus(True, "overshoot")
     if -vel.z > cfg.max_sink_rate_mps:
