@@ -32,6 +32,16 @@ def test_fifo_eviction() -> None:
     assert guard.evaluate(1, 3, 2).reason == "duplicate"
 
 
+def test_non_finite_capacity_rejected_and_capacity_two_still_evicts() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        MeshTtlFloodGuard(float("nan"))
+    guard = MeshTtlFloodGuard(2)
+    assert guard.evaluate(1, 1, 2).forward is True
+    assert guard.evaluate(1, 2, 2).forward is True
+    assert guard.evaluate(1, 3, 2).forward is True
+    assert len(guard) == 2
+
+
 def test_non_finite_ttl_rejected_and_finite_still_forwards() -> None:
     guard = MeshTtlFloodGuard(4)
     with pytest.raises(ValueError, match="finite"):
