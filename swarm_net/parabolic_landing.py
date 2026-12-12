@@ -65,7 +65,7 @@ class WindLayer:
 
     def __post_init__(self) -> None:
         _require_bound(self.min_alt_agl_m, "min_alt_agl_m", positive=False)
-        if math.isnan(self.max_alt_agl_m) or self.max_alt_agl_m <= self.min_alt_agl_m:
+        if not math.isfinite(self.max_alt_agl_m) or self.max_alt_agl_m <= self.min_alt_agl_m:
             raise ValueError("max_alt_agl_m must exceed min_alt_agl_m")
         _require_finite(self.wind_x_mps, "wind_x_mps")
         _require_finite(self.wind_y_mps, "wind_y_mps")
