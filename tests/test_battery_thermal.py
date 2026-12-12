@@ -135,6 +135,15 @@ def test_compute_derating_factor_rejects_negative_min_derate_factor() -> None:
         compute_derating_factor(70.0, negative_floor)
 
 
+def test_compute_derating_factor_rejects_min_derate_factor_above_one() -> None:
+    assert compute_derating_factor(50.0) == 0.7333333333333334
+    at_one = replace(ThermalThresholds(), min_derate_factor=1.0)
+    assert compute_derating_factor(70.0, at_one) == 1.0
+    above = replace(ThermalThresholds(), min_derate_factor=2.0)
+    with pytest.raises(ValueError, match="min_derate_factor must be at most 1"):
+        compute_derating_factor(50.0, above)
+
+
 def test_compute_derating_factor_rejects_inverted_derate_band() -> None:
     assert compute_derating_factor(50.0) == 0.7333333333333334
     inverted = replace(
