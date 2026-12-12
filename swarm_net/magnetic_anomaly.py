@@ -46,6 +46,7 @@ class MagneticAnomalyConfig:
             raise ValueError("require 0 < norm_exit_ratio < norm_enter_ratio <= severe_norm_ratio")
         if self.inclination_exit_deg >= self.inclination_enter_deg or self.inclination_enter_deg > 90.0:
             raise ValueError("require 0 < inclination_exit_deg < inclination_enter_deg <= 90")
+        _require_finite(self.enter_confirm_samples, "enter_confirm_samples")
         if self.enter_confirm_samples < 1 or self.exit_confirm_samples < 1:
             raise ValueError("confirm sample counts must be >= 1")
 
