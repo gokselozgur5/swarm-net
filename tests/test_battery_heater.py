@@ -56,6 +56,12 @@ def test_non_finite_bang_bang_hysteresis_raises() -> None:
     assert compute_bang_bang_duty(0.0, 10.0, 1.0, False) == (1.0, True)
 
 
+def test_non_finite_bang_bang_target_raises() -> None:
+    with pytest.raises(ValueError):
+        compute_bang_bang_duty(0.0, float("nan"), 1.0, False)
+    assert compute_bang_bang_duty(0.0, 10.0, 1.0, False) == (1.0, True)
+
+
 def test_cold_derating_piecewise_linear_curve() -> None:
     cfg = BatteryHeaterConfig(derate_below_temp_c=10.0, severe_cold_temp_c=-10.0, min_derate_factor=0.2)
     assert compute_cold_derating(12.0, cfg) == pytest.approx(1.0)
