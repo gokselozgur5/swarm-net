@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 import unittest
 import xml.etree.ElementTree as ET
 
+import pytest
+
 from swarm_net.models import DroneState, Vec3
 from swarm_net.vision_handoff import (
     HandoffConfig,
@@ -103,3 +105,14 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         inf_det = VisionDetection("d-inf", "vehicle", float("inf"), Vec3(1.0, 2.0, 0.0), "s1")
         valid = VisionDetection("d-ok", "vehicle", 0.8, Vec3(1.0, 2.0, 0.0), "s1")
         self.assertEqual(filter_detections([inf_det, valid], min_confidence=0.5), [valid])
+
+
+def test_select_nearest_drone_rejects_non_finite_min_battery() -> None:
+    drone = DroneState("a", Vec3(1.0, 0.0, 0.0), battery=50.0)
+    drones = {"a": drone}
+    target = Vec3(0.0, 0.0, 0.0)
+    chosen = select_nearest_drone(target, drones, 20.0)
+    assert chosen is not None
+    assert chosen.drone_id == "a"
+    with pytest.raises(ValueError):
+        select_nearest_drone(target, drones, float("nan"))
