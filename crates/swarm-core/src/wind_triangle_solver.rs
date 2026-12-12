@@ -41,6 +41,9 @@ pub enum WindTriangleError {
 
 /// Normalize an angle in degrees to [0, 360).
 pub fn normalize_deg(deg: f64) -> Result<f64, WindTriangleError> {
+    if !deg.is_finite() {
+        return Err(WindTriangleError::NonFiniteAngle);
+    }
     let wrapped = deg.rem_euclid(360.0);
     if wrapped == 360.0 {
         Ok(0.0)
