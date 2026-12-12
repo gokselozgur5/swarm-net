@@ -5,6 +5,7 @@ import pytest
 
 from swarm_net.lidar_ground_plane import (
     LandingThresholds,
+    PlaneModel,
     compute_inlier_metrics,
     estimate_ground_plane,
     fit_plane_three_points,
@@ -106,3 +107,11 @@ def test_refine_plane_inliers_handles_short_and_tilted_clouds() -> None:
     assert refined is not None
     assert refined.normal.z >= 0.0
     assert refined.tilt_deg() == pytest.approx(10.0, abs=0.5)
+
+
+def test_tilt_deg_rejects_non_finite_normal_z() -> None:
+    """Non-finite normal z raises; upward stays 0 deg and horizontal stays 90."""
+    assert PlaneModel(Vec3(0.0, 0.0, 1.0), 0.0).tilt_deg() == pytest.approx(0.0)
+    assert PlaneModel(Vec3(1.0, 0.0, 0.0), 0.0).tilt_deg() == pytest.approx(90.0)
+    with pytest.raises(ValueError, match="plane normal z must be finite"):
+        PlaneModel(Vec3(0.0, 0.0, float("nan")), 0.0).tilt_deg()
