@@ -96,3 +96,16 @@ def test_sample_rejects_non_finite_gust_frequency() -> None:
         WindField(
             WindConfig(gust_amplitude=amp, gust_frequency_hz=float("nan"))
         ).sample(pos, 1.0)
+
+
+def test_sample_rejects_non_finite_spatial_scale() -> None:
+    amp = Vec3(2.0, 0.0, 0.0)
+    pos = Vec3(20.0, 0.0, 0.0)
+    finite = WindField(
+        WindConfig(gust_amplitude=amp, spatial_scale_m=20.0)
+    ).sample(pos, 0.0)
+    assert finite.x == 1.682941969615793
+    with pytest.raises(ValueError, match="finite"):
+        WindField(
+            WindConfig(gust_amplitude=amp, spatial_scale_m=float("nan"))
+        ).sample(pos, 0.0)
