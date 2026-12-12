@@ -62,6 +62,8 @@ def clamp_speed(v: Vec3, max_speed: float) -> Vec3:
     if max_speed <= 0.0:
         return (0.0, 0.0, 0.0)
     spd = math.sqrt(_norm_sq(v))
+    if max_speed < spd <= 1e-12:
+        raise ValueError("speed above max_speed must exceed 1e-12")
     if spd <= max_speed or spd <= 1e-12:
         return v
     scale = max_speed / spd
