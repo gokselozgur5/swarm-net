@@ -160,17 +160,19 @@ class MissionAuditLog:
         """
         if receipt.version != ARCHIVE_RECEIPT_VERSION:
             return "version"
-        if not self.verify()[0]:
-            return "chain"
-        if receipt.entry_count != len(self._entries):
-            return "count"
-        if receipt.digest != archive_digest(self.to_jsonl()):
-            return "digest"
-        return None
+        with self._append_lock:
+            if not self.verify()[0]:
+                return "chain"
+            if receipt.entry_count != len(self._entries):
+                return "count"
+            if receipt.digest != archive_digest(self.to_jsonl()):
+                return "digest"
+            return None
 
     def to_jsonl(self) -> str:
         """Serialize the audit log to newline-delimited JSON."""
-        entries = islice(self._entries, len(self._entries))
+        with self._append_lock:
+            entries = tuple(islice(self._entries, len(self._entries)))
         return "\n".join(
             json.dumps(e.to_dict(), sort_keys=True, allow_nan=False) for e in entries
         )
