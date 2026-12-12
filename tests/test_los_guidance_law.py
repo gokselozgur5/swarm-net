@@ -36,3 +36,10 @@ def test_integral_anti_windup_and_reset() -> None:
 
 def test_wrap_pi_range() -> None:
     assert math.isclose(wrap_pi(3.5 * math.pi), -0.5 * math.pi, abs_tol=1e-12)
+
+
+def test_wrap_pi_next_below_minus_pi() -> None:
+    below = math.nextafter(-math.pi, -math.inf)
+    wrapped = wrap_pi(below)
+    assert -math.pi <= wrapped < math.pi
+    assert wrap_pi(-math.pi) == -math.pi
