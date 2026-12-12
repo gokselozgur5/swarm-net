@@ -82,19 +82,20 @@ class SwarmCoordinator:
     ) -> int:
         """Assign unassigned tasks to the lowest-cost available drone."""
         assigned = 0
-        ordered = sorted(
-            (
-                task
-                for task in tasks.values()
-                if isinstance(task, Task) and task.priority_is_real() and task.order_id_is_real()
-            ),
-            key=lambda t: (-t.priority, t.task_id),
-        )
-        for task in ordered:
+        paired: dict[int, list] = {}
+        for key, task in tasks.items():
+            if not isinstance(task, Task) or not task.priority_is_real() or not task.order_id_is_real():
+                continue
+            slot = paired.get(id(task))
+            if slot is None:
+                paired[id(task)] = [key if key_is_usable(key) else None, task]
+            elif slot[0] is None and key_is_usable(key):
+                slot[0] = key
+        ordered = sorted(paired.values(), key=lambda pair: (-pair[1].priority, pair[1].task_id))
+        for key, task in ordered:
             if task.is_done() or task.assigned_to is not None or not task.target_is_finite():
                 continue
             winner: Optional[DroneState] = self._best_bidder(drones, task, jammed)
-            key = storage_key(tasks, task)
             if winner is not None and key is not None:
                 task.assigned_to = winner.drone_id
                 winner.active_task_id = key
