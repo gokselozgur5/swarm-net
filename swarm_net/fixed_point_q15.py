@@ -18,7 +18,12 @@ def float_to_q15(val: float) -> int:
     """Converts a finite float to Q1.15 with saturation, rejecting NaN/Inf."""
     if not math.isfinite(val):
         raise ValueError("Q1.15 input must be finite")
-    return clamp_q15(round(val * Q15_SCALE))
+    scaled = val * Q15_SCALE
+    if scaled >= 0:
+        rounded = math.floor(scaled + 0.5)
+    else:
+        rounded = -math.floor(-scaled + 0.5)
+    return clamp_q15(int(rounded))
 
 
 def q15_to_float(raw: int) -> float:
