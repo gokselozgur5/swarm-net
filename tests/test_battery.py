@@ -99,6 +99,13 @@ def test_remaining_flight_time_rejects_non_finite_current() -> None:
     assert battery.remaining_flight_time_s() == pytest.approx(936.0)
 
 
+def test_remaining_flight_time_rejects_non_finite_capacity() -> None:
+    battery = BatteryModel(BatteryConfig(capacity_mah=float("nan")))
+    with pytest.raises(ValueError):
+        battery.remaining_flight_time_s()
+    assert BatteryModel().remaining_flight_time_s() == pytest.approx(936.0)
+
+
 def test_should_rth_rejects_non_finite_threshold() -> None:
     battery = BatteryModel(BatteryConfig(rth_soc_threshold=float("nan")))
     battery.state.soc = 0.0
