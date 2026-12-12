@@ -63,6 +63,8 @@ class SpectrumHopper:
         metric.samples += 1
         if not math.isfinite(self.config.jam_rssi_threshold_dbm):
             raise ValueError("jam_rssi_threshold_dbm must be finite")
+        if not math.isfinite(self.config.jam_loss_threshold):
+            raise ValueError("jam_loss_threshold must be finite")
         metric.jammed = (
             metric.noise_dbm >= self.config.jam_rssi_threshold_dbm
             or metric.loss_rate >= self.config.jam_loss_threshold
