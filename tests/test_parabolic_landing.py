@@ -490,6 +490,15 @@ def test_polygon_enters_ellipse_rejects_non_finite_center_x() -> None:
         _polygon_enters_ellipse(DispersionEllipse(float("inf"), 0, 10, 5, 0), box)
 
 
+def test_polygon_enters_ellipse_rejects_non_finite_center_y() -> None:
+    box = ((9.0, -0.2), (11.0, -0.2), (11.0, 0.2), (9.0, 0.2))
+    assert _polygon_enters_ellipse(DispersionEllipse(0, 0, 10, 5, 0), box) is True
+    with pytest.raises(ValueError):
+        _polygon_enters_ellipse(DispersionEllipse(0, float("nan"), 10, 5, 0), box)
+    with pytest.raises(ValueError):
+        _polygon_enters_ellipse(DispersionEllipse(0, float("inf"), 10, 5, 0), box)
+
+
 def test_safe_polygon_signed_clearance_rejects_non_finite_y() -> None:
     zone = SafePolygonZone(
         "p",
