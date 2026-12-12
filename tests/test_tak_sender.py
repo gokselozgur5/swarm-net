@@ -135,3 +135,45 @@ class TestTakSender(unittest.TestCase):
                 keyfile="client.key",
                 password="pem-secret",
             )
+
+    @patch("swarm_net.tak_sender.socket.create_connection")
+    @patch("swarm_net.tak_sender.build_ssl_context")
+    def test_tls_reuses_context_and_socket(
+        self, mock_ctx: MagicMock, mock_conn: MagicMock
+    ) -> None:
+        tls_sock = MagicMock()
+        mock_ctx.return_value.wrap_socket.return_value = tls_sock
+        cfg = TakSenderConfig(host="tak.local", port=8089, protocol="tls", cert_file="c.pem")
+        sender = TakSender(cfg)
+        sender.send("<event uid='a'/>")
+        sender.send("<event uid='b'/>")
+        mock_ctx.assert_called_once_with(cfg)
+        mock_conn.assert_called_once_with(("tak.local", 8089), timeout=5.0)
+        self.assertEqual(tls_sock.sendall.call_count, 2)
+
+    def test_openssl_subprocess_uses_config_timeout(self) -> None:
+        with patch("swarm_net.tak_sender.ssl.create_default_context") as mock_create, patch(
+            "swarm_net.tak_sender.subprocess.run"
+        ) as mock_run:
+            mock_create.return_value = MagicMock()
+            mock_run.return_value = subprocess.CompletedProcess([], 0, b"", b"")
+            cfg = TakSenderConfig(
+                host="tak.local", port=8089, p12_file="client.p12", timeout=2.5
+            )
+            build_ssl_context(cfg)
+            self.assertEqual(mock_run.call_args.kwargs["timeout"], 2.5)
+
+    @patch("swarm_net.tak_sender.socket.create_connection")
+    @patch("swarm_net.tak_sender.build_ssl_context")
+    def test_tls_reconnects_after_broken_pipe(
+        self, mock_ctx: MagicMock, mock_conn: MagicMock
+    ) -> None:
+        first, second = MagicMock(), MagicMock()
+        first.sendall.side_effect = BrokenPipeError()
+        mock_ctx.return_value.wrap_socket.side_effect = [first, second]
+        cfg = TakSenderConfig(host="tak.local", port=8089, protocol="tls", cert_file="c.pem")
+        sent = TakSender(cfg).send("<event uid='r1'/>")
+        self.assertEqual(sent, len(b"<event uid='r1'/>"))
+        self.assertEqual(mock_conn.call_count, 2)
+        second.sendall.assert_called_once_with(b"<event uid='r1'/>")
+        first.close.assert_called_once()
