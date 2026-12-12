@@ -5,7 +5,12 @@ import unittest
 
 import pytest
 
-from swarm_net.formation import generate_formation, line_formation, vee_formation
+from swarm_net.formation import (
+    generate_formation,
+    grid_formation,
+    line_formation,
+    vee_formation,
+)
 from swarm_net.models import Vec3
 
 
@@ -84,6 +89,14 @@ def test_vee_formation_rejects_non_finite_center() -> None:
     ]
     with pytest.raises(ValueError):
         vee_formation(Vec3(float("nan"), 0.0, 0.0), 3, 5.0, 0.0)
+
+
+def test_grid_formation_rejects_non_finite_center() -> None:
+    """A NaN center component must not be copied into the grid."""
+    finite = grid_formation(Vec3(0.0, 0.0, 0.0), 1, 5.0, 0.0)
+    assert finite == [Vec3(0.0, 0.0, 0.0)]
+    with pytest.raises(ValueError):
+        grid_formation(Vec3(float("nan"), 0.0, 0.0), 1, 5.0, 0.0)
 
 
 def test_line_formation_rejects_non_finite_center() -> None:
