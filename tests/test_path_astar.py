@@ -141,6 +141,14 @@ def test_nan_start_rejected_and_finite_start_still_routes() -> None:
     assert path == [Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)]
 
 
+def test_nan_goal_rejected_and_finite_goal_still_routes() -> None:
+    planner = AStarPlanner()
+    with pytest.raises(ValueError):
+        planner.plan(Vec3(0.0, 0.0, 0.0), Vec3(float("nan"), 0.0, 0.0))
+    path = planner.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0))
+    assert path == [Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)]
+
+
 def test_nan_center_rejected_and_finite_center_still_routes() -> None:
     with pytest.raises(ValueError):
         SphereObstacle(Vec3(float("nan"), 0.0, 0.0), 0.4)
