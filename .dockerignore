@@ -11,3 +11,8 @@
 .env.*
 **/.env
 **/.env.*
+tests/
+assets/
+foxglove/
+crates/*
+!crates/swarm-core
