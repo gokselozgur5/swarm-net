@@ -113,18 +113,18 @@ pub mod dterm_dynamic_boost;
 pub mod dubins;
 pub mod ecef_enu_transform;
 pub mod edf_task_scheduler;
-pub mod geohash_bbox_codec;
-pub mod geohash_spatial_index;
-pub mod ghostmesh;
-pub mod gimbal;
-pub mod gimbal_horizon_lock;
-pub mod gimbal_lead_pursuit;
-pub mod gimbal_stabilizer;
-pub mod glideslope;
-pub mod gnss_cn0_jam_detector;
-pub mod gossip;
-pub mod great_circle_nav;
-pub mod greedy_task_matcher;
+pub mod ekf;
+pub mod energy_router;
+pub mod esc_thermal_limiter;
+pub mod euler_dcm_rotation;
+pub mod ewma_variance_track;
+pub mod failover;
+pub mod fault_injector;
+pub mod fec_packet_recovery;
+pub mod ffi;
+pub mod fir_window_filter;
+pub mod firmware_semver_cmp;
+pub mod fixed_lru_cache;
 pub mod gyro_static_bias_cal;
 pub mod health;
 pub mod heartbeat_timeout_fsm;
@@ -804,10 +804,10 @@ pub mod gps_spoof_detector;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod fec_packet_recovery;
+pub mod glideslope;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod fault_injector;
+pub mod gimbal_stabilizer;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod fletcher16_checksum;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod gnss_raim_fault;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod energy_router;
+pub mod geohash_spatial_index;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod ekf;
+pub mod geohash_bbox_codec;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -878,7 +878,7 @@ pub use mavlink_crc_frame::{
 };
 pub mod geoid_undulation_grid;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod esc_thermal_limiter;
+pub mod ghostmesh;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -887,7 +887,7 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod fixed_lru_cache;
+pub mod greedy_task_matcher;
 pub mod geodetic_frame;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
@@ -941,7 +941,7 @@ pub mod geofence;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod euler_dcm_rotation;
+pub mod gimbal;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -990,7 +990,7 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod ffi;
+pub mod gnss_cn0_jam_detector;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1001,12 +1001,12 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod failover;
+pub mod gimbal_lead_pursuit;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod ewma_variance_track;
+pub mod gimbal_horizon_lock;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod linear_regression_2d;
 pub use linear_regression_2d::{
@@ -1033,7 +1033,7 @@ pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod firmware_semver_cmp;
+pub mod great_circle_nav;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
@@ -1068,7 +1068,7 @@ pub use motorola_srec_parser::{
 };
 pub mod radix2_fft_small;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod fir_window_filter;
+pub mod gossip;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
