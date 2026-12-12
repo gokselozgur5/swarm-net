@@ -89,6 +89,8 @@ class FaultInjector:
         self, position: Vec3, now: float, target_id: Optional[str] = None
     ) -> Vec3:
         """Return position perturbed by any active GPS spoof rules."""
+        if not (math.isfinite(position.x) and math.isfinite(position.y) and math.isfinite(position.z)):
+            raise ValueError("spoof position must be finite")
         x, y, z = position.x, position.y, position.z
         for rule in self._matching_rules(FaultType.GPS_SPOOF, now, target_id):
             offset = rule.spoof_offset
