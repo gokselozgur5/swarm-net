@@ -55,6 +55,8 @@ def wind_adjusted_ground_speed(
     if not all(math.isfinite(c) for c in (direction.x, direction.y, direction.z)):
         raise ValueError("direction must be finite")
     dist = math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2)
+    if 0.0 < dist <= 1e-9:
+        raise ValueError("direction length must exceed 1e-9")
     if dist <= 1e-9:
         return cruise_speed_mps
     ux, uy, uz = direction.x / dist, direction.y / dist, direction.z / dist
