@@ -45,6 +45,7 @@ class Dcm3x3:
     def body_to_ned(self, v: tuple[float, float, float]) -> tuple[float, float, float]:
         _require_finite(v, "vector")
         d = self.data
+        _require_finite((*d[0], *d[1], *d[2]), "Dcm3x3")
         return (
             d[0][0] * v[0] + d[0][1] * v[1] + d[0][2] * v[2],
             d[1][0] * v[0] + d[1][1] * v[1] + d[1][2] * v[2],
