@@ -69,6 +69,8 @@ def estimate_distance(
     )
     if not math.isfinite(cfg.max_range_m):
         raise ValueError("max_range_m must be finite")
+    if not math.isfinite(cfg.speed_of_light):
+        raise ValueError("speed_of_light must be finite")
     return min(tof * cfg.speed_of_light, cfg.max_range_m)
 
 
