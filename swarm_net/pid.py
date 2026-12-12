@@ -21,6 +21,8 @@ class PIDGains:
             raise ValueError("kp must be finite")
         if not math.isfinite(self.ki):
             raise ValueError("ki must be finite")
+        if not math.isfinite(self.kd):
+            raise ValueError("kd must be finite")
         if not math.isfinite(self.integral_limit) or self.integral_limit < 0.0:
             raise ValueError("integral_limit must be finite and non-negative")
         if self.output_limit is not None and (
