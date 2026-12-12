@@ -52,6 +52,8 @@ def wind_adjusted_ground_speed(
         raise ValueError("cruise_speed_mps must be finite")
     if cruise_speed_mps <= 0.0:
         raise ValueError("cruise_speed_mps must be positive")
+    if not all(math.isfinite(c) for c in (direction.x, direction.y, direction.z)):
+        raise ValueError("direction must be finite")
     dist = math.sqrt(direction.x ** 2 + direction.y ** 2 + direction.z ** 2)
     if dist <= 1e-9:
         return cruise_speed_mps
