@@ -89,6 +89,16 @@ def test_non_finite_position_raises_and_finite_position_updates() -> None:
         EKF6State().update_position(np.array([float("nan"), 0.0, 0.0]), r_pos)
 
 
+def test_non_finite_position_covariance_raises_and_eye_updates() -> None:
+    ekf = EKF6State()
+    state = ekf.update_position(np.array([1.0, 0.0, 0.0]), np.eye(3))
+    assert state[0] == 0.5
+    r_pos = np.eye(3)
+    r_pos[0, 0] = float("nan")
+    with pytest.raises(ValueError):
+        EKF6State().update_position(np.array([1.0, 0.0, 0.0]), r_pos)
+
+
 def test_non_finite_velocity_raises_and_finite_velocity_updates() -> None:
     ekf = EKF6State()
     r_vel = np.eye(3)
