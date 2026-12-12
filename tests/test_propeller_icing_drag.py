@@ -38,3 +38,9 @@ def test_non_finite_icing_temp_upper_raises():
     cfg = IcingDragConfig(icing_temp_upper_c=float("nan"))
     with pytest.raises(ValueError):
         estimate_icing_drag(1.0, 60.0, 0.0, 0.5, cfg)
+
+
+def test_non_finite_accretion_rate_raises():
+    cfg = IcingDragConfig(accretion_rate_coeff=float("nan"))
+    with pytest.raises(ValueError):
+        estimate_icing_drag(1.0, 60.0, 0.0, 0.5, cfg)
