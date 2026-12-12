@@ -311,6 +311,14 @@ def test_point_to_ellipse_distance_rejects_non_finite_semi_major() -> None:
         _point_to_ellipse_distance(DispersionEllipse(0, 0, float("inf"), 5, 0), 20, 0)
 
 
+def test_point_to_ellipse_distance_rejects_semi_major_below_axis_floor() -> None:
+    assert _point_to_ellipse_distance(DispersionEllipse(0, 0, 10, 5, 0), 20, 0) == pytest.approx(10)
+    for semi_major in (1e-12, 0.0, -1.0):
+        with pytest.raises(ValueError, match="semi_major_m must be at least 1e-9"):
+            _point_to_ellipse_distance(DispersionEllipse(0, 0, semi_major, 5, 0), 5e-10, 0)
+    assert _point_to_ellipse_distance(DispersionEllipse(0, 0, 1e-9, 5, 0), 5e-10, 0) == 0.0
+
+
 def test_point_to_ellipse_distance_rejects_non_finite_semi_minor() -> None:
     assert _point_to_ellipse_distance(DispersionEllipse(0, 0, 10, 5, 0), 0, 20) == pytest.approx(15.0)
     with pytest.raises(ValueError):
