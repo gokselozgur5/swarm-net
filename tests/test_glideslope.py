@@ -10,6 +10,7 @@ from swarm_net.glideslope import (
     GlideslopeConfig,
     GlideslopeController,
     GlideslopeError,
+    GoAroundStatus,
     compute_descent_rate_cmd,
     compute_flare_profile,
     compute_glideslope_error,
@@ -67,6 +68,18 @@ def test_descent_rate_rejects_non_finite_vertical_error() -> None:
     assert compute_descent_rate_cmd(_approach_error(2.0), cfg) == -2.6510423526567646
     with pytest.raises(ValueError, match="vertical_error_m must be finite"):
         compute_descent_rate_cmd(_approach_error(float("nan")), cfg, None)
+
+
+def test_go_around_rejects_non_finite_vertical_error() -> None:
+    cfg = GlideslopeConfig()
+    vel = Vec3(0.0, 0.0, 0.0)
+    assert evaluate_go_around(_approach_error(0.0), vel, False, cfg) == GoAroundStatus(False, None)
+    high = evaluate_go_around(_approach_error(6.0), vel, False, cfg)
+    assert high == GoAroundStatus(True, "vertical_error")
+    low = evaluate_go_around(_approach_error(-6.0), vel, False, cfg)
+    assert low == GoAroundStatus(True, "vertical_error")
+    with pytest.raises(ValueError, match="vertical_error_m must be finite"):
+        evaluate_go_around(_approach_error(float("nan")), vel, False, cfg)
 
 
 def test_exponential_flare_profile_transitions_smoothly_to_touchdown() -> None:
