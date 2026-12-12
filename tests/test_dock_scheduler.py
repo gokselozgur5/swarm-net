@@ -1,5 +1,7 @@
 """Unit tests for multi-UAV charging dock and turnaround scheduler."""
 
+import math
+
 import pytest
 
 from swarm_net.dock_scheduler import (
@@ -23,6 +25,18 @@ def test_validation_rejects_invalid_inputs() -> None:
         DockScheduler([])
     with pytest.raises(ValueError):
         DockScheduler(["pad-1", "pad-1"])
+
+
+def test_config_rejects_non_finite_schedule_inputs() -> None:
+    with pytest.raises(ValueError):
+        DockSchedulerConfig(charge_rate_pct_per_min=math.nan)
+    with pytest.raises(ValueError):
+        DockSchedulerConfig(landing_overhead_s=math.nan)
+    with pytest.raises(ValueError):
+        DockSchedulerConfig(swap_takeoff_overhead_s=math.inf)
+    est = estimate_turnaround(TurnaroundRequest("u", 20.0))
+    assert est.charge_time_s == 1800.0
+    assert est.target_soc_pct == 95.0
 
 
 def test_turnaround_time_estimation() -> None:
