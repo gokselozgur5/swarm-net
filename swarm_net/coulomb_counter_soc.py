@@ -23,6 +23,8 @@ class CoulombCounter:
             raise ValueError("coulombic_eff must be in (0, 1]")
         if not math.isfinite(initial_soc):
             raise ValueError("initial_soc must be finite")
+        if initial_soc > 1.0:
+            raise ValueError("initial_soc must be at most 1")
         self.config = config
         self.soc = max(0.0, min(1.0, initial_soc))
         self._prev_current_a: float | None = None
