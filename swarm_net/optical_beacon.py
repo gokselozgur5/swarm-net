@@ -190,6 +190,8 @@ def _binarize_samples(
     low, high = min(intensities), max(intensities)
     if 0.0 < low < 1e-9:
         raise ValueError("positive sample low intensity must be at least 1e-9")
+    if low == 0.0 and high / 1e-9 < config.min_contrast:
+        raise ValueError("zero dark level needs a bright pulse above the contrast floor")
     contrast = high / max(low, 1e-9)
     if contrast < config.min_contrast:
         return samples[0].timestamp_s, contrast, []
