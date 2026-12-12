@@ -31,6 +31,14 @@ def test_headwind_reduces_ground_roll() -> None:
     calm = compute_takeoff_roll(_base_cfg())
     windy = compute_takeoff_roll(_base_cfg(headwind_mps=5.0))
     assert windy.ground_roll_m < calm.ground_roll_m
+    assert windy.ground_roll_m == pytest.approx(19.839519988399672)
+
+
+def test_headwind_above_liftoff_airspeed_is_rejected() -> None:
+    equal = compute_takeoff_roll(_base_cfg(headwind_mps=16.709946464068192))
+    assert equal.ground_roll_m == 0.0
+    with pytest.raises(ValueError, match="headwind_mps must not exceed liftoff airspeed"):
+        compute_takeoff_roll(_base_cfg(headwind_mps=17.709946464068192))
 
 
 def test_rejects_invalid_and_insufficient_thrust() -> None:
