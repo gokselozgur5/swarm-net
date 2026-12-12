@@ -20,6 +20,7 @@ from swarm_net.sar_sweep import (
     resolve_track_spacing,
     select_sweep_mode,
     solve_wind_triangle,
+    _compile_sweep_plan,
 )
 
 
@@ -192,4 +193,28 @@ def test_replan_rejects_remaining_target_below_pod_floor() -> None:
             replan_remaining_sweep(
                 spec, prior, elapsed_s=0.0, updated_drift=drift, new_target_pod=target
             )
+
+
+def test_subthreshold_positive_segment_is_rejected() -> None:
+    spec = SweepSpec(Vec3(0, 0, 0), 100, 100, 20, 15)
+    drift = WindDrift()
+
+    def plan(d: float):
+        pts = [Vec3(0, 0, 50), Vec3(d, 0, 50)]
+        return _compile_sweep_plan(SweepMode.PARALLEL_TRACK, spec, drift, pts, 20.0)
+
+    zero = plan(0.0)
+    assert len(zero.legs) == 0
+    assert zero.metrics.total_distance_m == 0.0
+
+    near = plan(1.000001e-9)
+    assert len(near.legs) == 1
+    assert near.metrics.total_distance_m == 1.000001e-9
+
+    kept = plan(1e-8)
+    assert len(kept.legs) == 1
+    assert kept.metrics.total_distance_m == 1e-8
+
+    with pytest.raises(ValueError, match="segment length must exceed 1e-9"):
+        plan(1e-9)
 
