@@ -116,3 +116,23 @@ def test_filter_velocity_rejects_non_finite_inputs():
         cbf.filter_velocity((float("nan"), 0.0, 5.0), (1.0, 0.0, 0.0))
     with pytest.raises(ValueError, match="finite"):
         cbf.filter_velocity((0.0, 0.0, 5.0), (float("inf"), 0.0, 0.0))
+
+
+def test_project_halfspace_rejects_normal_squared_length_at_or_below_1e_12():
+    import pytest
+    from swarm_net.cbf_3d import project_halfspace
+
+    assert project_halfspace((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0) == (0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="normal length squared must exceed 1e-12"):
+        project_halfspace((0.0, 0.0, 0.0), (1e-6, 0.0, 0.0), 1.0)
+    n = math.sqrt(1.000001e-12)
+    assert project_halfspace((0.0, 0.0, 0.0), (n, 0.0, 0.0), 1.0) == (
+        999999.500000375,
+        0.0,
+        0.0,
+    )
+    assert project_halfspace((0.0, 0.0, 0.0), (1e-5, 0.0, 0.0), 1.0) == (
+        99999.99999999999,
+        0.0,
+        0.0,
+    )
