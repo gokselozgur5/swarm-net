@@ -132,7 +132,8 @@ def l1_los_guidance(
             axis = Vec3(1.0, 0.0, 0.0) if abs(u_v.x) < 0.9 else Vec3(0.0, 1.0, 0.0)
             ortho = _sub(axis, _scale(u_v, _dot(u_v, axis)))
             lat_dir = _scale(ortho, 1.0 / _norm(ortho))
-    a_raw = _scale(lat_dir, 2.0 * v_mag * v_mag / los_len)
+    denom = max(los_len, config.lookahead_distance_m * 0.25)
+    a_raw = _scale(lat_dir, 2.0 * v_mag * v_mag / denom)
     return GuidanceCommand(v_cmd, _clamp_norm(a_raw, config.max_accel_mps2), cte.error_m, lookahead, False)
 
 
