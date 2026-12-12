@@ -103,7 +103,7 @@ def validate_modem_params(params: LoRaModemParams) -> None:
         raise ValueError("bandwidth_hz must be finite and positive")
     if isinstance(params.coding_rate, bool) or not (1 <= params.coding_rate <= 4):
         raise ValueError("coding_rate must be an integer in [1, 4]")
-    if isinstance(params.preamble_symbols, bool) or params.preamble_symbols < 6:
+    if isinstance(params.preamble_symbols, bool) or not math.isfinite(params.preamble_symbols) or params.preamble_symbols < 6:
         raise ValueError("preamble_symbols must be at least 6")
     if isinstance(params.payload_bytes, bool) or params.payload_bytes < 0:
         raise ValueError("payload_bytes must be non-negative")
