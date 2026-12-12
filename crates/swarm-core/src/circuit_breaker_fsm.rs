@@ -95,6 +95,9 @@ impl CircuitBreakerFsm {
 
     /// Records a failed request, opening the circuit when threshold is reached.
     pub fn record_failure(&mut self, now_secs: f64) -> Result<(), CircuitBreakerError> {
+        if !now_secs.is_finite() {
+            return Err(CircuitBreakerError::NonFiniteTime);
+        }
         self.consecutive_failures = self.consecutive_failures.saturating_add(1);
         let should_open = match self.state {
             CircuitState::Closed => self.consecutive_failures >= self.config.failure_threshold,
