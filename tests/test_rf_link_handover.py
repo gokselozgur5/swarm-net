@@ -45,6 +45,13 @@ def test_hysteresis_and_ttt_prevent_ping_pong() -> None:
     assert d3.switched is True
 
 
+def test_equal_rssi_keeps_first_relay() -> None:
+    ctrl = RfLinkHandover()
+    d = ctrl.update([-70.0, -70.0], 0.1)
+    assert d.active_relay == 0
+    assert d.switched is True
+
+
 def test_all_relays_lost_resets_state() -> None:
     ctrl = RfLinkHandover()
     ctrl.update([-70.0, -80.0], 0.1)
