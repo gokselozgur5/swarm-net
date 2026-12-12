@@ -203,6 +203,9 @@ def latest_tx_end_s(records: Sequence[TxRecord]) -> Optional[float]:
     """Return the latest TX completion timestamp, or None when empty."""
     if not records:
         return None
+    for rec in records:
+        if not math.isfinite(rec.timestamp_s) or not math.isfinite(rec.airtime_s):
+            raise ValueError("timestamp_s and airtime_s must be finite")
     return max(rec.end_s for rec in records)
 
 
