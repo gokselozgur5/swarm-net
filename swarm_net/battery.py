@@ -81,6 +81,8 @@ class BatteryModel:
             raise ValueError("soc must be finite")
         if self.state.soc <= self.config.rth_soc_threshold:
             return True
+        if not math.isfinite(return_time_s):
+            raise ValueError("return_time_s must be finite")
         if return_time_s > 0.0:
             return self.remaining_flight_time_s(current_a) <= return_time_s
         return False
