@@ -32,8 +32,12 @@ class FaultRule:
 
     def is_active(self, now: float, target_id: Optional[str] = None) -> bool:
         """Return True if this rule applies at timestamp `now` for `target_id`."""
-        if not math.isfinite(now):
-            return False
+        if (
+            not math.isfinite(now)
+            or not math.isfinite(self.start_time)
+            or (self.duration is not None and not math.isfinite(self.duration))
+        ):
+            raise ValueError("fault window must be finite")
         if now < self.start_time:
             return False
         if self.duration is not None and now >= self.start_time + self.duration:
