@@ -2,6 +2,8 @@
 
 import unittest
 
+import pytest
+
 from swarm_net.avoidance import (
     AvoidanceConfig,
     _clamp,
@@ -72,6 +74,25 @@ class TestCollisionAvoidance(unittest.TestCase):
         bad = DroneState("d2", Vec3(float("nan"), 0.0, 0.0))
         vec = compute_separation_vector(me, [bad])
         self.assertEqual(vec, Vec3(0.0, 0.0, 0.0))
+
+
+def test_pairwise_repulsion_rejects_non_finite_safe_distance() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    neighbor = Vec3(1.0, 0.0, 0.0)
+    finite = compute_pairwise_repulsion(
+        origin,
+        neighbor,
+        AvoidanceConfig(safe_distance=5.0, repulsion_gain=1.5),
+    )
+    assert finite.x == -6.0
+    assert finite.y == 0.0
+    assert finite.z == 0.0
+    with pytest.raises(ValueError):
+        compute_pairwise_repulsion(
+            origin,
+            neighbor,
+            AvoidanceConfig(safe_distance=float("nan"), repulsion_gain=1.5),
+        )
 
 
 if __name__ == "__main__":
