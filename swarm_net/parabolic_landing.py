@@ -413,6 +413,8 @@ def _point_to_ellipse_distance(ellipse: DispersionEllipse, px: float, py: float)
     if ellipse.semi_major_m < 1e-9:
         raise ValueError("semi_major_m must be at least 1e-9")
     _require_finite(ellipse.semi_minor_m, "semi_minor_m")
+    if ellipse.semi_minor_m < 1e-9:
+        raise ValueError("semi_minor_m must be at least 1e-9")
     _require_finite(ellipse.center_x_m, "center_x_m")
     _require_finite(ellipse.center_y_m, "center_y_m")
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
