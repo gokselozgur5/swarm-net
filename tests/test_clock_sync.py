@@ -129,3 +129,11 @@ def test_drift_is_capped_at_500_ppm() -> None:
     est = estimate_skew_drift(samples)
     assert est.drift_rate == pytest.approx(500e-6, rel=1e-12)
     assert est.skew_ppm == pytest.approx(500.0, rel=1e-12)
+
+
+def test_exact_mad_consistency_keeps_boundary_offset() -> None:
+    offsets = [-1.0, 0.0, 0.0, 0.0, 1.0, 2.223901]
+    samples = [ClockSample(t_local=0.0, offset_s=offset_s, rtt_s=0.01) for offset_s in offsets]
+    inliers, rejected = reject_outliers(samples, max_rtt_s=1.0, mad_sigma=3.0, min_mad_floor_s=0.0)
+    assert len(inliers) == 6
+    assert rejected == []
