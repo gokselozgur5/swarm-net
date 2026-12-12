@@ -136,3 +136,15 @@ def test_project_halfspace_rejects_normal_squared_length_at_or_below_1e_12():
         0.0,
         0.0,
     )
+
+
+def test_clamp_speed_rejects_unclamped_speed_at_or_below_1e_12():
+    import pytest
+    from swarm_net.cbf_3d import clamp_speed
+
+    assert clamp_speed((0.0, 0.0, 0.0), 1e-15) == (0.0, 0.0, 0.0)
+    assert clamp_speed((1e-12, 0.0, 0.0), 15.0) == (1e-12, 0.0, 0.0)
+    with pytest.raises(ValueError, match="speed above max_speed must exceed 1e-12"):
+        clamp_speed((1e-12, 0.0, 0.0), 1e-15)
+    assert clamp_speed((1.000001e-12, 0.0, 0.0), 1e-15) == (1e-15, 0.0, 0.0)
+    assert clamp_speed((1e-11, 0.0, 0.0), 1e-15) == (1e-15, 0.0, 0.0)
