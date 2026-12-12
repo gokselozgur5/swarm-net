@@ -395,6 +395,9 @@ def replan_remaining_sweep(
         if not (0.0 < new_target_pod < 1.0):
             raise ValueError("new_target_pod must be in (0.0, 1.0)")
         if new_target_pod > earned_pod:
+            raw_target = 1.0 - (1.0 - new_target_pod) / (1.0 - earned_pod)
+            if raw_target < 1e-4:
+                raise ValueError("remaining pod target must be at least 1e-4")
             rem_target = max(1e-4, min(0.9999, 1.0 - (1.0 - new_target_pod) / (1.0 - earned_pod)))
     adapted = SweepSpec(
         spec.datum, spec.area_width_m, spec.area_height_m, spec.sweep_width_m,
