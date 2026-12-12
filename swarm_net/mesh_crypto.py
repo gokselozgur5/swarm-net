@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
 import hashlib
 import hmac
-import secrets
 import struct
+
+_U64_MAX = (1 << 64) - 1
 
 
 @dataclass(frozen=True)
@@ -21,7 +23,7 @@ class SignedFrame:
 
 
 class NonceWindow:
-    """Replay window: numeric high-water bitmap plus opaque nonce retention."""
+    """Replay window over monotonic u64 nonces."""
 
     def __init__(self, capacity: int = 1024) -> None:
         if capacity <= 0:
@@ -30,16 +32,16 @@ class NonceWindow:
         self._mask = (1 << capacity) - 1
         self._highest: int | None = None
         self._bitmap: int = 0
-        self._opaque_seen: dict[str, None] = {}
 
     def accept(self, nonce: str) -> bool:
-        """Record nonce and return False on replay or out-of-window reuse."""
+        """Record a u64 nonce and return False on replay or out-of-window reuse."""
         if not nonce or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in nonce):
             return False
-        try:
-            value = int(nonce)
-        except ValueError:
-            return self._accept_opaque(nonce)
+        if not nonce.isdigit():
+            return False
+        value = int(nonce)
+        if value > _U64_MAX:
+            return False
         return self._accept_numeric(value)
 
     def _accept_numeric(self, value: int) -> bool:
@@ -60,14 +62,6 @@ class NonceWindow:
         self._bitmap |= 1 << delta
         return True
 
-    def _accept_opaque(self, nonce: str) -> bool:
-        if nonce in self._opaque_seen:
-            return False
-        if len(self._opaque_seen) >= self._capacity:
-            del self._opaque_seen[next(iter(self._opaque_seen))]
-        self._opaque_seen[nonce] = None
-        return True
-
 
 class MeshCrypto:
     """Signs and verifies mesh frames with HMAC-SHA256 and key rotation."""
@@ -84,7 +78,8 @@ class MeshCrypto:
         self._keys: dict[str, bytes] = {key_id: secret}
         self._previous_key_id: str | None = None
         self._window_capacity = window_capacity
-        self._windows: dict[tuple[str, str], NonceWindow] = {}
+        self._windows: OrderedDict[tuple[str, str], NonceWindow] = OrderedDict()
+        self._next_nonce = 0
 
     def rotate_key(self, new_key_id: str, new_secret: bytes) -> None:
         """Promote a new active key while retaining only the previous key."""
@@ -106,7 +101,13 @@ class MeshCrypto:
 
     def sign(self, payload: bytes, nonce: str | None = None, sender_id: str = "") -> SignedFrame:
         """Sign payload using the active key, sender id, and a fresh or provided nonce."""
-        frame_nonce = nonce if nonce is not None else secrets.token_hex(16)
+        if nonce is None:
+            if self._next_nonce > _U64_MAX:
+                raise ValueError("nonce counter exhausted")
+            frame_nonce = str(self._next_nonce)
+            self._next_nonce += 1
+        else:
+            frame_nonce = nonce
         secret = self._keys[self._active_key_id]
         mac = self._compute_mac(secret, self._active_key_id, sender_id, frame_nonce, payload)
         return SignedFrame(self._active_key_id, frame_nonce, payload, mac, sender_id)
@@ -119,9 +120,15 @@ class MeshCrypto:
         expected = self._compute_mac(secret, frame.key_id, frame.sender_id, frame.nonce, frame.payload)
         if not hmac.compare_digest(expected, frame.mac):
             return False
-        window = self._windows.setdefault(
-            (frame.key_id, frame.sender_id), NonceWindow(capacity=self._window_capacity)
-        )
+        key = (frame.key_id, frame.sender_id)
+        window = self._windows.get(key)
+        if window is None:
+            while len(self._windows) >= self._window_capacity:
+                self._windows.popitem(last=False)
+            window = NonceWindow(capacity=self._window_capacity)
+            self._windows[key] = window
+        else:
+            self._windows.move_to_end(key)
         return window.accept(frame.nonce)
 
     @staticmethod
