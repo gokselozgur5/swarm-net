@@ -125,3 +125,9 @@ def test_hop_margin_db_rejects_non_finite_path_loss_exp() -> None:
     with pytest.raises(ValueError):
         hop_margin_db(100.0, ChainConfig(path_loss_exp=float("nan")))
 
+
+def test_hop_margin_db_rejects_non_finite_tx_power_dbm() -> None:
+    assert hop_margin_db(100.0, ChainConfig()) == 21.0
+    with pytest.raises(ValueError):
+        hop_margin_db(100.0, ChainConfig(tx_power_dbm=float("nan")))
+
