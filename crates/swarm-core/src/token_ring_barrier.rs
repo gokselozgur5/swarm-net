@@ -41,6 +41,9 @@ impl TokenRingBarrier {
         if !config.timeout_sec.is_finite() || config.timeout_sec <= 0.0 {
             return Err(BarrierError::InvalidTimeout);
         }
+        if !start_time_sec.is_finite() {
+            return Err(BarrierError::NonFiniteClock);
+        }
         Ok(Self {
             config,
             phase: 0,
@@ -61,16 +64,22 @@ impl TokenRingBarrier {
 
     /// Records a node arrival and evaluates whether the barrier releases.
     pub fn arrive(&mut self, node_id: u32, now_sec: f64) -> Result<BarrierState, BarrierError> {
+        if !now_sec.is_finite() {
+            return Err(BarrierError::NonFiniteClock);
+        }
         self.arrived.insert(node_id);
         let state = self.poll(now_sec)?;
         if state != BarrierState::Waiting {
-            self.advance_phase(now_sec);
+            self.advance_phase(now_sec)?;
         }
         Ok(state)
     }
 
     /// Checks whether quorum or timeout has been reached without adding an arrival.
     pub fn poll(&self, now_sec: f64) -> Result<BarrierState, BarrierError> {
+        if !now_sec.is_finite() {
+            return Err(BarrierError::NonFiniteClock);
+        }
         if self.arrived.len() >= self.config.quorum_size {
             return Ok(BarrierState::ReleasedByQuorum);
         }
@@ -81,10 +90,14 @@ impl TokenRingBarrier {
     }
 
     /// Advances to the next phase and clears arrived nodes.
-    pub fn advance_phase(&mut self, now_sec: f64) {
+    pub fn advance_phase(&mut self, now_sec: f64) -> Result<(), BarrierError> {
+        if !now_sec.is_finite() {
+            return Err(BarrierError::NonFiniteClock);
+        }
         self.phase += 1;
         self.arrived.clear();
         self.phase_start_sec = now_sec;
+        Ok(())
     }
 }
 
