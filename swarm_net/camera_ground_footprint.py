@@ -34,7 +34,8 @@ def validate_camera_spec(spec: CameraSpec) -> None:
     dims = (spec.focal_length_mm, spec.sensor_width_mm, spec.sensor_height_mm)
     if any(not math.isfinite(v) or v <= 0.0 for v in dims):
         raise ValueError("camera focal length and sensor dimensions must be finite and positive")
-    if spec.image_width_px <= 0 or spec.image_height_px <= 0:
+    pixels = (spec.image_width_px, spec.image_height_px)
+    if any(not math.isfinite(px) or px <= 0 for px in pixels):
         raise ValueError("image pixel dimensions must be positive")
 
 
