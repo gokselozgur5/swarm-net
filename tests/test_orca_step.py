@@ -168,3 +168,13 @@ def test_clamp_norm_rejects_non_finite_max_norm() -> None:
     assert _clamp_norm(Vec3(3, 0, 0), 0.0) == Vec3(0.0, 0.0, 0.0)
     with pytest.raises(ValueError, match="max_norm must be finite"):
         _clamp_norm(Vec3(3, 0, 0), float("nan"))
+
+
+def test_horizon_below_tau_floor_is_rejected() -> None:
+    me = AgentState(Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(1, 0, 0), 0.5, 2.0)
+    neighbor = AgentState(Vec3(2, 0, 0), Vec3(0, 0, 0), Vec3(0, 0, 0), 0.5, 2.0)
+    assert orca_step(me, [neighbor], 3.0).x == pytest.approx(0.33333333333333326)
+    for horizon in (1e-6, 0.0, -1.0):
+        with pytest.raises(ValueError, match="horizon must be at least 1e-3"):
+            orca_step(me, [neighbor], horizon)
+    assert orca_step(me, [neighbor], 1e-3).x == 1.0
