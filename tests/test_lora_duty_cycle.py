@@ -9,6 +9,7 @@ from swarm_net.lora_duty_cycle import (
     LoRaDutyCycleRegulator,
     LoRaModemParams,
     compute_airtime,
+    compute_time_on_air_s,
     validate_duty_config,
     validate_modem_params,
 )
@@ -32,6 +33,14 @@ def test_validation_rejects_invalid_modem_and_duty_configs() -> None:
     for bad in bad_cfgs:
         with pytest.raises(ValueError):
             validate_duty_config(bad)
+
+
+def test_compute_time_on_air_s_rejects_non_finite_preamble_symbols() -> None:
+    assert compute_time_on_air_s(LoRaModemParams()) == 0.051455999999999995
+    with pytest.raises(ValueError):
+        compute_time_on_air_s(LoRaModemParams(preamble_symbols=float("nan")))
+    with pytest.raises(ValueError):
+        validate_modem_params(LoRaModemParams(preamble_symbols=5))
 
 
 def test_semtech_airtime_sf7_through_sf12_and_ldro() -> None:
