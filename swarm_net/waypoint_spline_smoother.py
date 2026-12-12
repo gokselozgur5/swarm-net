@@ -83,6 +83,8 @@ def smooth_waypoints(
         for _ in range(max(cfg.iterations, 1)):
             pts = _chaikin_pass(pts)
     else:
+        if cfg.subdivisions < 2:
+            raise ValueError("subdivisions must be at least 2")
         pts = _catmull_rom_pass(pts, cfg.subdivisions)
     for _ in range(4):
         changed = False
