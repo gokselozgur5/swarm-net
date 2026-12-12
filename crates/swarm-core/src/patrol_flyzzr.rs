@@ -1102,6 +1102,17 @@ mod tests {
     }
 
     #[test]
+    fn a_near_flyzzr_does_not_close_faster_than_the_step() {
+        let mut near = fitting();
+        near.flyzzr_x_m = 412.8;
+        near.flyzzr_y_m = 52.0;
+        near.flyzzr_dt_s = 33.8;
+        let out = patrol_flyzzr(&gate(), &score(), &near, &[juicy()]).unwrap();
+        assert!((out.speed_mps - 4.0).abs() < 1e-12);
+        assert!(out.closure_mps.abs() <= out.speed_mps + 1e-12);
+    }
+
+    #[test]
     fn a_leg_that_does_not_fit_stays_on_the_flyzzq_pose() {
         let mut order = sample(
             2.0, 28.0, 1.0, 1.0, 1.0, 38.0, 1.0, 1.0, 1.0, 48.0, 1.0, 1.0, 1.0, 58.0, 1.0, 1.0,
