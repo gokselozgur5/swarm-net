@@ -1,4 +1,6 @@
 import math
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.coulomb_counter_soc import CoulombCounter, CoulombCounterConfig
@@ -44,3 +46,13 @@ def test_rest_blend_rejects_non_finite_rest_current() -> None:
         cc.step(0.0, 1.0, ocv_soc=0.5)
     finite = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, ocv_soc=0.5)
     assert finite == 0.9249999999999999
+
+
+def test_rest_blend_rejects_negative_rest_current() -> None:
+    locked = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, 0.5)
+    assert locked == 0.9249999999999999
+    zero = CoulombCounter(replace(CoulombCounterConfig(), rest_current_a=0.0), 1.0)
+    assert zero.step(0.0, 1.0, 0.5) == 0.9249999999999999
+    negative = CoulombCounter(replace(CoulombCounterConfig(), rest_current_a=-1.0), 1.0)
+    with pytest.raises(ValueError, match="rest_current_a must be non-negative"):
+        negative.step(0.0, 1.0, 0.5)
