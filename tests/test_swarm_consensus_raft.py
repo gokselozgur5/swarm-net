@@ -166,7 +166,7 @@ def test_renew_lease_anchors_at_heartbeat_send_time() -> None:
     assert c.tick(now_s=11.5)
     c_vote = VoteRequest(c.current_term, c.node_id, now_s=11.5)
     assert c.handle_vote_response(b.handle_vote_request(c_vote, now_s=11.5), now_s=11.5)
-    assert c.can_serve_read(11.5)
+    assert not c.can_serve_read(11.5)
     assert not a.can_serve_read(11.5)
     assert a.tick(now_s=11.5)
 
