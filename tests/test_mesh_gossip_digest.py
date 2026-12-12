@@ -26,3 +26,13 @@ def test_computes_pull_and_push_deltas_and_merges() -> None:
 
     local.merge_remote(remote)
     assert local.entries == {"a": 2, "b": 4, "c": 5, "d": 3}
+
+
+def test_nan_version_rejected_and_stale_local_pulls_key() -> None:
+    remote = GossipDigest.from_entries([DigestEntry("k", 2)])
+    with pytest.raises(ValueError, match="version must be finite"):
+        GossipDigest.from_entries([DigestEntry("k", float("nan"))]).compute_delta(remote)
+    local = GossipDigest.from_entries([DigestEntry("k", 1)])
+    delta = local.compute_delta(remote)
+    assert delta.pull_keys == ["k"]
+    assert delta.push_keys == []
