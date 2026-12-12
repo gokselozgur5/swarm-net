@@ -115,9 +115,12 @@ def _stopped(radius: float, pref: Vec3, max_speed: float) -> AgentState:
 
 def test_coincident_agents_separate_along_unit_x() -> None:
     neighbor = AgentState(
+        Vec3(1.0, 2.0, 3.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0), 0.5, 2.0
+    )
+    agent = AgentState(
         Vec3(1.0, 2.0, 3.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.5, 2.0
     )
-    velocity = orca_step(neighbor, [neighbor], 1.0)
+    velocity = orca_step(agent, [neighbor], 1.0)
     assert velocity == Vec3(-2.0, 0.0, 0.0)
 
 

@@ -241,6 +241,13 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
         }
         let rel_pos = n.pos.sub(agent.pos);
         let dist_sq = rel_pos.dot(rel_pos);
+        if dist_sq < 1e-18
+            && n.vel == agent.vel
+            && n.pref_vel == agent.pref_vel
+            && n.radius == agent.radius
+        {
+            continue;
+        }
         let min_sep = agent.radius + n.radius;
         let (dist, dir, rel_vel) = if dist_sq < 1e-18 {
             (0.0, Vec3::new(1.0, 0.0, 0.0), agent.vel.sub(n.vel))
@@ -417,10 +424,10 @@ mod tests {
 
     #[test]
     fn coincident_agents_separate_along_unit_x() {
-        let mut neighbor = stopped(0.5, Vec3::new(0.0, 0.0, 0.0), 2.0);
+        let mut neighbor = stopped(0.5, Vec3::new(0.0, 1.0, 0.0), 2.0);
         neighbor.pos = Vec3::new(1.0, 2.0, 3.0);
         let mut agent = neighbor;
-        agent.max_speed = 2.0;
+        agent.pref_vel = Vec3::new(0.0, 0.0, 0.0);
         let velocity = orca_step(&agent, &[neighbor], 1.0);
         assert_eq!(velocity, Vec3::new(-2.0, 0.0, 0.0));
     }
