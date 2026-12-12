@@ -369,3 +369,28 @@ def test_history_limit_rejects_non_finite_and_keeps_measured_bounds() -> None:
     assert _imu_history_len(None) == 2
     with pytest.raises(ValueError):
         _imu_history_len(float("nan"))
+
+
+def test_recover_streak_rejects_non_finite_and_keeps_measured_heartbeat() -> None:
+    policy = SubsystemPolicy(
+        "nav",
+        timeout_s=2.0,
+        deadman_timeout_s=4.0,
+        escalation_ladder=(RecoveryAction.WARN,),
+        recover_streak=2,
+    )
+    wd = SwarmWatchdog()
+    wd.register_subsystem("uav-2", policy, timestamp_s=0.0)
+    wd.evaluate(4.5)
+    snap = wd.heartbeat("uav-2", "nav", timestamp_s=5.0)
+    assert snap.health == SubsystemHealth.DEAD
+    assert snap.clean_streak == 1
+    assert snap.recovery_count == 0
+    with pytest.raises(ValueError):
+        SubsystemPolicy(
+            "nav",
+            timeout_s=2.0,
+            deadman_timeout_s=4.0,
+            escalation_ladder=(RecoveryAction.WARN,),
+            recover_streak=float("nan"),
+        )
