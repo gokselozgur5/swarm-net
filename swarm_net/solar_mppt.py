@@ -186,6 +186,8 @@ def pv_power_at_voltage(v_pv: float, p_mpp: float, v_mp: float, v_oc: float) -> 
     """Evaluate unimodal PV power-voltage curve peaking at (v_mp, p_mpp)."""
     if not math.isfinite(v_oc):
         raise ValueError("v_oc must be finite")
+    if not math.isfinite(v_pv):
+        raise ValueError("v_pv must be finite")
     if not (0.0 < v_mp < v_oc) or p_mpp <= 0.0 or v_pv <= 0.0 or v_pv >= v_oc:
         return 0.0
     if v_pv <= v_mp:
