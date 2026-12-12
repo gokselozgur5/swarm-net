@@ -150,3 +150,14 @@ def test_enter_confirm_samples_must_be_finite() -> None:
         MagneticReference(50000, 0, 0), cfg,
     ).update_ned(100000, 0, 0, 0.1)
     assert status.mag_rejected is True
+
+
+def test_exit_confirm_samples_must_be_finite() -> None:
+    with pytest.raises(ValueError):
+        MagneticAnomalyConfig(exit_confirm_samples=float("nan"))
+    cfg = MagneticAnomalyConfig(
+        enter_confirm_samples=1, min_reject_dwell_s=0.0, exit_confirm_samples=1,
+    )
+    det = MagneticAnomalyDetector(MagneticReference(50000, 0, 0), cfg)
+    assert det.update_ned(100000, 0, 0, 0.1).mag_rejected is True
+    assert det.update_ned(50000, 0, 0, 0.1).mag_rejected is False
