@@ -15,6 +15,14 @@ def test_rejects_invalid_params(fs: float, fc: float) -> None:
         ButterworthBiquad(fs, fc)
 
 
+def test_step_rejects_nan_and_locks_first_finite_gain() -> None:
+    fresh = ButterworthBiquad(sample_rate_hz=100.0, cutoff_hz=10.0)
+    assert fresh.step(1.0) == 0.06745527388907191
+    nan_input = ButterworthBiquad(sample_rate_hz=100.0, cutoff_hz=10.0)
+    with pytest.raises(ValueError):
+        nan_input.step(float("nan"))
+
+
 def test_dc_unity_gain_and_reset() -> None:
     filt = ButterworthBiquad(1000.0, 50.0)
     first = filt.step(1.0)
