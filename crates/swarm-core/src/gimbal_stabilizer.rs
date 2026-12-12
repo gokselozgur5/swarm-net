@@ -595,4 +595,23 @@ mod tests {
         g.reset();
         assert_eq!(g.current_angles(), EulerAngles::default());
     }
+
+    #[test]
+    fn near_vertical_pitch_keeps_roll() {
+        let pitch = (1.0 - 5e-10_f64).asin();
+        let desired = EulerAngles {
+            roll_rad: 0.4,
+            pitch_rad: pitch,
+            yaw_rad: 0.2,
+        };
+        let body = EulerAngles {
+            roll_rad: 0.0,
+            pitch_rad: 0.0,
+            yaw_rad: 0.0,
+        };
+        let got = compensate_attitude(body, desired).unwrap();
+        assert!((got.roll_rad - 0.4).abs() < 1e-9);
+        assert!((got.pitch_rad - pitch).abs() < 1e-9);
+        assert!((got.yaw_rad - 0.2).abs() < 1e-9);
+    }
 }
