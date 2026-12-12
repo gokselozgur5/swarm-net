@@ -3,6 +3,7 @@ import math
 import pytest
 
 from swarm_net.accel_six_point_cal import (
+    AccelCal,
     AccelSample,
     SixPointSamples,
     calibrate,
@@ -57,3 +58,12 @@ def test_nominal_bias_scale_correct_and_residual() -> None:
     near(corrected.y, -0.3002035714285709)
     near(corrected.z, -0.2001357142857148)
     near(gravity_residual(corrected, G), 0.006634909291644675)
+
+
+def test_correct_rejects_non_finite_sample() -> None:
+    """A NaN sample component must not pass through bias and scale."""
+    cal = AccelCal(0.0, 0.0, 0.0, 1.0, 1.0, 1.0)
+    finite = correct(cal, AccelSample(9.81, 0.0, 0.0))
+    assert finite == AccelSample(x=9.81, y=0.0, z=0.0)
+    with pytest.raises(ValueError):
+        correct(cal, AccelSample(float("nan"), 0.0, 0.0))
