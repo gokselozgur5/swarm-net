@@ -117,6 +117,8 @@ def l1_los_guidance(
     """Compute 3D L1 Line-of-Sight velocity and acceleration commands."""
     if not math.isfinite(config.lookahead_distance_m) or config.lookahead_distance_m <= 0.0:
         raise ValueError("lookahead_distance_m must be positive")
+    if not math.isfinite(config.max_accel_mps2) or config.max_accel_mps2 <= 0.0:
+        raise ValueError("max_accel_mps2 must be positive")
     if not (
         _components_finite(pos)
         and _components_finite(vel)
