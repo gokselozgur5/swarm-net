@@ -72,6 +72,14 @@ def test_non_finite_telemetry_rejected(sample: ThermalSample) -> None:
         controller.step(sample)
 
 
+def test_max_altitude_rejects_nan_and_keeps_cruise_at_ceiling() -> None:
+    sample = ThermalSample(x=0.0, y=0.0, altitude_m=500.0, vertical_speed_mps=1.0, airspeed_mps=35.0)
+    command = SoaringController(max_altitude_m=400.0).step(sample)
+    assert command.mode == SoarMode.CRUISE
+    with pytest.raises(ValueError):
+        SoaringController(max_altitude_m=float("nan"))
+
+
 def test_orbit_radius_rejects_nan_and_keeps_finite_turn_rate() -> None:
     sample = ThermalSample(x=0.0, y=0.0, altitude_m=100.0, vertical_speed_mps=1.0, airspeed_mps=35.0)
     command = SoaringController(orbit_radius_m=35.0).step(sample)
