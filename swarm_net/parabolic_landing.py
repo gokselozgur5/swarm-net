@@ -326,6 +326,7 @@ class HazardCircleZone:
 
     def clearance_from(self, x_m: float, y_m: float) -> float:
         """Return signed outward clearance in meters (>= 0 outside hazard)."""
+        _require_finite(x_m, "x_m")
         return math.hypot(x_m - self.center_x_m, y_m - self.center_y_m) - self.radius_m
 
 
