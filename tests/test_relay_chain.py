@@ -8,6 +8,7 @@ from swarm_net.relay_chain import (
     ChainConfig,
     Point3D,
     distance_3d,
+    hop_margin_db,
     plan_relay_chain,
     required_relays,
 )
@@ -103,4 +104,12 @@ def test_plan_relay_chain_rejects_non_finite_config() -> None:
     finally:
         signal.alarm(0)
         signal.signal(signal.SIGALRM, previous)
+
+
+def test_hop_margin_db_rejects_nan_distance() -> None:
+    cfg = ChainConfig()
+    assert hop_margin_db(100.0, cfg) == 21.0
+    assert hop_margin_db(1.0, cfg) == 65.0
+    with pytest.raises(ValueError):
+        hop_margin_db(float("nan"), cfg)
 
