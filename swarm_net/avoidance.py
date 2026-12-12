@@ -39,6 +39,8 @@ def _magnitude(v: Vec3) -> float:
 
 def _clamp(v: Vec3, max_norm: float) -> Vec3:
     """Clamp vector magnitude to max_norm."""
+    if not math.isfinite(max_norm):
+        raise ValueError("max_norm must be finite")
     norm = _magnitude(v)
     if norm <= max_norm or norm == 0.0:
         return v
