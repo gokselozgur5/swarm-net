@@ -55,6 +55,8 @@ class BatteryFailsafeFsm:
         return self._sag_timer_sec
 
     def classify(self, voltage_v: float) -> BatteryStage:
+        if not math.isfinite(voltage_v):
+            raise ValueError("voltage_v must be finite")
         if voltage_v <= self._config.emergency_cutoff_v:
             return BatteryStage.EMERGENCY_CUTOFF
         if voltage_v <= self._config.critical_land_v:
