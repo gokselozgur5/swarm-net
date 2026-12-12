@@ -187,6 +187,7 @@ class DispersionEllipse:
         _require_finite(self.orientation_rad, "orientation_rad")
         _require_finite(self.center_x_m, "center_x_m")
         _require_finite(self.center_y_m, "center_y_m")
+        _require_finite(x_m, "x_m")
         dx = x_m - self.center_x_m
         dy = y_m - self.center_y_m
         cos_a, sin_a = math.cos(self.orientation_rad), math.sin(self.orientation_rad)
