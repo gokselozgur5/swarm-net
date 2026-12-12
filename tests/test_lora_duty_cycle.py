@@ -8,10 +8,12 @@ from swarm_net.lora_duty_cycle import (
     DutyDenialReason,
     LoRaDutyCycleRegulator,
     LoRaModemParams,
+    TxRecord,
     compute_airtime,
     compute_time_on_air_s,
     validate_duty_config,
     validate_modem_params,
+    window_used_airtime_s,
 )
 
 
@@ -33,6 +35,13 @@ def test_validation_rejects_invalid_modem_and_duty_configs() -> None:
     for bad in bad_cfgs:
         with pytest.raises(ValueError):
             validate_duty_config(bad)
+
+
+def test_window_used_airtime_s_rejects_non_finite_timestamp() -> None:
+    assert window_used_airtime_s([TxRecord(0.0, 10.0, 16, 7)], 100.0, 3600.0) == 10.0
+    assert window_used_airtime_s([], 100.0, 3600.0) == 0
+    with pytest.raises(ValueError):
+        window_used_airtime_s([TxRecord(float("nan"), 10.0, 16, 7)], 100.0, 3600.0)
 
 
 def test_compute_time_on_air_s_rejects_non_finite_preamble_symbols() -> None:
