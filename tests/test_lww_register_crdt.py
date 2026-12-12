@@ -56,3 +56,13 @@ def test_merge_is_commutative_associative_and_idempotent() -> None:
     ab_c.merge(ab_c)
     assert ab_c.get("x") is None
     assert ab_c.get("y") == 9
+
+
+def test_set_rejects_non_finite_timestamp() -> None:
+    reg: LwwRegisterMap[str] = LwwRegisterMap("n")
+    reg.set("k", "A", 1)
+    with pytest.raises(ValueError):
+        reg.set("k", "B", float("nan"))
+    assert reg.get("k") == "A"
+    reg.set("k", "B", 2)
+    assert reg.get("k") == "B"
