@@ -76,7 +76,11 @@ pub fn find_correspondences(
             let dx = sp.x - tp.x;
             let dy = sp.y - tp.y;
             let d2 = dx * dx + dy * dy;
-            if d2 <= best_d2 {
+            let keep = match best_tp {
+                None => d2 <= best_d2,
+                Some(_) => d2 < best_d2,
+            };
+            if keep {
                 best_d2 = d2;
                 best_tp = Some(tp);
             }
