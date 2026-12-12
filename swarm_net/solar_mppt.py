@@ -172,6 +172,8 @@ def cell_temperature_c(ambient_temp_c: float, poa_wm2: float, noct_temp_c: float
         raise ValueError("ambient_temp_c must be finite")
     if not math.isfinite(poa_wm2):
         raise ValueError("poa_wm2 must be finite")
+    if not math.isfinite(noct_temp_c):
+        raise ValueError("noct_temp_c must be finite")
     return ambient_temp_c + (noct_temp_c - 20.0) * (max(0.0, poa_wm2) / 800.0)
 
 
