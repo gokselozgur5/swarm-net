@@ -1,6 +1,8 @@
 """Unit tests for wake vortex and rotor wash separation guard."""
 
 import math
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.wake_turbulence import (
@@ -134,3 +136,19 @@ def test_recommend_wake_separation_rejects_non_finite_velocity() -> None:
     assert nominal.severity == WakeSeverity.NOMINAL
     assert nominal.action == WakeAdvisoryAction.CLEAR
     assert nominal.reason == "separation_safe"
+
+
+def test_hover_wash_rejects_sink_below_age_floor() -> None:
+    source = WakeSourceState("s", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 4.5, 1.0)
+    follower = FollowerState("f", (0.0, 0.0, -10.0))
+    slow = replace(WakeTurbulenceConfig(), downwash_sink_mps=1.2)
+    geom = compute_wake_cone_geometry(source, follower, slow)
+    assert geom.wake_age_s == pytest.approx(8.333333333333334)
+    assert geom.is_hover_wash is True
+    for sink in (0.1, 0.0):
+        cfg = replace(WakeTurbulenceConfig(), downwash_sink_mps=sink)
+        with pytest.raises(ValueError, match="downwash_sink_mps must be at least 0.5"):
+            compute_wake_cone_geometry(source, follower, cfg)
+    floor = replace(WakeTurbulenceConfig(), downwash_sink_mps=0.5)
+    aged = compute_wake_cone_geometry(source, follower, floor)
+    assert aged.wake_age_s == 20.0
