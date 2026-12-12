@@ -33,6 +33,8 @@ class AStarConfig:
             raise ValueError(
                 f"resolution must be finite and positive, got {self.resolution}"
             )
+        if not math.isfinite(self.min_z):
+            raise ValueError(f"min_z must be finite, got {self.min_z}")
         if not math.isfinite(self.max_z):
             raise ValueError(f"max_z must be finite, got {self.max_z}")
 
