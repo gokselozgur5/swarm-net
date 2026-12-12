@@ -54,6 +54,18 @@ def test_non_finite_tether_position_raises() -> None:
         compute_wind_drag_n(10.0, anchor, Vec3(float("nan"), 0.0, 0.0), Vec3(0.0, 5.0, 0.0))
 
 
+def test_non_finite_tether_length_raises() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(10.0, 0.0, 0.0)
+    wind = Vec3(0.0, 5.0, 0.0)
+    with pytest.raises(ValueError):
+        compute_wind_drag_n(float("nan"), anchor, drone, wind)
+    cross = compute_wind_drag_n(10.0, anchor, drone, wind)
+    assert math.isclose(cross, 0.67375, rel_tol=1e-6)
+    assert compute_wind_drag_n(0.0, anchor, drone, wind) == 0.0
+    assert compute_wind_drag_n(-1.0, anchor, drone, wind) == 0.0
+
+
 def test_catenary_sag_and_wind_tension_increase() -> None:
     anchor = Vec3(0.0, 0.0, 1.0)
     drone = Vec3(20.0, 0.0, 21.0)
