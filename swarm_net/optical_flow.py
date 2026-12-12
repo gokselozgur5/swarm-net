@@ -45,6 +45,8 @@ def estimate_velocity(sample: OpticalFlowSample) -> tuple[float, float]:
     """Convert compensated angular flow and altitude into m/s velocity."""
     if not math.isfinite(sample.altitude_m):
         raise ValueError("altitude_m must be finite")
+    if sample.altitude_m < 0.0:
+        raise ValueError("altitude_m must be non-negative")
     if math.isnan(sample.flow_x_rad_s):
         raise ValueError("flow_x_rad_s must be finite")
     if math.isnan(sample.flow_y_rad_s):
