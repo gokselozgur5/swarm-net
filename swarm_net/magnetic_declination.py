@@ -141,6 +141,8 @@ def geodetic_to_geocentric(lat_deg: float, alt_km: float) -> tuple[float, float,
 
 def schmidt_legendre(max_n: int, colat_rad: float) -> tuple[list[list[float]], list[list[float]]]:
     """Compute Schmidt quasi-normalized P_n^m(cos theta) and dP_n^m/dtheta up to max_n."""
+    if not math.isfinite(colat_rad):
+        raise ValueError("colat_rad must be finite")
     c, s = math.cos(colat_rad), math.sin(colat_rad)
     p = [[0.0] * (n + 1) for n in range(max_n + 1)]
     dp = [[0.0] * (n + 1) for n in range(max_n + 1)]
