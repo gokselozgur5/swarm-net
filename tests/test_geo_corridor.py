@@ -5,6 +5,7 @@ import pytest
 from swarm_net.geo_corridor import (
     CorridorSpec,
     GeoCorridorManager,
+    _altitude_allowed,
     corridor_contains_point,
     corridors_conflict,
     point_to_segment_distance,
@@ -157,5 +158,22 @@ def test_corridor_spec_rejects_non_finite_bounds() -> None:
             CorridorSpec(p0, p1, radius_m=10.0, t_start=0.0, t_end=10.0, min_alt_m=bad)
         with pytest.raises(ValueError):
             CorridorSpec(p0, p1, radius_m=10.0, t_start=0.0, t_end=10.0, max_alt_m=bad)
+
+
+def test_altitude_allowed_rejects_non_finite() -> None:
+    c = CorridorSpec(
+        Vec3(0, 0, 0),
+        Vec3(10, 0, 0),
+        radius_m=5.0,
+        t_start=0.0,
+        t_end=1.0,
+        min_alt_m=0.0,
+        max_alt_m=100.0,
+    )
+    assert _altitude_allowed(c, 10, 20) is True
+    assert _altitude_allowed(c, -1, 20) is False
+    assert _altitude_allowed(c, 10, 200) is False
+    with pytest.raises(ValueError, match="altitudes must be finite"):
+        _altitude_allowed(c, float("nan"), 20)
 
 
