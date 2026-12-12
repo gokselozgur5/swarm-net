@@ -30,3 +30,15 @@ def test_guards_empty_path_and_invalid_inputs() -> None:
         compute_pure_pursuit((math.nan, 0.0), 0.0, 1.0, [(1.0, 0.0)], cfg)
     with pytest.raises(ValueError, match="speed"):
         compute_pure_pursuit((0.0, 0.0), 0.0, -1.0, [(1.0, 0.0)], cfg)
+
+
+def test_rejects_non_finite_config_before_clamp() -> None:
+    path = [(1.0, 0.0)]
+    for cfg in (
+        PurePursuitConfig(max_curvature=math.nan),
+        PurePursuitConfig(max_lookahead_m=math.inf),
+        PurePursuitConfig(base_lookahead_m=math.nan),
+        PurePursuitConfig(lookahead_gain_s=math.nan),
+    ):
+        with pytest.raises(ValueError, match="lookahead or curvature"):
+            compute_pure_pursuit((0.0, 0.0), 0.0, 1.0, path, cfg)
