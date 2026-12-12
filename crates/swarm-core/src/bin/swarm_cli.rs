@@ -237,6 +237,35 @@ pub fn render_radar_frame(drones: &[DemoDrone], step: usize) -> String {
     format!("[radar step={step:02}]\n{body}")
 }
 
+fn local_to_cot_point(pos: Vec3) -> CotPoint {
+    const EARTH_RADIUS_M: f64 = 6_378_137.0;
+    let lat_rad = 41.0082_f64.to_radians();
+    let d_lat = (pos.y / EARTH_RADIUS_M).to_degrees();
+    let cos_lat = lat_rad.cos();
+    let d_lon = if cos_lat.abs() < 1e-12 {
+        0.0
+    } else {
+        (pos.x / (EARTH_RADIUS_M * cos_lat)).to_degrees()
+    };
+    CotPoint {
+        lat: 41.0082 + d_lat,
+        lon: 28.9784 + d_lon,
+        hae: 120.0 + pos.z,
+    }
+}
+
+fn cot_timestamp(offset_ms: u64) -> String {
+    let total_s = offset_ms / 1000;
+    let (frac, second, minute) = (offset_ms % 1000, total_s % 60, (total_s / 60) % 60);
+    format!(
+        "2026-12-04T{:02}:{:02}:{:02}.{:03}Z",
+        9 + total_s / 3600,
+        minute,
+        second,
+        frac
+    )
+}
+
 /// Run the full 8-drone demo mission and return structured telemetry.
 pub fn run_demo_mission() -> DemoReport {
     let mut drones = init_demo_drones();
@@ -259,17 +288,16 @@ pub fn run_demo_mission() -> DemoReport {
         }
     }
 
-    let point = CotPoint {
-        lat: 41.0082,
-        lon: 28.9784,
-        hae: 120.0,
-    };
+    let leader = drones.iter().find(|d| d.id == "drone-1").expect("drone-1");
+    let elapsed_ms = ((TIME_STEP * 1000.0).round() as u64).saturating_mul(21);
+    let time = cot_timestamp(elapsed_ms);
+    let stale = cot_timestamp(elapsed_ms + 5 * 60 * 1000);
     let cot_xml = CotEvent::drone(
         "drone-1",
         "SWARM-1",
-        point,
-        "2026-12-04T09:00:00Z",
-        "2026-12-04T09:05:00Z",
+        local_to_cot_point(leader.state.pos),
+        &time,
+        &stale,
     )
     .to_xml();
     let jammed_drones = drones.iter().filter(|d| d.jammed).count();
