@@ -136,6 +136,8 @@ def evaluate_bundle(
 ) -> BundleBid | None:
     """Evaluate a feasible bundle bid with travel cost and low-battery penalty."""
     cfg = config or AuctionConfig()
+    if not math.isfinite(cfg.max_bundle_size):
+        raise ValueError("max_bundle_size must be finite")
     if not agent.alive or not tasks or len(tasks) > cfg.max_bundle_size:
         return None
     if len({t.task_id for t in tasks}) != len(tasks):
