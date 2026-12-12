@@ -97,11 +97,17 @@ pub fn build_agents(count: usize) -> Vec<AgentState> {
 /// Advance all agents by one ORCA simulation step.
 pub fn run_swarm_step(agents: &mut [AgentState], dt: f64) {
     let snapshot = agents.to_vec();
-    for (idx, agent) in agents.iter_mut().enumerate() {
-        let next_vel = orca_step(agent, &snapshot, 2.0);
-        agent.vel = next_vel;
-        agent.pos = agent.pos.add(next_vel.scale(dt));
-        let _ = idx;
+    let mut neighbors = Vec::with_capacity(snapshot.len().saturating_sub(1));
+    for idx in 0..agents.len() {
+        neighbors.clear();
+        for (j, state) in snapshot.iter().enumerate() {
+            if j != idx {
+                neighbors.push(*state);
+            }
+        }
+        let next_vel = orca_step(&agents[idx], &neighbors, 2.0);
+        agents[idx].vel = next_vel;
+        agents[idx].pos = agents[idx].pos.add(next_vel.scale(dt));
     }
 }
 
@@ -127,15 +133,23 @@ pub fn init_demo_drones() -> Vec<DemoDrone> {
 
 /// Advance active demo drones by one ORCA step.
 pub fn step_demo_drones(drones: &mut [DemoDrone], dt: f64) {
-    let active_states: Vec<AgentState> = drones
+    let active: Vec<(usize, AgentState)> = drones
         .iter()
-        .filter(|d| !d.jammed)
-        .map(|d| d.state)
+        .enumerate()
+        .filter(|(_, d)| !d.jammed)
+        .map(|(i, d)| (i, d.state))
         .collect();
-    for drone in drones.iter_mut().filter(|d| !d.jammed) {
-        let next_vel = orca_step(&drone.state, &active_states, 2.0);
-        drone.state.vel = next_vel;
-        drone.state.pos = drone.state.pos.add(next_vel.scale(dt));
+    let mut neighbors = Vec::with_capacity(active.len().saturating_sub(1));
+    for (idx, state) in &active {
+        neighbors.clear();
+        for (j, neighbor) in &active {
+            if j != idx {
+                neighbors.push(*neighbor);
+            }
+        }
+        let next_vel = orca_step(state, &neighbors, 2.0);
+        drones[*idx].state.vel = next_vel;
+        drones[*idx].state.pos = drones[*idx].state.pos.add(next_vel.scale(dt));
     }
 }
 
