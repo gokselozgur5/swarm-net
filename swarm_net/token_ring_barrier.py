@@ -28,6 +28,8 @@ class TokenRingBarrier:
     """Deterministic phase-synchronization barrier with quorum and timeout release."""
 
     def __init__(self, config: BarrierConfig, start_time_sec: float = 0.0) -> None:
+        if not math.isfinite(config.quorum_size):
+            raise ValueError("quorum_size must be finite")
         if config.quorum_size <= 0:
             raise ValueError("quorum_size must be positive")
         if not math.isfinite(config.timeout_sec) or config.timeout_sec <= 0.0:
