@@ -216,6 +216,17 @@ def test_dispersion_ellipse_rejects_non_finite_semi_major() -> None:
         DispersionEllipse(0.0, 0.0, float("inf"), 5.0, 0.0).contains_point(0.0, 0.0)
 
 
+def test_dispersion_ellipse_rejects_semi_major_below_axis_floor() -> None:
+    locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
+    assert locked.contains_point(10.0, 0.0) is True
+    assert locked.contains_point(10.5, 0.0) is False
+    for semi_major in (1e-12, 0.0, -1.0):
+        with pytest.raises(ValueError, match="semi_major_m must be at least 1e-9"):
+            DispersionEllipse(0.0, 0.0, semi_major, 5.0, 0.0).contains_point(5e-10, 0.0)
+    floor = DispersionEllipse(0.0, 0.0, 1e-9, 5.0, 0.0)
+    assert floor.contains_point(5e-10, 0.0) is True
+
+
 def test_dispersion_ellipse_rejects_non_finite_semi_minor() -> None:
     locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
     assert locked.contains_point(0.0, 0.0)
