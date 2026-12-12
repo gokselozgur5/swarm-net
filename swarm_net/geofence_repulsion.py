@@ -38,6 +38,8 @@ def _is_valid_config(cfg: RepulsionConfig) -> bool:
 
 
 def _clamp_vec(vx: float, vy: float, max_speed: float) -> tuple[float, float]:
+    if not math.isfinite(max_speed):
+        raise ValueError("max_speed must be finite")
     speed = math.hypot(vx, vy)
     if speed > max_speed and speed > 0.0:
         scale = max_speed / speed
