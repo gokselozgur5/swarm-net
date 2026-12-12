@@ -80,6 +80,15 @@ def test_max_altitude_rejects_nan_and_keeps_cruise_at_ceiling() -> None:
         SoaringController(max_altitude_m=float("nan"))
 
 
+def test_soar_throttle_rejects_nan_and_keeps_finite_orbit() -> None:
+    sample = ThermalSample(x=0.0, y=0.0, altitude_m=100.0, vertical_speed_mps=1.0, airspeed_mps=35.0)
+    command = SoaringController(soar_throttle=0.15).step(sample)
+    assert command.mode == SoarMode.THERMAL_ORBIT
+    assert command.throttle == pytest.approx(0.15)
+    with pytest.raises(ValueError):
+        SoaringController(soar_throttle=float("nan"))
+
+
 def test_cruise_throttle_rejects_nan_and_keeps_finite_cruise() -> None:
     sample = ThermalSample(x=0.0, y=0.0, altitude_m=500.0, vertical_speed_mps=0.0, airspeed_mps=35.0)
     command = SoaringController(cruise_throttle=0.65).step(sample)
