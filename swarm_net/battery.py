@@ -81,6 +81,8 @@ class BatteryModel:
         draw_a = self.config.hover_current_a if current_a is None else current_a
         if draw_a <= 0.0:
             return float("inf")
+        if not math.isfinite(self.config.reserve_soc):
+            raise ValueError("reserve_soc must be finite")
         usable_soc = max(0.0, self.state.soc - self.config.reserve_soc)
         usable_mah = usable_soc * self.config.capacity_mah
         return (usable_mah / 1000.0) / draw_a * 3600.0
