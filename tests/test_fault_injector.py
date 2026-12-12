@@ -191,3 +191,33 @@ def test_non_finite_brownout_thrust_raises() -> None:
     assert injector.apply_motor_brownout(10.0, 1.0) == 10.0
     with pytest.raises(ValueError):
         injector.apply_motor_brownout(float("nan"), 1.0)
+
+
+def test_non_finite_gps_spoof_offset_raises_and_does_not_count() -> None:
+    sure = FaultInjector(seed=1)
+    sure.add_rule(
+        FaultRule(
+            "spoof-sure",
+            FaultType.GPS_SPOOF,
+            start_time=0.0,
+            duration=5.0,
+            probability=1.0,
+            spoof_offset=Vec3(5.0, 0.0, 0.0),
+        )
+    )
+    assert sure.apply_gps_spoof(Vec3(1.0, 2.0, 3.0), 1.0) == Vec3(6.0, 2.0, 3.0)
+
+    skipped = FaultInjector(seed=1)
+    skipped.add_rule(
+        FaultRule(
+            "spoof-nan",
+            FaultType.GPS_SPOOF,
+            start_time=0.0,
+            duration=5.0,
+            probability=1.0,
+            spoof_offset=Vec3(float("nan"), 0.0, 0.0),
+        )
+    )
+    with pytest.raises(ValueError):
+        skipped.apply_gps_spoof(Vec3(1.0, 2.0, 3.0), 1.0)
+    assert skipped.counts[FaultType.GPS_SPOOF] == 0
