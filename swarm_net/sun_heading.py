@@ -78,8 +78,8 @@ def compute_solar_position(lat_deg: float, lon_deg: float, utc_dt: datetime) -> 
     """Compute True North solar azimuth and elevation via Meeus solar ephemeris."""
     if not (math.isfinite(lat_deg) and -90.0 <= lat_deg <= 90.0):
         raise ValueError("lat_deg must be finite and in [-90, 90]")
-    if not (math.isfinite(lon_deg) and -180.0 <= lon_deg <= 360.0):
-        raise ValueError("lon_deg must be finite and in [-180, 360]")
+    if not (math.isfinite(lon_deg) and -180.0 <= lon_deg <= 180.0):
+        raise ValueError("lon_deg must be finite and in [-180, 180]")
     days_j2000 = julian_date(utc_dt) - 2451545.0
     t_jc = days_j2000 / 36525.0
     mean_lon = (280.46646 + t_jc * (36000.76983 + 0.0003032 * t_jc)) % 360.0
