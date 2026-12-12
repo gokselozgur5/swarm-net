@@ -341,7 +341,7 @@ class SwarmSimulation:
         if not isinstance(jammed, set):
             return
         for drone in self._each_drone():
-            if not self._name_is_jammed(drone.drone_id) or not drone.active_task_id:
+            if not self._name_is_jammed(drone.drone_id) or not key_is_usable(drone.active_task_id):
                 continue
             task = self.tasks.get(drone.active_task_id)
             if (

@@ -47,7 +47,10 @@ def _archive_scalar(value: Any, field: str, line_no: int | None = None) -> Any:
 
 def _validate_row_metadata(name: Any, task: Any, neighbors: Any, line_no: int | None) -> None:
     _require(name, str, "drone_id", line_no)
-    if task is not None:
+    if task is not None and not (
+        isinstance(task, str)
+        or (isinstance(task, int) and not isinstance(task, bool) and task in (0, 1))
+    ):
         _require(task, str, "active_task_id", line_no)
     if line_no is not None or not isinstance(neighbors, (set, frozenset, tuple)):
         _require(neighbors, list, "neighbors", line_no)

@@ -67,7 +67,8 @@ class SwarmCoordinator:
             )
             unnamed = owner is not None and owner.drone_id != task.assigned_to
             if owner is None or not owner.is_alive() or unnamed or aged:
-                if owner is not None and owner.active_task_id == task.task_id:
+                key = storage_key(tasks, task)
+                if owner is not None and key is not None and owner.active_task_id == key:
                     owner.active_task_id = None
                 task.assigned_to = None
                 reclaimed += 1
