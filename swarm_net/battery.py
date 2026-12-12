@@ -77,6 +77,8 @@ class BatteryModel:
 
     def should_rth(self, return_time_s: float = 0.0, current_a: float | None = None) -> bool:
         """Return True when battery reaches RTH threshold or lacks return margin."""
+        if not math.isfinite(self.state.soc):
+            raise ValueError("soc must be finite")
         if self.state.soc <= self.config.rth_soc_threshold:
             return True
         if return_time_s > 0.0:
