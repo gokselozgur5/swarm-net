@@ -97,6 +97,17 @@ def test_clamp_speed_non_positive_returns_zero():
     assert clamp_speed((3.0, 4.0, 0.0), 0.0) == (0.0, 0.0, 0.0)
 
 
+def test_clamp_speed_rejects_non_finite_max_speed():
+    import pytest
+    from swarm_net.cbf_3d import clamp_speed
+
+    assert clamp_speed((3, 0, 0), 2.0) == (2.0, 0.0, 0.0)
+    assert clamp_speed((1, 0, 0), 2.0) == (1, 0, 0)
+    assert clamp_speed((3, 0, 0), 0.0) == (0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="max_speed must be finite"):
+        clamp_speed((3, 0, 0), float("nan"))
+
+
 def test_filter_velocity_rejects_non_finite_inputs():
     import pytest
 
