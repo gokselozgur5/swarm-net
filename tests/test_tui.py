@@ -278,9 +278,8 @@ def test_ready_preview_accepts_a_client() -> None:
                     await task
                 await asyncio.sleep(0.01)
             async with websockets.connect(
-                f"ws://{host}:{port}",
+                f"ws://{host}:{port}/?token=preview-test",
                 subprotocols=["foxglove.websocket.v1"],
-                extra_headers={"Authorization": "Bearer preview-test"},
                 open_timeout=2,
             ):
                 pass
