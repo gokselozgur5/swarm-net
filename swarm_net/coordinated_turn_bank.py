@@ -39,6 +39,8 @@ def compute_coordinated_turn(cfg: TurnConfig) -> TurnResult:
     load_factor_g = 1.0 / math.cos(bank_angle_rad)
     stall_speed_multiplier = math.sqrt(load_factor_g)
     tan_abs = abs(math.tan(bank_angle_rad))
+    if 0.0 < tan_abs < 1e-12:
+        raise ValueError("turn tangent must be at least 1e-12")
     turn_radius_m = math.inf if tan_abs < 1e-12 else (cfg.airspeed_mps ** 2) / (GRAVITY_MPS2 * tan_abs)
     return TurnResult(
         bank_angle_rad=bank_angle_rad,
