@@ -18,6 +18,8 @@ class LaserScan:
     range_max: float = 30.0
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.range_min):
+            raise ValueError("range_min must be finite")
         if self.range_min <= 0.0:
             raise ValueError("range_min must be positive")
         if self.range_max <= self.range_min:
