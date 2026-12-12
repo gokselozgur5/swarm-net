@@ -156,3 +156,17 @@ def test_propose_state_rejects_non_finite_reachable_peers() -> None:
     assert leader.role == NodeRole.LEADER
     assert leader.state_version == 0
     assert leader.state == {}
+
+
+def test_heartbeat_rejects_non_finite_term() -> None:
+    node = ConsensusNode("a", 3, term=2)
+    assert node.receive_heartbeat(1, "b") is False
+    assert node.leader_id is None
+    assert node.receive_heartbeat(2, "b") is True
+    assert node.leader_id == "b"
+
+    fresh = ConsensusNode("a", 3, term=2)
+    with pytest.raises(ValueError, match="term must be finite"):
+        fresh.receive_heartbeat(float("nan"), "b")
+    assert fresh.term == 2
+    assert fresh.leader_id is None
