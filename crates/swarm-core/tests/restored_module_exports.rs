@@ -21,18 +21,21 @@ fn seven_public_modules_are_discovered() {
         + size_of::<CorridorSlot>()
         + size_of::<DsTwrDelays>()
         + MAX_VARINT64_BYTES;
-    let deps = std::env::current_exe().unwrap();
-    let harness = std::fs::read_dir(deps.parent().unwrap())
-        .unwrap()
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.file_name().is_some_and(|name| {
-                name.to_str().unwrap_or("").starts_with("swarm_core-") && path.extension().is_none()
-            })
-        })
-        .max_by_key(|path| path.metadata().and_then(|meta| meta.modified()).ok())
-        .expect("lib test harness");
+    let mut root = std::env::current_exe().unwrap();
+    loop {
+        assert!(root.pop(), "target root");
+        let name = root.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if name == "swarm-core" {
+            break;
+        }
+        if name == "deps" {
+            root.pop();
+            root.push("build");
+            root.push("swarm-core");
+            break;
+        }
+    }
+    let harness = lib_harness(&root).expect("lib test harness");
     let mut args: Vec<_> = FILTERS.split_whitespace().collect();
     args.push("--list");
     let listed = Command::new(&harness).args(&args).output().unwrap();
@@ -44,4 +47,17 @@ fn seven_public_modules_are_discovered() {
         listed.status.code(),
         String::from_utf8_lossy(&listed.stderr)
     );
+}
+
+fn lib_harness(debug: &std::path::Path) -> Option<std::path::PathBuf> {
+    let listed = Command::new("find")
+        .arg(debug)
+        .args(["-type", "f", "-name", "swarm_core-*"])
+        .output()
+        .ok()?;
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.extension().is_none())
+        .max_by_key(|path| path.metadata().and_then(|meta| meta.modified()).ok())
 }
