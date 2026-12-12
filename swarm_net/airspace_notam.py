@@ -266,6 +266,8 @@ class NotamAirspaceGuard:
                 options.append((RerouteAction.DETOUR_LATERAL, ((ax - nx * off, ay - ny * off, az), p1)))
         tops = [self._zones[nid].geometry.top_clearance_z(self.safety_margin_m) for nid in blocker_ids]
         if all(t is not None for t in tops):
+            if step_m * 0.2 < 2.0:
+                raise ValueError("climb offset must be at least 2")
             cz = max(t for t in tops if t is not None) + max(step_m * 0.2, 2.0)
             options.append((RerouteAction.CLIMB_ABOVE, ((p0[0], p0[1], cz), (p1[0], p1[1], cz), p1)))
         return options
