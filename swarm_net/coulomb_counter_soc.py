@@ -35,6 +35,8 @@ class CoulombCounter:
         eff_i = avg_i ** self.config.peukert_exp if avg_i >= 0.0 else avg_i * self.config.coulombic_eff
         delta_ah = eff_i * dt_s / 3600.0
         self.soc = max(0.0, min(1.0, self.soc - delta_ah / self.config.capacity_ah))
+        if not math.isfinite(self.config.rest_current_a):
+            raise ValueError("rest_current_a must be finite")
         if abs(current_a) <= self.config.rest_current_a and ocv_soc is not None:
             if not math.isfinite(ocv_soc):
                 raise ValueError("ocv_soc must be finite")
