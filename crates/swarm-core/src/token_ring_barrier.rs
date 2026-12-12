@@ -12,6 +12,7 @@ pub struct BarrierConfig {
 pub enum BarrierError {
     ZeroQuorum,
     InvalidTimeout,
+    NonFiniteClock,
 }
 
 /// Current phase and release status of the barrier.
@@ -59,24 +60,24 @@ impl TokenRingBarrier {
     }
 
     /// Records a node arrival and evaluates whether the barrier releases.
-    pub fn arrive(&mut self, node_id: u32, now_sec: f64) -> BarrierState {
+    pub fn arrive(&mut self, node_id: u32, now_sec: f64) -> Result<BarrierState, BarrierError> {
         self.arrived.insert(node_id);
-        let state = self.poll(now_sec);
+        let state = self.poll(now_sec)?;
         if state != BarrierState::Waiting {
             self.advance_phase(now_sec);
         }
-        state
+        Ok(state)
     }
 
     /// Checks whether quorum or timeout has been reached without adding an arrival.
-    pub fn poll(&self, now_sec: f64) -> BarrierState {
+    pub fn poll(&self, now_sec: f64) -> Result<BarrierState, BarrierError> {
         if self.arrived.len() >= self.config.quorum_size {
-            return BarrierState::ReleasedByQuorum;
+            return Ok(BarrierState::ReleasedByQuorum);
         }
         if now_sec - self.phase_start_sec >= self.config.timeout_sec {
-            return BarrierState::ReleasedByTimeout;
+            return Ok(BarrierState::ReleasedByTimeout);
         }
-        BarrierState::Waiting
+        Ok(BarrierState::Waiting)
     }
 
     /// Advances to the next phase and clears arrived nodes.
@@ -124,10 +125,11 @@ mod tests {
             timeout_sec: 5.0,
         };
         let mut barrier = TokenRingBarrier::new(cfg, 0.0).unwrap();
-        assert_eq!(barrier.arrive(1, 1.0), BarrierState::Waiting);
-        assert_eq!(barrier.arrive(1, 1.5), BarrierState::Waiting);
+        assert_eq!(barrier.arrive(1, 1.0).unwrap(), BarrierState::Waiting);
+        assert_eq!(barrier.arrive(1, 1.5).unwrap(), BarrierState::Waiting);
         assert_eq!(barrier.arrived_count(), 1);
-        assert_eq!(barrier.arrive(2, 2.0), BarrierState::ReleasedByQuorum);
+        let quorum = barrier.arrive(2, 2.0).unwrap();
+        assert_eq!(quorum, BarrierState::ReleasedByQuorum);
         assert_eq!(barrier.phase(), 1);
         assert_eq!(barrier.arrived_count(), 0);
     }
@@ -139,9 +141,31 @@ mod tests {
             timeout_sec: 2.0,
         };
         let mut barrier = TokenRingBarrier::new(cfg, 10.0).unwrap();
-        assert_eq!(barrier.arrive(1, 11.0), BarrierState::Waiting);
-        assert_eq!(barrier.poll(12.0), BarrierState::ReleasedByTimeout);
-        assert_eq!(barrier.arrive(2, 12.0), BarrierState::ReleasedByTimeout);
+        assert_eq!(barrier.arrive(1, 11.0).unwrap(), BarrierState::Waiting);
+        assert_eq!(barrier.poll(12.0).unwrap(), BarrierState::ReleasedByTimeout);
+        let timed_out = barrier.arrive(2, 12.0).unwrap();
+        assert_eq!(timed_out, BarrierState::ReleasedByTimeout);
         assert_eq!(barrier.phase(), 1);
+    }
+
+    #[test]
+    fn rejects_non_finite_clock() {
+        let cfg = BarrierConfig {
+            quorum_size: 3,
+            timeout_sec: 2.0,
+        };
+        let barrier = TokenRingBarrier::new(cfg, 10.0).unwrap();
+        assert_eq!(
+            (
+                TokenRingBarrier::new(cfg, f64::NAN).err(),
+                barrier.poll(f64::NAN),
+                barrier.poll(12.0),
+            ),
+            (
+                Some(BarrierError::NonFiniteClock),
+                Err(BarrierError::NonFiniteClock),
+                Ok(BarrierState::ReleasedByTimeout),
+            )
+        );
     }
 }
