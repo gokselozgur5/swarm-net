@@ -76,6 +76,12 @@ def correct(cal: AccelCal, sample: AccelSample) -> AccelSample:
         and math.isfinite(cal.scale_z)
     ):
         raise ValueError("scale components must be finite")
+    if not (
+        math.isfinite(cal.bias_x)
+        and math.isfinite(cal.bias_y)
+        and math.isfinite(cal.bias_z)
+    ):
+        raise ValueError("bias components must be finite")
     return AccelSample(
         (sample.x - cal.bias_x) / cal.scale_x,
         (sample.y - cal.bias_y) / cal.scale_y,
