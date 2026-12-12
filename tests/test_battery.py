@@ -71,3 +71,14 @@ def test_non_finite_inputs_raise_value_error():
             battery.step(bad)
         with pytest.raises(ValueError):
             battery.step(1.0, current_a=bad)
+
+
+def test_should_rth_rejects_non_finite_soc() -> None:
+    battery = BatteryModel()
+    battery.state.soc = float("nan")
+    with pytest.raises(ValueError):
+        battery.should_rth()
+    battery.state.soc = 0.2
+    assert battery.should_rth() is True
+    battery.state.soc = 0.5
+    assert battery.should_rth() is False
