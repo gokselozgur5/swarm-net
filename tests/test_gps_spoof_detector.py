@@ -1,5 +1,8 @@
 """Unit tests for GPS spoofing and clock-drift anomaly detector."""
 import math
+
+import pytest
+
 from swarm_net.gps_spoof_detector import GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus
 
 
@@ -22,6 +25,15 @@ def test_nominal_and_anomalies() -> None:
     assert det.evaluate(_nominal(pos_innovation_m=(10.0, 0.0, 0.0))) == SpoofStatus.CHI_SQUARED_ANOMALY
     assert det.evaluate(_nominal(gps_vel_mps=(35.0, 0.0, 0.0))) == SpoofStatus.VELOCITY_MISMATCH
     assert det.evaluate(_nominal(clock_offset_s=0.02)) == SpoofStatus.CLOCK_DRIFT_ANOMALY
+
+
+def test_nan_chi2_threshold_raises_and_finite_cases_hold() -> None:
+    anomaly = GpsSample((10.0, 0.0, 0.0), 1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 1.0)
+    nominal = GpsSample((0.0, 0.0, 0.0), 1.0, (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0, 1.0)
+    assert GpsSpoofDetector().evaluate(anomaly) == SpoofStatus.CHI_SQUARED_ANOMALY
+    assert GpsSpoofDetector().evaluate(nominal) == SpoofStatus.NOMINAL
+    with pytest.raises(ValueError):
+        GpsSpoofDetector(SpoofConfig(chi2_threshold=float("nan"))).evaluate(anomaly)
 
 
 def test_non_finite_guards() -> None:
