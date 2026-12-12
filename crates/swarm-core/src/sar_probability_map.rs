@@ -143,4 +143,10 @@ mod tests {
         let (_, _, p_after) = map.highest_prob_cell();
         assert!((p_after - 0.25).abs() < 1e-9);
     }
+
+    #[test]
+    fn test_uniform_grid_keeps_lowest_index() {
+        let map = SarProbabilityMap::new(2, 2).unwrap();
+        assert_eq!(map.highest_prob_cell(), (0, 0, 0.25));
+    }
 }
