@@ -9,6 +9,9 @@ from swarm_net.terrain import ElevationGrid
 from swarm_net.terrain_following import (
     ClearanceAlert,
     ClearanceStatus,
+    ElevationSample,
+    LookaheadProfile,
+    RadarReturn,
     TerrainFollowingConfig,
     TerrainFollowingController,
     compute_climb_rate_cmd,
@@ -164,6 +167,17 @@ def test_non_finite_climb_altitude_is_rejected() -> None:
     assert compute_climb_rate_cmd(Vec3(0.0, 0.0, 100.0), alert) == 0.0
     with pytest.raises(ValueError):
         compute_climb_rate_cmd(Vec3(0.0, 0.0, float("nan")), alert)
+
+
+def test_non_finite_lookahead_speed_is_rejected() -> None:
+    pos = Vec3(0.0, 0.0, 100.0)
+    sample = ElevationSample(10.0, 10.0, 0.0, 100.0)
+    radar = RadarReturn(40.0, True, 10.0, 100.0, 40.0)
+    finite = LookaheadProfile((sample,), 10.0, 10.0, 0.0, 100.0, 10.0, 0.0)
+    assert evaluate_clearance_guard(pos, finite, radar).status == ClearanceStatus.RIDGE_PULL_UP
+    nan_speed = LookaheadProfile((sample,), 10.0, float("nan"), 0.0, 100.0, 10.0, 0.0)
+    with pytest.raises(ValueError):
+        evaluate_clearance_guard(pos, nan_speed, radar)
 
 
 def test_non_finite_config_values_are_rejected() -> None:
