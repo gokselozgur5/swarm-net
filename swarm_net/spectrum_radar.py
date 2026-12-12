@@ -289,6 +289,8 @@ class SpectrumRadar:
         """Return latest ranked channel scores from cleanest to most degraded."""
         if self._last_snapshot is None:
             return []
+        if limit is not None and not math.isfinite(limit):
+            raise ValueError("limit must be finite")
         scores = list(self._last_snapshot.channel_scores)
         return scores if limit is None else scores[: max(0, limit)]
 
