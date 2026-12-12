@@ -92,3 +92,18 @@ def test_non_positive_imbalance_threshold_raises() -> None:
     zero = replace(BalancerConfig(), imbalance_threshold_v=0.0)
     with pytest.raises(ValueError):
         evaluate_pack_balance((4.00, 4.02), zero)
+
+
+def test_non_positive_min_balance_voltage_raises() -> None:
+    from dataclasses import replace
+
+    report = evaluate_pack_balance((3.50, 3.56))
+    assert report.status == BalanceStatus.BALANCED
+
+    negative = replace(BalancerConfig(), min_balance_voltage_v=-1.0)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((3.50, 3.56), negative)
+
+    zero = replace(BalancerConfig(), min_balance_voltage_v=0.0)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((3.50, 3.56), zero)
