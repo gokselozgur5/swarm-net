@@ -166,6 +166,9 @@ def record_window_overlap_s(record: TxRecord, win_start_s: float, win_end_s: flo
 
 def window_used_airtime_s(records: Sequence[TxRecord], now_s: float, window_s: float) -> float:
     """Compute total airtime within sliding window [now_s - window_s, now_s]."""
+    for rec in records:
+        if not math.isfinite(rec.timestamp_s) or not math.isfinite(rec.airtime_s):
+            raise ValueError("timestamp_s and airtime_s must be finite")
     win_start_s = now_s - window_s
     return sum(record_window_overlap_s(rec, win_start_s, now_s) for rec in records)
 
