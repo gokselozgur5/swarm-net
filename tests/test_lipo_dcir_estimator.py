@@ -1,5 +1,6 @@
 """Unit tests for swarm_net.lipo_dcir_estimator."""
 
+from dataclasses import replace
 import math
 import pytest
 
@@ -58,3 +59,16 @@ def test_rejects_non_finite_config() -> None:
     with pytest.raises(ValueError):
         LipoDcirEstimator(LipoDcirConfig(baseline_dcir_ohm=math.nan)).update(-0.5, 4.0)
     assert LipoDcirEstimator().update(0.05, 0.1) is None
+
+
+def test_rejects_negative_ewma_alpha() -> None:
+    est = LipoDcirEstimator(LipoDcirConfig())
+    assert est.update(0.05, 2.0) is not None
+    second = est.update(0.10, 2.0)
+    assert second is not None
+    assert second.dcir_ohm == 0.03125
+
+    neg = LipoDcirEstimator(replace(LipoDcirConfig(), ewma_alpha=-1.0))
+    with pytest.raises(ValueError, match="ewma_alpha must be non-negative"):
+        neg.update(0.05, 2.0)
+        neg.update(0.10, 2.0)
