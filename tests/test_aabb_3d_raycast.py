@@ -37,3 +37,11 @@ def test_raycast_miss_and_inside() -> None:
     assert math.isclose(hit.t_near, 0.0)
     assert math.isclose(hit.t_far, 1.0)
     assert hit.normal == (0.0, 0.0, 0.0)
+
+
+def test_tiny_direction_component_still_hits() -> None:
+    aabb = Aabb3d((0.0, 0.0, 0.0), (1.0, 1.0, 1.0))
+    ray = Ray3d((-1e-16, 0.5, -0.5), (5e-16, 0.0, 1.0))
+    hit = raycast_aabb_3d(ray, aabb)
+    assert hit is not None
+    assert hit.t_near == pytest.approx(0.5, abs=1e-12)
