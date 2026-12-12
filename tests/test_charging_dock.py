@@ -92,3 +92,29 @@ def test_default_tolerance_lands_centered_pose() -> None:
     pad_id, drone_id = dock.assign_next()
     assert dock.attempt_landing(pad_id, drone_id, LandingPose(0, 0, 0)) is True
     assert dock.pads[pad_id].state == PadState.CHARGING
+
+
+@pytest.mark.parametrize(
+    "pose",
+    [
+        LandingPose(math.nan, 0.0, 0.0),
+        LandingPose(0.0, math.nan, 0.0),
+        LandingPose(0.0, 0.0, math.nan),
+        LandingPose(math.inf, 0.0, 0.0),
+        LandingPose(0.0, -math.inf, 0.0),
+        LandingPose(0.0, 0.0, math.inf),
+    ],
+)
+def test_non_finite_landing_pose_raises_before_pad_changes(pose: LandingPose) -> None:
+    assert LandingPose(0, 0, 0).within_tolerance() is True
+    assert LandingPose(1, 0, 0).within_tolerance() is False
+    with pytest.raises(ValueError):
+        pose.within_tolerance()
+
+    dock = ChargingDockQueue(["p"])
+    dock.enqueue("u", 20, 0)
+    pad_id, drone_id = dock.assign_next()
+    assert dock.pads[pad_id].state == PadState.RESERVED
+    with pytest.raises(ValueError):
+        dock.attempt_landing(pad_id, drone_id, pose)
+    assert dock.pads[pad_id].state == PadState.RESERVED
