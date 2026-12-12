@@ -34,3 +34,18 @@ def test_non_finite_input_raises():
     anchors[0] = AnchorMeasurement3d(position=(0.0, 0.0, 0.0), range_m=float("nan"))
     with pytest.raises(ValueError):
         solve_position_3d(anchors)
+
+
+def test_non_finite_damping_raises():
+    anchors = [
+        AnchorMeasurement3d((0.0, 0.0, 0.0), 1.0),
+        AnchorMeasurement3d((2.0, 0.0, 0.0), 1.0),
+        AnchorMeasurement3d((1.0, 2.0, 0.0), 2.0),
+        AnchorMeasurement3d((1.0, 0.0, 2.0), 2.0),
+    ]
+    est = solve_position_3d(anchors, initial=(0.0, 0.0, 0.0))
+    assert est[0] == 1.0
+    assert abs(est[1]) < 1e-12
+    assert abs(est[2]) < 1e-12
+    with pytest.raises(ValueError):
+        solve_position_3d(anchors, initial=(0.0, 0.0, 0.0), damping=float("nan"))
