@@ -74,6 +74,17 @@ def test_short_remaining_segment_limits_l1_gain() -> None:
     assert cmd.accel_cmd.z == pytest.approx(0.0, abs=1e-12)
 
 
+def test_creeping_speed_uses_l1_acceleration() -> None:
+    cfg = LOSConfig(lookahead_distance_m=15.0, max_accel_mps2=100.0)
+    cmd = l1_los_guidance(
+        Vec3(20.0, 5.0, 0.0), Vec3(5e-4, 0.0, 0.0),
+        Vec3(0.0, 0.0, 0.0), Vec3(200.0, 0.0, 0.0), cfg,
+    )
+    assert cmd.accel_cmd.x == pytest.approx(0.0, abs=1e-12)
+    assert cmd.accel_cmd.y == pytest.approx(-1.0e-7 / 9.0, rel=1e-9)
+    assert cmd.accel_cmd.z == pytest.approx(0.0, abs=1e-12)
+
+
 def test_pn_intercept_collinear_collision_course() -> None:
     cmd = pn_intercept_guidance(
         Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
