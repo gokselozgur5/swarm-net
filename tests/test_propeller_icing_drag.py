@@ -1,4 +1,6 @@
 import math
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.propeller_icing_drag import IcingDragConfig, estimate_icing_drag
@@ -56,3 +58,20 @@ def test_non_finite_drag_penalty_raises():
     cfg = IcingDragConfig(drag_penalty_coeff=float("nan"))
     with pytest.raises(ValueError):
         estimate_icing_drag(1.0, 60.0, 0.0, 0.5, cfg)
+
+
+def test_negative_power_penalty_coeff_raises():
+    est = estimate_icing_drag(
+        lwc_g_m3=1.0, exposure_s=60.0, temp_c=0.0, base_hover_margin=0.5
+    )
+    assert est.safety_alert is False
+    assert est.effective_hover_margin == 0.47528517110266155
+    cfg = replace(IcingDragConfig(), power_penalty_coeff=-20.0)
+    with pytest.raises(ValueError):
+        estimate_icing_drag(
+            lwc_g_m3=1.0,
+            exposure_s=60.0,
+            temp_c=0.0,
+            base_hover_margin=0.5,
+            config=cfg,
+        )
