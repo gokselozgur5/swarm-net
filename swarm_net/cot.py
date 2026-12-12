@@ -29,7 +29,10 @@ def _clamp_lat(lat: float) -> float:
 
 def _wrap_lon(lon: float) -> float:
     """Wrap a longitude into the half-open WGS84 range [-180, 180)."""
-    return (lon + 180.0) % 360.0 - 180.0
+    wrapped = (lon + 180.0) % 360.0 - 180.0
+    if wrapped >= 180.0:
+        wrapped -= 360.0
+    return wrapped
 
 
 def local_to_wgs84(pos: Vec3, cfg: CoTConfig) -> tuple[float, float, float]:
