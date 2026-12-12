@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest", "pytest-asyncio", "mypy", "swarm-net[viewer]"]
+test = ["pytest", "pytest-asyncio", "mypy", "setuptools>=77", "swarm-net[viewer]"]
 viewer = [
     "foxglove-websocket",
 ]
