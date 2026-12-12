@@ -165,4 +165,32 @@ mod tests {
             Err(PurePursuitError::InvalidInput(_))
         ));
     }
+
+    #[test]
+    fn rejects_non_finite_config_before_clamp() {
+        let path = [[1.0, 0.0]];
+        for cfg in [
+            PurePursuitConfig {
+                max_curvature: f64::NAN,
+                ..PurePursuitConfig::default()
+            },
+            PurePursuitConfig {
+                max_lookahead_m: f64::INFINITY,
+                ..PurePursuitConfig::default()
+            },
+            PurePursuitConfig {
+                base_lookahead_m: f64::NAN,
+                ..PurePursuitConfig::default()
+            },
+            PurePursuitConfig {
+                lookahead_gain_s: f64::NAN,
+                ..PurePursuitConfig::default()
+            },
+        ] {
+            assert!(matches!(
+                compute_pure_pursuit([0.0, 0.0], 0.0, 1.0, &path, &cfg),
+                Err(PurePursuitError::InvalidConfig(_))
+            ));
+        }
+    }
 }
