@@ -4,7 +4,12 @@ import math
 
 import pytest
 
-from swarm_net.tcas_resolution_advisory import TcasAdvisory, TcasConfig, solve_tcas_advisory
+from swarm_net.tcas_resolution_advisory import (
+    TcasAdvisory,
+    TcasConfig,
+    modified_tau_s,
+    solve_tcas_advisory,
+)
 
 
 def test_clear_on_nan_or_diverging() -> None:
@@ -53,3 +58,9 @@ def test_nan_zthr_raises_and_finite_cases_hold() -> None:
 def test_level_off_when_vertically_separated() -> None:
     cfg = TcasConfig()
     assert solve_tcas_advisory(500.0, -100.0, 1200.0, 0.0, 1000.0, 0.0, cfg) == TcasAdvisory.LEVEL_OFF
+
+
+def test_modified_tau_rejects_non_finite_range() -> None:
+    assert modified_tau_s(300.0, -10.0, 150.0) == 15.0
+    with pytest.raises(ValueError, match="range_m must be finite"):
+        modified_tau_s(float("nan"), -10.0, 150.0)
