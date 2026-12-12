@@ -1,5 +1,6 @@
 """Sliding-window ARQ acknowledgement, timeout retransmit queue, and duplicate-seq filter."""
 
+import math
 from dataclasses import dataclass
 
 
@@ -38,6 +39,8 @@ class ReliableAckWindow:
         return self._in_flight.pop(seq, None) is not None
 
     def collect_retransmits(self, now_ms: int) -> list[PendingPacket]:
+        if not math.isfinite(now_ms):
+            raise ValueError("now_ms must be finite")
         due: list[PendingPacket] = []
         for pkt in self._in_flight.values():
             if now_ms - pkt.sent_at_ms >= self.timeout_ms:
