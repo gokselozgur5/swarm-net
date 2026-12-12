@@ -36,11 +36,14 @@ class TestLLMPlanner(unittest.TestCase):
         mock_resp.read.return_value = json.dumps(payload).encode("utf-8")
         mock_resp.__enter__.return_value = mock_resp
         planner = LLMPlanner(endpoint="http://localhost:11434/api/chat")
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+        opener = MagicMock()
+        opener.open.return_value = mock_resp
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
             plan = planner.plan("recon mission")
         self.assertEqual(plan.mission_name, "recon")
         self.assertEqual(plan.formation, "line")
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=urlerror.URLError("down")):
+        opener.open.side_effect = urlerror.URLError("down")
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
             fallback = planner.plan("Deploy 5 drones in grid")
         self.assertEqual(fallback.drone_count, 5)
 
@@ -72,7 +75,7 @@ class TestLLMPlanner(unittest.TestCase):
                 if location:
                     self.headers["Location"] = location
             info = lambda self: self.headers
-            read = lambda self: body
+            read = lambda self, _n=-1: body
             close = lambda self: None
             __enter__ = lambda self: self
             def __exit__(self, *_a):
@@ -126,7 +129,9 @@ class TestLLMPlanner(unittest.TestCase):
         mock_resp.read.return_value = json.dumps(payload).encode("utf-8")
         mock_resp.__enter__.return_value = mock_resp
         planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/chat")
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+        opener = MagicMock()
+        opener.open.return_value = mock_resp
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
             plan = planner.plan("Deploy 3 drones in line")
         self.assertEqual(plan.mission_name, "offline-mission")
         self.assertEqual(plan.drone_count, 3)
@@ -162,7 +167,9 @@ class TestLLMPlanner(unittest.TestCase):
             mock_resp = MagicMock()
             mock_resp.read.return_value = json.dumps(reply).encode("utf-8")
             mock_resp.__enter__.return_value = mock_resp
-            with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp):
+            opener = MagicMock()
+            opener.open.return_value = mock_resp
+            with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
                 plan = planner.plan("Deploy 3 drones in line")
             self.assertEqual(plan.mission_name, "offline-mission")
             self.assertEqual(plan.drone_count, 3)
@@ -179,12 +186,14 @@ class TestLLMPlanner(unittest.TestCase):
         mock_resp.read.return_value = json.dumps({"response": plan_json, "done": True}).encode("utf-8")
         mock_resp.__enter__.return_value = mock_resp
 
-        def fake_urlopen(req, timeout=None):
+        def fake_open(req, timeout=None):
             captured.append(json.loads(req.data.decode("utf-8")))
             return mock_resp
 
+        opener = MagicMock()
+        opener.open.side_effect = fake_open
         planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/generate", model="qwen2.5:7b")
-        with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=fake_urlopen):
+        with patch("swarm_net.llm_planner.urlrequest.build_opener", return_value=opener):
             plan = planner.plan("recon mission with 3 drones")
         self.assertEqual(captured, [{"model": "qwen2.5:7b", "prompt": "recon mission with 3 drones", "stream": False}])
         self.assertEqual(plan.mission_name, "recon-gen")
