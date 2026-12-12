@@ -39,3 +39,6 @@ def test_rejects_corrupted_crc() -> None:
 def test_normalized_throttle_mapping() -> None:
     assert decode_dshot_frame(encode_normalized_throttle(0.0)).throttle == 0
     assert decode_dshot_frame(encode_normalized_throttle(1.0)).throttle == 2047
+    # 2.5 is halfway; banker's round yields 2, half away from zero yields 3.
+    half = 2.5 / (2047 - 48)
+    assert decode_dshot_frame(encode_normalized_throttle(half)).throttle == 51
