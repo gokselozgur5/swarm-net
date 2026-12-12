@@ -245,4 +245,30 @@ mod tests {
             pn_intercept_accel(p0, p0, tp, Vec3::new(3.0, 5.0, 0.0), &cfg).unwrap();
         assert!(opening_crossing.x > 0.0 && opening_crossing.norm() <= cfg.max_accel + 1e-9);
     }
+
+    #[test]
+    fn test_l1_rejects_non_finite_position_velocity_or_segment() {
+        let cfg = LosConfig::default();
+        let pos = Vec3::new(0.0, 5.0, 0.0);
+        let vel = Vec3::new(12.0, 0.0, 0.0);
+        let start = Vec3::new(0.0, 0.0, 0.0);
+        let end = Vec3::new(100.0, 0.0, 0.0);
+        let nan_pos = l1_guidance_accel(Vec3::new(f64::NAN, 0.0, 0.0), vel, start, end, &cfg);
+        assert!(
+            matches!(
+                nan_pos,
+                Err(LosError::InvalidConfig(_)) | Err(LosError::DegenerateSegment)
+            ),
+            "non-finite position must be rejected, got {nan_pos:?}"
+        );
+        let nan_vel = l1_guidance_accel(pos, Vec3::new(f64::NAN, 0.0, 0.0), start, end, &cfg);
+        assert!(nan_vel.is_err());
+        let nan_start = l1_guidance_accel(pos, vel, Vec3::new(f64::NAN, 0.0, 0.0), end, &cfg);
+        assert!(nan_start.is_err());
+        let nan_end = l1_guidance_accel(pos, vel, start, Vec3::new(0.0, f64::INFINITY, 0.0), &cfg);
+        assert!(nan_end.is_err());
+        let finite = l1_guidance_accel(pos, vel, start, end, &cfg).unwrap();
+        assert!((finite.y + 6.4).abs() < 1e-12);
+        assert!(finite.x.abs() < 1e-12 && finite.z.abs() < 1e-12);
+    }
 }
