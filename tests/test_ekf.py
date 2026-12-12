@@ -78,3 +78,12 @@ def test_non_finite_accel_raises_and_finite_accel_integrates() -> None:
     assert state[3] == 1.0
     with pytest.raises(ValueError):
         EKF6State().predict(1.0, accel=np.array([float("nan"), 0.0, 0.0]))
+
+
+def test_non_finite_position_raises_and_finite_position_updates() -> None:
+    ekf = EKF6State()
+    r_pos = np.eye(3)
+    state = ekf.update_position(np.array([1.0, 0.0, 0.0]), r_pos)
+    assert state[0] == 0.5
+    with pytest.raises(ValueError):
+        EKF6State().update_position(np.array([float("nan"), 0.0, 0.0]), r_pos)
