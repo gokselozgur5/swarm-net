@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
@@ -29,6 +30,10 @@ class LwwRegisterMap(Generic[V]):
         if not key or not key.strip():
             raise ValueError("key must not be empty")
 
+    def _validate_timestamp(self, timestamp: int) -> None:
+        if isinstance(timestamp, bool) or not isinstance(timestamp, (int, float)) or not math.isfinite(timestamp):
+            raise ValueError("timestamp must be a finite real number")
+
     def _apply(self, key: str, incoming: LwwEntry[V]) -> None:
         cur = self._entries.get(key)
         if cur is None or (incoming.timestamp, incoming.node_id) > (cur.timestamp, cur.node_id):
@@ -37,11 +42,13 @@ class LwwRegisterMap(Generic[V]):
     def set(self, key: str, value: V, timestamp: int) -> None:
         """Set key to value at timestamp using this map's node_id."""
         self._validate_key(key)
+        self._validate_timestamp(timestamp)
         self._apply(key, LwwEntry(value=value, timestamp=timestamp, node_id=self.node_id))
 
     def delete(self, key: str, timestamp: int) -> None:
         """Record a tombstone deletion for key at timestamp."""
         self._validate_key(key)
+        self._validate_timestamp(timestamp)
         self._apply(key, LwwEntry(value=_TOMBSTONE, timestamp=timestamp, node_id=self.node_id))
 
     def merge(self, other: LwwRegisterMap[V]) -> None:
