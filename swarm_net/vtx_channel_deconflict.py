@@ -31,6 +31,8 @@ def is_channel_conflict_free(
     candidate_mhz: float, assigned: Sequence[float], config: VtxDeconflictConfig
 ) -> bool:
     """Return True if candidate_mhz satisfies spacing and IMD3 guards."""
+    if not math.isfinite(candidate_mhz) or any(not math.isfinite(f) for f in assigned):
+        return False
     if any(abs(candidate_mhz - f) < config.min_spacing_mhz for f in assigned):
         return False
     for i, f1 in enumerate(assigned):
