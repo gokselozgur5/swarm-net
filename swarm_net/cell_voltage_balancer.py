@@ -50,6 +50,8 @@ def evaluate_pack_balance(
         raise ValueError("critical_delta_v must be positive")
     if not math.isfinite(config.imbalance_threshold_v):
         raise ValueError("imbalance_threshold_v must be finite")
+    if config.imbalance_threshold_v <= 0.0:
+        raise ValueError("imbalance_threshold_v must be positive")
     if not math.isfinite(config.min_balance_voltage_v):
         raise ValueError("min_balance_voltage_v must be finite")
 
