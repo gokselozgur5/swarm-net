@@ -49,6 +49,8 @@ def estimate_velocity(sample: OpticalFlowSample) -> tuple[float, float]:
         raise ValueError("altitude_m must be non-negative")
     if math.isnan(sample.flow_x_rad_s):
         raise ValueError("flow_x_rad_s must be finite")
+    if sample.flow_x_rad_s == float("inf"):
+        raise ValueError("flow_x_rad_s must be finite")
     if math.isnan(sample.flow_y_rad_s):
         raise ValueError("flow_y_rad_s must be finite")
     if math.isnan(sample.gyro_y_rad_s):
