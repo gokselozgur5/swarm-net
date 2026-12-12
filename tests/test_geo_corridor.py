@@ -203,3 +203,17 @@ def test_segment_to_segment_distance_rejects_near_zero_first_segment() -> None:
     assert segment_to_segment_distance(origin, Vec3(1e-5, 0, 0), other0, other1) == 0.99999
 
 
+def test_segment_to_segment_distance_rejects_near_zero_second_segment() -> None:
+    a0, a1 = Vec3(1, 0, 0), Vec3(2, 0, 0)
+    origin = Vec3(0, 0, 0)
+    assert segment_to_segment_distance(a0, a1, origin, Vec3(0.0, 0, 0)) == 1.0
+    with pytest.raises(ValueError, match="second segment length squared must exceed 1e-12"):
+        segment_to_segment_distance(a0, a1, origin, Vec3(1e-6, 0, 0))
+    just_over = math.sqrt(1.000001e-12)
+    assert (
+        segment_to_segment_distance(a0, a1, origin, Vec3(just_over, 0, 0))
+        == 0.9999989999995
+    )
+    assert segment_to_segment_distance(a0, a1, origin, Vec3(1e-5, 0, 0)) == 0.99999
+
+
