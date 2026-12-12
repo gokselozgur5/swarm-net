@@ -112,6 +112,17 @@ def plan_relay_chain(
 ) -> RelayPlan:
     """Place intermediate airborne relays evenly along source-to-target."""
     config = cfg or ChainConfig()
+    if not all(
+        math.isfinite(value)
+        for value in (
+            config.max_hop_range_m,
+            config.min_altitude_m,
+            config.tx_power_dbm,
+            config.path_loss_exp,
+            config.rx_sensitivity_dbm,
+        )
+    ):
+        raise ValueError("chain config fields must be finite")
     total_dist = distance_3d(source, target)
     if not math.isfinite(total_dist):
         raise ValueError("source and target coordinates must be finite")
