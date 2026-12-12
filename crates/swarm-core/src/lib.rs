@@ -341,18 +341,18 @@ pub mod patrol_flyzr;
 pub mod patrol_flyzs;
 pub mod patrol_flyzt;
 pub mod patrol_flyzu;
-pub mod patrol_sector_scorer;
-pub mod patrol_settle;
-pub mod patrol_slip;
-pub mod patrol_sortie;
-pub mod patrol_steady;
-pub mod patrol_steer;
-pub mod patrol_stick;
-pub mod patrol_stride;
-pub mod patrol_surge;
-pub mod patrol_sweep;
-pub mod patrol_time_to_go;
-pub mod patrol_track_step;
+pub mod patrol_flyzv;
+pub mod patrol_flyzw;
+pub mod patrol_flyzx;
+pub mod patrol_flyzy;
+pub mod patrol_flyzz;
+pub mod patrol_flyzza;
+pub mod patrol_flyzzb;
+pub mod patrol_flyzzc;
+pub mod patrol_flyzzd;
+pub mod patrol_flyzze;
+pub mod patrol_flyzzf;
+pub mod patrol_flyzzg;
 pub mod patrol_true;
 pub mod patrol_turn;
 pub mod patrol_watch;
@@ -824,7 +824,7 @@ pub use formation_leader_elect::{
 };
 pub mod patrol_flyzzq;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod patrol_flyzy;
+pub mod patrol_sortie;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod patrol_flyzz;
+pub mod patrol_steady;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod patrol_flyzza;
+pub mod patrol_steer;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -918,8 +918,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod patrol_flyzv;
-pub mod patrol_flyzw;
+pub mod patrol_sector_scorer;
+pub mod patrol_settle;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod patrol_pace;
 pub use dronecan_crc_frame::{
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod patrol_push;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod patrol_flyzzb;
+pub mod patrol_stick;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod patrol_flyzzc;
+pub mod patrol_stride;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -963,19 +963,19 @@ pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod patrol_flyzx;
+pub mod patrol_slip;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod patrol_flyzzf;
+pub mod patrol_time_to_go;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 pub mod patrol_moor;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod patrol_flyzze;
+pub mod patrol_sweep;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod patrol_inch;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod patrol_flyzzd;
+pub mod patrol_surge;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod patrol_flyzzv;
 pub use goertzel_tone_detector::{
@@ -1006,7 +1006,7 @@ pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod patrol_flyzzg;
+pub mod patrol_track_step;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod patrol_flyzzm;
 pub use linear_regression_2d::{
