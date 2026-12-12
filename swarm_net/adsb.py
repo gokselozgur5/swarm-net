@@ -93,6 +93,8 @@ def evaluate_intruder(
     t_cpa, d_cpa = compute_cpa(own_pos, own_vel, intruder.position, intruder.velocity)
     if not math.isfinite(warn_distance):
         raise ValueError("warn_distance must be finite")
+    if not math.isfinite(horizon):
+        raise ValueError("horizon must be finite")
     if t_cpa > horizon or d_cpa > warn_distance:
         return None
     if not math.isfinite(critical_distance):
