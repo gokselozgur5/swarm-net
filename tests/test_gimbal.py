@@ -1,7 +1,19 @@
 """Unit tests for 3-axis camera gimbal target lock and stabilization."""
 
 import math
+
+import pytest
 from swarm_net.gimbal import GimbalConfig, GimbalController, clamp, wrap_angle
+
+
+def test_wrap_angle_rejects_non_finite() -> None:
+    assert wrap_angle(math.pi) == -math.pi
+    assert wrap_angle(-math.pi) == -math.pi
+    assert wrap_angle(0.0) == 0.0
+    with pytest.raises(ValueError):
+        wrap_angle(float("nan"))
+    with pytest.raises(ValueError):
+        wrap_angle(float("inf"))
 
 
 def test_wrap_angle_and_clamp() -> None:
