@@ -202,6 +202,8 @@ class DispersionEllipse:
             raise ValueError("semi_major_m must be at least 1e-9")
         a = max(self.semi_major_m, 1e-9)
         _require_finite(self.semi_minor_m, "semi_minor_m")
+        if self.semi_minor_m < 1e-9:
+            raise ValueError("semi_minor_m must be at least 1e-9")
         b = max(self.semi_minor_m, 1e-9)
         return (local_x / a) ** 2 + (local_y / b) ** 2 <= 1.0 + 1e-12
 
