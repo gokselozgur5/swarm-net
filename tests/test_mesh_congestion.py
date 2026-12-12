@@ -131,3 +131,14 @@ def test_packet_timestamps_do_not_drive_token_bucket_clock() -> None:
         rep = ctrl_skew.step(t, [MeshPacket(f"hb-{t}", TrafficClass.HEARTBEAT, 32, t, source_id="d1")])
         assert [p.packet_id for p in rep.forwarded] == [f"hb-{t}"]
         assert ctrl_skew.drain(t) == []
+
+
+def test_priority_queue_rejects_non_finite_max_packets() -> None:
+    p1 = MeshPacket("p1", TrafficClass.TELEMETRY, 10, 0.0)
+    p2 = MeshPacket("p2", TrafficClass.TELEMETRY, 10, 0.0)
+    q = PriorityPacketQueue(max_packets=1, max_bytes=1000, allow_preemption=False)
+    assert q.push(p1)[0] is True
+    assert q.push(p2)[0] is False
+    assert q.total_packets == 1
+    with pytest.raises(ValueError):
+        PriorityPacketQueue(max_packets=float("nan"), max_bytes=1000, allow_preemption=False)
