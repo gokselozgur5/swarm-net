@@ -1,5 +1,7 @@
 """Unit tests for UGV-UAV cooperative rendezvous and carrier sync."""
 
+import math
+
 import pytest
 
 from swarm_net.coop_ugv import (
@@ -64,3 +66,21 @@ def test_coop_ugv_rejects_non_finite_and_invalid_inputs() -> None:
     state, cmd = ctrl.step(uav, ugv, -5.0, 80.0)
     assert state == RendezvousState.ABORTED
     assert cmd == (0.0, 0.0, 0.0)
+
+
+def test_tiny_rendezvous_gap_at_epsilon_raises() -> None:
+    def plan(separation_m: float):
+        return predict_rendezvous(
+            CarrierPose(0.0, 0.0, 0.0, 0.0, 0.0),
+            CarrierPose(separation_m, 0.0, 0.0, 0.0, 0.0),
+            1e-5,
+        )
+
+    coincident = plan(0.0)
+    assert coincident.time_s == 0.0
+    assert coincident.reachable is True
+    with pytest.raises(ValueError, match="separation squared must exceed 1e-9"):
+        plan(math.sqrt(1e-9))
+    just_above = plan(math.sqrt(1.000001e-9))
+    assert just_above.time_s == 120.0
+    assert just_above.reachable is False
