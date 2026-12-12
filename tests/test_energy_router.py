@@ -56,6 +56,19 @@ def test_non_finite_cruise_power_raises() -> None:
     assert estimate_leg_energy_wh(start, start) == 0.0
 
 
+def test_tiny_leg_at_epsilon_raises() -> None:
+    wind = Vec3(5.0, 0.0, 0.0)
+    origin = Vec3(0.0, 0.0, 0.0)
+    assert estimate_leg_energy_wh(origin, Vec3(0.0, 0.0, 0.0), wind) == 0.0
+    with pytest.raises(ValueError, match="leg length must exceed 1e-9"):
+        estimate_leg_energy_wh(origin, Vec3(1e-9, 0.0, 0.0), wind)
+    assert (
+        estimate_leg_energy_wh(origin, Vec3(1.000001e-9, 0.0, 0.0), wind)
+        == 2.9411794117647054e-12
+    )
+    assert estimate_leg_energy_wh(origin, Vec3(1e-8, 0.0, 0.0), wind) == 2.941176470588236e-11
+
+
 def test_wind_adjusted_energy_cost_and_unreachable() -> None:
     cfg = EnergyRouterConfig(cruise_speed_mps=10.0, cruise_power_w=180.0)
     a, b = Vec3(0.0, 0.0, 50.0), Vec3(1000.0, 0.0, 50.0)
