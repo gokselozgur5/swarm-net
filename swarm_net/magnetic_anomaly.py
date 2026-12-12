@@ -59,6 +59,8 @@ def field_norm_and_inclination(north_nt: float, east_nt: float, down_nt: float) 
     d = _require_finite(down_nt, "down_nt")
     horiz = math.hypot(n, e)
     total = math.hypot(horiz, d)
+    if 0.0 < total <= 1e-12:
+        raise ValueError("total field must exceed 1e-12")
     incl_deg = 0.0 if total <= 1e-12 else math.degrees(math.atan2(d, horiz))
     return total, incl_deg
 
