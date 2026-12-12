@@ -198,6 +198,8 @@ class DispersionEllipse:
         local_x = dx * cos_a + dy * sin_a
         local_y = -dx * sin_a + dy * cos_a
         _require_finite(self.semi_major_m, "semi_major_m")
+        if self.semi_major_m < 1e-9:
+            raise ValueError("semi_major_m must be at least 1e-9")
         a = max(self.semi_major_m, 1e-9)
         _require_finite(self.semi_minor_m, "semi_minor_m")
         b = max(self.semi_minor_m, 1e-9)
