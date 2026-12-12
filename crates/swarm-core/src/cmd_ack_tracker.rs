@@ -9,6 +9,8 @@ pub enum CmdAckError {
     InvalidTimeout,
     /// Maximum retry count must be at least 1.
     ZeroMaxRetries,
+    /// Poll clock must be finite.
+    NonFiniteClock,
 }
 
 /// Configuration for [`CmdAckTracker`].
@@ -83,11 +85,11 @@ impl CmdAckTracker {
     }
 
     /// Advances the tracker to `now_s`, returning due retries and failed IDs.
-    pub fn poll(&mut self, now_s: f64) -> PollOutcome {
-        let mut outcome = PollOutcome::default();
+    pub fn poll(&mut self, now_s: f64) -> Result<PollOutcome, CmdAckError> {
         if !now_s.is_finite() {
-            return outcome;
+            return Err(CmdAckError::NonFiniteClock);
         }
+        let mut outcome = PollOutcome::default();
         let ids: Vec<u64> = self.pending.keys().copied().collect();
         for cmd_id in ids {
             let Some(entry) = self.pending.get_mut(&cmd_id) else {
@@ -105,7 +107,7 @@ impl CmdAckTracker {
                 outcome.failed.push(cmd_id);
             }
         }
-        outcome
+        Ok(outcome)
     }
 }
 
@@ -157,10 +159,10 @@ mod tests {
         };
         let mut tracker = CmdAckTracker::new(cfg).unwrap();
         tracker.register(7, 0.0);
-        assert_eq!(tracker.poll(0.5), PollOutcome::default());
-        assert_eq!(tracker.poll(1.0).due_retries, vec![7]);
-        assert_eq!(tracker.poll(2.0).due_retries, vec![7]);
-        let expired = tracker.poll(3.0);
+        assert_eq!(tracker.poll(0.5).unwrap(), PollOutcome::default());
+        assert_eq!(tracker.poll(1.0).unwrap().due_retries, vec![7]);
+        assert_eq!(tracker.poll(2.0).unwrap().due_retries, vec![7]);
+        let expired = tracker.poll(3.0).unwrap();
         assert!(expired.due_retries.is_empty());
         assert_eq!(expired.failed, vec![7]);
         assert_eq!(tracker.pending_count(), 0);
