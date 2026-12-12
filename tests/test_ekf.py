@@ -69,3 +69,12 @@ def test_non_finite_initial_cov_raises_and_default_predicts() -> None:
     initial_cov[0, 0] = float("nan")
     with pytest.raises(ValueError):
         EKF6State(initial_cov=initial_cov)
+
+
+def test_non_finite_accel_raises_and_finite_accel_integrates() -> None:
+    ekf = EKF6State()
+    state = ekf.predict(1.0, accel=np.array([1.0, 0.0, 0.0]))
+    assert state[0] == 0.5
+    assert state[3] == 1.0
+    with pytest.raises(ValueError):
+        EKF6State().predict(1.0, accel=np.array([float("nan"), 0.0, 0.0]))
