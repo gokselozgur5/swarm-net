@@ -42,3 +42,8 @@ def test_hex_disk_and_multi_uav_coverage() -> None:
         UavSensor(2, 0.0, 0.0, 18.0),
     ]
     assert len(plan_uav_coverage(uavs, cfg)) == 7
+
+
+def test_cartesian_to_axial_rounds_half_away_from_zero() -> None:
+    x = 0.75 / (math.sqrt(3) / 3.0)
+    assert cartesian_to_axial(x, 0.75, HexGridConfig(1.0)) == HexCoord(1, 0)
