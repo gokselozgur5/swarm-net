@@ -49,3 +49,12 @@ def test_non_finite_process_noise_raises_and_default_predicts() -> None:
     assert ekf.P[0, 0] == 2.1
     with pytest.raises(ValueError):
         EKF6State(process_noise=float("nan"))
+
+
+def test_non_finite_initial_state_raises_and_default_predicts() -> None:
+    ekf = EKF6State()
+    ekf.predict(1.0)
+    assert ekf.x[0] == 0.0
+    assert ekf.P[0, 0] == 2.1
+    with pytest.raises(ValueError):
+        EKF6State(initial_state=np.array([float("nan"), 0, 0, 0, 0, 0]))
