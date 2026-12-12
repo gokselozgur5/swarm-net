@@ -50,6 +50,8 @@ class GpsSpoofDetector:
             return SpoofStatus.INVALID_INPUT
         inv_var = 1.0 / (sample.pos_std_m ** 2)
         chi2 = sum(d * d * inv_var for d in sample.pos_innovation_m)
+        if not math.isfinite(self.config.chi2_threshold):
+            raise ValueError("chi2_threshold must be finite")
         if chi2 > self.config.chi2_threshold:
             return SpoofStatus.CHI_SQUARED_ANOMALY
         vel_err = math.sqrt(sum((g - i) ** 2 for g, i in zip(sample.gps_vel_mps, sample.ins_vel_mps)))
