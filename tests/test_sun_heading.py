@@ -30,6 +30,15 @@ def test_validation_and_angle_wrapping() -> None:
         compute_solar_position(95.0, 0.0, datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc))
 
 
+def test_wrap_deg_360_stays_inside_half_open_range() -> None:
+    for angle in (-1e-15, -1e-16, -2.8e-14, 360.0, -360.0):
+        assert wrap_deg_360(angle) == 0.0
+    assert wrap_deg_360(-30.0) == pytest.approx(330.0)
+    for angle in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            wrap_deg_360(angle)
+
+
 def test_solar_longitude_rejects_outside_closed_180() -> None:
     noon = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
     compute_solar_position(0.0, 180.0, noon)
