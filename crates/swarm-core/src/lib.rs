@@ -293,18 +293,18 @@ pub mod patrol_flying;
 pub mod patrol_flyoff;
 pub mod patrol_flyover;
 pub mod patrol_flypast;
-pub mod patrol_flyzze;
-pub mod patrol_flyzzf;
-pub mod patrol_flyzzg;
-pub mod patrol_flyzzh;
-pub mod patrol_flyzzi;
-pub mod patrol_flyzzj;
-pub mod patrol_flyzzk;
-pub mod patrol_flyzzl;
-pub mod patrol_flyzzm;
-pub mod patrol_flyzzn;
-pub mod patrol_flyzzo;
-pub mod patrol_flyzzp;
+pub mod patrol_flyway;
+pub mod patrol_flywheel;
+pub mod patrol_flywire;
+pub mod patrol_flywise;
+pub mod patrol_flywolf;
+pub mod patrol_flyworm;
+pub mod patrol_flywort;
+pub mod patrol_flywound;
+pub mod patrol_flywoven;
+pub mod patrol_flywrap;
+pub mod patrol_flywright;
+pub mod patrol_flywrite;
 pub mod patrol_flyzzq;
 pub mod patrol_flyzzr;
 pub mod patrol_flyzzs;
@@ -804,10 +804,10 @@ pub mod patrol_flyxested;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod patrol_flywright;
+pub mod patrol_flyzzo;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod patrol_flywound;
+pub mod patrol_flyzzl;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod patrol_flyzd;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -861,7 +861,7 @@ pub mod patrol_flyxed;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
-pub mod patrol_flywise;
+pub mod patrol_flyzzh;
 pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
@@ -889,9 +889,9 @@ pub use quad_motor_mixer::{
 };
 pub mod patrol_flyyed;
 pub mod patrol_flyzl;
-pub mod patrol_flywrap;
+pub mod patrol_flyzzn;
 pub mod patrol_flyzo;
-pub mod patrol_flywort;
+pub mod patrol_flyzzk;
 pub mod patrol_flyxes;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
@@ -969,13 +969,13 @@ pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod patrol_flywheel;
+pub mod patrol_flyzzf;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 pub mod patrol_flyzf;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod patrol_flyway;
+pub mod patrol_flyzze;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
@@ -990,7 +990,7 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod patrol_flywrite;
+pub mod patrol_flyzzp;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1001,19 +1001,19 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod patrol_flywolf;
+pub mod patrol_flyzzi;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod patrol_flywire;
+pub mod patrol_flyzzg;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod patrol_flywoven;
+pub mod patrol_flyzzm;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod patrol_flyworm;
+pub mod patrol_flyzzj;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
