@@ -25,6 +25,10 @@ class ElevationGrid:
         cols = len(self.elevations[0])
         if any(len(row) != cols for row in self.elevations):
             raise ValueError("elevations grid rows must have equal length")
+        if any(
+            not math.isfinite(cell) for row in self.elevations for cell in row
+        ):
+            raise ValueError("elevation cells must be finite")
 
     def elevation_at(self, x: float, y: float) -> float:
         """Return bilinearly interpolated terrain elevation at (x, y)."""
