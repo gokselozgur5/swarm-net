@@ -98,6 +98,34 @@ def test_sample_rejects_non_finite_gust_frequency() -> None:
         ).sample(pos, 1.0)
 
 
+def test_sample_rejects_spatial_scale_below_phase_floor() -> None:
+    amp = Vec3(1.0, 0.0, 0.0)
+    pos = Vec3(1.0, 0.0, 0.0)
+    twenty = WindField(
+        WindConfig(
+            gust_amplitude=amp, gust_frequency_hz=0.0, spatial_scale_m=20.0
+        )
+    )
+    assert twenty.sample(pos, 0.0).x == pytest.approx(0.04997916927067833)
+    floor = WindField(
+        WindConfig(
+            gust_amplitude=amp, gust_frequency_hz=0.0, spatial_scale_m=1e-6
+        )
+    )
+    assert floor.sample(pos, 0.0).x == pytest.approx(-0.34999350217129294)
+    for scale in (1e-12, 0.0, -1.0):
+        with pytest.raises(
+            ValueError, match="spatial_scale_m must be at least 1e-6"
+        ):
+            WindField(
+                WindConfig(
+                    gust_amplitude=amp,
+                    gust_frequency_hz=0.0,
+                    spatial_scale_m=scale,
+                )
+            ).sample(pos, 0.0)
+
+
 def test_sample_rejects_non_finite_spatial_scale() -> None:
     amp = Vec3(2.0, 0.0, 0.0)
     pos = Vec3(20.0, 0.0, 0.0)
