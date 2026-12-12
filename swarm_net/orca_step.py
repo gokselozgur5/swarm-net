@@ -59,6 +59,101 @@ def _finite_vec(value: Vec3) -> bool:
     return math.isfinite(value.x) and math.isfinite(value.y) and math.isfinite(value.z)
 
 
+_LP_EPS = 1e-5
+
+
+def _cross(a: Vec3, b: Vec3) -> Vec3:
+    return Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+
+
+def _lp1(
+    planes: list[tuple[Vec3, Vec3]],
+    plane_no: int,
+    line_point: Vec3,
+    line_dir: Vec3,
+    radius: float,
+    opt: Vec3,
+    direction_opt: bool,
+) -> Vec3 | None:
+    dot = _dot(line_point, line_dir)
+    discriminant = dot * dot + radius * radius - _dot(line_point, line_point)
+    if discriminant < 0.0:
+        return None
+    root = math.sqrt(discriminant)
+    t_left = -dot - root
+    t_right = -dot + root
+    for point, normal in planes[:plane_no]:
+        numerator = _dot(_sub(point, line_point), normal)
+        denominator = _dot(line_dir, normal)
+        if denominator * denominator <= _LP_EPS:
+            if numerator > 0.0:
+                return None
+            continue
+        t = numerator / denominator
+        if denominator >= 0.0:
+            t_left = max(t_left, t)
+        else:
+            t_right = min(t_right, t)
+        if t_left > t_right:
+            return None
+    if direction_opt:
+        t = t_right if _dot(opt, line_dir) > 0.0 else t_left
+    else:
+        closest = _dot(line_dir, _sub(opt, line_point))
+        t = min(max(closest, t_left), t_right)
+    return _add(line_point, _scale(line_dir, t))
+
+
+def _lp2(
+    planes: list[tuple[Vec3, Vec3]],
+    plane_no: int,
+    radius: float,
+    opt: Vec3,
+    direction_opt: bool,
+) -> Vec3 | None:
+    point, normal = planes[plane_no]
+    plane_dist = _dot(point, normal)
+    radius_sq = radius * radius
+    if plane_dist * plane_dist > radius_sq:
+        return None
+    plane_radius_sq = radius_sq - plane_dist * plane_dist
+    center = _scale(normal, plane_dist)
+    if direction_opt:
+        projected = _sub(opt, _scale(normal, _dot(opt, normal)))
+        length_sq = _dot(projected, projected)
+        result = center if length_sq <= _LP_EPS else _add(
+            center, _scale(projected, math.sqrt(plane_radius_sq / length_sq))
+        )
+    else:
+        result = _add(opt, _scale(normal, _dot(_sub(point, opt), normal)))
+        if _dot(result, result) > radius_sq:
+            radial = _sub(result, center)
+            length_sq = _dot(radial, radial)
+            result = _add(center, _scale(radial, math.sqrt(plane_radius_sq / length_sq)))
+    for index, (earlier_point, earlier_normal) in enumerate(planes[:plane_no]):
+        if _dot(earlier_normal, _sub(earlier_point, result)) <= 0.0:
+            continue
+        crossed = _cross(earlier_normal, normal)
+        if _dot(crossed, crossed) <= _LP_EPS:
+            return None
+        direction = _scale(crossed, 1.0 / _norm(crossed))
+        line_normal = _cross(direction, normal)
+        along = _dot(_sub(earlier_point, point), earlier_normal) / _dot(line_normal, earlier_normal)
+        solved = _lp1(
+            planes,
+            index,
+            _add(point, _scale(line_normal, along)),
+            direction,
+            radius,
+            opt,
+            direction_opt,
+        )
+        if solved is None:
+            return None
+        result = solved
+    return result
+
+
 def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) -> Vec3:
     """Return a collision-avoiding velocity for one agent."""
     if not math.isfinite(agent.max_speed) or agent.max_speed <= 0.0:
