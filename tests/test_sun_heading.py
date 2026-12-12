@@ -38,6 +38,14 @@ def test_wrap_deg_180_stays_below_positive_180() -> None:
     assert wrap_deg_180(-180.0) == -180.0
 
 
+def test_wrap_deg_180_rejects_non_finite_and_keeps_branch_cut() -> None:
+    assert wrap_deg_180(180.0) == -180.0
+    assert wrap_deg_180(181.0) == -179.0
+    assert wrap_deg_180(-180.0) == -180.0
+    with pytest.raises(ValueError, match="angle_deg must be finite"):
+        wrap_deg_180(float("nan"))
+
+
 def test_wrap_deg_360_stays_inside_half_open_range() -> None:
     for angle in (-1e-15, -1e-16, -2.8e-14, 360.0, -360.0):
         assert wrap_deg_360(angle) == 0.0
