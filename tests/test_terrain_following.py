@@ -219,3 +219,14 @@ def test_non_finite_config_values_are_rejected() -> None:
         TerrainFollowingController(TerrainFollowingConfig(target_agl_m=float("nan")))
     with pytest.raises(ValueError, match="finite"):
         TerrainFollowingController(TerrainFollowingConfig(max_climb_rate_mps=float("inf")))
+
+
+def test_non_finite_lookahead_velocity_is_rejected() -> None:
+    src = lambda _x, _y: 0.0
+    pos = Vec3(0.0, 0.0, 100.0)
+    stopped = sample_lookahead_profile(src, pos, Vec3(0.0, 0.0, 0.0))
+    assert stopped.horizon_m == pytest.approx(20.0)
+    moving = sample_lookahead_profile(src, pos, Vec3(10.0, 0.0, 0.0))
+    assert moving.horizon_m == pytest.approx(60.0)
+    with pytest.raises(ValueError):
+        sample_lookahead_profile(src, pos, Vec3(float("nan"), 0.0, 0.0))
