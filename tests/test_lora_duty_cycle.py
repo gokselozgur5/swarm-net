@@ -11,6 +11,7 @@ from swarm_net.lora_duty_cycle import (
     TxRecord,
     compute_airtime,
     compute_time_on_air_s,
+    prune_expired_records,
     validate_duty_config,
     validate_modem_params,
     window_used_airtime_s,
@@ -50,6 +51,14 @@ def test_window_used_airtime_s_rejects_non_finite_now_s() -> None:
     assert window_used_airtime_s(records, 100.0, 3600.0) == 10.0
     with pytest.raises(ValueError):
         window_used_airtime_s(records, float("nan"), 3600.0)
+
+
+def test_prune_expired_records_rejects_non_finite_now_s() -> None:
+    records = [TxRecord(0.0, 10.0, 16, 7)]
+    assert len(prune_expired_records(records, 100.0, 3600.0)) == 1
+    assert len(prune_expired_records(records, 100.0, 5.0)) == 0
+    with pytest.raises(ValueError):
+        prune_expired_records(records, float("nan"), 3600.0)
 
 
 def test_window_used_airtime_s_rejects_non_finite_window_s() -> None:
