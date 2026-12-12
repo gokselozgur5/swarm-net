@@ -269,7 +269,7 @@ fn cot_timestamp(offset_ms: u64) -> String {
 /// Run the full 8-drone demo mission and return structured telemetry.
 pub fn run_demo_mission() -> DemoReport {
     let mut drones = init_demo_drones();
-    let jam_zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0);
+    let jam_zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0).unwrap();
     let target_pos = Vec3::new(22.0, 4.0, 0.0);
     let mut locked_drones = Vec::new();
 
@@ -444,7 +444,7 @@ mod tests {
     fn demo_cot_coordinates_match_simulated_drone() {
         let report = run_demo_mission();
         let mut drones = init_demo_drones();
-        let zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0);
+        let zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0).unwrap();
         let target = Vec3::new(22.0, 4.0, 0.0);
         for step in 0..=20 {
             step_demo_drones(&mut drones, 0.1);
@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn apply_jamming_failover_jams_only_drones_inside_zone() {
         let mut drones = init_demo_drones();
-        let zone = JamZone::new(Vec3::new(15.0, 5.0, 0.0), 12.0, 1.0);
+        let zone = JamZone::new(Vec3::new(15.0, 5.0, 0.0), 12.0, 1.0).unwrap();
         let jammed = apply_jamming_failover(&mut drones, &zone);
         let expected_inside = drones
             .iter()

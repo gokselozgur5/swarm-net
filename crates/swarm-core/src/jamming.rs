@@ -19,13 +19,18 @@ pub struct JamZone {
 }
 
 impl JamZone {
-    /// Create a new jamming zone with clamped loss probability [0.0, 1.0].
-    pub fn new(center: Vec3, radius: f64, loss_prob: f64) -> Self {
-        Self {
+    /// Create a jamming zone. Loss is clamped to [0.0, 1.0].
+    /// Non-finite centers and NaN radius or loss are rejected before clamping.
+    pub fn new(center: Vec3, radius: f64, loss_prob: f64) -> Result<Self, JamError> {
+        ensure_finite_position(center)?;
+        if radius.is_nan() || loss_prob.is_nan() {
+            return Err(JamError);
+        }
+        Ok(Self {
             center,
             radius: radius.max(0.0),
             loss_prob: loss_prob.clamp(0.0, 1.0),
-        }
+        })
     }
 
     /// Return true when `pos` lies inside or on the zone boundary.
@@ -98,7 +103,7 @@ mod tests {
 
     #[test]
     fn jam_zone_contains_and_clamps() {
-        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.5);
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.5).unwrap();
         assert_eq!(z.loss_prob, 1.0);
         assert!(z.contains(Vec3::new(6.0, 8.0, 0.0)).unwrap());
         assert!(!z.contains(Vec3::new(10.1, 0.0, 0.0)).unwrap());
@@ -115,14 +120,14 @@ mod tests {
 
     #[test]
     fn contains_rejects_non_finite_position() {
-        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.0);
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.0).unwrap();
         assert!(z.contains(Vec3::new(f64::NAN, 0.0, 0.0)).is_err());
         assert_eq!(z.contains(Vec3::new(6.0, 8.0, 0.0)), Ok(true));
     }
 
     #[test]
     fn deterministic_filter_is_reproducible() {
-        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 0.5);
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 0.5).unwrap();
         let filter = JammingFilter::new(vec![z], 42);
         let pos = Vec3::new(1.0, 1.0, 0.0);
         let first = filter.should_drop(pos, 1, 2, 99).unwrap();
@@ -133,8 +138,8 @@ mod tests {
 
     #[test]
     fn overlapping_zones_compound_independently() {
-        let z1 = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 0.5);
-        let z2 = JamZone::new(Vec3::new(1.0, 0.0, 0.0), 10.0, 0.5);
+        let z1 = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 0.5).unwrap();
+        let z2 = JamZone::new(Vec3::new(1.0, 0.0, 0.0), 10.0, 0.5).unwrap();
         let filter = JammingFilter::new(vec![z1, z2], 42);
         let pos = Vec3::new(0.5, 0.0, 0.0);
         let total = 20_000u64;

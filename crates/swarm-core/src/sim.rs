@@ -229,7 +229,7 @@ mod tests {
             id: 10,
             pos: Vec3::new(10.0, 0.0, 0.0),
         }];
-        let zone = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 1.0);
+        let zone = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 1.0).unwrap();
         let mut sim = SwarmSimulator::new(
             agents,
             tasks,
