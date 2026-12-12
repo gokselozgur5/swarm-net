@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import math
+import sys
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ def plan_helix_climb(
     if not math.isfinite(start_z_m) or not math.isfinite(target_z_m):
         raise ValueError("start_z_m and target_z_m must be finite")
     delta_z = target_z_m - start_z_m
-    if abs(delta_z) <= 1e-12:
+    if abs(delta_z) <= sys.float_info.epsilon:
         return HelixClimbPlan(0, config.radius_m, 0.0, 0.0, 0.0)
     circumference = math.tau * config.radius_m
     max_dz_per_turn = circumference * math.tan(config.max_climb_angle_rad)
