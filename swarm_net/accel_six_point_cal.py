@@ -92,4 +92,8 @@ def correct(cal: AccelCal, sample: AccelSample) -> AccelSample:
 def gravity_residual(sample: AccelSample, gravity_mps2: float) -> float:
     if not math.isfinite(gravity_mps2):
         raise ValueError("gravity_mps2 must be finite")
+    if not (
+        math.isfinite(sample.x) and math.isfinite(sample.y) and math.isfinite(sample.z)
+    ):
+        raise ValueError("sample components must be finite")
     return abs(math.hypot(sample.x, sample.y, sample.z) - gravity_mps2)
