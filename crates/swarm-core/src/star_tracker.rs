@@ -731,6 +731,16 @@ mod tests {
     }
 
     #[test]
+    fn identical_pairs_keep_identity_on_repeated_eigenvalue() {
+        let x = Vec3::new(1.0, 0.0, 0.0);
+        let r = solve_wahba_attitude(&[(x, x, 1.0), (x, x, 1.0)]).unwrap();
+        let y = r.rotate(Vec3::new(0.0, 1.0, 0.0));
+        assert!(y.x.abs() < 1e-9);
+        assert!((y.y - 1.0).abs() < 1e-9);
+        assert!(y.z.abs() < 1e-9);
+    }
+
+    #[test]
     fn lost_in_space_recovers_attitude_with_outliers_and_noise() {
         let stars = test_stars();
         let cat = StarCatalog::from_stars(&stars).unwrap();
