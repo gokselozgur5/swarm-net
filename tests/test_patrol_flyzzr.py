@@ -417,6 +417,18 @@ def test_a_fitting_leg_leaves_the_handed_station():
     assert out.applied_rad == pytest.approx(0.0, abs=1e-12)
 
 
+def test_a_near_flyzzr_does_not_close_faster_than_the_step():
+    order = replace(
+        _fitting(),
+        flyzzr_x_m=412.8,
+        flyzzr_y_m=52.0,
+        flyzzr_dt_s=33.8,
+    )
+    out = patrol_flyzzr(_gate(), _score(), order, [_juicy()])
+    assert out.speed_mps == pytest.approx(4.0, abs=1e-12)
+    assert abs(out.closure_mps) <= out.speed_mps + 1e-12
+
+
 def test_a_leg_that_does_not_fit_stays_on_the_flyzzq_pose():
     order = replace(
         _sample(
