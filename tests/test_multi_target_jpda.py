@@ -48,3 +48,19 @@ def test_non_finite_gate_raises_and_finite_gate_associates() -> None:
     assert len(finite.tracks) == 1
     assert finite.tracks[0].hits == 2
     assert finite.tracks[0].misses == 0
+
+
+def test_non_finite_process_noise_raises_and_finite_noise_associates() -> None:
+    seeded = JpdaTracker(JpdaConfig(process_noise=float("nan")))
+    seeded.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1))
+    seeded._next_id = 2
+    with pytest.raises(ValueError):
+        seeded.step([(0.0, 0.0, 0.0)], 1.0)
+
+    finite = JpdaTracker(JpdaConfig(process_noise=0.5))
+    finite.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1))
+    finite._next_id = 2
+    finite.step([(0.0, 0.0, 0.0)], 1.0)
+    assert len(finite.tracks) == 1
+    assert finite.tracks[0].hits == 2
+    assert finite.tracks[0].cov_diag == [1.0, 1.0, 1.0]
