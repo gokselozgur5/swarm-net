@@ -425,18 +425,18 @@ pub mod pitot_icing_failsafe;
 pub mod pitot_static_calibrator;
 pub mod pn_counter_crdt;
 pub mod poly_fence;
-pub mod telemetry;
-pub mod telemetry_compress;
-pub mod terrain;
-pub mod terrain_following;
-pub mod terrain_nav;
-pub mod tether_winch;
-pub mod thermal;
-pub mod thermal_camera_hotspot;
-pub mod thermal_drift_table;
-pub mod thermal_runaway;
-pub mod tilt_comp_compass;
-pub mod touchdown_land_detector;
+pub mod polygon_geofence_check;
+pub mod prearm_safety_checker;
+pub mod priority_msg_queue;
+pub mod propeller_efficiency;
+pub mod propeller_icing_drag;
+pub mod propeller_thrust_eff;
+pub mod pure_pursuit_curve;
+pub mod quad_motor_mixer;
+pub mod quat_slerp_interp;
+pub mod quorum_vote_latch;
+pub mod radix2_fft_small;
+pub mod range_bearing_ekf;
 pub mod triplex_sensor_voter;
 pub mod utm_corridor_booking;
 pub mod uwb;
@@ -800,7 +800,7 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
-pub mod range_bearing_ekf;
+pub mod touchdown_land_detector;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -843,7 +843,7 @@ pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod pure_pursuit_curve;
+pub mod thermal;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
 pub mod relay_chain_placement;
 pub use cell_voltage_balancer::{
@@ -857,7 +857,7 @@ pub use swarm_task_rebalance::{
     swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
     TaskMigration,
 };
-pub mod propeller_efficiency;
+pub mod terrain_following;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
@@ -883,7 +883,7 @@ pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
 };
-pub mod quad_motor_mixer;
+pub mod thermal_camera_hotspot;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
@@ -892,9 +892,9 @@ pub mod rtk_gps;
 pub mod swarm_consensus_raft;
 pub mod safe_landing_scorer;
 pub mod sun_heading;
-pub mod propeller_thrust_eff;
-pub mod polygon_geofence_check;
-pub mod quorum_vote_latch;
+pub mod tether_winch;
+pub mod telemetry;
+pub mod thermal_runaway;
 pub mod rf_link_budget_fspl;
 pub mod vtx_channel_deconflict;
 pub mod wind_gust_detector;
@@ -954,7 +954,7 @@ pub use trapezoid_vel_profile::{
 };
 pub mod rdp_path_simplifier;
 pub use rdp_path_simplifier::{simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint};
-pub mod quat_slerp_interp;
+pub mod thermal_drift_table;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
@@ -985,7 +985,7 @@ pub mod reliable_ack_window;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod spectrum;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod prearm_safety_checker;
+pub mod telemetry_compress;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
@@ -996,7 +996,7 @@ pub use dead_reckoning_2d::{
 };
 pub mod swarm_watchdog;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
-pub mod propeller_icing_drag;
+pub mod terrain_nav;
 pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
@@ -1066,9 +1066,9 @@ pub mod sar_sweep;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
-pub mod radix2_fft_small;
+pub mod tilt_comp_compass;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod priority_msg_queue;
+pub mod terrain;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
