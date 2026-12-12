@@ -137,18 +137,18 @@ pub mod geo_corridor;
 pub mod geodetic_frame;
 pub mod geofence;
 pub mod geofence_3d_poly;
-pub mod imu_vibration_monitor;
-pub mod iterm_relax_guard;
-pub mod jammer_loc;
-pub mod jamming;
-pub mod jitter_backoff_timer;
-pub mod lamport_vector_clock;
-pub mod lidar;
-pub mod lidar_ground_plane;
-pub mod lidar_voxel_filter;
-pub mod link_budget;
-pub mod lipo_cell_imbalance;
-pub mod lipo_dcir_estimator;
+pub mod geofence_repulsion;
+pub mod geohash_bbox_codec;
+pub mod geohash_spatial_index;
+pub mod geoid_undulation_grid;
+pub mod ghostmesh;
+pub mod gimbal;
+pub mod gimbal_horizon_lock;
+pub mod gimbal_lead_pursuit;
+pub mod gimbal_stabilizer;
+pub mod glide_slope_cone;
+pub mod glideslope;
+pub mod gnss_cn0_jam_detector;
 pub mod lora_duty_cycle;
 pub mod los_guidance;
 pub mod lww_register_crdt;
@@ -804,10 +804,10 @@ pub mod gps_spoof_detector;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod glideslope;
+pub mod lipo_cell_imbalance;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod gimbal_stabilizer;
+pub mod lidar_voxel_filter;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod health;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod gnss_raim_fault;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod geohash_spatial_index;
+pub mod jammer_loc;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod geohash_bbox_codec;
+pub mod iterm_relax_guard;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod geoid_undulation_grid;
+pub mod jamming;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod ghostmesh;
+pub mod jitter_backoff_timer;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -889,7 +889,7 @@ pub use quad_motor_mixer::{
 };
 pub mod greedy_task_matcher;
 pub mod icing_guard;
-pub mod glide_slope_cone;
+pub mod link_budget;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
 pub mod mag_inclination_guard;
@@ -941,7 +941,7 @@ pub mod icp;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod gimbal;
+pub mod lamport_vector_clock;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -990,7 +990,7 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod gnss_cn0_jam_detector;
+pub mod lipo_dcir_estimator;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1001,12 +1001,12 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod gimbal_lead_pursuit;
+pub mod lidar_ground_plane;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod gimbal_horizon_lock;
+pub mod lidar;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod linear_regression_2d;
 pub use linear_regression_2d::{
@@ -1042,7 +1042,7 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod geofence_repulsion;
+pub mod imu_vibration_monitor;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
