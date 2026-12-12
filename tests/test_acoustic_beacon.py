@@ -1,5 +1,6 @@
 """Unit tests for TDOA acoustic emergency beacon localizer."""
 
+from dataclasses import replace
 import math
 import pytest
 
@@ -128,4 +129,24 @@ def test_ground_beacon_under_elevated_array_3d() -> None:
     assert est.position.distance_to(beacon) < 1e-2
     assert est.residual_rms_m < 1e-3
     assert est.confidence > 0.95
+
+
+def test_rejects_damping_below_solver_floor() -> None:
+    beacon = Vec3(10.0, 20.0, 0.0)
+    nodes = [
+        ("a", Vec3(0.0, 0.0, 0.0), 20.0),
+        ("b", Vec3(30.0, 0.0, 0.0), 20.0),
+        ("c", Vec3(0.0, 30.0, 0.0), 20.0),
+        ("d", Vec3(15.0, 5.0, 0.0), 20.0),
+    ]
+    obs = _sim_obs(beacon, nodes)
+    default = localize_acoustic_beacon(obs, BeaconConfig())
+    assert default.position.x == pytest.approx(10.00000000000017)
+    assert default.position.y == pytest.approx(20.000000000000117)
+    floor = localize_acoustic_beacon(obs, replace(BeaconConfig(), damping=1e-9))
+    assert floor.position.x == pytest.approx(9.999999999999782)
+    assert floor.position.y == pytest.approx(19.9999999999999)
+    for damping in (1e-12, 0.0):
+        with pytest.raises(ValueError, match="damping must be at least 1e-9"):
+            localize_acoustic_beacon(obs, replace(BeaconConfig(), damping=damping))
 
