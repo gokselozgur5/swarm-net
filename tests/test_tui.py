@@ -207,6 +207,55 @@ def test_apply_prompt_offline_schema_hint_and_home_target(monkeypatch) -> None:
     assert res_fb["formation"] == "grid"
 
 
+def test_apply_prompt_holds_lock_while_scene_reads() -> None:
+    """Prompt updates and scene reads share the mission lock."""
+    import threading
+
+    from swarm_net.foxglove_live_server import _scene_payload, build_mission_state
+    from swarm_net.llm_planner import LLMPlanner
+
+    state = build_mission_state("patrol")
+    lock = state["lock"]
+    seen: list[bool] = []
+
+    class Watching(dict):
+        def __setitem__(self, key, value):
+            seen.append(lock.locked())
+            super().__setitem__(key, value)
+
+        def values(self):
+            seen.append(lock.locked())
+            return super().values()
+
+    state["sim"].drones = Watching(state["sim"].drones)
+    state["sim"].tasks = Watching(state["sim"].tasks)
+    tui.apply_prompt_to_state(LLMPlanner(endpoint=None), "return home", state)
+    assert seen and all(seen)
+    errors: list[BaseException] = []
+
+    def prompt_loop() -> None:
+        try:
+            for _ in range(6):
+                tui.apply_prompt_to_state(LLMPlanner(endpoint=None), "return home", state)
+        except BaseException as exc:
+            errors.append(exc)
+
+    def scene_loop() -> None:
+        try:
+            for step in range(6):
+                _scene_payload(float(step), state)
+        except BaseException as exc:
+            errors.append(exc)
+
+    workers = [threading.Thread(target=prompt_loop), threading.Thread(target=scene_loop)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=10)
+    assert not any(worker.is_alive() for worker in workers)
+    assert not errors
+
+
 def test_apply_prompt_to_state_empty_waypoints() -> None:
     """Home commands tolerate empty waypoints; non-home commands raise ValueError."""
     from types import SimpleNamespace
