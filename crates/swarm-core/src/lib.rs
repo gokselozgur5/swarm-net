@@ -125,18 +125,18 @@ pub mod ffi;
 pub mod fir_window_filter;
 pub mod firmware_semver_cmp;
 pub mod fixed_lru_cache;
-pub mod gyro_static_bias_cal;
-pub mod health;
-pub mod heartbeat_timeout_fsm;
-pub mod helix_climb_planner;
-pub mod hex_grid_coverage;
-pub mod hilbert_curve_2d;
-pub mod hover_thrust_estimator;
-pub mod hungarian;
-pub mod hz_rate_monitor;
-pub mod icing_guard;
-pub mod icp;
-pub mod imu_preint;
+pub mod fixed_point_q15;
+pub mod fletcher16_checksum;
+pub mod flight_event_log;
+pub mod flight_mode_guard;
+pub mod flight_recorder;
+pub mod formation;
+pub mod formation_leader_elect;
+pub mod formation_morph;
+pub mod geo_corridor;
+pub mod geodetic_frame;
+pub mod geofence;
+pub mod geofence_3d_poly;
 pub mod imu_vibration_monitor;
 pub mod iterm_relax_guard;
 pub mod jammer_loc;
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod gimbal_stabilizer;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod fletcher16_checksum;
+pub mod health;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod formation_leader_elect;
+pub mod hover_thrust_estimator;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -845,12 +845,12 @@ pub use terrain_los_occlusion::{
 };
 pub mod gps_dop_evaluator;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod fixed_point_q15;
+pub mod gyro_static_bias_cal;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod flight_event_log;
+pub mod heartbeat_timeout_fsm;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -888,7 +888,7 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod greedy_task_matcher;
-pub mod geodetic_frame;
+pub mod icing_guard;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
@@ -901,7 +901,7 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod flight_recorder;
+pub mod hex_grid_coverage;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
 pub mod imu_temp_compensator;
 pub use imu_temp_compensator::{
@@ -911,7 +911,7 @@ pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod geo_corridor;
+pub mod hz_rate_monitor;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod nmea_gga_parser;
 pub mod ntp_clock_offset;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod formation_morph;
+pub mod hungarian;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,10 +934,10 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod formation;
+pub mod hilbert_curve_2d;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod geofence;
+pub mod icp;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -958,7 +958,7 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod geofence_3d_poly;
+pub mod imu_preint;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod packet_bloom_filter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod flight_mode_guard;
+pub mod helix_climb_planner;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
