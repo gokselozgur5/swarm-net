@@ -30,6 +30,15 @@ def test_validation_and_angle_wrapping() -> None:
         compute_solar_position(95.0, 0.0, datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc))
 
 
+def test_solar_longitude_rejects_outside_closed_180() -> None:
+    noon = datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc)
+    compute_solar_position(0.0, 180.0, noon)
+    compute_solar_position(0.0, -180.0, noon)
+    for lon in (180.1, 360.0, float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            compute_solar_position(0.0, lon, noon)
+
+
 def test_solar_ephemeris_cardinal_noon_morning_and_afternoon() -> None:
     noon_eq = datetime(2026, 3, 20, 12, 7, tzinfo=timezone.utc)
     sun_north_hemi = compute_solar_position(45.0, 0.0, noon_eq)
