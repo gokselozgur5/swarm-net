@@ -97,6 +97,22 @@ class TestGhostMeshAdapter(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode_wire_frame(raw)
 
+    def test_rust_heartbeat_fixture_decodes(self) -> None:
+        # Rust WireFrame { kind: Heartbeat, sender_id: 7, seq: 10, payload: [] }.
+        rust_heartbeat_hex = "474d30310102000000070000000a0000"
+        frame_type, data = decode_wire_frame(bytes.fromhex(rust_heartbeat_hex))
+        self.assertEqual(frame_type, "heartbeat")
+        self.assertEqual(data["node_id"], "7")
+        self.assertEqual(data["seq"], 10)
+
+    def test_decode_wire_frame_maps_json_recursion_error_to_value_error(self) -> None:
+        import struct
+
+        nested = ("[" * 10000 + "]" * 10000).encode("utf-8")
+        header = struct.pack(">4sBBIIH", b"GM01", 1, 3, 1, 1, len(nested))
+        with self.assertRaises(ValueError):
+            decode_wire_frame(header + nested)
+
     def test_encode_wire_frame_rejects_non_finite_floats(self) -> None:
         for bad in (float("nan"), float("inf"), float("-inf")):
             with self.subTest(bad=bad):
