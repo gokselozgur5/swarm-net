@@ -27,6 +27,13 @@ def test_tilt_compensation_preserves_north() -> None:
     assert abs(out.horiz_norm - 1.0) < 1e-12
 
 
+def test_tiny_negative_declination_wraps_north_to_zero() -> None:
+    c = TiltCompCompass(TiltCompConfig(declination_rad=-1e-16))
+    heading = c.estimate((1.0, 0.0, 0.0), 0.0, 0.0).heading_rad
+    assert heading == 0.0
+    assert heading < math.tau
+
+
 def test_declination_and_error_guards() -> None:
     c = TiltCompCompass(TiltCompConfig(declination_rad=-0.2, min_horiz_norm=1e-3))
     out = c.estimate((1.0, 0.0, 0.0), 0.0, 0.0)
