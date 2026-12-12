@@ -221,18 +221,18 @@ pub mod mission_dsl;
 pub mod mission_energy_budget;
 pub mod mission_interval_tick;
 pub mod monte_carlo;
-pub mod patrol_flog;
-pub mod patrol_flop;
-pub mod patrol_flow;
-pub mod patrol_flue;
-pub mod patrol_fluff;
-pub mod patrol_fluid;
-pub mod patrol_flush;
-pub mod patrol_flute;
-pub mod patrol_flux;
-pub mod patrol_fly;
-pub mod patrol_flyer;
-pub mod patrol_flying;
+pub mod morton_zorder_codec;
+pub mod motor_thermal_derate;
+pub mod motorola_srec_parser;
+pub mod mpc;
+pub mod msp_v2_frame_codec;
+pub mod multi_target_jpda;
+pub mod nmea_gga_parser;
+pub mod ntp_clock_offset;
+pub mod obb_2d_sat_collision;
+pub mod obstacle_cylinder_avoid;
+pub mod optical_beacon;
+pub mod optical_flow;
 pub mod patrol_flyoff;
 pub mod patrol_flyover;
 pub mod patrol_flypast;
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod patrol_bear;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod obstacle_cylinder_avoid;
+pub mod patrol_fly;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod multi_target_jpda;
+pub mod patrol_fluid;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod optical_beacon;
+pub mod patrol_flyer;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod optical_flow;
+pub mod patrol_flying;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -903,7 +903,7 @@ pub use wind_gust_detector::{
 };
 pub mod patrol_flare;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod motor_thermal_derate;
+pub mod patrol_flop;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
@@ -918,8 +918,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod nmea_gga_parser;
-pub mod ntp_clock_offset;
+pub mod patrol_flush;
+pub mod patrol_flute;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod patrol_fleet_dispatcher;
 pub use dronecan_crc_frame::{
@@ -958,12 +958,12 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod morton_zorder_codec;
+pub mod patrol_flog;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod obb_2d_sat_collision;
+pub mod patrol_flux;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
@@ -1042,7 +1042,7 @@ pub mod patrol_flit;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod mpc;
+pub mod patrol_flue;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
@@ -1058,11 +1058,11 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod msp_v2_frame_codec;
+pub mod patrol_fluff;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
-pub mod motorola_srec_parser;
+pub mod patrol_flow;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
