@@ -48,3 +48,13 @@ def test_invalid_inputs_raise():
         estimate_doa([MicNode(0, 0, float("nan")), MicNode(1, 0, 0.0), MicNode(0, 1, 0.0)])
     with pytest.raises(ValueError):
         estimate_doa([MicNode(0, 0, 1.0), MicNode(1, 0, 1.0), MicNode(0, 1, 1.0)])
+
+
+def test_tiny_negative_azimuth_degrees_stay_below_360():
+    c = 343.0
+    ux, uy = 1.0, -1e-16
+    mics = [MicNode(x, y, -(ux * x + uy * y) / c) for x, y in ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))]
+    result = estimate_doa(mics, c)
+    assert result.azimuth_rad < 0.0
+    assert result.azimuth_deg == 0.0
+    assert result.azimuth_deg < 360.0
