@@ -62,3 +62,18 @@ def test_finite_spread_stays_balancing_and_nan_min_balance_raises() -> None:
     cfg = BalancerConfig(min_balance_voltage_v=float("nan"))
     with pytest.raises(ValueError):
         evaluate_pack_balance([4.2, 4.15], cfg)
+
+
+def test_non_positive_critical_delta_raises() -> None:
+    from dataclasses import replace
+
+    report = evaluate_pack_balance((4.00, 4.02))
+    assert report.status == BalanceStatus.BALANCED
+
+    negative = replace(BalancerConfig(), critical_delta_v=-0.01)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((4.00, 4.02), negative)
+
+    zero = replace(BalancerConfig(), critical_delta_v=0.0)
+    with pytest.raises(ValueError):
+        evaluate_pack_balance((4.00, 4.02), zero)
