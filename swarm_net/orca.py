@@ -84,6 +84,8 @@ def _compute_orca_plane(
         dot_product = _dot(w, rel_pos)
         if dot_product < 0.0 and dot_product * dot_product > comb_r_sq * w_sq:
             w_len = math.sqrt(w_sq)
+            if 0.0 < w_len <= 1e-9:
+                raise ValueError("w length must exceed 1e-9")
             unit_w = _scale(w, 1.0 / w_len) if w_len > 1e-9 else Vec3(1.0, 0.0, 0.0)
             normal = unit_w
             u = _scale(unit_w, comb_r * inv_tau - w_len)
