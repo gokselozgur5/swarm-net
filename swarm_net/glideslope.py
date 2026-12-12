@@ -223,6 +223,8 @@ def evaluate_go_around(
         raise ValueError("lateral_error_m must be finite")
     if not math.isfinite(error.along_track_m):
         raise ValueError("along_track_m must be finite")
+    if not math.isfinite(error.height_above_touchdown_m):
+        raise ValueError("height_above_touchdown_m must be finite")
     if error.along_track_m < -cfg.max_lateral_error_m and error.height_above_touchdown_m > cfg.touchdown_altitude_m:
         return GoAroundStatus(True, "overshoot")
     if -vel.z > cfg.max_sink_rate_mps:
