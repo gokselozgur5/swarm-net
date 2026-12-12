@@ -6,6 +6,7 @@ import pytest
 
 from swarm_net.los_guidance import (
     LOSConfig,
+    _clamp_norm,
     compute_cross_track_error,
     compute_l1_lookahead,
     l1_los_guidance,
@@ -345,4 +346,11 @@ def test_cross_track_error_rejects_non_finite_position() -> None:
     assert finite.progress == pytest.approx(0.0)
     with pytest.raises(ValueError, match="position and segment endpoints must be finite"):
         compute_cross_track_error(Vec3(float("nan"), 1.0, 0.0), start, end)
+
+
+def test_clamp_norm_rejects_non_finite_max_mag() -> None:
+    assert _clamp_norm(Vec3(3, 0, 0), 2.0) == Vec3(2.0, 0.0, 0.0)
+    assert _clamp_norm(Vec3(1, 0, 0), 2.0) == Vec3(1, 0, 0)
+    with pytest.raises(ValueError, match="max_mag must be finite"):
+        _clamp_norm(Vec3(3, 0, 0), float("nan"))
 
