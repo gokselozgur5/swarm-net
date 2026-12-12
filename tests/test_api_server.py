@@ -85,14 +85,15 @@ class TestAPIServer(unittest.TestCase):
         self.assertEqual(code, 401)
         self.assertIn("error", body)
 
-    def test_detections_stop_at_documented_bound(self) -> None:
+    def test_detections_continue_past_documented_bound(self) -> None:
         for i in range(MAX_VISION_DETECTIONS):
             code, _ = self._req("POST", "/vision/detect", {"label": f"obj-{i}", "confidence": 0.5})
             self.assertEqual(code, 200)
         code, body = self._req("POST", "/vision/detect", {"label": "overflow", "confidence": 0.1})
-        self.assertEqual(code, 429)
+        self.assertEqual(code, 200)
+        self.assertEqual(body["total"], MAX_VISION_DETECTIONS + 1)
         _, state = self._req("GET", "/swarm/state")
-        self.assertEqual(state["detections_count"], MAX_VISION_DETECTIONS)
+        self.assertEqual(state["detections_count"], MAX_VISION_DETECTIONS + 1)
 
     def test_detection_history_is_bounded_and_total_is_lifetime(self) -> None:
         state = SwarmAPIState(detection_history_limit=2)
