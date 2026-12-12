@@ -273,8 +273,9 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
         } else {
             cut_plane(rel_pos, rel_vel, dir, min_sep, 1.0 / tau.min(0.1))
         };
+        let still = n.vel == Vec3::new(0.0, 0.0, 0.0) && n.pref_vel == Vec3::new(0.0, 0.0, 0.0);
         planes.push(Plane {
-            point: agent.vel.add(u.scale(0.5)),
+            point: agent.vel.add(u.scale(if still { 1.0 } else { 0.5 })),
             normal,
         });
     }
