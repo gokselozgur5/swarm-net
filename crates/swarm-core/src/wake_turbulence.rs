@@ -265,8 +265,11 @@ pub fn classify_wake_severity(
     velocity_mps: f64,
     in_wake_cone: bool,
     config: &WakeConfig,
-) -> WakeSeverity {
-    if velocity_mps >= config.severe_velocity_mps {
+) -> Result<WakeSeverity, WakeError> {
+    if !velocity_mps.is_finite() {
+        return Err(WakeError::NonFiniteInput);
+    }
+    Ok(if velocity_mps >= config.severe_velocity_mps {
         WakeSeverity::Severe
     } else if velocity_mps >= config.hazard_velocity_mps {
         WakeSeverity::Hazardous
@@ -274,7 +277,7 @@ pub fn classify_wake_severity(
         WakeSeverity::Caution
     } else {
         WakeSeverity::Clear
-    }
+    })
 }
 
 /// Evaluates wake risk and recommends safe lateral or vertical separation.
@@ -299,7 +302,7 @@ pub fn advise_wake_separation(
     } else {
         v_tan
     };
-    let severity = classify_wake_severity(v_eff, g.in_wake_cone, config);
+    let severity = classify_wake_severity(v_eff, g.in_wake_cone, config)?;
     let safe_lat = g.cone_radius_m + config.lateral_margin_m;
     let safe_vert = g.cone_radius_m + config.vertical_margin_m;
     let active = severity != WakeSeverity::Clear;
@@ -518,18 +521,17 @@ mod tests {
     #[test]
     fn classify_wake_severity_rejects_non_finite_velocity() {
         let cfg = WakeConfig::default();
-        assert_ne!(
+        assert_eq!(
             classify_wake_severity(f64::NAN, false, &cfg),
-            WakeSeverity::Clear,
-            "non-finite induced speed must not be Clear"
+            Err(WakeError::NonFiniteInput)
         );
         assert_eq!(
             classify_wake_severity(cfg.severe_velocity_mps, false, &cfg),
-            WakeSeverity::Severe
+            Ok(WakeSeverity::Severe)
         );
         assert_eq!(
             classify_wake_severity(0.1, true, &cfg),
-            WakeSeverity::Caution
+            Ok(WakeSeverity::Caution)
         );
     }
 }
