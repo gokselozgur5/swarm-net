@@ -650,14 +650,14 @@ pub fn patrol_flyzzr(
         dt_s: inp.flyzzr_dt_s,
         radius_m: inp.radius_m,
     })?;
-    let (vx_mps, vy_mps) = if dashed.remaining_m == 0.0 || dashed.speed_mps == 0.0 {
+    let dx_m = inp.flyzzr_x_m - dashed.x_m;
+    let dy_m = inp.flyzzr_y_m - dashed.y_m;
+    let span_m = dx_m.hypot(dy_m);
+    let (vx_mps, vy_mps) = if span_m == 0.0 || dashed.speed_mps == 0.0 {
         (0.0, 0.0)
     } else {
-        let scale = dashed.speed_mps / dashed.remaining_m;
-        (
-            (inp.flyzzr_x_m - dashed.x_m) * scale,
-            (inp.flyzzr_y_m - dashed.y_m) * scale,
-        )
+        let scale = dashed.speed_mps / span_m;
+        (dx_m * scale, dy_m * scale)
     };
     let closing = evaluate_closure(&ClosureInput {
         pose: ClosurePose {
