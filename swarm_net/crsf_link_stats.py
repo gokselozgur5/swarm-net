@@ -51,6 +51,8 @@ class CrsfLinkStats:
         )
 
     def best_uplink_rssi_dbm(self) -> int:
+        if not math.isfinite(self.uplink_rssi_1_dbm) or not math.isfinite(self.uplink_rssi_2_dbm):
+            raise ValueError("uplink RSSI must be finite")
         return max(self.uplink_rssi_1_dbm, self.uplink_rssi_2_dbm)
 
     def failsafe_margin_db(self, cfg: CrsfLinkConfig) -> int:
