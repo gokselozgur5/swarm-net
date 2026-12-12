@@ -51,6 +51,8 @@ def estimate_velocity(sample: OpticalFlowSample) -> tuple[float, float]:
         raise ValueError("flow_y_rad_s must be finite")
     if math.isnan(sample.gyro_y_rad_s):
         raise ValueError("gyro_y_rad_s must be finite")
+    if math.isnan(sample.gyro_x_rad_s):
+        raise ValueError("gyro_x_rad_s must be finite")
     alt = max(0.0, sample.altitude_m)
     comp_x, comp_y = compensate_gyro(
         sample.flow_x_rad_s,
