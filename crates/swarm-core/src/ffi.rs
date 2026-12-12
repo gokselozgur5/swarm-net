@@ -393,4 +393,35 @@ mod tests {
         assert!(out[0].x > 0.0);
         unsafe { swarm_sim_free(handle) };
     }
+
+    #[test]
+    fn ffi_rejects_non_finite_inputs() {
+        assert!(swarm_sim_new(f64::INFINITY, 1.5).is_null());
+        assert!(swarm_sim_new(0.1, f64::NAN).is_null());
+        let handle = swarm_sim_new(0.1, 1.5);
+        let nan_agent = FfiAgentState {
+            pos: FfiVec3 {
+                x: f64::NAN,
+                y: 0.0,
+                z: 0.0,
+            },
+            vel: FfiVec3::default(),
+            pref_vel: FfiVec3::default(),
+            radius: 0.5,
+            max_speed: 2.0,
+        };
+        assert!(!unsafe { swarm_sim_add_agent(handle, 1, &nan_agent) });
+        assert!(!unsafe {
+            swarm_sim_add_task(
+                handle,
+                1,
+                FfiVec3 {
+                    x: f64::INFINITY,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            )
+        });
+        unsafe { swarm_sim_free(handle) };
+    }
 }
