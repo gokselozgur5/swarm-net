@@ -79,6 +79,12 @@ def _components_finite(v: Vec3) -> bool:
 
 def compute_cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> CrossTrackResult:
     """Project pos onto segment [seg_start, seg_end] and return cross-track metrics."""
+    if not (
+        _components_finite(pos)
+        and _components_finite(seg_start)
+        and _components_finite(seg_end)
+    ):
+        raise ValueError("position and segment endpoints must be finite")
     seg = _sub(seg_end, seg_start)
     seg_len_sq = _dot(seg, seg)
     if seg_len_sq <= _EPS:
