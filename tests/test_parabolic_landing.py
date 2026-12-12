@@ -180,6 +180,15 @@ def test_dispersion_ellipse_rejects_non_finite_query_x() -> None:
         locked.contains_point(float("inf"), 0.0)
 
 
+def test_dispersion_ellipse_rejects_non_finite_query_y() -> None:
+    locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
+    assert locked.contains_point(0.0, 0.0)
+    with pytest.raises(ValueError):
+        locked.contains_point(0.0, float("nan"))
+    with pytest.raises(ValueError):
+        locked.contains_point(0.0, float("inf"))
+
+
 def test_safe_zone_evaluation_checks_full_2_sigma_footprint_and_hazards() -> None:
     cfg = ParachuteConfig(wind_sigma_mps=0.5, position_sigma_m=1.0, delay_sigma_s=0.0, sink_sigma_fraction=0.0)
     pred = predict_parabolic_landing(ReleaseState(Vec3(0.0, 0.0, 50.0), Vec3(0.0, 0.0, 0.0)), cfg=cfg)
