@@ -19,6 +19,8 @@ class GnssRolloverConfig:
 def validate_gnss_inputs(week: int, tow_sec: float, config: GnssRolloverConfig) -> None:
     if config.reference_week < 0:
         raise ValueError("reference_week must be non-negative")
+    if not math.isfinite(config.reference_week):
+        raise ValueError("reference_week must be finite")
     if not math.isfinite(week):
         raise ValueError("week must be finite")
     if week < 0:
@@ -30,6 +32,8 @@ def validate_gnss_inputs(week: int, tow_sec: float, config: GnssRolloverConfig) 
 def resolve_gps_week(week: int, reference_week: int) -> int:
     if reference_week < 0:
         raise ValueError("reference_week must be non-negative")
+    if not math.isfinite(reference_week):
+        raise ValueError("reference_week must be finite")
     if not math.isfinite(week):
         raise ValueError("week must be finite")
     if week < 0:
