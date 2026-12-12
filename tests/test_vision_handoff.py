@@ -98,7 +98,8 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         pipeline = VisionHandoffPipeline(HandoffConfig(min_confidence=nan))
         drones = {"uav-1": DroneState("uav-1", Vec3(1.0, 0.0, 0.0), battery=90.0)}
         valid = VisionDetection("d-ok", "person", 0.9, Vec3(1.0, 0.0, 0.0), "uav-0")
-        self.assertFalse(pipeline.process_detection(valid, drones).accepted)
+        with self.assertRaises(ValueError):
+            pipeline.process_detection(valid, drones)
         self.assertEqual(filter_detections([valid], min_confidence=nan), [])
 
     def test_filter_detections_rejects_infinite_confidence(self) -> None:
