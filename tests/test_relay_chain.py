@@ -131,3 +131,9 @@ def test_hop_margin_db_rejects_non_finite_tx_power_dbm() -> None:
     with pytest.raises(ValueError):
         hop_margin_db(100.0, ChainConfig(tx_power_dbm=float("nan")))
 
+
+def test_hop_margin_db_rejects_non_finite_rx_sensitivity_dbm() -> None:
+    assert hop_margin_db(100.0, ChainConfig()) == 21.0
+    with pytest.raises(ValueError):
+        hop_margin_db(100.0, ChainConfig(rx_sensitivity_dbm=float("nan")))
+
