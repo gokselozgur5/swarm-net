@@ -28,6 +28,8 @@ def line_formation(
 ) -> list[Vec3]:
     """Generate a centered linear formation along the heading axis."""
     _validate_formation_args(count, spacing, heading)
+    if not center.is_finite():
+        raise ValueError("center components must be finite")
     if count == 0:
         return []
     half = (count - 1) / 2.0
