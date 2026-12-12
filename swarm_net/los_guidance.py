@@ -111,6 +111,8 @@ def l1_los_guidance(
     config: LOSConfig = LOSConfig(),
 ) -> GuidanceCommand:
     """Compute 3D L1 Line-of-Sight velocity and acceleration commands."""
+    if not math.isfinite(config.lookahead_distance_m) or config.lookahead_distance_m <= 0.0:
+        raise ValueError("lookahead_distance_m must be positive")
     cte, lookahead = compute_l1_lookahead(pos, seg_start, seg_end, config.lookahead_distance_m)
     if _norm(_sub(seg_end, pos)) <= config.arrival_radius_m:
         zero = Vec3(0.0, 0.0, 0.0)
