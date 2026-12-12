@@ -89,18 +89,18 @@ pub mod coop_ugv;
 pub mod coordinated_turn_bank;
 pub mod cordic_sin_cos;
 pub mod corridor_crosstrack_err;
-pub mod double_exp_smooth;
-pub mod dterm_dynamic_boost;
-pub mod dubins;
-pub mod edf_task_scheduler;
-pub mod ekf;
-pub mod energy_router;
-pub mod esc_thermal_limiter;
-pub mod euler_dcm_rotation;
-pub mod failover;
-pub mod fault_injector;
-pub mod ffi;
-pub mod fixed_lru_cache;
+pub mod cot;
+pub mod coulomb_counter_soc;
+pub mod crash_impact_detector;
+pub mod crc32c_castagnoli;
+pub mod crc8_maxim_dallas;
+pub mod crosswind_crab_angle;
+pub mod crsf_link_stats;
+pub mod cubic_bezier_path;
+pub mod cusum_change_detector;
+pub mod cylinder_geofence;
+pub mod dead_reckoning_2d;
+pub mod deadband_hysteresis;
 pub mod fixed_point_q15;
 pub mod fletcher16_checksum;
 pub mod flight_event_log;
@@ -807,7 +807,7 @@ pub use gps_spoof_detector::{
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod cylinder_geofence;
+pub mod fault_injector;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod delta_time_codec;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod gnss_raim_fault;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod crosswind_crab_angle;
+pub mod energy_router;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod crc8_maxim_dallas;
+pub mod ekf;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -878,7 +878,7 @@ pub use mavlink_crc_frame::{
 };
 pub mod geoid_undulation_grid;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod crsf_link_stats;
+pub mod esc_thermal_limiter;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -887,8 +887,8 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod deadband_hysteresis;
-pub mod coulomb_counter_soc;
+pub mod fixed_lru_cache;
+pub mod dterm_dynamic_boost;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
@@ -934,14 +934,14 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod cot;
+pub mod double_exp_smooth;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod crash_impact_detector;
+pub mod dubins;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod cubic_bezier_path;
+pub mod euler_dcm_rotation;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -990,7 +990,7 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod dead_reckoning_2d;
+pub mod ffi;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1001,7 +1001,7 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod cusum_change_detector;
+pub mod failover;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
@@ -1042,7 +1042,7 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod crc32c_castagnoli;
+pub mod edf_task_scheduler;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
