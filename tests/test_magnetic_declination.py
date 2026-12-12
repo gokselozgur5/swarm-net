@@ -131,3 +131,15 @@ def test_default_model_matches_wmm2025_reference_cities() -> None:
         assert decl == pytest.approx(expected_decl, abs=0.5), f"{city}: got {decl}"
     true_heading = DeclinationCorrector().to_true_heading(0.0, 41.0082, 28.9784, 0.0, 2025.0)
     assert true_heading == pytest.approx(5.99, abs=0.5)
+
+
+def test_geodetic_to_geocentric_rejects_non_finite_latitude_and_altitude() -> None:
+    radius, _, _ = geodetic_to_geocentric(0.0, 0.0)
+    assert radius == 6378.137
+    high, _, _ = geodetic_to_geocentric(0.0, 10_000.0)
+    assert math.isfinite(high) and high > 6378.137
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            geodetic_to_geocentric(bad, 0.0)
+        with pytest.raises(ValueError):
+            geodetic_to_geocentric(0.0, bad)
