@@ -30,6 +30,8 @@ class ButterworthBiquad:
 
     def step(self, x: float) -> float:
         """Process one sample using Direct Form II Transposed."""
+        if not math.isfinite(x):
+            raise ValueError("input sample must be finite")
         y = self._b0 * x + self._z1
         self._z1 = self._b1 * x - self._a1 * y + self._z2
         self._z2 = self._b2 * x - self._a2 * y
