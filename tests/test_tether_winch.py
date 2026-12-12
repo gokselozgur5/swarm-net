@@ -154,3 +154,20 @@ def test_tether_winch_rejects_non_finite_inputs() -> None:
             validate_winch_config(WinchConfig(max_tether_length_m=bad))
         with pytest.raises(ValueError, match="finite"):
             estimate_catenary_and_tension(TetherState(anchor, drone, paid_out_length_m=bad))
+
+
+def test_chord_below_1e_6_is_rejected() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    near = estimate_catenary_and_tension(
+        TetherState(anchor, Vec3(2e-6, 0.0, 0.0), paid_out_length_m=10.0)
+    )
+    edge = estimate_catenary_and_tension(
+        TetherState(anchor, Vec3(1e-6, 0.0, 0.0), paid_out_length_m=10.0)
+    )
+    assert near.catenary_sag_m == pytest.approx(0.002738612513664538)
+    assert edge.catenary_sag_m == 5.0
+    for chord in (1e-7, 0.0):
+        with pytest.raises(ValueError, match="chord must be at least 1e-6"):
+            estimate_catenary_and_tension(
+                TetherState(anchor, Vec3(chord, 0.0, 0.0), paid_out_length_m=10.0)
+            )
