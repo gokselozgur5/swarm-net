@@ -18,6 +18,8 @@ class ElevationGrid:
     def __post_init__(self) -> None:
         if not math.isfinite(self.cell_size) or self.cell_size <= 0.0:
             raise ValueError("cell_size must be positive and finite")
+        if not math.isfinite(self.origin_x) or not math.isfinite(self.origin_y):
+            raise ValueError("origin_x and origin_y must be finite")
         if not self.elevations or not self.elevations[0]:
             raise ValueError("elevations grid must be non-empty")
         cols = len(self.elevations[0])
