@@ -154,3 +154,12 @@ def test_guard_ignores_quantization_jitter_and_does_not_false_latch() -> None:
     for step in range(1, 25):
         out = guard.evaluate(ThermalSample(step * 0.1, 40.1, low_cells))
         assert out.emergency_land_latched is False
+
+
+def test_estimate_time_to_runaway_rejects_subthreshold_positive_slope() -> None:
+    assert estimate_time_to_runaway_s(20.0, 0.0, 60.0) is None
+    assert estimate_time_to_runaway_s(20.0, -0.1, 60.0) is None
+    assert estimate_time_to_runaway_s(20.0, 1e-5, 60.0) == pytest.approx(3999999.9999999995)
+    assert estimate_time_to_runaway_s(20.0, 1.000001e-6, 60.0) == pytest.approx(39999960.00004)
+    with pytest.raises(ValueError, match="slope_c_per_s must exceed 1e-6"):
+        estimate_time_to_runaway_s(20.0, 1e-6, 60.0)
