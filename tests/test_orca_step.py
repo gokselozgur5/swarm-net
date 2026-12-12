@@ -107,3 +107,51 @@ def test_negative_radius_returns_preferred_velocity() -> None:
     )
     velocity = orca_step(agent, [neighbor], 1.0)
     assert velocity == Vec3(0.0, 1.0, 0.0)
+
+
+def _stopped(radius: float, pref: Vec3, max_speed: float) -> AgentState:
+    return AgentState(Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), pref, radius, max_speed)
+
+
+def test_coincident_agents_separate_along_unit_x() -> None:
+    neighbor = AgentState(
+        Vec3(1.0, 2.0, 3.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.5, 2.0
+    )
+    velocity = orca_step(neighbor, [neighbor], 1.0)
+    assert velocity == Vec3(-2.0, 0.0, 0.0)
+
+
+def test_nan_radius_does_not_open_a_half_plane() -> None:
+    agent = _stopped(math.nan, Vec3(0.0, 1.0, 0.0), 2.0)
+    blocker = AgentState(
+        Vec3(0.2, 0.0, 0.0), Vec3(-1.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.5, 2.0
+    )
+    assert orca_step(agent, [blocker], 1.0) == Vec3(0.0, 1.0, 0.0)
+    nan_neighbor = AgentState(
+        Vec3(0.2, 0.0, 0.0), Vec3(-1.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), math.nan, 2.0
+    )
+    clear = _stopped(0.5, Vec3(1.0, 0.0, 0.0), 2.0)
+    assert orca_step(clear, [nan_neighbor], 1.0) == clear.pref_vel
+
+
+def test_non_finite_state_stays_finite() -> None:
+    agent = AgentState(
+        Vec3(math.nan, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), 0.5, 2.0
+    )
+    assert orca_step(agent, [], 1.0) == Vec3(0.0, 0.0, 0.0)
+    nan_neighbor = AgentState(
+        Vec3(math.inf, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.5, 2.0
+    )
+    clear = _stopped(0.5, Vec3(1.0, 0.0, 0.0), 2.0)
+    assert orca_step(clear, [nan_neighbor], math.inf) == clear.pref_vel
+
+
+def test_crowded_half_planes_stay_on_the_speed_sphere() -> None:
+    agent = AgentState(Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(2.0, 2.0, 0.0), 0.5, 1.0)
+    blocker = AgentState(
+        Vec3(-0.5, 0.0, 0.0), Vec3(-2.0, 0.0, 0.0), Vec3(-2.0, 0.0, 0.0), 0.5, 1.0
+    )
+    velocity = orca_step(agent, [blocker, blocker, blocker], 1.0)
+    assert abs(velocity.x - 1.0) < 1e-6
+    assert abs(velocity.y) < 1e-6 and abs(velocity.z) < 1e-6
+    assert math.sqrt(velocity.x**2 + velocity.y**2 + velocity.z**2) <= 1.0 + 1e-9
