@@ -113,6 +113,8 @@ class ConsensusNode:
             self._step_down(term)
         if term != self.term or sender_id is None or sender_id != self.leader_id:
             return False
+        if not math.isfinite(version) or not math.isfinite(self.state_version):
+            raise ValueError("state version must be finite")
         if version < self.state_version or (version == self.state_version and state == self.state):
             return False
         self.state = dict(state)
