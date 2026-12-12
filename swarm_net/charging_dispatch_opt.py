@@ -47,6 +47,8 @@ def _is_finite_pair(pos: tuple[float, float]) -> bool:
 def pair_cost(d: DroneChargeDemand, dock: ChargingDock, cfg: DispatchConfig) -> float:
     if d.priority < 0.0:
         raise ValueError("priority must be non-negative")
+    if d.soc < 0.0:
+        raise ValueError("soc must be non-negative")
     dist = math.hypot(d.pos[0] - dock.pos[0], d.pos[1] - dock.pos[1])
     urgency = (1.0 - min(max(d.soc, 0.0), 1.0)) * max(d.priority, 0.0)
     return cfg.travel_weight * dist + cfg.urgency_weight * urgency
