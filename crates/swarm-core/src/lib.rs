@@ -839,55 +839,55 @@ pub use waypoint_loiter_orbit::{
 };
 pub mod slam_2d;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
-pub mod terrain_los_occlusion;
+pub mod sliding_window_sum;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod thermal;
+pub mod slip_frame_codec;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod uwb_twr_clock_drift;
+pub mod slope_hazard_detector;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod voronoi;
+pub mod solar_endurance_planner;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
-pub mod swarm_task_rebalance;
+pub mod solar_irradiance_model;
 pub use swarm_task_rebalance::{
     swarm_task_rebalance, validate_rebalance_inputs, RebalanceError, RebalanceNode, RebalanceTask,
     TaskMigration,
 };
-pub mod terrain_following;
+pub mod solar_mppt;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
-pub mod star_tracker;
+pub mod spectrum;
 pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
-pub mod tak_sender;
+pub mod spectrum_radar;
 pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
-pub mod uwb_nlos_classifier;
+pub mod stall_envelope_guard;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod vision;
+pub mod stanley_path_tracker;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod slope_hazard_detector;
+pub mod star_tracker;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
 };
-pub mod thermal_camera_hotspot;
+pub mod status_led_pattern;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod utm_corridor_booking;
+pub mod streaming_histogram;
 pub mod vio;
 pub mod swarm_consensus_raft;
 pub mod swarm_kpi;
@@ -909,7 +909,7 @@ pub use imu_temp_compensator::{
 };
 pub mod wind;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
-pub mod solar_irradiance_model;
+pub mod swarm_task_rebalance;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
 pub mod zenoh_bus;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod wind_shear;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod solar_endurance_planner;
+pub mod voronoi;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod solar_mppt;
+pub mod terrain_following;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -969,13 +969,13 @@ pub mod utm_zone_projector;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod stall_envelope_guard;
+pub mod uwb_nlos_classifier;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
 pub mod vtol_transition_blend;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod spectrum_radar;
+pub mod tak_sender;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod welford_online_stats;
 pub use savitzky_golay_smooth::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod varint_zigzag_codec;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod spectrum;
+pub mod uwb_twr_clock_drift;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod telemetry_compress;
 pub use goertzel_tone_detector::{
@@ -1001,19 +1001,19 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod status_led_pattern;
+pub mod thermal_camera_hotspot;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod stanley_path_tracker;
+pub mod vision;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod swarm_comm_mst;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod streaming_histogram;
+pub mod utm_corridor_booking;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
@@ -1023,7 +1023,7 @@ pub use rms_schedulability::{
 };
 pub mod wake_turbulence;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
-pub mod slip_frame_codec;
+pub mod thermal;
 pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
@@ -1040,7 +1040,7 @@ pub use firmware_semver_cmp::{
 };
 pub mod touchdown_land_detector;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
-pub mod sliding_window_sum;
+pub mod terrain_los_occlusion;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
 pub mod swarm_quarantine;
 pub use battery_failsafe_fsm::{
