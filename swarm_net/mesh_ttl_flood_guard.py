@@ -1,3 +1,4 @@
+import math
 from collections import deque
 from dataclasses import dataclass
 from typing import Deque, Optional, Set, Tuple
@@ -22,11 +23,15 @@ class MeshTtlFloodGuard:
 
     @staticmethod
     def validate_ttl(ttl: int) -> int:
+        if not math.isfinite(ttl):
+            raise ValueError("ttl must be finite")
         if ttl <= 0:
             raise ValueError("ttl must be positive")
         return ttl
 
     def evaluate(self, origin_id: int, seq: int, ttl: int) -> FloodDecision:
+        if not math.isfinite(ttl):
+            raise ValueError("ttl must be finite")
         if ttl <= 0:
             return FloodDecision(forward=False, reason="expired")
         key = (origin_id, seq)
