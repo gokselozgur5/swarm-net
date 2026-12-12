@@ -139,3 +139,13 @@ def test_score_channel_rejects_non_finite_noise_floor() -> None:
     assert scored.jammed is True
     with pytest.raises(ValueError):
         score_channel(band, frame, float("nan"), 0.0)
+
+
+def test_cleanest_channels_rejects_non_finite_limit() -> None:
+    band = ChannelBand(1, 2.4e9 + 0.5e6, 1e6)
+    radar = SpectrumRadar((band,))
+    radar.ingest(SpectrumFrame(0.0, 2.4e9, 1e6, (-90.0,)))
+    ranked = radar.cleanest_channels(1)
+    assert [score.channel_id for score in ranked] == [1]
+    with pytest.raises(ValueError):
+        radar.cleanest_channels(float("nan"))
