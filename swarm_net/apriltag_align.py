@@ -72,6 +72,8 @@ class AprilTagAlignController:
         if not math.isfinite(self.config.align_radius_m):
             raise ValueError("align_radius_m must be finite")
         aligned = radial_err <= self.config.align_radius_m
+        if not math.isfinite(self.config.descent_speed_mps):
+            raise ValueError("descent_speed_mps must be finite")
         vz = -self.config.descent_speed_mps if aligned else 0.0
         return AlignCommand(
             vx_mps=vx,
