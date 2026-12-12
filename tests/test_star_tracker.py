@@ -41,6 +41,15 @@ def test_validation_and_vector_helpers() -> None:
     assert angular_distance_rad((1.0, 0.0, 0.0), v_eq) == pytest.approx(math.pi / 2.0, abs=1e-9)
 
 
+def test_angular_distance_rad_rejects_non_finite_component() -> None:
+    with pytest.raises(ValueError, match="vectors must be finite"):
+        angular_distance_rad((float("nan"), 0.0, 0.0), (1.0, 0.0, 0.0))
+    ortho = angular_distance_rad((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    same = angular_distance_rad((1.0, 0.0, 0.0), (1.0, 0.0, 0.0))
+    assert ortho == pytest.approx(1.5707963267948966)
+    assert same == 0.0
+
+
 def test_davenport_wahba_recovers_arbitrary_rotation() -> None:
     q_true = _quat_from_axis_angle((1.0, -2.0, 0.5), 1.15)
     r_true = quaternion_to_matrix(q_true)
