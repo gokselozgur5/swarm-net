@@ -27,6 +27,8 @@ def modified_tau_s(range_m: float, range_rate_mps: float, dmod_m: float) -> floa
     """Compute modified horizontal tau in seconds for a closing intruder."""
     if not math.isfinite(range_m):
         raise ValueError("range_m must be finite")
+    if not math.isfinite(dmod_m):
+        raise ValueError("dmod_m must be finite")
     if range_rate_mps >= -1e-6:
         return math.inf
     return max(0.0, range_m - dmod_m) / (-range_rate_mps)
