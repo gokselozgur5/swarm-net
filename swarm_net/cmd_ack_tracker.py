@@ -56,9 +56,9 @@ class CmdAckTracker:
 
     def poll(self, now_s: float) -> PollOutcome:
         """Advance the tracker to ``now_s``, returning due retries and failed IDs."""
-        outcome = PollOutcome()
         if not math.isfinite(now_s):
-            return outcome
+            raise ValueError("now_s must be finite")
+        outcome = PollOutcome()
         for cmd_id in list(self._pending):
             entry = self._pending[cmd_id]
             if now_s - entry.last_sent_s < self._config.retry_timeout_s:
