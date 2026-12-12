@@ -79,6 +79,8 @@ class PredictiveFailoverAnalyzer:
             return FailoverPrediction(drone_id, False, False, ())
         if not math.isfinite(self.config.min_battery_pct):
             raise ValueError("min_battery_pct must be finite")
+        if not math.isfinite(self.config.min_rssi_dbm):
+            raise ValueError("min_rssi_dbm must be finite")
         times = [s.timestamp for s in samples]
         latest = samples[-1]
         reasons: list[str] = []
