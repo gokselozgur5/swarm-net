@@ -61,6 +61,8 @@ class GpsSpoofDetector:
             return SpoofStatus.VELOCITY_MISMATCH
         prev = self._prev_clock_offset_s
         self._prev_clock_offset_s = sample.clock_offset_s
+        if not math.isfinite(self.config.max_clock_drift_sps):
+            raise ValueError("max_clock_drift_sps must be finite")
         if prev is not None and abs(sample.clock_offset_s - prev) / sample.dt_s > self.config.max_clock_drift_sps:
             return SpoofStatus.CLOCK_DRIFT_ANOMALY
         return SpoofStatus.NOMINAL
