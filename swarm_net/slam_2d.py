@@ -103,6 +103,8 @@ class Slam2D:
                     self.grid.update_cell(cx, cy, self.grid.l_free)
 
     def occupied_cells(self, threshold: float = 0.7) -> list[tuple[int, int]]:
+        if not math.isfinite(threshold):
+            raise ValueError("threshold must be finite")
         return [
             (x, y)
             for y in range(self.grid.height)
