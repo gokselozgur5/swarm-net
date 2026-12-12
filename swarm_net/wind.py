@@ -43,6 +43,12 @@ class WindField:
             and math.isfinite(cfg.gust_amplitude.z)
         ):
             raise ValueError("gust_amplitude must be finite")
+        if not (
+            math.isfinite(cfg.base_wind.x)
+            and math.isfinite(cfg.base_wind.y)
+            and math.isfinite(cfg.base_wind.z)
+        ):
+            raise ValueError("base_wind must be finite")
         omega = 2.0 * math.pi * cfg.gust_frequency_hz
         scale = max(cfg.spatial_scale_m, 1e-6)
         gx = cfg.gust_amplitude.x * math.sin(omega * time_s + position.x / scale)
