@@ -32,6 +32,14 @@ def test_nan_week_raises_and_known_epochs_stay_locked():
         resolve_gps_week(float("nan"), 2295)
 
 
+def test_nan_leap_seconds_raises_and_known_epoch_stays_locked():
+    assert gps_to_utc_unix_sec(2295, 0.0) == 1703980782.0
+    with pytest.raises(ValueError, match="leap_seconds"):
+        gps_to_utc_unix_sec(
+            2295, 0.0, GnssRolloverConfig(leap_seconds=float("nan"))
+        )
+
+
 def test_nan_reference_week_raises_and_known_epoch_stays_locked():
     assert resolve_gps_week(100, 2295) == 3172
     with pytest.raises(ValueError, match="reference_week"):
