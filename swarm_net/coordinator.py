@@ -44,6 +44,8 @@ class SwarmCoordinator:
     """Computes local auction bids and recovers tasks from failed drones."""
 
     def __init__(self, heartbeat_timeout: float = 3.0) -> None:
+        if not math.isfinite(heartbeat_timeout):
+            raise ValueError("heartbeat_timeout must be finite")
         self.heartbeat_timeout = heartbeat_timeout
 
     def reclaim_stale_tasks(
