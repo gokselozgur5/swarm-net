@@ -190,6 +190,38 @@ class TestLLMPlanner(unittest.TestCase):
         self.assertEqual(plan.mission_name, "recon-gen")
         self.assertEqual(plan.drone_count, 3)
 
+    def test_file_scheme_is_rejected(self) -> None:
+        planner = LLMPlanner(endpoint="file:///etc/passwd")
+        with self.assertRaises(Exception) as ctx:
+            planner.plan("Deploy 4 drones in grid")
+        self.assertIn("scheme", str(ctx.exception).lower())
+
+    def test_oversized_response_is_rejected(self) -> None:
+        from swarm_net.llm_planner import MAX_LLM_RESPONSE_BYTES
+
+        mock_resp = MagicMock()
+        mock_resp.read.return_value = b"x" * (MAX_LLM_RESPONSE_BYTES + 1)
+        mock_resp.__enter__.return_value = mock_resp
+        opener = MagicMock()
+        opener.open.return_value = mock_resp
+        planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/chat")
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", return_value=mock_resp), patch(
+            "swarm_net.llm_planner.urlrequest.build_opener", return_value=opener
+        ):
+            with self.assertRaises(Exception) as ctx:
+                planner.plan("Deploy 4 drones in grid")
+        self.assertIn("MAX_LLM_RESPONSE_BYTES", str(ctx.exception))
+
+    def test_fallback_records_source(self) -> None:
+        opener = MagicMock()
+        opener.open.side_effect = urlerror.URLError("down")
+        planner = LLMPlanner(endpoint="http://127.0.0.1:11434/api/chat")
+        with patch("swarm_net.llm_planner.urlrequest.urlopen", side_effect=urlerror.URLError("down")), patch(
+            "swarm_net.llm_planner.urlrequest.build_opener", return_value=opener
+        ):
+            plan = planner.plan("Deploy 4 drones in grid")
+        self.assertEqual(plan.to_dict()["source"], "fallback")
+
     def test_validate_mission_plan_missing_waypoint_coords_raises_value_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "missing"):
             validate_mission_plan({
