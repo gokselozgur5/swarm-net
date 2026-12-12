@@ -161,3 +161,11 @@ def test_exit_confirm_samples_must_be_finite() -> None:
     det = MagneticAnomalyDetector(MagneticReference(50000, 0, 0), cfg)
     assert det.update_ned(100000, 0, 0, 0.1).mag_rejected is True
     assert det.update_ned(50000, 0, 0, 0.1).mag_rejected is False
+
+
+def test_rejects_body_field_norm_at_or_below_1e_12() -> None:
+    assert body_field_norm_and_inclination(0.0, 0.0, 0.0) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="field norm must exceed 1e-12"):
+        body_field_norm_and_inclination(0.0, 0.0, 1e-12)
+    assert body_field_norm_and_inclination(0.0, 0.0, 1.000001e-12) == (1.000001e-12, 90.0)
+    assert body_field_norm_and_inclination(0.0, 0.0, -1.000001e-12) == (1.000001e-12, -90.0)
