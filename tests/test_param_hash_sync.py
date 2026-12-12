@@ -34,3 +34,8 @@ def test_diff_detects_added_removed_changed() -> None:
     assert diff.added == ["D"]
     assert diff.removed == ["A"]
     assert diff.changed == ["B"]
+
+
+def test_tiny_value_delta_is_a_change() -> None:
+    diff = diff_param_tables({"gain": 1.0}, {"gain": 1.0 + 1e-13})
+    assert diff.changed == ["gain"]
