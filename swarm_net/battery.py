@@ -60,6 +60,8 @@ class BatteryModel:
             return self.state
         draw_a = self.config.hover_current_a if current_a is None else max(0.0, current_a)
         delta_mah = draw_a * (dt_s / 3600.0) * 1000.0
+        if not math.isfinite(self.config.capacity_mah):
+            raise ValueError("capacity_mah must be finite")
         self.state.consumed_mah = min(self.config.capacity_mah, self.state.consumed_mah + delta_mah)
         self.state.soc = max(0.0, 1.0 - self.state.consumed_mah / self.config.capacity_mah)
         self.state.voltage_v = lipo_cell_voltage(self.state.soc, self.config) * self.config.cells
