@@ -94,6 +94,8 @@ def sample_lookahead_profile(
         raise ValueError("vel.x and vel.y must be finite")
     if not math.isfinite(heading_rad):
         raise ValueError("heading_rad must be finite")
+    if not math.isfinite(pos.x) or not math.isfinite(pos.y):
+        raise ValueError("pos.x and pos.y must be finite")
     elev_fn = _resolve_elevation_fn(source)
     speed = math.hypot(vel.x, vel.y)
     ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
