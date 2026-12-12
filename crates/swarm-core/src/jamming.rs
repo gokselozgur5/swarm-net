@@ -55,9 +55,8 @@ pub fn is_packet_dropped(
     dst_id: u64,
     seq: u64,
     seed: u64,
-) -> bool {
-    zone.contains(pos).unwrap_or(false)
-        && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
+) -> Result<bool, JamError> {
+    Ok(zone.contains(pos)? && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob)
 }
 
 /// Multi-zone packet-loss filter with a fixed deterministic seed.
@@ -73,13 +72,23 @@ impl JammingFilter {
     }
 
     /// Return true if any active zone drops the packet at `pos`.
-    pub fn should_drop(&self, pos: Vec3, src_id: u64, dst_id: u64, seq: u64) -> bool {
-        self.zones.iter().enumerate().any(|(idx, zone)| {
+    pub fn should_drop(
+        &self,
+        pos: Vec3,
+        src_id: u64,
+        dst_id: u64,
+        seq: u64,
+    ) -> Result<bool, JamError> {
+        ensure_finite_position(pos)?;
+        for (idx, zone) in self.zones.iter().enumerate() {
             let zone_seed = self
                 .seed
                 .wrapping_add((idx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-            is_packet_dropped(zone, pos, src_id, dst_id, seq, zone_seed)
-        })
+            if is_packet_dropped(zone, pos, src_id, dst_id, seq, zone_seed)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 }
 
@@ -107,9 +116,10 @@ mod tests {
         let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 0.5);
         let filter = JammingFilter::new(vec![z], 42);
         let pos = Vec3::new(1.0, 1.0, 0.0);
-        let first = filter.should_drop(pos, 1, 2, 99);
-        assert_eq!(first, filter.should_drop(pos, 1, 2, 99));
-        assert!(!filter.should_drop(Vec3::new(10.0, 0.0, 0.0), 1, 2, 99));
+        let first = filter.should_drop(pos, 1, 2, 99).unwrap();
+        let far = Vec3::new(10.0, 0.0, 0.0);
+        assert_eq!(first, filter.should_drop(pos, 1, 2, 99).unwrap());
+        assert!(!filter.should_drop(far, 1, 2, 99).unwrap());
     }
 
     #[test]
@@ -120,7 +130,7 @@ mod tests {
         let pos = Vec3::new(0.5, 0.0, 0.0);
         let total = 20_000u64;
         let dropped = (0..total)
-            .filter(|&seq| filter.should_drop(pos, 1, 2, seq))
+            .filter(|&seq| filter.should_drop(pos, 1, 2, seq).unwrap())
             .count();
         let rate = dropped as f64 / total as f64;
         assert!(

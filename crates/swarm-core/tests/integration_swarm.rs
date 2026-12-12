@@ -121,7 +121,10 @@ fn jamming_failover_triggers_ghostmesh_recovery() {
     let filter = JammingFilter::new(vec![zone], 42);
     let mut recorder = TelemetryRecorder::new(20);
 
-    if filter.should_drop(Vec3::new(10.0, 0.0, 0.0), 1, 2, 7) {
+    let dropped = filter
+        .should_drop(Vec3::new(10.0, 0.0, 0.0), 1, 2, 7)
+        .unwrap();
+    if dropped {
         recorder.record_failover(1, FailoverReason::LinkDegraded, 100);
     }
 

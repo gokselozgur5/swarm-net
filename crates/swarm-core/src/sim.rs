@@ -112,12 +112,13 @@ impl SwarmSimulator {
 
             let mut goal = None;
             if let Some(a) = assignments.iter().find(|a| a.agent_id == agent.id) {
-                if self.jamming.should_drop(
+                let drop_pkt = self.jamming.should_drop(
                     agent.state.pos,
                     agent.id as u64,
                     a.task_id as u64,
                     self.step_count as u64,
-                ) {
+                );
+                if drop_pkt.unwrap() {
                     dropped_packets += 1;
                 } else if let Some(task) = self.tasks.iter().find(|t| t.id == a.task_id) {
                     goal = Some(task.pos);
