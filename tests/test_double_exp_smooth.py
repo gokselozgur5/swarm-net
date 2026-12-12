@@ -29,3 +29,12 @@ def test_tracks_linear_trend_and_forecasts() -> None:
     assert math.isclose(trd, 2.0, abs_tol=1e-12)
     fc = f.forecast(3)
     assert fc is not None and math.isclose(fc, 20.0, abs_tol=1e-12)
+
+
+def test_forecast_rejects_non_finite_steps_after_two_updates() -> None:
+    f = DoubleExpSmooth(0.5, 0.5)
+    f.update(0.0)
+    f.update(2.0)
+    assert f.forecast(1) == 4.0
+    with pytest.raises(ValueError):
+        f.forecast(float("nan"))
