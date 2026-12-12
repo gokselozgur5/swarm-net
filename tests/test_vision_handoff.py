@@ -107,6 +107,19 @@ class VisionHandoffPipelineTests(unittest.TestCase):
         self.assertEqual(filter_detections([inf_det, valid], min_confidence=0.5), [valid])
 
 
+def test_process_detection_rejects_non_finite_min_confidence() -> None:
+    detection = VisionDetection("1", "car", 0.9, Vec3(0.0, 0.0, 0.0), "src")
+    drones = {"a": DroneState("a", Vec3(1.0, 0.0, 0.0), battery=50.0)}
+    finite = VisionHandoffPipeline(HandoffConfig())
+    result = finite.process_detection(detection, drones)
+    assert result.accepted is True
+    assert result.assigned_drone_id == "a"
+    assert result.reason == "assigned"
+    broken = VisionHandoffPipeline(HandoffConfig(min_confidence=float("nan")))
+    with pytest.raises(ValueError):
+        broken.process_detection(detection, drones)
+
+
 def test_select_nearest_drone_rejects_non_finite_min_battery() -> None:
     drone = DroneState("a", Vec3(1.0, 0.0, 0.0), battery=50.0)
     drones = {"a": drone}
