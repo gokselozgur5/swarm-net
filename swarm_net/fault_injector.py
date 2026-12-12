@@ -103,6 +103,8 @@ class FaultInjector:
         self, thrust: float, now: float, target_id: Optional[str] = None
     ) -> float:
         """Scale motor thrust by active brownout rules, clamped to [0.0, thrust]."""
+        if not math.isfinite(thrust):
+            raise ValueError("brownout thrust must be finite")
         factor = 1.0
         triggered = False
         for rule in self._matching_rules(FaultType.MOTOR_BROWNOUT, now, target_id):
