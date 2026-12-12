@@ -30,6 +30,8 @@ def validate_slot(slot: CorridorSlot) -> None:
 def slots_conflict(a: CorridorSlot, b: CorridorSlot, cfg: BookingConfig) -> bool:
     if a.corridor_id != b.corridor_id:
         return False
+    if not (math.isfinite(cfg.min_sep_s) and math.isfinite(cfg.min_alt_sep_m)):
+        raise ValueError("Config separation values must be finite")
     sep_t = max(cfg.min_sep_s, 0.0)
     sep_a = max(cfg.min_alt_sep_m, 0.0)
     time_overlap = a.start_s < b.end_s + sep_t and b.start_s < a.end_s + sep_t
