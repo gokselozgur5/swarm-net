@@ -115,6 +115,8 @@ def should_trigger_rth(
         raise ValueError("remaining_wh must be finite")
     if not node.alive:
         return True
+    if not math.isfinite(cfg.rth_reserve_wh):
+        raise ValueError("rth_reserve_wh must be finite")
     home_wh = estimate_leg_energy_wh(node.position, node.home, wind, cfg)
     return node.remaining_wh <= home_wh + cfg.rth_reserve_wh
 
