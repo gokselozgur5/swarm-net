@@ -140,6 +140,19 @@ mod tests {
     }
 
     #[test]
+    fn rejects_non_finite_channel_as_free() {
+        let cfg = VtxDeconflictConfig {
+            min_spacing_mhz: 35.0,
+            imd3_guard_mhz: 20.0,
+        };
+        assert!(!is_channel_conflict_free(5740.0, &[5760.0], cfg));
+        assert!(is_channel_conflict_free(5800.0, &[5760.0], cfg));
+        assert!(!is_channel_conflict_free(f64::NAN, &[5760.0], cfg));
+        assert!(!is_channel_conflict_free(f64::INFINITY, &[5760.0], cfg));
+        assert!(!is_channel_conflict_free(5740.0, &[f64::NAN], cfg));
+    }
+
+    #[test]
     fn reports_insufficient_channels() {
         let cfg = VtxDeconflictConfig::default();
         let err = allocate_vtx_channels(&RACEBAND, 8, cfg).unwrap_err();
