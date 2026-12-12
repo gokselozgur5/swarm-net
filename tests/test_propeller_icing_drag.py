@@ -32,3 +32,9 @@ def test_non_finite_min_hover_margin_raises():
     cfg = IcingDragConfig(min_hover_margin_ratio=float("nan"))
     with pytest.raises(ValueError):
         estimate_icing_drag(0, 0, 20, 0.05, cfg)
+
+
+def test_non_finite_icing_temp_upper_raises():
+    cfg = IcingDragConfig(icing_temp_upper_c=float("nan"))
+    with pytest.raises(ValueError):
+        estimate_icing_drag(1.0, 60.0, 0.0, 0.5, cfg)
