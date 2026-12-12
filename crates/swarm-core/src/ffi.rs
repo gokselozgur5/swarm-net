@@ -75,7 +75,7 @@ impl From<FfiAgentState> for AgentState {
 
 /// C-compatible per-step simulation metrics.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FfiSimMetrics {
     pub step_index: usize,
     pub assignments: usize,
@@ -304,12 +304,23 @@ unsafe fn swarm_sim_add_task_body(handle: *mut SwarmSimHandle, id: u32, pos: Ffi
     true
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_agent_positions(
+    handle: *const SwarmSimHandle,
+    out_ptr: *mut FfiVec3,
+    out_cap: usize,
+) -> usize {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_sim_agent_positions_body(handle, out_ptr, out_cap)
+    }))
+    .unwrap_or(0)
+}
+
 /// Copy current agent positions into `out_ptr` (up to `out_cap`) and return the count written.
 ///
 /// # Safety
 /// `handle` must be a valid pointer returned by `swarm_sim_new` and `out_ptr` valid for `out_cap` writes.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_sim_agent_positions(
+unsafe fn swarm_sim_agent_positions_body(
     handle: *const SwarmSimHandle,
     out_ptr: *mut FfiVec3,
     out_cap: usize,
@@ -328,12 +339,19 @@ pub unsafe extern "C" fn swarm_sim_agent_positions(
     count
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMetrics {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+        swarm_sim_step_body(handle)
+    }))
+    .unwrap_or_default()
+}
+
 /// Advance the simulator by one step and return metrics.
 ///
 /// # Safety
 /// `handle` must be a valid pointer returned by `swarm_sim_new`.
-#[no_mangle]
-pub unsafe extern "C" fn swarm_sim_step(handle: *mut SwarmSimHandle) -> FfiSimMetrics {
+unsafe fn swarm_sim_step_body(handle: *mut SwarmSimHandle) -> FfiSimMetrics {
     if handle.is_null() {
         return FfiSimMetrics {
             step_index: 0,
