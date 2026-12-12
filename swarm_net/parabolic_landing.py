@@ -308,6 +308,7 @@ class SafeCircleZone:
     def signed_clearance(self, x_m: float, y_m: float) -> float:
         """Return signed inward margin in meters (>= 0 inside zone)."""
         _require_finite(x_m, "x_m")
+        _require_finite(y_m, "y_m")
         return self.radius_m - math.hypot(x_m - self.center_x_m, y_m - self.center_y_m)
 
 
