@@ -68,6 +68,18 @@ def _unpack_padded(fmt: str, payload: bytes) -> tuple[object, ...]:
     return struct.unpack(fmt, payload[:size].ljust(size, b"\x00"))
 
 
+def _require_int(value: object) -> int:
+    if type(value) is int:
+        return value
+    raise ValueError("MAVLink field is not an integer")
+
+
+def _require_float(value: object) -> float:
+    if type(value) is float:
+        return value
+    raise ValueError("MAVLink field is not a float")
+
+
 def encode_heartbeat(
     custom_mode: int = 0,
     mav_type: int = 2,
@@ -86,7 +98,7 @@ def encode_heartbeat(
 
 def decode_heartbeat(payload: bytes) -> dict[str, int]:
     """Decode a HEARTBEAT payload into a dictionary of fields."""
-    fields = _unpack_padded(_HEARTBEAT_FMT, payload)
+    fields = tuple(_require_int(field) for field in _unpack_padded(_HEARTBEAT_FMT, payload))
     keys = ("custom_mode", "mav_type", "autopilot", "base_mode", "system_status", "mavlink_version")
     return dict(zip(keys, fields, strict=True))
 
@@ -108,13 +120,15 @@ def encode_command_long(
 
 def decode_command_long(payload: bytes) -> dict[str, float | int | tuple[float, ...]]:
     """Decode a COMMAND_LONG payload into command, targets, confirmation, and params."""
-    *params, command, target_system, target_component, confirmation = _unpack_padded(_COMMAND_LONG_FMT, payload)
+    raw = _unpack_padded(_COMMAND_LONG_FMT, payload)
+    params = tuple(_require_float(value) for value in raw[:7])
+    command, target_system, target_component, confirmation = (_require_int(value) for value in raw[7:])
     return {
         "command": command,
         "target_system": target_system,
         "target_component": target_component,
         "confirmation": confirmation,
-        "params": tuple(params),
+        "params": params,
     }
 
 
@@ -153,10 +167,13 @@ def encode_set_position_target_local_ned(
 
 def decode_set_position_target_local_ned(payload: bytes) -> dict[str, float | int]:
     """Decode a SET_POSITION_TARGET_LOCAL_NED payload into a field dictionary."""
-    fields = _unpack_padded(_POS_TARGET_LOCAL_NED_FMT, payload)
+    raw = _unpack_padded(_POS_TARGET_LOCAL_NED_FMT, payload)
     keys = (
         "time_boot_ms", "x", "y", "z", "vx", "vy", "vz",
         "afx", "afy", "afz", "yaw", "yaw_rate",
         "type_mask", "target_system", "target_component", "coordinate_frame",
     )
-    return dict(zip(keys, fields, strict=True))
+    numbers: list[int | float] = [_require_int(raw[0])]
+    numbers.extend(_require_float(value) for value in raw[1:12])
+    numbers.extend(_require_int(value) for value in raw[12:])
+    return dict(zip(keys, numbers, strict=True))
