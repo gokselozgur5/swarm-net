@@ -208,6 +208,7 @@ class DispersionEllipse:
         _require_finite(self.semi_major_m, "semi_major_m")
         _require_finite(self.semi_minor_m, "semi_minor_m")
         _require_finite(self.center_x_m, "center_x_m")
+        _require_finite(self.center_y_m, "center_y_m")
         cos_a, sin_a = math.cos(self.orientation_rad), math.sin(self.orientation_rad)
         pts: list[tuple[float, float]] = []
         for idx in range(num_points):
