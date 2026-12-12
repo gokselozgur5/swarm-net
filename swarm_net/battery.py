@@ -34,6 +34,8 @@ def lipo_cell_voltage(soc: float, cfg: BatteryConfig) -> float:
     """Compute single-cell LiPo voltage from state of charge in [0, 1]."""
     if not math.isfinite(soc):
         raise ValueError("soc must be finite")
+    if not math.isfinite(cfg.cell_full_v):
+        raise ValueError("cell_full_v must be finite")
     clamped = max(0.0, min(1.0, soc))
     if clamped >= 0.2:
         t = (clamped - 0.2) / 0.8
