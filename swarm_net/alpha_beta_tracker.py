@@ -62,6 +62,8 @@ class AlphaBetaTracker:
         """Predict steps ahead at fixed step dt seconds."""
         if steps < 0:
             raise ValueError(f"steps must be >= 0, got {steps}")
+        if not math.isfinite(steps):
+            raise ValueError(f"steps must be finite, got {steps}")
         if not math.isfinite(dt) or dt <= 0.0:
             raise ValueError(f"dt must be finite and > 0, got {dt}")
         return AlphaBetaState(
