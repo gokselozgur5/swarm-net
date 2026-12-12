@@ -88,6 +88,8 @@ class BatteryModel:
             self.config.hover_current_a
         ):
             raise ValueError("capacity_mah and hover_current_a must be finite")
+        if current_a is not None and current_a < 0.0:
+            raise ValueError("current_a must be non-negative")
         draw_a = self.config.hover_current_a if current_a is None else current_a
         if draw_a <= 0.0:
             return float("inf")
