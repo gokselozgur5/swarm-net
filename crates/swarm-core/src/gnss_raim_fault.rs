@@ -151,4 +151,17 @@ mod tests {
             RaimStatus::Unrecoverable
         );
     }
+
+    #[test]
+    fn equal_abs_residual_keeps_lowest_index() {
+        let prns = [1, 2, 3, 4, 5, 6, 7, 8];
+        let res = [10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -10.0];
+        let cfg = RaimConfig {
+            threshold: 6.0,
+            ..RaimConfig::default()
+        };
+        let out = detect_and_exclude(&prns, &res, &cfg);
+        assert_eq!(out.status, RaimStatus::FaultDetected { excluded_prn: 1 });
+        assert_eq!(out.max_residual_prn, Some(1));
+    }
 }
