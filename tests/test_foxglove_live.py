@@ -293,6 +293,56 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         handler.do_POST()
         self.assertEqual(errors, [400])
 
+    def test_prompt_keeps_three_waypoints_for_one_drone(self) -> None:
+        from email.message import Message
+        from swarm_net.foxglove_live_server import _serve_prompts
+
+        state = build_mission_state("recon")
+        captured: list[type] = []
+        with patch("swarm_net.foxglove_live_server.ThreadingHTTPServer") as srv:
+            srv.side_effect = lambda _addr, cls: (captured.append(cls), srv.return_value)[1]
+            _serve_prompts(state, "tok")
+        handler = captured[0].__new__(captured[0])
+        handler.path = "/prompt"
+        hdrs = Message()
+        hdrs["Authorization"] = "Bearer tok"
+        hdrs["Content-Type"] = "application/json"
+        handler.headers = hdrs
+        handler._read_json = lambda: {"prompt": "1 drone at 4m to (2,0) then (10,0) then (20,0)"}
+        sent: dict[str, int] = {}
+        handler.send_response = lambda code: sent.setdefault("code", code)
+        handler.send_header = lambda *_a: None
+        handler.end_headers = lambda: None
+        handler.wfile = io.BytesIO()
+        handler.do_POST()
+        body = json.loads(handler.wfile.getvalue())
+        xs = [item["x"] for item in body["waypoints"]]
+        self.assertEqual((sent["code"], xs), (200, [2.0, 10.0, 20.0]))
+        for step in range(30):
+            _scene_payload(step * 0.2, state)
+        done = [task.task_id for task in state["sim"].tasks.values() if task.completed]
+        self.assertEqual((sorted(state["sim"].tasks), done), (["wp-1", "wp-2", "wp-3"], ["wp-1"]))
+        self.assertGreater(state["sim"].drones["drone-1"].position.x, 2.0)
+    def test_replan_keeps_status_and_charge_until_reset(self) -> None:
+        state = build_mission_state("recon")
+        plan = LLMPlanner().plan("1 drone at 4m to (2,0)")
+        apply_mission_plan(state, plan)
+        held = state["sim"].drones["drone-1"]
+        held.alive, held.battery = False, 8.0
+        apply_mission_plan(state, plan)
+        held = state["sim"].drones["drone-1"]
+        self.assertEqual((held.alive, held.battery), (False, 8.0))
+        apply_mission_plan(state, plan, reset=True)
+        held = state["sim"].drones["drone-1"]
+        self.assertEqual((held.alive, held.battery), (True, 100.0))
+    def test_unsupported_plan_does_not_replace_the_simulation(self) -> None:
+        state = build_mission_state("recon")
+        sim = state["sim"]
+        plan = LLMPlanner().plan("2 drones at 4m to (2,0) then (10,0) then (20,0)")
+        with self.assertRaises(ValueError):
+            apply_mission_plan(state, plan)
+        self.assertIs(state["sim"], sim)
+
 
 if __name__ == "__main__":
     unittest.main()
