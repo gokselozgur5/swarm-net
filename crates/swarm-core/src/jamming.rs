@@ -84,6 +84,13 @@ mod tests {
     }
 
     #[test]
+    fn contains_rejects_non_finite_position() {
+        let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.0);
+        assert!(z.contains(Vec3::new(f64::NAN, 0.0, 0.0)).is_err());
+        assert_eq!(z.contains(Vec3::new(6.0, 8.0, 0.0)), Ok(true));
+    }
+
+    #[test]
     fn deterministic_filter_is_reproducible() {
         let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 5.0, 0.5);
         let filter = JammingFilter::new(vec![z], 42);
