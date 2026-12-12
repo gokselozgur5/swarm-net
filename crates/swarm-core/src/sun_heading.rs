@@ -199,7 +199,12 @@ impl SunHeadingConfig {
 
 /// Wraps an angle in radians into `[0, 2*PI)`.
 pub fn wrap_2pi(rad: f64) -> f64 {
-    rad.rem_euclid(TAU)
+    let wrapped = rad.rem_euclid(TAU);
+    if wrapped >= TAU {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 /// Wraps an angle in radians into `(-PI, PI]`.
