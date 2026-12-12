@@ -100,3 +100,9 @@ def test_rejects_initial_soc_above_one() -> None:
     assert CoulombCounter(CoulombCounterConfig(), 1.0).soc == 1.0
     with pytest.raises(ValueError, match="initial_soc must be at most 1"):
         CoulombCounter(CoulombCounterConfig(), 2.0)
+
+
+def test_rejects_negative_initial_soc() -> None:
+    assert CoulombCounter(CoulombCounterConfig(), 0.0).soc == 0.0
+    with pytest.raises(ValueError, match="initial_soc must be non-negative"):
+        CoulombCounter(CoulombCounterConfig(), -1.0)
