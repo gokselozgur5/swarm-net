@@ -5,6 +5,7 @@ from swarm_net.carrot_chasing_path import (
     CarrotChasingConfig,
     Point2D,
     compute_carrot_chasing,
+    wrap_angle_pi,
 )
 
 
@@ -37,3 +38,13 @@ def test_error_guards() -> None:
         compute_carrot_chasing(p, 0.0, p, p, _cfg())
     with pytest.raises(ValueError, match="Invalid config"):
         compute_carrot_chasing(p, 0.0, p, end, CarrotChasingConfig(0.0, 1.5, 1.0))
+
+
+def test_wrap_angle_pi_rejects_non_finite_and_keeps_branch_cut() -> None:
+    assert wrap_angle_pi(math.pi) == -math.pi
+    assert wrap_angle_pi(-math.pi) == -math.pi
+    assert wrap_angle_pi(0.0) == 0.0
+    with pytest.raises(ValueError, match="angle_rad must be finite"):
+        wrap_angle_pi(float("nan"))
+    with pytest.raises(ValueError, match="angle_rad must be finite"):
+        wrap_angle_pi(float("inf"))
