@@ -150,6 +150,15 @@ def test_non_finite_climb_envelope_is_rejected() -> None:
         compute_climb_rate_cmd(pos, nan_alert)
 
 
+def test_non_finite_required_climb_is_rejected() -> None:
+    pos = Vec3(0.0, 0.0, 100.0)
+    finite = ClearanceAlert(ClearanceStatus.RIDGE_PULL_UP, 20.0, 2.0, 100.0, "ridge")
+    assert compute_climb_rate_cmd(pos, finite) == 2.0
+    nan = ClearanceAlert(ClearanceStatus.RIDGE_PULL_UP, 20.0, float("nan"), 100.0, "ridge")
+    with pytest.raises(ValueError):
+        compute_climb_rate_cmd(pos, nan)
+
+
 def test_non_finite_config_values_are_rejected() -> None:
     with pytest.raises(ValueError, match="finite"):
         TerrainFollowingController(TerrainFollowingConfig(target_agl_m=float("nan")))
