@@ -15,6 +15,8 @@ class WindTriangleSolution:
 
 def normalize_deg(deg: float) -> float:
     """Normalize an angle in degrees to [0, 360)."""
+    if not math.isfinite(deg):
+        raise ValueError("deg must be finite")
     wrapped = deg % 360.0
     if wrapped == 360.0:
         return 0.0
