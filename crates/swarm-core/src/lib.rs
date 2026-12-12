@@ -353,18 +353,18 @@ pub mod patrol_flyzzd;
 pub mod patrol_flyzze;
 pub mod patrol_flyzzf;
 pub mod patrol_flyzzg;
-pub mod patrol_true;
-pub mod patrol_turn;
-pub mod patrol_watch;
-pub mod patrol_yaw_step;
-pub mod patrol_yield;
-pub mod payload;
-pub mod payload_cg_trim;
-pub mod payload_drop_point;
-pub mod payload_sling;
-pub mod pid;
-pub mod pitot_icing_failsafe;
-pub mod pitot_static_calibrator;
+pub mod patrol_flyzzh;
+pub mod patrol_flyzzi;
+pub mod patrol_flyzzj;
+pub mod patrol_flyzzk;
+pub mod patrol_flyzzl;
+pub mod patrol_flyzzm;
+pub mod patrol_flyzzn;
+pub mod patrol_flyzzo;
+pub mod patrol_flyzzp;
+pub mod patrol_flyzzq;
+pub mod patrol_flyzzr;
+pub mod patrol_flyzzs;
 pub mod pn_counter_crdt;
 pub mod poly_fence;
 pub mod prearm_safety_checker;
@@ -804,10 +804,10 @@ pub mod patrol_glance;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod patrol_flyzzo;
+pub mod payload_drop_point;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod patrol_flyzzl;
+pub mod patrol_yield;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod patrol_leg_tick;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -822,7 +822,7 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod patrol_flyzzq;
+pub mod pid;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 pub mod patrol_sortie;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
@@ -861,12 +861,12 @@ pub mod patrol_flyzzx;
 pub use mag_declination_grid::{MagDeclinationError, MagDeclinationGrid};
 pub mod sonar_agl_median;
 pub use sonar_agl_median::{SonarAglConfig, SonarAglError, SonarAglFilter, SonarAglOutput};
-pub mod patrol_flyzzh;
+pub mod patrol_true;
 pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
-pub mod patrol_flyzzr;
+pub mod pitot_icing_failsafe;
 pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
@@ -889,9 +889,9 @@ pub use quad_motor_mixer::{
 };
 pub mod patrol_go;
 pub mod patrol_press;
-pub mod patrol_flyzzn;
+pub mod payload_cg_trim;
 pub mod patrol_recall;
-pub mod patrol_flyzzk;
+pub mod patrol_yaw_step;
 pub mod patrol_flyzzz;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
@@ -946,7 +946,7 @@ pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
-pub mod patrol_flyzzs;
+pub mod pitot_static_calibrator;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
 pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
@@ -990,7 +990,7 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod patrol_flyzzp;
+pub mod payload_sling;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
@@ -1001,19 +1001,19 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod patrol_flyzzi;
+pub mod patrol_turn;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
 pub mod patrol_track_step;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod patrol_flyzzm;
+pub mod payload;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod patrol_flyzzj;
+pub mod patrol_watch;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
