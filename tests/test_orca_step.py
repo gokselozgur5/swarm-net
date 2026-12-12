@@ -177,6 +177,15 @@ def test_clamp_norm_rejects_non_finite_max_norm() -> None:
         _clamp_norm(Vec3(3, 0, 0), float("nan"))
 
 
+def test_clamp_norm_rejects_length_above_max_norm_at_or_below_1e_12() -> None:
+    assert _clamp_norm(Vec3(0.0, 0.0, 0.0), 1e-15) == Vec3(0.0, 0.0, 0.0)
+    assert _clamp_norm(Vec3(1e-12, 0.0, 0.0), 15.0) == Vec3(1e-12, 0.0, 0.0)
+    with pytest.raises(ValueError, match="length above max_norm must exceed 1e-12"):
+        _clamp_norm(Vec3(1e-12, 0.0, 0.0), 1e-15)
+    assert _clamp_norm(Vec3(1.000001e-12, 0.0, 0.0), 1e-15) == Vec3(1e-15, 0.0, 0.0)
+    assert _clamp_norm(Vec3(1e-11, 0.0, 0.0), 1e-15) == Vec3(1e-15, 0.0, 0.0)
+
+
 def test_horizon_below_tau_floor_is_rejected() -> None:
     me = AgentState(Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(1, 0, 0), 0.5, 2.0)
     neighbor = AgentState(Vec3(2, 0, 0), Vec3(0, 0, 0), Vec3(0, 0, 0), 0.5, 2.0)
