@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from swarm_net.reliable_ack_window import ReliableAckWindow
@@ -33,3 +35,16 @@ def test_retransmit_and_duplicate_rx_filter() -> None:
     assert due[0].retries == 1
     assert win.accept_rx(7) is True
     assert win.accept_rx(7) is False
+
+
+@pytest.mark.parametrize("now_ms", [math.nan, math.inf, -math.inf])
+def test_collect_retransmits_rejects_non_finite_clock(now_ms: float) -> None:
+    win = ReliableAckWindow(4, 100)
+    win.send(7, 0)
+    with pytest.raises(ValueError):
+        win.collect_retransmits(now_ms)
+    assert win.collect_retransmits(99) == []
+    due = win.collect_retransmits(100)
+    assert len(due) == 1
+    assert due[0].payload_id == 7
+    assert due[0].retries == 1
