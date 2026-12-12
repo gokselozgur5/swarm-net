@@ -154,6 +154,8 @@ class PriorityPacketQueue:
     """Strict multi-class priority queue with deterministic QoS eviction."""
 
     def __init__(self, max_packets: int, max_bytes: int, allow_preemption: bool = True) -> None:
+        if not math.isfinite(max_packets):
+            raise ValueError("max_packets must be finite")
         if max_packets < 1 or max_bytes < 1:
             raise ValueError("max_packets and max_bytes must be positive")
         self.max_packets = max_packets
