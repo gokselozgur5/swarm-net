@@ -62,6 +62,18 @@ def test_repulsive_field_pushes_away_just_inside_influence_radius() -> None:
     assert force.z == 0.0
 
 
+def test_range_min_must_be_finite() -> None:
+    """A non-finite range_min is rejected; a finite floor still drops short returns."""
+    with pytest.raises(ValueError, match="range_min must be finite"):
+        LaserScan(ranges=[0.05], range_min=float("nan"), range_max=30.0)
+    scan = LaserScan(ranges=[1.0], range_min=0.1)
+    assert scan.range_min == 0.1
+    short = LaserScan(ranges=[0.05], range_min=0.1, range_max=30.0)
+    sectors = bin_sectors(short, num_sectors=4)
+    assert len(sectors) == 4
+    assert all(math.isinf(sector.min_range) for sector in sectors)
+
+
 def test_invalid_parameters_raise() -> None:
     """Invalid scan or binning parameters raise ValueError."""
     with pytest.raises(ValueError):
