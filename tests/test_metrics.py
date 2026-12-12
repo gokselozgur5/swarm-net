@@ -136,3 +136,27 @@ def test_unknown_position_cannot_hide_a_measured_separation_violation(invalid):
         assert report.formation_error_m == 1.0
         assert report.excluded_position_count == 1
     assert compute_formation_error({"lost": lost.position}, targets) == 0.0
+
+
+def _pair_one_metre_apart() -> list[DroneState]:
+    return [
+        DroneState("d1", Vec3(0.0, 0.0, 0.0)),
+        DroneState("d2", Vec3(1.0, 0.0, 0.0)),
+    ]
+
+
+@pytest.mark.parametrize("radius", [math.nan, math.inf, -math.inf, -1.0])
+def test_collision_margin_rejects_non_finite_or_negative_radius(radius: float) -> None:
+    drones = _pair_one_metre_apart()
+    with pytest.raises(ValueError, match="safe_radius_m"):
+        compute_collision_margin(drones, safe_radius_m=radius)
+    with pytest.raises(ValueError, match="safe_radius_m"):
+        compute_swarm_kpis(drones, {}, [], safe_radius_m=radius)
+
+
+def test_collision_margin_keeps_finite_overlap_and_zero_radius() -> None:
+    drones = _pair_one_metre_apart()
+    assert compute_collision_margin(drones, safe_radius_m=2.0) == (1.0, -1.0)
+    assert compute_collision_margin(drones, safe_radius_m=0.0) == (1.0, 1.0)
+    report = compute_swarm_kpis(drones, {}, [], safe_radius_m=0.0)
+    assert report.collision_margin_m == 1.0
