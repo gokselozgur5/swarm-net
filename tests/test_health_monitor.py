@@ -142,3 +142,39 @@ def test_conflicting_reregistration_keeps_failed_state() -> None:
     states, action = mon.evaluate()
     assert states == {"display": HealthState.FAILED}
     assert action == FailsafeAction.RTL
+
+
+def test_non_finite_clock_raises_and_finite_timeout_fails_over() -> None:
+    now = [0.0]
+    mon = HealthMonitor(clock=lambda: now[0])
+    mon.register(SubsystemConfig("gps", timeout_s=1.0, failed_action=FailsafeAction.RTL))
+    now[0] = float("nan")
+    with pytest.raises(ValueError):
+        mon.evaluate()
+    status = mon._subsystems["gps"]
+    assert status.fault_count == 0
+    assert status.state == HealthState.NOMINAL
+    assert status.last_heartbeat == 0.0
+
+    now[0] = 0.0
+    fresh = HealthMonitor(clock=lambda: now[0])
+    fresh.register(SubsystemConfig("gps", timeout_s=1.0, failed_action=FailsafeAction.RTL))
+    now[0] = 1.1
+    states, action = fresh.evaluate()
+    assert states == {"gps": HealthState.FAILED}
+    assert action == FailsafeAction.RTL
+    assert fresh._subsystems["gps"].fault_count == 1
+
+    now[0] = float("nan")
+    blocked = HealthMonitor(clock=lambda: now[0])
+    with pytest.raises(ValueError):
+        blocked.register(SubsystemConfig("gps", timeout_s=1.0, failed_action=FailsafeAction.RTL))
+    assert blocked._subsystems == {}
+
+    now[0] = 0.0
+    beating = HealthMonitor(clock=lambda: now[0])
+    beating.register(SubsystemConfig("gps", timeout_s=1.0, failed_action=FailsafeAction.RTL))
+    now[0] = float("nan")
+    with pytest.raises(ValueError):
+        beating.heartbeat("gps")
+    assert beating._subsystems["gps"].last_heartbeat == 0.0
