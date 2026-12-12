@@ -30,6 +30,11 @@ def _validate_point(point: Point3D, label: str) -> None:
         raise ValueError(f"{label} must contain 3 finite coordinates")
 
 
+def _require_finite_margin(margin_m: float) -> None:
+    if not math.isfinite(margin_m):
+        raise ValueError("margin_m must be finite")
+
+
 @dataclass(frozen=True)
 class NotamWindow:
     """Half-open mission time window [start_s, end_s) for a NOTAM."""
@@ -81,6 +86,7 @@ class TfrCylinder:
     def contains(self, point: Point3D, margin_m: float = 0.0) -> bool:
         """Return True if point lies inside cylinder expanded by margin_m."""
         _validate_point(point, "point")
+        _require_finite_margin(margin_m)
         in_z = self.min_z_m - margin_m <= point[2] <= self.max_z_m + margin_m
         return in_z and math.hypot(point[0] - self.center_x, point[1] - self.center_y) <= self.radius_m + margin_m
 
@@ -88,6 +94,7 @@ class TfrCylinder:
         """Return True if 3D segment [p0, p1] intersects cylinder plus margin_m."""
         _validate_point(p0, "p0")
         _validate_point(p1, "p1")
+        _require_finite_margin(margin_m)
         clipped = _clip_axis(p0[2], p1[2] - p0[2], self.min_z_m - margin_m, self.max_z_m + margin_m, 0.0, 1.0)
         if clipped is None:
             return False
@@ -123,12 +130,14 @@ class TfrBox:
     def contains(self, point: Point3D, margin_m: float = 0.0) -> bool:
         """Return True if point lies inside box expanded by margin_m."""
         _validate_point(point, "point")
+        _require_finite_margin(margin_m)
         return all(self.min_corner[i] - margin_m <= point[i] <= self.max_corner[i] + margin_m for i in range(3))
 
     def intersects_segment(self, p0: Point3D, p1: Point3D, margin_m: float = 0.0) -> bool:
         """Return True if 3D segment [p0, p1] intersects box plus margin_m."""
         _validate_point(p0, "p0")
         _validate_point(p1, "p1")
+        _require_finite_margin(margin_m)
         t_lo, t_hi = 0.0, 1.0
         for i in range(3):
             clipped = _clip_axis(p0[i], p1[i] - p0[i], self.min_corner[i] - margin_m, self.max_corner[i] + margin_m, t_lo, t_hi)
