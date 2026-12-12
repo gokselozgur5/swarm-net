@@ -69,6 +69,12 @@ def test_prune_expired_records_rejects_non_finite_window_s() -> None:
         prune_expired_records(records, 100.0, float("nan"))
 
 
+def test_prune_expired_records_rejects_non_finite_timestamp() -> None:
+    assert len(prune_expired_records([TxRecord(0.0, 10.0, 16, 7)], 100.0, 3600.0)) == 1
+    with pytest.raises(ValueError):
+        prune_expired_records([TxRecord(float("nan"), 10.0, 16, 7)], 100.0, 3600.0)
+
+
 def test_window_used_airtime_s_rejects_non_finite_window_s() -> None:
     records = [TxRecord(0.0, 10.0, 16, 7)]
     assert window_used_airtime_s(records, 100.0, 3600.0) == 10.0
