@@ -281,18 +281,18 @@ pub mod patrol_flock;
 pub mod patrol_flog;
 pub mod patrol_flop;
 pub mod patrol_flow;
-pub mod patrol_flyzs;
-pub mod patrol_flyzt;
-pub mod patrol_flyzu;
-pub mod patrol_flyzv;
-pub mod patrol_flyzw;
-pub mod patrol_flyzx;
-pub mod patrol_flyzy;
-pub mod patrol_flyzz;
-pub mod patrol_flyzza;
-pub mod patrol_flyzzb;
-pub mod patrol_flyzzc;
-pub mod patrol_flyzzd;
+pub mod patrol_flue;
+pub mod patrol_fluff;
+pub mod patrol_fluid;
+pub mod patrol_flush;
+pub mod patrol_flute;
+pub mod patrol_flux;
+pub mod patrol_fly;
+pub mod patrol_flyer;
+pub mod patrol_flying;
+pub mod patrol_flyoff;
+pub mod patrol_flyover;
+pub mod patrol_flypast;
 pub mod patrol_flyzze;
 pub mod patrol_flyzzf;
 pub mod patrol_flyzzg;
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod patrol_flywrong;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod patrol_fly;
+pub mod patrol_flyzy;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod patrol_fluid;
+pub mod patrol_flyzu;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod patrol_flyer;
+pub mod patrol_flyzz;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod patrol_flying;
+pub mod patrol_flyzza;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -918,8 +918,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod patrol_flush;
-pub mod patrol_flute;
+pub mod patrol_flyzv;
+pub mod patrol_flyzw;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod patrol_flyzj;
 pub use dronecan_crc_frame::{
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod patrol_flyzm;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod patrol_flyoff;
+pub mod patrol_flyzzb;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod patrol_flyover;
+pub mod patrol_flyzzc;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -963,7 +963,7 @@ pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod patrol_flux;
+pub mod patrol_flyzx;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod patrol_flyzc;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod patrol_flypast;
+pub mod patrol_flyzzd;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod patrol_flywryed;
 pub use goertzel_tone_detector::{
@@ -1042,7 +1042,7 @@ pub mod patrol_flyzn;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod patrol_flue;
+pub mod patrol_flyzs;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
@@ -1058,7 +1058,7 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod patrol_fluff;
+pub mod patrol_flyzt;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
