@@ -38,6 +38,8 @@ def fresnel_clearance_ok(
     """Return True when obstacle clearance meets min_ratio of first Fresnel radius."""
     if not math.isfinite(clearance_m):
         raise ValueError("clearance_m must be finite")
+    if not math.isfinite(min_ratio):
+        raise ValueError("min_ratio must be finite")
     return clearance_m >= min_ratio * fresnel_radius_m(d1_m, d2_m, freq_hz, zone=1)
 
 
