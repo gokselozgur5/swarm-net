@@ -447,6 +447,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn wrap_2pi_stays_below_tau() {
+        assert_eq!(wrap_2pi(-1e-16), 0.0);
+        assert!(wrap_2pi(-1e-16) < TAU);
+        assert_eq!(wrap_2pi(TAU), 0.0);
+        assert_eq!(wrap_2pi(-TAU), 0.0);
+    }
+
+    #[test]
     fn julian_day_checks_civil_year_bounds() {
         let mut date = UtcTimestamp {
             year: 1,
