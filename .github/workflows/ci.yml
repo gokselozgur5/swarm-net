@@ -49,3 +49,17 @@ jobs:
         uses: dtolnay/rust-toolchain@1.85.0
       - name: Check all targets on the support floor
         run: cargo check --locked --all-targets --manifest-path crates/swarm-core/Cargo.toml
+
+  foxglove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: "22"
+      - name: Install extension dependencies
+        working-directory: foxglove/extension
+        run: npm ci
+      - name: Run Foxglove panel test
+        working-directory: foxglove/extension
+        run: npm test
