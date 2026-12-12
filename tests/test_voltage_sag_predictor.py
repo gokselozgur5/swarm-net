@@ -43,3 +43,14 @@ def test_nan_cell_count_rejected_finite_cap_locked() -> None:
     assert predict_sag(20.0, 0.0).safe_throttle_cap == 0.10000000000000142
     with pytest.raises(ValueError):
         predict_sag(20.0, 0.0, SagConfig(cell_count=float("nan")))
+
+
+def test_resting_below_pack_minimum_rejected() -> None:
+    assert predict_sag(20.0, 0.0).safe_throttle_cap == pytest.approx(0.10000000000000142)
+    at_floor = predict_sag(19.8, 0.0)
+    assert at_floor.safe_throttle_cap == pytest.approx(1.7763568394002505e-15)
+    assert at_floor.brownout_risk is False
+    with pytest.raises(ValueError, match="resting voltage must be at least the pack minimum"):
+        predict_sag(19.0, 0.0)
+    with pytest.raises(ValueError, match="resting voltage must be at least the pack minimum"):
+        predict_sag(0.0, 0.0)
