@@ -70,6 +70,8 @@ class BatteryModel:
             raise ValueError("capacity_mah must be finite")
         self.state.consumed_mah = min(self.config.capacity_mah, self.state.consumed_mah + delta_mah)
         self.state.soc = max(0.0, 1.0 - self.state.consumed_mah / self.config.capacity_mah)
+        if not math.isfinite(self.config.cells):
+            raise ValueError("cells must be finite")
         self.state.voltage_v = lipo_cell_voltage(self.state.soc, self.config) * self.config.cells
         self.state.elapsed_s += dt_s
         return self.state
