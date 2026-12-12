@@ -60,9 +60,12 @@ class KpiWeights:
             self.completion_rate,
         )
         peak = max(raw)
-        scaled = tuple(val / peak for val in raw)
-        total = sum(scaled)
-        return tuple(val / total for val in scaled)
+        loss = raw[0] / peak
+        energy = raw[1] / peak
+        form = raw[2] / peak
+        comp = raw[3] / peak
+        total = loss + energy + form + comp
+        return (loss / total, energy / total, form / total, comp / total)
 
 
 @dataclass(frozen=True)
@@ -438,6 +441,7 @@ class SwarmKpiAggregator:
         """Compute an SLA snapshot across the active window and append to history."""
         start, end, active = self._active_window(timestamp_s)
         complete = self._history_complete(start, end)
+        breaches: tuple[str, ...]
         if not active:
             breaches = ("no_active_samples",) if complete else ("insufficient_history",)
             snap = MissionSlaSnapshot(

@@ -273,6 +273,7 @@ class SwarmConsensusRaft:
             return False
         if len(voters) < quorum_size(self.config.cluster_size):
             return False
+        anchor_s: float | None
         if sent_at_s is not None:
             anchor_s = sent_at_s
         elif reply_sent:
