@@ -67,6 +67,8 @@ def grid_formation(
 ) -> list[Vec3]:
     """Generate a centered square-ish grid formation."""
     _validate_formation_args(count, spacing, heading)
+    if not center.is_finite():
+        raise ValueError("center components must be finite")
     if count == 0:
         return []
     cols = math.ceil(math.sqrt(count))
