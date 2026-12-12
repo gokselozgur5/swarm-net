@@ -5,6 +5,7 @@ import pytest
 
 from swarm_net.wind_shear import (
     ShearAlertLevel,
+    ShearThresholds,
     WindSample3D,
     assess_wind_shear,
     classify_wind_shear,
@@ -94,3 +95,14 @@ def test_nan_samples_and_metrics_raise_value_error() -> None:
         classify_wind_shear(math.nan, 0.0)
     with pytest.raises(ValueError):
         classify_wind_shear(0.0, math.nan)
+
+
+def test_classify_rejects_non_finite_extreme_shear_threshold() -> None:
+    assert classify_wind_shear(1.0, 0.0) is ShearAlertLevel.EXTREME
+    assert classify_wind_shear(0.0, 0.0) is ShearAlertLevel.NONE
+    with pytest.raises(ValueError):
+        classify_wind_shear(
+            1.0,
+            0.0,
+            ShearThresholds(extreme_shear_s=float("nan")),
+        )
