@@ -54,7 +54,12 @@ impl DubinsPath {
 }
 
 fn mod2pi(theta: f64) -> f64 {
-    theta.rem_euclid(TAU)
+    let wrapped = theta.rem_euclid(TAU);
+    if wrapped >= TAU {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 fn solve_word(word: DubinsWord, a: f64, b: f64, d: f64) -> Option<[f64; 3]> {
