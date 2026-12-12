@@ -186,7 +186,10 @@ def estimate_solar_power_w(
     validate_solar_panel_config(cfg)
     poa = estimate_poa_irradiance_wm2(irr, att, cfg.albedo_factor)
     t_cell = cell_temperature_c(irr.ambient_temp_c, poa, cfg.noct_temp_c)
-    thermal_derate = max(0.1, 1.0 + cfg.temp_coeff_per_c * (t_cell - cfg.stc_temp_c))
+    raw_derate = 1.0 + cfg.temp_coeff_per_c * (t_cell - cfg.stc_temp_c)
+    if raw_derate < 0.1:
+        raise ValueError("thermal derate must be at least 0.1")
+    thermal_derate = max(0.1, raw_derate)
     return poa * cfg.wing_area_m2 * cfg.panel_fill_factor * cfg.cell_efficiency * cfg.mppt_efficiency * thermal_derate
 
 
