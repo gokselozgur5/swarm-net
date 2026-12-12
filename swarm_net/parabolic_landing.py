@@ -417,6 +417,7 @@ def _point_to_ellipse_distance(ellipse: DispersionEllipse, px: float, py: float)
 
 
 def _polygon_enters_ellipse(ellipse: DispersionEllipse, vertices: tuple[tuple[float, float], ...]) -> bool:
+    _require_finite(ellipse.orientation_rad, "orientation_rad")
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
     cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
     unit = [(((vx - ellipse.center_x_m) * cos_a + (vy - ellipse.center_y_m) * sin_a) / a,
