@@ -93,3 +93,13 @@ def test_elevation_grid_rejects_non_finite_cell() -> None:
     bad = ElevationGrid(elevations=((float("inf"), 0.0), (0.0, 0.0)))
     with pytest.raises(ValueError):
         bad.elevation_at(0.0, 0.0)
+
+
+def test_vertical_command_rejects_non_finite_z() -> None:
+    grid = ElevationGrid(elevations=((0.0, 0.0), (0.0, 0.0)))
+    ctrl = AGLController(grid=grid)
+    assert ctrl.vertical_command(0.0, 0.0, 30.0) == pytest.approx(-5.0)
+    with pytest.raises(ValueError):
+        ctrl.vertical_command(0.0, 0.0, float("nan"))
+    with pytest.raises(ValueError):
+        ctrl.vertical_command(0.0, 0.0, float("inf"))
