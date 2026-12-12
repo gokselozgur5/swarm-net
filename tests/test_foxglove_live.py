@@ -321,8 +321,8 @@ class TestFoxgloveLiveServer(unittest.TestCase):
         for step in range(30):
             _scene_payload(step * 0.2, state)
         done = [task.task_id for task in state["sim"].tasks.values() if task.completed]
-        self.assertEqual((sorted(state["sim"].tasks), done), (["wp-1", "wp-2", "wp-3"], ["wp-1"]))
-        self.assertGreater(state["sim"].drones["drone-1"].position.x, 2.0)
+        self.assertEqual((sorted(state["sim"].tasks), done), (["wp-1", "wp-2", "wp-3"], ["wp-1", "wp-2"]))
+        self.assertGreater(state["sim"].drones["drone-1"].position.x, 10.0)
     def test_replan_keeps_status_and_charge_until_reset(self) -> None:
         state = build_mission_state("recon")
         plan = LLMPlanner().plan("1 drone at 4m to (2,0)")
