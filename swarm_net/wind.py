@@ -49,6 +49,8 @@ class DriftCompensator:
     """Computes velocity feedforward to reject wind drift."""
 
     def __init__(self, field: WindField, gain: float = 1.0) -> None:
+        if not math.isfinite(gain):
+            raise ValueError("gain must be finite")
         self.field = field
         self.gain = max(0.0, min(gain, 1.0))
 
