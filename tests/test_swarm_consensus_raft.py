@@ -203,4 +203,49 @@ def test_higher_term_heartbeat_response_steps_down_leader_for_readmission() -> N
     assert c.role == RaftRole.FOLLOWER and c.current_term == 4
 
 
+def test_delayed_heartbeat_reply_does_not_extend_a_later_round() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    a, b, c = (SwarmConsensusRaft(n, cfg) for n in ("A", "B", "C"))
+    req = a.start_election(now_s=2.0)
+    grant_b = b.handle_vote_request(req, now_s=2.0)
+    assert c.handle_vote_request(req, now_s=2.0).granted and grant_b.granted
+    assert a.handle_vote_response(grant_b, now_s=2.0)
+    hb = a.issue_heartbeat(now_s=2.5)
+    reply_b, reply_c = b.handle_heartbeat(hb, now_s=2.5), c.handle_heartbeat(hb, now_s=2.5)
+    assert reply_b.accepted and reply_c.accepted and a.renew_lease([reply_c], now_s=2.5)
+    assert a.lease_expires_s == pytest.approx(4.0)
+    a.issue_heartbeat(now_s=3.0)
+    a.issue_heartbeat(now_s=3.5)
+    assert a.renew_lease([reply_b], now_s=3.6) and a.lease_expires_s == pytest.approx(4.0)
+    vote_c = c.start_election(now_s=4.5)
+    assert c.handle_vote_response(b.handle_vote_request(vote_c, now_s=4.5), now_s=4.5)
+    hb_c = c.issue_heartbeat(now_s=4.55)
+    assert c.renew_lease([b.handle_heartbeat(hb_c, now_s=4.55)], now_s=4.55)
+    assert c.can_serve_read(4.6) and not a.can_serve_read(4.6)
+
+
+def test_delayed_vote_does_not_overlap_reads_before_heartbeat_quorum() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=2.0, heartbeat_interval_s=0.5, lease_duration_s=1.5)
+    a, b, c = (SwarmConsensusRaft(n, cfg) for n in ("A", "B", "C"))
+    req = a.start_election(now_s=2.0)
+    assert c.handle_vote_request(req, now_s=2.0).granted
+    assert a.handle_vote_response(b.handle_vote_request(req, now_s=3.9), now_s=3.9)
+    vote_c = c.start_election(now_s=4.0)
+    assert c.handle_vote_response(b.handle_vote_request(vote_c, now_s=4.0), now_s=4.0)
+    assert not a.can_serve_read(4.1) and not c.can_serve_read(4.1)
+    assert c.issue_heartbeat(now_s=4.1).leader_id == "C"
+
+
+def test_promotion_and_loopback_do_not_establish_a_quorum_lease() -> None:
+    cfg = RaftConfig(cluster_size=3, election_timeout_s=1.5, heartbeat_interval_s=0.3, lease_duration_s=1.2)
+    leader, voter = SwarmConsensusRaft("A", cfg), SwarmConsensusRaft("B", cfg)
+    req = leader.start_election(now_s=1.5)
+    assert leader.handle_vote_response(voter.handle_vote_request(req, now_s=1.55), now_s=1.6)
+    assert not leader.can_serve_read(1.6) and leader.tick(1.65) is False
+    loopback = leader.handle_heartbeat(leader.issue_heartbeat(now_s=2.5), now_s=2.51)
+    assert not loopback.accepted and not leader.renew_lease([loopback], now_s=2.52)
+    assert not leader.can_serve_read(2.52)
+    assert leader.tick(2.9) and leader.role == RaftRole.FOLLOWER
+
+
 
