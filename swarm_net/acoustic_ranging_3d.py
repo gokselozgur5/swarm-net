@@ -30,6 +30,8 @@ def solve_position_3d(
     for a in anchors:
         if any(not math.isfinite(v) for v in a.position) or not math.isfinite(a.range_m) or a.range_m < 0.0:
             raise ValueError("anchor position and range must be finite and non-negative")
+    if not math.isfinite(damping):
+        raise ValueError("damping must be finite")
 
     pos = np.array(initial, dtype=float)
     for _ in range(max_iterations):
