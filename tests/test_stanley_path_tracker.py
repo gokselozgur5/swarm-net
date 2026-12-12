@@ -24,6 +24,16 @@ def test_rejects_invalid_config_and_non_finite_inputs() -> None:
         compute_stanley_steer(StanleyConfig(), 0.0, float("inf"), 1.0)
 
 
+def test_wrap_angle_rejects_non_finite_and_keeps_pi_bounds() -> None:
+    with pytest.raises(ValueError, match="angle_rad must be finite"):
+        wrap_angle_rad(float("nan"))
+    with pytest.raises(ValueError, match="angle_rad must be finite"):
+        wrap_angle_rad(float("inf"))
+    assert wrap_angle_rad(math.pi) == math.pi
+    assert wrap_angle_rad(-math.pi) == -math.pi
+    assert wrap_angle_rad(0.0) == 0.0
+
+
 def test_wraps_heading_applies_softening_feedforward_and_clamps() -> None:
     cfg = StanleyConfig(cross_track_gain=1.5, softening_speed=0.5, curvature_gain=0.2, max_steer_rad=0.6)
     assert math.isclose(wrap_angle_rad(2.5 * math.pi), 0.5 * math.pi, abs_tol=1e-12)
