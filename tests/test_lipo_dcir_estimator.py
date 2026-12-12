@@ -137,3 +137,17 @@ def test_rejects_non_positive_degraded_ratio() -> None:
     zero = LipoDcirEstimator(replace(LipoDcirConfig(), degraded_ratio=0.0))
     with pytest.raises(ValueError, match="degraded_ratio must be positive"):
         zero.update(0.05, 2.0)
+
+
+def test_rejects_baseline_below_ratio_floor() -> None:
+    snap = LipoDcirEstimator().update(0.05, 2.0)
+    assert snap is not None
+    assert snap.health == DcirHealthState.NOMINAL
+
+    tiny = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=1e-12))
+    with pytest.raises(ValueError, match="baseline_dcir_ohm must be at least 1e-9"):
+        tiny.update(0.05, 2.0)
+
+    floor = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=1e-9))
+    allowed = floor.update(0.05, 2.0)
+    assert allowed is not None
