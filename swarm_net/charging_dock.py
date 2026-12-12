@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -53,6 +54,10 @@ class ChargingDockQueue:
     def __init__(self, pad_ids: list[str], max_pos_m: float = 0.08, max_yaw_deg: float = 5.0) -> None:
         if not pad_ids:
             raise ValueError("pad_ids must not be empty")
+        if not math.isfinite(max_pos_m) or max_pos_m < 0.0:
+            raise ValueError("max_pos_m must be finite and non-negative")
+        if not math.isfinite(max_yaw_deg) or max_yaw_deg < 0.0:
+            raise ValueError("max_yaw_deg must be finite and non-negative")
         self.pads: dict[str, ChargingPad] = {pid: ChargingPad(pad_id=pid) for pid in pad_ids}
         self._queue: list[ChargeRequest] = []
         self._max_pos_m = max_pos_m
