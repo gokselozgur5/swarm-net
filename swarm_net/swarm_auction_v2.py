@@ -263,7 +263,8 @@ def solve_marginal_auction(
         for aid, agent in active_agents.items():
             if len(bundles[aid]) >= cfg.max_bundle_size:
                 continue
-            base_val = current_bids[aid].net_value if current_bids[aid] is not None else 0.0
+            current = current_bids[aid]
+            base_val = 0.0 if current is None else current.net_value
             for tid, task in remaining.items():
                 bid = evaluate_bundle(agent, [*bundles[aid], task], cfg)
                 if bid is None:
