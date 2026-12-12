@@ -1,5 +1,6 @@
 """Tests for IR/visible optical strobe decoding and bearing triangulation."""
 
+from dataclasses import replace
 import math
 import pytest
 
@@ -247,3 +248,19 @@ def test_strobe_rejects_zero_dark_level_under_contrast_floor() -> None:
     bright = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=1.0)
     bright_frames = decode_strobe_stream(bright, cfg)
     assert len(bright_frames) == 1 and bright_frames[0].beacon_id == 90
+
+
+def test_triangulate_rejects_cross_sine_below_gdop_floor() -> None:
+    cfg = replace(TriangulationConfig(), min_cross_sin=1e-9, max_range_m=1e9)
+
+    def observers(y: float) -> list[BearingObservation]:
+        return [
+            BearingObservation("a", Vec3(0, 0, 0), math.atan2(y, 0.5)),
+            BearingObservation("b", Vec3(1, 0, 0), math.atan2(y, -0.5)),
+        ]
+
+    assert triangulate_bearings(observers(10), cfg).gdop_proxy == pytest.approx(10.02500000000001)
+    assert triangulate_bearings(observers(100), cfg).gdop_proxy == pytest.approx(100.00250000000091)
+    for y in (1e6, 1e7):
+        with pytest.raises(ValueError, match="bearing cross sine must be at least 1e-6"):
+            triangulate_bearings(observers(y), cfg)
