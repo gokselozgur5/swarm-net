@@ -72,6 +72,8 @@ def compute_cpa(
     vy = intruder_vel.y - own_vel.y
     vz = intruder_vel.z - own_vel.z
     v_sq = vx * vx + vy * vy + vz * vz
+    if 0.0 < v_sq <= 1e-9:
+        raise ValueError("relative speed squared must exceed 1e-9")
     if v_sq <= 1e-9:
         return 0.0, math.sqrt(rx * rx + ry * ry + rz * rz)
     t_cpa = max(0.0, -(rx * vx + ry * vy + rz * vz) / v_sq)
