@@ -130,3 +130,20 @@ def test_non_finite_margin_rejects_interior_query(margin: float) -> None:
         cyl.contains((0.0, 0.0, 50.0), margin)
     with pytest.raises(ValueError):
         cyl.intersects_segment((0.0, 0.0, 50.0), (10.0, 0.0, 50.0), margin)
+
+
+def test_climb_offset_below_two_metres_is_rejected() -> None:
+    wide_guard = NotamAirspaceGuard(safety_margin_m=2.0)
+    wide_guard.add_notam(
+        NotamZone("LOW-CAP", TfrBox((20.0, -500.0, 0.0), (80.0, 500.0, 25.0)), NotamWindow(0.0, 50.0))
+    )
+    allowed = {
+        20.0: ((0.0, 0.0, 31.0), (100.0, 0.0, 31.0), (100.0, 0.0, 10.0)),
+        10.0: ((0.0, 0.0, 29.0), (100.0, 0.0, 29.0), (100.0, 0.0, 10.0)),
+    }
+    for step, waypoints in allowed.items():
+        adv = wide_guard.advise_reroute((0.0, 0.0, 10.0), (100.0, 0.0, 10.0), t_start=5.0, detour_step_m=step)
+        assert adv.action == RerouteAction.CLIMB_ABOVE
+        assert adv.waypoints == waypoints
+    with pytest.raises(ValueError, match="climb offset must be at least 2"):
+        wide_guard.advise_reroute((0.0, 0.0, 10.0), (100.0, 0.0, 10.0), t_start=5.0, detour_step_m=9.0)
