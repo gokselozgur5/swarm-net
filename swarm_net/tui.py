@@ -56,6 +56,23 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
     return {"mission": plan.mission_name, "formation": formation, "target": (tx, ty, tz)}
 
 
+async def _wait_until_listening(server: Any) -> None:
+    """Block until the listener owns the port, or raise the bind error."""
+    wait_opened = getattr(server, "wait_opened", None)
+    task = getattr(server, "_task", None)
+    if wait_opened is None or task is None:
+        return
+    opened = asyncio.create_task(wait_opened())
+    done, _pending = await asyncio.wait({opened, task}, return_when=asyncio.FIRST_COMPLETED)
+    if task in done and not opened.done():
+        opened.cancel()
+        exc = task.exception()
+        if exc is not None:
+            raise exc
+        raise RuntimeError("preview listener stopped before it bound")
+    await opened
+
+
 async def _serve_ws(
     state: dict[str, Any],
     host: str = DEFAULT_LOOPBACK_HOST,
@@ -64,6 +81,7 @@ async def _serve_ws(
     ready: threading.Event | None = None,
 ) -> None:
     async with build_foxglove_server(host, port, "swarm-net-tui", token) as server:
+        await _wait_until_listening(server)
         if ready is not None:
             ready.set()
         tf_id = await server.add_channel({"topic": "/tf", "encoding": "json", "schemaName": "foxglove.FrameTransforms", "schema": '{"type":"object"}'})
