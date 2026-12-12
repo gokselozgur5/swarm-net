@@ -150,6 +150,22 @@ def test_evaluate_bundle_rejects_non_finite_bundle_size() -> None:
         evaluate_bundle(agent, tasks, AuctionConfig(max_bundle_size=float("nan")))
 
 
+def test_evaluate_bundle_rejects_battery_below_one() -> None:
+    task = AuctionTask("t", Vec3(0, 0, 0), reward=10, energy_cost=0.4)
+    cfg = AuctionConfig(min_reserve_battery=0.0, energy_per_meter=0.0)
+
+    def cost(battery: float) -> float | None:
+        bid = evaluate_bundle(AuctionAgent("a", Vec3(0, 0, 0), battery=battery), [task], cfg)
+        return None if bid is None else bid.total_cost
+
+    assert cost(5.0) == pytest.approx(43.47826086956522)
+    assert cost(1.0) == 1000.0
+    for battery in (0.5, 0.4):
+        with pytest.raises(ValueError, match="battery must be at least 1"):
+            cost(battery)
+    assert cost(0.39) is None
+
+
 def test_generate_agent_bids_rejects_non_finite_candidate_limit() -> None:
     agent = AuctionAgent("a", Vec3(0, 0, 0), battery=100)
     tasks = [
