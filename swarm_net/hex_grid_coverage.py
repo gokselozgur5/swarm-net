@@ -40,7 +40,9 @@ def cartesian_to_axial(x_m: float, y_m: float, cfg: HexGridConfig) -> HexCoord:
     qf = (SQRT_3 / 3.0 * x_m - y_m / 3.0) / cfg.hex_radius_m
     rf = (2.0 / 3.0 * y_m) / cfg.hex_radius_m
     sf = -qf - rf
-    rq, rr, rs = round(qf), round(rf), round(sf)
+    rq = int(math.floor(qf + 0.5)) if qf >= 0.0 else -int(math.floor(-qf + 0.5))
+    rr = int(math.floor(rf + 0.5)) if rf >= 0.0 else -int(math.floor(-rf + 0.5))
+    rs = int(math.floor(sf + 0.5)) if sf >= 0.0 else -int(math.floor(-sf + 0.5))
     dq, dr, ds = abs(rq - qf), abs(rr - rf), abs(rs - sf)
     if dq > dr and dq > ds:
         rq = -rr - rs
