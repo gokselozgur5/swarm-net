@@ -106,3 +106,13 @@ def test_non_finite_velocity_raises_and_finite_velocity_updates() -> None:
     assert state[3] == 0.5
     with pytest.raises(ValueError):
         EKF6State().update_velocity(np.array([float("nan"), 0.0, 0.0]), r_vel)
+
+
+def test_non_finite_velocity_covariance_raises_and_eye_updates() -> None:
+    ekf = EKF6State()
+    state = ekf.update_velocity(np.array([1.0, 0.0, 0.0]), np.eye(3))
+    assert state[3] == 0.5
+    r_vel = np.eye(3)
+    r_vel[0, 0] = float("nan")
+    with pytest.raises(ValueError):
+        EKF6State().update_velocity(np.array([1.0, 0.0, 0.0]), r_vel)
