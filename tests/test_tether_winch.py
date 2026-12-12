@@ -9,6 +9,7 @@ from swarm_net.tether_winch import (
     WinchConfig,
     check_tether_envelope,
     compute_wind_drag_n,
+    _min_parabolic_cable_z,
     estimate_catenary_and_tension,
     recommended_winch_payout_m,
     validate_winch_config,
@@ -171,3 +172,11 @@ def test_chord_below_1e_6_is_rejected() -> None:
             estimate_catenary_and_tension(
                 TetherState(anchor, Vec3(chord, 0.0, 0.0), paid_out_length_m=10.0)
             )
+
+
+def test_subthreshold_positive_cable_sag_is_rejected() -> None:
+    assert _min_parabolic_cable_z(10.0, 10.0, 0.0) == pytest.approx(10.0)
+    assert _min_parabolic_cable_z(10.0, 10.0, 1e-8) == pytest.approx(9.99999999)
+    assert _min_parabolic_cable_z(10.0, 10.0, 1.000001e-9) == pytest.approx(9.999999998999998)
+    with pytest.raises(ValueError, match="vertical sag must exceed 1e-9"):
+        _min_parabolic_cable_z(10.0, 10.0, 1e-9)
