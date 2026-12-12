@@ -33,3 +33,10 @@ def test_pure_crosswind_and_clamp() -> None:
     assert clamped.clamped
     assert math.isclose(clamped.crab_angle_rad, -math.pi / 2, abs_tol=1e-12)
     assert math.isclose(clamped.ground_speed_mps, 0.0, abs_tol=1e-12)
+
+
+def test_heading_wraps_next_float_below_neg_pi() -> None:
+    below = math.nextafter(-math.pi, -math.inf)
+    wrapped = compute_crab_angle(below, 20.0, 0.0, 0.0).heading_rad
+    assert -math.pi <= wrapped < math.pi
+    assert compute_crab_angle(-math.pi, 20.0, 0.0, 0.0).heading_rad == -math.pi
