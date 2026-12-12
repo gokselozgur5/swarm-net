@@ -133,6 +133,8 @@ def assess_observation(
             implied_speed = dist / dt
             allowed = config.max_speed_mps * dt + config.position_tolerance_m
             if dist > allowed:
+                if allowed < 1.0:
+                    raise ValueError("allowed jump must be at least 1")
                 excess = (dist - allowed) / max(allowed, 1.0)
                 reasons.append(AnomalyReason.POSITION_JUMP)
                 score += min(1.0, 0.40 + 0.30 * excess)
