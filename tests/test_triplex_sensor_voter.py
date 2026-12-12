@@ -42,6 +42,8 @@ def test_nan_recovery_threshold_rejected() -> None:
     )
     with pytest.raises(ValueError, match="Invalid voter configuration"):
         TriplexVoter(VoterConfig(fault_threshold=1, recovery_threshold=float("nan")))
+    with pytest.raises(ValueError, match="Invalid voter configuration"):
+        TriplexVoter(VoterConfig(fault_threshold=float("nan"), recovery_threshold=1))
 
 
 def test_invalid_config_and_all_nan_error() -> None:
