@@ -1,5 +1,6 @@
 """Strict-priority and byte-budget QoS packet scheduler for swarm mesh."""
 
+import math
 from collections import deque
 from dataclasses import dataclass
 from enum import IntEnum
@@ -52,6 +53,12 @@ class MeshQosQueue:
 
     def dequeue_budget(self, max_bytes: int) -> list[QosPacket]:
         """Dequeue packets in strict-priority order within the byte budget."""
+        if (
+            isinstance(max_bytes, bool)
+            or not isinstance(max_bytes, (int, float))
+            or not math.isfinite(max_bytes)
+        ):
+            raise ValueError("max_bytes must be a finite real number")
         out: list[QosPacket] = []
         used = 0
         for p in QosPriority:
