@@ -724,3 +724,32 @@ pub fn patrol_flyzzw(
     })
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gate() -> BatteryGateConfig {
+        BatteryGateConfig {
+            min_reserve_soc: 0.20,
+            emergency_soc: 0.10,
+            soc_per_meter: 0.001,
+        }
+    }
+
+    fn score() -> SectorScorerConfig {
+        SectorScorerConfig {
+            staleness_weight: 2.0,
+            priority_weight: 10.0,
+            distance_penalty: 0.5,
+        }
+    }
+
+    fn juicy() -> SectorCandidate {
+        SectorCandidate {
+            sector_id: 2,
+            age_s: 10.0,
+            priority: 10.0,
+            distance_m: 1.0,
+        }
+    }
+
