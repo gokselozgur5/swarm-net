@@ -1,5 +1,6 @@
 """Bounded-capacity deterministic LRU cache with hit/miss and eviction stats."""
 
+import math
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Generic, Optional, Tuple, TypeVar
@@ -26,6 +27,8 @@ class FixedLruCache(Generic[K, V]):
     """Deterministic bounded-capacity Least-Recently-Used key-value cache."""
 
     def __init__(self, capacity: int) -> None:
+        if not math.isfinite(capacity):
+            raise ValueError("capacity must be finite")
         if capacity <= 0:
             raise ValueError("LRU cache capacity must be greater than zero")
         self._capacity = capacity
