@@ -8,6 +8,7 @@ from swarm_net.lidar_ground_plane import (
     PlaneModel,
     compute_inlier_metrics,
     estimate_ground_plane,
+    evaluate_landing_site,
     fit_plane_three_points,
     refine_plane_inliers,
 )
@@ -115,3 +116,16 @@ def test_tilt_deg_rejects_non_finite_normal_z() -> None:
     assert PlaneModel(Vec3(1.0, 0.0, 0.0), 0.0).tilt_deg() == pytest.approx(90.0)
     with pytest.raises(ValueError, match="plane normal z must be finite"):
         PlaneModel(Vec3(0.0, 0.0, float("nan")), 0.0).tilt_deg()
+
+
+def test_evaluate_landing_site_rejects_non_finite_roughness() -> None:
+    """Roughness 0 lands, 1 is excessive, and NaN raises before the comparison."""
+    plane = PlaneModel(Vec3(0.0, 0.0, 1.0), 0.0)
+    thresholds = LandingThresholds()
+    flat = evaluate_landing_site(plane, 20, 20, 0.0, thresholds)
+    assert flat.safe_to_land is True
+    rough = evaluate_landing_site(plane, 20, 20, 1.0, thresholds)
+    assert rough.safe_to_land is False
+    assert rough.rejection_reason == "excessive_roughness"
+    with pytest.raises(ValueError, match="roughness_rms_m must be finite"):
+        evaluate_landing_site(plane, 20, 20, float("nan"), thresholds)
