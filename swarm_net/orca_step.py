@@ -55,22 +55,37 @@ def _cut_plane(
     return normal, _scale(normal, min_sep * inv_t - w_len)
 
 
+def _finite_vec(value: Vec3) -> bool:
+    return math.isfinite(value.x) and math.isfinite(value.y) and math.isfinite(value.z)
+
+
 def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) -> Vec3:
     """Return a collision-avoiding velocity for one agent."""
-    if agent.radius < 0.0:
+    if not math.isfinite(agent.max_speed) or agent.max_speed <= 0.0:
+        return Vec3(0.0, 0.0, 0.0)
+    if not math.isfinite(agent.radius) or agent.radius < 0.0:
         return _clamp_norm(agent.pref_vel, agent.max_speed)
-    tau = 1e-3 if math.isnan(horizon) else max(horizon, 1e-3)
+    if not _finite_vec(agent.pos) or not _finite_vec(agent.vel) or not _finite_vec(agent.pref_vel):
+        return Vec3(0.0, 0.0, 0.0)
+    tau = max(horizon, 1e-3) if math.isfinite(horizon) else 1e-3
     planes: list[tuple[Vec3, Vec3]] = []
     for neighbor in neighbors:
-        if neighbor.radius < 0.0:
+        if (
+            not math.isfinite(neighbor.radius)
+            or neighbor.radius < 0.0
+            or not _finite_vec(neighbor.pos)
+            or not _finite_vec(neighbor.vel)
+        ):
             continue
         rel_pos = _sub(neighbor.pos, agent.pos)
         dist_sq = _dot(rel_pos, rel_pos)
-        if dist_sq < 1e-18:
-            continue
-        dist = math.sqrt(dist_sq)
         min_sep = agent.radius + neighbor.radius
-        direction = _scale(rel_pos, 1.0 / dist)
+        if dist_sq < 1e-18:
+            dist = 0.0
+            direction = Vec3(1.0, 0.0, 0.0)
+        else:
+            dist = math.sqrt(dist_sq)
+            direction = _scale(rel_pos, 1.0 / dist)
         rel_vel = _sub(agent.vel, neighbor.vel)
         if dist > min_sep:
             inv_tau = 1.0 / tau
