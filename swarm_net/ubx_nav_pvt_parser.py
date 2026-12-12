@@ -11,10 +11,14 @@ _I32_MAX = 2147483647
 def _scaled_i32(value: float, scale: float) -> int:
     if not math.isfinite(value):
         raise ValueError("non-finite UBX field")
-    scaled = round(value * scale)
-    if scaled < _I32_MIN or scaled > _I32_MAX:
+    scaled = value * scale
+    if scaled >= 0:
+        rounded = math.floor(scaled + 0.5)
+    else:
+        rounded = -math.floor(-scaled + 0.5)
+    if rounded < _I32_MIN or rounded > _I32_MAX:
         raise ValueError("UBX field out of int32 range")
-    return scaled
+    return int(rounded)
 
 
 @dataclass(frozen=True)
