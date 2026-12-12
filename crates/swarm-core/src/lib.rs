@@ -952,68 +952,68 @@ pub mod throttle_pid_attenuation;
 pub use trapezoid_vel_profile::{
     TrapezoidConfig, TrapezoidError, TrapezoidProfile, TrapezoidState,
 };
-pub mod uwb;
+pub mod tilt_comp_compass;
 pub use rdp_path_simplifier::{simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint};
-pub mod ubx_nav_pvt_parser;
+pub mod token_bucket_shaper;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod vio;
+pub mod token_ring_barrier;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod vec3;
+pub mod touchdown_land_detector;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
-pub mod utm_zone_projector;
+pub mod trapezoid_vel_profile;
 pub use utm_zone_projector::{
     compute_utm_zone, project_to_utm, validate_lat_lon, UtmProjection, UtmZoneError,
 };
-pub mod uwb_nlos_classifier;
+pub mod triplex_sensor_voter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod vtol_transition_blend;
+pub mod ubx_nav_pvt_parser;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod wind_gust_detector;
+pub mod utm_corridor_booking;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
-pub mod welford_online_stats;
+pub mod utm_zone_projector;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod varint_zigzag_codec;
+pub mod uwb;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod uwb_twr_clock_drift;
+pub mod uwb_nlos_classifier;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod token_bucket_shaper;
+pub mod uwb_twr_clock_drift;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod wind_triangle_solver;
+pub mod uxrce;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
-pub mod vtx_channel_deconflict;
+pub mod varint_zigzag_codec;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
-pub mod weighted_grid_dijkstra;
+pub mod vec3;
 pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod voronoi;
+pub mod vio;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
 pub mod vision;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod zenoh_bus;
+pub mod voltage_sag_predictor;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
 };
-pub mod utm_corridor_booking;
+pub mod voronoi;
 pub use particle_resample_sys::{
     systematic_resample, validate_weights, ResampleError, ResampleResult,
 };
@@ -1028,27 +1028,27 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod uxrce;
+pub mod wind_triangle_solver;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod triplex_sensor_voter;
+pub mod vtol_transition_blend;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod touchdown_land_detector;
+pub mod weighted_grid_dijkstra;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
-pub mod trapezoid_vel_profile;
+pub mod welford_online_stats;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
 pub mod waypoint_radius_check;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
-pub mod token_ring_barrier;
+pub mod wind_gust_detector;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod voltage_sag_predictor;
+pub mod zenoh_bus;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
@@ -1066,7 +1066,7 @@ pub mod wind_estimator_ekf;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
-pub mod tilt_comp_compass;
+pub mod vtx_channel_deconflict;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
 pub mod wind_gust_rejector;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
