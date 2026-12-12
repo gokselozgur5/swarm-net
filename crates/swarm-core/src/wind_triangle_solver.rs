@@ -39,7 +39,12 @@ pub enum WindTriangleError {
 
 /// Normalize an angle in degrees to [0, 360).
 pub fn normalize_deg(deg: f64) -> f64 {
-    deg.rem_euclid(360.0)
+    let wrapped = deg.rem_euclid(360.0);
+    if wrapped == 360.0 {
+        0.0
+    } else {
+        wrapped
+    }
 }
 
 /// Validate inputs and return crosswind-to-TAS ratio `sin(wca)` if valid.
