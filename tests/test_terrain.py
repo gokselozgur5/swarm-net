@@ -90,5 +90,6 @@ def test_terrain_rejects_nan_inputs() -> None:
 def test_elevation_grid_rejects_non_finite_cell() -> None:
     grid = ElevationGrid(elevations=((0.0, 100.0), (0.0, 0.0)))
     assert grid.elevation_at(0.0, 0.0) == 0.0
+    bad = ElevationGrid(elevations=((float("inf"), 0.0), (0.0, 0.0)))
     with pytest.raises(ValueError):
-        ElevationGrid(elevations=((float("inf"), 0.0), (0.0, 0.0)))
+        bad.elevation_at(0.0, 0.0)
