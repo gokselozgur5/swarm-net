@@ -19,6 +19,8 @@ class EKF6State:
             if initial_state is None
             else np.asarray(initial_state, dtype=float).reshape(6)
         )
+        if initial_state is not None and not np.all(np.isfinite(self.x)):
+            raise ValueError("initial_state must be finite")
         self.P = (
             np.eye(6, dtype=float)
             if initial_cov is None
