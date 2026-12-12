@@ -231,6 +231,7 @@ def compute_dispersion_ellipse(
 ) -> DispersionEllipse:
     """Compute sigma-scaled horizontal dispersion ellipse from covariance propagation."""
     _require_finite(center_xy[0], "center_x_m")
+    _require_finite(center_xy[1], "center_y_m")
     _require_bound(sigma_scale, "sigma_scale", positive=True)
     var_iso = cfg.position_sigma_m ** 2 + (cfg.wind_sigma_mps * descent.total_descent_time_s) ** 2
     sx = release.velocity.x * cfg.deployment_drag_factor * cfg.delay_sigma_s
