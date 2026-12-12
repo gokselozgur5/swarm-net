@@ -37,6 +37,15 @@ def test_non_finite_direction_raises() -> None:
     assert wind_adjusted_ground_speed(Vec3(0.0, 0.0, 0.0), wind, 10.0) == 10.0
 
 
+def test_tiny_direction_at_epsilon_raises() -> None:
+    wind = Vec3(5.0, 0.0, 0.0)
+    assert wind_adjusted_ground_speed(Vec3(0.0, 0.0, 0.0), wind, 15.0) == 15.0
+    with pytest.raises(ValueError, match="direction length must exceed 1e-9"):
+        wind_adjusted_ground_speed(Vec3(1e-9, 0.0, 0.0), wind, 15.0)
+    assert wind_adjusted_ground_speed(Vec3(1.000001e-9, 0.0, 0.0), wind, 15.0) == 20.0
+    assert wind_adjusted_ground_speed(Vec3(1e-8, 0.0, 0.0), wind, 15.0) == 20.0
+
+
 def test_non_finite_cruise_power_raises() -> None:
     start, end, calm = Vec3(0.0, 0.0, 0.0), Vec3(1200.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)
     with pytest.raises(ValueError):
