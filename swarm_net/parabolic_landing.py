@@ -332,6 +332,7 @@ class HazardCircleZone:
 
 
 def _point_to_segment_distance(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+    _require_finite(px, "px")
     dx, dy = bx - ax, by - ay
     len_sq = dx * dx + dy * dy
     if len_sq <= 1e-12:
