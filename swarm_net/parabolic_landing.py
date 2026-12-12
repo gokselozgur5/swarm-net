@@ -391,6 +391,7 @@ class SafeZoneAssessment:
 
 def _point_to_ellipse_distance(ellipse: DispersionEllipse, px: float, py: float) -> float:
     _require_finite(px, "px")
+    _require_finite(py, "py")
     a, b = max(ellipse.semi_major_m, 1e-9), max(ellipse.semi_minor_m, 1e-9)
     cos_a, sin_a = math.cos(ellipse.orientation_rad), math.sin(ellipse.orientation_rad)
     dx, dy = px - ellipse.center_x_m, py - ellipse.center_y_m
