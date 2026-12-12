@@ -257,18 +257,18 @@ pub mod patrol_catch;
 pub mod patrol_claim;
 pub mod patrol_closure;
 pub mod patrol_commit;
-pub mod patrol_flyxes;
-pub mod patrol_flyxest;
-pub mod patrol_flyxested;
-pub mod patrol_flyy;
-pub mod patrol_flyyed;
-pub mod patrol_flyz;
-pub mod patrol_flyza;
-pub mod patrol_flyzb;
-pub mod patrol_flyzc;
-pub mod patrol_flyzd;
-pub mod patrol_flyze;
-pub mod patrol_flyzf;
+pub mod patrol_creep;
+pub mod patrol_dash;
+pub mod patrol_decline;
+pub mod patrol_depart;
+pub mod patrol_dock;
+pub mod patrol_draft;
+pub mod patrol_escort;
+pub mod patrol_extend;
+pub mod patrol_ferry;
+pub mod patrol_fetch;
+pub mod patrol_file;
+pub mod patrol_fire;
 pub mod patrol_flyzg;
 pub mod patrol_flyzh;
 pub mod patrol_flyzi;
@@ -800,7 +800,7 @@ pub use zenoh_bus::{
     ZenohTopicRouter,
 };
 
-pub mod patrol_decline;
+pub mod patrol_flyxested;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
@@ -809,7 +809,7 @@ pub use fec_packet_recovery::{FecConfig, FecError};
 
 pub mod patrol_flywound;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod patrol_fetch;
+pub mod patrol_flyzd;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
 pub mod wind_estimator_ekf;
@@ -843,14 +843,14 @@ pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
     check_terrain_los, Point3, TerrainLosConfig, TerrainLosError, TerrainLosResult,
 };
-pub mod patrol_dash;
+pub mod patrol_flyxest;
 pub use gps_dop_evaluator::{evaluate_dop, DopError, DopMetrics, SatGeometry};
-pub mod patrol_escort;
+pub mod patrol_flyza;
 pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod patrol_file;
+pub mod patrol_flyze;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -871,7 +871,7 @@ pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
 };
-pub mod patrol_draft;
+pub mod patrol_flyz;
 pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
@@ -887,12 +887,12 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod patrol_dock;
+pub mod patrol_flyyed;
 pub mod patrol_fling;
 pub mod patrol_flywrap;
 pub mod patrol_flock;
 pub mod patrol_flywort;
-pub mod patrol_creep;
+pub mod patrol_flyxes;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
 pub mod rf_link_budget_fspl;
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod patrol_flywheel;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod patrol_fire;
+pub mod patrol_flyzf;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
@@ -981,7 +981,7 @@ pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
-pub mod patrol_ferry;
+pub mod patrol_flyzc;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod patrol_flypast;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
@@ -1028,12 +1028,12 @@ pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
 };
-pub mod patrol_extend;
+pub mod patrol_flyzb;
 pub use hamming_74_ecc::{
     decode_codeword, encode_nibble, validate_codeword, validate_nibble, HammingDecodeResult,
     HammingError, MAX_CODEWORD, MAX_NIBBLE,
 };
-pub mod patrol_depart;
+pub mod patrol_flyy;
 pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
