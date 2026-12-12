@@ -87,6 +87,8 @@ def compute_wind_drag_n(
 ) -> float:
     """Compute cross-wind aerodynamic drag force (N) integrated along the tether."""
     validate_winch_config(cfg)
+    if not all(math.isfinite(v) for v in (wind_mps.x, wind_mps.y, wind_mps.z)):
+        raise ValueError("wind_mps components must be finite")
     if paid_out_length_m <= 0.0:
         return 0.0
     dx, dy, dz = drone_pos.x - anchor.x, drone_pos.y - anchor.y, drone_pos.z - anchor.z
