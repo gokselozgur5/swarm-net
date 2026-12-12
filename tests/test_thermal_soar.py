@@ -70,3 +70,13 @@ def test_non_finite_telemetry_rejected(sample: ThermalSample) -> None:
     controller = SoaringController()
     with pytest.raises(ValueError, match="finite"):
         controller.step(sample)
+
+
+def test_rejects_non_finite_window_and_keeps_two_samples() -> None:
+    with pytest.raises(ValueError, match="window must be finite"):
+        ThermalDetector(window=float("nan"))
+    detector = ThermalDetector(window=2)
+    for index in range(4):
+        detector.update(ThermalSample(float(index), 0.0, 100.0, 2.0, 12.0))
+    assert len(detector._samples) == 2
+    assert detector.window == 2
