@@ -3,7 +3,7 @@
 import math
 import pytest
 
-from swarm_net.multi_target_jpda import JpdaConfig, JpdaTracker, TrackState
+from swarm_net.multi_target_jpda import JpdaConfig, JpdaTracker, Track, TrackState
 
 
 def test_rejects_non_finite_inputs() -> None:
@@ -32,3 +32,19 @@ def test_out_of_gate_spawns_new_track() -> None:
     tracker.step([[0.0, 0.0, 0.0]], 0.1)
     tracker.step([[100.0, 0.0, 0.0]], 0.1)
     assert len(tracker.tracks) == 2
+
+
+def test_non_finite_gate_raises_and_finite_gate_associates() -> None:
+    seeded = JpdaTracker(JpdaConfig(gate_threshold=float("nan")))
+    seeded.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1))
+    seeded._next_id = 2
+    with pytest.raises(ValueError):
+        seeded.step([(0.0, 0.0, 0.0)], 1.0)
+
+    finite = JpdaTracker(JpdaConfig(gate_threshold=9.21))
+    finite.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=1))
+    finite._next_id = 2
+    finite.step([(0.0, 0.0, 0.0)], 1.0)
+    assert len(finite.tracks) == 1
+    assert finite.tracks[0].hits == 2
+    assert finite.tracks[0].misses == 0
