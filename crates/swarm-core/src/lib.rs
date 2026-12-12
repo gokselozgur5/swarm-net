@@ -25,9 +25,11 @@ pub mod accel_tilt_angles;
 pub mod acoustic;
 pub mod acoustic_beacon;
 pub mod acoustic_modem;
+pub mod acoustic_ranging_3d;
 pub mod adaptive_ekf_noise;
 pub mod adler32_rolling_hash;
 pub mod adsb;
+pub mod adsb_cpa_tracker;
 pub mod aero_drag;
 pub mod airspace;
 pub mod airspace_notam;
@@ -36,16 +38,14 @@ pub mod airspeed_density_alt;
 pub mod alpha_beta_gamma_flt;
 pub mod alpha_beta_tracker;
 pub mod angle_wrap_math;
+pub mod antigravity_iterm_boost;
+pub mod aoa_stall_limiter;
 pub mod apriltag;
 pub mod archimedean_sar_spiral;
 pub mod auction;
 pub mod audit;
 pub mod avoidance;
 pub mod backcalc_pid_awu;
-pub mod baro;
-pub mod baro_qfe_offset;
-pub mod baro_qnh_calibrator;
-pub mod baro_temp_lapse;
 pub mod base32_crockford;
 pub mod battery;
 pub mod battery_heater;
@@ -807,7 +807,7 @@ pub use gps_spoof_detector::{
 pub mod fec_packet_recovery;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod acoustic_ranging_3d;
+pub mod baro_qnh_calibrator;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod boids_flocking_3d;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -887,8 +887,8 @@ pub mod quad_motor_mixer;
 pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
-pub mod adsb_cpa_tracker;
-pub mod aoa_stall_limiter;
+pub mod baro_temp_lapse;
+pub mod baro_qfe_offset;
 pub mod glide_slope_cone;
 pub mod imu_allan_variance;
 pub mod lidar_ground_ransac;
@@ -934,7 +934,7 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod antigravity_iterm_boost;
+pub mod baro;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod crash_impact_detector;
