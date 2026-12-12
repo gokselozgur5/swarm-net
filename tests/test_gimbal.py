@@ -16,6 +16,18 @@ def test_wrap_angle_rejects_non_finite() -> None:
         wrap_angle(float("inf"))
 
 
+def test_clamp_rejects_non_finite() -> None:
+    assert clamp(0.5, 0.0, 1.0) == 0.5
+    assert clamp(2.0, 0.0, 1.0) == 1.0
+    assert clamp(-1.0, 0.0, 1.0) == 0.0
+    with pytest.raises(ValueError, match="clamp bounds must be finite"):
+        clamp(float("nan"), 0.0, 1.0)
+    with pytest.raises(ValueError, match="clamp bounds must be finite"):
+        clamp(0.5, float("nan"), 1.0)
+    with pytest.raises(ValueError, match="clamp bounds must be finite"):
+        clamp(0.5, 0.0, float("nan"))
+
+
 def test_wrap_angle_and_clamp() -> None:
     assert math.isclose(wrap_angle(3.0 * math.pi), -math.pi, abs_tol=1e-9)
     assert math.isclose(wrap_angle(-3.0 * math.pi), -math.pi, abs_tol=1e-9)
