@@ -213,6 +213,28 @@ def test_l1_los_guidance_rejects_non_finite_cruise_speed() -> None:
     assert cmd.accel_cmd == Vec3(0.0, -6.399999999999999, 0.0)
 
 
+def test_l1_los_guidance_rejects_non_finite_arrival_radius() -> None:
+    pos = Vec3(100.0, 0.0, 0.0)
+    vel = Vec3(12.0, 0.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(100.0, 0.0, 0.0)
+    msg = "arrival_radius_m must be non-negative"
+    with pytest.raises(ValueError, match=msg):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(arrival_radius_m=math.nan))
+    with pytest.raises(ValueError, match=msg):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(arrival_radius_m=math.inf))
+    with pytest.raises(ValueError, match=msg):
+        l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(arrival_radius_m=-1.0))
+    zero = l1_los_guidance(pos, vel, seg_start, seg_end, LOSConfig(arrival_radius_m=0.0))
+    assert zero.arrived is True
+    assert zero.velocity_cmd == Vec3(0.0, 0.0, 0.0)
+    assert zero.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    cmd = l1_los_guidance(pos, vel, seg_start, seg_end)
+    assert cmd.arrived is True
+    assert cmd.velocity_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
+
 def test_pn_intercept_guidance_rejects_non_finite_nav_gain() -> None:
     pursuer = Vec3(0.0, 0.0, 0.0)
     pursuer_vel = Vec3(10.0, 0.0, 0.0)
