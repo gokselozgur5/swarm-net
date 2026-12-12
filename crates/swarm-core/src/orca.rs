@@ -188,4 +188,38 @@ mod tests {
         let velocity = orca_step(&agent, &[neighbor], 1.0);
         assert_eq!(velocity, Vec3::new(0.0, 1.0, 0.0));
     }
+
+    fn stopped(radius: f64, pref: Vec3, max_speed: f64) -> AgentState {
+        AgentState {
+            pos: Vec3::new(0.0, 0.0, 0.0),
+            vel: Vec3::new(0.0, 0.0, 0.0),
+            pref_vel: pref,
+            radius,
+            max_speed,
+        }
+    }
+
+    #[test]
+    fn coincident_agents_separate_along_unit_x() {
+        let mut neighbor = stopped(0.5, Vec3::new(0.0, 0.0, 0.0), 2.0);
+        neighbor.pos = Vec3::new(1.0, 2.0, 3.0);
+        let mut agent = neighbor;
+        agent.max_speed = 2.0;
+        let velocity = orca_step(&agent, &[neighbor], 1.0);
+        assert_eq!(velocity, Vec3::new(-2.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn nan_radius_does_not_open_a_half_plane() {
+        let agent = stopped(f64::NAN, Vec3::new(0.0, 1.0, 0.0), 2.0);
+        let mut blocker = stopped(0.5, Vec3::new(0.0, 0.0, 0.0), 2.0);
+        blocker.pos = Vec3::new(0.2, 0.0, 0.0);
+        blocker.vel = Vec3::new(-1.0, 0.0, 0.0);
+        assert_eq!(orca_step(&agent, &[blocker], 1.0), Vec3::new(0.0, 1.0, 0.0));
+        let mut nan_neighbor = stopped(f64::NAN, Vec3::new(0.0, 0.0, 0.0), 2.0);
+        nan_neighbor.pos = Vec3::new(0.2, 0.0, 0.0);
+        nan_neighbor.vel = Vec3::new(-1.0, 0.0, 0.0);
+        let clear = stopped(0.5, Vec3::new(1.0, 0.0, 0.0), 2.0);
+        assert_eq!(orca_step(&clear, &[nan_neighbor], 1.0), clear.pref_vel);
+    }
 }
