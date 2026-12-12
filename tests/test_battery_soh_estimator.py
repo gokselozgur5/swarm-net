@@ -21,6 +21,26 @@ def test_degraded_battery_eol() -> None:
     assert res.estimated_rint_mohm >= 24.0
 
 
+def test_rejects_measured_rint_below_expected() -> None:
+    est = BatterySohEstimator()
+    high = est.estimate(5000.0, 20.0, 0.0)
+    assert high.soh_capacity == pytest.approx(1.0)
+    assert high.soh_rint == pytest.approx(0.6)
+    assert high.soh_combined == pytest.approx(0.84)
+    assert high.estimated_rint_mohm == pytest.approx(20.0)
+    assert high.end_of_life is False
+
+    nominal = est.estimate(5000.0, 12.0, 0.0)
+    assert nominal.soh_capacity == pytest.approx(1.0)
+    assert nominal.soh_rint == pytest.approx(1.0)
+    assert nominal.soh_combined == pytest.approx(1.0)
+    assert nominal.estimated_rint_mohm == pytest.approx(12.0)
+    assert nominal.end_of_life is False
+
+    with pytest.raises(ValueError, match="measured rint must be at least the expected rint"):
+        est.estimate(5000.0, 6.0, 0.0)
+
+
 def test_rejects_nan_inf_and_negative() -> None:
     est = BatterySohEstimator()
     with pytest.raises(ValueError):
