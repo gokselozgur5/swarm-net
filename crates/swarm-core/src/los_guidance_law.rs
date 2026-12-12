@@ -86,7 +86,7 @@ impl IlosGuidance {
 }
 
 pub fn wrap_pi(angle_rad: f64) -> f64 {
-    (angle_rad + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU) - std::f64::consts::PI
+    crate::angle_wrap_math::wrap_pi(angle_rad).unwrap_or(angle_rad)
 }
 
 #[cfg(test)]
