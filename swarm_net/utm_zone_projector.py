@@ -27,7 +27,8 @@ def validate_lat_lon(lat_deg: float, lon_deg: float) -> None:
 
 def compute_utm_zone(lat_deg: float, lon_deg: float) -> int:
     """Compute the UTM zone number (1..60) including Norway/Svalbard exceptions."""
-    zone = int(math.floor((lon_deg + 180.0) / 6.0)) % 60 + 1
+    raw = int(math.floor((lon_deg + 180.0) / 6.0))
+    zone = 60 if raw >= 60 else raw + 1
     if 56.0 <= lat_deg < 64.0 and 3.0 <= lon_deg < 12.0:
         return 32
     if 72.0 <= lat_deg <= 84.0 and 0.0 <= lon_deg < 42.0:
