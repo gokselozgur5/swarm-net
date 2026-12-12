@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from swarm_net.patrol_battery_gate import BatteryGateConfig, PatrolBatteryDecision
@@ -639,13 +640,16 @@ def patrol_flyzzr(
             inp.radius_m,
         )
     )
-    if dashed.remaining_m == 0.0 or dashed.speed_mps == 0.0:
+    dx_m = inp.flyzzr_x_m - dashed.x_m
+    dy_m = inp.flyzzr_y_m - dashed.y_m
+    span_m = math.hypot(dx_m, dy_m)
+    if span_m == 0.0 or dashed.speed_mps == 0.0:
         vx_mps = 0.0
         vy_mps = 0.0
     else:
-        scale = dashed.speed_mps / dashed.remaining_m
-        vx_mps = (inp.flyzzr_x_m - dashed.x_m) * scale
-        vy_mps = (inp.flyzzr_y_m - dashed.y_m) * scale
+        scale = dashed.speed_mps / span_m
+        vx_mps = dx_m * scale
+        vy_mps = dy_m * scale
     closing = evaluate_closure(
         ClosureInput(
             ClosurePose(dashed.x_m, dashed.y_m),
