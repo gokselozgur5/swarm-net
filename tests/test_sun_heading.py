@@ -30,6 +30,14 @@ def test_validation_and_angle_wrapping() -> None:
         compute_solar_position(95.0, 0.0, datetime(2026, 3, 20, 12, 0, tzinfo=timezone.utc))
 
 
+def test_wrap_deg_180_stays_below_positive_180() -> None:
+    below = math.nextafter(-180.0, -math.inf)
+    assert wrap_deg_180(below) == -180.0
+    assert wrap_deg_180(below) < 180.0
+    assert wrap_deg_180(180.0) == -180.0
+    assert wrap_deg_180(-180.0) == -180.0
+
+
 def test_wrap_deg_360_stays_inside_half_open_range() -> None:
     for angle in (-1e-15, -1e-16, -2.8e-14, 360.0, -360.0):
         assert wrap_deg_360(angle) == 0.0
