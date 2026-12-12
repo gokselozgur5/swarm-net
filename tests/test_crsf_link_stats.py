@@ -33,3 +33,9 @@ def test_non_finite_uplink_snr_raises() -> None:
     stats = CrsfLinkStats(-40, 0, 100, float("nan"), 0, 0, 0, 0, 0, 0)
     with pytest.raises(ValueError, match="uplink_snr_db must be finite"):
         stats.is_failsafe_risk(CrsfLinkConfig())
+
+
+def test_non_finite_uplink_lq_raises() -> None:
+    stats = CrsfLinkStats(-40, 0, float("nan"), 5, 0, 0, 0, 0, 0, 0)
+    with pytest.raises(ValueError, match="uplink_lq must be finite"):
+        stats.is_failsafe_risk(CrsfLinkConfig())
