@@ -54,6 +54,14 @@ def test_classify_thermal_alert_rejects_non_finite_critical_c() -> None:
         classify_thermal_alert(70.0, ThermalThresholds(critical_c=float("nan")))
 
 
+def test_classify_thermal_alert_rejects_non_finite_derate_start_c() -> None:
+    assert classify_thermal_alert(50.0) == ThermalAlert.DERATED
+    assert classify_thermal_alert(70.0) == ThermalAlert.CRITICAL
+    assert classify_thermal_alert(25.0) == ThermalAlert.NOMINAL
+    with pytest.raises(ValueError):
+        classify_thermal_alert(50.0, ThermalThresholds(derate_start_c=float("nan")))
+
+
 @pytest.mark.parametrize("temp_c", [float("nan")])
 def test_classify_thermal_alert_missing_reading(temp_c: float) -> None:
     th = ThermalThresholds()
