@@ -63,6 +63,12 @@ class CrsfLinkStats:
             raise ValueError("uplink_snr_db must be finite")
         if not math.isfinite(self.uplink_lq):
             raise ValueError("uplink_lq must be finite")
+        if (
+            not math.isfinite(cfg.failsafe_rssi_dbm)
+            or not math.isfinite(cfg.failsafe_lq)
+            or not math.isfinite(cfg.failsafe_snr_db)
+        ):
+            raise ValueError("failsafe threshold must be finite")
         return (
             self.best_uplink_rssi_dbm() <= cfg.failsafe_rssi_dbm
             or self.uplink_lq < cfg.failsafe_lq
