@@ -170,6 +170,8 @@ def estimate_time_to_runaway_s(
         raise ValueError("runaway_temp_c must be finite")
     if temp_c >= runaway_temp_c:
         return 0.0
+    if 0.0 < slope_c_per_s <= 1e-6:
+        raise ValueError("slope_c_per_s must exceed 1e-6")
     if slope_c_per_s <= 1e-6:
         return None
     return (runaway_temp_c - temp_c) / slope_c_per_s
