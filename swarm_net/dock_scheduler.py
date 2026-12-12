@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -16,11 +17,16 @@ class DockSchedulerConfig:
     swap_takeoff_overhead_s: float = 15.0
 
     def __post_init__(self) -> None:
-        if not 0.0 < self.target_soc_pct <= 100.0:
+        if not math.isfinite(self.target_soc_pct) or not 0.0 < self.target_soc_pct <= 100.0:
             raise ValueError("target_soc_pct must be in (0, 100]")
-        if self.charge_rate_pct_per_min <= 0.0:
+        if not math.isfinite(self.charge_rate_pct_per_min) or self.charge_rate_pct_per_min <= 0.0:
             raise ValueError("charge_rate_pct_per_min must be positive")
-        if self.landing_overhead_s < 0.0 or self.swap_takeoff_overhead_s < 0.0:
+        if (
+            not math.isfinite(self.landing_overhead_s)
+            or not math.isfinite(self.swap_takeoff_overhead_s)
+            or self.landing_overhead_s < 0.0
+            or self.swap_takeoff_overhead_s < 0.0
+        ):
             raise ValueError("overhead durations must be non-negative")
 
 
