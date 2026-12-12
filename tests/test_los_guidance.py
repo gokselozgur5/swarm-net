@@ -64,6 +64,16 @@ def test_l1_los_guidance_antiparallel_velocity_commands_saturated_turn() -> None
         assert dot_v == pytest.approx(0.0, abs=1e-9)
 
 
+def test_short_remaining_segment_limits_l1_gain() -> None:
+    cfg = LOSConfig(lookahead_distance_m=15.0, max_accel_mps2=100.0)
+    cmd = l1_los_guidance(
+        Vec3(99.0, 2.0, 0.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), Vec3(100.0, 0.0, 0.0), cfg,
+    )
+    assert cmd.accel_cmd.x == pytest.approx(0.0, abs=1e-12)
+    assert cmd.accel_cmd.y == pytest.approx(-320.0 / (3.0 * math.sqrt(5.0)), rel=1e-12)
+    assert cmd.accel_cmd.z == pytest.approx(0.0, abs=1e-12)
+
+
 def test_pn_intercept_collinear_collision_course() -> None:
     cmd = pn_intercept_guidance(
         Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0),
