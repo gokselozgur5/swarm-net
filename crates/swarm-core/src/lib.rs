@@ -161,18 +161,18 @@ pub mod gyro_static_bias_cal;
 pub mod hamming_74_ecc;
 pub mod hampel_outlier_filter;
 pub mod health;
-pub mod mesh_qos_queue;
-pub mod mesh_ttl_flood_guard;
-pub mod metrics;
-pub mod min_snap_segment;
-pub mod mission_abort_fsm;
-pub mod mission_checksum;
-pub mod mission_dag_scheduler;
-pub mod mission_dsl;
-pub mod mission_energy_budget;
-pub mod monte_carlo;
-pub mod morton_zorder_codec;
-pub mod motor_thermal_derate;
+pub mod heartbeat_timeout_fsm;
+pub mod helix_climb_planner;
+pub mod hex_grid_coverage;
+pub mod hilbert_curve_2d;
+pub mod hover_thrust_estimator;
+pub mod hungarian;
+pub mod hz_rate_monitor;
+pub mod icing_guard;
+pub mod icp;
+pub mod imu_allan_variance;
+pub mod imu_preint;
+pub mod imu_temp_compensator;
 pub mod mpc;
 pub mod msp_v2_frame_codec;
 pub mod multi_target_jpda;
@@ -817,7 +817,7 @@ pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod hover_thrust_estimator;
+pub mod mission_abort_fsm;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
@@ -850,7 +850,7 @@ pub use cell_voltage_balancer::{
     evaluate_pack_balance, validate_voltages, BalanceReport, BalanceStatus, BalancerConfig,
     BalancerError,
 };
-pub mod heartbeat_timeout_fsm;
+pub mod mesh_qos_queue;
 pub use baro_vario_filter::{BaroVarioConfig, BaroVarioError, BaroVarioFilter, BaroVarioState};
 pub mod swarm_task_rebalance;
 pub use swarm_task_rebalance::{
@@ -888,9 +888,9 @@ pub use quad_motor_mixer::{
     mix_quad_motors, validate_command, MixerCommand, MixerConfig, MixerError,
 };
 pub mod mavlink;
-pub mod icing_guard;
+pub mod mission_dsl;
 pub mod link_budget;
-pub mod imu_allan_variance;
+pub mod monte_carlo;
 pub mod lidar_ground_ransac;
 pub mod mag_inclination_guard;
 pub mod polygon_geofence_check;
@@ -901,9 +901,9 @@ pub mod wind_gust_detector;
 pub use wind_gust_detector::{
     WindGustConfig, WindGustDetector, WindGustError as WindGustDetectorError, WindGustStatus,
 };
-pub mod hex_grid_coverage;
+pub mod metrics;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod imu_temp_compensator;
+pub mod motor_thermal_derate;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
@@ -911,7 +911,7 @@ pub mod rotor_rpm_governor;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod solar_irradiance_model;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod hz_rate_monitor;
+pub mod mission_dag_scheduler;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
 pub mod rssi_logdist_trilat;
 pub use rssi_logdist_trilat::{
@@ -921,7 +921,7 @@ pub use rssi_logdist_trilat::{
 pub mod nmea_gga_parser;
 pub mod ntp_clock_offset;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod hungarian;
+pub mod mission_checksum;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
@@ -934,10 +934,10 @@ pub mod throttle_pid_attenuation;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod hilbert_curve_2d;
+pub mod min_snap_segment;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod icp;
+pub mod mission_energy_budget;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod l1_lateral_guidance;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -958,7 +958,7 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod imu_preint;
+pub mod morton_zorder_codec;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
@@ -971,7 +971,7 @@ pub use utm_zone_projector::{
 };
 pub mod packet_bloom_filter;
 pub use packet_bloom_filter::{BloomConfig, BloomError, PacketBloomFilter};
-pub mod helix_climb_planner;
+pub mod mesh_ttl_flood_guard;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
