@@ -52,6 +52,14 @@ def test_window_used_airtime_s_rejects_non_finite_now_s() -> None:
         window_used_airtime_s(records, float("nan"), 3600.0)
 
 
+def test_window_used_airtime_s_rejects_non_finite_window_s() -> None:
+    records = [TxRecord(0.0, 10.0, 16, 7)]
+    assert window_used_airtime_s(records, 100.0, 3600.0) == 10.0
+    assert window_used_airtime_s(records, 100.0, 5.0) == 0.0
+    with pytest.raises(ValueError):
+        window_used_airtime_s(records, 100.0, float("nan"))
+
+
 def test_compute_time_on_air_s_rejects_non_finite_preamble_symbols() -> None:
     assert compute_time_on_air_s(LoRaModemParams()) == 0.051455999999999995
     with pytest.raises(ValueError):
