@@ -91,6 +91,8 @@ def evaluate_intruder(
 ) -> Optional[ConflictAlert]:
     """Evaluate CPA against an intruder broadcast and return an alert if needed."""
     t_cpa, d_cpa = compute_cpa(own_pos, own_vel, intruder.position, intruder.velocity)
+    if not math.isfinite(warn_distance):
+        raise ValueError("warn_distance must be finite")
     if t_cpa > horizon or d_cpa > warn_distance:
         return None
     severity = "CRITICAL" if d_cpa <= critical_distance else "WARNING"
