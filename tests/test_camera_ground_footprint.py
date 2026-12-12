@@ -3,6 +3,7 @@ import pytest
 
 from swarm_net.camera_ground_footprint import (
     CameraSpec,
+    FootprintResult,
     SurveyParams,
     compute_footprint,
 )
@@ -54,3 +55,16 @@ def test_rejects_invalid_tilt(tilt: float) -> None:
 def test_rejects_invalid_overlap(ov: float) -> None:
     with pytest.raises(ValueError):
         compute_footprint(_sample_cam(), SurveyParams(altitude_agl_m=50.0, front_overlap=ov))
+
+
+def test_finite_pixels_and_rejects_nan_height() -> None:
+    res = compute_footprint(CameraSpec(10, 10, 10, 1000, 500), SurveyParams(100))
+    assert res == FootprintResult(
+        gsd_cm_per_px=20.0,
+        footprint_width_m=100.0,
+        footprint_height_m=100.0,
+        trigger_interval_m=25.0,
+        line_spacing_m=35.0,
+    )
+    with pytest.raises(ValueError):
+        compute_footprint(CameraSpec(10, 10, 10, 1000, float("nan")), SurveyParams(100))
