@@ -72,6 +72,8 @@ class LipoDcirEstimator:
             raise ValueError("ewma_alpha must be at most 1")
         if self._config.min_delta_i_a <= 0.0:
             raise ValueError("min_delta_i_a must be positive")
+        if self._config.degraded_ratio > self._config.critical_ratio:
+            raise ValueError("DCIR health ratios must be ordered")
         r_sample = self._valid_step(delta_v, delta_i)
         if r_sample is None:
             return None
