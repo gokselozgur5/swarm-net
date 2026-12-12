@@ -92,6 +92,8 @@ class SoaringController:
     ) -> None:
         if not math.isfinite(cruise_throttle):
             raise ValueError("cruise_throttle must be finite")
+        if not math.isfinite(soar_throttle):
+            raise ValueError("soar_throttle must be finite")
         if not math.isfinite(max_altitude_m):
             raise ValueError("max_altitude_m must be finite")
         if not math.isfinite(orbit_radius_m):
