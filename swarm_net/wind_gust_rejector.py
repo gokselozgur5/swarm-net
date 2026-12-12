@@ -144,6 +144,8 @@ def accel_enu_to_body_tilt(
     cy, sy = math.cos(yaw_rad), math.sin(yaw_rad)
     a_fwd = cy * accel_enu.x + sy * accel_enu.y
     a_left = -sy * accel_enu.x + cy * accel_enu.y
+    if gravity_mps2 + accel_enu.z < 0.1 * gravity_mps2:
+        raise ValueError("vertical acceleration must keep effective up at least 0.1 g")
     effective_up = max(gravity_mps2 + accel_enu.z, 0.1 * gravity_mps2)
 
     roll_raw = math.atan2(-a_left, effective_up)
