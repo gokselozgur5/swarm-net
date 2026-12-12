@@ -81,6 +81,8 @@ def segment_to_segment_distance(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3) -> float
     u, v, w = _sub(a1, a0), _sub(b1, b0), _sub(a0, b0)
     a, b, c = _dot(u, u), _dot(u, v), _dot(v, v)
     d, e = _dot(u, w), _dot(v, w)
+    if 0.0 < a <= 1e-12:
+        raise ValueError("first segment length squared must exceed 1e-12")
     if a <= 1e-12 and c <= 1e-12:
         return a0.distance_to(b0)
     if a <= 1e-12:
