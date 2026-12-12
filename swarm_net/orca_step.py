@@ -267,6 +267,8 @@ def orca_step(agent: AgentState, neighbors: list[AgentState], horizon: float) ->
         return _clamp_norm(agent.pref_vel, agent.max_speed)
     if not _finite_vec(agent.pos) or not _finite_vec(agent.vel) or not _finite_vec(agent.pref_vel):
         return Vec3(0.0, 0.0, 0.0)
+    if math.isfinite(horizon) and horizon < 1e-3:
+        raise ValueError("horizon must be at least 1e-3")
     tau = max(horizon, 1e-3) if math.isfinite(horizon) else 1e-3
     planes: list[tuple[Vec3, Vec3]] = []
     for neighbor in neighbors:
