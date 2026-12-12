@@ -70,3 +70,12 @@ def test_uwb_ranging_rejects_non_finite_and_negative_inputs():
     assert trilaterate_3d(anchors) is None
     anchors[3] = (Vec3(0.0, 0.0, float("inf")), 1.0)
     assert trilaterate_3d(anchors) is None
+
+
+def test_estimate_distance_rejects_non_finite_max_range() -> None:
+    c = 299_792_458.0
+    tof = 100.0 / c
+    measurement = TWRMeasurement("a", Vec3(0.0, 0.0, 0.0), tof + 1e-6, 1e-6, tof + 1e-6, 1e-6)
+    assert estimate_distance(measurement, UWBConfig(max_range_m=10.0)) == 10.0
+    with pytest.raises(ValueError):
+        estimate_distance(measurement, UWBConfig(max_range_m=float("nan")))
