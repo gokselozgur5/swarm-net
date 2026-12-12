@@ -317,10 +317,10 @@ class NoFlyBox:
 
     def contains(self, pos: Vec3, margin: float = 0.0) -> bool:
         """Return True if pos lies inside the box plus margin."""
-        if not self.geometry_is_real():
+        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
+        if lo is None or hi is None:
             return False
         margin = _margin(margin)
-        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
         lx, hx = self._axis(lo.x, hi.x)
         ly, hy = self._axis(lo.y, hi.y)
         lz, hz = self._axis(lo.z, hi.z)
@@ -328,10 +328,10 @@ class NoFlyBox:
 
     def intersects_segment(self, start: Vec3, end: Vec3, margin: float = 0.0) -> bool:
         """Return True if the segment intersects the box expanded by margin."""
-        if not self.geometry_is_real():
+        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
+        if lo is None or hi is None:
             return False
         margin = _margin(margin)
-        lo, hi = self._corner(self.min_corner), self._corner(self.max_corner)
         t_lo, t_hi = 0.0, 1.0
         for v0, dv, a, b in (
             (start.x, end.x - start.x, *self._axis(lo.x, hi.x)),
@@ -378,7 +378,7 @@ class GeofenceManager:
 
     def __init__(
         self,
-        bounds: GeofenceBounds | None = None,
+        bounds: object = None,
         zones: Iterable[NoFlyCylinder | NoFlyBox] = (),
         safety_margin: float = 2.0,
     ) -> None:
@@ -396,13 +396,13 @@ class GeofenceManager:
         zones = self.zones
         if isinstance(zones, (NoFlyCylinder, NoFlyBox)):
             return [zones]
-        zones = _zone_entries(zones)
-        if isinstance(zones, (set, frozenset)):
-            zones = tuple(zones)
-        if not isinstance(zones, (list, tuple)):
+        entries = _zone_entries(zones)
+        if isinstance(entries, (set, frozenset)):
+            entries = tuple(entries)
+        if not isinstance(entries, (list, tuple)):
             return []
-        flat = []
-        for item in zones:
+        flat: list = []
+        for item in entries:
             item = _unwrap_singleton(item, (list, tuple), _as_zone)
             if isinstance(item, (set, frozenset)) or (
                 isinstance(item, (list, tuple)) and _as_zone(item) is None
@@ -443,8 +443,13 @@ class GeofenceManager:
                     bounds = GeofenceBounds(points[0], points[1]) if len(points) == 2 else None
         elif isinstance(bounds, (list, tuple)) and len(bounds) == 6:
             opened = tuple(_opened_number(item) for item in bounds)
-            if all(_real_number(item) for item in opened):
-                bounds = GeofenceBounds(Vec3(*opened[:3]), Vec3(*opened[3:]))
+            coords: list[float] = []
+            for item in opened:
+                if isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(item):
+                    break
+                coords.append(float(item))
+            if len(coords) == 6:
+                bounds = GeofenceBounds(Vec3(*coords[:3]), Vec3(*coords[3:]))
         elif isinstance(bounds, (list, tuple, set, frozenset)) and len(bounds) == 2:
             pair = tuple(bounds)
             lo, hi = _point_from(pair[0]), _point_from(pair[1])
@@ -489,7 +494,7 @@ class GeofenceManager:
             if self._hits_new_zone(start, cand):
                 continue
             dist = cand.distance_to(goal)
-            if best is None or dist < best_dist:
+            if best_dist is None or dist < best_dist:
                 best, best_dist = cand, dist
         return best
 
