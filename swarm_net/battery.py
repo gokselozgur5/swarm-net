@@ -68,6 +68,8 @@ class BatteryModel:
 
     def remaining_flight_time_s(self, current_a: float | None = None) -> float:
         """Estimate remaining flight time in seconds above reserve_soc."""
+        if current_a is not None and not math.isfinite(current_a):
+            raise ValueError("current_a must be finite")
         draw_a = self.config.hover_current_a if current_a is None else current_a
         if draw_a <= 0.0:
             return float("inf")
