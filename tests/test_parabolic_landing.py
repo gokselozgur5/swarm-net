@@ -14,6 +14,7 @@ from swarm_net.parabolic_landing import (
     WindLayer,
     compute_descent_profile,
     compute_terminal_sink_speed,
+    compute_wind_drift,
     evaluate_landing_safety,
     predict_parabolic_landing,
 )
@@ -28,6 +29,18 @@ def test_validation_rejects_invalid_config_release_and_wind_layers() -> None:
         ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(0.0, 0.0, 0.0), ground_elevation_m=10.0)
     with pytest.raises(ValueError):
         WindLayer(50.0, 40.0, 3.0, 0.0)
+
+
+def test_wind_layer_rejects_infinite_ceiling() -> None:
+    with pytest.raises(ValueError):
+        WindLayer(0.0, float("inf"), 0.0, 0.0)
+    drift_x, _drift_y = compute_wind_drift(
+        100.0,
+        1.0,
+        default_wind=(1.0, 0.0),
+        wind_layers=(WindLayer(0.0, 10.0, 0.0, 0.0),),
+    )
+    assert drift_x == 90.0
 
 
 def test_descent_profile_covers_terminal_sink_and_low_altitude_ballistic_impact() -> None:
