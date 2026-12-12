@@ -73,6 +73,8 @@ def body_field_norm_and_inclination(
     roll = _require_finite(roll_rad, "roll_rad")
     pitch = _require_finite(pitch_rad, "pitch_rad")
     total = math.sqrt(bx * bx + by * by + bz * bz)
+    if 0.0 < total <= 1e-12:
+        raise ValueError("field norm must exceed 1e-12")
     if total <= 1e-12:
         return 0.0, 0.0
     cp, sp = math.cos(pitch), math.sin(pitch)
