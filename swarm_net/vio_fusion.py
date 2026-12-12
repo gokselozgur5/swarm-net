@@ -103,6 +103,8 @@ class VioFusionFilter:
 
         scaled_vio = tuple(self._scale * c for c in vio.delta_pos)
         residual = tuple((sv - idp) / vio.dt for sv, idp in zip(scaled_vio, imu.delta_pos))
+        if not math.isfinite(self._cfg.drift_alpha):
+            raise ValueError("drift_alpha must be finite")
         alpha_d = self._cfg.drift_alpha * conf
         self._drift_bias = tuple(
             (1.0 - alpha_d) * b + alpha_d * r for b, r in zip(self._drift_bias, residual)
