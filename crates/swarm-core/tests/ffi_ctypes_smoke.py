@@ -40,6 +40,24 @@ def library_path() -> pathlib.Path:
     return root / name
 
 
+def six_x(lib, target_x: float) -> list[float]:
+    sim = lib.swarm_sim_new(0.1, 1.5)
+    assert sim
+    try:
+        agent = FfiAgentState(FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), 0.5, 2.0)
+        assert lib.swarm_sim_add_agent(sim, 1, ctypes.byref(agent))
+        assert lib.swarm_sim_add_task(sim, 10, FfiVec3(target_x, 0.0, 0.0))
+        xs: list[float] = []
+        out = (FfiVec3 * 1)()
+        for _ in range(6):
+            lib.swarm_sim_step(sim)
+            assert lib.swarm_sim_agent_positions(sim, out, 1) == 1
+            xs.append(out[0].x)
+        return xs
+    finally:
+        lib.swarm_sim_free(sim)
+
+
 def main() -> None:
     lib = ctypes.CDLL(str(library_path()))
     lib.swarm_sim_new.restype, lib.swarm_sim_new.argtypes = ctypes.c_void_p, [ctypes.c_double, ctypes.c_double]
@@ -82,6 +100,9 @@ def main() -> None:
         assert lib.swarm_sim_agent_positions(sim, out, 2) == 1 and out[0].x > 0.0
     finally:
         lib.swarm_sim_free(sim)
+    for target_x in (0.3, 0.4):
+        xs = six_x(lib, target_x)
+        assert all(abs(x - target_x) <= 1e-6 for x in xs[1:]), xs
 
 
 if __name__ == "__main__":
