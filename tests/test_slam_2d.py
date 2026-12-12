@@ -1,5 +1,7 @@
 """Tests for 2D occupancy grid and log-odds ray-cast SLAM."""
 
+import pytest
+
 from swarm_net.slam_2d import OccupancyGrid2D, Slam2D, bresenham_ray
 
 
@@ -60,9 +62,16 @@ def test_slam_2d_pos_inf_is_miss_and_marks_endpoint_free():
     assert grid.probability(5, 0) < 0.5
 
 
-def test_occupancy_grid_rejects_invalid_resolution_or_dimensions():
-    import pytest
+def test_occupied_cells_rejects_nonfinite_threshold():
+    grid = OccupancyGrid2D(100, 100)
+    slam = Slam2D(grid, max_range=10.0)
+    slam.update_scan((0.0, 0.0, 0.0), [(0.0, 5.0)])
+    assert slam.occupied_cells(0.7) == [(50, 0)]
+    with pytest.raises(ValueError):
+        slam.occupied_cells(float("nan"))
 
+
+def test_occupancy_grid_rejects_invalid_resolution_or_dimensions():
     with pytest.raises(ValueError):
         OccupancyGrid2D(width=10, height=10, resolution=0.0)
     with pytest.raises(ValueError):
