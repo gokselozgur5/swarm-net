@@ -38,3 +38,14 @@ def test_bounds_transition_history_to_max_history() -> None:
     assert len(guard.history) == 2
     assert guard.history[0].to_mode == FlightMode.ALT_HOLD
     assert guard.history[1].to_mode == FlightMode.AUTO
+
+
+def test_rejects_non_finite_max_history_and_keeps_two_records() -> None:
+    with pytest.raises(ValueError, match="max_history must be finite"):
+        FlightModeGuard(FlightMode.MANUAL, SensorHealth.ALL, max_history=float("nan"))
+    guard = FlightModeGuard(FlightMode.MANUAL, SensorHealth.ALL, max_history=2)
+    guard.request_mode(FlightMode.STABILIZE)
+    guard.request_mode(FlightMode.ALT_HOLD)
+    guard.request_mode(FlightMode.LOITER)
+    assert len(guard.history) == 2
+    assert guard.max_history == 2
