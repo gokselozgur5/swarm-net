@@ -17,14 +17,19 @@ pub enum CryptoError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AuthTag(pub u64);
 
-/// Computes a 64-bit HMAC-SHA256 authentication tag over `nonce` and `payload`.
-pub fn compute_tag(key: &[u8; 32], nonce: u64, payload: &[u8]) -> AuthTag {
-    use hmac::{Hmac, Mac};
-    use sha2::Sha256;
-    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
+fn keyed_mac(key: &[u8; 32], nonce: u64, payload: &[u8]) -> hmac::Hmac<sha2::Sha256> {
+    use hmac::Mac;
+    let mut mac =
+        hmac::Hmac::<sha2::Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
     mac.update(&nonce.to_le_bytes());
     mac.update(payload);
-    let digest = mac.finalize().into_bytes();
+    mac
+}
+
+/// Computes a 64-bit HMAC-SHA256 authentication tag over `nonce` and `payload`.
+pub fn compute_tag(key: &[u8; 32], nonce: u64, payload: &[u8]) -> AuthTag {
+    use hmac::Mac;
+    let digest = keyed_mac(key, nonce, payload).finalize().into_bytes();
     AuthTag(u64::from_le_bytes(digest[..8].try_into().expect("8 bytes")))
 }
 
@@ -35,21 +40,10 @@ pub fn verify_tag(
     payload: &[u8],
     tag: AuthTag,
 ) -> Result<(), CryptoError> {
-    let expected = compute_tag(key, nonce, payload);
-    let mut diff = 0u64;
-    for (a, b) in expected
-        .0
-        .to_le_bytes()
-        .iter()
-        .zip(tag.0.to_le_bytes().iter())
-    {
-        diff |= u64::from(a ^ b);
-    }
-    if diff == 0 {
-        Ok(())
-    } else {
-        Err(CryptoError::InvalidTag)
-    }
+    use hmac::Mac;
+    keyed_mac(key, nonce, payload)
+        .verify_truncated_left(&tag.0.to_le_bytes())
+        .map_err(|_| CryptoError::InvalidTag)
 }
 
 /// Sliding 64-nonce replay protection window.
