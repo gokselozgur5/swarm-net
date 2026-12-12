@@ -911,50 +911,50 @@ pub mod tdma;
 pub use rotor_rpm_governor::{GovernorConfig, GovernorError, RotorRpmGovernor};
 pub mod tdma_slot_drift;
 pub use solar_irradiance_model::{estimate_solar_harvest, SolarConfig, SolarError, SolarEstimate};
-pub mod zenoh_bus;
+pub mod tecs_energy_controller;
 pub use dshot_frame_codec::{DShotError, DShotFrame};
-pub mod wind_triangle_solver;
+pub mod telemetry;
 pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod token_bucket_shaper;
-pub mod token_ring_barrier;
+pub mod telemetry_compress;
+pub mod telemetry_pool_alloc;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
-pub mod wind_gust_rejector;
+pub mod terrain;
 pub use dronecan_crc_frame::{
     crc16_ccitt_false, decode_transfer, encode_transfer, validate_frame_bytes,
     validate_transfer_id, DroneCanError, TailByte, MAX_TRANSFER_ID,
 };
-pub mod ubx_nav_pvt_parser;
+pub mod terrain_following;
 pub use ubx_nav_pvt_parser::{
     encode_nav_pvt, fletcher8, parse_nav_pvt, validate_ubx_frame, UbxError, UbxNavPvt,
 };
-pub mod throttle_pid_attenuation;
+pub mod terrain_los_occlusion;
 pub use throttle_pid_attenuation::{
     apply_tpa, tpa_multiplier, validate_tpa_config, TpaConfig, TpaError, TpaScaledTerms,
 };
-pub mod weighted_grid_dijkstra;
-pub mod tecs_energy_controller;
+pub mod terrain_nav;
+pub mod tether_winch;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod wind_shear;
+pub mod thermal;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod voronoi;
+pub mod thermal_camera_hotspot;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod terrain_following;
+pub mod thermal_drift_table;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
-pub mod waypoint_radius_check;
+pub mod thermal_runaway;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
-pub mod trapezoid_vel_profile;
+pub mod throttle_pid_attenuation;
 pub use trapezoid_vel_profile::{
     TrapezoidConfig, TrapezoidError, TrapezoidProfile, TrapezoidState,
 };
 pub mod uwb;
 pub use rdp_path_simplifier::{simplify_rdp_3d, validate_rdp_inputs, RdpError, RdpWaypoint};
-pub mod thermal_drift_table;
+pub mod ubx_nav_pvt_parser;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
@@ -985,30 +985,30 @@ pub mod varint_zigzag_codec;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
 pub mod uwb_twr_clock_drift;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
-pub mod telemetry_compress;
+pub mod token_bucket_shaper;
 pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod telemetry;
+pub mod wind_triangle_solver;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
 pub mod vtx_channel_deconflict;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
-pub mod terrain_nav;
+pub mod weighted_grid_dijkstra;
 pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod thermal_camera_hotspot;
+pub mod voronoi;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
 pub mod vision;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod tether_winch;
+pub mod zenoh_bus;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
@@ -1023,7 +1023,7 @@ pub use rms_schedulability::{
 };
 pub mod wake_turbulence;
 pub use rle_telemetry_codec::{decode_packbits, encode_packbits, RleError};
-pub mod thermal;
+pub mod wind_shear;
 pub use slip_frame_codec::{
     decode_escape_byte, decode_slip, encode_slip, SlipConfig, SlipError, SLIP_END, SLIP_ESC,
     SLIP_ESC_END, SLIP_ESC_ESC,
@@ -1040,13 +1040,13 @@ pub use firmware_semver_cmp::{
 };
 pub mod touchdown_land_detector;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
-pub mod terrain_los_occlusion;
+pub mod trapezoid_vel_profile;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod thermal_runaway;
+pub mod waypoint_radius_check;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
-pub mod telemetry_pool_alloc;
+pub mod token_ring_barrier;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
 pub mod voltage_sag_predictor;
 pub use luhn_mod10_check::{
@@ -1068,7 +1068,7 @@ pub use motorola_srec_parser::{
 };
 pub mod tilt_comp_compass;
 pub use radix2_fft_small::{Complex, FftError, PeakFrequency};
-pub mod terrain;
+pub mod wind_gust_rejector;
 pub use fir_window_filter::{FirFilterConfig, FirFilterError, FirWindowFilter};
 
 #[cfg(test)]
