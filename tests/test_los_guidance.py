@@ -300,3 +300,30 @@ def test_pn_intercept_guidance_rejects_non_finite_cruise_speed() -> None:
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
     assert cmd.closing_speed_mps == pytest.approx(10.0)
 
+
+def test_pn_intercept_guidance_rejects_non_finite_max_accel() -> None:
+    pursuer = Vec3(0.0, 0.0, 0.0)
+    pursuer_vel = Vec3(10.0, 0.0, 0.0)
+    target = Vec3(100.0, 20.0, 0.0)
+    target_vel = Vec3(0.0, -5.0, 0.0)
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(max_accel_mps2=math.nan)
+        )
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(max_accel_mps2=math.inf)
+        )
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(max_accel_mps2=0.0)
+        )
+    with pytest.raises(ValueError, match="max_accel_mps2 must be positive"):
+        pn_intercept_guidance(
+            pursuer, pursuer_vel, target, target_vel, LOSConfig(max_accel_mps2=-1.0)
+        )
+    cmd = pn_intercept_guidance(pursuer, pursuer_vel, target, target_vel)
+    assert cmd.accel_cmd == Vec3(0.18306213017751483, -0.9153106508875741, 0.0)
+    assert cmd.velocity_cmd == Vec3(11.951815256152043, -1.0742960871246163, 0.0)
+    assert cmd.closing_speed_mps == pytest.approx(10.786387432600122)
+
