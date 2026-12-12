@@ -1,5 +1,7 @@
 """Unit tests for swarm_net.fault_injector."""
 
+import pytest
+
 from swarm_net.fault_injector import FaultInjector, FaultRule, FaultType
 from swarm_net.models import Vec3
 
@@ -100,3 +102,23 @@ def test_nan_timestamp_and_probability_are_inactive_and_never_trigger() -> None:
         FaultRule("brownout-nan", FaultType.MOTOR_BROWNOUT, probability=1.0, brownout_factor=nan)
     )
     assert injector.apply_motor_brownout(100.0, now=1.0) == 100.0
+
+
+def test_packet_drop_window_rejects_non_finite_bounds() -> None:
+    rule = FaultRule("drop-window", FaultType.PACKET_DROP, start_time=0.0, duration=5.0)
+    assert rule.is_active(1.0) is True
+    assert rule.is_active(5.0) is False
+    with pytest.raises(ValueError):
+        rule.is_active(float("nan"))
+    nan_start = FaultRule(
+        "drop-nan-start", FaultType.PACKET_DROP, start_time=float("nan"), duration=5.0
+    )
+    with pytest.raises(ValueError):
+        nan_start.is_active(1.0)
+    nan_duration = FaultRule(
+        "drop-nan-duration", FaultType.PACKET_DROP, start_time=0.0, duration=float("nan")
+    )
+    with pytest.raises(ValueError):
+        nan_duration.is_active(1.0)
+    open_ended = FaultRule("drop-open", FaultType.PACKET_DROP, start_time=0.0, duration=None)
+    assert open_ended.is_active(100.0) is True
