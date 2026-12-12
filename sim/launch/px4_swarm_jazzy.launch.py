@@ -3,8 +3,7 @@
 from pathlib import Path
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction, RegisterEventHandler
-from launch.event_handlers import OnProcessStart
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 
 
@@ -42,7 +41,7 @@ def _px4_process(idx: int, dds_port: str, world_name: str) -> ExecuteProcess:
 
 
 def _spawn_px4_swarm(context) -> list:
-    """Start Gazebo, then spawn N PX4 instances once that process is up."""
+    """Name the Gazebo world, then append each PX4 instance to that world."""
     num_drones = int(LaunchConfiguration("num_drones").perform(context))
     world_path = LaunchConfiguration("world").perform(context)
     dds_port = LaunchConfiguration("dds_port").perform(context)
@@ -52,11 +51,10 @@ def _spawn_px4_swarm(context) -> list:
         world_path, dds_port, zenoh_port, zenoh_host
     )
     world_name = Path(world_path).stem
-    px4 = [_px4_process(idx, dds_port, world_name) for idx in range(num_drones)]
-    after_gazebo = RegisterEventHandler(
-        OnProcessStart(target_action=gazebo, on_start=px4)
-    )
-    return [gazebo, uxrce_agent, zenoh_bridge, after_gazebo]
+    actions = [gazebo, uxrce_agent, zenoh_bridge]
+    for idx in range(num_drones):
+        actions.append(_px4_process(idx, dds_port, world_name))
+    return actions
 
 
 def generate_launch_description() -> LaunchDescription:
