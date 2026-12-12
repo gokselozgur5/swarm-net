@@ -353,3 +353,19 @@ def test_deadman_recovery_requires_timely_heartbeats(poll_during_gap: bool) -> N
     assert late.current_action == RecoveryAction.FAILSAFE_HOLD
     assert late.deadman_tripped and late.clean_streak == 1
     assert wd.heartbeat("node", "sensor", 110.5).health == SubsystemHealth.HEALTHY
+
+
+def _imu_history_len(history_limit: int | None) -> int:
+    policy = SubsystemPolicy("imu", timeout_s=2.0, warning_ratio=0.75)
+    wd = SwarmWatchdog(default_policies=(policy,), history_limit=history_limit)
+    wd.register_node("uav-1", timestamp_s=0.0)
+    wd.evaluate(1.6)
+    wd.evaluate(2.2)
+    return len(wd.events())
+
+
+def test_history_limit_rejects_non_finite_and_keeps_measured_bounds() -> None:
+    assert _imu_history_len(1) == 1
+    assert _imu_history_len(None) == 2
+    with pytest.raises(ValueError):
+        _imu_history_len(float("nan"))
