@@ -1,5 +1,15 @@
 use crate::vec3::Vec3;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JamError;
+
+fn ensure_finite_position(pos: Vec3) -> Result<(), JamError> {
+    if pos.x.is_finite() && pos.y.is_finite() && pos.z.is_finite() {
+        return Ok(());
+    }
+    Err(JamError)
+}
+
 /// Spherical RF jamming zone with packet-loss probability.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JamZone {
@@ -19,8 +29,9 @@ impl JamZone {
     }
 
     /// Return true when `pos` lies inside or on the zone boundary.
-    pub fn contains(&self, pos: Vec3) -> bool {
-        self.center.sub(pos).norm() <= self.radius
+    pub fn contains(&self, pos: Vec3) -> Result<bool, JamError> {
+        ensure_finite_position(pos)?;
+        Ok(self.center.sub(pos).norm() <= self.radius)
     }
 }
 
@@ -45,7 +56,8 @@ pub fn is_packet_dropped(
     seq: u64,
     seed: u64,
 ) -> bool {
-    zone.contains(pos) && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
+    zone.contains(pos).unwrap_or(false)
+        && deterministic_roll(src_id, dst_id, seq, seed) < zone.loss_prob
 }
 
 /// Multi-zone packet-loss filter with a fixed deterministic seed.
@@ -79,8 +91,8 @@ mod tests {
     fn jam_zone_contains_and_clamps() {
         let z = JamZone::new(Vec3::new(0.0, 0.0, 0.0), 10.0, 1.5);
         assert_eq!(z.loss_prob, 1.0);
-        assert!(z.contains(Vec3::new(6.0, 8.0, 0.0)));
-        assert!(!z.contains(Vec3::new(10.1, 0.0, 0.0)));
+        assert!(z.contains(Vec3::new(6.0, 8.0, 0.0)).unwrap());
+        assert!(!z.contains(Vec3::new(10.1, 0.0, 0.0)).unwrap());
     }
 
     #[test]
