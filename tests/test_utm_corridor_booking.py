@@ -7,6 +7,7 @@ from swarm_net.utm_corridor_booking import (
     BookingConfig,
     CorridorSlot,
     book_slot,
+    slots_conflict,
 )
 
 
@@ -30,3 +31,15 @@ def test_detects_conflict_and_allows_separated_slots() -> None:
     book_slot(booked, CorridorSlot(1, 25.0, 35.0, 60.0, 90.0), cfg)
     book_slot(booked, CorridorSlot(2, 0.0, 20.0, 50.0, 80.0), cfg)
     assert len(booked) == 3
+
+
+def test_slots_conflict_rejects_non_finite_separation() -> None:
+    a = CorridorSlot(1, 0.0, 20.0, 100.0, 150.0)
+    b = CorridorSlot(1, 5.0, 25.0, 110.0, 140.0)
+    assert slots_conflict(a, b, BookingConfig(min_sep_s=5.0, min_alt_sep_m=10.0))
+    with pytest.raises(ValueError, match="separation values must be finite"):
+        slots_conflict(a, b, BookingConfig(min_sep_s=float("nan"), min_alt_sep_m=10.0))
+    with pytest.raises(ValueError, match="separation values must be finite"):
+        slots_conflict(a, b, BookingConfig(min_sep_s=5.0, min_alt_sep_m=float("nan")))
+    with pytest.raises(ValueError, match="separation values must be finite"):
+        slots_conflict(a, b, BookingConfig(min_sep_s=float("inf"), min_alt_sep_m=10.0))
