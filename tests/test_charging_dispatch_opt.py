@@ -68,6 +68,23 @@ def test_negative_priority_is_rejected() -> None:
         )
 
 
+def test_negative_soc_is_rejected() -> None:
+    docks = [ChargingDock(7, (10.0, 0.0), 1)]
+    cfg = DispatchConfig(max_soc=0.35)
+    low = optimize_charging_dispatch(
+        [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)], docks, cfg
+    )
+    assert low.assignments[0].cost == 18.0
+    zero = optimize_charging_dispatch(
+        [DroneChargeDemand(1, (0.0, 0.0), 0.0, 1.0)], docks, cfg
+    )
+    assert zero.assignments[0].cost == 20.0
+    with pytest.raises(ValueError, match="soc must be non-negative"):
+        optimize_charging_dispatch(
+            [DroneChargeDemand(1, (0.0, 0.0), -1.0, 1.0)], docks, cfg
+        )
+
+
 def test_non_finite_config_raises() -> None:
     demands = [DroneChargeDemand(1, (0.0, 0.0), 0.2, 1.0)]
     docks = [ChargingDock(7, (10.0, 0.0), 1)]
