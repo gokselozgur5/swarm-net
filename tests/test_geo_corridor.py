@@ -99,6 +99,24 @@ def test_corridor_conflict_respects_altitude_bands() -> None:
     assert mgr.reserve("uav-2", high) is not None
 
 
+def test_non_finite_shift_bounds_raise() -> None:
+    mgr = GeoCorridorManager()
+    mgr.reserve(
+        "uav-1",
+        CorridorSpec(Vec3(0, 0, 50), Vec3(100, 0, 50), 5.0, 0.0, 20.0),
+    )
+    cand = CorridorSpec(Vec3(50, -10, 50), Vec3(50, 10, 50), 5.0, 5.0, 25.0)
+    nan = float("nan")
+    with pytest.raises(ValueError, match="finite and positive"):
+        suggest_altitude_shift(mgr, cand, step_m=nan, max_shift_m=100)
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        suggest_altitude_shift(mgr, cand, step_m=10, max_shift_m=nan)
+    with pytest.raises(ValueError, match="finite and positive"):
+        suggest_time_shift(mgr, cand, step_s=nan)
+    with pytest.raises(ValueError, match="finite and positive"):
+        suggest_time_shift(mgr, cand, step_s=float("inf"), max_shift_s=30)
+
+
 def test_corridor_spec_rejects_non_finite_bounds() -> None:
     p0, p1 = Vec3(0, 0, 50), Vec3(100, 0, 50)
     for bad in (float("nan"), float("inf"), float("-inf")):
