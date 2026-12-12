@@ -96,7 +96,8 @@ def test_nan_timestamp_and_probability_are_inactive_and_never_trigger() -> None:
 
     injector = FaultInjector(seed=1)
     injector.add_rule(rule)
-    assert injector.should_drop_packet(now=1.0) is False
+    with pytest.raises(ValueError):
+        injector.should_drop_packet(now=1.0)
     assert injector.counts[FaultType.PACKET_DROP] == 0
 
     injector.add_rule(

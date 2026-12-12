@@ -74,7 +74,7 @@ class FaultInjector:
 
     def _triggers(self, rule: FaultRule) -> bool:
         if not math.isfinite(rule.probability):
-            return False
+            raise ValueError("fault probability must be finite")
         return self._rng.random() < max(0.0, min(1.0, rule.probability))
 
     def should_drop_packet(self, now: float, target_id: Optional[str] = None) -> bool:
