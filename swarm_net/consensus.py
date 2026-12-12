@@ -98,6 +98,8 @@ class ConsensusNode:
         """Apply state update only if this node is leader with active quorum."""
         if self.role != NodeRole.LEADER:
             return False
+        if not math.isfinite(reachable_peers):
+            raise ValueError("reachable_peers must be finite")
         if reachable_peers + 1 < quorum_size(self.cluster_size):
             self._step_down(self.term)
             return False
