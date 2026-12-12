@@ -318,8 +318,9 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_jamming_failover, build_agents, init_demo_drones, parse_args, run_bench,
-        run_demo_mission, run_swarm_step, CliCommand, JamZone, Vec3, DRONE_COUNT,
+        apply_jamming_failover, apply_vision_handoff, build_agents, init_demo_drones, parse_args,
+        run_bench, run_demo_mission, run_swarm_step, step_demo_drones, CliCommand, JamZone, Vec3,
+        DRONE_COUNT,
     };
 
     #[test]
@@ -377,6 +378,42 @@ mod tests {
         assert_eq!(report.jammed_drones, 2);
         assert_eq!(report.locked_drones.len(), 2);
         assert!(report.cot_xml.contains("<event"));
+    }
+
+    fn wgs84_from_local(pos: Vec3) -> (f64, f64, f64) {
+        const EARTH_RADIUS_M: f64 = 6_378_137.0;
+        let lat_rad = 41.0082_f64.to_radians();
+        let d_lat = (pos.y / EARTH_RADIUS_M).to_degrees();
+        let cos_lat = lat_rad.cos();
+        let d_lon = if cos_lat.abs() < 1e-12 {
+            0.0
+        } else {
+            (pos.x / (EARTH_RADIUS_M * cos_lat)).to_degrees()
+        };
+        (41.0082 + d_lat, 28.9784 + d_lon, 120.0 + pos.z)
+    }
+
+    #[test]
+    fn demo_cot_coordinates_match_simulated_drone() {
+        let report = run_demo_mission();
+        let mut drones = init_demo_drones();
+        let zone = JamZone::new(Vec3::new(10.0, 5.0, 0.0), 12.0, 1.0);
+        let target = Vec3::new(22.0, 4.0, 0.0);
+        for step in 0..=20 {
+            step_demo_drones(&mut drones, 0.1);
+            if step == 10 {
+                apply_jamming_failover(&mut drones, &zone);
+            }
+            if step == 20 {
+                apply_vision_handoff(&mut drones, target);
+            }
+        }
+        let pos = drones.iter().find(|d| d.id == "drone-1").unwrap().state.pos;
+        let (lat, lon, hae) = wgs84_from_local(pos);
+        assert!(report.cot_xml.contains(&format!("lat=\"{lat:.6}\"")));
+        assert!(report.cot_xml.contains(&format!("lon=\"{lon:.6}\"")));
+        assert!(report.cot_xml.contains(&format!("hae=\"{hae:.2}\"")));
+        assert!(!report.cot_xml.contains("time=\"2026-12-04T09:00:00Z\""));
     }
 
     #[test]
