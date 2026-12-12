@@ -54,7 +54,12 @@ RUN git init /tmp/fastcdr \
 WORKDIR /opt/swarm-net
 COPY pyproject.toml README.md LICENSE ./
 COPY swarm_net ./swarm_net
+COPY crates/swarm-core ./crates/swarm-core
 
-RUN pip3 install --no-cache-dir --break-system-packages -e .
+RUN pip3 install --no-cache-dir --break-system-packages -e . \
+    && useradd --create-home --uid 1000 --shell /usr/sbin/nologin swarm \
+    && chown -R swarm:swarm /opt/swarm-net
+
+USER swarm
 
 CMD ["bash", "-lc", "source /opt/ros/jazzy/setup.bash && python3 -m swarm_net --help"]
