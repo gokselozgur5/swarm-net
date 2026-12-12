@@ -127,6 +127,8 @@ WGS84_E2 = WGS84_F * (2.0 - WGS84_F)
 
 def geodetic_to_geocentric(lat_deg: float, alt_km: float) -> tuple[float, float, float]:
     """Convert WGS-84 geodetic latitude and altitude to (r_km, colat_rad, psi_rad)."""
+    if not math.isfinite(lat_deg) or not math.isfinite(alt_km):
+        raise ValueError("lat_deg and alt_km must be finite")
     phi = math.radians(lat_deg)
     sin_p, cos_p = math.sin(phi), math.cos(phi)
     rn = WGS84_A_KM / math.sqrt(1.0 - WGS84_E2 * sin_p * sin_p)
