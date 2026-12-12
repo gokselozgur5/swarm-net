@@ -67,7 +67,7 @@ class SwarmSimulation:
         if isinstance(self.geofence, GeofenceManager):
             return self.geofence
         if isinstance(self.geofence, (NoFlyCylinder, NoFlyBox)):
-            return GeofenceManager(zones=self.geofence)
+            return GeofenceManager(zones=(self.geofence,))
         if isinstance(self.geofence, GeofenceBounds):
             return GeofenceManager(bounds=self.geofence)
         if isinstance(self.geofence, (list, tuple, set, frozenset)):
@@ -107,9 +107,15 @@ class SwarmSimulation:
 
     def step(self, dt: float = 1.0) -> None:
         """Advance simulation by a finite, non-negative duration."""
-        dt = _opened_number(dt)
-        if isinstance(dt, bool) or not isinstance(dt, (int, float)) or not math.isfinite(dt) or dt < 0.0:
+        opened = _opened_number(dt)
+        if (
+            isinstance(opened, bool)
+            or not isinstance(opened, (int, float))
+            or not math.isfinite(opened)
+            or opened < 0.0
+        ):
             raise ValueError("dt must be a finite, non-negative number")
+        dt = float(opened)
         if dt > 1.0 and dt - 1.0 == dt:
             raise ValueError("dt cannot be split into one-second slices")
         speed = _opened_number(self.speed_mps)
@@ -613,12 +619,15 @@ class SwarmSimulation:
                 continue
             if drone.drone_id != task.assigned_to:
                 continue
-            groups.setdefault(active, []).append(drone)
+            pair = groups.get(active)
+            if pair is None:
+                groups[active] = (task, [drone])
+            else:
+                pair[1].append(drone)
         jammed = self.mesh.jammed_nodes if isinstance(self.mesh.jammed_nodes, set) else set()
-        for active, group in groups.items():
+        for active, (task, group) in groups.items():
             if len(group) < 2:
                 continue
-            task = self.tasks.get(active)
             def flyable(drone: DroneState) -> bool:
                 charge = drone.charge()
                 return (
