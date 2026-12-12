@@ -41,3 +41,13 @@ def test_invalid_coordinates(lat: float, lon: float) -> None:
     """Verify non-finite, polar, and out-of-range coordinates raise ValueError."""
     with pytest.raises(ValueError):
         project_to_utm(lat, lon)
+
+
+def test_longitude_180_is_zone_60() -> None:
+    """Longitude 180 is the eastern edge of zone 60."""
+    assert compute_utm_zone(0.0, 180.0) == 60
+    proj = project_to_utm(0.0, 180.0)
+    assert proj.zone == 60
+    assert abs(proj.easting - 833978.5568206682) < 1e-6
+    assert abs(proj.northing) < 1e-6
+    assert compute_utm_zone(0.0, -180.0) == 1
