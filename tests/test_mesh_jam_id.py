@@ -42,6 +42,24 @@ class TestMeshJamByDroneId(unittest.TestCase):
         self.assertEqual(drones["beta"].neighbors, set())
         self.assertEqual(compute_telemetry(sim).mesh_connectivity_ratio, 0.0)
 
+    def test_nan_comm_range_raises_and_finite_range_links(self) -> None:
+        drones = {
+            "a": DroneState("a", Vec3(0.0, 0.0, 0.0)),
+            "b": DroneState("b", Vec3(10.0, 0.0, 0.0)),
+        }
+        mesh = MeshNetwork(comm_range=120.0, packet_loss=0.0)
+        mesh.discover_neighbors(drones)
+        self.assertEqual(drones["a"].neighbors, {"b"})
+        self.assertEqual(drones["b"].neighbors, {"a"})
+
+        blocked = {
+            "a": DroneState("a", Vec3(0.0, 0.0, 0.0)),
+            "b": DroneState("b", Vec3(10.0, 0.0, 0.0)),
+        }
+        nan_mesh = MeshNetwork(comm_range=float("nan"), packet_loss=0.0)
+        with self.assertRaises(ValueError):
+            nan_mesh.discover_neighbors(blocked)
+
 
 if __name__ == "__main__":
     unittest.main()
