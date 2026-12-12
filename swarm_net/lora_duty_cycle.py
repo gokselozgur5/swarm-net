@@ -138,7 +138,10 @@ def compute_airtime(params: LoRaModemParams) -> AirtimeBreakdown:
     crc = 1 if params.crc_enabled else 0
     numerator = 8 * params.payload_bytes - 4 * params.sf + 28 + 16 * crc - 20 * ih
     denom = 4 * (params.sf - 2 * de)
-    payload_blocks = max(math.ceil(numerator / denom), 0)
+    raw_blocks = math.ceil(numerator / denom)
+    if raw_blocks < 0:
+        raise ValueError("payload symbol blocks must be at least 0")
+    payload_blocks = max(raw_blocks, 0)
     payload_symbols = 8 + payload_blocks * (params.coding_rate + 4)
     preamble_duration_s = (params.preamble_symbols + 4.25) * symbol_duration_s
     payload_duration_s = payload_symbols * symbol_duration_s
