@@ -194,3 +194,19 @@ def test_subthreshold_positive_wind_chord_is_rejected() -> None:
     assert drag(1e-8) == 0.0
     with pytest.raises(ValueError, match="chord must exceed 1e-9"):
         drag(1e-9)
+
+
+def test_subthreshold_positive_payout_is_rejected() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(10.0, 0.0, 10.0)
+
+    def tension(payout: float) -> float:
+        return estimate_catenary_and_tension(
+            TetherState(anchor, drone, paid_out_length_m=payout)
+        ).estimated_tension_n
+
+    assert tension(0.0) == 0.0
+    assert tension(1.000001e-9) == 35359.33905682786
+    assert tension(1e-8) == 35359.33903433223
+    with pytest.raises(ValueError, match="paid_out_length_m must exceed 1e-9"):
+        tension(1e-9)
