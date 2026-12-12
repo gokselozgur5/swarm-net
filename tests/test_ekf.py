@@ -40,3 +40,12 @@ def test_predict_rejects_non_finite_dt(bad_dt: float) -> None:
     ekf = EKF6State()
     with pytest.raises(ValueError, match="dt must be"):
         ekf.predict(bad_dt)
+
+
+def test_non_finite_process_noise_raises_and_default_predicts() -> None:
+    ekf = EKF6State()
+    ekf.predict(1.0)
+    assert ekf.x[0] == 0.0
+    assert ekf.P[0, 0] == 2.1
+    with pytest.raises(ValueError):
+        EKF6State(process_noise=float("nan"))
