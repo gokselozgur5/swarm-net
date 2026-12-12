@@ -16,7 +16,7 @@ class ReliableAckWindow:
     def __init__(self, window_size: int, timeout_ms: int) -> None:
         if not math.isfinite(window_size) or window_size <= 0:
             raise ValueError("window_size must be positive")
-        if timeout_ms <= 0:
+        if not math.isfinite(timeout_ms) or timeout_ms <= 0:
             raise ValueError("timeout_ms must be positive")
         self.window_size = window_size
         self.timeout_ms = timeout_ms
