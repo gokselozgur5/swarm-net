@@ -83,3 +83,26 @@ def test_quorum_threshold_rounds_up_without_float_overshoot(
     at_threshold = _run_single_trial(0, cfg, _FixedStepDeliveryRng(num_nodes, expected_threshold))
     assert below.quorum_reached is False
     assert at_threshold.quorum_reached is True
+
+
+def _high_loss_summary(quorum_ratio: float):
+    return run_monte_carlo(
+        MonteCarloConfig(
+            num_trials=30,
+            num_nodes=8,
+            packet_loss_prob=0.9,
+            steps_per_trial=20,
+            quorum_ratio=quorum_ratio,
+            seed=42,
+        )
+    )
+
+
+def test_measured_quorum_ratios_keep_reliability() -> None:
+    assert _high_loss_summary(0.25).reliability_rate == 0.0
+    assert _high_loss_summary(0.125).reliability_rate == pytest.approx(0.5666666666666667)
+
+
+def test_quorum_ratio_inside_ceil_epsilon_is_rejected() -> None:
+    with pytest.raises(ValueError, match="quorum ratio must not sit inside the ceil epsilon"):
+        _high_loss_summary(0.1250000001)
