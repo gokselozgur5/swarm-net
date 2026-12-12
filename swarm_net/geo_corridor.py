@@ -145,6 +145,8 @@ def corridors_conflict(
     """Return True if two corridors overlap in time and violate 3D clearance."""
     if clearance_m < 0.0:
         raise ValueError("clearance_m cannot be negative")
+    if not math.isfinite(clearance_m):
+        raise ValueError("clearance_m must be finite")
     if time_overlap_seconds(a, b) <= 0.0:
         return False
     if _altitude_bands_separated(a, b, clearance_m):
@@ -169,6 +171,8 @@ class GeoCorridorManager:
         """Return active reservations conflicting with the candidate corridor."""
         if clearance_m < 0.0:
             raise ValueError("clearance_m cannot be negative")
+        if not math.isfinite(clearance_m):
+            raise ValueError("clearance_m must be finite")
         conflicts: list[ConflictDetail] = []
         for res in self._reservations.values():
             if exclude_vehicle is not None and res.vehicle_id == exclude_vehicle:
