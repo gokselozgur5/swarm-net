@@ -5,7 +5,9 @@ import pytest
 
 from swarm_net.wake_turbulence import (
     FollowerState,
+    InducedVelocityReport,
     WakeAdvisoryAction,
+    WakeConeGeometry,
     WakeSeverity,
     WakeSourceState,
     WakeTurbulenceConfig,
@@ -116,3 +118,19 @@ def test_compute_induced_tangential_velocity_rejects_invalid_source_params() -> 
         bad_src = WakeSourceState("s1", (0.0, 0.0, 20.0), (10.0, 0.0, 0.0), mass_kg=bad_mass, wingspan_or_rotor_m=bad_span)
         with pytest.raises(ValueError):
             compute_induced_tangential_velocity(bad_src, geom, cfg)
+
+
+def test_recommend_wake_separation_rejects_non_finite_velocity() -> None:
+    geom = WakeConeGeometry(False, 40.0, 80.0, 80.0, 80.0, 5.0, 4.0, False)
+
+    def report(speed: float) -> InducedVelocityReport:
+        return InducedVelocityReport(1.0, 1.0, 0.35, speed, 0.0, speed)
+
+    with pytest.raises(ValueError):
+        recommend_wake_separation(geom, report(math.nan))
+    warned = recommend_wake_separation(geom, report(5.0))
+    assert warned.severity == WakeSeverity.WARNING
+    nominal = recommend_wake_separation(geom, report(1.0))
+    assert nominal.severity == WakeSeverity.NOMINAL
+    assert nominal.action == WakeAdvisoryAction.CLEAR
+    assert nominal.reason == "separation_safe"
