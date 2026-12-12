@@ -109,3 +109,17 @@ def test_rejects_inverted_health_ratios() -> None:
     )
     with pytest.raises(ValueError, match="DCIR health ratios must be ordered"):
         inverted.update(0.085, 2.0)
+
+
+def test_rejects_non_positive_baseline() -> None:
+    snap = LipoDcirEstimator().update(0.05, 2.0)
+    assert snap is not None
+    assert snap.health == DcirHealthState.NOMINAL
+
+    zero = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=0.0))
+    with pytest.raises(ValueError, match="baseline_dcir_ohm must be positive"):
+        zero.update(0.05, 2.0)
+
+    neg = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=-1.0))
+    with pytest.raises(ValueError, match="baseline_dcir_ohm must be positive"):
+        neg.update(0.05, 2.0)
