@@ -37,3 +37,12 @@ def test_coordinated_turn_physics_and_clamp():
 def test_rejects_invalid_inputs(cfg):
     with pytest.raises(ValueError):
         compute_coordinated_turn(cfg)
+
+
+def test_tiny_turn_tangent_is_rejected():
+    cfg = lambda rate: TurnConfig(airspeed_mps=10.0, turn_rate_rps=rate, max_bank_rad=math.pi / 4)
+    assert math.isinf(compute_coordinated_turn(cfg(0.0)).turn_radius_m)
+    assert compute_coordinated_turn(cfg(1e-12)).turn_radius_m == 10000000000000.0
+    for rate in (1e-13, -1e-13):
+        with pytest.raises(ValueError, match="turn tangent must be at least 1e-12"):
+            compute_coordinated_turn(cfg(rate))
