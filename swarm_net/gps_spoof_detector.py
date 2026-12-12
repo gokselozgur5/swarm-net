@@ -55,6 +55,8 @@ class GpsSpoofDetector:
         if chi2 > self.config.chi2_threshold:
             return SpoofStatus.CHI_SQUARED_ANOMALY
         vel_err = math.sqrt(sum((g - i) ** 2 for g, i in zip(sample.gps_vel_mps, sample.ins_vel_mps)))
+        if not math.isfinite(self.config.max_velocity_delta_mps):
+            raise ValueError("max_velocity_delta_mps must be finite")
         if vel_err > self.config.max_velocity_delta_mps:
             return SpoofStatus.VELOCITY_MISMATCH
         prev = self._prev_clock_offset_s
