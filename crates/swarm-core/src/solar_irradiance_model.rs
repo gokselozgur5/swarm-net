@@ -146,4 +146,29 @@ mod tests {
             Err(SolarError::NonFiniteInput)
         );
     }
+
+    #[test]
+    fn rejects_non_finite_elevation_and_tilt() {
+        assert_eq!(
+            air_mass_kasten_young(f64::NAN),
+            Err(SolarError::NonFiniteInput)
+        );
+        assert_eq!(
+            air_mass_kasten_young(f64::INFINITY),
+            Err(SolarError::NonFiniteInput)
+        );
+        assert_eq!(
+            incidence_cosine(f64::NAN, 0.0),
+            Err(SolarError::NonFiniteInput)
+        );
+        assert_eq!(
+            incidence_cosine(45.0, f64::NAN),
+            Err(SolarError::NonFiniteInput)
+        );
+        let am = air_mass_kasten_young(90.0).expect("finite elevation");
+        assert!((am - 0.9997119918558381).abs() < 1e-12);
+        assert_eq!(incidence_cosine(-1.0, 0.0).expect("finite"), 0.0);
+        let cos = incidence_cosine(45.0, 0.0).expect("finite");
+        assert!((cos - 45.0_f64.to_radians().sin()).abs() < 1e-12);
+    }
 }
