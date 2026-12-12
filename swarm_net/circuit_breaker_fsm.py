@@ -27,6 +27,8 @@ class CircuitBreakerFsm:
     """Closed/Open/HalfOpen circuit breaker FSM."""
 
     def __init__(self, config: CircuitBreakerConfig) -> None:
+        if not math.isfinite(config.failure_threshold):
+            raise ValueError("failure_threshold must be finite")
         if config.failure_threshold <= 0:
             raise ValueError("failure_threshold must be positive")
         if not math.isfinite(config.cooldown_secs) or config.cooldown_secs <= 0.0:
