@@ -413,18 +413,18 @@ pub mod patrol_track_step;
 pub mod patrol_true;
 pub mod patrol_turn;
 pub mod patrol_watch;
-pub mod sun_heading;
-pub mod swarm_auction_v2;
-pub mod swarm_comm_mst;
-pub mod swarm_consensus_raft;
-pub mod swarm_kpi;
-pub mod swarm_partition_merge;
-pub mod swarm_quarantine;
-pub mod swarm_watchdog;
-pub mod tak_sender;
-pub mod task_watchdog_bank;
-pub mod tdma;
-pub mod tdma_slot_drift;
+pub mod patrol_yaw_step;
+pub mod patrol_yield;
+pub mod payload;
+pub mod payload_cg_trim;
+pub mod payload_drop_point;
+pub mod payload_sling;
+pub mod pid;
+pub mod piecewise_linear_lut;
+pub mod pitot_icing_failsafe;
+pub mod pitot_static_calibrator;
+pub mod pn_counter_crdt;
+pub mod poly_fence;
 pub mod telemetry;
 pub mod telemetry_compress;
 pub mod terrain;
@@ -804,10 +804,10 @@ pub mod range_bearing_ekf;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod payload_drop_point;
+pub mod swarm_kpi;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod patrol_yield;
+pub mod swarm_auction_v2;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
 pub mod replay;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
@@ -822,7 +822,7 @@ pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod pid;
+pub mod swarm_quarantine;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
 pub mod sim;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
@@ -866,7 +866,7 @@ pub use parachute_deploy_logic::{
     step_parachute_deploy, validate_config, validate_telemetry, ChuteDeployConfig,
     ChuteDeployError, ChuteDeployState,
 };
-pub mod pitot_icing_failsafe;
+pub mod tak_sender;
 pub use gnss_week_rollover::{
     gps_to_utc_unix_sec, resolve_gps_week, validate_gnss_inputs, GnssRolloverConfig,
     GnssRolloverError, GPS_EPOCH_UNIX_SEC, GPS_WEEK_MODULO, SECONDS_PER_WEEK,
@@ -889,9 +889,9 @@ pub use quad_motor_mixer::{
 };
 pub mod rc_expo_rates;
 pub mod rtk_gps;
-pub mod payload_cg_trim;
+pub mod swarm_consensus_raft;
 pub mod safe_landing_scorer;
-pub mod patrol_yaw_step;
+pub mod sun_heading;
 pub mod propeller_thrust_eff;
 pub mod polygon_geofence_check;
 pub mod quorum_vote_latch;
@@ -946,7 +946,7 @@ pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
 };
-pub mod pitot_static_calibrator;
+pub mod task_watchdog_bank;
 pub use los_guidance_law::{IlosGuidance, LosGuidanceConfig, LosGuidanceError};
 pub mod trapezoid_vel_profile;
 pub use trapezoid_vel_profile::{
@@ -990,11 +990,11 @@ pub use goertzel_tone_detector::{
     detect_goertzel_tone, validate_config as validate_goertzel_config,
     validate_samples as validate_goertzel_samples, GoertzelConfig, GoertzelError, GoertzelResult,
 };
-pub mod payload_sling;
+pub mod swarm_partition_merge;
 pub use dead_reckoning_2d::{
     DeadReckoning2D, DeadReckoningConfig, DeadReckoningError, DeadReckoningState,
 };
-pub mod piecewise_linear_lut;
+pub mod swarm_watchdog;
 pub use piecewise_linear_lut::{BoundaryMode, LutError, PiecewiseLinearLut};
 pub mod propeller_icing_drag;
 pub use mag_hard_iron_cal::{
@@ -1008,7 +1008,7 @@ pub use complementary_attitude::{
 };
 pub mod stanley_path_tracker;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
-pub mod payload;
+pub mod swarm_comm_mst;
 pub use linear_regression_2d::{
     fit_linear_regression, predict_y, validate_points as validate_regression_points,
     LinearRegressionError, LinearRegressionResult,
@@ -1048,12 +1048,12 @@ pub use battery_failsafe_fsm::{
 };
 pub mod telemetry_pool_alloc;
 pub use telemetry_pool_alloc::{PoolError, PoolStats, TelemetryPoolAlloc};
-pub mod poly_fence;
+pub mod tdma_slot_drift;
 pub use luhn_mod10_check::{
     append_check_digit, compute_check_digit, validate_digits, verify_check_digit, AssetTagKind,
     LuhnError,
 };
-pub mod pn_counter_crdt;
+pub mod tdma;
 pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
