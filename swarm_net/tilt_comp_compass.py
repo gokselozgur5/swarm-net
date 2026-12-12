@@ -47,6 +47,8 @@ class TiltCompCompass:
         xh = mag[0] * cp + mag[1] * sr * sp + mag[2] * cr * sp
         yh = mag[1] * cr - mag[2] * sr
         horiz_norm = math.hypot(xh, yh)
+        if not math.isfinite(self.config.min_horiz_norm):
+            raise ValueError("min_horiz_norm must be finite")
         if horiz_norm < self.config.min_horiz_norm:
             raise ValueError("Weak horizontal magnetic field")
         heading_rad = wrap_2pi(math.atan2(-yh, xh) + self.config.declination_rad)
