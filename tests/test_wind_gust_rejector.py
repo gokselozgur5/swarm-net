@@ -90,3 +90,19 @@ def test_gust_rejector_convergence_and_fallback() -> None:
     assert fb.estimate.wind_vel_enu.x == pytest.approx(5.0, abs=0.05)
     assert fb.feedforward_accel_enu.x == pytest.approx(-1.5, abs=0.05)
 
+
+def test_vertical_accel_below_point_one_g_is_rejected() -> None:
+    allowed = accel_enu_to_body_tilt(Vec3(0.2, 0.0, -7.84532), yaw_rad=0.0)
+    assert allowed[1] == pytest.approx(-0.10162036931266168)
+    assert allowed[2] == pytest.approx(0.20103713204779858)
+
+    floor = accel_enu_to_body_tilt(Vec3(0.2, 0.0, -8.825985), yaw_rad=0.0)
+    assert floor[1] == pytest.approx(-0.20118424810456934)
+    assert floor[2] == pytest.approx(0.10205845610239273)
+
+    with pytest.raises(
+        ValueError,
+        match="vertical acceleration must keep effective up at least 0.1 g",
+    ):
+        accel_enu_to_body_tilt(Vec3(0.2, 0.0, -9.80665), yaw_rad=0.0)
+
