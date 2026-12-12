@@ -144,6 +144,14 @@ def test_estimator_rejects_non_finite_min_quality() -> None:
         OpticalFlowEstimator(min_quality=float("nan")).update(sample)
 
 
+def test_estimator_rejects_negative_min_quality() -> None:
+    sample = OpticalFlowSample(1.0, 0.0, altitude_m=10.0, quality=0.1, dt_s=0.02)
+    low = OpticalFlowEstimator(min_quality=0.5).update(sample)
+    assert low.valid is False
+    with pytest.raises(ValueError, match="min_quality must be non-negative"):
+        OpticalFlowEstimator(min_quality=-1.0).update(sample)
+
+
 def test_estimator_rejects_non_finite_drift_rate() -> None:
     sample = OpticalFlowSample(1.0, 0.0, altitude_m=2.0, quality=1.0, dt_s=1.0)
     finite = OpticalFlowEstimator(drift_rate_m_s=0.02).update(sample)
