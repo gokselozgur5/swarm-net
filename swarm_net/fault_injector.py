@@ -106,7 +106,9 @@ class FaultInjector:
         factor = 1.0
         triggered = False
         for rule in self._matching_rules(FaultType.MOTOR_BROWNOUT, now, target_id):
-            if not math.isfinite(rule.brownout_factor) or not self._triggers(rule):
+            if not math.isfinite(rule.brownout_factor):
+                raise ValueError("brownout factor must be finite")
+            if not self._triggers(rule):
                 continue
             factor *= max(0.0, min(1.0, rule.brownout_factor))
             triggered = True
