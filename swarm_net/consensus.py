@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
@@ -54,6 +55,8 @@ class ConsensusNode:
             return False
         if term > self.term:
             self._step_down(term)
+        if not math.isfinite(candidate_version) or not math.isfinite(self.state_version):
+            raise ValueError("state version must be finite")
         up_to_date = candidate_version >= self.state_version
         if up_to_date and self.voted_for in (None, candidate_id):
             self.voted_for = candidate_id
