@@ -9,11 +9,13 @@ import os
 import re
 import readline  # noqa: F401 - enables arrow-key history in input()
 import threading
+from dataclasses import replace
 from typing import Any
 
 from swarm_net.foxglove_live_server import (
     _scene_payload,
     _tf_payload,
+    apply_mission_plan,
     build_foxglove_server,
     build_mission_state,
 )
@@ -45,6 +47,8 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
             raise ValueError("plan returned no waypoints")
         wp = plan.waypoints[0]
         tx, ty, tz = wp.x, wp.y, wp.z
+        applied = plan if formation == plan.formation else replace(plan, formation=formation)
+        apply_mission_plan(state, applied)
     lock = state.setdefault("lock", threading.Lock())
     with lock:
         state["goal"] = "return" if is_home else plan.mission_name
@@ -52,7 +56,7 @@ def apply_prompt_to_state(planner: LLMPlanner, prompt: str, state: dict[str, Any
         state["target_x"] = tx
         state["target_y"] = ty
         state["target_z"] = tz
-        if state.get("sim") is not None:
+        if is_home and state.get("sim") is not None:
             from swarm_net.models import Task, Vec3
             sim = state["sim"]
             for drone in sim.drones.values():
