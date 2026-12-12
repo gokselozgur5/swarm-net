@@ -24,6 +24,8 @@ def test_float_conversion_and_guards() -> None:
         float_to_q15(-math.inf)
     assert float_to_q15(1.5) == Q15_MAX
     assert float_to_q15(-1.5) == Q15_MIN
+    assert float_to_q15(2.5 / 32768.0) == 3
+    assert float_to_q15(-2.5 / 32768.0) == -3
     half = float_to_q15(0.5)
     assert abs(q15_to_float(half) - 0.5) < 1e-4
 
