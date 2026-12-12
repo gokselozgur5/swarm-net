@@ -109,19 +109,20 @@ class SwarmCoordinator:
         jammed: set[str] | None = None,
     ) -> Optional[DroneState]:
         blocked = jammed or set()
-        candidates = [
-            d for d in drones.values()
+        candidates = []
+        for drone in drones.values():
+            charge = drone.charge() if isinstance(drone, DroneState) else None
             if (
-                isinstance(d, DroneState)
-                and d.is_alive()
-                and d.name_is_real()
-                and d.position_is_finite()
-                and d.drone_id not in blocked
-                and d.active_task_id is None
-                and d.charge() is not None
-                and d.charge() > 10.0
-            )
-        ]
+                isinstance(drone, DroneState)
+                and drone.is_alive()
+                and drone.name_is_real()
+                and drone.position_is_finite()
+                and drone.drone_id not in blocked
+                and drone.active_task_id is None
+                and charge is not None
+                and charge > 10.0
+            ):
+                candidates.append(drone)
         if not candidates:
             return None
         return min(
