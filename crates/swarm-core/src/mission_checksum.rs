@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use sha2::{Digest, Sha256};
+
 use crate::mission_dsl::MissionStep;
 
 /// A 256-bit SHA-256 cryptographic digest.
@@ -278,21 +280,24 @@ fn digest_from_state(state: [u32; 8]) -> Digest256 {
 
 /// Computes the SHA-256 digest of `data`.
 pub fn sha256_digest(data: &[u8]) -> Digest256 {
-    digest_from_state(sha256_state(data, b""))
+    Digest256(Sha256::digest(data).into())
 }
 
 /// Computes a domain-separated Merkle leaf digest (`0x00 || payload`).
 pub fn hash_leaf_bytes(payload: &[u8]) -> Digest256 {
-    digest_from_state(sha256_state(&[0x00], payload))
+    let mut hasher = Sha256::new();
+    hasher.update([0x00]);
+    hasher.update(payload);
+    Digest256(hasher.finalize().into())
 }
 
 /// Computes a domain-separated internal Merkle node digest (`0x01 || left || right`).
 pub fn hash_internal_nodes(left: Digest256, right: Digest256) -> Digest256 {
-    let mut buf = [0u8; 65];
-    buf[0] = 0x01;
-    buf[1..33].copy_from_slice(&left.0);
-    buf[33..65].copy_from_slice(&right.0);
-    sha256_digest(&buf)
+    let mut hasher = Sha256::new();
+    hasher.update([0x01]);
+    hasher.update(left.0);
+    hasher.update(right.0);
+    Digest256(hasher.finalize().into())
 }
 
 fn push_canonical_f64(
