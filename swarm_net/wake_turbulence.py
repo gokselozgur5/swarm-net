@@ -233,6 +233,8 @@ def recommend_wake_separation(
     lat_delta = max(0.0, req_lat - geometry.lateral_offset_m)
     vert_delta = max(0.0, req_vert - geometry.vertical_offset_m)
     v_eff = velocity.effective_velocity_mps
+    if not math.isfinite(v_eff):
+        raise ValueError("effective_velocity_mps must be finite")
     avoid = WakeAdvisoryAction.CLIMB_ABOVE_WAKE if (not geometry.is_hover_wash and vert_delta <= lat_delta) else WakeAdvisoryAction.OFFSET_LATERAL
     if geometry.inside_cone and v_eff >= cfg.critical_tangential_mps:
         return SeparationAdvisory(WakeSeverity.CRITICAL, WakeAdvisoryAction.HOLD_SEPARATION, req_lat, req_vert, lat_delta, vert_delta, "critical_wake_core")
