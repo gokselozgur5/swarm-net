@@ -43,6 +43,20 @@ def test_agl_controller_clearance_and_command() -> None:
     assert ctrl.vertical_command(0.5, 0.5, 150.0) == pytest.approx(-4.0)
 
 
+def test_elevation_grid_rejects_non_finite_origin() -> None:
+    grid = ElevationGrid(
+        elevations=((0.0, 100.0), (0.0, 0.0)),
+        cell_size=1.0,
+    )
+    assert grid.elevation_at(1.0, 0.0) == pytest.approx(100.0)
+    with pytest.raises(ValueError):
+        ElevationGrid(
+            elevations=((0.0, 100.0), (0.0, 0.0)),
+            origin_x=float("inf"),
+            cell_size=1.0,
+        )
+
+
 def test_elevation_at_rejects_non_finite_xy() -> None:
     grid = ElevationGrid(
         elevations=((0.0, 100.0), (0.0, 0.0)),
