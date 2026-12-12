@@ -16,6 +16,12 @@ def test_rejects_zero_capacity_and_enforces_limit() -> None:
     queue.enqueue(_pkt(1, QosPriority.COMMAND, 4))
     with pytest.raises(OverflowError):
         queue.enqueue(_pkt(2, QosPriority.COMMAND, 4))
+    assert len(queue) == 1
+
+
+def test_rejects_non_finite_max_per_class() -> None:
+    with pytest.raises(ValueError):
+        MeshQosQueue(float("nan"))
 
 
 def test_strict_priority_dequeue_order() -> None:
