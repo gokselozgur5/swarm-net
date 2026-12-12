@@ -336,6 +336,7 @@ def _point_to_segment_distance(px: float, py: float, ax: float, ay: float, bx: f
     _require_finite(py, "py")
     _require_finite(ax, "ax")
     _require_finite(ay, "ay")
+    _require_finite(bx, "bx")
     dx, dy = bx - ax, by - ay
     len_sq = dx * dx + dy * dy
     if len_sq <= 1e-12:
