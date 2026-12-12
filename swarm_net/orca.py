@@ -128,6 +128,8 @@ def clamp_velocity_3d(
     _require_finite_vec3(pref_vel, "pref_vel")
     cfg = config or OrcaConfig()
     v = _clamp_speed(pref_vel, cfg.max_speed)
+    if not math.isfinite(cfg.agent_radius):
+        raise ValueError("agent_radius must be finite")
     for pos_other, vel_other in neighbors:
         _require_finite_vec3(pos_other, "pos_other")
         _require_finite_vec3(vel_other, "vel_other")
