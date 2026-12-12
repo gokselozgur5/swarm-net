@@ -804,40 +804,40 @@ pub mod runway_takeoff_roll;
 pub use gps_spoof_detector::{
     is_valid_sample, GpsSample, GpsSpoofDetector, SpoofConfig, SpoofStatus,
 };
-pub mod swarm_kpi;
+pub mod safe_landing_scorer;
 pub use fec_packet_recovery::{FecConfig, FecError};
 
-pub mod swarm_auction_v2;
+pub mod sar_grid;
 pub use acoustic_ranging_3d::{AnchorMeasurement3d, RangingConfig3d};
-pub mod vec3;
+pub mod sar_probability_map;
 pub use boids_flocking_3d::{BoidState3d, BoidsConfig3d};
 
-pub mod wind_estimator_ekf;
+pub mod sar_sweep;
 pub use wind_estimator_ekf::{
     WindConfig, WindEstimatorEkf, WindSample as EkfWindSample, WindState,
 };
 
-pub mod welford_online_stats;
+pub mod savitzky_golay_smooth;
 pub use formation_leader_elect::{
     elect_formation_leader, is_valid_candidate, score_candidate, ElectionResult, ElectionWeights,
     LeaderCandidate,
 };
-pub mod swarm_quarantine;
+pub mod sbus_rc_decoder;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod sim;
+pub mod scalar_kalman_filter;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
-pub mod tcas_resolution_advisory;
-pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
-pub mod token_bucket_shaper;
-pub mod token_ring_barrier;
-pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
 pub mod schmitt_trigger_latch;
+pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
+pub mod second_order_lpf;
+pub mod servo_slew_limiter;
+pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
+pub mod setpoint_feedforward;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
-pub mod waypoint_loiter_orbit;
+pub mod sim;
 pub use waypoint_loiter_orbit::{
     compute_loiter_orbit, LoiterOrbitCommand, LoiterOrbitConfig, LoiterOrbitError, OrbitDirection,
 };
-pub mod vision;
+pub mod slam_2d;
 pub use rf_fresnel_clearance::{FresnelConfig, FresnelError, FresnelResult};
 pub mod terrain_los_occlusion;
 pub use terrain_los_occlusion::{
@@ -876,7 +876,7 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod slam_2d;
+pub mod vision;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
 pub mod slope_hazard_detector;
 pub use camera_ground_footprint::{
@@ -890,7 +890,7 @@ pub use quad_motor_mixer::{
 pub mod utm_corridor_booking;
 pub mod vio;
 pub mod swarm_consensus_raft;
-pub mod safe_landing_scorer;
+pub mod swarm_kpi;
 pub mod sun_heading;
 pub mod tether_winch;
 pub mod telemetry;
@@ -903,7 +903,7 @@ pub use wind_gust_detector::{
 };
 pub mod waypoint_radius_check;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod sar_probability_map;
+pub mod vec3;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
@@ -918,8 +918,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod second_order_lpf;
-pub mod servo_slew_limiter;
+pub mod token_bucket_shaper;
+pub mod token_ring_barrier;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod wind_gust_rejector;
 pub use dronecan_crc_frame::{
@@ -958,12 +958,12 @@ pub mod thermal_drift_table;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod sar_grid;
+pub mod swarm_auction_v2;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod setpoint_feedforward;
+pub mod tcas_resolution_advisory;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
@@ -977,7 +977,7 @@ pub use circuit_breaker_fsm::{
 };
 pub mod spectrum_radar;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
-pub mod savitzky_golay_smooth;
+pub mod welford_online_stats;
 pub use savitzky_golay_smooth::{
     savitzky_golay_smooth, validate_savgol_inputs, SavgolError, SavgolResult, SavgolWindow,
 };
@@ -1042,7 +1042,7 @@ pub mod touchdown_land_detector;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod sbus_rc_decoder;
+pub mod swarm_quarantine;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
@@ -1058,11 +1058,11 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod scalar_kalman_filter;
+pub mod waypoint_loiter_orbit;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
-pub mod sar_sweep;
+pub mod wind_estimator_ekf;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
