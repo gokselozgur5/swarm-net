@@ -1,7 +1,7 @@
 //! 3-axis camera gimbal stabilization and ENU target-lock primitives.
 
 use crate::vec3::Vec3;
-use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::f64::consts::{PI, TAU};
 
 /// Errors returned by gimbal stabilization and target-lock operations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,10 +175,10 @@ impl Mat3 {
         let m = self.0;
         let sp = m[2][0].clamp(-1.0, 1.0);
         let pitch_rad = sp.asin();
-        if (1.0 - sp.abs()) < 1e-9 {
+        if pitch_rad.cos().abs() <= 1e-7 {
             return EulerAngles {
                 roll_rad: 0.0,
-                pitch_rad: sp.signum() * FRAC_PI_2,
+                pitch_rad,
                 yaw_rad: (-m[0][1]).atan2(m[1][1]),
             };
         }
@@ -436,7 +436,7 @@ impl GimbalStabilizer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::f64::consts::FRAC_PI_4;
+    use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
     #[test]
     fn validation_rejects_non_finite_and_invalid_bounds() {
