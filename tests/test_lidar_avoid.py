@@ -3,7 +3,12 @@
 import math
 import pytest
 
-from swarm_net.lidar_avoid import LaserScan, bin_sectors, compute_repulsive_field
+from swarm_net.lidar_avoid import (
+    LaserScan,
+    SectorBin,
+    bin_sectors,
+    compute_repulsive_field,
+)
 
 
 def test_bin_sectors_filters_invalid_and_picks_minimum() -> None:
@@ -84,6 +89,25 @@ def test_range_max_must_be_finite() -> None:
     sectors = bin_sectors(far, num_sectors=4)
     assert len(sectors) == 4
     assert all(math.isinf(sector.min_range) for sector in sectors)
+
+
+def test_influence_radius_must_be_finite() -> None:
+    """A non-finite influence_radius is rejected; a finite radius still gates range."""
+    outside = compute_repulsive_field(
+        [SectorBin(0, 0.0, 10.0)], influence_radius=3.0, gain=1.0
+    )
+    assert (outside.x, outside.y, outside.z) == (0.0, 0.0, 0.0)
+    inside = compute_repulsive_field(
+        [SectorBin(0, 0.0, 1.0)], influence_radius=3.0, gain=1.0
+    )
+    assert inside.x == -0.6666666666666667
+    assert (inside.y, inside.z) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="influence_radius must be finite"):
+        compute_repulsive_field(
+            [SectorBin(0, 0.0, 10.0)],
+            influence_radius=float("nan"),
+            gain=1.0,
+        )
 
 
 def test_invalid_parameters_raise() -> None:
