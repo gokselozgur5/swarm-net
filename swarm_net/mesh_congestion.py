@@ -86,6 +86,8 @@ def validate_congestion_config(cfg: CongestionConfig) -> None:
         raise ValueError("burst_bytes must be finite and positive")
     if not math.isfinite(cfg.max_queue_bytes):
         raise ValueError("max_queue_bytes must be finite")
+    if not math.isfinite(cfg.max_queue_packets):
+        raise ValueError("max_queue_packets must be finite")
     if cfg.max_queue_packets < 1 or cfg.max_queue_bytes < 1:
         raise ValueError("queue limits must be positive integers")
 
