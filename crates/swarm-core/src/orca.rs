@@ -30,7 +30,6 @@ fn cross(a: Vec3, b: Vec3) -> Vec3 {
     )
 }
 
-#[allow(dead_code)]
 fn lp1(
     planes: &[Plane],
     plane_no: usize,
@@ -82,7 +81,6 @@ fn lp1(
     true
 }
 
-#[allow(dead_code)]
 fn lp2(
     planes: &[Plane],
     plane_no: usize,
@@ -144,6 +142,72 @@ fn lp2(
     true
 }
 
+fn lp3(planes: &[Plane], radius: f64, opt: Vec3, direction_opt: bool, result: &mut Vec3) -> usize {
+    if direction_opt {
+        *result = opt.scale(radius);
+    } else if opt.dot(opt) > radius * radius {
+        let n = opt.norm();
+        *result = if n > 1e-12 {
+            opt.scale(radius / n)
+        } else {
+            Vec3::new(0.0, 0.0, 0.0)
+        };
+    } else {
+        *result = opt;
+    }
+    for (i, plane) in planes.iter().enumerate() {
+        if plane.normal.dot(plane.point.sub(*result)) > 0.0 {
+            let previous = *result;
+            if !lp2(planes, i, radius, opt, direction_opt, result) {
+                *result = previous;
+                return i;
+            }
+        }
+    }
+    planes.len()
+}
+
+fn lp4(planes: &[Plane], begin: usize, radius: f64, result: &mut Vec3) {
+    let mut distance = 0.0;
+    for i in begin..planes.len() {
+        if planes[i].normal.dot(planes[i].point.sub(*result)) <= distance {
+            continue;
+        }
+        let mut projected = Vec::new();
+        for earlier in planes.iter().take(i) {
+            let crossed = cross(earlier.normal, planes[i].normal);
+            let mut plane = Plane {
+                point: Vec3::new(0.0, 0.0, 0.0),
+                normal: Vec3::new(0.0, 0.0, 0.0),
+            };
+            if crossed.dot(crossed) <= LP_EPS {
+                if planes[i].normal.dot(earlier.normal) > 0.0 {
+                    continue;
+                }
+                plane.point = planes[i].point.add(earlier.point).scale(0.5);
+            } else {
+                let line_normal = cross(crossed, planes[i].normal);
+                let denom = line_normal.dot(earlier.normal);
+                let along = earlier.point.sub(planes[i].point).dot(earlier.normal) / denom;
+                plane.point = planes[i].point.add(line_normal.scale(along));
+            }
+            let normal = earlier.normal.sub(planes[i].normal);
+            let n = normal.norm();
+            plane.normal = if n > 1e-12 {
+                normal.scale(1.0 / n)
+            } else {
+                normal
+            };
+            projected.push(plane);
+        }
+        let previous = *result;
+        if lp3(&projected, radius, planes[i].normal, true, result) < projected.len() {
+            *result = previous;
+        }
+        distance = planes[i].normal.dot(planes[i].point.sub(*result));
+    }
+}
+
 /// Compute a collision-avoiding velocity using 3D ORCA half-plane projection.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
     if !agent.max_speed.is_finite() || agent.max_speed <= 0.0 {
@@ -160,7 +224,7 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
     } else {
         1e-3
     };
-    let mut planes = Vec::with_capacity(neighbors.len());
+    let mut planes: Vec<Plane> = Vec::with_capacity(neighbors.len());
     let cut_plane = |rel_pos: Vec3, rel_vel: Vec3, dir: Vec3, min_sep: f64, inv_t: f64| {
         let w = rel_vel.sub(rel_pos.scale(inv_t));
         let w_len = w.norm();
@@ -209,18 +273,23 @@ pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> 
         } else {
             cut_plane(rel_pos, rel_vel, dir, min_sep, 1.0 / tau.min(0.1))
         };
-        planes.push((agent.vel.add(u.scale(0.5)), normal));
+        planes.push(Plane {
+            point: agent.vel.add(u.scale(0.5)),
+            normal,
+        });
     }
-    let mut v = agent.pref_vel;
-    for _ in 0..4 {
-        for &(point, normal) in &planes {
-            let d = v.sub(point).dot(normal);
-            if d < 0.0 {
-                v = v.sub(normal.scale(d));
-            }
-        }
+    let mut velocity = Vec3::new(0.0, 0.0, 0.0);
+    let failed = lp3(
+        &planes,
+        agent.max_speed,
+        agent.pref_vel,
+        false,
+        &mut velocity,
+    );
+    if failed < planes.len() {
+        lp4(&planes, failed, agent.max_speed, &mut velocity);
     }
-    v.clamp_norm(agent.max_speed)
+    velocity
 }
 
 #[cfg(test)]
