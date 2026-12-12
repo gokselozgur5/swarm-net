@@ -116,6 +116,20 @@ mod tests {
     }
 
     #[test]
+    fn tiny_negative_declination_wraps_north_to_zero() {
+        let c = TiltCompCompass::new(TiltCompConfig {
+            declination_rad: -1e-16,
+            min_horiz_norm: 1e-6,
+        });
+        let heading = c
+            .estimate([1.0, 0.0, 0.0], 0.0, 0.0)
+            .unwrap()
+            .heading_rad;
+        assert_eq!(heading, 0.0);
+        assert!(heading < TAU);
+    }
+
+    #[test]
     fn declination_and_error_guards() {
         let c = TiltCompCompass::new(TiltCompConfig {
             declination_rad: -0.2,
