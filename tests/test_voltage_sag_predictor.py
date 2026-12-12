@@ -37,3 +37,9 @@ def test_rejects_invalid_config() -> None:
         predict_sag(22.0, 10.0, SagConfig(cell_count=0))
     with pytest.raises(ValueError):
         predict_sag(22.0, 10.0, SagConfig(internal_resistance_ohm=-0.01))
+
+
+def test_nan_cell_count_rejected_finite_cap_locked() -> None:
+    assert predict_sag(20.0, 0.0).safe_throttle_cap == 0.10000000000000142
+    with pytest.raises(ValueError):
+        predict_sag(20.0, 0.0, SagConfig(cell_count=float("nan")))
