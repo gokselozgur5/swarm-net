@@ -33,6 +33,14 @@ def test_five_point_double_spike_rejection() -> None:
     assert flt.update(5.2) == 5.1
 
 
+def test_four_samples_use_the_even_median() -> None:
+    flt = Median3Filter(window=5)
+    flt.update(0.0)
+    flt.update(0.0)
+    flt.update(10.0)
+    assert flt.update(10.0) == 5.0
+
+
 def test_reset_clears_history() -> None:
     flt = Median3Filter(window=3)
     flt.update(12.0)
