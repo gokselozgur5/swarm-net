@@ -132,3 +132,20 @@ def test_reserve_next_rejects_non_finite_now_s() -> None:
     assert reserved.start_s == 10.0
     assert reserved.ready_at_s == 1845.0
     assert reserved.charge_time_s == 1800.0
+
+
+def test_release_pad_rejects_non_finite_completed_at_s() -> None:
+    sched = DockScheduler(["p1"])
+    sched.enqueue(TurnaroundRequest("u", 20.0))
+    sched.reserve_next(0.0)
+    pad = sched.pads["p1"]
+    held = pad.available_at_s
+    with pytest.raises(ValueError, match="completed_at_s must be finite"):
+        sched.release_pad("p1", math.nan)
+    assert (pad.reserved_uav_id, pad.available_at_s) == ("u", held)
+    sched.release_pad("p1")
+    assert (pad.reserved_uav_id, pad.available_at_s) == (None, held)
+    sched.enqueue(TurnaroundRequest("u", 20.0))
+    sched.reserve_next(0.0)
+    sched.release_pad("p1", 50.0)
+    assert (pad.reserved_uav_id, pad.available_at_s) == (None, 50.0)
