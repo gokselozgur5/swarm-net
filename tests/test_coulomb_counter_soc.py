@@ -56,3 +56,13 @@ def test_rest_blend_rejects_negative_rest_current() -> None:
     negative = CoulombCounter(replace(CoulombCounterConfig(), rest_current_a=-1.0), 1.0)
     with pytest.raises(ValueError, match="rest_current_a must be non-negative"):
         negative.step(0.0, 1.0, 0.5)
+
+
+def test_rest_blend_rejects_negative_ocv_blend_alpha() -> None:
+    locked = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, 0.5)
+    assert locked == 0.9249999999999999
+    zero = CoulombCounter(replace(CoulombCounterConfig(), ocv_blend_alpha=0.0), 1.0)
+    assert zero.step(0.0, 1.0, 0.5) == 1.0
+    negative = CoulombCounter(replace(CoulombCounterConfig(), ocv_blend_alpha=-1.0), 1.0)
+    with pytest.raises(ValueError, match="ocv_blend_alpha must be non-negative"):
+        negative.step(0.0, 1.0, 0.5)
