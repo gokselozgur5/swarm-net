@@ -53,6 +53,8 @@ def _cut_plane(
 ) -> tuple[Vec3, Vec3]:
     w = _sub(rel_vel, _scale(rel_pos, inv_t))
     w_len = _norm(w)
+    if 0.0 < w_len <= 1e-12:
+        raise ValueError("w length must exceed 1e-12")
     normal = _scale(w, 1.0 / w_len) if w_len > 1e-12 else _scale(direction, -1.0)
     return normal, _scale(normal, min_sep * inv_t - w_len)
 
