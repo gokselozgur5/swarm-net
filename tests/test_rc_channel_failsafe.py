@@ -6,6 +6,7 @@ import pytest
 from swarm_net.rc_channel_failsafe import (
     RcFailsafeConfig,
     evaluate_rc_failsafe,
+    normalize_pwm,
     validate_config,
 )
 
@@ -39,3 +40,13 @@ def test_normalizes_valid_channels_into_unit_range() -> None:
     assert out.throttle_norm == pytest.approx(0.0)
     assert out.roll_norm == pytest.approx(1.0)
     assert out.pitch_norm == pytest.approx(-1.0)
+
+
+def test_normalize_pwm_rejects_nan_and_keeps_finite_sticks() -> None:
+    cfg = RcFailsafeConfig()
+    with pytest.raises(ValueError, match="pwm_us must be finite"):
+        normalize_pwm(float("nan"), cfg)
+    assert normalize_pwm(1500.0, cfg) == pytest.approx(0.0)
+    assert normalize_pwm(1000.0, cfg) == pytest.approx(-1.0)
+    assert normalize_pwm(2000.0, cfg) == pytest.approx(1.0)
+    assert normalize_pwm(2500.0, cfg) == pytest.approx(1.0)
