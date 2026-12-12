@@ -228,3 +228,22 @@ def test_strobe_rejects_positive_dark_level_below_contrast_floor() -> None:
     zero_dark = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=1.0)
     zero_frames = decode_strobe_stream(zero_dark, cfg)
     assert len(zero_frames) == 1 and zero_frames[0].beacon_id == 90
+
+
+def test_strobe_rejects_zero_dark_level_under_contrast_floor() -> None:
+    cfg = StrobeConfig(bit_period_s=0.02, id_bits=8, parity_bit=True)
+    nominal = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.05, high_intensity=1.0)
+    frames = decode_strobe_stream(nominal, cfg)
+    assert len(frames) == 1 and frames[0].beacon_id == 90
+    for high in (1e-12, 1e-9):
+        buried = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=high)
+        with pytest.raises(
+            ValueError, match="zero dark level needs a bright pulse above the contrast floor"
+        ):
+            decode_strobe_stream(buried, cfg)
+    at_floor = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=1.5e-9)
+    floor_frames = decode_strobe_stream(at_floor, cfg)
+    assert len(floor_frames) == 1 and floor_frames[0].beacon_id == 90
+    bright = encode_strobe_samples(0x5A, 200.0, cfg, low_intensity=0.0, high_intensity=1.0)
+    bright_frames = decode_strobe_stream(bright, cfg)
+    assert len(bright_frames) == 1 and bright_frames[0].beacon_id == 90
