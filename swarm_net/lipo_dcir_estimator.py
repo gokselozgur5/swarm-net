@@ -74,6 +74,8 @@ class LipoDcirEstimator:
             raise ValueError("min_delta_i_a must be positive")
         if self._config.degraded_ratio > self._config.critical_ratio:
             raise ValueError("DCIR health ratios must be ordered")
+        if self._config.baseline_dcir_ohm <= 0.0:
+            raise ValueError("baseline_dcir_ohm must be positive")
         r_sample = self._valid_step(delta_v, delta_i)
         if r_sample is None:
             return None
