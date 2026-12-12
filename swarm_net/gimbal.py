@@ -13,6 +13,8 @@ def wrap_angle(angle_rad: float) -> float:
 
 def clamp(value: float, low: float, high: float) -> float:
     """Clamp value to [low, high]."""
+    if not (math.isfinite(value) and math.isfinite(low) and math.isfinite(high)):
+        raise ValueError("clamp bounds must be finite")
     return max(low, min(high, value))
 
 
