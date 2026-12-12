@@ -1,5 +1,7 @@
 """Unit tests for autonomous charging pad queue and precision landing."""
 
+import math
+
 import pytest
 
 from swarm_net.charging_dock import ChargingDockQueue, LandingPose, PadState
@@ -56,3 +58,37 @@ def test_refresh_cannot_reserve_a_second_pad(pose: LandingPose | None) -> None:
     assert dock.assign_next() is None
     dock.enqueue("a", 20, 3)
     assert dock.assign_next() == ("p1", "a")
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"max_pos_m": math.nan},
+        {"max_pos_m": math.inf},
+        {"max_pos_m": -math.inf},
+        {"max_pos_m": -0.01},
+        {"max_yaw_deg": math.nan},
+        {"max_yaw_deg": math.inf},
+        {"max_yaw_deg": -math.inf},
+        {"max_yaw_deg": -1.0},
+    ],
+)
+def test_non_finite_or_negative_landing_tolerance_raises(kwargs: dict[str, float]) -> None:
+    with pytest.raises(ValueError):
+        ChargingDockQueue(["p"], **kwargs)
+
+
+def test_zero_tolerance_lands_exact_center() -> None:
+    dock = ChargingDockQueue(["p"], max_pos_m=0.0, max_yaw_deg=0.0)
+    dock.enqueue("u", 20, 0)
+    pad_id, drone_id = dock.assign_next()
+    assert dock.attempt_landing(pad_id, drone_id, LandingPose(0, 0, 0)) is True
+    assert dock.pads[pad_id].state == PadState.CHARGING
+
+
+def test_default_tolerance_lands_centered_pose() -> None:
+    dock = ChargingDockQueue(["p"])
+    dock.enqueue("u", 20, 0)
+    pad_id, drone_id = dock.assign_next()
+    assert dock.attempt_landing(pad_id, drone_id, LandingPose(0, 0, 0)) is True
+    assert dock.pads[pad_id].state == PadState.CHARGING
