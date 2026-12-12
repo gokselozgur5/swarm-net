@@ -64,6 +64,12 @@ class HealthMonitor:
         self._clock: Callable[[], float] = time.monotonic if clock is None else clock
         self._subsystems: dict[str, SubsystemStatus] = {}
 
+    def _read_clock(self) -> float:
+        now = self._clock()
+        if not math.isfinite(now):
+            raise ValueError("clock must be finite")
+        return now
+
     def register(self, config: SubsystemConfig) -> None:
         """Register a subsystem. An identical configuration leaves status unchanged.
 
@@ -79,7 +85,7 @@ class HealthMonitor:
                     f"subsystem {config.name!r} is already registered with a different configuration"
                 )
             return
-        now = self._clock()
+        now = self._read_clock()
         self._subsystems[config.name] = SubsystemStatus(config=config, last_heartbeat=now)
 
     def heartbeat(self, name: str, degraded: bool = False) -> None:
@@ -87,12 +93,13 @@ class HealthMonitor:
         status = self._subsystems.get(name)
         if status is None:
             raise KeyError(f"Unknown subsystem: {name}")
-        status.last_heartbeat = self._clock()
+        now = self._read_clock()
+        status.last_heartbeat = now
         status.state = HealthState.DEGRADED if degraded else HealthState.NOMINAL
 
     def evaluate(self) -> tuple[dict[str, HealthState], FailsafeAction]:
         """Evaluate all subsystems and return states plus highest-severity failsafe action."""
-        now = self._clock()
+        now = self._read_clock()
         states: dict[str, HealthState] = {}
         worst_action = FailsafeAction.NONE
         for name, status in self._subsystems.items():
