@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -64,6 +65,8 @@ def plan_partition_merge(
         members.sort()
         components.append(SubSwarm(leader_id=members[0], members=members))
     components.sort(key=lambda c: (-len(c.members), c.leader_id))
+    if not math.isfinite(cfg.max_components):
+        raise ValueError("max_components must be finite")
     components = components[: max(1, cfg.max_components)]
     primary = components[0].leader_id
     rejoin_targets = [(c.leader_id, primary) for c in components[1:]]
