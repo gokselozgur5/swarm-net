@@ -73,6 +73,9 @@ def score_candidate(
     if not feasible:
         return LandingScore(id=candidate.id, score=0.0, feasible=False)
 
+    if cfg.min_clearance_m * 2.0 < 1.0:
+        raise ValueError("min_clearance_m must be at least 0.5")
+
     slope_score = _clamp01(1.0 - candidate.slope_deg / cfg.max_slope_deg)
     rough_score = _clamp01(1.0 - candidate.roughness_m / cfg.max_roughness_m)
     clear_score = _clamp01(candidate.clearance_m / max(cfg.min_clearance_m * 2.0, 1.0))
