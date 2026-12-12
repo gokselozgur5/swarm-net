@@ -90,6 +90,13 @@ def test_gravity_residual_rejects_non_finite_gravity() -> None:
         gravity_residual(AccelSample(0.0, 0.0, 9.81), float("nan"))
 
 
+def test_gravity_residual_rejects_non_finite_sample() -> None:
+    """A NaN sample component must not turn the residual into NaN."""
+    assert gravity_residual(AccelSample(0.0, 0.0, 9.81), 9.81) == 0.0
+    with pytest.raises(ValueError):
+        gravity_residual(AccelSample(float("nan"), 0.0, 9.81), 9.81)
+
+
 def test_correct_rejects_non_finite_bias() -> None:
     """A NaN bias must not subtract into a NaN corrected axis."""
     finite = correct(
