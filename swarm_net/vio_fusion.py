@@ -96,6 +96,8 @@ class VioFusionFilter:
 
         if imu_speed >= self._cfg.min_speed and vio_norm > 1e-6:
             inst_scale = _clamp(imu_norm / vio_norm, self._cfg.min_scale, self._cfg.max_scale)
+            if not math.isfinite(self._cfg.scale_alpha):
+                raise ValueError("scale_alpha must be finite")
             alpha_s = self._cfg.scale_alpha * conf
             self._scale = (1.0 - alpha_s) * self._scale + alpha_s * inst_scale
 
