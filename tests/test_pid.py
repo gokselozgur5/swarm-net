@@ -80,3 +80,9 @@ def test_non_finite_ki_raises_and_default_step_stays_one() -> None:
     with pytest.raises(ValueError):
         PIDGains(ki=float("nan"))
     assert AxisPID(PIDGains()).update(1.0, 0.0, 1.0) == pytest.approx(1.0)
+
+
+def test_non_finite_kd_raises_and_default_step_stays_one() -> None:
+    with pytest.raises(ValueError):
+        PIDGains(kd=float("nan"))
+    assert AxisPID(PIDGains()).update(1.0, 0.0, 1.0) == pytest.approx(1.0)
