@@ -49,7 +49,11 @@ pub fn adaptive_lookahead(
             "speed must be finite and non-negative",
         ));
     }
-    if !cfg.min_lookahead_m.is_finite()
+    if !cfg.base_lookahead_m.is_finite()
+        || !cfg.lookahead_gain_s.is_finite()
+        || !cfg.min_lookahead_m.is_finite()
+        || !cfg.max_lookahead_m.is_finite()
+        || !cfg.max_curvature.is_finite()
         || cfg.min_lookahead_m <= 0.0
         || cfg.max_lookahead_m < cfg.min_lookahead_m
         || cfg.max_curvature <= 0.0
