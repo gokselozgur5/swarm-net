@@ -195,6 +195,17 @@ def test_remaining_flight_time_rejects_negative_current() -> None:
         BatteryModel(BatteryConfig()).remaining_flight_time_s(-1.0)
 
 
+def test_remaining_flight_time_rejects_soc_below_reserve() -> None:
+    battery = BatteryModel(BatteryConfig())
+    battery.state.soc = 0.2
+    assert battery.remaining_flight_time_s(1.0) == 1872.0
+    battery.state.soc = 0.1
+    assert battery.remaining_flight_time_s(1.0) == 0.0
+    battery.state.soc = 0.05
+    with pytest.raises(ValueError, match="soc must be at least reserve_soc"):
+        battery.remaining_flight_time_s(1.0)
+
+
 def test_should_rth_rejects_negative_return_time() -> None:
     battery = BatteryModel()
     assert battery.should_rth(1.0) is False
