@@ -122,3 +122,19 @@ def test_non_finite_rth_reserve_raises() -> None:
     assert should_trigger_rth(high) is False
     dead = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, alive=False)
     assert should_trigger_rth(dead) is True
+
+
+def test_non_finite_handoff_margin_raises() -> None:
+    current = EnergyNode("cur", Vec3(0.0, 0.0, 0.0), 500.0, home=Vec3(0.0, 0.0, 0.0))
+    candidate = EnergyNode("b", Vec3(100.0, 0.0, 0.0), 500.0, home=Vec3(100.0, 0.0, 0.0))
+    target = Vec3(110.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        select_handoff_candidate(
+            current,
+            target,
+            [candidate],
+            cfg=EnergyRouterConfig(min_handoff_margin_wh=float("nan")),
+        )
+    assert select_handoff_candidate(current, target, [candidate]) == "b"
+    dead = EnergyNode("dead", Vec3(100.0, 0.0, 0.0), 500.0, home=Vec3(100.0, 0.0, 0.0), alive=False)
+    assert select_handoff_candidate(current, target, [dead]) is None
