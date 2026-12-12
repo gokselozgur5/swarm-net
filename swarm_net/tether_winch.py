@@ -91,6 +91,11 @@ def compute_wind_drag_n(
         raise ValueError("wind_mps components must be finite")
     if paid_out_length_m <= 0.0:
         return 0.0
+    if not all(
+        math.isfinite(v)
+        for v in (anchor.x, anchor.y, anchor.z, drone_pos.x, drone_pos.y, drone_pos.z)
+    ):
+        raise ValueError("anchor and drone_pos components must be finite")
     dx, dy, dz = drone_pos.x - anchor.x, drone_pos.y - anchor.y, drone_pos.z - anchor.z
     chord = math.sqrt(dx * dx + dy * dy + dz * dz)
     wind_sq = wind_mps.x ** 2 + wind_mps.y ** 2 + wind_mps.z ** 2
