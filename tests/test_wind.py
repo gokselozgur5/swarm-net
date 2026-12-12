@@ -68,3 +68,20 @@ def test_drift_compensator_rejects_non_finite_gain() -> None:
         DriftCompensator(field, float("nan")).compensate_velocity(
             Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
         )
+
+
+def test_drift_compensator_rejects_non_finite_speed_cap() -> None:
+    finite_field = WindField(
+        WindConfig(base_wind=Vec3(4.0, 0.0, 0.0), max_compensation_speed=15.0)
+    )
+    finite = DriftCompensator(finite_field, 0.5).compensate_velocity(
+        Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+    )
+    assert finite.x == 8.0
+    nan_field = WindField(
+        WindConfig(base_wind=Vec3(4.0, 0.0, 0.0), max_compensation_speed=float("nan"))
+    )
+    with pytest.raises(ValueError, match="finite"):
+        DriftCompensator(nan_field, 0.5).compensate_velocity(
+            Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+        )
