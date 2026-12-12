@@ -75,3 +75,10 @@ def test_fresnel_clearance_rejects_non_finite_min_ratio():
     assert fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9, 0.6) is True
     with pytest.raises(ValueError):
         fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9, float("nan"))
+
+
+def test_snr_rejects_non_finite_noise_figure():
+    snr = snr_link_budget_db(20, 2, 2, 1000, 2.4e9, 1e6, 5.0)
+    assert snr == 32.9479919438845
+    with pytest.raises(ValueError):
+        snr_link_budget_db(20, 2, 2, 1000, 2.4e9, 1e6, float("nan"))
