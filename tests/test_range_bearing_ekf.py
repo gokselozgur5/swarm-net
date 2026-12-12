@@ -3,7 +3,12 @@
 import math
 import pytest
 
-from swarm_net.range_bearing_ekf import EkfState2D, RangeBearingMeas, update_range_bearing
+from swarm_net.range_bearing_ekf import (
+    EkfState2D,
+    RangeBearingMeas,
+    update_range_bearing,
+    wrap_angle,
+)
 
 
 def _base_state() -> EkfState2D:
@@ -24,6 +29,16 @@ def test_bearing_wrap_across_pi() -> None:
     m = RangeBearingMeas(-5.0, 0.0, 5.0, -math.pi + 0.05, 0.1, 0.01)
     nxt = update_range_bearing(s, m)
     assert 0.0 < nxt.y < 0.5
+
+
+def test_wrap_angle_rejects_non_finite_and_keeps_closed_pi() -> None:
+    assert wrap_angle(math.pi) == math.pi
+    assert wrap_angle(-math.pi) == math.pi
+    assert wrap_angle(0.0) == 0.0
+    with pytest.raises(ValueError, match="angle must be finite"):
+        wrap_angle(float("nan"))
+    with pytest.raises(ValueError, match="angle must be finite"):
+        wrap_angle(float("inf"))
 
 
 def test_guards_reject_invalid_inputs() -> None:
