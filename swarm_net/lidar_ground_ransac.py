@@ -28,6 +28,8 @@ def fit_plane_triplet(
     ny = ab[2] * ac[0] - ab[0] * ac[2]
     nz = ab[0] * ac[1] - ab[1] * ac[0]
     norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if 0.0 < norm <= 1e-12:
+        raise ValueError("triangle norm must exceed 1e-12")
     if norm <= 1e-12:
         return None
     sign = -1.0 if nz < 0.0 else 1.0
