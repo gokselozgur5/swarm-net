@@ -71,6 +71,8 @@ class DriftCompensator:
             raise ValueError("gain must be finite")
         if gain < 0.0:
             raise ValueError("gain must be non-negative")
+        if gain > 1.0:
+            raise ValueError("gain must not exceed 1")
         self.field = field
         self.gain = max(0.0, min(gain, 1.0))
 
