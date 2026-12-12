@@ -179,6 +179,8 @@ def window_used_airtime_s(records: Sequence[TxRecord], now_s: float, window_s: f
 
 def prune_expired_records(records: Sequence[TxRecord], now_s: float, window_s: float) -> List[TxRecord]:
     """Keep only TX records that still overlap or follow the sliding window."""
+    if not math.isfinite(now_s):
+        raise ValueError("now_s must be finite")
     cutoff_s = now_s - window_s
     return [rec for rec in records if rec.end_s > cutoff_s]
 
