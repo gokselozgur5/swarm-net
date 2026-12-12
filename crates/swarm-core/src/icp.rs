@@ -226,4 +226,14 @@ mod tests {
         let p = vec![Point2D { x: 0.0, y: 0.0 }];
         assert!(find_correspondences(&p, &p, -1.0).is_empty());
     }
+
+    #[test]
+    fn find_correspondences_keeps_first_on_equal_distance() {
+        let source = vec![Point2D { x: 0.0, y: 0.0 }];
+        let target = vec![Point2D { x: 1.0, y: 0.0 }, Point2D { x: -1.0, y: 0.0 }];
+        let pairs = find_correspondences(&source, &target, 1.0);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].1.x, 1.0);
+        assert_eq!(pairs[0].1.y, 0.0);
+    }
 }
