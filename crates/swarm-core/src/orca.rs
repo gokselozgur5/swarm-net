@@ -14,6 +14,136 @@ fn finite_vec(v: Vec3) -> bool {
     v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
 }
 
+const LP_EPS: f64 = 1e-5;
+
+#[derive(Clone, Copy)]
+struct Plane {
+    point: Vec3,
+    normal: Vec3,
+}
+
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3::new(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x,
+    )
+}
+
+#[allow(dead_code)]
+fn lp1(
+    planes: &[Plane],
+    plane_no: usize,
+    line_point: Vec3,
+    line_dir: Vec3,
+    radius: f64,
+    opt: Vec3,
+    direction_opt: bool,
+    result: &mut Vec3,
+) -> bool {
+    let dot = line_point.dot(line_dir);
+    let discriminant = dot * dot + radius * radius - line_point.dot(line_point);
+    if discriminant < 0.0 {
+        return false;
+    }
+    let root = discriminant.sqrt();
+    let mut t_left = -dot - root;
+    let mut t_right = -dot + root;
+    for plane in planes.iter().take(plane_no) {
+        let numerator = plane.point.sub(line_point).dot(plane.normal);
+        let denominator = line_dir.dot(plane.normal);
+        if denominator * denominator <= LP_EPS {
+            if numerator > 0.0 {
+                return false;
+            }
+            continue;
+        }
+        let t = numerator / denominator;
+        if denominator >= 0.0 {
+            t_left = t_left.max(t);
+        } else {
+            t_right = t_right.min(t);
+        }
+        if t_left > t_right {
+            return false;
+        }
+    }
+    let t = if direction_opt {
+        if opt.dot(line_dir) > 0.0 {
+            t_right
+        } else {
+            t_left
+        }
+    } else {
+        let closest = line_dir.dot(opt.sub(line_point));
+        closest.clamp(t_left, t_right)
+    };
+    *result = line_point.add(line_dir.scale(t));
+    true
+}
+
+#[allow(dead_code)]
+fn lp2(
+    planes: &[Plane],
+    plane_no: usize,
+    radius: f64,
+    opt: Vec3,
+    direction_opt: bool,
+    result: &mut Vec3,
+) -> bool {
+    let plane = planes[plane_no];
+    let plane_dist = plane.point.dot(plane.normal);
+    let radius_sq = radius * radius;
+    if plane_dist * plane_dist > radius_sq {
+        return false;
+    }
+    let plane_radius_sq = radius_sq - plane_dist * plane_dist;
+    let center = plane.normal.scale(plane_dist);
+    if direction_opt {
+        let projected = opt.sub(plane.normal.scale(opt.dot(plane.normal)));
+        let length_sq = projected.dot(projected);
+        *result = if length_sq <= LP_EPS {
+            center
+        } else {
+            center.add(projected.scale((plane_radius_sq / length_sq).sqrt()))
+        };
+    } else {
+        *result = opt.add(plane.normal.scale(plane.point.sub(opt).dot(plane.normal)));
+        if result.dot(*result) > radius_sq {
+            let radial = result.sub(center);
+            let length_sq = radial.dot(radial);
+            *result = center.add(radial.scale((plane_radius_sq / length_sq).sqrt()));
+        }
+    }
+    for (i, earlier) in planes.iter().enumerate().take(plane_no) {
+        if earlier.normal.dot(earlier.point.sub(*result)) <= 0.0 {
+            continue;
+        }
+        let crossed = cross(earlier.normal, plane.normal);
+        if crossed.dot(crossed) <= LP_EPS {
+            return false;
+        }
+        let direction = crossed.scale(1.0 / crossed.norm());
+        let line_normal = cross(direction, plane.normal);
+        let denom = line_normal.dot(earlier.normal);
+        let along = earlier.point.sub(plane.point).dot(earlier.normal) / denom;
+        let line_point = plane.point.add(line_normal.scale(along));
+        if !lp1(
+            planes,
+            i,
+            line_point,
+            direction,
+            radius,
+            opt,
+            direction_opt,
+            result,
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
 /// Compute a collision-avoiding velocity using 3D ORCA half-plane projection.
 pub fn orca_step(agent: &AgentState, neighbors: &[AgentState], horizon: f64) -> Vec3 {
     if !agent.max_speed.is_finite() || agent.max_speed <= 0.0 {
@@ -247,7 +377,10 @@ mod tests {
         let mut nan_neighbor = stopped(0.5, Vec3::new(0.0, 0.0, 0.0), 2.0);
         nan_neighbor.pos.x = f64::INFINITY;
         let clear = stopped(0.5, Vec3::new(1.0, 0.0, 0.0), 2.0);
-        assert_eq!(orca_step(&clear, &[nan_neighbor], f64::INFINITY), clear.pref_vel);
+        assert_eq!(
+            orca_step(&clear, &[nan_neighbor], f64::INFINITY),
+            clear.pref_vel
+        );
     }
 
     #[test]
