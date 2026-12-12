@@ -185,6 +185,8 @@ class SwarmWatchdog:
         default_policies: tuple[SubsystemPolicy, ...] = (),
         history_limit: int | None = None,
     ) -> None:
+        if history_limit is not None and not math.isfinite(history_limit):
+            raise ValueError("history_limit must be finite")
         if history_limit is not None and history_limit < 1:
             raise ValueError("history_limit must be >= 1")
         self._default_policies: tuple[SubsystemPolicy, ...] = default_policies
