@@ -142,7 +142,7 @@ class TestFoxgloveLiveServer(unittest.TestCase):
 
     def test_scene_and_plan_share_the_mission_lock(self) -> None:
         state = build_mission_state("recon")
-        self.assertIsInstance(state.get("lock"), threading.Lock)
+        self.assertIsInstance(state.get("lock"), type(threading.Lock()))
         lock = state["lock"]
         seen: list[bool] = []
 
