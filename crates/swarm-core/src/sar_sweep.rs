@@ -216,7 +216,7 @@ pub fn solve_wind_crab(
         return Err(SarSweepError::ExcessiveWind);
     }
     let groundspeed = (air_sq - cross_sq).sqrt() + along_wind;
-    if groundspeed <= 1e-6 {
+    if groundspeed <= 0.0 {
         return Err(SarSweepError::ExcessiveWind);
     }
     let air_vx = groundspeed * ux - wind_enu_mps.x;
