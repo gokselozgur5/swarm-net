@@ -44,8 +44,6 @@ class SwarmCoordinator:
     """Computes local auction bids and recovers tasks from failed drones."""
 
     def __init__(self, heartbeat_timeout: float = 3.0) -> None:
-        if not math.isfinite(heartbeat_timeout):
-            raise ValueError("heartbeat_timeout must be finite")
         self.heartbeat_timeout = heartbeat_timeout
 
     def reclaim_stale_tasks(
@@ -55,6 +53,13 @@ class SwarmCoordinator:
         now: float,
     ) -> int:
         """Release tasks held by dead or timed-out drones."""
+        opened = _opened_number(self.heartbeat_timeout)
+        if (
+            isinstance(opened, bool)
+            or not isinstance(opened, (int, float))
+            or not math.isfinite(opened)
+        ):
+            raise ValueError("heartbeat_timeout must be finite")
         reclaimed = 0
         for task in tasks.values():
             if not isinstance(task, Task) or task.is_done() or task.assigned_to is None:
@@ -65,7 +70,7 @@ class SwarmCoordinator:
                 isinstance(beat, (int, float))
                 and not isinstance(beat, bool)
                 and math.isfinite(beat)
-                and (now - beat) > self.heartbeat_timeout
+                and (now - beat) > opened
             )
             unnamed = owner is not None and owner.drone_id != task.assigned_to
             if owner is None or not owner.is_alive() or unnamed or aged:
