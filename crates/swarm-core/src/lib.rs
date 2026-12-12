@@ -389,18 +389,18 @@ pub mod patrol_order;
 pub mod patrol_pace;
 pub mod patrol_picture;
 pub mod patrol_press;
-pub mod rtl_climb_profile;
-pub mod runway_takeoff_roll;
-pub mod safe_landing_scorer;
-pub mod sar_grid;
-pub mod sar_probability_map;
-pub mod sar_sweep;
-pub mod sbus_rc_decoder;
-pub mod scalar_kalman_filter;
-pub mod schmitt_trigger_latch;
-pub mod second_order_lpf;
-pub mod servo_slew_limiter;
-pub mod setpoint_feedforward;
+pub mod patrol_push;
+pub mod patrol_quit;
+pub mod patrol_recall;
+pub mod patrol_recover;
+pub mod patrol_relay;
+pub mod patrol_relief;
+pub mod patrol_roost;
+pub mod patrol_round_trip;
+pub mod patrol_run;
+pub mod patrol_sector_scorer;
+pub mod patrol_settle;
+pub mod patrol_slip;
 pub mod sim;
 pub mod slam_2d;
 pub mod slope_hazard_detector;
@@ -831,7 +831,7 @@ pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod patrol_run;
+pub mod schmitt_trigger_latch;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -890,7 +890,7 @@ pub use quad_motor_mixer::{
 pub mod rc_expo_rates;
 pub mod rtk_gps;
 pub mod payload_cg_trim;
-pub mod patrol_recall;
+pub mod safe_landing_scorer;
 pub mod patrol_yaw_step;
 pub mod propeller_thrust_eff;
 pub mod polygon_geofence_check;
@@ -903,7 +903,7 @@ pub use wind_gust_detector::{
 };
 pub mod rls_param_estimator;
 pub use doppler_freq_shift::{compute_doppler_shift, DopplerError, DopplerResult};
-pub mod patrol_relay;
+pub mod sar_probability_map;
 pub use imu_temp_compensator::{
     compensate_imu, ImuSample as ImuTempSample, ImuTempConfig, ImuTempError,
 };
@@ -918,8 +918,8 @@ pub use rssi_logdist_trilat::{
     rssi_to_range_m, trilaterate_2d_rssi, validate_anchors, RssiAnchor2D, RssiLogDistConfig,
     RssiTrilatError,
 };
-pub mod patrol_sector_scorer;
-pub mod patrol_settle;
+pub mod second_order_lpf;
+pub mod servo_slew_limiter;
 pub use nmea_gga_parser::{parse_nmea_gga, GgaFix, NmeaError};
 pub mod rssi_kalman_smoother;
 pub use dronecan_crc_frame::{
@@ -937,7 +937,7 @@ pub use throttle_pid_attenuation::{
 pub mod ros2_bridge;
 pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
-pub mod patrol_push;
+pub mod rtl_climb_profile;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
 pub mod patrol_stick;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
@@ -958,12 +958,12 @@ pub mod quat_slerp_interp;
 pub use quat_slerp_interp::{
     normalize_quat, quat_geodesic_angle, quat_slerp, quat_slew_step, validate_t, Quat, SlerpError,
 };
-pub mod patrol_recover;
+pub mod sar_grid;
 pub use ecef_enu_transform::{
     ecef_to_geodetic, geodetic_to_ecef, validate_geodetic, CoordError, EcefCoord, EnuCoord,
     GeodeticCoord,
 };
-pub mod patrol_slip;
+pub mod setpoint_feedforward;
 pub use obb_2d_sat_collision::{Obb2D, ObbSatError, SatCollisionResult};
 pub mod utm_zone_projector;
 pub use utm_zone_projector::{
@@ -1038,11 +1038,11 @@ pub use firmware_semver_cmp::{
     check_ota_upgrade, compare_semver, parse_component, parse_semver, SemVer, SemVerError,
     UpgradeCompatibility, UpgradePolicy,
 };
-pub mod patrol_quit;
+pub mod runway_takeoff_roll;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod patrol_roost;
+pub mod sbus_rc_decoder;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
@@ -1058,11 +1058,11 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod patrol_round_trip;
+pub mod scalar_kalman_filter;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
-pub mod patrol_relief;
+pub mod sar_sweep;
 pub use motorola_srec_parser::{
     compute_srec_checksum, format_srec_line, parse_srec_line, SrecError, SrecRecord, SrecType,
 };
