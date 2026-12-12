@@ -244,3 +244,11 @@ def test_non_finite_lookahead_heading_is_rejected() -> None:
     assert quarter.samples[1].y == pytest.approx(5.0)
     with pytest.raises(ValueError):
         sample_lookahead_profile(src, pos, Vec3(0.0, 0.0, 0.0), heading_rad=float("nan"))
+
+
+def test_non_finite_lookahead_position_is_rejected() -> None:
+    src = lambda _x, _y: 0.0
+    stopped = sample_lookahead_profile(src, Vec3(0.0, 0.0, 100.0), Vec3(0.0, 0.0, 0.0))
+    assert stopped.samples[0].x == 0.0
+    with pytest.raises(ValueError):
+        sample_lookahead_profile(src, Vec3(float("nan"), 0.0, 100.0), Vec3(0.0, 0.0, 0.0))
