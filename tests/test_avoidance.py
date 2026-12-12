@@ -95,5 +95,24 @@ def test_pairwise_repulsion_rejects_non_finite_safe_distance() -> None:
         )
 
 
+def test_pairwise_repulsion_rejects_non_finite_repulsion_gain() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    neighbor = Vec3(1.0, 0.0, 0.0)
+    finite = compute_pairwise_repulsion(
+        origin,
+        neighbor,
+        AvoidanceConfig(safe_distance=5.0, repulsion_gain=1.5),
+    )
+    assert finite.x == -6.0
+    assert finite.y == 0.0
+    assert finite.z == 0.0
+    with pytest.raises(ValueError):
+        compute_pairwise_repulsion(
+            origin,
+            neighbor,
+            AvoidanceConfig(safe_distance=5.0, repulsion_gain=float("nan")),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
