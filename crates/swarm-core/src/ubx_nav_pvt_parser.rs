@@ -4,6 +4,7 @@ pub enum UbxError {
     WrongClassId,
     WrongLength,
     BadChecksum,
+    InvalidField,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,7 +59,7 @@ pub fn parse_nav_pvt(frame: &[u8]) -> Result<UbxNavPvt, UbxError> {
     })
 }
 
-pub fn encode_nav_pvt(nav: &UbxNavPvt) -> [u8; 100] {
+pub fn encode_nav_pvt(nav: &UbxNavPvt) -> Result<[u8; 100], UbxError> {
     let mut frame = [0u8; 100];
     frame[0] = 0xB5;
     frame[1] = 0x62;
@@ -73,7 +74,7 @@ pub fn encode_nav_pvt(nav: &UbxNavPvt) -> [u8; 100] {
     let (ck_a, ck_b) = fletcher8(&frame[2..98]);
     frame[98] = ck_a;
     frame[99] = ck_b;
-    frame
+    Ok(frame)
 }
 
 trait ToI32Le {
@@ -99,7 +100,7 @@ mod tests {
             height_m: 850.25,
             gspeed_mps: 12.34,
         };
-        let frame = encode_nav_pvt(&nav);
+        let frame = encode_nav_pvt(&nav).unwrap();
         let decoded = parse_nav_pvt(&frame).unwrap();
         assert_eq!(decoded.fix_type, 3);
         assert!((decoded.lat_deg - nav.lat_deg).abs() < 1e-6);
@@ -116,7 +117,8 @@ mod tests {
             lon_deg: 0.0,
             height_m: 0.0,
             gspeed_mps: 0.0,
-        });
+        })
+        .unwrap();
         frame[99] ^= 0xFF;
         assert_eq!(parse_nav_pvt(&frame), Err(UbxError::BadChecksum));
         frame[4] = 10;
@@ -125,5 +127,36 @@ mod tests {
         assert_eq!(parse_nav_pvt(&frame), Err(UbxError::WrongClassId));
         frame[0] = 0x00;
         assert_eq!(parse_nav_pvt(&frame), Err(UbxError::BadSync));
+    }
+
+    #[test]
+    fn rejects_non_finite_and_out_of_range_nav() {
+        let base = UbxNavPvt {
+            fix_type: 3,
+            lat_deg: 0.0,
+            lon_deg: 0.0,
+            height_m: 0.0,
+            gspeed_mps: 0.0,
+        };
+        for nav in [
+            UbxNavPvt {
+                lat_deg: f64::NAN,
+                ..base
+            },
+            UbxNavPvt {
+                lon_deg: 181.0,
+                ..base
+            },
+            UbxNavPvt {
+                lat_deg: -90.1,
+                ..base
+            },
+            UbxNavPvt {
+                height_m: f64::INFINITY,
+                ..base
+            },
+        ] {
+            assert_eq!(encode_nav_pvt(&nav), Err(UbxError::InvalidField));
+        }
     }
 }
