@@ -145,6 +145,8 @@ def classify_jammer_span(
     ):
         raise ValueError("bandwidth_hz and total_span_hz must be finite and positive")
     duty = bandwidth_hz / total_span_hz
+    if not math.isfinite(cfg.wideband_min_hz):
+        raise ValueError("wideband_min_hz must be finite")
     if bandwidth_hz >= cfg.wideband_min_hz or duty >= cfg.wideband_duty_ratio:
         return "wideband"
     return "narrowband"
