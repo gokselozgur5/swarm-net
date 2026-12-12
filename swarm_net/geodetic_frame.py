@@ -13,6 +13,8 @@ WGS84_B_M = WGS84_A_M * (1.0 - WGS84_F)
 WGS84_E2 = WGS84_F * (2.0 - WGS84_F)
 WGS84_EP2 = (WGS84_A_M**2 - WGS84_B_M**2) / (WGS84_B_M**2)
 WGS84_MEAN_RADIUS_M = 6371008.8
+_MIN_ALT_M = -100_000.0
+_MAX_ALT_M = 100_000_000.0
 
 
 def _require_finite(value: float, name: str) -> None:
@@ -34,6 +36,10 @@ class LlaPoint:
         _require_finite(self.alt_m, "alt_m")
         if not (-90.0 <= self.lat_deg <= 90.0):
             raise ValueError("lat_deg must lie within [-90, 90]")
+        if not (-180.0 <= self.lon_deg <= 180.0):
+            raise ValueError("lon_deg must lie within [-180, 180]")
+        if not (_MIN_ALT_M <= self.alt_m <= _MAX_ALT_M):
+            raise ValueError("alt_m must lie within [-100000, 100000000]")
 
 
 @dataclass(frozen=True)
@@ -74,9 +80,12 @@ class EnuVector:
 
 
 def wrap_lon_deg(lon_deg: float) -> float:
-    """Wrap finite longitude in degrees into [-180, 180)."""
+    """Wrap finite longitude in degrees into [-180, 180]."""
     _require_finite(lon_deg, "lon_deg")
-    return ((lon_deg + 180.0) % 360.0) - 180.0
+    wrapped = ((lon_deg + 180.0) % 360.0) - 180.0
+    if wrapped == -180.0 and lon_deg > 0.0:
+        return 180.0
+    return wrapped
 
 
 def prime_vertical_radius(lat_rad: float) -> float:

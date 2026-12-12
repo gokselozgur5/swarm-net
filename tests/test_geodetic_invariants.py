@@ -68,9 +68,9 @@ def test_equator_and_antimeridian_continuity() -> None:
     west = LlaPoint(lat_deg=15.0, lon_deg=-180.0, alt_m=500.0)
     assert ecef_chord_distance_m(east, west) == pytest.approx(0.0, abs=1e-8)
     assert great_circle_distance_m(east, west) == pytest.approx(0.0, abs=1e-8)
-    assert wrap_lon_deg(180.0) == -180.0
+    assert wrap_lon_deg(180.0) == 180.0
     assert wrap_lon_deg(-180.0) == -180.0
-    assert wrap_lon_deg(540.0) == -180.0
+    assert wrap_lon_deg(540.0) == 180.0
 
 
 def test_altitude_monotonicity_in_ecef_and_enu() -> None:
