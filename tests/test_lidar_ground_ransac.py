@@ -1,7 +1,7 @@
 import math
 import pytest
 
-from swarm_net.lidar_ground_ransac import fit_ground_ransac
+from swarm_net.lidar_ground_ransac import GroundPlane, fit_ground_ransac, fit_plane_triplet
 
 
 def test_rejects_insufficient_and_non_finite_points() -> None:
@@ -11,6 +11,17 @@ def test_rejects_insufficient_and_non_finite_points() -> None:
         fit_ground_ransac([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, math.nan, 0.0]])
     with pytest.raises(ValueError, match="finite"):
         fit_ground_ransac([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, math.inf, 0.0]])
+
+
+def test_rejects_triangle_norm_at_or_below_1e_12() -> None:
+    assert fit_plane_triplet((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 0.0)) is None
+    with pytest.raises(ValueError, match="triangle norm must exceed 1e-12"):
+        fit_plane_triplet((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1e-12, 0.0))
+    expected = GroundPlane(normal=(0.0, 0.0, 1.0), d=0.0)
+    for height in (1.000001e-12, 1e-10):
+        plane = fit_plane_triplet((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, height, 0.0))
+        assert plane == expected
+        assert plane == GroundPlane(normal=(0.0, 0.0, 1.0), d=-0.0)
 
 
 def test_rejects_collinear_points() -> None:
