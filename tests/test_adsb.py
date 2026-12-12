@@ -70,3 +70,12 @@ def test_evaluate_intruder_rejects_nonfinite_critical_distance():
     assert alert.severity == "CRITICAL"
     with pytest.raises(ValueError, match="finite"):
         evaluate_intruder(own, still, intruder, critical_distance=float("nan"))
+
+
+def test_evaluate_intruder_rejects_nonfinite_horizon():
+    own = Vec3(0.0, 0.0, 0.0)
+    still = Vec3(0.0, 0.0, 0.0)
+    intruder = AdsbBroadcast("h", Vec3(100.0, 0.0, 0.0), Vec3(-1.0, 0.0, 0.0), 0.0)
+    assert evaluate_intruder(own, still, intruder, warn_distance=50.0, horizon=30.0) is None
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_intruder(own, still, intruder, warn_distance=50.0, horizon=float("nan"))
