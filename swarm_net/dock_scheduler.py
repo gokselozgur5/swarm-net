@@ -198,6 +198,8 @@ class DockScheduler:
         """Release a pad reservation and optionally record completion time."""
         if pad_id not in self.pads:
             raise ValueError(f"unknown pad_id: {pad_id}")
+        if completed_at_s is not None and not math.isfinite(completed_at_s):
+            raise ValueError("completed_at_s must be finite")
         pad = self.pads[pad_id]
         pad.reserved_uav_id = None
         if completed_at_s is not None:
