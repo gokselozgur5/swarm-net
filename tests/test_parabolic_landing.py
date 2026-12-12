@@ -17,6 +17,7 @@ from swarm_net.parabolic_landing import (
     _point_to_ellipse_distance,
     _point_to_segment_distance,
     _polygon_enters_ellipse,
+    compute_ballistic_drift,
     compute_descent_profile,
     compute_dispersion_ellipse,
     compute_terminal_sink_speed,
@@ -79,6 +80,17 @@ def test_wind_drift_and_ballistic_coasting_determine_landing_center() -> None:
     assert pred.landing_center.x == pytest.approx(10.0 + 6.0 + 3.0 * t_canopy)
     assert pred.landing_center.y == pytest.approx(-5.0 + 2.0 - 2.0 * t_canopy)
     assert pred.landing_center.z == pytest.approx(0.0)
+
+
+def test_compute_ballistic_drift_rejects_non_finite_opening_duration() -> None:
+    cfg = ParachuteConfig()
+    rel = ReleaseState(Vec3(0.0, 0.0, 80.0), Vec3(10.0, 0.0, 0.0))
+    descent = predict_parabolic_landing(rel).descent
+    assert descent.opening_duration_s == pytest.approx(1.0)
+    assert compute_ballistic_drift(rel, descent, cfg) == (5.0, 0.0)
+    bad = replace(descent, opening_duration_s=float("nan"))
+    with pytest.raises(ValueError):
+        compute_ballistic_drift(rel, bad, cfg)
 
 
 def test_layered_wind_profile_integrates_altitude_bands_and_rejects_overlaps() -> None:
