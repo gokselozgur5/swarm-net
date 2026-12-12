@@ -40,8 +40,11 @@ class Median3Filter:
             out = sample
         elif self._count == 2:
             out = 0.5 * (self._buf[0] + self._buf[1])
-        elif self._count < 5:
+        elif self._count == 3:
             out = _median3(self._buf[0], self._buf[1], self._buf[2])
+        elif self._count == 4:
+            ordered = sorted(self._buf[:4])
+            out = 0.5 * (ordered[1] + ordered[2])
         else:
             out = sorted(self._buf)[2]
         self.last_valid = out
