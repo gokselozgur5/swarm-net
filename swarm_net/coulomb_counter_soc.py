@@ -25,6 +25,8 @@ class CoulombCounter:
             raise ValueError("initial_soc must be finite")
         if initial_soc > 1.0:
             raise ValueError("initial_soc must be at most 1")
+        if initial_soc < 0.0:
+            raise ValueError("initial_soc must be non-negative")
         self.config = config
         self.soc = max(0.0, min(1.0, initial_soc))
         self._prev_current_a: float | None = None
