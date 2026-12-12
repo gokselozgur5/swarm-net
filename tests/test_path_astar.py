@@ -97,3 +97,12 @@ def test_nan_min_z_rejected_and_floor_blocks_start() -> None:
     open_floor = AStarPlanner(AStarConfig(min_z=0.0))
     path = open_floor.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0))
     assert path is not None and len(path) == 2
+
+
+def test_nan_safety_margin_rejected_and_zero_margin_still_routes() -> None:
+    with pytest.raises(ValueError):
+        AStarConfig(safety_margin=float("nan"))
+    obstacle = SphereObstacle(Vec3(0.5, 0.0, 0.0), 0.4)
+    planner = AStarPlanner(AStarConfig(safety_margin=0.0))
+    path = planner.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), [obstacle])
+    assert path is not None and len(path) == 4
