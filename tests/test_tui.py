@@ -256,6 +256,31 @@ def test_apply_prompt_holds_lock_while_scene_reads() -> None:
     assert not errors
 
 
+def test_prompt_mid_run_applies_two_drone_line() -> None:
+    """A mid-run two-drone line replaces the eight patrols in the next frames."""
+    import json
+
+    from swarm_net.foxglove_live_server import _scene_payload, build_mission_state
+    from swarm_net.llm_planner import LLMPlanner
+
+    state = build_mission_state("patrol")
+    for step in range(3):
+        _scene_payload(step * 0.2, state)
+    tui.apply_prompt_to_state(
+        LLMPlanner(endpoint=None), "2 drones in line at 4m to (50,0)", state
+    )
+    frames = [
+        json.loads(_scene_payload(1.0 + step * 0.2, state))["entities"] for step in range(3)
+    ]
+    assert [entity["id"] for entity in frames[0]] == ["drone-1", "drone-2"]
+    assert all(len(frame) == 2 for frame in frames)
+    owners = {task.assigned_to for task in state["sim"].tasks.values()}
+    assert owners == {"drone-1", "drone-2"}
+    assert all(task.task_id.startswith("wp-") for task in state["sim"].tasks.values())
+    xs = [frame[0]["cubes"][0]["pose"]["position"]["x"] for frame in frames]
+    assert xs[0] > 0.0 and xs[1] > xs[0] and xs[2] > xs[1]
+
+
 def test_apply_prompt_to_state_empty_waypoints() -> None:
     """Home commands tolerate empty waypoints; non-home commands raise ValueError."""
     from types import SimpleNamespace
