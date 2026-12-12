@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from swarm_net.angle_wrap_math import wrap_2pi
+
 
 @dataclass(frozen=True)
 class TiltCompConfig:
@@ -47,5 +49,5 @@ class TiltCompCompass:
         horiz_norm = math.hypot(xh, yh)
         if horiz_norm < self.config.min_horiz_norm:
             raise ValueError("Weak horizontal magnetic field")
-        heading_rad = (math.atan2(-yh, xh) + self.config.declination_rad) % math.tau
+        heading_rad = wrap_2pi(math.atan2(-yh, xh) + self.config.declination_rad)
         return CompassHeading(heading_rad=heading_rad, horiz_norm=horiz_norm)
