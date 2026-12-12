@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import math
+import sys
 from typing import Optional, Tuple
 
 Vec3 = Tuple[float, float, float]
@@ -51,7 +52,7 @@ def raycast_aabb_3d(ray: Ray3d, aabb: Aabb3d) -> Optional[RaycastHit3d]:
 
     for axis in range(3):
         d, o = ray.direction[axis], ray.origin[axis]
-        if abs(d) < 1e-15:
+        if abs(d) < sys.float_info.epsilon:
             if o < aabb.min_pt[axis] or o > aabb.max_pt[axis]:
                 return None
             continue
