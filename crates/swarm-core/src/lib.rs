@@ -173,18 +173,18 @@ pub mod icp;
 pub mod imu_allan_variance;
 pub mod imu_preint;
 pub mod imu_temp_compensator;
-pub mod mpc;
-pub mod msp_v2_frame_codec;
-pub mod multi_target_jpda;
-pub mod obstacle_cylinder_avoid;
-pub mod optical_beacon;
-pub mod optical_flow;
-pub mod optical_flow_odometry;
-pub mod orca;
-pub mod orchestrator;
-pub mod ota;
-pub mod parabolic_landing;
-pub mod param_hash_sync;
+pub mod imu_vibration_monitor;
+pub mod intel_hex_parser;
+pub mod iterm_relax_guard;
+pub mod jammer_loc;
+pub mod jamming;
+pub mod jitter_backoff_timer;
+pub mod l1_lateral_guidance;
+pub mod lamport_vector_clock;
+pub mod lead_lag_compensator;
+pub mod leaky_bucket_queue;
+pub mod lidar;
+pub mod lidar_ground_plane;
 pub mod path_astar;
 pub mod patrol_accept;
 pub mod patrol_after;
@@ -824,14 +824,14 @@ pub use formation_leader_elect::{
 };
 pub mod lora_duty_cycle;
 pub use gnss_raim_fault::{RaimConfig, RaimResult, RaimStatus};
-pub mod jammer_loc;
+pub mod obstacle_cylinder_avoid;
 pub use crosswind_crab_angle::{compute_crab_angle, CrabAngleError, CrabAngleResult};
 pub mod tcas_resolution_advisory;
 pub use tcas_resolution_advisory::{TcasAdvisory, TcasConfig};
 pub mod token_bucket_shaper;
 pub mod token_ring_barrier;
 pub use token_ring_barrier::{BarrierConfig, BarrierError, BarrierState, TokenRingBarrier};
-pub mod iterm_relax_guard;
+pub mod multi_target_jpda;
 pub use ca_cfar_detector::{CfarConfig, CfarDetection, CfarError};
 pub mod waypoint_loiter_orbit;
 pub use waypoint_loiter_orbit::{
@@ -876,9 +876,9 @@ pub use mavlink_crc_frame::{
     crc16_mcrf4xx, encode_mavlink_frame, validate_payload, verify_mavlink_frame, MavlinkCrcError,
     MavlinkFrameHeader, MavlinkSeqTracker,
 };
-pub mod jamming;
+pub mod optical_beacon;
 pub use geoid_undulation_grid::{GeoidGridError, GeoidUndulationGrid};
-pub mod jitter_backoff_timer;
+pub mod optical_flow;
 pub use camera_ground_footprint::{
     compute_footprint, validate_camera_spec, validate_survey_params, CameraFootprintError,
     CameraSpec, FootprintResult, SurveyParams,
@@ -939,9 +939,9 @@ pub mod tecs_energy_controller;
 pub use antigravity_iterm_boost::{AntiGravityBooster, AntiGravityConfig, AntiGravityError};
 pub mod mission_energy_budget;
 pub use crash_impact_detector::{CrashConfig, CrashError, CrashImpactDetector, CrashReason};
-pub mod l1_lateral_guidance;
+pub mod optical_flow_odometry;
 pub use l1_lateral_guidance::{L1GuidanceCommand, L1GuidanceConfig, L1GuidanceError};
-pub mod lamport_vector_clock;
+pub mod orca;
 pub use carrot_chasing_path::{
     compute_carrot_chasing, wrap_angle_pi, CarrotChasingConfig, CarrotChasingError,
     CarrotChasingOutput,
@@ -975,7 +975,7 @@ pub mod mesh_ttl_flood_guard;
 pub use circuit_breaker_fsm::{
     CircuitBreakerConfig, CircuitBreakerError, CircuitBreakerFsm, CircuitState,
 };
-pub mod leaky_bucket_queue;
+pub mod ota;
 pub use leaky_bucket_queue::{LeakyBucketConfig, LeakyBucketError, LeakyBucketQueue};
 pub mod savitzky_golay_smooth;
 pub use savitzky_golay_smooth::{
@@ -983,7 +983,7 @@ pub use savitzky_golay_smooth::{
 };
 pub mod mesh_crypto;
 pub use hampel_outlier_filter::{HampelConfig, HampelError, HampelFilter, HampelOutput};
-pub mod lead_lag_compensator;
+pub mod orchestrator;
 pub use lead_lag_compensator::{LeadLagCompensator, LeadLagConfig, LeadLagError};
 pub mod lww_register_crdt;
 pub use goertzel_tone_detector::{
@@ -1001,12 +1001,12 @@ pub use mag_hard_iron_cal::{
     apply_mag_calibration, calibrate_magnetometer, validate_samples as validate_mag_samples,
     MagCalConfig as HardIronMagCalConfig, MagCalError, MagCalResult,
 };
-pub mod lidar_ground_plane;
+pub mod param_hash_sync;
 pub use complementary_attitude::{
     AttitudeState, ComplementaryAttitudeConfig, ComplementaryAttitudeError,
     ComplementaryAttitudeFilter,
 };
-pub mod lidar;
+pub mod parabolic_landing;
 pub use ewma_variance_track::{EwmaConfig, EwmaError, EwmaReading, EwmaVarianceTracker};
 pub mod linear_regression_2d;
 pub use linear_regression_2d::{
@@ -1042,7 +1042,7 @@ pub mod mission_interval_tick;
 pub use mission_interval_tick::{MissionIntervalTick, TickConfig, TickError, TickOutcome};
 pub mod sliding_window_sum;
 pub use sliding_window_sum::{SlidingWindowError, SlidingWindowSum, WindowSnapshot};
-pub mod imu_vibration_monitor;
+pub mod mpc;
 pub use battery_failsafe_fsm::{
     BatteryFailsafeConfig, BatteryFailsafeError, BatteryFailsafeFsm, BatteryStage,
 };
@@ -1058,7 +1058,7 @@ pub use lrc_ascii_checksum::{
     append_lrc, compute_lrc, decode_hex_pair, encode_ascii_frame, verify_ascii_frame, verify_lrc,
     LrcError,
 };
-pub mod intel_hex_parser;
+pub mod msp_v2_frame_codec;
 pub use intel_hex_parser::{
     compute_checksum, encode_record, parse_record, IntelHexError, IntelHexRecord, RecordType,
 };
