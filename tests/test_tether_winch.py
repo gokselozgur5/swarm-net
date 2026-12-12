@@ -180,3 +180,17 @@ def test_subthreshold_positive_cable_sag_is_rejected() -> None:
     assert _min_parabolic_cable_z(10.0, 10.0, 1.000001e-9) == pytest.approx(9.999999998999998)
     with pytest.raises(ValueError, match="vertical sag must exceed 1e-9"):
         _min_parabolic_cable_z(10.0, 10.0, 1e-9)
+
+
+def test_subthreshold_positive_wind_chord_is_rejected() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    wind = Vec3(5.0, 0.0, 0.0)
+
+    def drag(chord: float) -> float:
+        return compute_wind_drag_n(10.0, anchor, Vec3(chord, 0.0, 0.0), wind)
+
+    assert drag(0.0) == 0.6737500000000002
+    assert drag(1.000001e-9) == 0.0
+    assert drag(1e-8) == 0.0
+    with pytest.raises(ValueError, match="chord must exceed 1e-9"):
+        drag(1e-9)
