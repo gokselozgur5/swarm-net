@@ -58,6 +58,37 @@ def six_x(lib, target_x: float) -> list[float]:
         lib.swarm_sim_free(sim)
 
 
+def duplicate_ids(lib) -> tuple[float, float]:
+    agent = FfiAgentState(FfiVec3(-10, 0, 0), FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), 0.5, 2.0)
+    again = FfiAgentState(FfiVec3(10, 0, 0), FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), 0.5, 2.0)
+    sim = lib.swarm_sim_new(0.1, 1.5)
+    assert sim
+    try:
+        assert lib.swarm_sim_add_agent(sim, 1, ctypes.byref(agent))
+        assert not lib.swarm_sim_add_agent(sim, 1, ctypes.byref(again))
+        assert lib.swarm_sim_add_task(sim, 7, FfiVec3(0.0, 0.0, 0.0))
+        lib.swarm_sim_step(sim)
+        out = (FfiVec3 * 2)()
+        assert lib.swarm_sim_agent_positions(sim, out, 2) == 1
+        dup_agent = out[0].x
+    finally:
+        lib.swarm_sim_free(sim)
+    sim = lib.swarm_sim_new(0.1, 1.5)
+    assert sim
+    try:
+        home = FfiAgentState(FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), FfiVec3(0, 0, 0), 0.5, 2.0)
+        assert lib.swarm_sim_add_agent(sim, 1, ctypes.byref(home))
+        assert lib.swarm_sim_add_task(sim, 10, FfiVec3(-20.0, 0.0, 0.0))
+        assert not lib.swarm_sim_add_task(sim, 10, FfiVec3(1.0, 0.0, 0.0))
+        lib.swarm_sim_step(sim)
+        out = (FfiVec3 * 1)()
+        assert lib.swarm_sim_agent_positions(sim, out, 1) == 1
+        dup_task = out[0].x
+    finally:
+        lib.swarm_sim_free(sim)
+    return dup_agent, dup_task
+
+
 def main() -> None:
     lib = ctypes.CDLL(str(library_path()))
     lib.swarm_sim_new.restype, lib.swarm_sim_new.argtypes = ctypes.c_void_p, [ctypes.c_double, ctypes.c_double]
@@ -103,6 +134,8 @@ def main() -> None:
     for target_x in (0.3, 0.4):
         xs = six_x(lib, target_x)
         assert all(abs(x - target_x) <= 1e-6 for x in xs[1:]), xs
+    dup_agent, dup_task = duplicate_ids(lib)
+    assert abs(dup_agent + 9.8) <= 1e-9 and abs(dup_task + 0.2) <= 1e-9, (dup_agent, dup_task)
 
 
 if __name__ == "__main__":
