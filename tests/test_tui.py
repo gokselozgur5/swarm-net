@@ -223,3 +223,37 @@ def test_apply_prompt_to_state_empty_waypoints() -> None:
 
     with pytest.raises(ValueError, match="no waypoints"):
         tui.apply_prompt_to_state(_EmptyPlanner(), "patrol sector", state)
+
+
+def _bound_port():
+    import socket
+
+    held = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    held.bind((DEFAULT_LOOPBACK_HOST, 0))
+    held.listen(1)
+    host, port = held.getsockname()[:2]
+    return held, host, port
+
+
+def test_occupied_preview_port_is_not_ready() -> None:
+    """Startup on an occupied port reports the bind error and leaves ready unset."""
+    import errno
+
+    from swarm_net.foxglove_live_server import build_mission_state
+
+    held, host, port = _bound_port()
+    ready = threading.Event()
+
+    async def occupied() -> None:
+        await tui._serve_ws(build_mission_state(), host, port, "preview-test", ready)
+
+    try:
+        caught: OSError | None = None
+        try:
+            asyncio.run(asyncio.wait_for(occupied(), timeout=2))
+        except OSError as exc:
+            caught = exc
+        assert caught is not None and caught.errno == errno.EADDRINUSE
+        assert not ready.is_set()
+    finally:
+        held.close()
