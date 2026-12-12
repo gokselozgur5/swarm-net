@@ -185,6 +185,8 @@ def evaluate_landing_site(
 ) -> GroundPlaneEstimate:
     """Assess safe touchdown feasibility from plane tilt, roughness, and support."""
     tilt = plane.tilt_deg()
+    if not math.isfinite(inlier_count):
+        raise ValueError("inlier_count must be finite")
     ratio = inlier_count / total_points if total_points > 0 else 0.0
     reason = ""
     if inlier_count < thresholds.min_inlier_count or ratio < thresholds.min_inlier_ratio:
