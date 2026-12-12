@@ -67,6 +67,31 @@ class TestDemoTui(unittest.TestCase):
             elem = ET.fromstring(line)
             self.assertEqual(elem.tag, "event")
 
+    def test_transfer_claims_match_ownership_or_are_scripted(self) -> None:
+        sim = build_default_sim()
+        jammed: set[str] = set()
+        for idx in range(1, 13):
+            before = {task.task_id: task.assigned_to for task in sim.tasks.values()}
+            events = apply_demo_events(sim, idx, jammed)
+            sim.step(dt=1.0)
+            after = {task.task_id: task.assigned_to for task in sim.tasks.values()}
+            for event in events:
+                lowered = event.lower()
+                claims = "failover" in lowered or "handoff" in lowered
+                if not claims or "scripted" in lowered:
+                    continue
+                moved = [
+                    task_id
+                    for task_id, new_owner in after.items()
+                    if before[task_id] != new_owner
+                    and before[task_id] is not None
+                    and new_owner is not None
+                    and task_id in event
+                    and before[task_id] in event
+                    and new_owner in event
+                ]
+                self.assertTrue(moved, event)
+
 
 if __name__ == "__main__":
     unittest.main()
