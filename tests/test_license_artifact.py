@@ -14,10 +14,10 @@ def test_license_text_is_the_declared_mit_notice() -> None:
     assert "THE SOFTWARE IS PROVIDED \"AS IS\"" in text
 
 
-def test_rust_crate_points_at_the_same_license_file() -> None:
+def test_rust_crate_declares_spdx_mit_license() -> None:
     cargo = (ROOT / "crates/swarm-core/Cargo.toml").read_text(encoding="utf-8")
     assert 'license = "MIT"' in cargo
-    assert 'license-file = "../../LICENSE"' in cargo
+    assert "license-file" not in cargo
 
 
 def test_python_metadata_names_mit_and_packs_the_same_file() -> None:
