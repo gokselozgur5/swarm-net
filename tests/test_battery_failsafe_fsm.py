@@ -48,3 +48,11 @@ def test_persistent_sag_latches_monotonically_until_reset() -> None:
     assert fsm.update(12.0, 1.5) == BatteryStage.EMERGENCY_CUTOFF
     fsm.reset()
     assert fsm.stage == BatteryStage.NORMAL
+
+
+def test_classify_rejects_non_finite_voltage() -> None:
+    fsm = BatteryFailsafeFsm(_cfg())
+    with pytest.raises(ValueError, match="voltage_v must be finite"):
+        fsm.classify(math.nan)
+    assert fsm.classify(15.0) == BatteryStage.NORMAL
+    assert fsm.classify(12.0) == BatteryStage.EMERGENCY_CUTOFF

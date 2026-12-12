@@ -188,4 +188,15 @@ mod tests {
         fsm.reset();
         assert_eq!(fsm.stage(), BatteryStage::Normal);
     }
+
+    #[test]
+    fn classify_rejects_non_finite_voltage() {
+        let fsm = BatteryFailsafeFsm::new(cfg()).unwrap();
+        assert_eq!(
+            fsm.classify(f64::NAN),
+            Err(BatteryFailsafeError::NonFiniteInput)
+        );
+        assert_eq!(fsm.classify(15.0), Ok(BatteryStage::Normal));
+        assert_eq!(fsm.classify(12.0), Ok(BatteryStage::EmergencyCutoff));
+    }
 }
