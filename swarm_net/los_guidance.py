@@ -73,6 +73,10 @@ def _norm(v: Vec3) -> float:
     return math.sqrt(_dot(v, v))
 
 
+def _components_finite(v: Vec3) -> bool:
+    return math.isfinite(v.x) and math.isfinite(v.y) and math.isfinite(v.z)
+
+
 def compute_cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> CrossTrackResult:
     """Project pos onto segment [seg_start, seg_end] and return cross-track metrics."""
     seg = _sub(seg_end, seg_start)
@@ -113,6 +117,13 @@ def l1_los_guidance(
     """Compute 3D L1 Line-of-Sight velocity and acceleration commands."""
     if not math.isfinite(config.lookahead_distance_m) or config.lookahead_distance_m <= 0.0:
         raise ValueError("lookahead_distance_m must be positive")
+    if not (
+        _components_finite(pos)
+        and _components_finite(vel)
+        and _components_finite(seg_start)
+        and _components_finite(seg_end)
+    ):
+        raise ValueError("position, velocity, and segment endpoints must be finite")
     cte, lookahead = compute_l1_lookahead(pos, seg_start, seg_end, config.lookahead_distance_m)
     if _norm(_sub(seg_end, pos)) <= config.arrival_radius_m:
         zero = Vec3(0.0, 0.0, 0.0)
