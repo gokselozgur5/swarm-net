@@ -177,7 +177,7 @@ pub fn reject_outliers(
     let offsets: Vec<f64> = valid_rtt.iter().map(|s| s.offset_s).collect();
     let med = median_of(&offsets);
     let deviations: Vec<f64> = offsets.iter().map(|o| (o - med).abs()).collect();
-    let scale = (1.4826 * median_of(&deviations)).max(config.min_mad_floor_s);
+    let scale = ((1.0 / 0.6744897501960817) * median_of(&deviations)).max(config.min_mad_floor_s);
     let limit = config.mad_sigma * scale;
     Ok(valid_rtt
         .into_iter()
