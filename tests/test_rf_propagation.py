@@ -69,3 +69,9 @@ def test_fresnel_clearance_rejects_non_finite_clearance():
     assert fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9) is True
     with pytest.raises(ValueError):
         fresnel_clearance_ok(float("nan"), 1000.0, 1000.0, 2.4e9)
+
+
+def test_fresnel_clearance_rejects_non_finite_min_ratio():
+    assert fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9, 0.6) is True
+    with pytest.raises(ValueError):
+        fresnel_clearance_ok(100.0, 1000.0, 1000.0, 2.4e9, float("nan"))
