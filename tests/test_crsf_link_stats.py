@@ -45,3 +45,10 @@ def test_non_finite_uplink_rssi_raises() -> None:
     stats = CrsfLinkStats(float("nan"), float("nan"), 100, 5, 0, 0, 0, 0, 0, 0)
     with pytest.raises(ValueError, match="uplink RSSI must be finite"):
         stats.is_failsafe_risk(CrsfLinkConfig())
+
+
+def test_non_finite_failsafe_rssi_threshold_raises() -> None:
+    stats = CrsfLinkStats(-120, -120, 100, 5, 0, 0, 0, -40, 100, 0)
+    assert stats.is_failsafe_risk(CrsfLinkConfig())
+    with pytest.raises(ValueError, match="failsafe threshold must be finite"):
+        stats.is_failsafe_risk(CrsfLinkConfig(failsafe_rssi_dbm=float("nan")))
