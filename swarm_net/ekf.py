@@ -25,6 +25,8 @@ class EKF6State:
             else np.asarray(initial_cov, dtype=float).reshape(6, 6)
         )
         self.process_noise = float(process_noise)
+        if not np.isfinite(self.process_noise):
+            raise ValueError("process_noise must be finite")
 
     def predict(self, dt: float, accel: np.ndarray | None = None) -> np.ndarray:
         """Propagate state and covariance forward by dt seconds."""
