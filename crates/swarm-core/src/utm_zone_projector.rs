@@ -42,7 +42,8 @@ pub fn validate_lat_lon(lat_deg: f64, lon_deg: f64) -> Result<(), UtmZoneError> 
 
 /// Computes the UTM zone number (1..=60) including Norway/Svalbard exceptions.
 pub fn compute_utm_zone(lat_deg: f64, lon_deg: f64) -> u8 {
-    let mut zone = (((lon_deg + 180.0) / 6.0).floor() as i32).rem_euclid(60) + 1;
+    let raw = ((lon_deg + 180.0) / 6.0).floor() as i32;
+    let mut zone = if raw >= 60 { 60 } else { raw + 1 };
     if (56.0..64.0).contains(&lat_deg) && (3.0..12.0).contains(&lon_deg) {
         zone = 32;
     } else if (72.0..=84.0).contains(&lat_deg) && (0.0..42.0).contains(&lon_deg) {
