@@ -81,3 +81,17 @@ def test_correct_rejects_non_finite_scale() -> None:
             AccelCal(0.0, 0.0, 0.0, float("nan"), 1.0, 1.0),
             AccelSample(9.81, 0.0, 0.0),
         )
+
+
+def test_correct_rejects_non_finite_bias() -> None:
+    """A NaN bias must not subtract into a NaN corrected axis."""
+    finite = correct(
+        AccelCal(0.0, 0.0, 0.0, 1.0, 1.0, 1.0),
+        AccelSample(9.81, 0.0, 0.0),
+    )
+    assert finite == AccelSample(x=9.81, y=0.0, z=0.0)
+    with pytest.raises(ValueError):
+        correct(
+            AccelCal(float("nan"), 0.0, 0.0, 1.0, 1.0, 1.0),
+            AccelSample(9.81, 0.0, 0.0),
+        )
