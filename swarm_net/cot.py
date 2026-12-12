@@ -22,6 +22,16 @@ class CoTConfig:
     task_type: str = "b-m-p-s-p-i"
 
 
+def _clamp_lat(lat: float) -> float:
+    """Fold a latitude into the closed WGS84 range [-90, 90]."""
+    return max(-90.0, min(90.0, lat))
+
+
+def _wrap_lon(lon: float) -> float:
+    """Wrap a longitude into the half-open WGS84 range [-180, 180)."""
+    return (lon + 180.0) % 360.0 - 180.0
+
+
 def local_to_wgs84(pos: Vec3, cfg: CoTConfig) -> tuple[float, float, float]:
     """Convert local ENU meters (x=east, y=north, z=up) to WGS84 lat/lon/hae."""
     if not all(
@@ -33,12 +43,18 @@ def local_to_wgs84(pos: Vec3, cfg: CoTConfig) -> tuple[float, float, float]:
     d_lat = math.degrees(pos.y / EARTH_RADIUS_M)
     cos_lat = math.cos(lat_rad)
     d_lon = 0.0 if abs(cos_lat) < 1e-12 else math.degrees(pos.x / (EARTH_RADIUS_M * cos_lat))
-    return (cfg.origin_lat + d_lat, cfg.origin_lon + d_lon, cfg.origin_hae + pos.z)
+    lat = _clamp_lat(cfg.origin_lat + d_lat)
+    lon = _wrap_lon(cfg.origin_lon + d_lon)
+    return (lat, lon, cfg.origin_hae + pos.z)
 
 
 def _format_cot_time(dt: datetime) -> str:
-    """Format a UTC datetime as an ISO-8601 CoT timestamp."""
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    """Format a datetime as an ISO-8601 CoT timestamp. Naive values are UTC."""
+    if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def _build_cot_event(
