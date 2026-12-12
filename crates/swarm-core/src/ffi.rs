@@ -267,6 +267,9 @@ unsafe fn swarm_sim_add_agent_body(
     }
     // SAFETY: Caller guarantees `handle` is valid for mutable access.
     let sim = unsafe { &mut (*handle).0 };
+    if sim.agents.iter().any(|agent| agent.id == id) {
+        return false;
+    }
     let agent_state: AgentState = raw_state.into();
     sim.agents.push(SimAgent {
         id,
@@ -297,6 +300,9 @@ unsafe fn swarm_sim_add_task_body(handle: *mut SwarmSimHandle, id: u32, pos: Ffi
     }
     // SAFETY: Caller guarantees `handle` is valid for mutable access.
     let sim = unsafe { &mut (*handle).0 };
+    if sim.tasks.iter().any(|task| task.id == id) {
+        return false;
+    }
     sim.tasks.push(SimTask {
         id,
         pos: pos.into(),
