@@ -152,4 +152,13 @@ mod tests {
         g.reset();
         assert_eq!(g.integral_state(), 0.0);
     }
+
+    #[test]
+    fn wrap_pi_next_below_minus_pi_stays_in_half_open_range() {
+        let below = (-std::f64::consts::PI).next_down();
+        let wrapped = wrap_pi(below);
+        assert!(wrapped < std::f64::consts::PI);
+        assert!(wrapped >= -std::f64::consts::PI);
+        assert_eq!(wrap_pi(-std::f64::consts::PI), -std::f64::consts::PI);
+    }
 }
