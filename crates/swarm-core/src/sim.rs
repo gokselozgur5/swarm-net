@@ -96,20 +96,19 @@ impl SwarmSimulator {
         let snapshot: Vec<AgentState> = self.agents.iter().map(|a| a.state).collect();
         let positions: Vec<Vec3> = snapshot.iter().map(|s| s.pos).collect();
         let mut next_states = snapshot.clone();
+        let neighbor_cap = snapshot.len().saturating_sub(1);
+        let mut neighbors = Vec::with_capacity(neighbor_cap);
+        let mut neighbor_pos = Vec::with_capacity(neighbor_cap);
 
         for (i, agent) in self.agents.iter().enumerate() {
-            let neighbors: Vec<AgentState> = snapshot
-                .iter()
-                .enumerate()
-                .filter(|(j, _)| *j != i)
-                .map(|(_, s)| *s)
-                .collect();
-            let neighbor_pos: Vec<Vec3> = positions
-                .iter()
-                .enumerate()
-                .filter(|(j, _)| *j != i)
-                .map(|(_, p)| *p)
-                .collect();
+            neighbors.clear();
+            neighbor_pos.clear();
+            for (j, state) in snapshot.iter().enumerate() {
+                if j != i {
+                    neighbors.push(*state);
+                    neighbor_pos.push(positions[j]);
+                }
+            }
 
             let mut goal = None;
             if let Some(a) = assignments.iter().find(|a| a.agent_id == agent.id) {
