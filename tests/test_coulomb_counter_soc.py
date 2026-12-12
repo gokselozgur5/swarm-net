@@ -86,3 +86,11 @@ def test_rest_blend_rejects_ocv_soc_above_one() -> None:
     above = CoulombCounter(CoulombCounterConfig(), 1.0)
     with pytest.raises(ValueError, match="ocv_soc must be at most 1"):
         above.step(0.0, 1.0, 2.0)
+
+
+def test_rest_blend_rejects_negative_ocv_soc() -> None:
+    locked = CoulombCounter(CoulombCounterConfig(), 1.0).step(0.0, 1.0, 0.5)
+    assert locked == 0.9249999999999999
+    below = CoulombCounter(CoulombCounterConfig(), 1.0)
+    with pytest.raises(ValueError, match="ocv_soc must be non-negative"):
+        below.step(0.0, 1.0, -1.0)
