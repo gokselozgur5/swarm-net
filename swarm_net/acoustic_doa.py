@@ -52,4 +52,5 @@ def estimate_doa(mics: Sequence[MicNode], c: float = SPEED_OF_SOUND_MPS) -> DoAR
     ux, uy = ux / norm, uy / norm
     az = math.atan2(uy, ux)
     res = math.sqrt(sum(((m.x - ref.x) * ux + (m.y - ref.y) * uy - c * (ref.toa_sec - m.toa_sec)) ** 2 for m in mics[1:]) / (len(mics) - 1))
-    return DoAResult(az, math.degrees(az) % 360.0, ux, uy, res)
+    deg = math.degrees(az) % 360.0
+    return DoAResult(az, 0.0 if deg >= 360.0 else deg, ux, uy, res)
