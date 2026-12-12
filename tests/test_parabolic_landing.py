@@ -353,3 +353,12 @@ def test_safe_circle_signed_clearance_rejects_non_finite_x() -> None:
         zone.signed_clearance(float("nan"), 0)
     with pytest.raises(ValueError):
         zone.signed_clearance(float("inf"), 0)
+
+
+def test_safe_circle_signed_clearance_rejects_non_finite_y() -> None:
+    zone = SafeCircleZone("a", 0, 0, 10)
+    assert zone.signed_clearance(0, 0) == 10.0
+    with pytest.raises(ValueError):
+        zone.signed_clearance(0, float("nan"))
+    with pytest.raises(ValueError):
+        zone.signed_clearance(0, float("inf"))
