@@ -35,15 +35,17 @@ pub enum WindTriangleError {
     NegativeWindSpeed,
     /// Crosswind component exceeds TAS, or headwind prevents positive groundspeed.
     UnachievableTrack,
+    /// Angle in degrees is NaN or infinite.
+    NonFiniteAngle,
 }
 
 /// Normalize an angle in degrees to [0, 360).
-pub fn normalize_deg(deg: f64) -> f64 {
+pub fn normalize_deg(deg: f64) -> Result<f64, WindTriangleError> {
     let wrapped = deg.rem_euclid(360.0);
     if wrapped == 360.0 {
-        0.0
+        Ok(0.0)
     } else {
-        wrapped
+        Ok(wrapped)
     }
 }
 
@@ -81,7 +83,7 @@ pub fn solve_wind_triangle(
     let sin_wca = validate_and_crosswind_ratio(input)?;
     let wca_rad = sin_wca.asin();
     let wca_deg = wca_rad.to_degrees();
-    let required_heading_deg = normalize_deg(input.desired_track_deg + wca_deg);
+    let required_heading_deg = normalize_deg(input.desired_track_deg + wca_deg)?;
     let wind_angle_rad = (input.wind_from_deg - input.desired_track_deg).to_radians();
     let groundspeed = input.tas * wca_rad.cos() - input.wind_speed * wind_angle_rad.cos();
     if groundspeed <= 0.0 {
@@ -146,8 +148,20 @@ mod tests {
     #[test]
     fn normalize_deg_maps_full_circle_and_tiny_negatives_to_zero() {
         for deg in [-1e-15_f64, -1e-16, -2.8e-14, 360.0, -360.0] {
-            assert_eq!(normalize_deg(deg), 0.0);
+            assert_eq!(normalize_deg(deg), Ok(0.0));
         }
+    }
+
+    #[test]
+    fn normalize_deg_rejects_non_finite() {
+        assert_eq!(
+            normalize_deg(f64::NAN),
+            Err(WindTriangleError::NonFiniteAngle)
+        );
+        assert_eq!(
+            normalize_deg(f64::INFINITY),
+            Err(WindTriangleError::NonFiniteAngle)
+        );
     }
 
     #[test]
