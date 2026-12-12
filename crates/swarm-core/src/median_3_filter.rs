@@ -124,6 +124,15 @@ mod tests {
     }
 
     #[test]
+    fn four_samples_use_the_even_median() {
+        let mut f = Median3Filter::new(MedianWindow::Five);
+        f.update(0.0).unwrap();
+        f.update(0.0).unwrap();
+        f.update(10.0).unwrap();
+        assert_eq!(f.update(10.0), Ok(5.0));
+    }
+
+    #[test]
     fn reset_clears_history() {
         let mut f = Median3Filter::new(MedianWindow::Three);
         f.update(12.0).unwrap();
