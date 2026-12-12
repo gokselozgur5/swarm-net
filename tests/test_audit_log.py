@@ -287,6 +287,55 @@ def test_non_finite_payload_is_rejected_before_append():
     assert restored.read(1).payload == finite
 
 
+def test_concurrent_append_and_verify_archive(monkeypatch):
+    log = MissionAuditLog()
+    log.append("NOTE", "drone-1", {"i": 0}, timestamp="2026-01-01T00:00:00Z")
+    started = threading.Event()
+
+    def probing_hash(*args, **kwargs):
+        started.set()
+        return compute_entry_hash(*args, **kwargs)
+
+    monkeypatch.setattr("swarm_net.audit_log.compute_entry_hash", probing_hash)
+    held: list[bool] = []
+
+    def watcher() -> None:
+        assert started.wait(timeout=2)
+        acquired = log._append_lock.acquire(timeout=0.2)
+        held.append(acquired)
+        if acquired:
+            log._append_lock.release()
+
+    worker = threading.Thread(target=watcher)
+    worker.start()
+    log.verify()
+    worker.join(timeout=2)
+    assert held == [False]
+    errors: list[BaseException] = []
+
+    def append_events() -> None:
+        try:
+            for i in range(12):
+                log.append("NOTE", "a", {"i": i}, timestamp="2026-01-01T00:00:01Z")
+        except BaseException as exc:
+            errors.append(exc)
+
+    def read_archive() -> None:
+        try:
+            for _ in range(12):
+                assert log.verify_archive(log.archive_receipt()) != "chain"
+                log.entries, log.read(0), log.to_jsonl()
+        except BaseException as exc:
+            errors.append(exc)
+
+    workers = [threading.Thread(target=fn) for fn in (append_events, read_archive, append_events, read_archive)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=10)
+    assert not errors and log.verify() == (True, None)
+
+
 def test_archive_verification_requires_intact_chain():
     log = MissionAuditLog()
     log.append("ARM", "drone-1", {"armed": True}, timestamp="2026-01-01T00:00:00Z")
