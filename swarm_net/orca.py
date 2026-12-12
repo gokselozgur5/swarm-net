@@ -103,6 +103,8 @@ def _compute_orca_plane(
             u = _scale(normal, -_dot(rel_vel, normal))
     else:
         dist = math.sqrt(dist_sq)
+        if 0.0 < dist <= 1e-9:
+            raise ValueError("separation must exceed 1e-9")
         normal = _scale(rel_pos, -1.0 / dist) if dist > 1e-9 else Vec3(1.0, 0.0, 0.0)
         sep_speed = comb_r - dist
         u = _scale(normal, sep_speed - _dot(rel_vel, normal))
