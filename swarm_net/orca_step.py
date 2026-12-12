@@ -38,6 +38,8 @@ def _norm(a: Vec3) -> float:
 
 
 def _clamp_norm(a: Vec3, max_norm: float) -> Vec3:
+    if not math.isfinite(max_norm):
+        raise ValueError("max_norm must be finite")
     if max_norm <= 0.0:
         return Vec3(0.0, 0.0, 0.0)
     length = _norm(a)
