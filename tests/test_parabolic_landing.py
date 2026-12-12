@@ -14,6 +14,7 @@ from swarm_net.parabolic_landing import (
     SafePolygonZone,
     WindLayer,
     _point_to_ellipse_distance,
+    _point_to_segment_distance,
     _polygon_enters_ellipse,
     compute_descent_profile,
     compute_terminal_sink_speed,
@@ -509,3 +510,11 @@ def test_safe_polygon_signed_clearance_rejects_non_finite_y() -> None:
         zone.signed_clearance(5.0, float("nan"))
     with pytest.raises(ValueError):
         zone.signed_clearance(5.0, float("inf"))
+
+
+def test_point_to_segment_distance_rejects_non_finite_px() -> None:
+    assert _point_to_segment_distance(0, 0, 0, 0, 10, 0) == 0.0
+    with pytest.raises(ValueError):
+        _point_to_segment_distance(float("nan"), 0, 0, 0, 10, 0)
+    with pytest.raises(ValueError):
+        _point_to_segment_distance(float("inf"), 0, 0, 0, 10, 0)
