@@ -60,6 +60,8 @@ def compute_avoid_velocity(
     t1x, t1y = -ny, nx
     tx, ty = (t1x, t1y) if (vel[0] * t1x + vel[1] * t1y >= 0.0) else (ny, -nx)
     radial = ((safe_r - dist) / safe_r) * cfg.radial_gain * cfg.max_speed
+    if math.hypot(vel[0], vel[1]) < cfg.max_speed * 0.5:
+        raise ValueError("horizontal speed must be at least half max_speed")
     tang = max(math.hypot(vel[0], vel[1]), cfg.max_speed * 0.5) * cfg.tangent_gain
     ox, oy, oz = tx * tang + nx * radial, ty * tang + ny * radial, vel[2]
     speed = math.sqrt(ox * ox + oy * oy + oz * oz)
