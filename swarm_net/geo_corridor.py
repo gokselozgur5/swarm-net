@@ -87,6 +87,8 @@ def segment_to_segment_distance(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3) -> float
         return a0.distance_to(b0)
     if a <= 1e-12:
         return point_to_segment_distance(a0, b0, b1)
+    if 0.0 < c <= 1e-12:
+        raise ValueError("second segment length squared must exceed 1e-12")
     if c <= 1e-12:
         return point_to_segment_distance(b0, a0, a1)
     denom = a * c - b * b
