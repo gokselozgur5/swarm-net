@@ -39,6 +39,13 @@ def test_classify_thermal_alert_regimes() -> None:
     assert classify_thermal_alert(85.0, th) == ThermalAlert.RUNAWAY
 
 
+def test_classify_thermal_alert_rejects_non_finite_runaway_c() -> None:
+    assert classify_thermal_alert(90.0) == ThermalAlert.RUNAWAY
+    assert classify_thermal_alert(25.0) == ThermalAlert.NOMINAL
+    with pytest.raises(ValueError):
+        classify_thermal_alert(90.0, ThermalThresholds(runaway_c=float("nan")))
+
+
 @pytest.mark.parametrize("temp_c", [float("nan")])
 def test_classify_thermal_alert_missing_reading(temp_c: float) -> None:
     th = ThermalThresholds()
