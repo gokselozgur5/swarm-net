@@ -1,5 +1,7 @@
 """Unit tests for Byzantine and spoofed node quarantine with trust decay."""
 
+from dataclasses import replace
+
 import pytest
 
 from swarm_net.swarm_quarantine import (
@@ -8,6 +10,7 @@ from swarm_net.swarm_quarantine import (
     QuarantineConfig,
     SwarmQuarantineGuard,
     TelemetryObservation,
+    assess_observation,
 )
 
 
@@ -208,3 +211,21 @@ def test_old_dated_anomalous_frame_does_not_skip_cooldown() -> None:
 def test_config_rejects_non_finite_or_negative_timing_fields(kwargs: dict[str, float]) -> None:
     with pytest.raises(ValueError):
         QuarantineConfig(**kwargs)
+
+
+def test_position_jump_below_excess_floor_is_rejected() -> None:
+    prev = TelemetryObservation("n", 0.0, (0.0, 0.0, 0.0))
+    wide = replace(QuarantineConfig(), position_tolerance_m=2.0, max_speed_mps=45.0)
+    jumped = assess_observation(TelemetryObservation("n", 1.0, (50.0, 0.0, 0.0)), prev, wide)
+    assert jumped.anomaly_score == pytest.approx(0.41914893617021276)
+
+    edge = replace(QuarantineConfig(), position_tolerance_m=0.0, max_speed_mps=45.0)
+    boundary = assess_observation(
+        TelemetryObservation("n", 1.0 / 45.0, (1.1, 0.0, 0.0)), prev, edge,
+    )
+    assert boundary.anomaly_score == pytest.approx(0.43000000000000005)
+
+    with pytest.raises(ValueError, match="allowed jump must be at least 1"):
+        assess_observation(
+            TelemetryObservation("n", 0.5 / 45.0, (0.6, 0.0, 0.0)), prev, edge,
+        )
