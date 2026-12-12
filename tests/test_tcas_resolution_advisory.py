@@ -34,6 +34,14 @@ def test_nan_dmod_raises_and_finite_cases_hold() -> None:
         solve_tcas_advisory(10000, -1, 100, 0, 100, 0, TcasConfig(dmod_m=float("nan")))
 
 
+def test_nan_tau_ra_raises_and_finite_cases_hold() -> None:
+    assert solve_tcas_advisory(500, -10, 100, 0, 100, 0) == TcasAdvisory.TRAFFIC_ADVISORY
+    assert solve_tcas_advisory(10000, -1, 100, 0, 100, 0) == TcasAdvisory.CLEAR
+    assert solve_tcas_advisory(100, -10, 100, 0, 100, 0) == TcasAdvisory.CLIMB
+    with pytest.raises(ValueError):
+        solve_tcas_advisory(500, -10, 100, 0, 100, 0, TcasConfig(tau_ra_s=float("nan")))
+
+
 def test_level_off_when_vertically_separated() -> None:
     cfg = TcasConfig()
     assert solve_tcas_advisory(500.0, -100.0, 1200.0, 0.0, 1000.0, 0.0, cfg) == TcasAdvisory.LEVEL_OFF
