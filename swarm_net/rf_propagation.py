@@ -60,6 +60,8 @@ def snr_link_budget_db(
         raise ValueError("tx_power_dbm must be finite")
     if not math.isfinite(tx_gain_dbi):
         raise ValueError("tx_gain_dbi must be finite")
+    if not math.isfinite(rx_gain_dbi):
+        raise ValueError("rx_gain_dbi must be finite")
     rx_power_dbm = tx_power_dbm + tx_gain_dbi + rx_gain_dbi - fspl
     if not math.isfinite(noise_figure_db):
         raise ValueError("noise_figure_db must be finite")
