@@ -70,6 +70,10 @@ def _along_error(along_track_m: float) -> GlideslopeError:
     return GlideslopeError(along_track_m, 0.0, 0.0, 0.0, 10.0, 0.0, 100.0)
 
 
+def _height_error(height_above_touchdown_m: float) -> GlideslopeError:
+    return GlideslopeError(-5.0, 0.0, 0.0, 0.0, height_above_touchdown_m, 0.0, 100.0)
+
+
 def test_descent_rate_rejects_non_finite_vertical_error() -> None:
     cfg = GlideslopeConfig()
     assert compute_descent_rate_cmd(_approach_error(0.0), cfg) == -1.0510423526567647
@@ -110,6 +114,17 @@ def test_go_around_rejects_non_finite_along_track_error() -> None:
     assert triggered == GoAroundStatus(True, "overshoot")
     with pytest.raises(ValueError, match="along_track_m must be finite"):
         evaluate_go_around(_along_error(float("nan")), vel, False, cfg)
+
+
+def test_go_around_rejects_non_finite_height_above_touchdown() -> None:
+    cfg = GlideslopeConfig()
+    vel = Vec3(0.0, 0.0, 0.0)
+    clear = evaluate_go_around(_height_error(0.0), vel, False, cfg)
+    assert clear == GoAroundStatus(False, None)
+    triggered = evaluate_go_around(_height_error(10.0), vel, False, cfg)
+    assert triggered == GoAroundStatus(True, "overshoot")
+    with pytest.raises(ValueError, match="height_above_touchdown_m must be finite"):
+        evaluate_go_around(_height_error(float("nan")), vel, False, cfg)
 
 
 def test_exponential_flare_profile_transitions_smoothly_to_touchdown() -> None:
