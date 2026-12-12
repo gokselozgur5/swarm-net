@@ -64,3 +64,18 @@ def test_insufficient_margin_triggers_handoff_and_nominal() -> None:
     nominal = evaluate_energy_route(relay, target, [cur], cfg=cfg)
     assert nominal.needs_rth is False
     assert nominal.reason == "nominal"
+
+
+def test_non_finite_remaining_wh_rejects_before_rth_compare() -> None:
+    node = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=math.nan, home=Vec3(100.0, 0.0, 0.0), alive=True)
+    target = Vec3(10.0, 0.0, 0.0)
+    with pytest.raises(ValueError):
+        should_trigger_rth(node)
+    with pytest.raises(ValueError):
+        evaluate_energy_route(node, target, [])
+    low = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=1.0, home=Vec3(100.0, 0.0, 0.0))
+    full = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, home=Vec3(100.0, 0.0, 0.0))
+    assert should_trigger_rth(low) is True
+    assert should_trigger_rth(full) is False
+    dead = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, home=Vec3(100.0, 0.0, 0.0), alive=False)
+    assert should_trigger_rth(dead) is True
