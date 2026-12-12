@@ -35,6 +35,8 @@ def shortest_angle_diff_rad(target_rad: float, current_rad: float) -> float:
 def clamp_with_flag(value: float, low: float, high: float) -> tuple[float, bool]:
     """Clamp finite value to [low, high] and report whether clamping occurred."""
     _require_finite(value, "value")
+    if not math.isfinite(low) or not math.isfinite(high):
+        raise ValueError("clamp bounds must be finite")
     if low > high:
         raise ValueError("Require low <= high")
     if value < low:
