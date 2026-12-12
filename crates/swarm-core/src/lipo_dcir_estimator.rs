@@ -74,6 +74,15 @@ impl LipoDcirEstimator {
 
     /// Updates the EWMA DCIR estimate with a new load step and returns the snapshot if valid.
     pub fn update(&mut self, delta_v: f64, delta_i: f64) -> Option<LipoDcirSnapshot> {
+        let cfg = self.config;
+        if !cfg.baseline_dcir_ohm.is_finite()
+            || !cfg.ewma_alpha.is_finite()
+            || !cfg.min_delta_i_a.is_finite()
+            || !cfg.degraded_ratio.is_finite()
+            || !cfg.critical_ratio.is_finite()
+        {
+            return None;
+        }
         let r_sample = self.valid_step(delta_v, delta_i)?;
         let alpha = self.config.ewma_alpha.clamp(0.0, 1.0);
         let next = match self.ewma_dcir_ohm {
