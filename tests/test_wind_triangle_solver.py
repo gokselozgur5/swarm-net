@@ -3,7 +3,12 @@
 import math
 import pytest
 
-from swarm_net.wind_triangle_solver import solve_wind_triangle
+from swarm_net.wind_triangle_solver import normalize_deg, solve_wind_triangle
+
+
+@pytest.mark.parametrize("deg", [-1e-15, -1e-16, -2.8e-14, 360.0, -360.0])
+def test_normalize_deg_upper_bound_is_zero(deg):
+    assert normalize_deg(deg) == 0.0
 
 
 def test_calm_and_head_tailwind():

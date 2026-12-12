@@ -139,6 +139,13 @@ mod tests {
     }
 
     #[test]
+    fn normalize_deg_maps_full_circle_and_tiny_negatives_to_zero() {
+        for deg in [-1e-15_f64, -1e-16, -2.8e-14, 360.0, -360.0] {
+            assert_eq!(normalize_deg(deg), 0.0);
+        }
+    }
+
+    #[test]
     fn rejects_invalid_and_unachievable_inputs() {
         assert_eq!(
             solve_wind_triangle(&WindTriangleInput {
