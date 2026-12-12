@@ -158,6 +158,17 @@ def test_compute_dispersion_ellipse_rejects_non_finite_wind_drift_x() -> None:
         compute_dispersion_ellipse((0.0, 0.0), release, descent, (float("nan"), 0.0))
 
 
+def test_compute_dispersion_ellipse_rejects_non_finite_wind_drift_y() -> None:
+    release = ReleaseState(Vec3(0.0, 0.0, 80.0), Vec3(0.0, 0.0, 0.0))
+    descent = predict_parabolic_landing(release).descent
+    locked = compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, 0.0))
+    assert locked.center_x_m == 0.0
+    assert locked.center_y_m == 0.0
+    assert locked.semi_major_m == pytest.approx(51.91450928237146)
+    with pytest.raises(ValueError):
+        compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, float("nan")))
+
+
 def test_dispersion_ellipse_rejects_non_finite_orientation() -> None:
     locked = DispersionEllipse(0.0, 0.0, 10.0, 5.0, 0.0)
     assert locked.contains_point(0.0, 0.0)
