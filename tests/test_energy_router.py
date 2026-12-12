@@ -111,3 +111,14 @@ def test_non_finite_remaining_wh_rejects_before_rth_compare() -> None:
     assert should_trigger_rth(full) is False
     dead = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, home=Vec3(100.0, 0.0, 0.0), alive=False)
     assert should_trigger_rth(dead) is True
+
+
+def test_non_finite_rth_reserve_raises() -> None:
+    node = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10.0, home=Vec3(0.0, 0.0, 0.0))
+    with pytest.raises(ValueError):
+        should_trigger_rth(node, cfg=EnergyRouterConfig(rth_reserve_wh=float("nan")))
+    assert should_trigger_rth(node) is True
+    high = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, home=Vec3(0.0, 0.0, 0.0))
+    assert should_trigger_rth(high) is False
+    dead = EnergyNode("a", Vec3(0.0, 0.0, 0.0), remaining_wh=10000.0, alive=False)
+    assert should_trigger_rth(dead) is True
