@@ -5,6 +5,7 @@ from swarm_net.geofence_repulsion import (
     Box2DFence,
     CylinderFence,
     RepulsionConfig,
+    _clamp_vec,
     compute_repulsion,
 )
 
@@ -27,6 +28,14 @@ def test_box_boundary_and_clamp() -> None:
     vx, vy = compute_repulsion(95.0, 95.0, fence, _cfg())
     assert vx < 0.0 and vy < 0.0
     assert math.hypot(vx, vy) <= 3.0 + 1e-9
+
+
+def test_clamp_vec_rejects_non_finite_max_speed() -> None:
+    assert _clamp_vec(3, 0, 2) == (2.0, 0.0)
+    assert _clamp_vec(1, 0, 2) == (1, 0)
+    assert _clamp_vec(3, 0, 0) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="max_speed must be finite"):
+        _clamp_vec(3, 0, float("nan"))
 
 
 def test_non_finite_and_zero_margin_guards() -> None:
