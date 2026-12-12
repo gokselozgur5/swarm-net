@@ -1,5 +1,7 @@
 """Unit tests for multi-hop airborne RF relay chain positioning."""
 
+import signal
+
 import pytest
 
 from swarm_net.relay_chain import (
@@ -76,4 +78,29 @@ def test_relay_chain_non_finite_and_exponent_overflow() -> None:
     plan = plan_relay_chain(Point3D(0.0, 0.0, 100.0), Point3D(400.0, 0.0, 100.0), cfg)
     assert plan.is_feasible is True
     assert plan.relays == []
+
+
+def test_plan_relay_chain_rejects_non_finite_config() -> None:
+    def _alarm(_signum: int, _frame: object) -> None:
+        raise TimeoutError("plan_relay_chain hung")
+
+    previous = signal.signal(signal.SIGALRM, _alarm)
+    try:
+        signal.alarm(1)
+        with pytest.raises(ValueError, match="finite"):
+            plan_relay_chain(
+                Point3D(0, 0, 0),
+                Point3D(3000, 0, 0),
+                ChainConfig(path_loss_exp=float("nan")),
+            )
+        signal.alarm(1)
+        with pytest.raises(ValueError, match="finite"):
+            plan_relay_chain(
+                Point3D(0, 0, 0),
+                Point3D(3000, 0, 0),
+                ChainConfig(tx_power_dbm=float("nan")),
+            )
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
 
