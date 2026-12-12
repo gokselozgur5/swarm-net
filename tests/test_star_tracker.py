@@ -52,6 +52,11 @@ def test_davenport_wahba_recovers_arbitrary_rotation() -> None:
     assert abs(sum(a * b for a, b in zip(q_est, q_true))) == pytest.approx(1.0, abs=1e-9)
 
 
+def test_identical_pairs_keep_identity_quaternion() -> None:
+    _r, q = solve_wahba_davenport([(1.0, 0.0, 0.0), (1.0, 0.0, 0.0)], [(1.0, 0.0, 0.0), (1.0, 0.0, 0.0)])
+    assert q == pytest.approx((1.0, 0.0, 0.0, 0.0), abs=1e-12)
+
+
 def _sample_catalog() -> StarCatalog:
     coords = [
         (101, 10.0, 12.0, 1.1),
