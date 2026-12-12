@@ -102,3 +102,12 @@ def test_non_finite_scale_alpha_raises_and_default_scale_holds() -> None:
         VioFusionFilter(VioConfig(scale_alpha=float("nan"))).update(vio, imu)
     state = VioFusionFilter().update(vio, imu)
     assert state.scale == 1.15
+
+
+def test_non_finite_drift_alpha_raises_and_default_position_holds() -> None:
+    vio = VioSample(delta_pos=(1.0, 0.0, 0.0), dt=1.0, confidence=1.0)
+    imu = ImuDelta(delta_pos=(2.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=1.0)
+    with pytest.raises(ValueError):
+        VioFusionFilter(VioConfig(drift_alpha=float("nan"))).update(vio, imu)
+    state = VioFusionFilter().update(vio, imu)
+    assert state.position[0] == 1.2349999999999999
