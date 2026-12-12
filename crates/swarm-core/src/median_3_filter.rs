@@ -72,7 +72,8 @@ impl Median3Filter {
         let out = match self.count {
             1 => val,
             2 => 0.5 * (self.buf[0] + self.buf[1]),
-            3..=4 => median3(self.buf[0], self.buf[1], self.buf[2]),
+            3 => median3(self.buf[0], self.buf[1], self.buf[2]),
+            4 => median4(&self.buf),
             _ => median5(self.buf),
         };
         self.last_valid = Some(out);
@@ -83,6 +84,13 @@ impl Median3Filter {
 #[inline]
 fn median3(a: f64, b: f64, c: f64) -> f64 {
     a.max(b).min(c).max(a.min(b))
+}
+
+#[inline]
+fn median4(buf: &[f64; 5]) -> f64 {
+    let mut ordered = [buf[0], buf[1], buf[2], buf[3]];
+    ordered.sort_by(f64::total_cmp);
+    0.5 * (ordered[1] + ordered[2])
 }
 
 #[inline]
