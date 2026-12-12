@@ -193,3 +193,12 @@ def test_remaining_flight_time_rejects_negative_current() -> None:
     assert BatteryModel(BatteryConfig()).remaining_flight_time_s(0.0) == math.inf
     with pytest.raises(ValueError, match="current_a must be non-negative"):
         BatteryModel(BatteryConfig()).remaining_flight_time_s(-1.0)
+
+
+def test_should_rth_rejects_negative_return_time() -> None:
+    battery = BatteryModel()
+    assert battery.should_rth(1.0) is False
+    assert battery.should_rth(0.0) is False
+    assert battery.should_rth(1e9) is True
+    with pytest.raises(ValueError, match="return_time_s must be non-negative"):
+        battery.should_rth(-1.0)
