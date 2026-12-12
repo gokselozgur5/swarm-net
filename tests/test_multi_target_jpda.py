@@ -64,3 +64,19 @@ def test_non_finite_process_noise_raises_and_finite_noise_associates() -> None:
     assert len(finite.tracks) == 1
     assert finite.tracks[0].hits == 2
     assert finite.tracks[0].cov_diag == [1.0, 1.0, 1.0]
+
+
+def test_non_finite_confirm_hits_raises_and_finite_hits_confirm() -> None:
+    seeded = JpdaTracker(JpdaConfig(confirm_hits=float("nan")))
+    seeded.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=2))
+    seeded._next_id = 2
+    with pytest.raises(ValueError):
+        seeded.step([(0.0, 0.0, 0.0)], 1.0)
+
+    finite = JpdaTracker(JpdaConfig(confirm_hits=3))
+    finite.tracks.append(Track(id=1, pos=[0.0, 0.0, 0.0], hits=2))
+    finite._next_id = 2
+    finite.step([(0.0, 0.0, 0.0)], 1.0)
+    assert len(finite.tracks) == 1
+    assert finite.tracks[0].hits == 3
+    assert finite.tracks[0].state == TrackState.CONFIRMED
