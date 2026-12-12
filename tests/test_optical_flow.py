@@ -61,6 +61,13 @@ def test_estimate_velocity_rejects_non_finite_altitude() -> None:
         )
 
 
+def test_estimate_velocity_rejects_negative_altitude() -> None:
+    assert estimate_velocity(OpticalFlowSample(1.0, 0.0, altitude_m=10.0)) == (10.0, 0.0)
+    assert estimate_velocity(OpticalFlowSample(1.0, 0.0, altitude_m=0.0)) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="altitude_m must be non-negative"):
+        estimate_velocity(OpticalFlowSample(1.0, 0.0, altitude_m=-10.0))
+
+
 def test_estimator_integrates_and_tracks_drift() -> None:
     est = OpticalFlowEstimator(min_quality=0.5, drift_rate_m_s=0.1)
     out = est.update(OpticalFlowSample(flow_x_rad_s=1.0, flow_y_rad_s=0.0, altitude_m=2.0, dt_s=0.5))
