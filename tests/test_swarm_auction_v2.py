@@ -148,3 +148,19 @@ def test_evaluate_bundle_rejects_non_finite_bundle_size() -> None:
     assert evaluate_bundle(agent, tasks, AuctionConfig(max_bundle_size=1)) is None
     with pytest.raises(ValueError):
         evaluate_bundle(agent, tasks, AuctionConfig(max_bundle_size=float("nan")))
+
+
+def test_generate_agent_bids_rejects_non_finite_candidate_limit() -> None:
+    agent = AuctionAgent("a", Vec3(0, 0, 0), battery=100)
+    tasks = [
+        AuctionTask("t1", Vec3(1, 0, 0), 20),
+        AuctionTask("t2", Vec3(10, 0, 0), 20),
+        AuctionTask("t3", Vec3(20, 0, 0), 20),
+    ]
+    cfg = AuctionConfig(max_bundle_size=1)
+    limited = generate_agent_bids(agent, tasks, cfg, candidate_limit=1)
+    assert [b.task_ids for b in limited] == [("t1",)]
+    open_bids = generate_agent_bids(agent, tasks, cfg, candidate_limit=None)
+    assert [b.task_ids for b in open_bids] == [("t1",), ("t2",)]
+    with pytest.raises(ValueError):
+        generate_agent_bids(agent, tasks, cfg, candidate_limit=float("nan"))
