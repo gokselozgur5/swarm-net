@@ -119,11 +119,16 @@ class TestSimOrcaStep(unittest.TestCase):
                 self.assertNotEqual(mover.position.x, 4.0)
 
         sim, drones = scene()
-        sim.step(dt=1.0)
-        gap_holds(drones, at_one_second=True)
-        sim.step(dt=1.0)
-        gap_holds(drones, at_one_second=False)
+        for tick in range(4):
+            sim.step(dt=1.0)
+            gap_holds(drones, at_one_second=tick == 0)
 
         sim, drones = scene()
         sim.step(dt=2.0)
         gap_holds(drones, at_one_second=False)
+
+        sim, drones = scene()
+        sim.mesh.jam("idle")
+        for _ in range(4):
+            sim.step(dt=1.0)
+            gap_holds(drones, at_one_second=False)
