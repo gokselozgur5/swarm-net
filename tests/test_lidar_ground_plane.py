@@ -129,3 +129,16 @@ def test_evaluate_landing_site_rejects_non_finite_roughness() -> None:
     assert rough.rejection_reason == "excessive_roughness"
     with pytest.raises(ValueError, match="roughness_rms_m must be finite"):
         evaluate_landing_site(plane, 20, 20, float("nan"), thresholds)
+
+
+def test_evaluate_landing_site_rejects_non_finite_inlier_count() -> None:
+    """Count 20 lands, count 2 is insufficient, and NaN inlier_count raises."""
+    plane = PlaneModel(Vec3(0.0, 0.0, 1.0), 0.0)
+    thresholds = LandingThresholds()
+    enough = evaluate_landing_site(plane, 20, 20, 0.0, thresholds)
+    assert enough.safe_to_land is True
+    sparse = evaluate_landing_site(plane, 2, 20, 0.0, thresholds)
+    assert sparse.safe_to_land is False
+    assert sparse.rejection_reason == "insufficient_inliers"
+    with pytest.raises(ValueError, match="inlier_count must be finite"):
+        evaluate_landing_site(plane, float("nan"), 20, 0.0, thresholds)
