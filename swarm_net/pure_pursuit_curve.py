@@ -27,7 +27,16 @@ class PurePursuitCommand:
 def adaptive_lookahead(speed_mps: float, cfg: PurePursuitConfig) -> float:
     if not math.isfinite(speed_mps) or speed_mps < 0.0:
         raise ValueError("speed must be finite and non-negative")
-    if not math.isfinite(cfg.min_lookahead_m) or cfg.min_lookahead_m <= 0.0 or cfg.max_lookahead_m < cfg.min_lookahead_m or cfg.max_curvature <= 0.0:
+    if (
+        not math.isfinite(cfg.base_lookahead_m)
+        or not math.isfinite(cfg.lookahead_gain_s)
+        or not math.isfinite(cfg.min_lookahead_m)
+        or not math.isfinite(cfg.max_lookahead_m)
+        or not math.isfinite(cfg.max_curvature)
+        or cfg.min_lookahead_m <= 0.0
+        or cfg.max_lookahead_m < cfg.min_lookahead_m
+        or cfg.max_curvature <= 0.0
+    ):
         raise ValueError("invalid lookahead or curvature bounds")
     raw = cfg.base_lookahead_m + cfg.lookahead_gain_s * speed_mps
     return max(cfg.min_lookahead_m, min(cfg.max_lookahead_m, raw))
