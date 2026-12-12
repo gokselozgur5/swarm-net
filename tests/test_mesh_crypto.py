@@ -159,3 +159,28 @@ def test_control_char_nonces_rejected() -> None:
     assert window.accept("bad\x00nonce") is False
     assert window.accept("bad\nnonce") is False
     assert window.accept("bad\x7fnonce") is False
+
+
+def test_frames_older_than_window_cannot_be_replayed() -> None:
+    crypto = MeshCrypto("k1", b"secret-one", window_capacity=4)
+    first = crypto.sign(b"arm-weapons")
+    assert crypto.verify(first) is True
+    assert crypto.verify(first) is False
+    for _ in range(4):
+        assert crypto.verify(crypto.sign(b"fresh")) is True
+    assert crypto.verify(first) is False
+
+
+def test_oversized_integer_nonce_rejected() -> None:
+    window = NonceWindow(capacity=4)
+    assert window.accept("1") is True
+    assert window.accept(str(1 << 64)) is False
+    assert window.accept("2") is True
+
+
+def test_sender_windows_stay_bounded() -> None:
+    crypto = MeshCrypto("k1", b"secret-one", window_capacity=4)
+    for idx in range(20):
+        frame = crypto.sign(b"m", nonce="1", sender_id=f"s{idx}")
+        assert crypto.verify(frame) is True
+    assert len(crypto._windows) <= 4
