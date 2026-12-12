@@ -93,6 +93,8 @@ def classify_thermal_alert(
         raise ValueError("runaway_c must be finite")
     if not math.isfinite(thresholds.critical_c):
         raise ValueError("critical_c must be finite")
+    if not math.isfinite(thresholds.derate_start_c):
+        raise ValueError("derate_start_c must be finite")
     if temp_c >= thresholds.runaway_c:
         return ThermalAlert.RUNAWAY
     if temp_c >= thresholds.critical_c:
