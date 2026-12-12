@@ -32,6 +32,10 @@ impl Default for LosConfig {
     }
 }
 
+fn components_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
 fn project_on_segment(
     pos: Vec3,
     seg_start: Vec3,
@@ -69,6 +73,15 @@ pub fn l1_guidance_accel(
     {
         return Err(LosError::InvalidConfig(
             "lookahead_dist and max_accel must be positive",
+        ));
+    }
+    if !components_finite(pos)
+        || !components_finite(vel)
+        || !components_finite(seg_start)
+        || !components_finite(seg_end)
+    {
+        return Err(LosError::InvalidConfig(
+            "position, velocity, and segment endpoints must be finite",
         ));
     }
     let (closest, seg_unit, proj_dist, seg_len) = project_on_segment(pos, seg_start, seg_end)?;
