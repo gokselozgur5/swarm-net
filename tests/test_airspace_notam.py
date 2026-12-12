@@ -112,3 +112,21 @@ def test_cylinder_rejects_invalid_ceiling(ceiling: float) -> None:
 def test_cylinder_accepts_equal_or_unbounded_ceiling(ceiling: float) -> None:
     volume = TfrCylinder(0.0, 0.0, 1.0, min_z_m=10.0, max_z_m=ceiling)
     assert volume.max_z_m == ceiling
+
+
+@pytest.mark.parametrize("margin", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_margin_rejects_interior_query(margin: float) -> None:
+    box = TfrBox((0.0, 0.0, 0.0), (100.0, 100.0, 100.0))
+    cyl = TfrCylinder(center_x=0.0, center_y=0.0, radius_m=50.0, min_z_m=0.0, max_z_m=100.0)
+    assert box.contains((50.0, 50.0, 50.0), 0.0) is True
+    assert box.intersects_segment((50.0, 50.0, 50.0), (60.0, 50.0, 50.0), 0.0) is True
+    assert cyl.contains((0.0, 0.0, 50.0), 0.0) is True
+    assert cyl.intersects_segment((0.0, 0.0, 50.0), (10.0, 0.0, 50.0), 0.0) is True
+    with pytest.raises(ValueError):
+        box.contains((50.0, 50.0, 50.0), margin)
+    with pytest.raises(ValueError):
+        box.intersects_segment((50.0, 50.0, 50.0), (60.0, 50.0, 50.0), margin)
+    with pytest.raises(ValueError):
+        cyl.contains((0.0, 0.0, 50.0), margin)
+    with pytest.raises(ValueError):
+        cyl.intersects_segment((0.0, 0.0, 50.0), (10.0, 0.0, 50.0), margin)
