@@ -129,6 +129,7 @@ def compute_ballistic_drift(
     release: ReleaseState, descent: DescentPrediction, cfg: ParachuteConfig
 ) -> tuple[float, float]:
     """Return horizontal inertial drift (dx, dy) during parachute deployment."""
+    _require_finite(descent.opening_duration_s, "opening_duration_s")
     factor = descent.opening_duration_s * cfg.deployment_drag_factor
     return (release.velocity.x * factor, release.velocity.y * factor)
 
