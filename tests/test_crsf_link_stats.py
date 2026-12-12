@@ -27,3 +27,9 @@ def test_guards_and_failsafe_risk() -> None:
     cfg = CrsfLinkConfig()
     assert weak.is_failsafe_risk(cfg)
     assert weak.failsafe_margin_db(cfg) == -3
+
+
+def test_non_finite_uplink_snr_raises() -> None:
+    stats = CrsfLinkStats(-40, 0, 100, float("nan"), 0, 0, 0, 0, 0, 0)
+    with pytest.raises(ValueError, match="uplink_snr_db must be finite"):
+        stats.is_failsafe_risk(CrsfLinkConfig())
