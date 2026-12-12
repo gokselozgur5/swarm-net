@@ -42,3 +42,13 @@ def test_finite_spread_stays_critical_and_nan_critical_delta_raises() -> None:
     cfg = BalancerConfig(critical_delta_v=float("nan"))
     with pytest.raises(ValueError):
         evaluate_pack_balance([4.2, 4.0], cfg)
+
+
+def test_finite_spread_stays_balancing_and_nan_threshold_raises() -> None:
+    report = evaluate_pack_balance([4.2, 4.15])
+    assert report.status == BalanceStatus.BALANCING
+    assert report.delta_v == 0.04999999999999982
+
+    cfg = BalancerConfig(imbalance_threshold_v=float("nan"))
+    with pytest.raises(ValueError):
+        evaluate_pack_balance([4.2, 4.15], cfg)
