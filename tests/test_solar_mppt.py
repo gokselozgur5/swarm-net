@@ -67,6 +67,12 @@ def test_poa_irradiance_thermal_derating_and_pv_curve() -> None:
     assert pv_power_at_voltage(20.0, 180.0, 17.5, 21.6) < 180.0
 
 
+def test_pv_power_at_voltage_rejects_non_finite_v_oc() -> None:
+    assert pv_power_at_voltage(17.5, 100.0, 17.5, 21.6) == 100.0
+    with pytest.raises(ValueError):
+        pv_power_at_voltage(17.5, 100.0, 17.5, float("nan"))
+
+
 def _run_mppt_loop(start_v: float, p_mpp: float, v_mp: float, v_oc: float, steps: int = 35) -> tuple[float, float]:
     cfg = MPPTConfig(v_oc_nominal=v_oc, v_mp_init=start_v, v_min=10.0, v_max=24.0, step_v=0.25, hysteresis_w=0.05)
     tracker = PerturbObserveMPPT(cfg)
