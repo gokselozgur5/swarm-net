@@ -1,9 +1,11 @@
 //! In-memory audit log. This is not the Python JSONL archive.
 //!
-//! `verify_chain` checks sequence order and 64-bit FNV-1a links
-//! (offset basis `0xcbf29ce484222325`, prime `0x100000001b3`).
-//! FNV-1a is not a cryptographic digest and does not prove that these
-//! entries are a selected complete archive.
+//! `verify_chain` checks sequence order and SHA-256 links. The stored
+//! tag is the first 8 little-endian bytes of SHA-256 over the canonical
+//! entry bytes. It does not prove that these entries are a selected
+//! complete archive.
+
+use sha2::{Digest, Sha256};
 
 /// Severity level for an audit event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -33,24 +35,15 @@ pub(crate) fn compute_entry_hash(
     event: &str,
     prev_hash: u64,
 ) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in seq.to_le_bytes() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    for b in timestamp_ms.to_le_bytes() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    for b in agent_id.to_le_bytes() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    h = (h ^ (severity as u8) as u64).wrapping_mul(0x100000001b3);
-    for b in event.as_bytes() {
-        h = (h ^ *b as u64).wrapping_mul(0x100000001b3);
-    }
-    for b in prev_hash.to_le_bytes() {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    h
+    let mut hasher = Sha256::new();
+    hasher.update(seq.to_le_bytes());
+    hasher.update(timestamp_ms.to_le_bytes());
+    hasher.update(agent_id.to_le_bytes());
+    hasher.update([severity as u8]);
+    hasher.update(event.as_bytes());
+    hasher.update(prev_hash.to_le_bytes());
+    let digest = hasher.finalize();
+    u64::from_le_bytes(digest[..8].try_into().expect("sha256 prefix"))
 }
 
 /// Append-only hash-chained audit log.
@@ -91,7 +84,7 @@ impl AuditLog {
         self.entries.last().expect("just pushed")
     }
 
-    /// Checks sequence order and FNV-1a links of the entries held now.
+    /// Checks sequence order and SHA-256 links of the entries held now.
     ///
     /// A shorter consistent log still passes. This is not complete-archive verification.
     pub fn verify_chain(&self) -> bool {
