@@ -58,6 +58,8 @@ class SubsystemPolicy:
             raise ValueError("warning_ratio must be in (0.0, 1.0]")
         if not math.isfinite(self.escalation_interval_s) or self.escalation_interval_s < 0.0:
             raise ValueError("escalation_interval_s must be finite and >= 0")
+        if not math.isfinite(self.recover_streak):
+            raise ValueError("recover_streak must be finite")
         if self.recover_streak < 1:
             raise ValueError("recover_streak must be >= 1")
         if not self.escalation_ladder:
