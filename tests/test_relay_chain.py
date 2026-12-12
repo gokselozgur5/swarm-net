@@ -120,6 +120,15 @@ def test_hop_margin_db_rejects_nan_distance() -> None:
         hop_margin_db(float("nan"), cfg)
 
 
+def test_hop_margin_db_rejects_sub_meter_distance() -> None:
+    cfg = ChainConfig()
+    assert hop_margin_db(2.0, cfg) == pytest.approx(58.37734009539241)
+    assert hop_margin_db(1.0, cfg) == 65.0
+    for distance_m in (0.5, 0.0, -1.0):
+        with pytest.raises(ValueError, match="distance_m must be at least 1"):
+            hop_margin_db(distance_m, cfg)
+
+
 def test_hop_margin_db_rejects_non_finite_path_loss_exp() -> None:
     assert hop_margin_db(100.0, ChainConfig()) == 21.0
     with pytest.raises(ValueError):
