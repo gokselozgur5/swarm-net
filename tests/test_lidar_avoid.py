@@ -110,6 +110,25 @@ def test_influence_radius_must_be_finite() -> None:
         )
 
 
+def test_gain_must_be_finite() -> None:
+    """A non-finite gain is rejected; gain 0 and gain 1 keep the measured force."""
+    zero = compute_repulsive_field(
+        [SectorBin(0, 0.0, 1.0)], influence_radius=3.0, gain=0.0
+    )
+    assert (zero.x, zero.y, zero.z) == (0.0, 0.0, 0.0)
+    one = compute_repulsive_field(
+        [SectorBin(0, 0.0, 1.0)], influence_radius=3.0, gain=1.0
+    )
+    assert one.x == -0.6666666666666667
+    assert (one.y, one.z) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="gain must be finite"):
+        compute_repulsive_field(
+            [SectorBin(0, 0.0, 1.0)],
+            influence_radius=3.0,
+            gain=float("nan"),
+        )
+
+
 def test_invalid_parameters_raise() -> None:
     """Invalid scan or binning parameters raise ValueError."""
     with pytest.raises(ValueError):
