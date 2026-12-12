@@ -85,6 +85,18 @@ pub struct FfiSimMetrics {
 /// Opaque handle wrapping `SwarmSimulator`.
 pub struct SwarmSimHandle(SwarmSimulator);
 
+fn ffi_vec3_finite(v: FfiVec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn ffi_agent_finite(a: &FfiAgentState) -> bool {
+    ffi_vec3_finite(a.pos)
+        && ffi_vec3_finite(a.vel)
+        && ffi_vec3_finite(a.pref_vel)
+        && a.radius.is_finite()
+        && a.max_speed.is_finite()
+}
+
 /// Solve 1-to-1 task auction from C-allocated bid array into `out_ptr`.
 ///
 /// # Safety
@@ -101,6 +113,9 @@ pub unsafe extern "C" fn swarm_assign_tasks(
     }
     // SAFETY: Caller guarantees `bids_ptr` is valid for `bids_len` reads.
     let raw_bids = unsafe { std::slice::from_raw_parts(bids_ptr, bids_len) };
+    if raw_bids.iter().any(|b| !b.score.is_finite()) {
+        return 0;
+    }
     let bids: Vec<Bid> = raw_bids
         .iter()
         .map(|b| Bid {
@@ -137,12 +152,19 @@ pub unsafe extern "C" fn swarm_orca_step(
         return FfiVec3::default();
     }
     // SAFETY: Caller guarantees `agent` is non-null.
-    let a: AgentState = unsafe { *agent }.into();
+    let raw_agent = unsafe { *agent };
+    if !horizon.is_finite() || !ffi_agent_finite(&raw_agent) {
+        return FfiVec3::default();
+    }
+    let a: AgentState = raw_agent.into();
     let neighbors: Vec<AgentState> = if neighbors_ptr.is_null() || neighbors_len == 0 {
         Vec::new()
     } else {
         // SAFETY: Caller guarantees a non-null `neighbors_ptr` is valid for `neighbors_len` reads.
         let raw = unsafe { std::slice::from_raw_parts(neighbors_ptr, neighbors_len) };
+        if raw.iter().any(|n| !ffi_agent_finite(n)) {
+            return FfiVec3::default();
+        }
         raw.iter().map(|&n| n.into()).collect()
     };
     orca_step(&a, &neighbors, horizon).into()
@@ -151,6 +173,9 @@ pub unsafe extern "C" fn swarm_orca_step(
 /// Create a new heap-allocated `SwarmSimHandle` with default config.
 #[no_mangle]
 pub extern "C" fn swarm_sim_new(dt: f64, orca_horizon: f64) -> *mut SwarmSimHandle {
+    if !dt.is_finite() || !orca_horizon.is_finite() {
+        return std::ptr::null_mut();
+    }
     let mut cfg = SimConfig::default();
     if dt > 0.0 {
         cfg.dt = dt;
@@ -187,10 +212,14 @@ pub unsafe extern "C" fn swarm_sim_add_agent(
     if handle.is_null() || state.is_null() {
         return false;
     }
-    // SAFETY: Caller guarantees `handle` and `state` are valid non-null pointers.
-    let sim = unsafe { &mut (*handle).0 };
     // SAFETY: Caller guarantees `state` is valid for reads.
-    let agent_state: AgentState = unsafe { *state }.into();
+    let raw_state = unsafe { *state };
+    if !ffi_agent_finite(&raw_state) {
+        return false;
+    }
+    // SAFETY: Caller guarantees `handle` is valid for mutable access.
+    let sim = unsafe { &mut (*handle).0 };
+    let agent_state: AgentState = raw_state.into();
     sim.agents.push(SimAgent {
         id,
         state: agent_state,
@@ -208,7 +237,7 @@ pub unsafe extern "C" fn swarm_sim_add_task(
     id: u32,
     pos: FfiVec3,
 ) -> bool {
-    if handle.is_null() {
+    if handle.is_null() || !ffi_vec3_finite(pos) {
         return false;
     }
     // SAFETY: Caller guarantees `handle` is valid for mutable access.
