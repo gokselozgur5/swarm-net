@@ -5,10 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-
-def wrap_pi(angle_rad: float) -> float:
-    """Wrap an angle in radians to [-pi, pi)."""
-    return (angle_rad + math.pi) % (2.0 * math.pi) - math.pi
+from .angle_wrap_math import wrap_pi
 
 
 @dataclass(frozen=True)
