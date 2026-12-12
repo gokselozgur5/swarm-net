@@ -106,3 +106,15 @@ def test_nan_safety_margin_rejected_and_zero_margin_still_routes() -> None:
     planner = AStarPlanner(AStarConfig(safety_margin=0.0))
     path = planner.plan(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), [obstacle])
     assert path is not None and len(path) == 4
+
+
+def test_nan_max_expansions_rejected_and_finite_cap_still_routes() -> None:
+    with pytest.raises(ValueError):
+        AStarConfig(max_expansions=float("nan"))
+    obstacle = SphereObstacle(Vec3(0.5, 0.0, 0.0), 0.4)
+    start, goal = Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)
+    routed = AStarPlanner(AStarConfig(safety_margin=0.0, max_expansions=20000))
+    path = routed.plan(start, goal, [obstacle])
+    assert path is not None and len(path) == 4
+    capped = AStarPlanner(AStarConfig(safety_margin=0.0, max_expansions=1))
+    assert capped.plan(start, goal, [obstacle]) is None
