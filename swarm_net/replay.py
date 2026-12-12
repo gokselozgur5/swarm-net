@@ -1,6 +1,6 @@
 """Blackbox flight recorder and deterministic JSONL replay."""
 
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
 from dataclasses import dataclass, field
 import json
 import sys
@@ -232,7 +232,7 @@ class FlightReplayer:
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
 
-    def frames(self) -> Iterator[ReplayFrame]:
+    def frames(self) -> Generator[ReplayFrame, None, None]:
         """Yield ReplayFrame objects in recorded tick order."""
         with self.path.open("r", encoding="utf-8") as fp:
             for line_no, line in enumerate(fp, start=1):
@@ -278,6 +278,8 @@ class FlightReplayer:
                 if ours is end and theirs is end:
                     return True
                 if ours is end or theirs is end:
+                    return False
+                if not isinstance(ours, ReplayFrame) or not isinstance(theirs, ReplayFrame):
                     return False
                 if (ours.tick != theirs.tick or ours.drones != theirs.drones
                         or not _equal_json(ours.events, theirs.events)):
