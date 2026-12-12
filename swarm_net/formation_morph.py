@@ -133,6 +133,8 @@ def _resolve_step_collisions(
                 dx, dy, dz = pb.x - pa.x, pb.y - pa.y, pb.z - pa.z
                 dist = math.sqrt(dx * dx + dy * dy + dz * dz)
                 if dist < min_sep:
+                    if 0.0 < dist <= 1e-9:
+                        raise ValueError("pair separation must exceed 1e-9")
                     ux, uy, uz = (dx / dist, dy / dist, dz / dist) if dist > 1e-9 else (0.0, 1.0, 0.0)
                     push = 0.5 * (min_sep - dist) + 1e-6
                     pos[a] = Vec3(pa.x - ux * push, pa.y - uy * push, pa.z - uz * push)
