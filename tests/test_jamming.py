@@ -60,6 +60,15 @@ class TestJammingAndRebid(unittest.TestCase):
         with self.assertRaises(ValueError):
             zone.attenuation_at(Vec3(float("nan"), 0.0, 0.0))
 
+    def test_non_finite_jam_zone_raises(self) -> None:
+        point = Vec3(0.0, 0.0, 0.0)
+        finite = JamZone("z", Vec3(0.0, 0.0, 0.0), radius=10.0, peak_loss=1.0)
+        self.assertEqual(finite.attenuation_at(point), 1.0)
+        zero_radius = JamZone("z", Vec3(0.0, 0.0, 0.0), radius=0.0, peak_loss=1.0)
+        self.assertEqual(zero_radius.attenuation_at(point), 0.0)
+        with self.assertRaises(ValueError):
+            JamZone("z", Vec3(float("nan"), 0.0, 0.0), radius=10.0, peak_loss=1.0).attenuation_at(point)
+
 
 if __name__ == "__main__":
     unittest.main()
