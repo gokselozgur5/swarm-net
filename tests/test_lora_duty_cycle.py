@@ -198,3 +198,23 @@ def test_min_gap_persists_after_last_frame_leaves_sliding_window() -> None:
     assert after_window.reason == DutyDenialReason.MIN_GAP
     assert math.isclose(after_window.next_available_s, expected_next, rel_tol=1e-9)
     assert reg.try_transmit(expected_next, pkt).allowed
+
+
+def _implicit_ldro_params(payload_bytes: int) -> LoRaModemParams:
+    return LoRaModemParams(
+        payload_bytes=payload_bytes,
+        explicit_header=False,
+        crc_enabled=False,
+        low_data_rate_optimize=True,
+    )
+
+
+def test_compute_airtime_rejects_negative_payload_blocks() -> None:
+    one = compute_airtime(_implicit_ldro_params(1))
+    assert one.payload_symbols == 8
+    assert one.total_airtime_s == pytest.approx(0.020735999999999997)
+    three = compute_airtime(_implicit_ldro_params(3))
+    assert three.payload_symbols == 13
+    assert three.total_airtime_s == pytest.approx(0.025855999999999997)
+    with pytest.raises(ValueError, match="payload symbol blocks must be at least 0"):
+        compute_airtime(_implicit_ldro_params(0))
