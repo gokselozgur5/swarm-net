@@ -70,6 +70,22 @@ def test_drift_compensator_rejects_non_finite_gain() -> None:
         )
 
 
+def test_drift_compensator_rejects_negative_gain() -> None:
+    field = WindField(WindConfig(base_wind=Vec3(4.0, 0.0, 0.0)))
+    half = DriftCompensator(field, 0.5).compensate_velocity(
+        Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+    )
+    assert half.x == -2.0
+    zero = DriftCompensator(field, 0.0).compensate_velocity(
+        Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+    )
+    assert zero.x == 0.0
+    with pytest.raises(ValueError, match="gain must be non-negative"):
+        DriftCompensator(field, -1.0).compensate_velocity(
+            Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0), 0.0
+        )
+
+
 def test_drift_compensator_rejects_non_finite_speed_cap() -> None:
     finite_field = WindField(
         WindConfig(base_wind=Vec3(4.0, 0.0, 0.0), max_compensation_speed=15.0)
