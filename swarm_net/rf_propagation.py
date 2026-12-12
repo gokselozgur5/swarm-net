@@ -56,6 +56,8 @@ def snr_link_budget_db(
     if not _is_positive_finite(bandwidth_hz):
         raise ValueError("bandwidth_hz must be positive and finite")
     fspl = friis_path_loss_db(distance_m, freq_hz)
+    if not math.isfinite(tx_power_dbm):
+        raise ValueError("tx_power_dbm must be finite")
     rx_power_dbm = tx_power_dbm + tx_gain_dbi + rx_gain_dbi - fspl
     if not math.isfinite(noise_figure_db):
         raise ValueError("noise_figure_db must be finite")
