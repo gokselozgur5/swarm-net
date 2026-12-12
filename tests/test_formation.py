@@ -3,7 +3,9 @@
 import math
 import unittest
 
-from swarm_net.formation import generate_formation
+import pytest
+
+from swarm_net.formation import generate_formation, line_formation
 from swarm_net.models import Vec3
 
 
@@ -70,6 +72,15 @@ class TestFormation(unittest.TestCase):
                 generate_formation("line", self.origin, 2, spacing=bad)
             with self.assertRaises(ValueError):
                 generate_formation("ring", self.origin, 2, heading=bad)
+
+
+def test_line_formation_rejects_non_finite_center() -> None:
+    """A NaN center component must not be copied into the line."""
+    finite = line_formation(Vec3(0.0, 0.0, 0.0), 2, 5.0, 0.0)
+    assert finite[0].x == -2.5
+    assert finite[1].x == 2.5
+    with pytest.raises(ValueError):
+        line_formation(Vec3(float("nan"), 0.0, 0.0), 2, 5.0, 0.0)
 
 
 if __name__ == "__main__":
