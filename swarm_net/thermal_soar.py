@@ -34,6 +34,8 @@ class ThermalDetector:
     def __init__(self, min_lift_mps: float = 0.8, window: int = 8) -> None:
         if not math.isfinite(min_lift_mps) or min_lift_mps <= 0.0:
             raise ValueError("min_lift_mps must be a finite positive number")
+        if not math.isfinite(window):
+            raise ValueError("window must be finite")
         self.min_lift_mps = min_lift_mps
         self.window = max(1, window)
         self._samples: list[ThermalSample] = []
