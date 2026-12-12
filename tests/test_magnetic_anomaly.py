@@ -169,3 +169,13 @@ def test_rejects_body_field_norm_at_or_below_1e_12() -> None:
         body_field_norm_and_inclination(0.0, 0.0, 1e-12)
     assert body_field_norm_and_inclination(0.0, 0.0, 1.000001e-12) == (1.000001e-12, 90.0)
     assert body_field_norm_and_inclination(0.0, 0.0, -1.000001e-12) == (1.000001e-12, -90.0)
+
+
+def test_rejects_total_field_at_or_below_1e_12() -> None:
+    assert field_norm_and_inclination(0.0, 0.0, 0.0) == (0.0, 0.0)
+    with pytest.raises(ValueError, match="total field must exceed 1e-12"):
+        field_norm_and_inclination(0.0, 0.0, 1e-12)
+    with pytest.raises(ValueError, match="total field must exceed 1e-12"):
+        field_norm_and_inclination(0.0, 0.0, -1e-12)
+    assert field_norm_and_inclination(0.0, 0.0, 1.000001e-12) == (1.000001e-12, 90.0)
+    assert field_norm_and_inclination(0.0, 0.0, -1.000001e-12) == (1.000001e-12, -90.0)
