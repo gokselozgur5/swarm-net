@@ -59,7 +59,7 @@ class Task:
 
     task_id: str
     target: Vec3
-    priority: int = 1
+    priority: int | float = 1
     assigned_to: Optional[str] = None
     completed: bool = False
 
@@ -87,6 +87,8 @@ class Task:
     def priority_is_real(self) -> bool:
         """Return True when priority is a finite number."""
         value = _opened_number(self.priority)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return False
         if not _is_finite_number(value):
             return False
         self.priority = value
