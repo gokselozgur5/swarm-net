@@ -65,6 +65,8 @@ def evaluate_cpa(
     dp = [intruder_pos[i] - own_pos[i] for i in range(3)]
     dv = [intruder_vel[i] - own_vel[i] for i in range(3)]
     dv_sq = sum(v * v for v in dv)
+    if 0.0 < dv_sq <= 1e-12:
+        raise ValueError("relative speed squared must exceed 1e-12")
     raw_t = -sum(dp[i] * dv[i] for i in range(3)) / dv_sq if dv_sq > 1e-12 else 0.0
     t_cpa = max(0.0, min(cfg.lookahead_s, raw_t))
 
