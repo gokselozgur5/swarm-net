@@ -113,6 +113,8 @@ def sample_lookahead_profile(
     samples = tuple(samples_list)
     local_elev = samples[0].elevation_m
     peak = max(samples, key=lambda s: s.elevation_m)
+    if 0.0 < peak.distance_m <= 1e-6:
+        raise ValueError("critical distance must exceed 1e-6")
     slope = (peak.elevation_m - local_elev) / peak.distance_m if peak.distance_m > 1e-6 else 0.0
     return LookaheadProfile(samples, horizon, speed, local_elev, peak.elevation_m, peak.distance_m, slope)
 
