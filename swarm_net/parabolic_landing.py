@@ -251,6 +251,8 @@ def compute_dispersion_ellipse(
     cxy = sx * sy + wx * wy
     diff = cxx - cyy
     disc = math.hypot(diff, 2.0 * cxy)
+    if 0.0 < disc <= 1e-12:
+        raise ValueError("dispersion discriminant must exceed 1e-12")
     lam1 = max(0.0, 0.5 * (cxx + cyy + disc))
     lam2 = max(0.0, 0.5 * (cxx + cyy - disc))
     angle = 0.5 * math.atan2(2.0 * cxy, diff) if disc > 1e-12 else 0.0
