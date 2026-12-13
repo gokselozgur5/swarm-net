@@ -17,6 +17,17 @@ def test_segment_distance_rejects_near_zero_second_segment() -> None:
     assert _segment_distance(a0, a1, origin, (1e-5, 0, 0)) == 0.99999
 
 
+def test_segment_distance_rejects_near_zero_first_segment() -> None:
+    other0, other1 = (1, 0, 0), (2, 0, 0)
+    origin = (0, 0, 0)
+    assert _segment_distance(origin, (0.0, 0, 0), other0, other1) == 1.0
+    with pytest.raises(ValueError, match="first segment length squared must exceed 1e-12"):
+        _segment_distance(origin, (1e-6, 0, 0), other0, other1)
+    just_over = math.sqrt(1.000001e-12)
+    assert _segment_distance(origin, (just_over, 0, 0), other0, other1) == 0.9999989999995
+    assert _segment_distance(origin, (1e-5, 0, 0), other0, other1) == 0.99999
+
+
 def test_corridor_validation() -> None:
     with pytest.raises(ValueError):
         Corridor4D((0, 0, 10), (10, 0, 10), radius=0.0, t_start=0.0, t_end=10.0)
