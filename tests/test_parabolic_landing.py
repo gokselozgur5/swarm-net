@@ -7,6 +7,7 @@ import pytest
 
 from swarm_net.models import Vec3
 from swarm_net.parabolic_landing import (
+    DescentPrediction,
     DispersionEllipse,
     HazardCircleZone,
     ParachuteConfig,
@@ -180,6 +181,37 @@ def test_compute_dispersion_ellipse_rejects_non_finite_wind_drift_y() -> None:
     assert locked.semi_major_m == pytest.approx(51.91450928237146)
     with pytest.raises(ValueError):
         compute_dispersion_ellipse((0.0, 0.0), release, descent, (0.0, float("nan")))
+
+
+def test_compute_dispersion_ellipse_rejects_discriminant_at_or_below_floor() -> None:
+    cfg = ParachuteConfig(
+        wind_sigma_mps=0.0,
+        position_sigma_m=0.0,
+        deployment_drag_factor=1.0,
+        delay_sigma_s=1.0,
+    )
+    descent = DescentPrediction(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, False)
+    release_zero = ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(0.0, 0.0, 0.0))
+    ellipse_zero = compute_dispersion_ellipse((0.0, 0.0), release_zero, descent, (0.0, 0.0), cfg)
+    assert ellipse_zero.orientation_rad == 0.0
+    assert ellipse_zero.semi_major_m == 0.0
+    assert ellipse_zero.semi_minor_m == 0.0
+    v_floor = math.sqrt(5e-13)
+    release_floor = ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(v_floor, v_floor, 0.0))
+    with pytest.raises(ValueError, match="dispersion discriminant must exceed 1e-12"):
+        compute_dispersion_ellipse((0.0, 0.0), release_floor, descent, (0.0, 0.0), cfg)
+    v_above = math.sqrt(5.000001e-13)
+    release_above = ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(v_above, v_above, 0.0))
+    ellipse_above = compute_dispersion_ellipse((0.0, 0.0), release_above, descent, (0.0, 0.0), cfg)
+    assert ellipse_above.orientation_rad == 0.7853981633974483
+    assert ellipse_above.semi_major_m == 2.00000019999999e-06
+    assert ellipse_above.semi_minor_m == 0.0
+    v_large = math.sqrt(5e-12)
+    release_large = ReleaseState(Vec3(0.0, 0.0, 10.0), Vec3(v_large, v_large, 0.0))
+    ellipse_large = compute_dispersion_ellipse((0.0, 0.0), release_large, descent, (0.0, 0.0), cfg)
+    assert ellipse_large.orientation_rad == 0.7853981633974483
+    assert ellipse_large.semi_major_m == 6.324555320336758e-06
+    assert ellipse_large.semi_minor_m == 0.0
 
 
 def test_compute_dispersion_ellipse_rejects_non_finite_total_descent_time() -> None:
