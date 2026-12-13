@@ -83,6 +83,8 @@ class CubicBezier3D:
             v[0] * a[1] - v[1] * a[0],
         )
         v_norm = math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2)
+        if 0.0 < v_norm <= 1e-12:
+            raise ValueError("velocity norm must exceed 1e-12")
         c_norm = math.sqrt(cross[0] ** 2 + cross[1] ** 2 + cross[2] ** 2)
         curvature = c_norm / (v_norm**3) if v_norm > 1e-12 else 0.0
         return BezierSample(position=pos, velocity=v, curvature=curvature)
