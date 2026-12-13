@@ -63,5 +63,7 @@ class EwmaVarianceTracker:
         self._variance = max(0.0, (1.0 - self.config.alpha) * (self._variance + diff * incr))
         self._count += 1
         std_dev = math.sqrt(self._variance)
+        if 0.0 < std_dev <= 1e-12:
+            raise ValueError("standard deviation must exceed 1e-12")
         z_score = (sample - self._mean) / std_dev if std_dev > 1e-12 else 0.0
         return EwmaReading(self._mean, self._variance, std_dev, z_score, abs(z_score) >= self.config.z_threshold, self._count)
