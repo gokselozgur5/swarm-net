@@ -4,7 +4,17 @@ import math
 
 import pytest
 
-from swarm_net.airspace import AirspaceManager, Corridor4D, corridors_conflict
+from swarm_net.airspace import AirspaceManager, Corridor4D, corridors_conflict, _segment_distance
+
+
+def test_segment_distance_rejects_near_zero_second_segment() -> None:
+    a0, a1 = (1, 0, 0), (2, 0, 0)
+    origin = (0, 0, 0)
+    assert _segment_distance(a0, a1, origin, (0.0, 0, 0)) == 1.0
+    with pytest.raises(ValueError, match="second segment length squared must be at least 1e-12"):
+        _segment_distance(a0, a1, origin, (9.99999999999e-7, 0, 0))
+    assert _segment_distance(a0, a1, origin, (1e-6, 0, 0)) == 0.999999
+    assert _segment_distance(a0, a1, origin, (1e-5, 0, 0)) == 0.99999
 
 
 def test_corridor_validation() -> None:
