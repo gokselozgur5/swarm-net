@@ -61,6 +61,8 @@ def _segment_distance(p1: Point3D, p2: Point3D, q1: Point3D, q2: Point3D) -> flo
     d, e = _dot(u, w), _dot(v, w)
     if 0.0 < c < 1e-12:
         raise ValueError("second segment length squared must be at least 1e-12")
+    if 0.0 < a <= 1e-12:
+        raise ValueError("first segment length squared must exceed 1e-12")
     denom = a * c - b * b
     s = 0.0 if denom < 1e-12 else max(0.0, min(1.0, (b * e - c * d) / denom))
     t = 0.0 if c < 1e-12 else max(0.0, min(1.0, (b * s + e) / c))
