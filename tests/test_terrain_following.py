@@ -252,3 +252,30 @@ def test_non_finite_lookahead_position_is_rejected() -> None:
     assert stopped.samples[0].x == 0.0
     with pytest.raises(ValueError):
         sample_lookahead_profile(src, Vec3(float("nan"), 0.0, 100.0), Vec3(0.0, 0.0, 0.0))
+
+
+def test_sample_lookahead_rejects_ridge_distance_at_or_below_one_micrometer() -> None:
+    """Ridge slope at exactly 1e-6 m must raise instead of reporting zero slope."""
+    pos = Vec3(0.0, 0.0, 10.0)
+    vel = Vec3(0.0, 0.0, 0.0)
+    h = 1e-6
+    cfg_flat = TerrainFollowingConfig(min_lookahead_m=h, max_lookahead_m=h, sample_step_m=h)
+    flat = sample_lookahead_profile(lambda x, _y: 0.0, pos, vel, cfg_flat, heading_rad=0.0)
+    assert flat.ground_speed_mps == 0.0
+    assert flat.critical_distance_m == 0.0
+    assert flat.ridge_slope == 0.0
+    cfg_ridge = TerrainFollowingConfig(min_lookahead_m=h, max_lookahead_m=h, sample_step_m=h)
+    with pytest.raises(ValueError, match="critical distance must exceed 1e-6"):
+        sample_lookahead_profile(lambda x, _y: x, pos, vel, cfg_ridge, heading_rad=0.0)
+    h_ok = 1.000001e-6
+    cfg_ok = TerrainFollowingConfig(min_lookahead_m=h_ok, max_lookahead_m=h_ok, sample_step_m=h_ok)
+    prof_ok = sample_lookahead_profile(lambda x, _y: x, pos, vel, cfg_ok, heading_rad=0.0)
+    assert prof_ok.ground_speed_mps == 0.0
+    assert prof_ok.critical_distance_m == h_ok
+    assert prof_ok.ridge_slope == 1.0
+    h_step = 1e-5
+    cfg_step = TerrainFollowingConfig(min_lookahead_m=h_step, max_lookahead_m=h_step, sample_step_m=h_step)
+    prof_step = sample_lookahead_profile(lambda x, _y: x, pos, vel, cfg_step, heading_rad=0.0)
+    assert prof_step.ground_speed_mps == 0.0
+    assert prof_step.critical_distance_m == h_step
+    assert prof_step.ridge_slope == 1.0
