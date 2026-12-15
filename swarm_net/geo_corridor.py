@@ -277,6 +277,8 @@ def suggest_altitude_shift(
         return ShiftSuggestion(kind="none", corridor=corridor)
     offset = step_m
     while offset <= max_shift_m + 1e-9:
+        if max_shift_m < offset <= max_shift_m + 1e-9:
+            raise ValueError("altitude shift must not pass the maximum")
         for dz in (offset, -offset):
             cand = shift_corridor_altitude(corridor, dz)
             if not _altitude_allowed(corridor, cand.start.z, cand.end.z):
