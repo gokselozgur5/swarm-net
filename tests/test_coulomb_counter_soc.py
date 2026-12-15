@@ -106,3 +106,17 @@ def test_rejects_negative_initial_soc() -> None:
     assert CoulombCounter(CoulombCounterConfig(), 0.0).soc == 0.0
     with pytest.raises(ValueError, match="initial_soc must be non-negative"):
         CoulombCounter(CoulombCounterConfig(), -1.0)
+
+
+def test_equal_ocv_soc_stays_exact() -> None:
+    cfg = CoulombCounterConfig(ocv_blend_alpha=0.3, rest_current_a=0.1)
+    cc = CoulombCounter(cfg, 0.1)
+    for _ in range(10):
+        assert cc.step(0.0, 1.0, ocv_soc=0.1) == 0.1
+    cc = CoulombCounter(cfg, 0.5)
+    for _ in range(10):
+        assert cc.step(0.0, 1.0, ocv_soc=0.5) == 0.5
+    cc = CoulombCounter(cfg, 0.1)
+    assert cc.step(0.0, 1.0, ocv_soc=None) == 0.1
+    cc = CoulombCounter(cfg, 0.1)
+    assert cc.step(0.0, 1.0, ocv_soc=0.2) == 0.13
