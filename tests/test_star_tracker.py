@@ -56,6 +56,13 @@ def test_equal_unit_vector_angle_is_zero() -> None:
     assert angular_distance_rad((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)) != 0.0
 
 
+def test_antipodal_unit_vector_angle_is_pi() -> None:
+    v = normalize_vector((0.1, 0.2, 0.3))
+    assert angular_distance_rad(v, (-v[0], -v[1], -v[2])) == math.pi
+    assert angular_distance_rad(v, v) == 0.0
+    assert angular_distance_rad((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)) != math.pi
+
+
 def test_quaternion_to_matrix_rejects_non_finite_and_keeps_identity() -> None:
     row0 = quaternion_to_matrix((1.0, 0.0, 0.0, 0.0))[0]
     assert row0 == (1.0, 0.0, 0.0)
