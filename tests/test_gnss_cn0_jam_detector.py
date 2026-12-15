@@ -30,3 +30,17 @@ def test_detects_jamming_and_freezes_baseline() -> None:
     crit = det.evaluate([31.0] * 6, 29.0)
     assert crit.severity is JamSeverity.CRITICAL
     assert crit.baseline_cn0_db_hz == pytest.approx(45.0)
+
+
+def test_evaluate_reports_equal_satellite_cn0() -> None:
+    det = GnssCn0JamDetector()
+    assert det.evaluate([0.1] * 10, 0.0).baseline_cn0_db_hz == 0.1
+
+    det = GnssCn0JamDetector()
+    assert det.evaluate([3.7] * 10, 0.0).baseline_cn0_db_hz == 3.7
+
+    det = GnssCn0JamDetector()
+    assert det.evaluate([0.1], 0.0).baseline_cn0_db_hz == 0.1
+
+    det = GnssCn0JamDetector()
+    assert det.evaluate([0.1, 0.2], 0.0).baseline_cn0_db_hz == 0.15000000000000002
