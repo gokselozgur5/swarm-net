@@ -172,3 +172,17 @@ def test_filter_velocity_rejects_ceiling_rate_inside_barrier_slop():
         f.filter_velocity(pos, (0.0, 0.0, 1e-6))
     assert f.filter_velocity(pos, (0.0, 0.0, 1.0000000000000002e-06)) == (0.0, 0.0, 0.0)
     assert f.filter_velocity(pos, (0.0, 0.0, 1.0)) == (0.0, 0.0, 0.0)
+
+
+def test_filter_velocity_rejects_separation_rate_inside_barrier_slop():
+    f = CBFSafetyFilter()
+    pos = (0.0, 0.0, 10.0)
+    nbrs = [(2.0, 0.0, 10.0)]
+    assert f.filter_velocity(pos, (0.0, 0.0, 0.0), neighbors=nbrs) == (0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="separation rate must reach the barrier"):
+        f.filter_velocity(pos, (2.5e-7, 0.0, 0.0), neighbors=nbrs)
+    assert (
+        f.filter_velocity(pos, (2.5000000000000004e-07, 0.0, 0.0), neighbors=nbrs)
+        == (0.0, 0.0, 0.0)
+    )
+    assert f.filter_velocity(pos, (1.0, 0.0, 0.0), neighbors=nbrs) == (0.0, 0.0, 0.0)
