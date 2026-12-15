@@ -7,6 +7,7 @@ import pytest
 from swarm_net.coop_ugv import (
     CarrierPose,
     CarrierSyncController,
+    RendezvousPlan,
     RendezvousState,
     predict_rendezvous,
 )
@@ -84,3 +85,20 @@ def test_tiny_rendezvous_gap_at_epsilon_raises() -> None:
     just_above = plan(math.sqrt(1.000001e-9))
     assert just_above.time_s == 120.0
     assert just_above.reachable is False
+
+
+def test_reject_rendezvous_along_track_rate_below_epsilon() -> None:
+    uav = CarrierPose(0.0, 0.0, 0.0, 0.0, 0.0)
+
+    def plan(vx: float, speed: float) -> RendezvousPlan:
+        return predict_rendezvous(
+            uav, CarrierPose(1e-4, 0.0, 0.0, vx, 0.0), speed, 120.0
+        )
+
+    assert plan(0.0, 1e-6) == RendezvousPlan(0.0001, 0.0, 120.0, False)
+    with pytest.raises(ValueError, match="along-track rate must reach 1e-9"):
+        plan(-4.999999999999999e-06, 4.999999999999999e-06)
+    assert plan(-5e-06, 5e-06) == RendezvousPlan(5e-05, 0.0, 10.0, True)
+    assert plan(-4.9999999999999996e-05, 4.9999999999999996e-05) == RendezvousPlan(
+        5.000000000000001e-05, 0.0, 1.0, True
+    )
