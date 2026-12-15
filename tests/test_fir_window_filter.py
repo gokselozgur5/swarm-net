@@ -47,3 +47,25 @@ def test_dc_passes_and_nyquist_attenuates() -> None:
     assert peak < 0.01
     with pytest.raises(ValueError):
         flt.step(math.inf)
+
+
+def test_full_equal_buffer_reports_that_sample() -> None:
+    cfg = FirFilterConfig(sample_rate_hz=100.0, cutoff_hz=10.0, num_taps=11)
+
+    flt = FirWindowFilter(cfg)
+    for _ in range(11):
+        last = flt.step(0.1)
+    assert last == 0.1
+
+    flt = FirWindowFilter(cfg)
+    for _ in range(11):
+        last = flt.step(3.7)
+    assert last == 3.7
+
+    flt = FirWindowFilter(cfg)
+    for _ in range(11):
+        last = flt.step(1.0)
+    assert last == 1.0
+
+    flt = FirWindowFilter(cfg)
+    assert flt.step(0.1) != 0.1
