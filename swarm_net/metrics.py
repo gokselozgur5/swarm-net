@@ -34,7 +34,10 @@ def compute_formation_error(
     ]
     if not matched:
         return 0.0
-    return sum(matched) / len(matched)
+    mean = sum(matched) / len(matched)
+    if min(matched) == max(matched):
+        mean = min(matched)
+    return mean
 
 
 def compute_link_uptime(samples: Sequence[bool]) -> float:
