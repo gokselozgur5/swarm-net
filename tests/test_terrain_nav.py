@@ -11,6 +11,16 @@ def _sample_terrain() -> TerrainMap:
     return TerrainMap(grid=grid, resolution=1.0)
 
 
+def test_height_at_snaps_cell_ratio_an_ulp_off_an_integer() -> None:
+    row = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0]
+    tmap = TerrainMap([row, row], resolution=0.1)
+    assert tmap.height_at(0.3, 0.0) == 30.0
+    assert tmap.height_at(0.1 + 0.1 + 0.1, 0.0) == 30.0
+    assert tmap.height_at(0.2, 0.0) == 20.0
+    assert tmap.height_at(0.25, 0.0) == 25.0
+    assert tmap.height_at(0.4, 0.0) == 40.0
+
+
 def test_terrain_map_bilinear_interpolation() -> None:
     tmap = _sample_terrain()
     assert tmap.height_at(3.0, 4.0) == pytest.approx(11.0)
