@@ -32,6 +32,8 @@ def wrap_angle(angle: float) -> float:
     """Wrap an angle in radians into (-pi, pi]."""
     if not math.isfinite(angle):
         raise ValueError("angle must be finite")
+    if -math.pi < angle <= math.pi:
+        return angle
     wrapped = (angle + math.pi) % (2.0 * math.pi) - math.pi
     return wrapped + 2.0 * math.pi if wrapped <= -math.pi else wrapped
 
