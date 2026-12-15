@@ -128,6 +128,30 @@ def test_find_next_slot_shifts_collinear_overlap() -> None:
 
 
 @pytest.mark.parametrize(
+    ("step", "max_shift", "reserved", "expected_t_start"),
+    [
+        (0.1, 0.3, True, 0.3),
+        (0.3, 0.3, True, 0.3),
+        (0.4, 0.3, True, None),
+        (0.1, 0.3, False, 0.0),
+    ],
+)
+def test_find_next_slot_keeps_summed_step_at_maximum(
+    step: float, max_shift: float, reserved: bool, expected_t_start: float | None
+) -> None:
+    mgr = AirspaceManager()
+    candidate = Corridor4D((0, 0, 0), (10, 0, 0), 5.0, 0.0, 0.1)
+    if reserved:
+        occupant = Corridor4D((0, 0, 0), (10, 0, 0), 5.0, 0.0, 0.3)
+        assert mgr.reserve("a", occupant) is not None
+    slot = mgr.find_next_slot(candidate, step=step, max_shift=max_shift)
+    if expected_t_start is None:
+        assert slot is None
+    else:
+        assert slot is not None and slot.t_start == expected_t_start
+
+
+@pytest.mark.parametrize(
     "kwargs",
     [
         {"radius": float("nan")},
