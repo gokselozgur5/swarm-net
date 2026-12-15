@@ -41,3 +41,11 @@ def test_rejects_non_finite_runtime_inputs() -> None:
         cal.calibrate_zero_offset([])
     with pytest.raises(ValueError):
         cal.corrected_dynamic_pressure_pa(math.inf)
+
+
+def test_calibrate_zero_offset_reports_equal_sample_pressure() -> None:
+    cal = PitotStaticCalibrator()
+    assert cal.calibrate_zero_offset([0.1] * 10) == 0.1
+    assert cal.calibrate_zero_offset([3.7] * 10) == 3.7
+    assert cal.calibrate_zero_offset([0.1]) == 0.1
+    assert cal.calibrate_zero_offset([0.1, 0.2]) == 0.15000000000000002
