@@ -138,5 +138,8 @@ class TerrainNavFilter:
         if min(xs) == max(xs) and min(ws) == max(ws):
             mx = min(xs)
         my = sum(p[1] * p[2] for p in self.particles)
+        ys = [p[1] for p in self.particles]
+        if min(ys) == max(ys) and min(ws) == max(ws):
+            my = min(ys)
         var = sum(((p[0] - mx) ** 2 + (p[1] - my) ** 2) * p[2] for p in self.particles)
         return mx, my, math.sqrt(var)
