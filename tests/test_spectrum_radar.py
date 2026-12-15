@@ -28,6 +28,14 @@ def test_noise_floor_and_mad_ignore_outliers() -> None:
         estimate_noise_floor(bins, quantile=0.95)
 
 
+def test_estimate_noise_floor_drops_ulp_past_integer() -> None:
+    powers = [float(i) for i in range(11)]
+    assert estimate_noise_floor(powers, 0.1 + 0.1 + 0.1) == 3.0
+    assert estimate_noise_floor(powers, 0.3) == 3.0
+    assert estimate_noise_floor(powers, 0.1) == 1.0
+    assert estimate_noise_floor(powers, 0.25) == 2.5
+
+
 def test_narrowband_vs_wideband_span_detection() -> None:
     cfg = RadarConfig(interference_margin_db=10.0, wideband_min_hz=4_000_000.0)
     powers = (-95.0, -95.0, -60.0, -95.0, -95.0, -55.0, -54.0, -56.0, -55.0, -57.0, -95.0)
