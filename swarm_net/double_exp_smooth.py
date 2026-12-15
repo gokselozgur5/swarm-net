@@ -33,8 +33,13 @@ class DoubleExpSmooth:
             self.count = 2
         else:
             prev_level = self.level
-            self.level = self.alpha * float(sample) + (1.0 - self.alpha) * (prev_level + self.trend)
-            self.trend = self.beta * (self.level - prev_level) + (1.0 - self.beta) * self.trend
+            if float(sample) == prev_level and self.trend == 0.0:
+                self.level = float(sample)
+            else:
+                self.level = self.alpha * float(sample) + (1.0 - self.alpha) * (
+                    prev_level + self.trend
+                )
+                self.trend = self.beta * (self.level - prev_level) + (1.0 - self.beta) * self.trend
             self.count += 1
         return (self.level, self.trend)
 
