@@ -46,6 +46,19 @@ def test_config_validation() -> None:
         triangulate_bearings([], TriangulationConfig(min_cross_sin=1.0))
 
 
+def test_bearing_to_unit_vector_rejects_elevation_inside_half_pi_slop() -> None:
+    half = 0.5 * math.pi  # 1.5707963267948966
+    limit = half + 1e-9  # 1.5707963277948966
+    next_el = math.nextafter(limit, 3.0)  # 1.5707963277948969
+
+    assert bearing_to_unit_vector(0.0, 0.0) == Vec3(x=1.0, y=0.0, z=0.0)
+    assert bearing_to_unit_vector(0.0, half) == Vec3(x=6.123233995736766e-17, y=0.0, z=1.0)
+    with pytest.raises(ValueError, match="elevation_rad must not pass pi/2"):
+        bearing_to_unit_vector(0.0, limit)
+    with pytest.raises(ValueError, match=r"elevation_rad must lie within \[-pi/2, pi/2\]"):
+        bearing_to_unit_vector(0.0, next_el)
+
+
 def test_strobe_encode_decode_ir_and_visible() -> None:
     cfg = StrobeConfig(bit_period_s=0.02, id_bits=8, parity_bit=True)
     ir_stream = encode_strobe_samples(0x5A, sample_rate_hz=200.0, config=cfg, band="ir")
