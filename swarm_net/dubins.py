@@ -171,7 +171,11 @@ def sample_dubins_path(
     if total == 0.0:
         return [(start[0], start[1], _mod2pi(start[2]))]
     poses: list[tuple[float, float, float]] = []
-    n_steps = max(1, int(math.ceil(total / step_size)))
+    ratio = total / step_size
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    n_steps = max(1, int(math.ceil(ratio)))
     for i in range(n_steps + 1):
         s_norm = (total * i / n_steps) / path.turn_radius
         x, y, yaw = start[0], start[1], start[2]
