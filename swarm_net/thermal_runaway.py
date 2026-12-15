@@ -149,7 +149,12 @@ def compute_thermal_slope(
         raise ValueError("dt_s must be positive")
     d_temp = curr_temp_c - prev_temp_c
     slope = d_temp / dt_s
-    ema = slope if prev_ema_slope is None else cfg.ema_alpha * slope + (1.0 - cfg.ema_alpha) * prev_ema_slope
+    if prev_ema_slope is None:
+        ema = slope
+    elif slope == prev_ema_slope:
+        ema = slope
+    else:
+        ema = cfg.ema_alpha * slope + (1.0 - cfg.ema_alpha) * prev_ema_slope
     return ThermalSlopeEstimate(
         dt_s=dt_s,
         d_temp_c=d_temp,
