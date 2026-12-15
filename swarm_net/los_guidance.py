@@ -151,6 +151,8 @@ def l1_los_guidance(
     u_los = _scale(los, 1.0 / los_len) if los_len > _EPS else Vec3(0.0, 0.0, 0.0)
     v_cmd = _scale(u_los, config.cruise_speed_mps)
     v_mag = _norm(vel)
+    if 0.0 < v_mag <= _EPS:
+        raise ValueError("speed must exceed 1e-9")
     if v_mag <= _EPS or los_len <= _EPS:
         return GuidanceCommand(v_cmd, _clamp_norm(_sub(v_cmd, vel), config.max_accel_mps2), cte.error_m, lookahead, False)
     u_v = _scale(vel, 1.0 / v_mag)
