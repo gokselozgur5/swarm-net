@@ -180,3 +180,28 @@ def test_generate_agent_bids_rejects_non_finite_candidate_limit() -> None:
     assert [b.task_ids for b in open_bids] == [("t1",), ("t2",)]
     with pytest.raises(ValueError):
         generate_agent_bids(agent, tasks, cfg, candidate_limit=float("nan"))
+
+
+def test_route_distance_reports_equal_hops() -> None:
+    start = Vec3(0.0, 0.0, 0.0)
+
+    def alt_tasks(hop: float, count: int) -> tuple[AuctionTask, ...]:
+        tasks: list[AuctionTask] = []
+        x = hop
+        on = True
+        for i in range(count):
+            tasks.append(
+                AuctionTask(task_id=str(i), position=Vec3(x if on else 0.0, 0.0, 0.0), reward=1.0)
+            )
+            on = not on
+        return tuple(tasks)
+
+    assert route_distance(start, alt_tasks(0.1, 10)) == 1.0
+    assert route_distance(start, alt_tasks(3.7, 10)) == 37.0
+    assert route_distance(start, (AuctionTask("0", Vec3(0.1, 0.0, 0.0), reward=1.0),)) == 0.1
+    two = (
+        AuctionTask("0", Vec3(0.1, 0.0, 0.0), reward=1.0),
+        AuctionTask("1", Vec3(0.1 + 0.2, 0.0, 0.0), reward=1.0),
+    )
+    assert route_distance(start, two) == 0.30000000000000004
+    assert route_distance(start, ()) == 0.0
