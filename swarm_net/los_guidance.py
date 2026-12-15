@@ -87,6 +87,8 @@ def compute_cross_track_error(pos: Vec3, seg_start: Vec3, seg_end: Vec3) -> Cros
         raise ValueError("position and segment endpoints must be finite")
     seg = _sub(seg_end, seg_start)
     seg_len_sq = _dot(seg, seg)
+    if 0.0 < seg_len_sq <= _EPS:
+        raise ValueError("segment length squared must exceed 1e-9")
     if seg_len_sq <= _EPS:
         return CrossTrackResult(_norm(_sub(pos, seg_start)), seg_start, 1.0)
     t = max(0.0, min(1.0, _dot(_sub(pos, seg_start), seg) / seg_len_sq))
