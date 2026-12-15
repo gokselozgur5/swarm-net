@@ -36,6 +36,15 @@ def savitzky_golay_smooth(samples: Sequence[float], window: int = 5, dt: float =
     smoothed: list[float] = []
     derivative: list[float] = []
     for i in range(n):
+        window_vals: list[float] = []
+        for offset in range(-half, half + 1):
+            idx = min(max(i + offset, 0), n - 1)
+            window_vals.append(vals[idx])
+        flat_v = window_vals[0]
+        if all(v == flat_v for v in window_vals):
+            smoothed.append(flat_v)
+            derivative.append(0.0)
+            continue
         s_acc = 0.0
         d_acc = 0.0
         for k_idx, offset in enumerate(range(-half, half + 1)):
