@@ -87,7 +87,12 @@ class LipoDcirEstimator:
         if self._ewma_dcir_ohm is None:
             self._ewma_dcir_ohm = r_sample
         else:
-            self._ewma_dcir_ohm = alpha * r_sample + (1.0 - alpha) * self._ewma_dcir_ohm
+            if r_sample == self._ewma_dcir_ohm:
+                self._ewma_dcir_ohm = r_sample
+            else:
+                self._ewma_dcir_ohm = (
+                    alpha * r_sample + (1.0 - alpha) * self._ewma_dcir_ohm
+                )
         self._sample_count += 1
         return self.snapshot()
 
