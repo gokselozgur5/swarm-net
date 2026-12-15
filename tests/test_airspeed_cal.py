@@ -84,6 +84,13 @@ def test_zero_offset_trimmed_mean_and_validation() -> None:
         estimate_zero_offset([1.0, 2.0], trim_fraction=0.5)
 
 
+def test_estimate_zero_offset_reports_equal_sample_pressure() -> None:
+    assert estimate_zero_offset([0.1] * 10) == 0.1
+    assert estimate_zero_offset([3.7] * 10) == 3.7
+    assert estimate_zero_offset([0.1], 0.0) == 0.1
+    assert estimate_zero_offset([0.1, 0.2], 0.0) == 0.15000000000000002
+
+
 def test_scale_and_offset_estimation_exact_and_fixed() -> None:
     true_scale, true_offset = 1.15, -14.0
     p, t = isa_pressure_temp(1500.0)
