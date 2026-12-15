@@ -40,12 +40,14 @@ def compute_nis(innovation: Sequence[float], s_diag: Sequence[float]) -> float |
     """Compute mean normalized innovation squared (NIS) from innovation and diagonal S."""
     if not innovation or len(innovation) != len(s_diag):
         return None
-    total = 0.0
+    terms = []
     for y, s in zip(innovation, s_diag):
         if not math.isfinite(y) or not math.isfinite(s) or s <= 0.0:
             return None
-        total += (y * y) / s
-    nis = total / len(innovation)
+        terms.append((y * y) / s)
+    if min(terms) == max(terms):
+        return min(terms)
+    nis = sum(terms) / len(terms)
     return nis if math.isfinite(nis) else None
 
 
