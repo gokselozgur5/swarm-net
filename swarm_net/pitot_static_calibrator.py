@@ -39,6 +39,8 @@ class PitotStaticCalibrator:
         if not samples or any(not math.isfinite(s) for s in samples):
             raise ValueError("static_samples_pa must be non-empty and finite.")
         self.config.zero_offset_pa = sum(samples) / len(samples)
+        if min(samples) == max(samples):
+            self.config.zero_offset_pa = min(samples)
         return self.config.zero_offset_pa
 
     def corrected_dynamic_pressure_pa(self, raw_diff_pa: float) -> float:
