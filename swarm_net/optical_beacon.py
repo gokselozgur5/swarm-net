@@ -295,6 +295,9 @@ def bearing_to_unit_vector(azimuth_rad: float, elevation_rad: float = 0.0) -> Ve
     """Convert azimuth and elevation radians into a 3D unit ray vector."""
     if not (math.isfinite(azimuth_rad) and math.isfinite(elevation_rad)):
         raise ValueError("azimuth_rad and elevation_rad must be finite")
+    half_pi = 0.5 * math.pi
+    if half_pi < abs(elevation_rad) <= half_pi + 1e-9:
+        raise ValueError("elevation_rad must not pass pi/2")
     if abs(elevation_rad) > 0.5 * math.pi + 1e-9:
         raise ValueError("elevation_rad must lie within [-pi/2, pi/2]")
     cos_el = math.cos(elevation_rad)
