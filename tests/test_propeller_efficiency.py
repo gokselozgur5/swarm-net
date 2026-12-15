@@ -27,6 +27,14 @@ def test_isa_air_density_and_ratio_across_layers() -> None:
     assert isa_air_density(2000.0, temp_offset_c=20.0) < isa_air_density(2000.0)
 
 
+def test_sea_level_density_is_the_constant() -> None:
+    """Sea-level zero offset returns the canonical constant exactly."""
+    assert isa_air_density(0.0) == ISA_SEA_LEVEL_DENSITY
+    assert density_ratio(0.0) == 1.0
+    assert isa_air_density(1000.0) != ISA_SEA_LEVEL_DENSITY
+    assert isa_air_density(0.0, 1.0) != ISA_SEA_LEVEL_DENSITY
+
+
 def test_validation_rejects_bad_atmosphere_and_config_inputs() -> None:
     """Out-of-range altitudes, NaNs, and invalid PropulsionConfig raise."""
     with pytest.raises(ValueError):
