@@ -82,4 +82,4 @@ def test_equal_speeds_report_that_mean() -> None:
         st = det.update(0.1)
     for _ in range(5):
         st = det.update(0.2)
-    assert st.mean_mps == 0.15000000000000002
+    assert st.mean_mps == sum([0.1] * 5 + [0.2] * 5) / 10
