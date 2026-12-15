@@ -189,7 +189,12 @@ def analyze_pitot_residual(
     expected = max(0.0, groundspeed_mps + wind_head_mps)
     signed_err = pitot_airspeed_mps - expected
     residual = abs(signed_err)
-    ema = residual if prev_ema_residual is None else cfg.ema_alpha * residual + (1.0 - cfg.ema_alpha) * prev_ema_residual
+    if prev_ema_residual is None:
+        ema = residual
+    elif residual == prev_ema_residual:
+        ema = residual
+    else:
+        ema = cfg.ema_alpha * residual + (1.0 - cfg.ema_alpha) * prev_ema_residual
     active = expected >= cfg.min_expected_airspeed_mps
     warn = active and ema >= cfg.pitot_residual_warn_mps
     crit = active and ema >= cfg.pitot_residual_critical_mps
