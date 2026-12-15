@@ -46,6 +46,30 @@ def test_fit_plane_three_points_rejects_plane_normal_below_1e_9() -> None:
     assert plane_above.tilt_deg() == 0.0
 
 
+def test_inlier_rms_reports_equal_distance() -> None:
+    """Equal absolute inlier distances yield exact RMS, not sqrt drift."""
+    plane = PlaneModel(Vec3(0.0, 0.0, 1.0), 0.0)
+    ten_low = [Vec3(0.0, 0.0, 0.1) for _ in range(10)]
+    indices, rms = compute_inlier_metrics(plane, ten_low, threshold_m=1.0)
+    assert len(indices) == 10
+    assert rms == 0.1
+
+    ten_high = [Vec3(0.0, 0.0, 3.7) for _ in range(10)]
+    indices, rms = compute_inlier_metrics(plane, ten_high, threshold_m=4.0)
+    assert len(indices) == 10
+    assert rms == 3.7
+
+    one_pt = [Vec3(0.0, 0.0, 0.1)]
+    indices, rms = compute_inlier_metrics(plane, one_pt, threshold_m=1.0)
+    assert len(indices) == 1
+    assert rms == 0.1
+
+    mixed = [Vec3(0.0, 0.0, 0.1), Vec3(0.0, 0.0, 0.2)]
+    indices, rms = compute_inlier_metrics(plane, mixed, threshold_m=1.0)
+    assert len(indices) == 2
+    assert rms == 0.15811388300841897
+
+
 def test_compute_inlier_metrics_filters_outliers_and_computes_rms() -> None:
     """Outliers outside threshold are excluded from inlier RMS calculation."""
     plane = fit_plane_three_points(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0))
