@@ -156,3 +156,19 @@ def test_fresh_particle_weights_sum_to_one() -> None:
     assert all(p[2] == 0.25 for p in f4.particles)
     f1 = TerrainNavFilter(terrain, **common, num_particles=1)
     assert f1.particles[0][2] == 1.0
+
+
+def test_reset_particle_weights_sum_to_one() -> None:
+    terrain = TerrainMap([[0.0]])
+    common = dict(init_x=0.0, init_y=0.0, init_std=0.0, seed=1)
+    for num_particles in (10, 9, 4, 1):
+        filt = TerrainNavFilter(terrain, **common, num_particles=num_particles)
+        for p in filt.particles:
+            p[2] = 0.0
+        filt.update(0.0, 0.0, 1.0)
+        if num_particles in (10, 9):
+            assert sum(p[2] for p in filt.particles) == 1.0
+        elif num_particles == 4:
+            assert all(p[2] == 0.25 for p in filt.particles)
+        else:
+            assert filt.particles[0][2] == 1.0
