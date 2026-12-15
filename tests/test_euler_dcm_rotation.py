@@ -33,6 +33,29 @@ def test_inverse_euler_and_gimbal_lock() -> None:
     assert gimbal.roll_rad == 0.0
 
 
+def test_reject_pitch_sine_inside_gimbal_band() -> None:
+    roll_in, yaw_in = 0.3, 0.8
+    near_ok = 1.5703491131956633
+    e_near = Dcm3x3.from_euler(EulerAngles(roll_in, near_ok, yaw_in)).to_euler()
+    assert e_near.roll_rad == 0.3
+    assert e_near.pitch_rad == 1.5703491131955394
+    assert e_near.yaw_rad == 0.8
+
+    e_mid = Dcm3x3.from_euler(EulerAngles(roll_in, 0.4, yaw_in)).to_euler()
+    assert e_mid.roll_rad == 0.3
+    assert e_mid.pitch_rad == 0.4
+    assert e_mid.yaw_rad == 0.8
+
+    too_close = 1.5703491131956635
+    with pytest.raises(ValueError, match="pitch sine gap must reach 1e-7"):
+        Dcm3x3.from_euler(EulerAngles(roll_in, too_close, yaw_in)).to_euler()
+
+    e_lock = Dcm3x3.from_euler(EulerAngles(roll_in, math.pi / 2, yaw_in)).to_euler()
+    assert e_lock.roll_rad == 0.0
+    assert e_lock.pitch_rad == 1.5707963267948966
+    assert e_lock.yaw_rad == 0.5000000000000001
+
+
 def test_rejects_non_finite_inputs() -> None:
     with pytest.raises(ValueError):
         EulerAngles(math.nan, 0.0, 0.0)
