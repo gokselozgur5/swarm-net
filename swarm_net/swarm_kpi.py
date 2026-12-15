@@ -338,6 +338,9 @@ def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, floa
     total_w = sum(scaled)
     pairs = zip(samples, scaled, strict=True)
     loss = sum(s.packet_loss_rate * w for s, w in pairs) / total_w
+    losses = [s.packet_loss_rate for s in samples]
+    if min(losses) == max(losses):
+        loss = min(losses)
     pairs = zip(samples, scaled, strict=True)
     energy = sum(s.energy_efficiency * w for s, w in pairs) / total_w
     pairs = zip(samples, scaled, strict=True)
