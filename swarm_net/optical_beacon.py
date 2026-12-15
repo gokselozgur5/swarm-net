@@ -316,6 +316,11 @@ def validate_bearing_observation(obs: BearingObservation) -> None:
         raise ValueError(f"bearing observation from {obs.observer_id!r} has non-finite values")
     if obs.confidence <= 0.0:
         raise ValueError(f"bearing observation from {obs.observer_id!r} confidence must be > 0")
+    half_pi = 0.5 * math.pi
+    if half_pi < abs(obs.elevation_rad) <= half_pi + 1e-9:
+        raise ValueError(
+            f"bearing observation from {obs.observer_id!r} elevation must not pass pi/2"
+        )
     if abs(obs.elevation_rad) > 0.5 * math.pi + 1e-9:
         raise ValueError(f"bearing observation from {obs.observer_id!r} elevation out of range")
     if obs.timestamp_s is not None and not math.isfinite(obs.timestamp_s):
