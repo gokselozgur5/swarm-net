@@ -111,6 +111,14 @@ class CBFSafetyFilter:
             sep_dot = _dot(normal, u)
             if sep_rhs - 1e-6 <= sep_dot < sep_rhs:
                 raise ValueError("separation rate must reach the barrier")
+        for obs in obstacles or []:
+            diff = _sub(pos, obs.center)
+            h = _norm_sq(diff) - obs.radius * obs.radius
+            normal = (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2])
+            obs_rhs = -cfg.alpha * h
+            obs_dot = _dot(normal, u)
+            if obs_rhs - 1e-6 <= obs_dot < obs_rhs:
+                raise ValueError("obstacle rate must reach the barrier")
         constraints: list[tuple[Vec3, float]] = []
         for obs in obstacles or []:
             diff = _sub(pos, obs.center)
