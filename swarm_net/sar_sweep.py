@@ -299,7 +299,12 @@ def plan_adaptive_expanding_square(
     active_drift = drift or WindDrift()
     spacing = resolve_track_spacing(spec)
     datum = advance_datum(Vec3(spec.datum.x, spec.datum.y, spec.altitude_m), active_drift)
-    half_loops = max(1, math.ceil(max(spec.area_width_m, spec.area_height_m) / spacing))
+    span = max(spec.area_width_m, spec.area_height_m)
+    ratio = span / spacing
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    half_loops = max(1, math.ceil(ratio))
     s_turn = float(spec.initial_turn_sign)
     dirs = ((1.0, 0.0), (0.0, s_turn), (-1.0, 0.0), (0.0, -s_turn))
     lx, ly = 0.0, 0.0
