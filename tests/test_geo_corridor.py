@@ -212,6 +212,44 @@ def test_suggest_time_shift_rejects_step_past_maximum() -> None:
     assert none_ok is not None and none_ok.kind == "none"
 
 
+def _corridor_altitude_shift_geometry() -> tuple[CorridorSpec, CorridorSpec]:
+    occupant = CorridorSpec(Vec3(0, 0, 0), Vec3(10, 0, 0), 5.0, 0.0, 10.0)
+    candidate = CorridorSpec(Vec3(0, 0, 0), Vec3(10, 0, 0), 5.0, 0.0, 1.0)
+    return occupant, candidate
+
+
+def test_suggest_altitude_shift_rejects_step_past_maximum() -> None:
+    occupant, candidate = _corridor_altitude_shift_geometry()
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    with pytest.raises(ValueError, match="altitude shift must not pass the maximum"):
+        suggest_altitude_shift(mgr, candidate, step_m=10.0000000005, max_shift_m=10.0000000001)
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    ok = suggest_altitude_shift(mgr, candidate, step_m=10.0000000005, max_shift_m=10.0000000005)
+    assert ok is not None and ok.kind == "altitude" and ok.altitude_shift_m == 10.0000000005
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    assert (
+        suggest_altitude_shift(mgr, candidate, step_m=10.000000001100002, max_shift_m=10.0000000001)
+        is None
+    )
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    ok = suggest_altitude_shift(mgr, candidate, step_m=11.0, max_shift_m=20.0)
+    assert ok is not None and ok.kind == "altitude" and ok.altitude_shift_m == 11.0
+
+    mgr = GeoCorridorManager()
+    none_ok = suggest_altitude_shift(
+        mgr, candidate, step_m=10.0000000005, max_shift_m=10.0000000001
+    )
+    assert none_ok is not None and none_ok.kind == "none"
+
+
 def test_point_to_segment_distance_rejects_near_zero_length() -> None:
     point, start = Vec3(1, 0, 0), Vec3(0, 0, 0)
     assert point_to_segment_distance(point, start, Vec3(0.0, 0, 0)) == 1.0
