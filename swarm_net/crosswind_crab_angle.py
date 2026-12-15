@@ -34,7 +34,10 @@ def compute_crab_angle(
     clamped = abs(raw_sin) > 1.0
     sin_crab = max(-1.0, min(1.0, raw_sin))
     crab_angle_rad = math.asin(sin_crab)
-    heading_rad = wrap_pi(desired_course_rad + crab_angle_rad)
+    if crab_angle_rad == 0.0 and -math.pi < desired_course_rad < math.pi:
+        heading_rad = desired_course_rad
+    else:
+        heading_rad = wrap_pi(desired_course_rad + crab_angle_rad)
     ground_speed_mps = max(0.0, airspeed_mps * math.cos(crab_angle_rad) + v_tail)
     return CrabAngleResult(
         heading_rad=heading_rad,
