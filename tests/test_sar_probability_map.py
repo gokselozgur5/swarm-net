@@ -41,3 +41,10 @@ def test_uniform_grid_keeps_lowest_index() -> None:
     r, c, p = grid.highest_prob_cell()
     assert (r, c) == (0, 0)
     assert math.isclose(p, 0.25, rel_tol=1e-9)
+
+
+def test_fresh_grid_probability_sums_to_one() -> None:
+    assert sum(SarProbabilityMap(1, 10).probs) == 1.0
+    assert sum(SarProbabilityMap(3, 3).probs) == 1.0
+    assert SarProbabilityMap(2, 2).probs == [0.25, 0.25, 0.25, 0.25]
+    assert SarProbabilityMap(1, 1).probs == [1.0]
