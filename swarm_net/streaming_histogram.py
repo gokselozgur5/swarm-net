@@ -31,7 +31,12 @@ class StreamingHistogram:
         elif value >= self.max_val:
             self.overflow += 1
         else:
-            idx = min(int((value - self.min_val) / self.bin_width), len(self.bins) - 1)
+            ratio = (value - self.min_val) / self.bin_width
+            whole = math.floor(ratio)
+            nxt = whole + 1.0
+            if 0.0 < nxt - ratio <= 1e-9:
+                ratio = nxt
+            idx = min(int(math.floor(ratio)), len(self.bins) - 1)
             self.bins[idx] += 1
 
     def quantile(self, q: float) -> Optional[float]:
