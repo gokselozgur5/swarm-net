@@ -104,3 +104,10 @@ class CoTSerializerTests(unittest.TestCase):
         self.assertEqual(_wrap_lon(180.0), -180.0)
         self.assertEqual(_wrap_lon(-180.0), -180.0)
         self.assertEqual(_wrap_lon(181.0), -179.0)
+
+    def test_in_range_cot_lon_stays_exact(self) -> None:
+        self.assertEqual(_wrap_lon(0.1), 0.1)
+        self.assertEqual(_wrap_lon(-0.1), -0.1)
+        self.assertEqual(_wrap_lon(180.0), -180.0)
+        self.assertEqual(_wrap_lon(-180.0), -180.0)
+        self.assertNotEqual(_wrap_lon(0.1 + 360.0), 0.1)
