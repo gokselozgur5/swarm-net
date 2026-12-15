@@ -31,6 +31,36 @@ def test_converges_to_tilted_gravity_and_keeps_unit_norm() -> None:
     assert abs(pitch) < 0.02
 
 
+def test_rejects_accelerometer_norm_at_or_below_1e_12() -> None:
+    expected_zero_accel = (
+        0.9999998750000235,
+        0.0004999999375000118,
+        0.0,
+        0.0,
+    )
+    expected_tiny_norm = (
+        0.9999873627364297,
+        0.0004999936813682149,
+        -0.00500243678208899,
+        0.0,
+    )
+    flt = MahonyAhrsFilter()
+    q = flt.update((0.1, 0.0, 0.0), (0.0, 0.0, 0.0), 0.01)
+    assert q == expected_zero_accel
+
+    flt = MahonyAhrsFilter()
+    with pytest.raises(ValueError, match="accelerometer norm must exceed 1e-12"):
+        flt.update((0.1, 0.0, 0.0), (1e-12, 0.0, 0.0), 0.01)
+
+    flt = MahonyAhrsFilter()
+    q = flt.update((0.1, 0.0, 0.0), (1.000001e-12, 0.0, 0.0), 0.01)
+    assert q == expected_tiny_norm
+
+    flt = MahonyAhrsFilter()
+    q = flt.update((0.1, 0.0, 0.0), (1e-11, 0.0, 0.0), 0.01)
+    assert q == expected_tiny_norm
+
+
 def test_compensates_constant_gyro_bias() -> None:
     flt = MahonyAhrsFilter(MahonyConfig(kp=2.0, ki=0.5))
     for _ in range(600):
