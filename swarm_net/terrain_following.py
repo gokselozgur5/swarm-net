@@ -185,6 +185,8 @@ def evaluate_clearance_guard(
         raise ValueError("pos.z must be finite")
     req_climb = 0.0
     speed = profile.ground_speed_mps
+    if 0.0 < speed <= 1e-6:
+        raise ValueError("ground speed must exceed 1e-6")
     for sample in profile.samples:
         if sample.distance_m <= 0.0 or speed <= 1e-6:
             continue
