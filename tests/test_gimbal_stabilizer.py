@@ -70,6 +70,14 @@ def test_wrap_angle_rad_stays_below_pi() -> None:
     assert wrap_angle_rad(math.pi) == -math.pi
 
 
+def test_in_range_stabilizer_wrap_stays_exact() -> None:
+    assert wrap_angle_rad(0.1) == 0.1
+    assert wrap_angle_rad(-0.1) == -0.1
+    assert wrap_angle_rad(math.pi) == -math.pi
+    assert wrap_angle_rad(-math.pi) == -math.pi
+    assert wrap_angle_rad(0.1 + 2 * math.pi) != 0.1
+
+
 def test_enu_look_at_and_3d_attitude_compensation() -> None:
     look_ne = compute_enu_look_at(Vec3(0.0, 0.0, 100.0), Vec3(100.0, 100.0, 0.0))
     assert look_ne.yaw_rad == pytest.approx(math.pi / 4.0, abs=1e-9)
