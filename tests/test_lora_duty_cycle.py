@@ -298,3 +298,36 @@ def test_compute_airtime_rejects_negative_payload_blocks() -> None:
     assert three.total_airtime_s == pytest.approx(0.025855999999999997)
     with pytest.raises(ValueError, match="payload symbol blocks must be at least 0"):
         compute_airtime(_implicit_ldro_params(0))
+
+
+def test_check_transmit_rejects_used_airtime_inside_duty_slop() -> None:
+    params = LoRaModemParams()
+    airtime_s = compute_time_on_air_s(params)
+    assert airtime_s == 0.051455999999999995
+    two_airtime_s = 0.10291199999999999
+
+    def second_decision(budget: float):
+        cfg = DutyCycleConfig(duty_cycle_limit=budget, window_s=1.0)
+        reg = LoRaDutyCycleRegulator(cfg)
+        first = reg.try_transmit(0.0, params)
+        assert first.allowed
+        return reg.check_transmit(first.airtime_s, params)
+
+    for budget in (1.0, two_airtime_s):
+        decision = second_decision(budget)
+        assert decision.allowed
+        assert decision.reason == DutyDenialReason.NONE
+        assert decision.wait_s == 0.0
+        assert decision.next_available_s == airtime_s
+
+    reg = LoRaDutyCycleRegulator(DutyCycleConfig(duty_cycle_limit=0.10291199999899998, window_s=1.0))
+    first = reg.try_transmit(0.0, params)
+    assert first.allowed
+    with pytest.raises(ValueError, match="used airtime must not exceed the duty budget"):
+        reg.check_transmit(first.airtime_s, params)
+
+    denied = second_decision(0.10291199999899997)
+    assert not denied.allowed
+    assert denied.reason == DutyDenialReason.BUDGET_EXHAUSTED
+    assert denied.wait_s == 0.9485440000010001
+    assert denied.next_available_s == 1.000000000001
