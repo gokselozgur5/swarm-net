@@ -30,3 +30,16 @@ def test_dominant_weight_concentrates_indices_and_lowers_ess():
     res = systematic_resample([0.0, 0.9, 0.1, 0.0], offset=0.75)
     assert res.indices == [1, 1, 1, 2]
     assert math.isclose(res.ess, 1.0 / 0.82, rel_tol=1e-12)
+
+
+def test_equal_tenth_weights_report_full_ess():
+    res = systematic_resample([0.1] * 10)
+    assert res.ess == 10.0
+    assert res.indices == list(range(10))
+    res = systematic_resample([1.0, 1.0, 1.0])
+    assert res.ess == 3.0
+    assert res.indices == [0, 1, 2]
+    res = systematic_resample([0.1, 0.1, 0.1])
+    assert res.ess == 3.0
+    res = systematic_resample([0.1, 0.2, 0.3])
+    assert res.ess == 2.5714285714285716
