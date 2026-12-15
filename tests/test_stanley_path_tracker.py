@@ -24,6 +24,14 @@ def test_rejects_invalid_config_and_non_finite_inputs() -> None:
         compute_stanley_steer(StanleyConfig(), 0.0, float("inf"), 1.0)
 
 
+def test_in_range_stanley_wrap_stays_exact() -> None:
+    assert wrap_angle_rad(0.1) == 0.1
+    assert wrap_angle_rad(-0.1) == -0.1
+    assert wrap_angle_rad(math.pi) == math.pi
+    assert wrap_angle_rad(-math.pi) == -math.pi
+    assert wrap_angle_rad(0.1 + 2 * math.pi) != 0.1
+
+
 def test_wrap_angle_rejects_non_finite_and_keeps_pi_bounds() -> None:
     with pytest.raises(ValueError, match="angle_rad must be finite"):
         wrap_angle_rad(float("nan"))
