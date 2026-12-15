@@ -324,3 +324,31 @@ def test_sample_lookahead_rejects_ground_speed_at_or_below_one_micrometer() -> N
     assert prof_fast.critical_distance_m == 0.0
     assert prof_fast.horizon_m == 20.0
     assert prof_fast.max_elevation_m == 0.0
+
+
+def test_evaluate_clearance_rejects_ground_speed_at_or_below_one_micrometer() -> None:
+    """Profile ground speed in (0, 1e-6] must raise; zero and above-boundary climbs differ."""
+    pos = Vec3(0.0, 0.0, 0.0)
+    radar = RadarReturn(30.0, True, 10.0, 100.0, 30.0)
+    sample = ElevationSample(10.0, 10.0, 0.0, 100.0)
+
+    def profile_for(speed: float) -> LookaheadProfile:
+        return LookaheadProfile((sample,), 10.0, speed, 0.0, 100.0, 10.0, 10.0)
+
+    alert_zero = evaluate_clearance_guard(pos, profile_for(0.0), radar)
+    assert alert_zero.status == ClearanceStatus.NOMINAL
+    assert alert_zero.required_climb_mps == 0.0
+    assert alert_zero.reason == "clear"
+
+    with pytest.raises(ValueError, match="ground speed must exceed 1e-6"):
+        evaluate_clearance_guard(pos, profile_for(1e-6), radar)
+
+    alert_above = evaluate_clearance_guard(pos, profile_for(1.000001e-6), radar)
+    assert alert_above.status == ClearanceStatus.CLIMB_ADVISORY
+    assert alert_above.required_climb_mps == 1.1600011599999999e-05
+    assert alert_above.reason == "rising_terrain"
+
+    alert_fast = evaluate_clearance_guard(pos, profile_for(1e-5), radar)
+    assert alert_fast.status == ClearanceStatus.CLIMB_ADVISORY
+    assert alert_fast.required_climb_mps == 0.00011600000000000001
+    assert alert_fast.reason == "rising_terrain"
