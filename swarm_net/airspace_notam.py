@@ -248,10 +248,16 @@ class NotamAirspaceGuard:
 
     @staticmethod
     def _path_length(p0: Point3D, waypoints: tuple[Point3D, ...]) -> float:
-        total, prev = 0.0, p0
+        if not waypoints:
+            return 0.0
+        segs: list[float] = []
+        prev = p0
         for wp in waypoints:
-            total += math.dist(prev, wp)
+            segs.append(math.dist(prev, wp))
             prev = wp
+        total = sum(segs)
+        if min(segs) == max(segs):
+            total = min(segs) * len(segs)
         return total
 
     def _detour_options(
