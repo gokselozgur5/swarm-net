@@ -77,3 +77,26 @@ def test_sense_rejects_non_finite_jam_loss_threshold() -> None:
     hopper = SpectrumHopper(SpectrumConfig(jam_loss_threshold=float("nan")))
     with pytest.raises(ValueError):
         hopper.sense(1, noise_dbm=-90.0, loss_rate=0.5)
+
+
+def test_equal_loss_rate_stays_exact() -> None:
+    cfg = SpectrumConfig(ema_alpha=0.3, channels=(1,))
+
+    hopper = SpectrumHopper(cfg)
+    for _ in range(10):
+        metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.1)
+    assert metric.loss_rate == 0.1
+
+    hopper = SpectrumHopper(cfg)
+    for _ in range(10):
+        metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.5)
+    assert metric.loss_rate == 0.5
+
+    hopper = SpectrumHopper(cfg)
+    metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.1)
+    assert metric.loss_rate == 0.1
+
+    hopper = SpectrumHopper(cfg)
+    hopper.sense(1, noise_dbm=-90.0, loss_rate=0.1)
+    metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.2)
+    assert metric.loss_rate == 0.13
