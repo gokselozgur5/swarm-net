@@ -55,6 +55,24 @@ def test_localize_jammer_ignores_zero_weight_outlier_any_order() -> None:
     assert math.isclose(est_first[1], est_last[1], abs_tol=1e-6)
 
 
+def test_equal_weight_matches_unit_weight() -> None:
+    jx, jy = 42.5, -18.0
+    nodes = [(0.0, 0.0), (100.0, 0.0), (0.0, 100.0), (80.0, 80.0)]
+    unit_meas = [RssiMeasurement(x, y, _synth_rssi(x, y, jx, jy)) for x, y in nodes]
+    unit_x, unit_y = localize_jammer(unit_meas)
+    w01_meas = [RssiMeasurement(x, y, _synth_rssi(x, y, jx, jy), weight=0.1) for x, y in nodes]
+    assert localize_jammer(w01_meas) == (unit_x, unit_y)
+    w05_meas = [RssiMeasurement(x, y, _synth_rssi(x, y, jx, jy), weight=0.5) for x, y in nodes]
+    assert localize_jammer(w05_meas) == (unit_x, unit_y)
+    mixed_weights = (1.0, 1.0, 1.0, 0.05)
+    mixed_meas = [
+        RssiMeasurement(x, y, _synth_rssi(x, y, jx, jy), weight=w)
+        for (x, y), w in zip(nodes, mixed_weights)
+    ]
+    mixed_x, mixed_y = localize_jammer(mixed_meas)
+    assert mixed_x != unit_x or mixed_y != unit_y
+
+
 def test_localize_jammer_rejects_non_finite_and_negative_weight() -> None:
     base = [
         RssiMeasurement(0.0, 0.0, -40.0),
