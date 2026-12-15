@@ -26,6 +26,8 @@ def quat_slerp(q0: Quat, q1: Quat, t: float) -> Quat:
     if dot < 0.0:
         b = (-b[0], -b[1], -b[2], -b[3])
         dot = -dot
+    if a == b:
+        return a
     dot = min(1.0, max(-1.0, dot))
     if dot > 0.9995:
         return normalize_quat(tuple(x + t * (y - x) for x, y in zip(a, b)))  # type: ignore[arg-type]
