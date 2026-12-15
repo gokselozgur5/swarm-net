@@ -43,6 +43,8 @@ class CubicBezier3D:
     def position(self, t: float) -> Vec3:
         """Evaluate 3D position at parameter t."""
         t = _validate_t(t)
+        if self.p0 == self.p1 == self.p2 == self.p3:
+            return self.p0
         u = 1.0 - t
         b0, b1, b2, b3 = u**3, 3.0 * u**2 * t, 3.0 * u * t**2, t**3
         return tuple(
