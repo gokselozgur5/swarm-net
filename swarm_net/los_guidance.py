@@ -150,6 +150,8 @@ def l1_los_guidance(
         return GuidanceCommand(zero, zero, cte.error_m, seg_end, True)
     los = _sub(lookahead, pos)
     los_len = _norm(los)
+    if 0.0 < los_len <= _EPS:
+        raise ValueError("line of sight length must exceed 1e-9")
     u_los = _scale(los, 1.0 / los_len) if los_len > _EPS else Vec3(0.0, 0.0, 0.0)
     v_cmd = _scale(u_los, config.cruise_speed_mps)
     v_mag = _norm(vel)
