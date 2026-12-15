@@ -56,6 +56,8 @@ class GnssCn0JamDetector:
         if self._cn0_window and min(self._cn0_window) == max(self._cn0_window):
             base_cn0 = min(self._cn0_window)
         base_agc = sum(self._agc_window) / len(self._agc_window) if self._agc_window else agc_db
+        if self._agc_window and min(self._agc_window) == max(self._agc_window):
+            base_agc = min(self._agc_window)
         cn0_drop = max(0.0, base_cn0 - mean_cn0)
         agc_drop = max(0.0, base_agc - agc_db)
         severity = self._classify(cn0_drop, agc_drop, len(sats_cn0))
