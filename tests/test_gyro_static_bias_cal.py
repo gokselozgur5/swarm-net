@@ -75,3 +75,30 @@ def test_equal_x_reports_that_bias() -> None:
     cal.update((0.2, 0.0, 0.0))
     b = cal.bias()
     assert b is not None and b[0] == 0.15000000000000002
+
+
+def test_equal_y_reports_that_bias() -> None:
+    cfg = GyroBiasConfig(window_size=10, max_variance=1e-6, min_samples=10)
+    cal = GyroStaticBiasCal(cfg)
+    for _ in range(10):
+        cal.update((0.0, 0.1, 0.0))
+    b = cal.bias()
+    assert b is not None
+    assert b[0] == 0.0 and b[1] == 0.1 and b[2] == 0.0
+
+    cal = GyroStaticBiasCal(cfg)
+    for _ in range(10):
+        cal.update((0.0, 3.7, 0.0))
+    b = cal.bias()
+    assert b is not None and b[1] == 3.7
+
+    cal = GyroStaticBiasCal(GyroBiasConfig(window_size=1, max_variance=1e-6, min_samples=1))
+    cal.update((0.0, 0.1, 0.0))
+    b = cal.bias()
+    assert b is not None and b[1] == 0.1
+
+    cal = GyroStaticBiasCal(GyroBiasConfig(window_size=2, max_variance=1.0, min_samples=2))
+    cal.update((0.0, 0.1, 0.0))
+    cal.update((0.0, 0.2, 0.0))
+    b = cal.bias()
+    assert b is not None and b[1] == 0.15000000000000002
