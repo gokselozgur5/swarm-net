@@ -80,3 +80,22 @@ def test_mod2pi_rejects_nan_and_keeps_finite_wrap() -> None:
     assert _mod2pi(two_pi + 0.5) == 0.5
     with pytest.raises(ValueError, match="angle must be finite"):
         _mod2pi(float("nan"))
+
+
+def test_plan_dubins_path_rejects_heading_gap_inside_slop() -> None:
+    zero = plan_dubins_path((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0)
+    assert (
+        zero.word == DubinsWord.LSL
+        and zero.lengths == (0.0, 0.0, 0.0)
+        and zero.total_length == 0.0
+    )
+    with pytest.raises(ValueError, match="heading gap must exceed 1e-12"):
+        plan_dubins_path((0.0, 0.0, 0.0), (0.0, 0.0, 1e-12), 1.0)
+    nxt = plan_dubins_path(
+        (0.0, 0.0, 0.0), (0.0, 0.0, 1.0000000000000002e-12), 1.0
+    )
+    assert (
+        nxt.word == DubinsWord.RSR
+        and nxt.lengths == (0.0, 0.0, 6.283185307178586)
+        and nxt.total_length == 6.283185307178586
+    )
