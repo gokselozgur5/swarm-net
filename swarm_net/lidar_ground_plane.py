@@ -171,6 +171,9 @@ def refine_plane_inliers(points: Sequence[Vec3]) -> Optional[PlaneModel]:
     if min(xs) == max(xs):
         cx = min(xs)
     cy = sum(p.y for p in points) / n
+    ys = [p.y for p in points]
+    if min(ys) == max(ys):
+        cy = min(ys)
     cz = sum(p.z for p in points) / n
     cov = [[0.0, 0.0, 0.0] for _ in range(3)]
     for p in points:
