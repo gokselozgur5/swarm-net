@@ -59,3 +59,21 @@ def test_sub_picometer_climb_still_plans_one_turn() -> None:
     plan = plan_helix_climb(cfg, 0.0, 1e-15)
     assert plan.full_turns == 1
     assert plan.arc_length_m == pytest.approx(math.tau * 50.0, rel=1e-9)
+
+
+def test_plan_helix_climb_drops_extra_turn_past_integer() -> None:
+    cfg = HelixClimbConfig(
+        radius_m=0.15862407260009803, airspeed_mps=10.0, max_climb_angle_rad=0.1
+    )
+    target_three = 0.1 + 0.1 + 0.1
+    plan_three = plan_helix_climb(cfg, 0.0, target_three)
+    assert plan_three.full_turns == 3
+    assert plan_three.vertical_pitch_m == target_three / 3
+
+    plan_exact = plan_helix_climb(cfg, 0.0, 0.3)
+    assert plan_exact.full_turns == 3
+    assert plan_exact.vertical_pitch_m == 0.09999999999999999
+
+    plan_one = plan_helix_climb(cfg, 0.0, 0.1)
+    assert plan_one.full_turns == 1
+    assert plan_one.vertical_pitch_m == 0.1
