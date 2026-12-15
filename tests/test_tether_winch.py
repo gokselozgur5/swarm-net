@@ -210,3 +210,19 @@ def test_subthreshold_positive_payout_is_rejected() -> None:
     assert tension(1e-8) == 35359.33903433223
     with pytest.raises(ValueError, match="paid_out_length_m must exceed 1e-9"):
         tension(1e-9)
+
+
+def test_check_tether_envelope_rejects_payout_inside_chord_slop() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    drone = Vec3(10.0, 0.0, 10.0)
+    chord = anchor.distance_to(drone)
+    short = chord - 1e-6
+    shorter = math.nextafter(short, 0.0)
+    exact = check_tether_envelope(TetherState(anchor, drone, chord))
+    assert exact.length_ok is True
+    assert exact.violations == ("tension_above_max",)
+    with pytest.raises(ValueError, match="paid out length must cover the chord"):
+        check_tether_envelope(TetherState(anchor, drone, short))
+    denied = check_tether_envelope(TetherState(anchor, drone, shorter))
+    assert denied.length_ok is False
+    assert denied.violations == ("insufficient_payout_for_chord",)
