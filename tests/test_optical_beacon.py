@@ -379,3 +379,35 @@ def test_equal_confidence_mean_z_stays_exact() -> None:
         )
     est_mix = triangulate_bearings(mixed, cfg, force_2d=True)
     assert 1.2 < est_mix.position.z < 1.5
+
+
+def test_equal_confidence_matches_unit_weight() -> None:
+    cfg = TriangulationConfig()
+    target = Vec3(30.0, 40.0, 12.0)
+    obs_positions = [Vec3(0.0, 0.0, 12.0), Vec3(60.0, 0.0, 12.0), Vec3(10.0, 70.0, 12.0)]
+
+    def observers(confidence: float) -> list[BearingObservation]:
+        out: list[BearingObservation] = []
+        for idx, pos in enumerate(obs_positions):
+            az, _ = _bearing_to(pos, target)
+            out.append(
+                BearingObservation(f"uav-{idx}", pos, az, confidence=confidence, beacon_id=7)
+            )
+        return out
+
+    est_unit = triangulate_bearings(observers(1.0), cfg, force_2d=True, beacon_id=7)
+    est_lo = triangulate_bearings(observers(0.1), cfg, force_2d=True, beacon_id=7)
+    assert est_lo.position.x == est_unit.position.x
+    assert est_lo.position.y == est_unit.position.y
+    est_mid = triangulate_bearings(observers(0.5), cfg, force_2d=True, beacon_id=7)
+    assert est_mid.position.x == est_unit.position.x
+    assert est_mid.position.y == est_unit.position.y
+
+    mixed: list[BearingObservation] = []
+    confs = (1.0, 1.0, 0.05)
+    for idx, (pos, conf) in enumerate(zip(obs_positions, confs)):
+        az, _ = _bearing_to(pos, target)
+        mixed.append(BearingObservation(f"m{idx}", pos, az, confidence=conf, beacon_id=7))
+    est_mix = triangulate_bearings(mixed, cfg, force_2d=True, beacon_id=7)
+    assert est_mix.position.x == 30.00000000005433
+    assert est_mix.position.y == 39.999999994791146
