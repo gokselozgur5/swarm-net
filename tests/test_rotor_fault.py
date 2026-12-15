@@ -7,10 +7,12 @@ from swarm_net.rotor_fault import (
     FlightControlMode,
     RotorFaultConfig,
     RotorFaultController,
+    RotorSpec,
     WrenchCommand,
     allocate_rotor_control,
     build_airframe_rotors,
     normalize_health_mask,
+    solve_bounded_allocation,
     validate_rotor_fault_config,
 )
 
@@ -157,6 +159,20 @@ def test_healthy_quad_prioritizes_attitude_over_yaw_and_never_latches_on_saturat
     r3 = ctrl.step([1.0, 1.0, 1.0, 1.0], WrenchCommand(20.0, 0.0, 0.0, 0.0), 3.0)
     assert r3.decision.mode == FlightControlMode.NOMINAL_HOVER
     assert all(t == pytest.approx(5.0, abs=1e-4) for t in r3.decision.allocation.rotor_thrusts_n)
+
+
+def test_solve_bounded_allocation_rejects_near_bound_residual() -> None:
+    rots = tuple(RotorSpec(i, 0.0, 0.0, 1, 1.0) for i in range(3))
+    below = solve_bounded_allocation(rots, None, WrenchCommand(3.0), include_yaw=False).rotor_thrusts_n
+    assert below == (0.9999999996666666, 0.9999999996666666, 0.9999999996666666)
+    with pytest.raises(ValueError, match="bound residual must exceed 1e-9"):
+        solve_bounded_allocation(rots, None, WrenchCommand(3.000000004), include_yaw=False)
+    at_hi = solve_bounded_allocation(
+        rots, None, WrenchCommand(3.0000000040000003), include_yaw=False
+    ).rotor_thrusts_n
+    assert at_hi == (1.0, 1.0, 1.0)
+    saturated = solve_bounded_allocation(rots, None, WrenchCommand(3.000003), include_yaw=False).rotor_thrusts_n
+    assert saturated == (1.0, 1.0, 1.0)
 
 
 
