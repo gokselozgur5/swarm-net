@@ -28,6 +28,24 @@ def test_fit_plane_three_points_upward_normal_and_collinear() -> None:
     assert fit_plane_three_points(p1, Vec3(1.0, 0.0, 2.0), Vec3(2.0, 0.0, 2.0)) is None
 
 
+def test_fit_plane_three_points_rejects_plane_normal_below_1e_9() -> None:
+    """Norm in (0, 1e-9) raises; zero norm is None; at and above threshold fit upward."""
+    p1, p2 = Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0)
+    assert fit_plane_three_points(p1, p2, Vec3(2.0, 0.0, 0.0)) is None
+    with pytest.raises(ValueError, match="plane normal must be at least 1e-9"):
+        fit_plane_three_points(p1, p2, Vec3(2.0, 9.99999999999e-10, 0.0))
+    plane_at = fit_plane_three_points(p1, p2, Vec3(2.0, 1e-9, 0.0))
+    assert plane_at is not None
+    assert plane_at.normal == Vec3(0.0, 0.0, 0.9999999999999999)
+    assert plane_at.d == 0.0
+    assert plane_at.tilt_deg() == 8.537736462515939e-07
+    plane_above = fit_plane_three_points(p1, p2, Vec3(2.0, 1.000001e-9, 0.0))
+    assert plane_above is not None
+    assert plane_above.normal == Vec3(0.0, 0.0, 1.0)
+    assert plane_above.d == 0.0
+    assert plane_above.tilt_deg() == 0.0
+
+
 def test_compute_inlier_metrics_filters_outliers_and_computes_rms() -> None:
     """Outliers outside threshold are excluded from inlier RMS calculation."""
     plane = fit_plane_three_points(Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0))
