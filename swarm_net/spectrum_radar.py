@@ -286,10 +286,14 @@ class SpectrumRadar:
             return ()
         n_bins = len(self._frames[0].powers_dbm)
         n_frames = len(self._frames)
-        return tuple(
-            sum(frame.powers_dbm[i] for frame in self._frames) / n_frames
-            for i in range(n_bins)
-        )
+        profile: list[float] = []
+        for i in range(n_bins):
+            vals = [frame.powers_dbm[i] for frame in self._frames]
+            mean = sum(vals) / n_frames
+            if min(vals) == max(vals):
+                mean = min(vals)
+            profile.append(mean)
+        return tuple(profile)
 
     def cleanest_channels(self, limit: int | None = None) -> list[ChannelScore]:
         """Return latest ranked channel scores from cleanest to most degraded."""
