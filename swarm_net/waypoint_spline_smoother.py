@@ -93,6 +93,8 @@ def smooth_waypoints(
             v1 = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
             v2 = (c[0] - b[0], c[1] - b[1], c[2] - b[2])
             n1, n2 = math.sqrt(sum(x * x for x in v1)), math.sqrt(sum(x * x for x in v2))
+            if (0.0 < n1 <= 1e-9) or (0.0 < n2 <= 1e-9):
+                raise ValueError("segment length must exceed 1e-9")
             if n1 > 1e-9 and n2 > 1e-9:
                 cos_a = max(-1.0, min(1.0, sum(x * y for x, y in zip(v1, v2)) / (n1 * n2)))
                 if math.acos(cos_a) > cfg.max_turn_rad:
