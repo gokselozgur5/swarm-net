@@ -354,3 +354,37 @@ def test_clamp_norm_rejects_non_finite_max_mag() -> None:
     with pytest.raises(ValueError, match="max_mag must be finite"):
         _clamp_norm(Vec3(3, 0, 0), float("nan"))
 
+
+def test_l1_los_guidance_rejects_accel_norm_at_or_below_eps() -> None:
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(10.0, 0.0, 0.0)
+    pos = Vec3(0.0, 0.0, 0.0)
+    base = dict(lookahead_distance_m=5.0, max_accel_mps2=1e-12, arrival_radius_m=0.0)
+
+    def accel(cruise: float, vel: Vec3) -> Vec3:
+        cfg = LOSConfig(cruise_speed_mps=cruise, **base)
+        return l1_los_guidance(pos, vel, seg_start, seg_end, cfg).accel_cmd
+
+    a = accel(1e-12, Vec3(0.0, 0.0, 0.0))
+    assert a.x == pytest.approx(1e-12)
+    assert a.y == pytest.approx(0.0)
+    assert a.z == pytest.approx(0.0)
+
+    a = accel(1e-8, Vec3(1e-8, 0.0, 0.0))
+    assert a.x == pytest.approx(0.0)
+    assert a.y == pytest.approx(0.0)
+    assert a.z == pytest.approx(0.0)
+
+    with pytest.raises(ValueError, match="acceleration norm must exceed 1e-9"):
+        accel(1e-9, Vec3(0.0, 0.0, 0.0))
+
+    a = accel(1.000001e-9, Vec3(0.0, 0.0, 0.0))
+    assert a.x == pytest.approx(1e-12)
+    assert a.y == pytest.approx(0.0)
+    assert a.z == pytest.approx(0.0)
+
+    a = accel(1e-8, Vec3(0.0, 0.0, 0.0))
+    assert a.x == pytest.approx(1e-12)
+    assert a.y == pytest.approx(0.0)
+    assert a.z == pytest.approx(0.0)
+
