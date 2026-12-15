@@ -39,7 +39,10 @@ class FirWindowFilter:
             w = 0.54 - 0.46 * math.cos(2.0 * math.pi * i / (n - 1))
             raw_taps.append(sinc * w)
         gain = sum(raw_taps)
-        self._taps: tuple[float, ...] = tuple(t / gain for t in raw_taps)
+        taps_list = [t / gain for t in raw_taps]
+        center = n // 2
+        taps_list[center] += 1.0 - sum(taps_list)
+        self._taps: tuple[float, ...] = tuple(taps_list)
         self._buffer: list[float] = [0.0] * n
         self._head: int = 0
 
