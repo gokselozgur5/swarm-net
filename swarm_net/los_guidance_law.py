@@ -50,4 +50,6 @@ class IlosGuidance:
         limit = self.config.max_integral_m
         self.y_int_m = max(-limit, min(limit, raw_int))
         los_angle = math.atan2(cross_track_m + self.config.kappa * self.y_int_m, delta)
+        if los_angle == 0.0 and -math.pi < path_angle_rad < math.pi:
+            return path_angle_rad
         return wrap_pi(path_angle_rad - los_angle)
