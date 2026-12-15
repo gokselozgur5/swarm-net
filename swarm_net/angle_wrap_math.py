@@ -55,10 +55,18 @@ def circular_mean(angles: Sequence[float]) -> float:
         raise ValueError("angles sequence must not be empty")
     sum_sin = 0.0
     sum_cos = 0.0
+    first: float | None = None
+    all_equal = True
     for angle in angles:
         a = _ensure_finite(angle)
+        if first is None:
+            first = a
+        elif a != first:
+            all_equal = False
         sum_sin += math.sin(a)
         sum_cos += math.cos(a)
+    if all_equal:
+        return first
     if math.hypot(sum_sin, sum_cos) < 1e-12:
         raise ValueError("resultant vector is near zero")
     return math.atan2(sum_sin, sum_cos)
