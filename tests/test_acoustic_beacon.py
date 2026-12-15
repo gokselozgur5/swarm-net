@@ -152,6 +152,40 @@ def test_rejects_damping_below_solver_floor() -> None:
             localize_acoustic_beacon(obs, replace(BeaconConfig(), damping=damping))
 
 
+def test_equal_weight_matches_unit_weight() -> None:
+    c = 343.0
+    beacon = Vec3(42.5, 63.0, 12.0)
+    nodes = [
+        ("n1", Vec3(0.0, 0.0, 12.0)),
+        ("n2", Vec3(120.0, 0.0, 12.0)),
+        ("n3", Vec3(120.0, 100.0, 12.0)),
+        ("n4", Vec3(0.0, 100.0, 12.0)),
+    ]
+
+    def observations(weights: float | tuple[float, float, float, float]) -> list[AcousticObservation]:
+        if isinstance(weights, float):
+            w_list = (weights, weights, weights, weights)
+        else:
+            w_list = weights
+        return [
+            AcousticObservation(nid, pos, 10.0 + pos.distance_to(beacon) / c, snr_db=20.0, weight=w)
+            for (nid, pos), w in zip(nodes, w_list)
+        ]
+
+    cfg = BeaconConfig(speed_of_sound_mps=c)
+    est_unit = localize_acoustic_beacon(observations(1.0), cfg)
+    est_lo = localize_acoustic_beacon(observations(0.1), cfg)
+    assert est_lo.position.x == est_unit.position.x
+    assert est_lo.position.y == est_unit.position.y
+    assert est_lo.position.z == est_unit.position.z
+    est_mid = localize_acoustic_beacon(observations(0.5), cfg)
+    assert est_mid.position.x == est_unit.position.x
+    assert est_mid.position.y == est_unit.position.y
+    assert est_mid.position.z == est_unit.position.z
+    est_mixed = localize_acoustic_beacon(observations((1.0, 1.0, 1.0, 0.05)), cfg)
+    assert est_mixed.position.x != est_unit.position.x or est_mixed.position.y != est_unit.position.y
+
+
 def test_unit_delta_rejects_separation_below_floor() -> None:
     origin = Vec3(0.0, 0.0, 0.0)
     assert _unit_delta(Vec3(0.0, 0.0, 0.0), origin) == (1e-9, 0.0, 0.0, 0.0)
