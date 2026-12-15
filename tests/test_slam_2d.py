@@ -12,6 +12,16 @@ def test_bresenham_ray_endpoints():
     assert len(ray) == 4
 
 
+def test_world_to_grid_counts_cell_when_ratio_is_an_ulp_under_an_integer():
+    grid = OccupancyGrid2D(20, 20, 0.1)
+    assert grid.world_to_grid(0.3, 0.0) == (3, 0)
+    assert grid.world_to_grid(0.1 + 0.1 + 0.1, 0.0) == (3, 0)
+    assert grid.world_to_grid(0.1, 0.0) == (1, 0)
+    assert grid.world_to_grid(0.2, 0.0) == (2, 0)
+    assert grid.world_to_grid(0.25, 0.0) == (2, 0)
+    assert grid.world_to_grid(-0.3, 0.0) == (-3, 0)
+
+
 def test_occupancy_grid_log_odds_clamping():
     grid = OccupancyGrid2D(width=10, height=10, resolution=0.5, l_min=-2.0, l_max=2.0)
     for _ in range(10):
