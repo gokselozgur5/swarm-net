@@ -67,6 +67,8 @@ def destination_point(
     if not math.isfinite(bearing_deg) or not math.isfinite(distance_m):
         raise ValueError("Bearing and distance must be finite.")
     r = _validate_radius(radius_m)
+    if distance_m == 0.0:
+        return start
     lat1, lon1 = math.radians(start.lat_deg), math.radians(start.lon_deg)
     brng, ang = math.radians(bearing_deg), distance_m / r
     sin_lat2 = min(1.0, max(-1.0, math.sin(lat1) * math.cos(ang) + math.cos(lat1) * math.sin(ang) * math.cos(brng)))
