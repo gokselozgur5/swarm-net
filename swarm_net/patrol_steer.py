@@ -37,4 +37,9 @@ def patrol_steer(inp: SteerInput) -> SteerOutput:
             hold_rad=inp.hold_rad,
         )
     )
-    return SteerOutput(aim_rad=aim_rad, error_rad=shortest_diff(inp.heading_rad, aim_rad))
+    raw = aim_rad - inp.heading_rad
+    if -math.pi <= raw < math.pi:
+        error_rad = raw
+    else:
+        error_rad = shortest_diff(inp.heading_rad, aim_rad)
+    return SteerOutput(aim_rad=aim_rad, error_rad=error_rad)
