@@ -15,6 +15,31 @@ from swarm_net.los_guidance import (
 from swarm_net.models import Vec3
 
 
+def test_cross_track_error_rejects_segment_len_sq_at_or_below_eps() -> None:
+    pos = Vec3(1.0, 0.0, 0.0)
+    seg_start = Vec3(0.0, 0.0, 0.0)
+
+    res = compute_cross_track_error(pos, seg_start, Vec3(0.0, 0.0, 0.0))
+    assert res.error_m == 1.0
+    assert res.closest_point == Vec3(0.0, 0.0, 0.0)
+    assert res.progress == 1.0
+
+    with pytest.raises(ValueError, match="segment length squared must exceed 1e-9"):
+        compute_cross_track_error(pos, seg_start, Vec3(3.1622776601683795e-05, 0.0, 0.0))
+
+    res = compute_cross_track_error(pos, seg_start, Vec3(3.16227766016838e-05, 0.0, 0.0))
+    assert res.error_m == 0.9999683772233983
+    assert res.closest_point.x == 3.16227766016838e-05
+    assert res.closest_point.y == 0.0
+    assert res.closest_point.z == 0.0
+    assert res.progress == 1.0
+
+    res = compute_cross_track_error(pos, seg_start, Vec3(1.0, 0.0, 0.0))
+    assert res.error_m == 0.0
+    assert res.closest_point.x == 1.0
+    assert res.progress == 1.0
+
+
 def test_cross_track_error_projection_and_clamping() -> None:
     res = compute_cross_track_error(Vec3(5.0, 3.0, 4.0), Vec3(0.0, 0.0, 0.0), Vec3(10.0, 0.0, 0.0))
     assert res.error_m == pytest.approx(5.0)
