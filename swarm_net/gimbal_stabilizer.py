@@ -183,6 +183,8 @@ def compute_enu_look_at(gimbal_pos: Vec3, target_pos: Vec3) -> EnuLookAt:
     range_m = math.hypot(horiz, dz)
     if range_m <= _EPS:
         raise ValueError("gimbal_pos and target_pos must be distinct")
+    if 0.0 < horiz <= _EPS:
+        raise ValueError("horizontal span must exceed 1e-9")
     yaw = wrap_angle_rad(math.atan2(dy, dx)) if horiz > _EPS else 0.0
     return EnuLookAt(yaw_rad=yaw, pitch_rad=math.atan2(dz, horiz), range_m=range_m)
 
