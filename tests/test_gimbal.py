@@ -6,6 +6,14 @@ import pytest
 from swarm_net.gimbal import GimbalConfig, GimbalController, clamp, wrap_angle
 
 
+def test_in_range_gimbal_wrap_stays_exact() -> None:
+    assert wrap_angle(0.1) == 0.1
+    assert wrap_angle(-0.1) == -0.1
+    assert wrap_angle(math.pi) == -math.pi
+    assert wrap_angle(-math.pi) == -math.pi
+    assert wrap_angle(0.1 + 2 * math.pi) != 0.1
+
+
 def test_wrap_angle_rejects_non_finite() -> None:
     assert wrap_angle(math.pi) == -math.pi
     assert wrap_angle(-math.pi) == -math.pi
