@@ -164,6 +164,9 @@ def _build_span(
 ) -> InterferenceSpan:
     bins = frame.powers_dbm[start_idx : end_idx + 1]
     count = end_idx - start_idx + 1
+    mean_dbm = sum(bins) / count
+    if min(bins) == max(bins):
+        mean_dbm = min(bins)
     bw_hz = count * frame.bin_width_hz
     start_hz = frame.start_freq_hz + start_idx * frame.bin_width_hz
     return InterferenceSpan(
@@ -172,7 +175,7 @@ def _build_span(
         end_freq_hz=start_hz + bw_hz,
         bandwidth_hz=bw_hz,
         peak_dbm=max(bins),
-        mean_dbm=sum(bins) / count,
+        mean_dbm=mean_dbm,
         bin_count=count,
     )
 
