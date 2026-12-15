@@ -157,10 +157,17 @@ def _solve_linear_system(mat: list[list[float]], rhs: list[float]) -> Optional[l
 
 
 def _candidate_seeds(observations: Sequence[AcousticObservation], is_3d: bool = False) -> list[Vec3]:
-    w_sum = sum(o.weight for o in observations)
-    cx = sum(o.position.x * o.weight for o in observations) / w_sum
-    cy = sum(o.position.y * o.weight for o in observations) / w_sum
-    cz = sum(o.position.z * o.weight for o in observations) / w_sum
+    all_equal_weight = len({o.weight for o in observations}) == 1
+    if all_equal_weight:
+        n = float(len(observations))
+        cx = sum(o.position.x for o in observations) / n
+        cy = sum(o.position.y for o in observations) / n
+        cz = sum(o.position.z for o in observations) / n
+    else:
+        w_sum = sum(o.weight for o in observations)
+        cx = sum(o.position.x * o.weight for o in observations) / w_sum
+        cy = sum(o.position.y * o.weight for o in observations) / w_sum
+        cz = sum(o.position.z * o.weight for o in observations) / w_sum
     earliest = min(observations, key=lambda o: o.arrival_time_s).position
     dx, dy, dz = earliest.x - cx, earliest.y - cy, earliest.z - cz
     seeds = [Vec3(cx, cy, cz)] + [Vec3(cx + s * dx, cy + s * dy, cz + s * dz) for s in (0.1, 1.5, 3.0)]
@@ -217,10 +224,11 @@ def _build_normal_equations(
     sq_err_sum = 0.0
     w_sum = 0.0
     d0, u0x, u0y, u0z = _unit_delta(pos, ref.position)
+    all_equal_weight = len({ref.weight, *(obs.weight for obs, _ in pairs)}) == 1
     for obs, dr in pairs:
         di, uix, uiy, uiz = _unit_delta(pos, obs.position)
         res = (di - d0) - dr
-        w = obs.weight
+        w = 1.0 if all_equal_weight else obs.weight
         jac = (uix - u0x, uiy - u0y, uiz - u0z)[:dim]
         cost += w * res * res
         sq_err_sum += w * res * res
