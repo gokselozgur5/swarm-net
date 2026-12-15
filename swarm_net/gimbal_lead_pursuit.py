@@ -46,6 +46,8 @@ def compute_gimbal_lead_pursuit(
     if r < cfg.min_range_m:
         raise ValueError("target range below minimum")
     vx, vy, vz = target.vel_mps
+    if 0.0 < r_xy < cfg.min_range_m:
+        raise ValueError("horizontal range must reach the minimum")
     if r_xy >= cfg.min_range_m:
         az_r = max(-cfg.max_rate_rad_s, min(cfg.max_rate_rad_s, (px * vy - py * vx) / (r_xy * r_xy)))
         el_r = max(-cfg.max_rate_rad_s, min(cfg.max_rate_rad_s, (r_xy * vz - pz * (px * vx + py * vy) / r_xy) / (r * r)))
