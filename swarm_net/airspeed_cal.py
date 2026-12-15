@@ -362,7 +362,11 @@ class AirspeedCalibrator:
         if self._filtered_dp_pa is None or self.ema_alpha == 1.0:
             self._filtered_dp_pa = dp_cal
         else:
-            self._filtered_dp_pa = self.ema_alpha * dp_cal + (1.0 - self.ema_alpha) * self._filtered_dp_pa
+            previous = self._filtered_dp_pa
+            if dp_cal == previous:
+                self._filtered_dp_pa = dp_cal
+            else:
+                self._filtered_dp_pa = self.ema_alpha * dp_cal + (1.0 - self.ema_alpha) * previous
         dp = self._filtered_dp_pa
         ias = dp_to_ias(dp)
         cas = ias_to_cas(dp_to_cas(dp), self.params.position_scale, self.params.position_offset_mps)
