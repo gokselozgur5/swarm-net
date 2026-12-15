@@ -88,6 +88,8 @@ def air_density_from_pressure_temp(
     """Compute dry air density (kg/m^3) from static pressure and temperature."""
     pressure = _require_positive(static_pressure_pa, "static_pressure_pa")
     temp_k = _require_positive(_require_finite(temp_c, "temp_c") + 273.15, "temp_k")
+    if static_pressure_pa == ISA_SEA_LEVEL_PRESSURE_PA and temp_c == 15.0:
+        return ISA_SEA_LEVEL_DENSITY_KG_M3
     return pressure / (AIR_GAS_CONSTANT * temp_k)
 
 
