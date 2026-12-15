@@ -50,6 +50,12 @@ def test_angular_distance_rad_rejects_non_finite_component() -> None:
     assert same == 0.0
 
 
+def test_equal_unit_vector_angle_is_zero() -> None:
+    v = normalize_vector((0.1, 0.2, 0.3))
+    assert angular_distance_rad(v, v) == 0.0
+    assert angular_distance_rad((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)) != 0.0
+
+
 def test_quaternion_to_matrix_rejects_non_finite_and_keeps_identity() -> None:
     row0 = quaternion_to_matrix((1.0, 0.0, 0.0, 0.0))[0]
     assert row0 == (1.0, 0.0, 0.0)
