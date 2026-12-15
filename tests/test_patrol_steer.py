@@ -38,3 +38,15 @@ def test_on_target_the_hold_is_the_aim() -> None:
 def test_rejects_a_non_finite_heading() -> None:
     with pytest.raises(ValueError, match="angle input must be finite"):
         patrol_steer(_steer(0.0, 0.0, 1.0, 0.0, 0.0, math.nan))
+
+
+def test_in_range_steer_error_stays_exact() -> None:
+    out_pos = patrol_steer(_steer(0.0, 0.0, 0.0, 0.0, 0.1, 0.0))
+    assert out_pos.aim_rad == 0.1
+    assert out_pos.error_rad == 0.1
+
+    out_neg = patrol_steer(_steer(0.0, 0.0, 0.0, 0.0, -0.1, 0.0))
+    assert out_neg.error_rad == -0.1
+
+    out_pi = patrol_steer(_steer(0.0, 0.0, 0.0, 0.0, math.pi, 0.0))
+    assert out_pi.error_rad == -math.pi
