@@ -138,3 +138,17 @@ def test_airspeed_calibrator_altitude_and_smoothing() -> None:
     assert cal.convert(raw_dp_pa=-10.0).tas_mps == 0.0
     with pytest.raises(ValueError):
         AirspeedCalibrator(ema_alpha=0.0)
+
+
+def test_equal_pressure_stays_exact() -> None:
+    cal = AirspeedCalibrator(ema_alpha=0.3)
+    for _ in range(10):
+        assert cal.convert(raw_dp_pa=0.1).calibrated_dp_pa == 0.1
+    cal.reset()
+    for _ in range(10):
+        assert cal.convert(raw_dp_pa=0.5).calibrated_dp_pa == 0.5
+    cal.reset()
+    assert cal.convert(raw_dp_pa=0.1).calibrated_dp_pa == 0.1
+    cal.reset()
+    cal.convert(raw_dp_pa=0.1)
+    assert cal.convert(raw_dp_pa=0.2).calibrated_dp_pa == 0.13
