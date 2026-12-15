@@ -92,6 +92,8 @@ class TerrainNavFilter:
             err = z_obs - self.terrain.height_at(p[0], p[1])
             p[2] *= math.exp(-err * err * inv_2var)
             total += p[2]
+        if 0.0 < total <= 1e-12:
+            raise ValueError("particle weight must exceed 1e-12")
         if not math.isfinite(total) or total <= 1e-12:
             w = 1.0 / len(self.particles)
             for p in self.particles:
