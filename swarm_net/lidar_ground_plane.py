@@ -167,6 +167,9 @@ def refine_plane_inliers(points: Sequence[Vec3]) -> Optional[PlaneModel]:
     if n < 3:
         return None
     cx = sum(p.x for p in points) / n
+    xs = [p.x for p in points]
+    if min(xs) == max(xs):
+        cx = min(xs)
     cy = sum(p.y for p in points) / n
     cz = sum(p.z for p in points) / n
     cov = [[0.0, 0.0, 0.0] for _ in range(3)]
