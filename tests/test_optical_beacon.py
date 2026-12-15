@@ -10,12 +10,31 @@ from swarm_net.optical_beacon import (
     OpticalBeaconTracker,
     StrobeConfig,
     StrobePulse,
+    _binarize_samples,
     TriangulationConfig,
     bearing_to_unit_vector,
     decode_strobe_stream,
     encode_strobe_samples,
     triangulate_bearings,
 )
+
+
+def test_strobe_rejects_phase_at_or_below_one_nanosecond() -> None:
+    cfg = StrobeConfig()
+    t0, _, bits = _binarize_samples(
+        [StrobePulse(0.0, 0.0), StrobePulse(0.0, 1.0)], cfg
+    )
+    assert t0 == 0.0 and bits == [1]
+    with pytest.raises(ValueError, match="phase must exceed 1e-9"):
+        _binarize_samples([StrobePulse(0.0, 0.0), StrobePulse(2e-9, 1.0)], cfg)
+    t0, _, bits = _binarize_samples(
+        [StrobePulse(0.0, 0.0), StrobePulse(2.000002e-9, 1.0)], cfg
+    )
+    assert t0 == -0.019999998999999002 and bits == [0, 1]
+    t0, _, bits = _binarize_samples(
+        [StrobePulse(0.0, 0.0), StrobePulse(2e-8, 1.0)], cfg
+    )
+    assert t0 == -0.01999999 and bits == [0, 1]
 
 
 def test_config_validation() -> None:
