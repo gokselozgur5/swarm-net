@@ -71,6 +71,25 @@ def test_guard_advisory_descend_rth_latch_and_reset() -> None:
         guard.evaluate(IcingSample(6.0, 18.0, 5.0, 15.0, 15.0, 20.0, 20.0))
 
 
+def test_equal_residual_stays_exact() -> None:
+    cfg = IcingGuardConfig(ema_alpha=0.3)
+    prev: float | None = None
+    for _ in range(10):
+        report = analyze_pitot_residual(0.1, 0.0, wind_head_mps=0.0, prev_ema_residual=prev, cfg=cfg)
+        prev = report.ema_residual_mps
+    assert report.ema_residual_mps == 0.1
+    prev = None
+    for _ in range(10):
+        report = analyze_pitot_residual(0.5, 0.0, wind_head_mps=0.0, prev_ema_residual=prev, cfg=cfg)
+        prev = report.ema_residual_mps
+    assert report.ema_residual_mps == 0.5
+    report = analyze_pitot_residual(0.1, 0.0, wind_head_mps=0.0, cfg=cfg)
+    assert report.ema_residual_mps == 0.1
+    r1 = analyze_pitot_residual(0.1, 0.0, wind_head_mps=0.0, cfg=cfg)
+    r2 = analyze_pitot_residual(0.2, 0.0, wind_head_mps=0.0, prev_ema_residual=r1.ema_residual_mps, cfg=cfg)
+    assert r2.ema_residual_mps == 0.13
+
+
 def test_rejects_invalid_prev_ema() -> None:
     for bad in (float("nan"), float("inf"), -0.1):
         with pytest.raises(ValueError):
