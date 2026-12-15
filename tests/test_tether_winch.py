@@ -196,6 +196,23 @@ def test_subthreshold_positive_wind_chord_is_rejected() -> None:
         drag(1e-9)
 
 
+def test_reject_chord_at_exactly_1e_6_for_catenary() -> None:
+    anchor = Vec3(0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="chord must be at least 1e-6"):
+        estimate_catenary_and_tension(TetherState(anchor, Vec3(0.0, 0.0, 0.0), paid_out_length_m=0.0))
+    with pytest.raises(ValueError, match="chord must exceed 1e-6"):
+        d = 1e-6
+        estimate_catenary_and_tension(TetherState(anchor, Vec3(d, 0.0, 0.0), paid_out_length_m=d))
+    d = 1.000001e-6
+    est = estimate_catenary_and_tension(TetherState(anchor, Vec3(d, 0.0, 0.0), paid_out_length_m=d))
+    assert est.catenary_sag_m == 0.0
+    assert est.min_cable_clearance_m == 0.0
+    d = 1e-5
+    est = estimate_catenary_and_tension(TetherState(anchor, Vec3(d, 0.0, 0.0), paid_out_length_m=d))
+    assert est.catenary_sag_m == 0.0
+    assert est.min_cable_clearance_m == 0.0
+
+
 def test_subthreshold_positive_payout_is_rejected() -> None:
     anchor = Vec3(0.0, 0.0, 0.0)
     drone = Vec3(10.0, 0.0, 10.0)
