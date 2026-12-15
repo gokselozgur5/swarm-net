@@ -104,6 +104,29 @@ def test_non_finite_scale_alpha_raises_and_default_scale_holds() -> None:
     assert state.scale == 1.15
 
 
+def test_visual_displacement_at_or_below_floor_rejected_when_speed_sufficient() -> None:
+    imu = ImuDelta(delta_pos=(1.0, 0.0, 0.0), velocity=(0.05, 0.0, 0.0), dt=0.1)
+
+    state = VioFusionFilter().update(
+        VioSample((0.0, 0.0, 0.0), 0.1, 1.0), imu
+    )
+    assert state.scale == 1.0
+    assert state.position == (0.1, 0.0, 0.0)
+
+    with pytest.raises(ValueError, match="visual displacement must exceed 1e-6"):
+        VioFusionFilter().update(VioSample((1e-6, 0.0, 0.0), 0.1, 1.0), imu)
+
+    state = VioFusionFilter().update(
+        VioSample((1.000001e-6, 0.0, 0.0), 0.1, 1.0), imu
+    )
+    assert state.scale == 2.35
+    assert state.position == (0.10000211500211499, 0.0, 0.0)
+
+    state = VioFusionFilter().update(VioSample((1e-5, 0.0, 0.0), 0.1, 1.0), imu)
+    assert state.scale == 2.35
+    assert state.position == (0.10002115, 0.0, 0.0)
+
+
 def test_non_finite_drift_alpha_raises_and_default_position_holds() -> None:
     vio = VioSample(delta_pos=(1.0, 0.0, 0.0), dt=1.0, confidence=1.0)
     imu = ImuDelta(delta_pos=(2.0, 0.0, 0.0), velocity=(1.0, 0.0, 0.0), dt=1.0)
