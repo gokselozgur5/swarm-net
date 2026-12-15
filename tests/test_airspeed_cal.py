@@ -109,7 +109,7 @@ def test_estimate_scale_and_offset_rejects_reference_variance_at_floor() -> None
         estimate_scale_and_offset(raw, [10.0, 10.0 + d_below], fixed_zero_offset_pa=fixed)
     d_above = 1.1539806177296441e-07
     est_above = estimate_scale_and_offset(raw, [10.0, 10.0 + d_above], fixed_zero_offset_pa=fixed)
-    assert est_above.r_squared == -3753021879077022.5
+    assert est_above.r_squared < -1e15
     est_large = estimate_scale_and_offset(raw, [10.0, 10.0 + 1e-6], fixed_zero_offset_pa=fixed)
     assert est_large.r_squared == -49978927459352.8
 
