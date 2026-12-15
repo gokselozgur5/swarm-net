@@ -130,6 +130,33 @@ def test_pn_intercept_zero_range_and_opening_fallback() -> None:
     assert opening.accel_cmd.x > 0.0
 
 
+def test_pn_intercept_rejects_range_at_or_below_eps() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    zero_vel = Vec3(0.0, 0.0, 0.0)
+
+    cmd = pn_intercept_guidance(origin, zero_vel, origin, zero_vel)
+    assert cmd.velocity_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.closing_speed_mps == 0.0
+    assert cmd.los_rate_rad_s == 0.0
+    assert cmd.range_m == 0.0
+
+    with pytest.raises(ValueError, match="range must exceed 1e-9"):
+        pn_intercept_guidance(origin, zero_vel, Vec3(1e-9, 0.0, 0.0), zero_vel)
+
+    cmd = pn_intercept_guidance(origin, zero_vel, Vec3(1.000001e-9, 0.0, 0.0), zero_vel)
+    assert cmd.velocity_cmd == Vec3(12.0, 0.0, 0.0)
+    assert cmd.accel_cmd == Vec3(10.0, 0.0, 0.0)
+    assert cmd.closing_speed_mps == 0.0
+    assert cmd.range_m == 1.000001e-9
+
+    cmd = pn_intercept_guidance(origin, zero_vel, Vec3(1.0, 0.0, 0.0), zero_vel)
+    assert cmd.velocity_cmd.x == 12.0
+    assert cmd.accel_cmd.x == 10.0
+    assert cmd.closing_speed_mps == 0.0
+    assert cmd.range_m == 1.0
+
+
 def test_stopped_pursuer_on_collision_course_accelerates() -> None:
     cmd = pn_intercept_guidance(
         Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0),
