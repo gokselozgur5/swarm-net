@@ -40,6 +40,27 @@ def test_angle_helpers_and_validation() -> None:
         apply_slew_and_limits(GimbalAngles(), GimbalAngles(), GimbalLimits(), dt=-0.1)
 
 
+def test_enu_look_at_horizontal_span_floor() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    look_zero = compute_enu_look_at(origin, Vec3(0.0, 0.0, 1.0))
+    assert look_zero.yaw_rad == 0.0
+    assert look_zero.pitch_rad == 1.5707963267948966
+    assert look_zero.range_m == 1.0
+
+    with pytest.raises(ValueError, match="horizontal span must exceed 1e-9"):
+        compute_enu_look_at(origin, Vec3(0.0, 1e-9, 1.0))
+
+    look_above = compute_enu_look_at(origin, Vec3(0.0, 1.000001e-9, 1.0))
+    assert look_above.yaw_rad == 1.5707963267948966
+    assert look_above.pitch_rad == 1.5707963257948956
+    assert look_above.range_m == 1.0
+
+    look_micro = compute_enu_look_at(origin, Vec3(0.0, 1e-6, 1.0))
+    assert look_micro.yaw_rad == 1.5707963267948966
+    assert look_micro.pitch_rad == 1.5707953267948966
+    assert look_micro.range_m == 1.0000000000005
+
+
 def test_wrap_angle_rad_stays_below_pi() -> None:
     just_below_neg_pi = wrap_angle_rad(math.nextafter(-math.pi, -math.inf))
     assert just_below_neg_pi >= -math.pi
