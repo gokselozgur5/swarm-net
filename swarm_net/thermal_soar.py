@@ -65,6 +65,8 @@ class ThermalDetector:
         ys = [s.y for s in updrafts]
         if min(ys) == max(ys):
             cy = min(ys)
+        elif min(speeds) == max(speeds):
+            cy = sum(ys) / len(ys)
         strength = total_w / len(updrafts)
         if min(speeds) == max(speeds):
             strength = min(speeds)
