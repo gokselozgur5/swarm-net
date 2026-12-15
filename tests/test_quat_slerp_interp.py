@@ -36,6 +36,13 @@ def test_geodesic_angle_and_slew_step() -> None:
     assert math.isclose(quat_geodesic_angle(done, q1), 0.0, abs_tol=1e-9)
 
 
+def test_equal_quaternion_geodesic_is_zero() -> None:
+    q = (0.1, 0.2, 0.3, 0.4)
+    assert quat_geodesic_angle(q, q) == 0.0
+    assert quat_geodesic_angle(q, (-q[0], -q[1], -q[2], -q[3])) == 0.0
+    assert quat_geodesic_angle((1.0, 0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)) != 0.0
+
+
 def test_equal_quaternion_stays_normalized() -> None:
     q = (0.1, 0.2, 0.3, 0.4)
     assert quat_slerp(q, q, 0.3) == normalize_quat(q)
