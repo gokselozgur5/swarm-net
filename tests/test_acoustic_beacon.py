@@ -8,6 +8,7 @@ from swarm_net.acoustic_beacon import (
     DEFAULT_SPEED_OF_SOUND_MPS,
     AcousticObservation,
     BeaconConfig,
+    _unit_delta,
     compute_localization_confidence,
     compute_range_differences,
     filter_valid_observations,
@@ -149,4 +150,13 @@ def test_rejects_damping_below_solver_floor() -> None:
     for damping in (1e-12, 0.0):
         with pytest.raises(ValueError, match="damping must be at least 1e-9"):
             localize_acoustic_beacon(obs, replace(BeaconConfig(), damping=damping))
+
+
+def test_unit_delta_rejects_separation_below_floor() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    assert _unit_delta(Vec3(0.0, 0.0, 0.0), origin) == (1e-9, 0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="separation must be at least 1e-9"):
+        _unit_delta(Vec3(9.99999999999e-10, 0.0, 0.0), origin)
+    assert _unit_delta(Vec3(1e-9, 0.0, 0.0), origin) == (1e-9, 1.0, 0.0, 0.0)
+    assert _unit_delta(Vec3(1.000001e-9, 0.0, 0.0), origin) == (1.000001e-9, 1.0, 0.0, 0.0)
 
