@@ -32,3 +32,17 @@ def test_calibrates_offset_scale_and_sphericity() -> None:
     corrected = apply_mag_calibration((12.0, 9.0, 3.0), res)
     for v in corrected:
         assert math.isclose(v, 20.0 / 3.0, rel_tol=1e-12)
+
+
+def test_equal_half_spans_report_unit_scale() -> None:
+    res_01 = calibrate_magnetometer([(-0.1, -0.1, -0.1), (0.1, 0.1, 0.1)])
+    assert res_01.scale == (1.0, 1.0, 1.0)
+
+    res_37 = calibrate_magnetometer([(-3.7, -3.7, -3.7), (3.7, 3.7, 3.7)])
+    assert res_37.scale == (1.0, 1.0, 1.0)
+
+    res_10 = calibrate_magnetometer([(-1.0, -1.0, -1.0), (1.0, 1.0, 1.0)])
+    assert res_10.scale == (1.0, 1.0, 1.0)
+
+    res_mixed = calibrate_magnetometer([(-0.1, -0.2, -0.3), (0.1, 0.2, 0.3)])
+    assert res_mixed.scale[0] > res_mixed.scale[1] > res_mixed.scale[2]
