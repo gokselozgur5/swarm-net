@@ -35,6 +35,21 @@ def test_pure_crosswind_and_clamp() -> None:
     assert math.isclose(clamped.ground_speed_mps, 0.0, abs_tol=1e-12)
 
 
+def test_zero_wind_keeps_course() -> None:
+    calm_pos = compute_crab_angle(0.1, 20.0, 0.0, 0.0)
+    assert calm_pos.heading_rad == 0.1
+    assert calm_pos.crab_angle_rad == 0.0
+
+    calm_neg = compute_crab_angle(-0.1, 20.0, 0.0, 1.0)
+    assert calm_neg.heading_rad == -0.1
+
+    at_pi = compute_crab_angle(math.pi, 20.0, 0.0, 0.0)
+    assert at_pi.heading_rad == -math.pi
+
+    cross = compute_crab_angle(0.0, 20.0, 5.0, math.pi / 2)
+    assert cross.heading_rad != 0.0
+
+
 def test_heading_wraps_next_float_below_neg_pi() -> None:
     below = math.nextafter(-math.pi, -math.inf)
     wrapped = compute_crab_angle(below, 20.0, 0.0, 0.0).heading_rad
