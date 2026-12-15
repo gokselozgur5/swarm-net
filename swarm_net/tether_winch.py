@@ -200,6 +200,8 @@ def check_tether_envelope(
     est = estimate_catenary_and_tension(state, cfg)
     rec_payout = recommended_winch_payout_m(state.anchor, state.drone_pos)
     within_max = state.paid_out_length_m <= cfg.max_tether_length_m
+    if est.chord_length_m - 1e-6 <= state.paid_out_length_m < est.chord_length_m:
+        raise ValueError("paid out length must cover the chord")
     covers_chord = state.paid_out_length_m >= est.chord_length_m - 1e-6 and state.paid_out_length_m > 0.0
     above_min_t = est.estimated_tension_n >= cfg.min_tension_n
     below_max_t = est.estimated_tension_n <= cfg.max_tension_n
