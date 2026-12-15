@@ -516,3 +516,26 @@ def test_l1_los_guidance_rejects_speed_at_or_below_eps() -> None:
     assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
     assert cmd.velocity_cmd.x == 12.0
 
+
+def test_l1_los_guidance_rejects_length_inside_floor() -> None:
+    pos = Vec3(0.0, 0.0, 0.0)
+    vel = Vec3(1.0, 0.0, 0.0)
+    start = Vec3(0.0, 0.0, 0.0)
+    end = Vec3(10.0, 0.0, 0.0)
+
+    def guide(lookahead: float):
+        return l1_los_guidance(
+            pos, vel, start, end, LOSConfig(lookahead_distance_m=lookahead, arrival_radius_m=0.0)
+        )
+
+    wide = guide(1.0)
+    assert wide.velocity_cmd == Vec3(12.0, 0.0, 0.0)
+    assert wide.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
+    with pytest.raises(ValueError, match="line of sight length must exceed 1e-9"):
+        guide(1e-9)
+
+    nxt = guide(1.0000000000000003e-9)
+    assert nxt.velocity_cmd == Vec3(12.0, 0.0, 0.0)
+    assert nxt.accel_cmd == Vec3(0.0, 0.0, 0.0)
+
