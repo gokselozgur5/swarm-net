@@ -100,6 +100,9 @@ class CBFSafetyFilter:
         alt_rhs = -cfg.alpha * (pos[2] - cfg.min_altitude)
         if alt_rhs - 1e-6 <= u[2] < alt_rhs:
             raise ValueError("altitude rate must reach the barrier")
+        ceil_rhs = -cfg.alpha * (cfg.max_altitude - pos[2])
+        if ceil_rhs - 1e-6 <= -u[2] < ceil_rhs:
+            raise ValueError("ceiling rate must reach the barrier")
         constraints: list[tuple[Vec3, float]] = []
         for obs in obstacles or []:
             diff = _sub(pos, obs.center)
