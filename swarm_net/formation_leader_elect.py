@@ -52,6 +52,13 @@ def elect_formation_leader(
         if not is_valid_candidate(c):
             continue
         score = c.health * weights.health + c.battery * weights.battery + c.link_quality * weights.link_quality
+        if (
+            best is not None
+            and score <= best.score
+            and 0.0 < abs(score - best.score) <= 1e-12
+            and c.node_id < best.leader_id
+        ):
+            raise ValueError("score gap must exceed 1e-12")
         if best is None or score > best.score or (abs(score - best.score) <= 1e-12 and c.node_id < best.leader_id):
             best = ElectionResult(leader_id=c.node_id, score=score)
     return best
