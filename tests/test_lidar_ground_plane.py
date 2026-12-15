@@ -184,3 +184,36 @@ def test_evaluate_landing_site_rejects_non_finite_inlier_count() -> None:
     assert sparse.rejection_reason == "insufficient_inliers"
     with pytest.raises(ValueError, match="inlier_count must be finite"):
         evaluate_landing_site(plane, float("nan"), 20, 0.0, thresholds)
+
+
+def test_refine_plane_reports_equal_x_offset() -> None:
+    """Equal-x inliers yield exact plane offset, not float-mean drift on d."""
+
+    def yz_span(x: float) -> list[Vec3]:
+        return [Vec3(x, 0.0, 0.0), Vec3(x, 1.0, 0.0), Vec3(x, 0.0, 1.0)]
+
+    pts12 = yz_span(0.1) * 4
+    plane12 = refine_plane_inliers(pts12)
+    assert plane12 is not None
+    assert plane12.normal.x == 1.0
+    assert plane12.normal.y == 0.0
+    assert plane12.normal.z == 0.0
+    assert plane12.d == -0.1
+
+    pts37 = yz_span(3.7) * 4
+    plane37 = refine_plane_inliers(pts37)
+    assert plane37 is not None
+    assert plane37.normal.x == 1.0
+    assert plane37.d == -3.7
+
+    plane3 = refine_plane_inliers(yz_span(0.1))
+    assert plane3 is not None
+    assert plane3.normal.x == 1.0
+    assert plane3.d == -0.1
+
+    plane_xy = refine_plane_inliers(
+        [Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)]
+    )
+    assert plane_xy is not None
+    assert plane_xy.normal.z == 1.0
+    assert plane_xy.d == -0.0
