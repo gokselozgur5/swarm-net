@@ -108,3 +108,24 @@ def test_expanding_square_rejects_non_finite_spacing(bad: float) -> None:
 def test_sar_config_rejects_non_finite_altitude(bad: float) -> None:
     with pytest.raises(ValueError):
         SARConfig(origin=Vec3(0.0, 0.0, 0.0), width=10.0, height=10.0, spacing=5.0, altitude=bad)
+
+
+def test_path_length_reports_equal_segments() -> None:
+    """Equal axis hops must total segment length times count."""
+    hop01 = [Vec3(x, 0.0, 0.0) for x in (0.0, 0.1) * 5 + (0.0,)]
+    assert path_length(hop01) == 1.0
+
+    hop37 = [Vec3(x, 0.0, 0.0) for x in (0.0, 3.7) * 5 + (0.0,)]
+    assert path_length(hop37) == 37.0
+
+    assert path_length([Vec3(0.0, 0.0, 0.0), Vec3(0.1, 0.0, 0.0)]) == 0.1
+
+    unequal = [
+        Vec3(0.0, 0.0, 0.0),
+        Vec3(0.1, 0.0, 0.0),
+        Vec3(0.1 + 0.2, 0.0, 0.0),
+    ]
+    assert path_length(unequal) == 0.30000000000000004
+
+    assert path_length([Vec3(0.0, 0.0, 0.0)]) == 0.0
+    assert path_length([]) == 0.0
