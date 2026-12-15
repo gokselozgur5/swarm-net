@@ -139,6 +139,21 @@ def test_cylinder_rejects_clipped_span_squared_at_or_below_floor() -> None:
     )
 
 
+def test_box_intersects_segment_rejects_tiny_axis_span_outside_slab() -> None:
+    """Lock axis-span floor for degenerate segments outside the no-fly box."""
+    box = NoFlyBox(Vec3(0, 0, 0), Vec3(10, 10, 10))
+    assert box.intersects_segment(Vec3(-1, 5, 5), Vec3(-1, 5, 5)) is False
+    assert box.intersects_segment(Vec3(5, 5, 5), Vec3(5, 5, 5)) is True
+    x0 = -5e-13
+    with pytest.raises(ValueError, match="axis span must exceed 1e-12"):
+        box.intersects_segment(Vec3(x0, 5, 5), Vec3(x0 + 1e-12, 5, 5))
+    assert (
+        box.intersects_segment(Vec3(x0, 5, 5), Vec3(x0 + 1.000001e-12, 5, 5))
+        is True
+    )
+    assert box.intersects_segment(Vec3(x0, 5, 5), Vec3(x0 + 1e-9, 5, 5)) is True
+
+
 def test_is_safe_rejects_non_finite_positions_without_bounds() -> None:
     """is_safe must return False for NaN or infinite coordinates even when bounds are unset."""
     mgr = GeofenceManager()
