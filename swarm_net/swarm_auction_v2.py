@@ -101,11 +101,16 @@ class AuctionResult:
 
 def route_distance(start: Vec3, tasks: Sequence[AuctionTask]) -> float:
     """Compute sequential Euclidean travel distance from start through ordered tasks."""
-    total = 0.0
+    if not tasks:
+        return 0.0
+    segs = []
     cursor = start
     for task in tasks:
-        total += cursor.distance_to(task.position)
+        segs.append(cursor.distance_to(task.position))
         cursor = task.position
+    total = sum(segs)
+    if min(segs) == max(segs):
+        total = min(segs) * len(segs)
     return total
 
 
