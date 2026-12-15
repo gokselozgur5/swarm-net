@@ -162,4 +162,45 @@ def test_apply_speed_hold_rejects_non_finite_delay(bad_delay: float) -> None:
         apply_speed_hold(traj, delay=bad_delay)
 
 
+def test_deconflict_trajectories_rejects_delay_past_maximum() -> None:
+    common = dict(min_sep=1.0, dt=0.5, speed_scales=(1.0,))
+    a = Trajectory4D(
+        "a",
+        (Waypoint4D(0.0, 0.0, 0.0, 0.0), Waypoint4D(0.0, 0.0, 0.0, 1.0)),
+        priority=1,
+    )
+    b = Trajectory4D(
+        "b",
+        (Waypoint4D(0.0, 0.0, 0.0, 0.0), Waypoint4D(0.0, 0.0, 0.0, 1.0)),
+        priority=0,
+    )
+    with pytest.raises(ValueError, match="delay must not pass the maximum"):
+        deconflict_trajectories([a, b], delay_step=2.0, max_delay=1.9999999995, **common)
+    res = deconflict_trajectories([a, b], delay_step=2.0, max_delay=2.0, **common)
+    assert res.time_shifts["a"] == 0.0
+    assert res.time_shifts["b"] == 2.0
+    assert len(res.residual_conflicts) == 0
+    res = deconflict_trajectories(
+        [a, b], delay_step=2.0000000010000005, max_delay=2.0, **common
+    )
+    assert res.time_shifts["a"] == 0.0
+    assert res.time_shifts["b"] == 0.0
+    assert len(res.residual_conflicts) == 3
+    res = deconflict_trajectories([a, b], delay_step=1.0, max_delay=2.0, **common)
+    assert res.time_shifts["a"] == 0.0
+    assert res.time_shifts["b"] == 2.0
+    assert len(res.residual_conflicts) == 0
+    b_far = Trajectory4D(
+        "b",
+        (Waypoint4D(100.0, 0.0, 0.0, 0.0), Waypoint4D(100.0, 0.0, 0.0, 1.0)),
+        priority=0,
+    )
+    res = deconflict_trajectories(
+        [a, b_far], delay_step=2.0, max_delay=1.9999999995, **common
+    )
+    assert res.time_shifts["a"] == 0.0
+    assert res.time_shifts["b"] == 0.0
+    assert len(res.residual_conflicts) == 0
+
+
 
