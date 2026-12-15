@@ -49,3 +49,10 @@ def test_equal_angles_stay_exact() -> None:
     assert circular_mean([0.1, 0.1]) == 0.1
     assert circular_mean([1.0, 1.0, 1.0]) == 1.0
     assert circular_mean([0.1, 0.2]) == 0.15
+
+
+def test_equal_angle_lerp_stays_exact() -> None:
+    assert lerp_angle(0.1, 0.1, 0.3) == 0.1
+    assert lerp_angle(-0.1, -0.1, 0.3) == -0.1
+    assert lerp_angle(0.1, 0.2, 0.5) == 0.1499999999999999
+    assert lerp_angle(math.pi, math.pi, 0.3) == -math.pi
