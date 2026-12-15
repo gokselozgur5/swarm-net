@@ -31,6 +31,14 @@ def test_bearing_wrap_across_pi() -> None:
     assert 0.0 < nxt.y < 0.5
 
 
+def test_in_range_range_bearing_wrap_stays_exact() -> None:
+    assert wrap_angle(0.1) == 0.1
+    assert wrap_angle(-0.1) == -0.1
+    assert wrap_angle(math.pi) == math.pi
+    assert wrap_angle(-math.pi) == math.pi
+    assert wrap_angle(0.1 + 2 * math.pi) != 0.1
+
+
 def test_wrap_angle_rejects_non_finite_and_keeps_closed_pi() -> None:
     assert wrap_angle(math.pi) == math.pi
     assert wrap_angle(-math.pi) == math.pi
