@@ -30,6 +30,22 @@ def test_formation_error_matched_drones() -> None:
     assert compute_formation_error(positions, targets) == pytest.approx(2.5)
 
 
+def test_compute_formation_error_reports_equal_offset() -> None:
+    ten_positions = {f"d{i}": Vec3(0.0, 0.0, 0.0) for i in range(10)}
+    ten_targets_01 = {f"d{i}": Vec3(0.1, 0.0, 0.0) for i in range(10)}
+    assert compute_formation_error(ten_positions, ten_targets_01) == 0.1
+
+    ten_targets_37 = {f"d{i}": Vec3(3.7, 0.0, 0.0) for i in range(10)}
+    assert compute_formation_error(ten_positions, ten_targets_37) == 3.7
+
+    one = {"d0": Vec3(0.0, 0.0, 0.0)}
+    assert compute_formation_error(one, {"d0": Vec3(0.1, 0.0, 0.0)}) == 0.1
+
+    two_positions = {"d1": Vec3(0.0, 0.0, 0.0), "d2": Vec3(0.0, 0.0, 0.0)}
+    two_targets = {"d1": Vec3(0.1, 0.0, 0.0), "d2": Vec3(0.2, 0.0, 0.0)}
+    assert compute_formation_error(two_positions, two_targets) == 0.15000000000000002
+
+
 def test_link_uptime_empty_and_mixed() -> None:
     assert compute_link_uptime([]) == 0.0
     assert compute_link_uptime([True, False, True, True]) == pytest.approx(0.75)
