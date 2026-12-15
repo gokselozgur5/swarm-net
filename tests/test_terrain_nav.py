@@ -130,3 +130,16 @@ def test_estimate_reports_equal_particle_x() -> None:
     assert filt.estimate()[0] == 0.1
     filt.particles = [[0.1, 0.0, 0.5], [0.2, 0.0, 0.5]]
     assert filt.estimate()[0] == 0.15000000000000002
+
+
+def test_estimate_reports_equal_particle_y() -> None:
+    terrain = TerrainMap([[0.0]], resolution=1.0)
+    filt = TerrainNavFilter(terrain, init_x=0.0, init_y=0.0, num_particles=1)
+    filt.particles = [[0.0, 1.0, 0.1] for _ in range(10)]
+    assert filt.estimate()[1] == 1.0
+    filt.particles = [[0.0, 3.7, 0.1] for _ in range(10)]
+    assert filt.estimate()[1] == 3.7
+    filt.particles = [[0.0, 0.1, 1.0]]
+    assert filt.estimate()[1] == 0.1
+    filt.particles = [[0.0, 0.1, 0.5], [0.0, 0.2, 0.5]]
+    assert filt.estimate()[1] == 0.15000000000000002
