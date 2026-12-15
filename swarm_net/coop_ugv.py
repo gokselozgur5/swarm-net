@@ -55,6 +55,8 @@ def predict_rendezvous(
 def _solve_intercept_time(a: float, b: float, c: float) -> float | None:
     """Return smallest non-negative root of a*t^2 + b*t + c = 0."""
     if abs(a) < 1e-9:
+        if 0.0 < abs(b) < 1e-9:
+            raise ValueError("along-track rate must reach 1e-9")
         if abs(b) < 1e-9:
             if 0.0 < c <= 1e-9:
                 raise ValueError("separation squared must exceed 1e-9")
