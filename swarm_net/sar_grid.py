@@ -37,6 +37,9 @@ def plan_lawnmower(config: SARConfig) -> list[Vec3]:
     x_min = config.origin.x
     x_max = config.origin.x + config.width
     ratio = config.height / config.spacing
+    pad = 1e-9 * max(1.0, ratio)
+    if math.floor(ratio + pad) != math.floor(ratio):
+        raise ValueError("row count must match the spacing ratio")
     row_count = math.floor(ratio + 1e-9 * max(1.0, ratio)) + 1
     for row in range(row_count):
         y = config.origin.y + row * config.spacing
