@@ -282,6 +282,8 @@ class NoFlyCylinder:
         ay = start.y + t_lo * dy
         sx, sy = (t_hi - t_lo) * dx, (t_hi - t_lo) * dy
         ss = sx * sx + sy * sy
+        if 0.0 < ss <= 1e-12:
+            raise ValueError("clipped span squared must exceed 1e-12")
         if ss <= 1e-12:
             return math.hypot(ax - center_x, ay - center_y) <= radius + margin
         u = max(
