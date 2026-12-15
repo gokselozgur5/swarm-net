@@ -80,6 +80,27 @@ def test_large_sample_weights_preserve_means() -> None:
     assert snap.sla_score == pytest.approx(node.sla_score)
 
 
+def test_equal_packet_loss_reports_that_mean() -> None:
+    agg = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    for i in range(10):
+        agg.record(KpiSample(float(i), f"node-{i}", 0.1, 1.0, 0.0, 1.0, 1.0))
+    assert agg.evaluate().mean_packet_loss_rate == 0.1
+
+    half = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    for i in range(10):
+        half.record(KpiSample(float(i), f"node-{i}", 0.5, 1.0, 0.0, 1.0, 1.0))
+    assert half.evaluate().mean_packet_loss_rate == 0.5
+
+    solo = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    solo.record(KpiSample(0.0, "solo", 0.1, 1.0, 0.0, 1.0, 1.0))
+    assert solo.evaluate().mean_packet_loss_rate == 0.1
+
+    mixed = SwarmKpiAggregator(SlaPolicy(window_s=None))
+    mixed.record(KpiSample(0.0, "a", 0.1, 1.0, 0.0, 1.0, 1.0))
+    mixed.record(KpiSample(1.0, "b", 0.2, 1.0, 0.0, 1.0, 1.0))
+    assert mixed.evaluate().mean_packet_loss_rate == 0.15000000000000002
+
+
 def test_sample_validation_and_from_counts() -> None:
     sample = KpiSample.from_counts(10.0, "uav-1", 100, 5, 80.0, 100.0, 1.2, 9, 10)
     assert (sample.packet_loss_rate, sample.energy_efficiency, sample.completion_rate) == pytest.approx(
