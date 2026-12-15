@@ -85,3 +85,24 @@ def test_curved_3d_path_has_positive_curvature() -> None:
     sample = curve.sample(0.5)
     assert sample.curvature > 0.0
     assert curve.arc_length(20) > math.hypot(2.0, 2.0)
+
+
+def test_constant_bezier_stays_exact() -> None:
+    curve_01 = CubicBezier3D(
+        (0.1, 0.1, 0.1),
+        (0.1, 0.1, 0.1),
+        (0.1, 0.1, 0.1),
+        (0.1, 0.1, 0.1),
+    )
+    assert curve_01.position(0.3) == (0.1, 0.1, 0.1)
+
+    curve_02 = CubicBezier3D(
+        (0.2, 0.2, 0.2),
+        (0.2, 0.2, 0.2),
+        (0.2, 0.2, 0.2),
+        (0.2, 0.2, 0.2),
+    )
+    assert curve_02.position(0.3) == (0.2, 0.2, 0.2)
+
+    mixed = CubicBezier3D((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (1.0, 1.0, 0.0))
+    assert mixed.position(0.5) == (0.5, 0.5, 0.0)
