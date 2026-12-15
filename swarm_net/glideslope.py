@@ -163,6 +163,8 @@ def compute_flare_profile(
     entry_sink = max(cfg.touchdown_sink_mps, min(cfg.max_descent_rate_mps, nominal_sink))
     h_scale = cfg.flare_tau_s * max(cfg.touchdown_sink_mps, 0.5)
     denom = 1.0 - math.exp(-cfg.flare_altitude_m / h_scale)
+    if 0.0 < denom <= 1e-9:
+        raise ValueError("flare denominator must exceed 1e-9")
     blend = (1.0 - math.exp(-h / h_scale)) / denom if denom > 1e-9 else h / cfg.flare_altitude_m
     target_sink = cfg.touchdown_sink_mps + (entry_sink - cfg.touchdown_sink_mps) * blend
     return FlareProfile(
