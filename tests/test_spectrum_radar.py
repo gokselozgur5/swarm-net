@@ -75,6 +75,32 @@ def test_waterfall_ingestion_ranks_cleanest_channels() -> None:
     assert len(radar.waterfall_profile()) == 10
 
 
+@pytest.mark.parametrize(
+    ("value_or_values", "window_frames", "expected"),
+    [
+        ((0.1,) * 10, 10, (0.1,)),
+        ((3.7,) * 10, 10, (3.7,)),
+        ((0.1,), 1, (0.1,)),
+        ((0.1, 0.2), 2, (0.15000000000000002,)),
+    ],
+)
+def test_waterfall_profile_reports_equal_bin_power(
+    value_or_values: tuple[float, ...], window_frames: int, expected: tuple[float, ...]
+) -> None:
+    channels = (ChannelBand(1, 2_400_500_000.0, 1_000_000.0),)
+    radar = SpectrumRadar(channels, RadarConfig(window_frames=window_frames))
+    for k, value in enumerate(value_or_values):
+        radar.ingest(
+            SpectrumFrame(
+                timestamp_s=float(k),
+                start_freq_hz=2_400_000_000.0,
+                bin_width_hz=1_000_000.0,
+                powers_dbm=(value,),
+            )
+        )
+    assert radar.waterfall_profile() == expected
+
+
 def test_validation_and_grid_mismatch_errors() -> None:
     with pytest.raises(ValueError):
         RadarConfig(window_frames=0)
