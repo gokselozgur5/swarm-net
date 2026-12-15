@@ -223,6 +223,8 @@ def solve_wind_triangle(
     _require_positive(airspeed_mps, "airspeed_mps")
     _require_finite(wind_x_mps, "wind_x_mps")
     _require_finite(wind_y_mps, "wind_y_mps")
+    if wind_x_mps == 0.0 and wind_y_mps == 0.0:
+        return airspeed_mps, track_heading_rad, 0.0
     ux, uy = math.cos(track_heading_rad), math.sin(track_heading_rad)
     w_along = wind_x_mps * ux + wind_y_mps * uy
     w_cross = -wind_x_mps * uy + wind_y_mps * ux
