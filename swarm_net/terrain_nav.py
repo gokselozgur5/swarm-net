@@ -70,10 +70,32 @@ class TerrainNavFilter:
         self.terrain = terrain
         self._rng = random.Random(seed)
         w = 1.0 / num_particles
-        self.particles = [
-            [init_x + self._rng.gauss(0.0, init_std), init_y + self._rng.gauss(0.0, init_std), w]
-            for _ in range(num_particles)
-        ]
+        self.particles = []
+        if num_particles == 1:
+            self.particles.append(
+                [
+                    init_x + self._rng.gauss(0.0, init_std),
+                    init_y + self._rng.gauss(0.0, init_std),
+                    1.0,
+                ]
+            )
+        else:
+            for _ in range(num_particles - 1):
+                self.particles.append(
+                    [
+                        init_x + self._rng.gauss(0.0, init_std),
+                        init_y + self._rng.gauss(0.0, init_std),
+                        w,
+                    ]
+                )
+            last_weight = 1.0 - sum(p[2] for p in self.particles)
+            self.particles.append(
+                [
+                    init_x + self._rng.gauss(0.0, init_std),
+                    init_y + self._rng.gauss(0.0, init_std),
+                    last_weight,
+                ]
+            )
 
     def predict(self, dx: float, dy: float, process_std: float = 0.5) -> None:
         """Propagate particles with displacement and process noise."""
