@@ -41,3 +41,13 @@ def test_destination_and_cross_track_roundtrip() -> None:
     assert abs(dist - 10_000.0) < 1e-3
     xtd = cross_track_distance_m(start, dest, dest, EARTH_RADIUS_M)
     assert abs(xtd) < 1e-3
+
+
+def test_zero_distance_stays_on_start() -> None:
+    p = destination_point(GeoPoint(0.0, 0.1), 90.0, 0.0)
+    assert p.lat_deg == 0.0
+    assert p.lon_deg == 0.1
+    p = destination_point(GeoPoint(0.0, -0.1), 45.0, 0.0)
+    assert p.lon_deg == -0.1
+    moved = destination_point(GeoPoint(0.0, 0.0), 90.0, 1000.0)
+    assert moved.lon_deg != 0.0
