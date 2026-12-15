@@ -179,6 +179,39 @@ def test_altitude_allowed_rejects_non_finite() -> None:
         _altitude_allowed(c, float("nan"), 20)
 
 
+def _corridor_time_shift_geometry() -> tuple[CorridorSpec, CorridorSpec]:
+    occupant = CorridorSpec(Vec3(0, 0, 0), Vec3(10, 0, 0), 5.0, 0.0, 10.0)
+    candidate = CorridorSpec(Vec3(0, 0, 0), Vec3(10, 0, 0), 5.0, 0.0, 1.0)
+    return occupant, candidate
+
+
+def test_suggest_time_shift_rejects_step_past_maximum() -> None:
+    occupant, candidate = _corridor_time_shift_geometry()
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    with pytest.raises(ValueError, match="time shift must not pass the maximum"):
+        suggest_time_shift(mgr, candidate, step_s=10.0, max_shift_s=9.9999999995)
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    ok = suggest_time_shift(mgr, candidate, step_s=10.0, max_shift_s=10.0)
+    assert ok is not None and ok.kind == "time" and ok.time_shift_s == 10.0
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    assert suggest_time_shift(mgr, candidate, step_s=10.000000001000002, max_shift_s=10.0) is None
+
+    mgr = GeoCorridorManager()
+    mgr.reserve("a", occupant)
+    ok = suggest_time_shift(mgr, candidate, step_s=5.0, max_shift_s=10.0)
+    assert ok is not None and ok.kind == "time" and ok.time_shift_s == 10.0
+
+    mgr = GeoCorridorManager()
+    none_ok = suggest_time_shift(mgr, candidate, step_s=10.0, max_shift_s=9.9999999995)
+    assert none_ok is not None and none_ok.kind == "none"
+
+
 def test_point_to_segment_distance_rejects_near_zero_length() -> None:
     point, start = Vec3(1, 0, 0), Vec3(0, 0, 0)
     assert point_to_segment_distance(point, start, Vec3(0.0, 0, 0)) == 1.0
