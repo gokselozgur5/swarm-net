@@ -289,6 +289,29 @@ def test_estimate_next_available_s_rejects_airtime_inside_duty_slop() -> None:
     assert estimate_next_available_s([], 0.0, 36.00000000000101, cfg) == math.inf
 
 
+def test_estimate_next_available_s_rejects_window_airtime_inside_target_slop() -> None:
+    a = compute_time_on_air_s(LoRaModemParams())
+    assert a == 0.051455999999999995
+    records = [TxRecord(0.0, a, 16, 7)]
+    assert estimate_next_available_s(records, a, a, DutyCycleConfig(duty_cycle_limit=1.0, window_s=1.0, min_gap_s=0.0)) == 0.051455999999999995
+    assert (
+        estimate_next_available_s(
+            records, a, a, DutyCycleConfig(duty_cycle_limit=0.10291199999999999, window_s=1.0, min_gap_s=0.0)
+        )
+        == 0.051455999999999995
+    )
+    with pytest.raises(ValueError, match="window airtime must not exceed the duty target"):
+        estimate_next_available_s(
+            records, a, a, DutyCycleConfig(duty_cycle_limit=0.102911999999, window_s=1.0, min_gap_s=0.0)
+        )
+    assert (
+        estimate_next_available_s(
+            records, a, a, DutyCycleConfig(duty_cycle_limit=0.10291199999899998, window_s=1.0, min_gap_s=0.0)
+        )
+        == 1.000000000001
+    )
+
+
 def test_compute_airtime_rejects_negative_payload_blocks() -> None:
     one = compute_airtime(_implicit_ldro_params(1))
     assert one.payload_symbols == 8
