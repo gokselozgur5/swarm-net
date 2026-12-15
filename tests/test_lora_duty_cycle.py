@@ -209,6 +209,15 @@ def _implicit_ldro_params(payload_bytes: int) -> LoRaModemParams:
     )
 
 
+def test_estimate_next_available_s_rejects_airtime_inside_duty_slop() -> None:
+    cfg = DutyCycleConfig()
+    assert estimate_next_available_s([], 0.0, 1.0, cfg) == 0.0
+    assert estimate_next_available_s([], 0.0, 36.0, cfg) == 0.0
+    with pytest.raises(ValueError, match="airtime must not exceed the duty budget"):
+        estimate_next_available_s([], 0.0, 36.000000000001, cfg)
+    assert estimate_next_available_s([], 0.0, 36.00000000000101, cfg) == math.inf
+
+
 def test_compute_airtime_rejects_negative_payload_blocks() -> None:
     one = compute_airtime(_implicit_ldro_params(1))
     assert one.payload_symbols == 8
