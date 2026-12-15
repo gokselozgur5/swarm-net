@@ -100,6 +100,20 @@ def test_scale_and_offset_estimation_exact_and_fixed() -> None:
         estimate_scale_and_offset([5.0, 5.0], [10.0, 20.0])
 
 
+def test_estimate_scale_and_offset_rejects_reference_variance_at_floor() -> None:
+    raw = [0.0, 1.0]
+    fixed = 0.0
+    assert estimate_scale_and_offset(raw, [10.0, 10.0], fixed_zero_offset_pa=fixed).r_squared == 0.0
+    d_below = 1.1539806177209705e-07
+    with pytest.raises(ValueError, match="reference variance must exceed 1e-12"):
+        estimate_scale_and_offset(raw, [10.0, 10.0 + d_below], fixed_zero_offset_pa=fixed)
+    d_above = 1.1539806177296441e-07
+    est_above = estimate_scale_and_offset(raw, [10.0, 10.0 + d_above], fixed_zero_offset_pa=fixed)
+    assert est_above.r_squared == -3753021879077022.5
+    est_large = estimate_scale_and_offset(raw, [10.0, 10.0 + 1e-6], fixed_zero_offset_pa=fixed)
+    assert est_large.r_squared == -49978927459352.8
+
+
 def test_airspeed_calibrator_altitude_and_smoothing() -> None:
     params = PitotCalParams(scale_factor=1.05, zero_offset_pa=5.0, position_scale=1.02)
     cal = AirspeedCalibrator(params=params, ema_alpha=0.5)
