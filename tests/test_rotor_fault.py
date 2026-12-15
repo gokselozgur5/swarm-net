@@ -175,4 +175,20 @@ def test_solve_bounded_allocation_rejects_near_bound_residual() -> None:
     assert saturated == (1.0, 1.0, 1.0)
 
 
+def test_solve_bounded_allocation_rejects_rotor_thrust_span_at_or_below_eps() -> None:
+    def thrusts(mx: float, health: tuple[float, ...] | None = None) -> tuple[float, ...]:
+        rots = (
+            RotorSpec(0, 0.0, 0.0, 1, 10.0),
+            RotorSpec(1, 0.0, 0.0, 1, 10.0),
+            RotorSpec(2, 0.0, 0.0, 1, mx),
+        )
+        return solve_bounded_allocation(rots, health, WrenchCommand(1.0), include_yaw=False).rotor_thrusts_n
+
+    assert thrusts(10.0, (1, 1, 0)) == (0.49999999975, 0.49999999975, 0.0)
+    with pytest.raises(ValueError, match="thrust span must exceed 1e-12"):
+        thrusts(1e-12)
+    assert thrusts(1.0000000000001e-12) == (0.4999999997495, 0.4999999997495, 1.0000000000001e-12)
+    assert thrusts(1.000001e-12) == (0.4999999997495, 0.4999999997495, 1.000001e-12)
+
+
 
