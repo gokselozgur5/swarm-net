@@ -24,6 +24,22 @@ def test_gps_bias_ema_and_clamp() -> None:
     assert abs(b2 - 10.0) < 1e-6
 
 
+def test_equal_gps_bias_stays_exact() -> None:
+    cal = BaroQnhCalibrator(BaroQnhConfig(bias_alpha=0.3))
+    cal.gps_bias_m = 0.1
+    for _ in range(10):
+        assert cal.update_gps_bias(101_325.0, 0.1) == 0.1
+
+    cal = BaroQnhCalibrator(BaroQnhConfig(bias_alpha=0.3))
+    cal.gps_bias_m = 0.5
+    for _ in range(10):
+        assert cal.update_gps_bias(101_325.0, 0.5) == 0.5
+
+    cal = BaroQnhCalibrator(BaroQnhConfig(bias_alpha=0.3))
+    cal.gps_bias_m = 0.1
+    assert cal.update_gps_bias(101_325.0, 0.2) == 0.13
+
+
 def test_guards_reject_invalid_inputs() -> None:
     cal = BaroQnhCalibrator()
     assert cal.calibrate_qnh(0.0, 100.0) is None
