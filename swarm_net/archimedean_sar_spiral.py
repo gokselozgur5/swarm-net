@@ -70,7 +70,13 @@ def generate_spiral_waypoints(config: SpiralConfig) -> list[SpiralWaypoint]:
 
 def total_path_length(waypoints: list[SpiralWaypoint]) -> float:
     """Compute total Euclidean path length across a sequence of waypoints."""
-    return sum(
+    segs = [
         math.hypot(b.x - a.x, b.y - a.y)
         for a, b in zip(waypoints, waypoints[1:])
-    )
+    ]
+    if not segs:
+        return 0.0
+    total = sum(segs)
+    if min(segs) == max(segs):
+        total = min(segs) * len(segs)
+    return total
