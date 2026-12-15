@@ -165,6 +165,8 @@ def solve_wahba_davenport(
     w_seq = [1.0] * n if weights is None else list(weights)
     if len(w_seq) != n or any(not math.isfinite(w) or w <= 0.0 for w in w_seq):
         raise ValueError("Weights must match vector count and be positive finite")
+    if all(w == w_seq[0] for w in w_seq):
+        w_seq = [1.0] * n
     b_mat = [[0.0, 0.0, 0.0] for _ in range(3)]
     for b_vec, r_vec, w in zip(body_vectors, inertial_vectors, w_seq):
         bn, rn = normalize_vector(b_vec), normalize_vector(r_vec)
