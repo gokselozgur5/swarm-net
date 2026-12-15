@@ -165,6 +165,8 @@ def deconflict_trajectories(
         for scale in speed_scales:
             delay = 0.0
             while delay <= max_delay + 1e-9:
+                if max_delay < delay <= max_delay + 1e-9:
+                    raise ValueError("delay must not pass the maximum")
                 cand = apply_speed_hold(traj, delay=delay, speed_scale=scale)
                 if not any(
                     detect_conflicts([other, cand], min_sep=min_sep, dt=dt)
