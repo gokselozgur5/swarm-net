@@ -250,7 +250,10 @@ def solve_bounded_allocation(
         lam = _solve_linear_system(gram, rem)
         cand = {i: w[i] * sum(b_mat[r][i] * lam[r] for r in range(m)) for i in free}
         worst = max(free, key=lambda i: max(lo[i] - cand[i], cand[i] - hi[i]))
-        if max(lo[worst] - cand[worst], cand[worst] - hi[worst]) <= 1e-9:
+        residual = max(lo[worst] - cand[worst], cand[worst] - hi[worst])
+        if 0.0 < residual <= 1e-9:
+            raise ValueError("bound residual must exceed 1e-9")
+        if residual <= 1e-9:
             for i in free:
                 u[i] = cand[i]
             break
