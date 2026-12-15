@@ -152,3 +152,23 @@ def test_hover_wash_rejects_sink_below_age_floor() -> None:
     floor = replace(WakeTurbulenceConfig(), downwash_sink_mps=0.5)
     aged = compute_wake_cone_geometry(source, follower, floor)
     assert aged.wake_age_s == 20.0
+
+
+def test_wake_cone_rejects_horizontal_speed_fraction_at_floor() -> None:
+    follower = FollowerState("f", (10.0, 0.0, 0.0))
+    pure_vertical = WakeSourceState("s", (0.0, 0.0, 0.0), (0.0, 0.0, 2.0), 1.0, 1.0)
+    geom_pure = compute_wake_cone_geometry(pure_vertical, follower)
+    assert geom_pure.lateral_offset_m == 10.0
+    assert geom_pure.vertical_offset_m == 0.0
+
+    at_floor = WakeSourceState(
+        "s", (0.0, 0.0, 0.0), (2.000000000001e-06, 0.0, 2.0), 1.0, 1.0
+    )
+    with pytest.raises(ValueError, match="horizontal speed fraction must exceed 1e-6"):
+        compute_wake_cone_geometry(at_floor, follower)
+
+    for hx in (2.0000000000010003e-06, 2.0000020000009995e-06):
+        source = WakeSourceState("s", (0.0, 0.0, 0.0), (hx, 0.0, 2.0), 1.0, 1.0)
+        geom = compute_wake_cone_geometry(source, follower)
+        assert geom.lateral_offset_m == 0.0
+        assert geom.vertical_offset_m == -9.999999999995
