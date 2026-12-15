@@ -66,6 +66,7 @@ def circular_mean(angles: Sequence[float]) -> float:
         sum_sin += math.sin(a)
         sum_cos += math.cos(a)
     if all_equal:
+        assert first is not None
         return first
     if math.hypot(sum_sin, sum_cos) < 1e-12:
         raise ValueError("resultant vector is near zero")
