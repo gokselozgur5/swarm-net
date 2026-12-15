@@ -148,3 +148,15 @@ def test_clamp_speed_rejects_unclamped_speed_at_or_below_1e_12():
         clamp_speed((1e-12, 0.0, 0.0), 1e-15)
     assert clamp_speed((1.000001e-12, 0.0, 0.0), 1e-15) == (1e-15, 0.0, 0.0)
     assert clamp_speed((1e-11, 0.0, 0.0), 1e-15) == (1e-15, 0.0, 0.0)
+
+
+def test_filter_velocity_rejects_altitude_rate_inside_barrier_slop():
+    import pytest
+
+    f = CBFSafetyFilter()
+    pos = (0.0, 0.0, 0.5)
+    assert f.filter_velocity(pos, (0.0, 0.0, 0.0)) == (0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="altitude rate must reach the barrier"):
+        f.filter_velocity(pos, (0.0, 0.0, -1e-6))
+    assert f.filter_velocity(pos, (0.0, 0.0, -1.0000000000000002e-06)) == (0.0, 0.0, 0.0)
+    assert f.filter_velocity(pos, (0.0, 0.0, -1.0)) == (0.0, 0.0, 0.0)
