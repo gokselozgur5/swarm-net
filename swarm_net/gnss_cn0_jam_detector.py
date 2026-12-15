@@ -50,6 +50,8 @@ class GnssCn0JamDetector:
         if not sats_cn0 or not math.isfinite(agc_db) or not all(math.isfinite(v) for v in sats_cn0):
             raise ValueError("invalid satellite C/N0 or AGC reading")
         mean_cn0 = sum(sats_cn0) / len(sats_cn0)
+        if min(sats_cn0) == max(sats_cn0):
+            mean_cn0 = min(sats_cn0)
         base_cn0 = sum(self._cn0_window) / len(self._cn0_window) if self._cn0_window else mean_cn0
         base_agc = sum(self._agc_window) / len(self._agc_window) if self._agc_window else agc_db
         cn0_drop = max(0.0, base_cn0 - mean_cn0)
