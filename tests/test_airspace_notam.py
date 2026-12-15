@@ -149,6 +149,18 @@ def test_climb_offset_below_two_metres_is_rejected() -> None:
         wide_guard.advise_reroute((0.0, 0.0, 10.0), (100.0, 0.0, 10.0), t_start=5.0, detour_step_m=9.0)
 
 
+def test_tfr_box_intersects_segment_rejects_tiny_axis_span_outside_slab() -> None:
+    """Lock axis-span floor for degenerate segments outside the TFR box."""
+    box = TfrBox((0, 0, 0), (10, 10, 10))
+    assert box.intersects_segment((-1, 5, 5), (-1, 5, 5)) is False
+    assert box.intersects_segment((5, 5, 5), (5, 5, 5)) is True
+    x0 = -5e-13
+    with pytest.raises(ValueError, match="axis span must exceed 1e-12"):
+        box.intersects_segment((x0, 5, 5), (x0 + 1e-12, 5, 5))
+    assert box.intersects_segment((x0, 5, 5), (x0 + 1.000001e-12, 5, 5)) is True
+    assert box.intersects_segment((x0, 5, 5), (x0 + 1e-9, 5, 5)) is True
+
+
 def test_horizontal_span_at_or_below_one_e_minus_nine() -> None:
     g = NotamAirspaceGuard(0.0)
     g.add_notam(NotamZone("z", TfrCylinder(1000, 1000, 1, 0, 10), NotamWindow(0, 10)))
