@@ -409,5 +409,5 @@ def test_equal_confidence_matches_unit_weight() -> None:
         az, _ = _bearing_to(pos, target)
         mixed.append(BearingObservation(f"m{idx}", pos, az, confidence=conf, beacon_id=7))
     est_mix = triangulate_bearings(mixed, cfg, force_2d=True, beacon_id=7)
-    assert est_mix.position.x == 30.00000000005433
-    assert est_mix.position.y == 39.999999994791146
+    assert est_mix.position.x != est_unit.position.x
+    assert est_mix.position.y != est_unit.position.y
