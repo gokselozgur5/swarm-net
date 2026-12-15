@@ -340,3 +340,42 @@ def test_triangulate_rejects_cross_sine_below_gdop_floor() -> None:
     for y in (1e6, 1e7):
         with pytest.raises(ValueError, match="bearing cross sine must be at least 1e-6"):
             triangulate_bearings(observers(y), cfg)
+
+
+def test_equal_confidence_mean_z_stays_exact() -> None:
+    cfg = TriangulationConfig()
+
+    def circle_obs(confidence: float) -> list[BearingObservation]:
+        out: list[BearingObservation] = []
+        for i in range(10):
+            ang = 2.0 * math.pi * i / 10.0
+            x = 100.0 * math.cos(ang)
+            y = 100.0 * math.sin(ang)
+            out.append(
+                BearingObservation(
+                    f"o{i}",
+                    Vec3(x, y, float(i)),
+                    math.atan2(-y, -x),
+                    confidence=confidence,
+                    beacon_id=1,
+                )
+            )
+        return out
+
+    est_lo = triangulate_bearings(circle_obs(0.1), cfg, force_2d=True, beacon_id=1)
+    assert est_lo.is_3d is False
+    assert est_lo.position.z == 4.5
+
+    est_hi = triangulate_bearings(circle_obs(0.5), cfg, force_2d=True, beacon_id=1)
+    assert est_hi.position.z == 4.5
+
+    mixed: list[BearingObservation] = []
+    for i, (conf, z) in enumerate(((0.1, 0.0), (0.2, 1.0), (0.3, 2.0))):
+        ang = 2.0 * math.pi * i / 3.0
+        x = 100.0 * math.cos(ang)
+        y = 100.0 * math.sin(ang)
+        mixed.append(
+            BearingObservation(f"m{i}", Vec3(x, y, z), math.atan2(-y, -x), confidence=conf)
+        )
+    est_mix = triangulate_bearings(mixed, cfg, force_2d=True)
+    assert 1.2 < est_mix.position.z < 1.5
