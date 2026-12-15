@@ -100,3 +100,26 @@ def test_equal_loss_rate_stays_exact() -> None:
     hopper.sense(1, noise_dbm=-90.0, loss_rate=0.1)
     metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.2)
     assert metric.loss_rate == 0.13
+
+
+def test_equal_noise_stays_exact() -> None:
+    cfg = SpectrumConfig(ema_alpha=0.3, channels=(1,), jam_rssi_threshold_dbm=50.0)
+
+    hopper = SpectrumHopper(cfg)
+    for _ in range(10):
+        metric = hopper.sense(1, noise_dbm=0.1, loss_rate=0.0)
+    assert metric.noise_dbm == 0.1
+
+    hopper = SpectrumHopper(cfg)
+    for _ in range(10):
+        metric = hopper.sense(1, noise_dbm=-90.0, loss_rate=0.0)
+    assert metric.noise_dbm == -90.0
+
+    hopper = SpectrumHopper(cfg)
+    metric = hopper.sense(1, noise_dbm=0.1, loss_rate=0.0)
+    assert metric.noise_dbm == 0.1
+
+    hopper = SpectrumHopper(cfg)
+    hopper.sense(1, noise_dbm=0.1, loss_rate=0.0)
+    metric = hopper.sense(1, noise_dbm=0.2, loss_rate=0.0)
+    assert metric.noise_dbm == 0.13
