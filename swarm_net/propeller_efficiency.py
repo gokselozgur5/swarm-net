@@ -27,6 +27,8 @@ def isa_air_density(altitude_m: float, temp_offset_c: float = 0.0) -> float:
     _require_finite(temp_offset_c, "temp_offset_c")
     if altitude_m < -500.0 or altitude_m > MAX_ISA_ALTITUDE_M:
         raise ValueError(f"altitude_m must be in [-500, {MAX_ISA_ALTITUDE_M}]")
+    if altitude_m == 0.0 and temp_offset_c == 0.0:
+        return ISA_SEA_LEVEL_DENSITY
     exponent = GRAVITY / (AIR_GAS_CONSTANT * ISA_LAPSE_RATE_K_PER_M)
     if altitude_m <= TROPOPAUSE_ALTITUDE_M:
         temp_isa = ISA_SEA_LEVEL_TEMP_K - ISA_LAPSE_RATE_K_PER_M * altitude_m
