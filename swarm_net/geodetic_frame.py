@@ -82,6 +82,8 @@ class EnuVector:
 def wrap_lon_deg(lon_deg: float) -> float:
     """Wrap finite longitude in degrees into [-180, 180]."""
     _require_finite(lon_deg, "lon_deg")
+    if -180.0 <= lon_deg <= 180.0:
+        return lon_deg
     wrapped = ((lon_deg + 180.0) % 360.0) - 180.0
     if wrapped == -180.0 and lon_deg > 0.0:
         return 180.0
