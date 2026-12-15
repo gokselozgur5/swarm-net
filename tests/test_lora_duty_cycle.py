@@ -209,6 +209,26 @@ def _implicit_ldro_params(payload_bytes: int) -> LoRaModemParams:
     )
 
 
+def test_check_transmit_rejects_airtime_inside_configured_max_slop() -> None:
+    params = LoRaModemParams()
+    airtime_s = compute_time_on_air_s(params)
+    assert airtime_s == 0.051455999999999995
+    allowed_cases = (1.0, airtime_s)
+    for mx in allowed_cases:
+        decision = LoRaDutyCycleRegulator(DutyCycleConfig(max_tx_airtime_s=mx)).check_transmit(0.0, params)
+        assert decision.allowed
+        assert decision.reason == DutyDenialReason.NONE
+        assert decision.wait_s == 0.0
+        assert decision.next_available_s == 0.0
+    with pytest.raises(ValueError, match="airtime must not exceed the configured maximum"):
+        LoRaDutyCycleRegulator(DutyCycleConfig(max_tx_airtime_s=0.051455999998999996)).check_transmit(0.0, params)
+    denied = LoRaDutyCycleRegulator(DutyCycleConfig(max_tx_airtime_s=0.05145599999899999)).check_transmit(0.0, params)
+    assert not denied.allowed
+    assert denied.reason == DutyDenialReason.AIRTIME_TOO_LONG
+    assert denied.wait_s == math.inf
+    assert denied.next_available_s == math.inf
+
+
 def test_estimate_next_available_s_rejects_airtime_inside_duty_slop() -> None:
     cfg = DutyCycleConfig()
     assert estimate_next_available_s([], 0.0, 1.0, cfg) == 0.0
