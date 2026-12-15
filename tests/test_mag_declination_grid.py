@@ -24,6 +24,17 @@ def test_heading_conversion_wraps_across_zero() -> None:
     assert wrap_heading_deg(-10.0) == pytest.approx(350.0)
 
 
+def test_lookup_snaps_grid_ratio_an_ulp_off_an_integer() -> None:
+    rows, cols = 6, 2
+    values = [10.0 * r for r in range(rows) for _ in range(cols)]
+    grid = MagDeclinationGrid.from_sequence(0.0, 0.0, 0.1, 0.1, rows, cols, values)
+    assert grid.lookup(0.3, 0.0) == 30.0
+    assert grid.lookup(0.1 + 0.1 + 0.1, 0.0) == 30.0
+    assert grid.lookup(0.2, 0.0) == 20.0
+    assert grid.lookup(0.25, 0.0) == 25.0
+    assert grid.lookup(0.4, 0.0) == 40.0
+
+
 def test_rejects_invalid_inputs_and_out_of_bounds() -> None:
     with pytest.raises(ValueError):
         MagDeclinationGrid.from_sequence(0.0, 0.0, 1.0, 1.0, 1, 2, [1.0, 2.0])
