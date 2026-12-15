@@ -279,3 +279,48 @@ def test_sample_lookahead_rejects_ridge_distance_at_or_below_one_micrometer() ->
     assert prof_step.ground_speed_mps == 0.0
     assert prof_step.critical_distance_m == h_step
     assert prof_step.ridge_slope == 1.0
+
+
+def test_sample_lookahead_rejects_ground_speed_at_or_below_one_micrometer() -> None:
+    """Ground speed in (0, 1e-6] must raise; zero and above-boundary cases stay distinct."""
+
+    def elev(x: float, _y: float) -> float:
+        return float(x)
+
+    cfg = TerrainFollowingConfig()
+    pos = Vec3(0.0, 0.0, 10.0)
+    heading = 0.0
+
+    prof_zero = sample_lookahead_profile(
+        elev, pos, Vec3(0.0, 0.0, 0.0), cfg, heading_rad=heading
+    )
+    assert prof_zero.ground_speed_mps == 0.0
+    assert prof_zero.ridge_slope == 1.0
+    assert prof_zero.critical_distance_m == 20.0
+    assert prof_zero.horizon_m == 20.0
+    assert prof_zero.max_elevation_m == 20.0
+
+    with pytest.raises(ValueError, match="ground speed must exceed 1e-6"):
+        sample_lookahead_profile(
+            elev, pos, Vec3(0.0, 1e-6, 0.0), cfg, heading_rad=heading
+        )
+
+    s_above = 1.000001e-6
+    prof_above = sample_lookahead_profile(
+        elev, pos, Vec3(0.0, s_above, 0.0), cfg, heading_rad=heading
+    )
+    assert prof_above.ground_speed_mps == s_above
+    assert prof_above.ridge_slope == 0.0
+    assert prof_above.critical_distance_m == 0.0
+    assert prof_above.horizon_m == 20.0
+    assert prof_above.max_elevation_m == 0.0
+
+    s_fast = 1e-5
+    prof_fast = sample_lookahead_profile(
+        elev, pos, Vec3(0.0, s_fast, 0.0), cfg, heading_rad=heading
+    )
+    assert prof_fast.ground_speed_mps == s_fast
+    assert prof_fast.ridge_slope == 0.0
+    assert prof_fast.critical_distance_m == 0.0
+    assert prof_fast.horizon_m == 20.0
+    assert prof_fast.max_elevation_m == 0.0
