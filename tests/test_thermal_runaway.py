@@ -170,3 +170,23 @@ def test_estimate_time_to_runaway_rejects_subthreshold_positive_slope() -> None:
     assert estimate_time_to_runaway_s(20.0, 1.000001e-6, 60.0) == pytest.approx(39999960.00004)
     with pytest.raises(ValueError, match="slope_c_per_s must exceed 1e-6"):
         estimate_time_to_runaway_s(20.0, 1e-6, 60.0)
+
+
+def test_equal_slope_stays_exact() -> None:
+    cfg = ThermalRunawayConfig(ema_alpha=0.3)
+    prev: float | None = None
+    prev_temp = 0.0
+    for _ in range(10):
+        report = compute_thermal_slope(prev_temp, 0.1, dt_s=1.0, prev_ema_slope=prev, cfg=cfg)
+        prev = report.ema_slope_c_per_s
+    assert report.ema_slope_c_per_s == 0.1
+    prev = None
+    for _ in range(10):
+        report = compute_thermal_slope(prev_temp, 0.5, dt_s=1.0, prev_ema_slope=prev, cfg=cfg)
+        prev = report.ema_slope_c_per_s
+    assert report.ema_slope_c_per_s == 0.5
+    report = compute_thermal_slope(prev_temp, 0.1, dt_s=1.0, cfg=cfg)
+    assert report.ema_slope_c_per_s == 0.1
+    r1 = compute_thermal_slope(prev_temp, 0.1, dt_s=1.0, cfg=cfg)
+    r2 = compute_thermal_slope(prev_temp, 0.2, dt_s=1.0, prev_ema_slope=r1.ema_slope_c_per_s, cfg=cfg)
+    assert r2.ema_slope_c_per_s == 0.13
