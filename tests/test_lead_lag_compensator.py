@@ -39,3 +39,20 @@ def test_lead_step_response_dc_gain_and_reset() -> None:
 
     comp.reset()
     assert math.isclose(comp.step(1.0), first, rel_tol=0.0, abs_tol=1e-12)
+
+
+def test_dc_gain_matches_configured_gain() -> None:
+    comp_1 = LeadLagCompensator(
+        LeadLagConfig(tau_zero=0.1, tau_pole=0.2, dc_gain=1.0, dt=0.01)
+    )
+    assert comp_1.dc_gain() == 1.0
+
+    comp_05 = LeadLagCompensator(
+        LeadLagConfig(tau_zero=1.0, tau_pole=2.0, dc_gain=0.5, dt=0.1)
+    )
+    assert comp_05.dc_gain() == 0.5
+
+    comp_2 = LeadLagCompensator(
+        LeadLagConfig(tau_zero=0.5, tau_pole=0.5, dc_gain=2.0, dt=0.05)
+    )
+    assert comp_2.dc_gain() == 2.0
