@@ -43,7 +43,14 @@ def step_patrol_yaw(inp: YawStepInput) -> YawStepOutput:
     validate_yaw_step(inp)
     limit = inp.max_rate_rad_s * inp.dt_s
     applied_rad = min(max(inp.error_rad, -limit), limit)
+    if (
+        applied_rad == 0.0
+        and -math.pi < inp.heading_rad < math.pi
+    ):
+        heading_rad = inp.heading_rad
+    else:
+        heading_rad = wrap_pi(inp.heading_rad + applied_rad)
     return YawStepOutput(
-        heading_rad=wrap_pi(inp.heading_rad + applied_rad),
+        heading_rad=heading_rad,
         applied_rad=applied_rad,
     )
