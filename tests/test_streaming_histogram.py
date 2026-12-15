@@ -37,3 +37,31 @@ def test_computes_linear_interpolated_quantiles():
     assert h.quantile(0.5) == pytest.approx(50.0)
     assert h.quantile(0.95) == pytest.approx(95.0)
     assert h.quantile(1.5) is None
+
+
+def test_record_counts_bin_when_ratio_is_an_ulp_under_an_integer():
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(0.3)
+    assert h.bins[3] == 1
+    assert h.bins[2] == 0
+
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(0.1 + 0.1 + 0.1)
+    assert h.bins[3] == 1
+
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(0.1)
+    assert h.bins[1] == 1
+
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(0.2)
+    assert h.bins[2] == 1
+
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(0.25)
+    assert h.bins[2] == 1
+
+    h = StreamingHistogram(0.0, 1.0, 10)
+    h.record(1.0)
+    assert h.bins == [0] * 10
+    assert h.overflow == 1
