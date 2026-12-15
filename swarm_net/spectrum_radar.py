@@ -299,6 +299,13 @@ class SpectrumRadar:
             return
         ref = self._frames[0]
         if (
+            len(frame.powers_dbm) == len(ref.powers_dbm)
+            and frame.bin_width_hz == ref.bin_width_hz
+            and frame.start_freq_hz != ref.start_freq_hz
+            and math.isclose(frame.start_freq_hz, ref.start_freq_hz)
+        ):
+            raise ValueError("start frequency must match the waterfall grid")
+        if (
             len(frame.powers_dbm) != len(ref.powers_dbm)
             or not math.isclose(frame.start_freq_hz, ref.start_freq_hz)
             or not math.isclose(frame.bin_width_hz, ref.bin_width_hz)
