@@ -268,7 +268,10 @@ def estimate_zero_offset(
         raise ValueError("trim_fraction must be in [0.0, 0.5)")
     trim = min(int(len(vals) * frac), (len(vals) - 1) // 2)
     core = vals[trim : len(vals) - trim] if trim > 0 else vals
-    return sum(core) / len(core)
+    mean = sum(core) / len(core)
+    if min(core) == max(core):
+        mean = min(core)
+    return mean
 
 
 def _fit_dp_linear(
