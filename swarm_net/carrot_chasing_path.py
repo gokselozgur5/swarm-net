@@ -28,6 +28,8 @@ class CarrotChasingOutput:
 def wrap_angle_pi(angle_rad: float) -> float:
     if not math.isfinite(angle_rad):
         raise ValueError("angle_rad must be finite")
+    if -math.pi <= angle_rad < math.pi:
+        return angle_rad
     return (angle_rad + math.pi) % (2.0 * math.pi) - math.pi
 
 
