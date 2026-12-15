@@ -214,6 +214,9 @@ def _binarize_samples(
         t0 = t_first
     buckets: dict[int, list[float]] = {}
     for s in samples:
+        ratio = (s.timestamp_s - t0) / bp
+        if math.floor(ratio + 1e-9) != math.floor(ratio):
+            raise ValueError("sample slot must match the bit period")
         slot = int(math.floor((s.timestamp_s - t0) / bp + 1e-9))
         buckets.setdefault(slot, []).append(s.intensity)
     max_slot = max(buckets)
