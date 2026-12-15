@@ -197,6 +197,8 @@ def pn_intercept_guidance(
         raise ValueError("pursuer and target position and velocity must be finite")
     r = _sub(target_pos, pursuer_pos)
     rng = _norm(r)
+    if 0.0 < rng <= _EPS:
+        raise ValueError("range must exceed 1e-9")
     if rng <= _EPS:
         zero = Vec3(0.0, 0.0, 0.0)
         return InterceptCommand(zero, zero, 0.0, 0.0, 0.0)
