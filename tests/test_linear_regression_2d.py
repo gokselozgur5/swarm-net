@@ -51,3 +51,23 @@ def test_tiny_y_spread_is_not_a_perfect_fit() -> None:
 def test_small_real_x_spread_is_fit() -> None:
     res = fit_linear_regression([(0.0, 0.0), (3e-8, 1.0)])
     assert res.slope == pytest.approx(1.0 / 3e-8, rel=1e-9)
+
+
+def test_equal_y_reports_that_intercept() -> None:
+    points_ten = [(float(i), 0.1) for i in range(10)]
+    res = fit_linear_regression(points_ten)
+    assert res.slope == 0.0
+    assert res.intercept == 0.1
+
+    points_seven = [(float(i), 3.7) for i in range(10)]
+    res = fit_linear_regression(points_seven)
+    assert res.slope == 0.0
+    assert res.intercept == 3.7
+
+    res = fit_linear_regression([(0.0, 0.1), (1.0, 0.1)])
+    assert res.slope == 0.0
+    assert res.intercept == 0.1
+
+    res = fit_linear_regression([(0.0, 0.1), (1.0, 0.2)])
+    assert res.slope == 0.1
+    assert res.intercept == 0.10000000000000002
