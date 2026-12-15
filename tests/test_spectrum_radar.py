@@ -177,3 +177,28 @@ def test_ingest_rejects_start_frequency_inside_grid_slop() -> None:
         ValueError, match="frame frequency grid mismatches waterfall window"
     ):
         radar.ingest(frame(1000000001.0000001))
+
+
+def test_ingest_rejects_bin_width_inside_grid_slop() -> None:
+    channels = (ChannelBand(1, 1e9, 1e6),)
+
+    def frame(width: float) -> SpectrumFrame:
+        return SpectrumFrame(0.0, 1e9, width, (-90.0,))
+
+    radar = SpectrumRadar(channels)
+    snap = radar.ingest(frame(1e6))
+    again = radar.ingest(frame(1e6))
+    assert snap.noise_floor_dbm == -90.0 and snap.dominant_threat == "none" and snap.spans == ()
+    assert again.noise_floor_dbm == -90.0 and again.dominant_threat == "none"
+
+    radar = SpectrumRadar(channels)
+    radar.ingest(frame(1e6))
+    with pytest.raises(ValueError, match="bin width must match the waterfall grid"):
+        radar.ingest(frame(1000000.0009999999))
+
+    radar = SpectrumRadar(channels)
+    radar.ingest(frame(1e6))
+    with pytest.raises(
+        ValueError, match="frame frequency grid mismatches waterfall window"
+    ):
+        radar.ingest(frame(1000000.001))
