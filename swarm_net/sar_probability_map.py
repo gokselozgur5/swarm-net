@@ -26,7 +26,12 @@ class SarProbabilityMap:
         self.rows = rows
         self.cols = cols
         n = rows * cols
-        self.probs = [1.0 / n] * n
+        if n == 1:
+            self.probs = [1.0]
+        else:
+            uniform = 1.0 / n
+            head = [uniform] * (n - 1)
+            self.probs = head + [1.0 - sum(head)]
 
     def update(self, row: int, col: int, detected: bool, sensor: SensorModel) -> None:
         sensor.validate()
