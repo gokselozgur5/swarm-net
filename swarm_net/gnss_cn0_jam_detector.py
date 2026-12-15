@@ -53,6 +53,8 @@ class GnssCn0JamDetector:
         if min(sats_cn0) == max(sats_cn0):
             mean_cn0 = min(sats_cn0)
         base_cn0 = sum(self._cn0_window) / len(self._cn0_window) if self._cn0_window else mean_cn0
+        if self._cn0_window and min(self._cn0_window) == max(self._cn0_window):
+            base_cn0 = min(self._cn0_window)
         base_agc = sum(self._agc_window) / len(self._agc_window) if self._agc_window else agc_db
         cn0_drop = max(0.0, base_cn0 - mean_cn0)
         agc_drop = max(0.0, base_agc - agc_db)
