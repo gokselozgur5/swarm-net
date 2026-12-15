@@ -34,6 +34,14 @@ def test_compute_nis_and_guards() -> None:
     assert abs(nis - 1.0) < 1e-12
 
 
+def test_compute_nis_reports_equal_terms() -> None:
+    assert compute_nis((1.0,) * 10, (10.0,) * 10) == 0.1
+    assert compute_nis((3.7,) * 10, (3.7,) * 10) == 3.7
+    assert compute_nis((1.0,), (10.0,)) == 0.1
+    assert compute_nis((1.0, 1.0), (10.0, 5.0)) == 0.15000000000000002
+    assert compute_nis((), ()) is None
+
+
 def test_update_adaptive_noise_scales_and_clamps() -> None:
     cfg = AdaptiveNoiseConfig()
     state = AdaptiveNoiseState()
