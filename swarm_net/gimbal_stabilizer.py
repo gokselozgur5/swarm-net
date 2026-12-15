@@ -234,6 +234,8 @@ def step_slew_axis(
     """Advance one axis toward target respecting maximum slew rate over dt seconds."""
     delta = shortest_angle_diff_rad(target, current) if wrap_shortest else (target - current)
     max_step = max_rate_rad_s * dt
+    if max_step < abs(delta) <= max_step + _EPS:
+        raise ValueError("slew step must exceed the rate limit")
     if abs(delta) > max_step + _EPS:
         nxt = current + math.copysign(max_step, delta)
         return (wrap_angle_rad(nxt) if wrap_shortest else nxt), True
