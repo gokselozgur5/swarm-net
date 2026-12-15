@@ -160,7 +160,10 @@ def accel_enu_to_body_tilt(
         roll_rad = roll_raw
         pitch_rad = pitch_raw
 
-    cos_tilt = max(math.cos(roll_rad) * math.cos(pitch_rad), 1e-3)
+    cos_raw = math.cos(roll_rad) * math.cos(pitch_rad)
+    if 0.0 < cos_raw < 1e-3:
+        raise ValueError("tilt cosine must reach 1e-3")
+    cos_tilt = max(cos_raw, 1e-3)
     thrust_scale = (effective_up / gravity_mps2) / cos_tilt
     return roll_rad, pitch_rad, thrust_scale, clamped
 
