@@ -305,6 +305,27 @@ def test_strobe_rejects_zero_dark_level_under_contrast_floor() -> None:
     assert len(bright_frames) == 1 and bright_frames[0].beacon_id == 90
 
 
+def test_decode_strobe_stream_rejects_sample_inside_slot_pad() -> None:
+    cfg = StrobeConfig(
+        bit_period_s=1.0,
+        preamble_bits=(1,),
+        id_bits=1,
+        parity_bit=False,
+        threshold=0.5,
+        min_contrast=1.5,
+    )
+    base = [StrobePulse(0.0, 0.0), StrobePulse(0.0, 1.0)]
+
+    with pytest.raises(ValueError) as err:
+        decode_strobe_stream(base + [StrobePulse(1.0 - 1e-9, 1.0)], cfg)
+    assert str(err.value) == "sample slot must match the bit period"
+
+    frames = decode_strobe_stream(base + [StrobePulse(1.0, 1.0)], cfg)
+    assert len(frames) == 1 and frames[0].beacon_id == 1 and frames[0].bit_count == 2
+
+    assert decode_strobe_stream(base + [StrobePulse(0.5, 1.0)], cfg) == []
+
+
 def test_triangulate_rejects_cross_sine_below_gdop_floor() -> None:
     cfg = replace(TriangulationConfig(), min_cross_sin=1e-9, max_range_m=1e9)
 
