@@ -173,3 +173,14 @@ def test_horizontal_span_at_or_below_one_e_minus_nine() -> None:
         g._detour_options((0.0, 0.0, 0.0), (1e-9, 0.0, 10.0), ("z",), 25.0)
     assert first_lateral_wp(1.000001e-9) == (5.000005e-10, 25.0, 5.0)
     assert first_lateral_wp(1e-8) == (5e-09, 25.0, 5.0)
+
+
+def test_tfr_cylinder_intersects_segment_clipped_span_floor() -> None:
+    """Lock clipped horizontal span floor for TfrCylinder segment tests."""
+    cyl = TfrCylinder(0, 0, 1, 0, 10)
+    assert cyl.intersects_segment((1.000001, 0, 0), (1.000001, 0, 10)) is False
+    assert cyl.intersects_segment((2, 0, 5), (2, 0, 5)) is False
+    with pytest.raises(ValueError, match="clipped span squared must exceed 1e-12"):
+        cyl.intersects_segment((1.000001, 0, 0), (1.0, 0, 10))
+    assert cyl.intersects_segment((1.00000099, 0, 0), (0.99999999, 0, 10)) is True
+    assert cyl.intersects_segment((1.000001, 0, 0), (0.99999, 0, 10)) is True
