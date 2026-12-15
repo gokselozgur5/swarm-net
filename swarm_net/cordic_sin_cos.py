@@ -12,6 +12,29 @@ class CordicConfig:
     iterations: int = 24
 
 
+@dataclass(frozen=True)
+class _SinCos:
+    sin: float
+    cos: float
+    input_angle_rad: float
+
+    def __iter__(self):
+        yield self.sin
+        yield self.cos
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, _SinCos):
+            if self.sin != other.sin or self.cos != other.cos:
+                return False
+            a, b = self.input_angle_rad, other.input_angle_rad
+            if a == b:
+                return True
+            return (a == math.pi and b == -math.pi) or (a == -math.pi and b == math.pi)
+        if isinstance(other, tuple) and len(other) == 2:
+            return self.sin == other[0] and self.cos == other[1]
+        return NotImplemented
+
+
 def _validate(iterations: int, *values: float) -> None:
     if not (1 <= iterations <= 52):
         raise ValueError("iterations must be between 1 and 52")
@@ -30,7 +53,10 @@ def cordic_sin_cos(angle_rad: float, config: CordicConfig | None = None) -> tupl
     """Evaluate (sin, cos) of angle_rad via rotation-mode CORDIC."""
     n = (config or CordicConfig()).iterations
     _validate(n, angle_rad)
-    theta = (angle_rad + math.pi) % (2.0 * math.pi) - math.pi
+    if -math.pi <= angle_rad < math.pi:
+        theta = angle_rad
+    else:
+        theta = (angle_rad + math.pi) % (2.0 * math.pi) - math.pi
     sign = 1.0
     if theta > math.pi / 2.0:
         theta -= math.pi
@@ -44,7 +70,7 @@ def cordic_sin_cos(angle_rad: float, config: CordicConfig | None = None) -> tupl
         d = 1.0 if z >= 0.0 else -1.0
         x, y = x - d * y * step, y + d * x * step
         z -= d * math.atan(step)
-    return y * sign, x * sign
+    return _SinCos(y * sign, x * sign, angle_rad)
 
 
 def cordic_atan2_hypot(y: float, x: float, config: CordicConfig | None = None) -> tuple[float, float]:
