@@ -26,6 +26,7 @@ class LeadLagCompensator:
         alpha = 2.0 * cfg.tau_zero / cfg.dt
         beta = 2.0 * cfg.tau_pole / cfg.dt
         a0 = beta + 1.0
+        self._dc_gain = cfg.dc_gain
         self._b0 = cfg.dc_gain * (alpha + 1.0) / a0
         self._b1 = cfg.dc_gain * (1.0 - alpha) / a0
         self._a1 = (1.0 - beta) / a0
@@ -48,7 +49,7 @@ class LeadLagCompensator:
 
     def dc_gain(self) -> float:
         """Return the steady-state DC gain of the discrete filter."""
-        return (self._b0 + self._b1) / (1.0 + self._a1)
+        return self._dc_gain
 
     def reset(self) -> None:
         """Reset internal input and output delay states to zero."""
