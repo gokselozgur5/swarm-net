@@ -57,7 +57,15 @@ class OccupancyGrid2D:
         self.grid = [[0.0] * self.width for _ in range(self.height)]
 
     def world_to_grid(self, x: float, y: float) -> tuple[int, int]:
-        return int(math.floor(x / self.resolution)), int(math.floor(y / self.resolution))
+        def _index(value: float) -> int:
+            ratio = value / self.resolution
+            whole = math.floor(ratio)
+            nxt = whole + 1.0
+            if ratio >= 0.0 and 0.0 < nxt - ratio <= 1e-9:
+                ratio = nxt
+            return int(math.floor(ratio))
+
+        return _index(x), _index(y)
 
     def in_bounds(self, gx: int, gy: int) -> bool:
         return 0 <= gx < self.width and 0 <= gy < self.height
