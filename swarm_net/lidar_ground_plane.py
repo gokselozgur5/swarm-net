@@ -98,6 +98,8 @@ def fit_plane_three_points(p1: Vec3, p2: Vec3, p3: Vec3) -> Optional[PlaneModel]
     ny = uz * vx - ux * vz
     nz = ux * vy - uy * vx
     norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if 0.0 < norm < 1e-9:
+        raise ValueError("plane normal must be at least 1e-9")
     if norm < 1e-9:
         return None
     inv = 1.0 / norm
