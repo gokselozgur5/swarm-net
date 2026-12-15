@@ -83,6 +83,20 @@ def test_davenport_wahba_recovers_arbitrary_rotation() -> None:
     assert abs(sum(a * b for a, b in zip(q_est, q_true))) == pytest.approx(1.0, abs=1e-9)
 
 
+def test_equal_weight_matches_unit_weight() -> None:
+    q_ref = _quat_from_axis_angle((1.0, -2.0, 0.5), 1.15)
+    r_true = quaternion_to_matrix(q_ref)
+    inertial = [radec_to_unit_vector(10.0, 20.0), radec_to_unit_vector(55.0, -15.0), radec_to_unit_vector(130.0, 40.0)]
+    body = [rotate_vector(r_true, r) for r in inertial]
+    _, q_unit = solve_wahba_davenport(body, inertial)
+    _, q_tenth = solve_wahba_davenport(body, inertial, (0.1, 0.1, 0.1))
+    _, q_half = solve_wahba_davenport(body, inertial, (0.5, 0.5, 0.5))
+    _, q_mixed = solve_wahba_davenport(body, inertial, (1.0, 1.0, 0.05))
+    assert q_tenth == q_unit
+    assert q_half == q_unit
+    assert q_mixed != q_unit
+
+
 def test_identical_pairs_keep_identity_quaternion() -> None:
     _r, q = solve_wahba_davenport([(1.0, 0.0, 0.0), (1.0, 0.0, 0.0)], [(1.0, 0.0, 0.0), (1.0, 0.0, 0.0)])
     assert q == pytest.approx((1.0, 0.0, 0.0, 0.0), abs=1e-12)
