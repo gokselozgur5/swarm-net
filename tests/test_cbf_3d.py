@@ -1,6 +1,8 @@
 """Unit tests for 3D Control Barrier Function safety filter."""
 
 import math
+
+import pytest
 from swarm_net.cbf_3d import CBFConfig, CBFSafetyFilter, Obstacle3D
 
 
@@ -160,3 +162,13 @@ def test_filter_velocity_rejects_altitude_rate_inside_barrier_slop():
         f.filter_velocity(pos, (0.0, 0.0, -1e-6))
     assert f.filter_velocity(pos, (0.0, 0.0, -1.0000000000000002e-06)) == (0.0, 0.0, 0.0)
     assert f.filter_velocity(pos, (0.0, 0.0, -1.0)) == (0.0, 0.0, 0.0)
+
+
+def test_filter_velocity_rejects_ceiling_rate_inside_barrier_slop():
+    f = CBFSafetyFilter()
+    pos = (0.0, 0.0, 120.0)
+    assert f.filter_velocity(pos, (0.0, 0.0, 0.0)) == (0.0, 0.0, 0.0)
+    with pytest.raises(ValueError, match="ceiling rate must reach the barrier"):
+        f.filter_velocity(pos, (0.0, 0.0, 1e-6))
+    assert f.filter_velocity(pos, (0.0, 0.0, 1.0000000000000002e-06)) == (0.0, 0.0, 0.0)
+    assert f.filter_velocity(pos, (0.0, 0.0, 1.0)) == (0.0, 0.0, 0.0)
