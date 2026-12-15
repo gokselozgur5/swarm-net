@@ -254,6 +254,50 @@ def test_non_finite_lookahead_position_is_rejected() -> None:
         sample_lookahead_profile(src, Vec3(float("nan"), 0.0, 100.0), Vec3(0.0, 0.0, 0.0))
 
 
+def test_sample_lookahead_profile_drops_extra_sample_past_integer() -> None:
+    """Do not ceil horizon/sample_step when ratio is one ULP above an integer."""
+    pos = Vec3(0.0, 0.0, 10.0)
+    vel = Vec3(1.0, 0.0, 0.0)
+    h_sum = 0.1 + 0.1 + 0.1
+    step = 0.1
+    cfg_sum = TerrainFollowingConfig(
+        min_lookahead_m=h_sum,
+        max_lookahead_m=h_sum,
+        sample_step_m=step,
+        lookahead_time_s=1.0,
+        min_agl_m=1.0,
+        target_agl_m=2.0,
+    )
+    prof_sum = sample_lookahead_profile(lambda x, y: 0.0, pos, vel, cfg_sum)
+    assert len(prof_sum.samples) == 4
+    assert [s.distance_m for s in prof_sum.samples] == [0.0, 0.1, 0.2, h_sum]
+
+    h = 0.3
+    cfg_01 = TerrainFollowingConfig(
+        min_lookahead_m=h,
+        max_lookahead_m=h,
+        sample_step_m=0.1,
+        lookahead_time_s=1.0,
+        min_agl_m=1.0,
+        target_agl_m=2.0,
+    )
+    prof_01 = sample_lookahead_profile(lambda x, y: 0.0, pos, vel, cfg_01)
+    assert len(prof_01.samples) == 4
+    assert [s.distance_m for s in prof_01.samples] == [0.0, 0.1, 0.2, 0.3]
+
+    cfg_03 = TerrainFollowingConfig(
+        min_lookahead_m=h,
+        max_lookahead_m=h,
+        sample_step_m=0.3,
+        lookahead_time_s=1.0,
+        min_agl_m=1.0,
+        target_agl_m=2.0,
+    )
+    prof_03 = sample_lookahead_profile(lambda x, y: 0.0, pos, vel, cfg_03)
+    assert len(prof_03.samples) == 2
+    assert [s.distance_m for s in prof_03.samples] == [0.0, 0.3]
+
+
 def test_sample_lookahead_rejects_ridge_distance_at_or_below_one_micrometer() -> None:
     """Ridge slope at exactly 1e-6 m must raise instead of reporting zero slope."""
     pos = Vec3(0.0, 0.0, 10.0)
