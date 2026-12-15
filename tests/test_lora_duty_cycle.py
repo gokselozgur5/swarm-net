@@ -209,6 +209,31 @@ def _implicit_ldro_params(payload_bytes: int) -> LoRaModemParams:
     )
 
 
+def test_check_transmit_rejects_transmit_inside_minimum_gap_slop() -> None:
+    params = LoRaModemParams()
+    reg = LoRaDutyCycleRegulator(DutyCycleConfig(min_gap_s=1.0))
+    first = reg.try_transmit(0.0, params)
+    assert first.allowed
+    assert first.airtime_s == 0.051455999999999995
+    at_radio_end = reg.check_transmit(0.051455999999999995, params)
+    assert not at_radio_end.allowed
+    assert at_radio_end.reason == DutyDenialReason.MIN_GAP
+    assert at_radio_end.wait_s == 1.0
+    assert at_radio_end.next_available_s == 1.051456
+    near_gap_end = reg.check_transmit(1.0514559999989996, params)
+    assert not near_gap_end.allowed
+    assert near_gap_end.reason == DutyDenialReason.MIN_GAP
+    assert near_gap_end.wait_s == 1.000310945187266e-12
+    assert near_gap_end.next_available_s == 1.051456
+    with pytest.raises(ValueError, match="transmit time must be at or after the minimum gap"):
+        reg.check_transmit(1.0514559999989999, params)
+    allowed_at_gap_end = reg.check_transmit(1.051456, params)
+    assert allowed_at_gap_end.allowed
+    assert allowed_at_gap_end.reason == DutyDenialReason.NONE
+    assert allowed_at_gap_end.wait_s == 0.0
+    assert allowed_at_gap_end.next_available_s == 1.051456
+
+
 def test_check_transmit_rejects_transmit_inside_radio_end_slop() -> None:
     params = LoRaModemParams()
     reg = LoRaDutyCycleRegulator()
