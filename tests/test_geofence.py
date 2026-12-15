@@ -1,5 +1,7 @@
 """Unit tests for 3D no-fly zones and geofence clamp/reroute."""
 
+import pytest
+
 from swarm_net.geofence import (
     GeofenceBounds,
     GeofenceManager,
@@ -116,6 +118,25 @@ def test_intersects_segment_expands_swapped_box_and_cylinder_by_margin() -> None
     route = mgr.reroute_waypoint(start, end)
     assert len(route) > 1
     assert route[-1] == end
+
+
+def test_cylinder_rejects_clipped_span_squared_at_or_below_floor() -> None:
+    """Degenerate clipped horizontal spans at the ss floor must raise, not point-check."""
+    cyl = NoFlyCylinder(0.0, 0.0, 1.0, 0.0, 10.0)
+    assert (
+        cyl.intersects_segment(Vec3(1.000001, 0.0, 0.0), Vec3(1.000001, 0.0, 10.0))
+        is False
+    )
+    with pytest.raises(ValueError, match="clipped span squared must exceed 1e-12"):
+        cyl.intersects_segment(Vec3(1.000001, 0.0, 0.0), Vec3(1.0, 0.0, 10.0))
+    assert (
+        cyl.intersects_segment(Vec3(1.00000099, 0.0, 0.0), Vec3(0.99999999, 0.0, 10.0))
+        is True
+    )
+    assert (
+        cyl.intersects_segment(Vec3(1.000001, 0.0, 0.0), Vec3(0.99999, 0.0, 10.0))
+        is True
+    )
 
 
 def test_is_safe_rejects_non_finite_positions_without_bounds() -> None:
