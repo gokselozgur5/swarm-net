@@ -52,7 +52,12 @@ class FirWindowFilter:
             raise ValueError("sample must be finite")
         n = len(self._taps)
         self._buffer[self._head] = sample
-        acc = sum(self._taps[i] * self._buffer[(self._head - i) % n] for i in range(n))
+        lo = min(self._buffer)
+        hi = max(self._buffer)
+        if lo == hi:
+            acc = lo
+        else:
+            acc = sum(self._taps[i] * self._buffer[(self._head - i) % n] for i in range(n))
         self._head = (self._head + 1) % n
         return acc
 
