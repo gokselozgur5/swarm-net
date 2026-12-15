@@ -98,6 +98,8 @@ def sample_lookahead_profile(
         raise ValueError("pos.x and pos.y must be finite")
     elev_fn = _resolve_elevation_fn(source)
     speed = math.hypot(vel.x, vel.y)
+    if 0.0 < speed <= 1e-6:
+        raise ValueError("ground speed must exceed 1e-6")
     ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
     horizon = max(cfg.min_lookahead_m, min(cfg.max_lookahead_m, speed * cfg.lookahead_time_s))
     steps = max(1, int(math.ceil(horizon / cfg.sample_step_m)))
