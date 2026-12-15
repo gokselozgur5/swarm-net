@@ -89,6 +89,9 @@ def validate_modem_config(cfg: ModemConfig) -> None:
         raise AcousticModemError("preamble_bytes must be non-empty and sync_word must fit uint16")
     if cfg.symbol_duration_s < cfg.min_symbol_duration_s:
         raise SymbolDurationGuardError("symbol_duration_s is below min_symbol_duration_s")
+    tone_sep = abs(cfg.mark_freq_hz - cfg.space_freq_hz) * cfg.symbol_duration_s
+    if 1.0 - 1e-9 <= tone_sep < 1.0:
+        raise SymbolDurationGuardError("tone spacing * symbol_duration_s must reach 1.0")
     if abs(cfg.mark_freq_hz - cfg.space_freq_hz) * cfg.symbol_duration_s < 1.0 - 1e-9:
         raise SymbolDurationGuardError("tone spacing * symbol_duration_s must be >= 1.0")
 
