@@ -60,7 +60,13 @@ class BaroQnhCalibrator:
         if baro_alt is None:
             return None
         residual = gps_alt_m - baro_alt
-        next_bias = (1.0 - self.config.bias_alpha) * self.gps_bias_m + self.config.bias_alpha * residual
+        if residual == self.gps_bias_m:
+            next_bias = residual
+        else:
+            next_bias = (
+                (1.0 - self.config.bias_alpha) * self.gps_bias_m
+                + self.config.bias_alpha * residual
+            )
         self.gps_bias_m = max(-self.config.max_bias_m, min(self.config.max_bias_m, next_bias))
         return self.gps_bias_m
 
