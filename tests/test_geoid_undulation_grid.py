@@ -21,6 +21,16 @@ def test_hae_msl_roundtrip() -> None:
     assert g.msl_to_hae_m(40.5, 28.5, msl) == pytest.approx(138.0)
 
 
+def test_undulation_snaps_grid_ratio_an_ulp_off_an_integer() -> None:
+    values = [10.0 * row for row in range(6) for _col in range(2)]
+    g = GeoidUndulationGrid.from_sequence(0.0, 0.0, 0.1, 6, 2, values)
+    assert g.undulation_m(0.3, 0.0) == 30.0
+    assert g.undulation_m(0.1 + 0.1 + 0.1, 0.0) == 30.0
+    assert g.undulation_m(0.2, 0.0) == 20.0
+    assert g.undulation_m(0.25, 0.0) == 25.0
+    assert g.undulation_m(0.4, 0.0) == 40.0
+
+
 def test_validation_and_bounds_errors() -> None:
     with pytest.raises(ValueError):
         GeoidUndulationGrid.from_sequence(0.0, 0.0, 1.0, 1, 2, [0.0, 0.0])
