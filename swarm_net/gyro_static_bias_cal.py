@@ -72,6 +72,9 @@ class GyroStaticBiasCal:
         ys = [sample[1] for sample in self._window]
         if min(ys) == max(ys):
             mean = (mean[0], min(ys), mean[2])
+        zs = [sample[2] for sample in self._window]
+        if min(zs) == max(zs):
+            mean = (mean[0], mean[1], min(zs))
         if len(self._window) >= 2:
             var = [sum((x[i] - mean[i]) ** 2 for x in self._window) / n for i in range(3)]
             if any(v > self.config.max_variance for v in var):
