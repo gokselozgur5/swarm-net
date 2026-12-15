@@ -89,3 +89,21 @@ def test_terrain_map_rejects_invalid_resolution_and_non_finite_coords() -> None:
             raise AssertionError(f"Expected ValueError for ({bx}, {by})")
         except ValueError:
             pass
+
+
+def test_filter_rejects_particle_weight_at_or_below_weight_floor() -> None:
+    terrain = TerrainMap([[0.0, 0.0], [0.0, 0.0]])
+
+    def run_update(weight: float) -> tuple[float, float, float]:
+        f = TerrainNavFilter(terrain, 0.0, 0.0, init_std=0.0, num_particles=2, seed=0)
+        f.particles = [[0.0, 0.0, weight], [10.0, 0.0, 0.0]]
+        f.update(0.0, 0.0, 1.0)
+        return f.estimate()
+
+    assert run_update(0.0) == (5.0, 0.0, 5.0)
+
+    with pytest.raises(ValueError, match="particle weight must exceed 1e-12"):
+        run_update(1e-12)
+
+    assert run_update(1.000001e-12) == (0.0, 0.0, 0.0)
+    assert run_update(1e-11) == (0.0, 0.0, 0.0)
