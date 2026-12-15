@@ -43,3 +43,11 @@ def test_wrap_pi_next_below_minus_pi() -> None:
     wrapped = wrap_pi(below)
     assert -math.pi <= wrapped < math.pi
     assert wrap_pi(-math.pi) == -math.pi
+
+
+def test_zero_crosstrack_keeps_path_angle() -> None:
+    guidance = IlosGuidance(LosGuidanceConfig(lookahead_m=10.0))
+    assert guidance.step(0.0, 0.1, 1.0) == 0.1
+    assert guidance.step(0.0, -0.1, 1.0) == -0.1
+    assert guidance.step(0.0, math.pi, 1.0) == -math.pi
+    assert guidance.step(1.0, 0.0, 1.0) != 0.0
