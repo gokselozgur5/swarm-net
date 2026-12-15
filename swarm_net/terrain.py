@@ -6,6 +6,17 @@ import math
 from dataclasses import dataclass
 
 
+def _snap(ratio: float) -> float:
+    whole = math.floor(ratio)
+    nxt = whole + 1.0
+    if 0.0 < nxt - ratio <= 1e-9:
+        ratio = nxt
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    return ratio
+
+
 @dataclass(frozen=True)
 class ElevationGrid:
     """2D Digital Elevation Model (DEM) with bilinear interpolation."""
@@ -38,6 +49,7 @@ class ElevationGrid:
         cols = len(self.elevations[0])
         gx = min(max((x - self.origin_x) / self.cell_size, 0.0), cols - 1.0)
         gy = min(max((y - self.origin_y) / self.cell_size, 0.0), rows - 1.0)
+        gx, gy = _snap(gx), _snap(gy)
         x0, y0 = int(gx), int(gy)
         x1, y1 = min(x0 + 1, cols - 1), min(y0 + 1, rows - 1)
         tx, ty = gx - x0, gy - y0
