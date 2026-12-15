@@ -74,6 +74,8 @@ def analyze_pack(
     weakest_idx = voltages_v.index(min_v)
     delta_v = max_v - min_v
     mean_v = sum(voltages_v) / len(voltages_v)
+    if min_v == max_v:
+        mean_v = min_v
     if ir_mohm is not None:
         min_ir = min(ir_mohm)
         max_ir_drift_ratio = (max(ir_mohm) - min_ir) / min_ir
