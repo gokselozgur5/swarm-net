@@ -137,6 +137,8 @@ def estimate_catenary_and_tension(
     chord = state.anchor.distance_to(state.drone_pos)
     if chord < 1e-6:
         raise ValueError("chord must be at least 1e-6")
+    if chord <= 1e-6:
+        raise ValueError("chord must exceed 1e-6")
     horiz = math.hypot(state.drone_pos.x - state.anchor.x, state.drone_pos.y - state.anchor.y)
     dz = state.drone_pos.z - state.anchor.z
     elev_rad = math.atan2(dz, horiz)
