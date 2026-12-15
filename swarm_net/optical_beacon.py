@@ -391,6 +391,8 @@ def _solve_ray_intersection(
     if is_3d:
         return Vec3(center[0] + sol[0], center[1] + sol[1], center[2] + sol[2])
     mean_z = sum(o.confidence * o.observer_pos.z for o in observations) / total_w
+    if all(o.confidence == observations[0].confidence for o in observations):
+        mean_z = sum(o.observer_pos.z for o in observations) / len(observations)
     return Vec3(center[0] + sol[0], center[1] + sol[1], mean_z)
 
 
