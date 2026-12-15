@@ -16,6 +16,7 @@ from swarm_net.optical_beacon import (
     decode_strobe_stream,
     encode_strobe_samples,
     triangulate_bearings,
+    validate_bearing_observation,
 )
 
 
@@ -57,6 +58,28 @@ def test_bearing_to_unit_vector_rejects_elevation_inside_half_pi_slop() -> None:
         bearing_to_unit_vector(0.0, limit)
     with pytest.raises(ValueError, match=r"elevation_rad must lie within \[-pi/2, pi/2\]"):
         bearing_to_unit_vector(0.0, next_el)
+
+
+def test_validate_bearing_observation_rejects_elevation_inside_half_pi_slop() -> None:
+    half = 0.5 * math.pi
+    limit = half + 1e-9
+    next_el = math.nextafter(limit, 3.0)
+
+    def obs(el: float) -> BearingObservation:
+        return BearingObservation("cam", Vec3(0.0, 0.0, 0.0), 0.0, el, 1.0)
+
+    validate_bearing_observation(obs(0.0))
+    validate_bearing_observation(obs(half))
+    with pytest.raises(
+        ValueError,
+        match="bearing observation from 'cam' elevation must not pass pi/2",
+    ):
+        validate_bearing_observation(obs(limit))
+    with pytest.raises(
+        ValueError,
+        match="bearing observation from 'cam' elevation out of range",
+    ):
+        validate_bearing_observation(obs(next_el))
 
 
 def test_strobe_encode_decode_ir_and_visible() -> None:
