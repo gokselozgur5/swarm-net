@@ -106,3 +106,14 @@ def test_vertical_accel_below_point_one_g_is_rejected() -> None:
     ):
         accel_enu_to_body_tilt(Vec3(0.2, 0.0, -9.80665), yaw_rad=0.0)
 
+
+def test_accel_enu_to_body_tilt_rejects_cosine_inside_thrust_floor() -> None:
+    g = 9.80665
+    accel = Vec3(1e6, 0.0, 0.0)
+    thirty = accel_enu_to_body_tilt(accel, 0.0, g, max_tilt_rad=math.radians(30.0))
+    assert thirty[2] == 1.1547005383792515 and thirty[3] is True
+    near = accel_enu_to_body_tilt(accel, 0.0, g, max_tilt_rad=1.5697963266282298)
+    assert near[2] == 999.9999999998881 and near[3] is True
+    with pytest.raises(ValueError, match="tilt cosine must reach 1e-3"):
+        accel_enu_to_body_tilt(accel, 0.0, g, max_tilt_rad=1.56979632662823)
+
