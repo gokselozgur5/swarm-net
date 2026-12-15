@@ -70,3 +70,35 @@ def test_rate_residual_floor_rejects_at_or_below_1e_12() -> None:
     assert r_big.position == 1.0
     assert r_big.rate_saturated is True
     assert r_big.sat_duration_s == 1.0
+
+
+def test_position_residual_floor_rejects_at_or_below_1e_12() -> None:
+    cfg = ServoSlewConfig(0.0, 10.0, 1.0, 1.0)
+
+    def step_eps(eps: float) -> None:
+        lim = ServoSlewLimiter(cfg, 0.0)
+        lim.step(10.0 + eps, 1.0)
+
+    s0 = ServoSlewLimiter(cfg, 0.0)
+    r0 = s0.step(10.0, 1.0)
+    assert r0.position == 1.0
+    assert r0.rate_saturated is True
+    assert r0.pos_saturated is False
+    assert r0.sat_duration_s == 1.0
+
+    with pytest.raises(ValueError, match="position residual must exceed 1e-12"):
+        step_eps(9.992007221626409e-13)
+
+    s_hi = ServoSlewLimiter(cfg, 0.0)
+    r_hi = s_hi.step(10.0 + 9.992007221626498e-13, 1.0)
+    assert r_hi.position == 1.0
+    assert r_hi.rate_saturated is True
+    assert r_hi.pos_saturated is True
+    assert r_hi.sat_duration_s == 1.0
+
+    s_big = ServoSlewLimiter(cfg, 0.0)
+    r_big = s_big.step(10.0 + 1e-11, 1.0)
+    assert r_big.position == 1.0
+    assert r_big.rate_saturated is True
+    assert r_big.pos_saturated is True
+    assert r_big.sat_duration_s == 1.0
