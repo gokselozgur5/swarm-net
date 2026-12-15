@@ -105,6 +105,8 @@ def analyze_cell_imbalance(
     min_v = cell_voltages_v[min_idx]
     max_v = max(cell_voltages_v)
     mean_v = sum(cell_voltages_v) / len(cell_voltages_v)
+    if min_v == max_v:
+        mean_v = min_v
     delta_v = max_v - min_v
     return CellImbalanceReport(
         min_cell_v=min_v,
