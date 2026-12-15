@@ -25,6 +25,14 @@ def test_angle_wrappers_and_input_validation() -> None:
         validate_geomagnetic_inputs(0.0, 0.0, 0.0, 2025.0, bad_coeff)
 
 
+def test_in_range_magnetic_wrap_stays_exact() -> None:
+    assert wrap_deg_180(0.1) == 0.1
+    assert wrap_deg_180(-0.1) == -0.1
+    assert wrap_deg_180(180.0) == -180.0
+    assert wrap_deg_180(-180.0) == -180.0
+    assert wrap_deg_180(0.1 + 360.0) != 0.1
+
+
 def test_longitude_rejects_outside_closed_180() -> None:
     for lon in (180.0, -180.0):
         validate_geomagnetic_inputs(0.0, lon, 0.0, 2025.0, DEFAULT_DIPOLE_MODEL)
