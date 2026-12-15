@@ -218,3 +218,26 @@ def test_subthreshold_positive_segment_is_rejected() -> None:
     with pytest.raises(ValueError, match="segment length must exceed 1e-9"):
         plan(1e-9)
 
+
+def test_plan_parallel_track_drops_extra_track_past_integer() -> None:
+    triple_tenth = 0.1 + 0.1 + 0.1
+    cases = [
+        (triple_tenth, 5, 6),
+        (0.3, 5, 6),
+        (0.1, 1, 2),
+        (0.2, 3, 4),
+    ]
+    for height, leg_count, waypoint_count in cases:
+        spec = SweepSpec(
+            Vec3(0.0, 0.0, 0.0),
+            1.0,
+            height,
+            0.1,
+            10.0,
+            altitude_m=0.0,
+            overlap_ratio=0.0,
+        )
+        plan = plan_parallel_track(spec)
+        assert len(plan.legs) == leg_count
+        assert len(plan.waypoints) == waypoint_count
+
