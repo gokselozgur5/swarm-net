@@ -110,6 +110,27 @@ def test_energy_kpis_uses_finite_readings_without_normalizing_in_place():
     assert rows[0].battery is reading and rows[0].alive is flag
 
 
+def test_compute_energy_kpis_reports_equal_battery() -> None:
+    ten_at_01 = [
+        DroneState(f"d{i}", Vec3(0.0, 0.0, 0.0), battery=0.1, alive=True) for i in range(10)
+    ]
+    assert compute_energy_kpis(ten_at_01) == (0.1, 0.1)
+
+    ten_at_37 = [
+        DroneState(f"d{i}", Vec3(0.0, 0.0, 0.0), battery=3.7, alive=True) for i in range(10)
+    ]
+    assert compute_energy_kpis(ten_at_37) == (3.7, 3.7)
+
+    one_at_01 = [DroneState("d0", Vec3(0.0, 0.0, 0.0), battery=0.1, alive=True)]
+    assert compute_energy_kpis(one_at_01) == (0.1, 0.1)
+
+    mixed = [
+        DroneState("a", Vec3(0.0, 0.0, 0.0), battery=0.1, alive=True),
+        DroneState("b", Vec3(0.0, 0.0, 0.0), battery=0.2, alive=True),
+    ]
+    assert compute_energy_kpis(mixed) == (0.15000000000000002, 0.1)
+
+
 def test_battery_reading_factory_builds_a_scalar_observation():
     reading = [(50.0,)]
     row = DroneState.from_battery_reading("sample", Vec3(0, 0, 0), reading)
