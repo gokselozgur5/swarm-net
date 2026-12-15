@@ -58,7 +58,11 @@ def update_adaptive_noise(
     validate_config(cfg)
     if not math.isfinite(nis) or nis < 0.0:
         raise ValueError("nis must be finite and >= 0")
-    state.ema_nis = cfg.alpha * nis + (1.0 - cfg.alpha) * state.ema_nis
+    prev_ema_nis = state.ema_nis
+    if nis == prev_ema_nis:
+        state.ema_nis = nis
+    else:
+        state.ema_nis = cfg.alpha * nis + (1.0 - cfg.alpha) * prev_ema_nis
     ratio = state.ema_nis / cfg.nominal_nis
     state.r_scale = max(cfg.min_scale, min(cfg.max_scale, ratio))
     state.q_scale = max(cfg.min_scale, min(cfg.max_scale, math.sqrt(ratio)))
