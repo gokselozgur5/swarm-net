@@ -113,7 +113,9 @@ class AirspaceManager:
         if not math.isfinite(max_shift) or max_shift < 0:
             raise ValueError("max_shift must be finite and non-negative")
         shift = 0.0
-        while shift <= max_shift:
+        while shift <= max_shift + 1e-9:
+            if max_shift < shift <= max_shift + 1e-9:
+                shift = max_shift
             candidate = Corridor4D(
                 start=corridor.start,
                 end=corridor.end,
