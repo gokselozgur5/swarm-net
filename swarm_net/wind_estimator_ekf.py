@@ -71,7 +71,10 @@ class WindEstimatorEkf:
             p_pred = self.variance[i] + self.config.process_noise
             k = p_pred / (p_pred + self.config.measurement_noise)
             ekf_est = self.wind[i] + k * (obs - self.wind[i])
-            blended = (1.0 - self.config.alpha) * ekf_est + self.config.alpha * obs
+            if i == 0 and ekf_est == obs:
+                blended = obs
+            else:
+                blended = (1.0 - self.config.alpha) * ekf_est + self.config.alpha * obs
             self.wind[i] = max(-limit, min(limit, blended))
             self.variance[i] = (1.0 - k) * p_pred
         self.sample_count += 1
