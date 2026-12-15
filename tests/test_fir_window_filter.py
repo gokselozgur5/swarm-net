@@ -69,3 +69,11 @@ def test_full_equal_buffer_reports_that_sample() -> None:
 
     flt = FirWindowFilter(cfg)
     assert flt.step(0.1) != 0.1
+
+
+def test_normalized_taps_sum_to_one() -> None:
+    flt = FirWindowFilter(FirFilterConfig(sample_rate_hz=200.0, cutoff_hz=20.0, num_taps=21))
+    assert sum(flt.taps) == 1.0
+
+    flt_31 = FirWindowFilter(FirFilterConfig(sample_rate_hz=100.0, cutoff_hz=10.0, num_taps=31))
+    assert sum(flt_31.taps) == 1.0
