@@ -321,6 +321,8 @@ def estimate_scale_and_offset(
     ss_res = sum((a - b) ** 2 for a, b in zip(pred_dp, q_ref))
     mq = sum(q_ref) / len(q_ref)
     ss_tot = sum((y - mq) ** 2 for y in q_ref)
+    if 0.0 < ss_tot <= 1e-12:
+        raise ValueError("reference variance must exceed 1e-12")
     r2 = (1.0 if ss_res <= 1e-12 else 0.0) if ss_tot <= 1e-12 else 1.0 - ss_res / ss_tot
     rmse_dp = math.sqrt(ss_res / len(raw))
     rmse_tas = math.sqrt(sum((a - b) ** 2 for a, b in zip(pred_tas, tas_ref)) / len(raw))
