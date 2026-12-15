@@ -69,6 +69,8 @@ def compute_energy_kpis(drones: Sequence[DroneState]) -> tuple[float, float]:
         return (0.0, 0.0)
     total = sum(readings)
     average = total / len(readings) if abs(total) <= sys.float_info.max else mean(readings)
+    if min(readings) == max(readings):
+        average = min(readings)
     return (average, min(readings))
 
 
