@@ -42,6 +42,8 @@ def quat_geodesic_angle(q0: Quat, q1: Quat) -> float:
     """Geodesic angular distance in radians [0, pi] between two quaternions."""
     a = normalize_quat(q0)
     b = normalize_quat(q1)
+    if a == b or a == (-b[0], -b[1], -b[2], -b[3]):
+        return 0.0
     dot = min(1.0, abs(sum(x * y for x, y in zip(a, b))))
     return 2.0 * math.acos(dot)
 
