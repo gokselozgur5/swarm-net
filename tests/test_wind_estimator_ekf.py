@@ -103,3 +103,40 @@ def test_equal_north_wind_stays_exact() -> None:
     est.wind = [0.0, 0.1, 0.0]
     res = est.update(sample_mismatch)
     assert res == (0.0, 0.1774193548387097, 0.0)
+
+
+def test_equal_vertical_wind_stays_exact() -> None:
+    sample_at_rest = WindSample(
+        ground_vel=(0.0, 0.0, 0.1),
+        airspeed=0.0,
+        heading_rad=0.0,
+        pitch_rad=0.0,
+    )
+    est = WindEstimatorEkf(WindConfig(alpha=0.3))
+    est.wind = [0.0, 0.0, 0.1]
+    for _ in range(10):
+        res = est.update(sample_at_rest)
+    assert res == (0.0, 0.0, 0.1)
+
+    sample_half = WindSample(
+        ground_vel=(0.0, 0.0, 0.5),
+        airspeed=0.0,
+        heading_rad=0.0,
+        pitch_rad=0.0,
+    )
+    est = WindEstimatorEkf(WindConfig(alpha=0.3))
+    est.wind = [0.0, 0.0, 0.5]
+    for _ in range(10):
+        res = est.update(sample_half)
+    assert res == (0.0, 0.0, 0.5)
+
+    sample_mismatch = WindSample(
+        ground_vel=(0.0, 0.0, 0.2),
+        airspeed=0.0,
+        heading_rad=0.0,
+        pitch_rad=0.0,
+    )
+    est = WindEstimatorEkf(WindConfig(alpha=0.3))
+    est.wind = [0.0, 0.0, 0.1]
+    res = est.update(sample_mismatch)
+    assert res == (0.0, 0.0, 0.1774193548387097)
