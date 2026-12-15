@@ -15,6 +15,7 @@ from swarm_net.gimbal_stabilizer import (
     compensate_body_attitude,
     compute_enu_look_at,
     shortest_angle_diff_rad,
+    step_slew_axis,
     wrap_angle_rad,
 )
 from swarm_net.models import Vec3
@@ -132,6 +133,15 @@ def test_gimbal_stabilizer_horizon_and_target_track() -> None:
     assert track.world_pointing.yaw_rad == pytest.approx(-math.pi / 4.0, abs=1e-4)
     assert track.world_pointing.pitch_rad < 0.0
     assert stab.reset() == GimbalAngles()
+
+
+def test_step_slew_axis_rejects_step_inside_rate_slop() -> None:
+    assert step_slew_axis(0.0, 0.0, 1.0, 1.0) == (0.0, False)
+    assert step_slew_axis(0.0, 1.0, 1.0, 1.0) == (1.0, False)
+    with pytest.raises(ValueError, match="slew step must exceed the rate limit"):
+        step_slew_axis(0.0, 1.000000001, 1.0, 1.0)
+    assert step_slew_axis(0.0, 1.0000000010000003, 1.0, 1.0) == (1.0, True)
+    assert step_slew_axis(0.0, 2.0, 1.0, 1.0) == (1.0, True)
 
 
 def test_clamp_with_flag_rejects_non_finite_bounds() -> None:
