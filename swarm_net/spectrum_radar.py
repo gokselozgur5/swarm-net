@@ -115,6 +115,9 @@ def estimate_noise_floor(powers_dbm: Sequence[float], quantile: float = 0.25) ->
         raise ValueError("quantile must be in (0, 0.9]")
     ordered = sorted(powers_dbm)
     pos = quantile * (len(ordered) - 1)
+    whole = math.floor(pos)
+    if whole < pos <= whole + 1e-9:
+        pos = whole
     lo = int(math.floor(pos))
     hi = int(math.ceil(pos))
     frac = pos - lo
