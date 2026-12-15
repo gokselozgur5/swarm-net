@@ -36,6 +36,21 @@ def test_geodesic_angle_and_slew_step() -> None:
     assert math.isclose(quat_geodesic_angle(done, q1), 0.0, abs_tol=1e-9)
 
 
+def test_equal_quaternion_stays_normalized() -> None:
+    q = (0.1, 0.2, 0.3, 0.4)
+    assert quat_slerp(q, q, 0.3) == normalize_quat(q)
+    other = (0.2, 0.1, 0.0, 0.9)
+    mixed = quat_slerp(q, other, 0.5)
+    assert mixed != normalize_quat(q)
+    assert mixed != normalize_quat(other)
+    assert quat_slerp((1.0, 0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0), 0.3) == (
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+    )
+
+
 def test_guards_reject_invalid_inputs() -> None:
     q0 = (1.0, 0.0, 0.0, 0.0)
     with pytest.raises(ValueError):
