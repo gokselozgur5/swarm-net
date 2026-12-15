@@ -81,6 +81,8 @@ def angular_distance_rad(u: Vec3, v: Vec3) -> float:
     """Return great-circle angle in [0, pi] between two unit vectors."""
     if not all(math.isfinite(c) for c in (u[0], u[1], u[2], v[0], v[1], v[2])):
         raise ValueError("vectors must be finite")
+    if u == v:
+        return 0.0
     dot = max(-1.0, min(1.0, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]))
     return math.acos(dot)
 
