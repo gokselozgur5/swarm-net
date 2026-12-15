@@ -27,7 +27,13 @@ class EdfTask:
 
 def cpu_utilization(tasks: Sequence[EdfTask]) -> float:
     """Compute total CPU utilization U = sum(wcet_i / period_i)."""
-    return sum(t.wcet / t.period for t in tasks)
+    if not tasks:
+        return 0.0
+    ratios = [t.wcet / t.period for t in tasks]
+    total = sum(ratios)
+    if min(ratios) == max(ratios):
+        total = min(ratios) * len(ratios)
+    return total
 
 
 def is_edf_schedulable(tasks: Sequence[EdfTask]) -> bool:
