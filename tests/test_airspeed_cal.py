@@ -47,6 +47,16 @@ def test_atmospheric_density_sound_and_isa_profile() -> None:
     assert p15k < p5k and math.isclose(t15k, -56.5, abs_tol=1e-6)
 
 
+def test_sea_level_pressure_density_is_the_constant() -> None:
+    assert air_density_from_pressure_temp(ISA_SEA_LEVEL_PRESSURE_PA, 15.0) == (
+        ISA_SEA_LEVEL_DENSITY_KG_M3
+    )
+    assert air_density_from_pressure_temp(100000.0, 15.0) != ISA_SEA_LEVEL_DENSITY_KG_M3
+    assert air_density_from_pressure_temp(ISA_SEA_LEVEL_PRESSURE_PA, 16.0) != (
+        ISA_SEA_LEVEL_DENSITY_KG_M3
+    )
+
+
 def test_dp_ias_cas_roundtrips_and_position_error() -> None:
     assert dp_to_ias(-15.0) == 0.0 and dp_to_cas(0.0) == 0.0
     for speed in (12.0, 28.0, 65.0, 120.0):
