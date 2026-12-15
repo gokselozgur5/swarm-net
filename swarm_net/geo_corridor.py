@@ -303,6 +303,8 @@ def suggest_time_shift(
         return ShiftSuggestion(kind="none", corridor=corridor)
     dt = step_s
     while dt <= max_shift_s + 1e-9:
+        if max_shift_s < dt <= max_shift_s + 1e-9:
+            raise ValueError("time shift must not pass the maximum")
         cand = shift_corridor_time(corridor, dt)
         if not manager.find_conflicts(cand, clearance_m=clearance_m):
             return ShiftSuggestion(kind="time", corridor=cand, time_shift_s=dt)
