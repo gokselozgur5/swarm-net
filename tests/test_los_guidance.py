@@ -181,6 +181,31 @@ def test_pn_intercept_rejects_pursuer_speed_at_or_below_eps() -> None:
     assert cmd.closing_speed_mps == 1e-6
 
 
+def test_pn_intercept_rejects_closing_speed_at_or_below_eps() -> None:
+    pursuer_vel = Vec3(1.0, 0.0, 0.0)
+    target_pos = Vec3(10.0, 0.0, 0.0)
+
+    cmd = pn_intercept_guidance(Vec3(0.0, 0.0, 0.0), pursuer_vel, target_pos, Vec3(1.0, 0.0, 0.0))
+    assert cmd.velocity_cmd.x == 12.0
+    assert cmd.accel_cmd.x == 10.0
+    assert cmd.closing_speed_mps == 0.0
+
+    c_bad = 1.0000000272292196e-09
+    with pytest.raises(ValueError, match="closing speed must exceed 1e-9"):
+        pn_intercept_guidance(Vec3(0.0, 0.0, 0.0), pursuer_vel, target_pos, Vec3(1.0 - c_bad, 0.0, 0.0))
+
+    c_ok = 1.0000000272292198e-09
+    cmd = pn_intercept_guidance(Vec3(0.0, 0.0, 0.0), pursuer_vel, target_pos, Vec3(1.0 - c_ok, 0.0, 0.0))
+    assert cmd.velocity_cmd.x == 12.0
+    assert cmd.accel_cmd.x == 0.0
+    assert cmd.closing_speed_mps == 1.000000082740371e-09
+
+    cmd = pn_intercept_guidance(Vec3(0.0, 0.0, 0.0), pursuer_vel, target_pos, Vec3(1.0 - 1e-6, 0.0, 0.0))
+    assert cmd.velocity_cmd.x == 12.0
+    assert cmd.accel_cmd.x == 0.0
+    assert cmd.closing_speed_mps == 1.0000000000287557e-06
+
+
 def test_stopped_pursuer_on_collision_course_accelerates() -> None:
     cmd = pn_intercept_guidance(
         Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0),
