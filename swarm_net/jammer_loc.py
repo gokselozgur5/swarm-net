@@ -45,19 +45,27 @@ def localize_jammer(
             rows.append((m.x, m.y, m.x**2 + m.y**2 - di**2, m.weight))
     if len(rows) < 3:
         raise ValueError("At least 3 positive-weight measurements are required for localization")
-    total_w = sum(w for _, _, _, w in rows)
-    mean_x = sum(w * x for x, _, _, w in rows) / total_w
-    mean_y = sum(w * y for _, y, _, w in rows) / total_w
-    mean_c = sum(w * c for _, _, c, w in rows) / total_w
+    all_equal_weight = len({w for *_, w in rows}) == 1
+    if all_equal_weight:
+        n = float(len(rows))
+        mean_x = sum(x for x, _, _, _ in rows) / n
+        mean_y = sum(y for _, y, _, _ in rows) / n
+        mean_c = sum(c for _, _, c, _ in rows) / n
+    else:
+        total_w = sum(w for _, _, _, w in rows)
+        mean_x = sum(w * x for x, _, _, w in rows) / total_w
+        mean_y = sum(w * y for _, y, _, w in rows) / total_w
+        mean_c = sum(w * c for _, _, c, w in rows) / total_w
     a11 = a12 = a22 = b1 = b2 = 0.0
     for x, y, c, w in rows:
+        coeff = 1.0 if all_equal_weight else w
         ax, ay = 2.0 * (x - mean_x), 2.0 * (y - mean_y)
         rhs = c - mean_c
-        a11 += w * ax * ax
-        a12 += w * ax * ay
-        a22 += w * ay * ay
-        b1 += w * ax * rhs
-        b2 += w * ay * rhs
+        a11 += coeff * ax * ax
+        a12 += coeff * ax * ay
+        a22 += coeff * ay * ay
+        b1 += coeff * ax * rhs
+        b2 += coeff * ay * rhs
     det = a11 * a22 - a12 * a12
     if abs(det) < 1e-9:
         raise ValueError("Measurements are collinear or degenerate")
