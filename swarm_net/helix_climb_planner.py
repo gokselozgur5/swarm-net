@@ -62,7 +62,11 @@ def plan_helix_climb(
         return HelixClimbPlan(0, config.radius_m, 0.0, 0.0, 0.0)
     circumference = math.tau * config.radius_m
     max_dz_per_turn = circumference * math.tan(config.max_climb_angle_rad)
-    full_turns = max(1, math.ceil(abs(delta_z) / max_dz_per_turn))
+    ratio = abs(delta_z) / max_dz_per_turn
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    full_turns = max(1, math.ceil(ratio))
     vertical_pitch_m = delta_z / full_turns
     climb_angle_rad = math.atan(vertical_pitch_m / circumference)
     arc_length_m = math.hypot(circumference * full_turns, delta_z)
