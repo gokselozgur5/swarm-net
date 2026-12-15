@@ -75,6 +75,8 @@ class WindEstimatorEkf:
                 blended = obs
             elif i == 1 and ekf_est == obs:
                 blended = obs
+            elif i == 2 and ekf_est == obs:
+                blended = obs
             else:
                 blended = (1.0 - self.config.alpha) * ekf_est + self.config.alpha * obs
             self.wind[i] = max(-limit, min(limit, blended))
