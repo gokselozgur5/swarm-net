@@ -61,3 +61,25 @@ def test_rejects_pure_pursuit_segment_at_or_below_length_squared_floor() -> None
 
     with pytest.raises(ValueError, match="segment length squared must exceed 1e-12"):
         compute_pure_pursuit(pos, 0.0, 0.0, [base, (2.0 + 9.999999999177332e-07, 0.0)])
+
+
+def test_pure_pursuit_rejects_distance_inside_floor() -> None:
+    pos = (0.0, 0.0)
+    heading = 0.0
+    speed = 1.0
+    cfg = PurePursuitConfig()
+
+    cmd = compute_pure_pursuit(pos, heading, speed, [(0.0, 0.0)], cfg)
+    assert cmd.curvature_rad_per_m == 0.0
+    assert cmd.yaw_rate_rad_s == 0.0
+
+    with pytest.raises(ValueError, match="lookahead distance squared must exceed 1e-12"):
+        compute_pure_pursuit(pos, heading, speed, [(0.0, 1e-6)], cfg)
+
+    cmd = compute_pure_pursuit(pos, heading, speed, [(0.0, 1.0000000000000002e-06)], cfg)
+    assert cmd.curvature_rad_per_m == 1.0
+    assert cmd.yaw_rate_rad_s == 1.0
+
+    cmd = compute_pure_pursuit(pos, heading, speed, [(0.0, 1.0)], cfg)
+    assert cmd.curvature_rad_per_m == 1.0
+    assert cmd.yaw_rate_rad_s == 1.0
