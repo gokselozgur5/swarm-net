@@ -46,6 +46,8 @@ def _circle_segment_intersection(c: Point2D, r: float, a: Point2D, b: Point2D) -
     dx, dy = b[0] - a[0], b[1] - a[1]
     fx, fy = a[0] - c[0], a[1] - c[1]
     aa = dx * dx + dy * dy
+    if 0.0 < aa <= 1e-12:
+        raise ValueError("segment length squared must exceed 1e-12")
     if aa <= 1e-12:
         return None
     bb = 2.0 * (fx * dx + fy * dy)
