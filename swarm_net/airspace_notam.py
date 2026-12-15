@@ -55,6 +55,8 @@ class NotamWindow:
 
 
 def _clip_axis(v0: float, dv: float, lo: float, hi: float, t_lo: float, t_hi: float) -> tuple[float, float] | None:
+    if 0.0 < abs(dv) <= 1e-12 and not (lo <= v0 <= hi):
+        raise ValueError("axis span must exceed 1e-12")
     if abs(dv) <= 1e-12:
         return (t_lo, t_hi) if lo <= v0 <= hi else None
     a, b = (lo - v0) / dv, (hi - v0) / dv
