@@ -103,6 +103,14 @@ class CBFSafetyFilter:
         ceil_rhs = -cfg.alpha * (cfg.max_altitude - pos[2])
         if ceil_rhs - 1e-6 <= -u[2] < ceil_rhs:
             raise ValueError("ceiling rate must reach the barrier")
+        for nbr in neighbors or []:
+            diff = _sub(pos, nbr)
+            h = _norm_sq(diff) - cfg.min_separation * cfg.min_separation
+            normal = (2.0 * diff[0], 2.0 * diff[1], 2.0 * diff[2])
+            sep_rhs = -cfg.alpha * h
+            sep_dot = _dot(normal, u)
+            if sep_rhs - 1e-6 <= sep_dot < sep_rhs:
+                raise ValueError("separation rate must reach the barrier")
         constraints: list[tuple[Vec3, float]] = []
         for obs in obstacles or []:
             diff = _sub(pos, obs.center)
