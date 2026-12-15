@@ -117,3 +117,16 @@ def test_filter_rejects_particle_weight_at_or_below_weight_floor() -> None:
 
     assert run_update(1.000001e-12) == (0.0, 0.0, 0.0)
     assert run_update(1e-11) == (0.0, 0.0, 0.0)
+
+
+def test_estimate_reports_equal_particle_x() -> None:
+    terrain = TerrainMap([[0.0]], resolution=1.0)
+    filt = TerrainNavFilter(terrain, init_x=0.0, init_y=0.0, num_particles=1)
+    filt.particles = [[1.0, 0.0, 0.1]] * 10
+    assert filt.estimate()[0] == 1.0
+    filt.particles = [[3.7, 0.0, 0.1]] * 10
+    assert filt.estimate()[0] == 3.7
+    filt.particles = [[0.1, 0.0, 1.0]]
+    assert filt.estimate()[0] == 0.1
+    filt.particles = [[0.1, 0.0, 0.5], [0.2, 0.0, 0.5]]
+    assert filt.estimate()[0] == 0.15000000000000002
