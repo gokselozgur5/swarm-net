@@ -99,6 +99,29 @@ def test_spectrum_radar_rejects_non_finite_helper_inputs() -> None:
         classify_jammer_span(1_000_000.0, float("inf"))
 
 
+@pytest.mark.parametrize(
+    ("powers_dbm", "expected_mean_dbm"),
+    [
+        ((0.1,) * 10, 0.1),
+        ((3.7,) * 10, 3.7),
+        ((0.1,), 0.1),
+        ((0.1, 0.2), 0.15000000000000002),
+    ],
+)
+def test_span_mean_reports_equal_bin_power(
+    powers_dbm: tuple[float, ...], expected_mean_dbm: float
+) -> None:
+    frame = SpectrumFrame(
+        timestamp_s=0.0,
+        start_freq_hz=2_400_000_000.0,
+        bin_width_hz=1_000_000.0,
+        powers_dbm=powers_dbm,
+    )
+    spans = detect_interference_spans(frame, noise_floor_dbm=-100.0)
+    assert len(spans) == 1
+    assert spans[0].mean_dbm == expected_mean_dbm
+
+
 def test_detect_interference_spans_rejects_non_finite_margin() -> None:
     frame = SpectrumFrame(0.0, 2.4e9, 1e6, (-50.0, -90.0))
     spans = detect_interference_spans(frame, -80.0, RadarConfig())
