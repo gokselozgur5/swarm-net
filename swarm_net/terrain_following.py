@@ -102,7 +102,11 @@ def sample_lookahead_profile(
         raise ValueError("ground speed must exceed 1e-6")
     ux, uy = (vel.x / speed, vel.y / speed) if speed > 1e-6 else (math.cos(heading_rad), math.sin(heading_rad))
     horizon = max(cfg.min_lookahead_m, min(cfg.max_lookahead_m, speed * cfg.lookahead_time_s))
-    steps = max(1, int(math.ceil(horizon / cfg.sample_step_m)))
+    ratio = horizon / cfg.sample_step_m
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    steps = max(1, int(math.ceil(ratio)))
     samples_list: list[ElevationSample] = []
     for i in range(steps + 1):
         d = min(horizon, i * cfg.sample_step_m)
