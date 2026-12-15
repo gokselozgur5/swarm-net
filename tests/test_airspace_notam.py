@@ -147,3 +147,17 @@ def test_climb_offset_below_two_metres_is_rejected() -> None:
         assert adv.waypoints == waypoints
     with pytest.raises(ValueError, match="climb offset must be at least 2"):
         wide_guard.advise_reroute((0.0, 0.0, 10.0), (100.0, 0.0, 10.0), t_start=5.0, detour_step_m=9.0)
+
+
+def test_horizontal_span_at_or_below_one_e_minus_nine() -> None:
+    g = NotamAirspaceGuard(0.0)
+    g.add_notam(NotamZone("z", TfrCylinder(1000, 1000, 1, 0, 10), NotamWindow(0, 10)))
+
+    def first_lateral_wp(dx: float) -> tuple[float, float, float]:
+        return g._detour_options((0.0, 0.0, 0.0), (dx, 0.0, 10.0), ("z",), 25.0)[0][1][0]
+
+    assert first_lateral_wp(0.0) == (25.0, 0.0, 5.0)
+    with pytest.raises(ValueError, match="horizontal span must exceed 1e-9"):
+        g._detour_options((0.0, 0.0, 0.0), (1e-9, 0.0, 10.0), ("z",), 25.0)
+    assert first_lateral_wp(1.000001e-9) == (5.000005e-10, 25.0, 5.0)
+    assert first_lateral_wp(1e-8) == (5e-09, 25.0, 5.0)
