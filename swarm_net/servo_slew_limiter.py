@@ -54,8 +54,11 @@ class ServoSlewLimiter:
             raise ValueError("rate residual must exceed 1e-12")
         rate_sat = residual > 1e-12
         next_pos = max(c.min_deflection, min(c.max_deflection, self._state.position + limited_delta))
+        pos_residual = abs(target - clamped_target)
+        if 0.0 < pos_residual <= 1e-12:
+            raise ValueError("position residual must exceed 1e-12")
         pos_sat = (
-            abs(target - clamped_target) > 1e-12
+            pos_residual > 1e-12
             or (next_pos <= c.min_deflection + 1e-12 and target <= c.min_deflection)
             or (next_pos >= c.max_deflection - 1e-12 and target >= c.max_deflection)
         )
