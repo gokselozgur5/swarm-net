@@ -79,5 +79,7 @@ def compute_pure_pursuit(pos: Point2D, heading_rad: float, speed_mps: float, pat
     dx, dy = target[0] - pos[0], target[1] - pos[1]
     dist_sq = dx * dx + dy * dy
     local_y = -math.sin(heading_rad) * dx + math.cos(heading_rad) * dy
+    if 0.0 < dist_sq <= 1e-12:
+        raise ValueError("lookahead distance squared must exceed 1e-12")
     kappa = 0.0 if dist_sq <= 1e-12 else max(-cfg.max_curvature, min(cfg.max_curvature, 2.0 * local_y / dist_sq))
     return PurePursuitCommand(curvature_rad_per_m=kappa, yaw_rate_rad_s=kappa * speed_mps, lookahead_point=target, lookahead_distance_m=ld)
