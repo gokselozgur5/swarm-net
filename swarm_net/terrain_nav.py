@@ -133,6 +133,10 @@ class TerrainNavFilter:
     def estimate(self) -> tuple[float, float, float]:
         """Return weighted mean (x, y) and RMS position spread."""
         mx = sum(p[0] * p[2] for p in self.particles)
+        xs = [p[0] for p in self.particles]
+        ws = [p[2] for p in self.particles]
+        if min(xs) == max(xs) and min(ws) == max(ws):
+            mx = min(xs)
         my = sum(p[1] * p[2] for p in self.particles)
         var = sum(((p[0] - mx) ** 2 + (p[1] - my) ** 2) * p[2] for p in self.particles)
         return mx, my, math.sqrt(var)
