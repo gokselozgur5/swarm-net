@@ -255,6 +255,8 @@ class NotamAirspaceGuard:
     ) -> list[tuple[RerouteAction, tuple[Point3D, ...]]]:
         dx, dy = p1[0] - p0[0], p1[1] - p0[1]
         horiz = math.hypot(dx, dy)
+        if 0.0 < horiz <= 1e-9:
+            raise ValueError("horizontal span must exceed 1e-9")
         nx, ny = (-dy / horiz, dx / horiz) if horiz > 1e-9 else (1.0, 0.0)
         mid = ((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, (p0[2] + p1[2]) * 0.5)
         anchors = [mid, *((*self._zones[nid].geometry.center_xy(), mid[2]) for nid in blocker_ids)]
