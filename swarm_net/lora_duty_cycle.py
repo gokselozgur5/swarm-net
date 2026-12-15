@@ -226,6 +226,8 @@ def estimate_next_available_s(
     if not (math.isfinite(airtime_s) and airtime_s > 0.0):
         raise ValueError("airtime_s must be finite and positive")
     budget_s = cfg.duty_cycle_limit * cfg.window_s
+    if budget_s < airtime_s <= budget_s + 1e-12:
+        raise ValueError("airtime must not exceed the duty budget")
     if airtime_s > budget_s + 1e-12:
         return math.inf
     if cfg.max_tx_airtime_s is not None and airtime_s > cfg.max_tx_airtime_s + 1e-12:
