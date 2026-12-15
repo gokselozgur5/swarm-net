@@ -107,6 +107,30 @@ def test_orbit_radius_rejects_nan_and_keeps_finite_turn_rate() -> None:
         SoaringController(orbit_radius_m=float("nan"))
 
 
+def test_update_reports_equal_lift_strength() -> None:
+    def feed(speed: float, count: int) -> float:
+        detector = ThermalDetector(min_lift_mps=0.05, window=10)
+        core = None
+        for _ in range(count):
+            core = detector.update(
+                ThermalSample(x=0.0, y=0.0, altitude_m=0.0, vertical_speed_mps=speed, airspeed_mps=1.0)
+            )
+        assert core is not None
+        return core.strength_mps
+
+    assert feed(0.1, 10) == 0.1
+    assert feed(3.7, 10) == 3.7
+    assert feed(0.1, 1) == 0.1
+
+    detector = ThermalDetector(min_lift_mps=0.05, window=10)
+    detector.update(ThermalSample(x=0.0, y=0.0, altitude_m=0.0, vertical_speed_mps=0.1, airspeed_mps=1.0))
+    core = detector.update(
+        ThermalSample(x=0.0, y=0.0, altitude_m=0.0, vertical_speed_mps=0.2, airspeed_mps=1.0)
+    )
+    assert core is not None
+    assert core.strength_mps == 0.15000000000000002
+
+
 def test_rejects_non_finite_window_and_keeps_two_samples() -> None:
     with pytest.raises(ValueError, match="window must be finite"):
         ThermalDetector(window=float("nan"))
