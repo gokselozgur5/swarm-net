@@ -14,6 +14,13 @@ from swarm_net.relay_chain import (
 )
 
 
+def test_required_relays_drops_extra_relay_past_integer() -> None:
+    assert required_relays(0.1 + 0.1 + 0.1, 0.1) == 2
+    assert required_relays(0.3, 0.1) == 2
+    assert required_relays(0.1, 0.1) == 0
+    assert required_relays(0.2, 0.1) == 1
+
+
 def test_required_relays_boundaries() -> None:
     assert required_relays(500.0, 1000.0) == 0
     assert required_relays(1000.0, 1000.0) == 0
