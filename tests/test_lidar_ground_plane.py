@@ -248,3 +248,34 @@ def test_refine_plane_reports_equal_y_offset() -> None:
     assert plane_xy is not None
     assert plane_xy.normal.z == 1.0
     assert plane_xy.d == -0.0
+
+
+def test_refine_plane_reports_equal_z_offset() -> None:
+    """Equal-z inliers yield exact plane offset, not float-mean drift on d."""
+
+    def xy_span(z: float) -> list[Vec3]:
+        return [Vec3(0.0, 0.0, z), Vec3(1.0, 0.0, z), Vec3(0.0, 1.0, z)]
+
+    pts12 = xy_span(0.1) * 4
+    plane12 = refine_plane_inliers(pts12)
+    assert plane12 is not None
+    assert plane12.normal.z == 1.0
+    assert plane12.d == -0.1
+
+    pts37 = xy_span(3.7) * 4
+    plane37 = refine_plane_inliers(pts37)
+    assert plane37 is not None
+    assert plane37.normal.z == 1.0
+    assert plane37.d == -3.7
+
+    plane3 = refine_plane_inliers(xy_span(0.1))
+    assert plane3 is not None
+    assert plane3.normal.z == 1.0
+    assert plane3.d == -0.1
+
+    plane_xy = refine_plane_inliers(
+        [Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0)]
+    )
+    assert plane_xy is not None
+    assert plane_xy.normal.z == 1.0
+    assert plane_xy.d == -0.0
