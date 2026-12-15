@@ -55,6 +55,9 @@ class ThermalDetector:
             return None
         total_w = sum(s.vertical_speed_mps for s in updrafts)
         cx = sum(s.x * s.vertical_speed_mps for s in updrafts) / total_w
+        xs = [s.x for s in updrafts]
+        if min(xs) == max(xs):
+            cx = min(xs)
         cy = sum(s.y * s.vertical_speed_mps for s in updrafts) / total_w
         strength = total_w / len(updrafts)
         speeds = [s.vertical_speed_mps for s in updrafts]
