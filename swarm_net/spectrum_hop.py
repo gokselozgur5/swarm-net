@@ -59,7 +59,11 @@ class SpectrumHopper:
             metric.loss_rate = loss_rate
         else:
             metric.noise_dbm = alpha * noise_dbm + (1.0 - alpha) * metric.noise_dbm
-            metric.loss_rate = alpha * loss_rate + (1.0 - alpha) * metric.loss_rate
+            previous_loss_rate = metric.loss_rate
+            if loss_rate == previous_loss_rate:
+                metric.loss_rate = loss_rate
+            else:
+                metric.loss_rate = alpha * loss_rate + (1.0 - alpha) * metric.loss_rate
         metric.samples += 1
         if not math.isfinite(self.config.jam_rssi_threshold_dbm):
             raise ValueError("jam_rssi_threshold_dbm must be finite")
