@@ -62,3 +62,21 @@ def test_window_baseline_reports_equal_cn0() -> None:
     det.evaluate([0.1], 0.0)
     det.evaluate([0.2], 0.0)
     assert det.evaluate([1.0], 0.0).baseline_cn0_db_hz == 0.15000000000000002
+
+
+def test_window_baseline_reports_equal_agc() -> None:
+    cfg = GnssCn0Config(min_sats=1)
+    det = GnssCn0JamDetector(cfg)
+    for _ in range(10):
+        det.evaluate([40.0], 0.1)
+    assert det.evaluate([40.0], 5.0).baseline_agc_db == 0.1
+
+    det = GnssCn0JamDetector(cfg)
+    for _ in range(10):
+        det.evaluate([40.0], 3.7)
+    assert det.evaluate([40.0], 5.0).baseline_agc_db == 3.7
+
+    det = GnssCn0JamDetector(cfg)
+    det.evaluate([40.0], 0.1)
+    det.evaluate([40.0], 0.2)
+    assert det.evaluate([40.0], 1.0).baseline_agc_db == 0.15000000000000002
