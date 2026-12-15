@@ -37,3 +37,17 @@ def test_error_guards_and_empty() -> None:
     empty = savitzky_golay_smooth([], window=5, dt=0.1)
     assert empty.smoothed == []
     assert empty.derivative == []
+
+
+def test_flat_window_stays_exact() -> None:
+    res_01 = savitzky_golay_smooth([0.1] * 5, window=5)
+    assert all(s == 0.1 for s in res_01.smoothed)
+    assert all(d == 0.0 for d in res_01.derivative)
+
+    res_05 = savitzky_golay_smooth([0.5] * 5, window=5)
+    assert res_05.smoothed[2] == 0.5
+    assert res_05.derivative[2] == 0.0
+
+    res_ramp = savitzky_golay_smooth([0, 1, 2, 3, 4], window=5)
+    assert res_ramp.smoothed[2] == 1.9999999999999996
+    assert res_ramp.derivative[2] == 1.0
