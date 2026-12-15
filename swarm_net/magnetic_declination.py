@@ -98,6 +98,8 @@ def wrap_deg_360(angle_deg: float) -> float:
 
 def wrap_deg_180(angle_deg: float) -> float:
     """Wrap finite angle in degrees into [-180, 180)."""
+    if -180.0 <= angle_deg < 180.0:
+        return angle_deg
     return ((wrap_deg_360(angle_deg) + 180.0) % 360.0) - 180.0
 
 
