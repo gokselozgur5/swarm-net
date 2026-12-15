@@ -38,6 +38,8 @@ def calibrate_magnetometer(
         raise ValueError("degenerate axis span")
     offset = (0.5 * (maxs[0] + mins[0]), 0.5 * (maxs[1] + mins[1]), 0.5 * (maxs[2] + mins[2]))
     avg_hs = sum(half_spans) / 3.0
+    if min(half_spans) == max(half_spans):
+        avg_hs = min(half_spans)
     scale = (avg_hs / half_spans[0], avg_hs / half_spans[1], avg_hs / half_spans[2])
     sphericity = max(0.0, min(1.0, min(half_spans) / max(half_spans)))
     return MagCalResult(offset=offset, scale=scale, sphericity=sphericity)
