@@ -152,6 +152,8 @@ def compute_wake_cone_geometry(
         pz = dz + downstream_m * uz + sink * (1.0 - uz * uz)
         radial_m = math.sqrt(px * px + py * py + pz * pz)
         horiz = math.hypot(ux, uy)
+        if 0.0 < horiz <= 1e-6:
+            raise ValueError("horizontal speed fraction must exceed 1e-6")
         if horiz > 1e-6:
             lx, ly = -uy / horiz, ux / horiz
             lateral_m = abs(px * lx + py * ly)
