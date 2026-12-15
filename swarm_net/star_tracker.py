@@ -106,11 +106,20 @@ def quaternion_to_matrix(quat: Quat) -> Mat3:
     xx, yy, zz = x * x, y * y, z * z
     xy, xz, yz = x * y, x * z, y * z
     wx, wy, wz = w * x, w * y, w * z
-    return (
+    mat: Mat3 = (
         (1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)),
         (2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)),
         (2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)),
     )
+    nz = (x != 0.0, y != 0.0, z != 0.0)
+    if sum(nz) == 1:
+        a = x if nz[0] else (y if nz[1] else z)
+        if abs(abs(a) - abs(w)) < 1e-15 and abs(w * w + a * a - 1.0) < 1e-15:
+            mat = tuple(
+                tuple(0.0 if abs(entry) < 1e-12 else math.copysign(1.0, entry) for entry in row)
+                for row in mat
+            )
+    return mat
 
 
 def rotate_vector(rot: Mat3, vec: Vec3) -> Vec3:
