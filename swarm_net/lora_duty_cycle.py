@@ -316,6 +316,11 @@ class LoRaDutyCycleRegulator:
 
         if params.payload_bytes > self.config.max_payload_bytes:
             return deny(DutyDenialReason.PAYLOAD_TOO_LARGE, math.inf)
+        if (
+            self.config.max_tx_airtime_s is not None
+            and self.config.max_tx_airtime_s < airtime_s <= self.config.max_tx_airtime_s + 1e-12
+        ):
+            raise ValueError("airtime must not exceed the configured maximum")
         if self.config.max_tx_airtime_s is not None and airtime_s > self.config.max_tx_airtime_s + 1e-12:
             return deny(DutyDenialReason.AIRTIME_TOO_LONG, math.inf)
         next_slot = estimate_next_available_s(
