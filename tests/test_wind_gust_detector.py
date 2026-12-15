@@ -59,3 +59,27 @@ def test_rejects_mean_at_or_below_1e_9() -> None:
         1.000001e-9, 1.000001e-9, 2.000002e-9, 2.0, 1.0, True, False
     )
     assert _feed([0.0, 2e-8]) == WindGustStatus(1e-8, 1e-8, 2e-8, 2.0, 1.0, True, False)
+
+
+def test_equal_speeds_report_that_mean() -> None:
+    cfg = WindGustConfig(window_size=10, sustain_count=100)
+    det = WindGustDetector(cfg)
+    for _ in range(10):
+        st = det.update(0.1)
+    assert st.mean_mps == 0.1
+
+    det = WindGustDetector(cfg)
+    for _ in range(10):
+        st = det.update(3.7)
+    assert st.mean_mps == 3.7
+
+    det = WindGustDetector(WindGustConfig(window_size=1, sustain_count=100))
+    st = det.update(0.1)
+    assert st.mean_mps == 0.1
+
+    det = WindGustDetector(cfg)
+    for _ in range(5):
+        st = det.update(0.1)
+    for _ in range(5):
+        st = det.update(0.2)
+    assert st.mean_mps == 0.15000000000000002
