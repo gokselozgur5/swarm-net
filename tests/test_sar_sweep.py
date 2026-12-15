@@ -241,3 +241,26 @@ def test_plan_parallel_track_drops_extra_track_past_integer() -> None:
         assert len(plan.legs) == leg_count
         assert len(plan.waypoints) == waypoint_count
 
+
+def test_plan_expanding_square_drops_extra_loop_past_integer() -> None:
+    triple_tenth = 0.1 + 0.1 + 0.1
+    cases = [
+        (triple_tenth, 6, 7),
+        (0.3, 6, 7),
+        (0.1, 2, 3),
+        (0.2, 4, 5),
+    ]
+    for side, leg_count, waypoint_count in cases:
+        spec = SweepSpec(
+            Vec3(0.0, 0.0, 0.0),
+            side,
+            side,
+            0.1,
+            10.0,
+            altitude_m=0.0,
+            overlap_ratio=0.0,
+        )
+        plan = plan_adaptive_expanding_square(spec)
+        assert len(plan.legs) == leg_count
+        assert len(plan.waypoints) == waypoint_count
+
