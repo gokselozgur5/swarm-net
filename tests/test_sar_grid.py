@@ -24,6 +24,32 @@ def test_lawnmower_boustrophedon_order() -> None:
     assert path_length(wps) == pytest.approx(350.0)
 
 
+def test_lawnmower_rejects_row_count_inside_slop() -> None:
+    origin = Vec3(0.0, 0.0, 0.0)
+    wps = plan_lawnmower(
+        SARConfig(origin=origin, width=1.0, height=1.9999999979999998, spacing=1.0)
+    )
+    assert len(wps) == 4
+
+    with pytest.raises(ValueError, match="row count must match the spacing ratio"):
+        plan_lawnmower(
+            SARConfig(origin=origin, width=1.0, height=1.999999998, spacing=1.0)
+        )
+
+    assert (
+        len(plan_lawnmower(SARConfig(origin=origin, width=1.0, height=2.0, spacing=1.0)))
+        == 6
+    )
+    assert (
+        len(plan_lawnmower(SARConfig(origin=origin, width=1.0, height=1.0, spacing=1.0)))
+        == 4
+    )
+    assert (
+        len(plan_lawnmower(SARConfig(origin=origin, width=1.0, height=0.5, spacing=1.0)))
+        == 2
+    )
+
+
 def test_lawnmower_invalid_config() -> None:
     with pytest.raises(ValueError):
         SARConfig(origin=Vec3(0.0, 0.0, 0.0), width=0.0, height=10.0, spacing=5.0)
