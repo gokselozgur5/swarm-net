@@ -388,3 +388,30 @@ def test_l1_los_guidance_rejects_accel_norm_at_or_below_eps() -> None:
     assert a.y == pytest.approx(0.0)
     assert a.z == pytest.approx(0.0)
 
+
+def test_l1_los_guidance_rejects_speed_at_or_below_eps() -> None:
+    cfg = LOSConfig(
+        lookahead_distance_m=5.0,
+        cruise_speed_mps=12.0,
+        max_accel_mps2=10.0,
+        arrival_radius_m=0.0,
+    )
+    seg_start = Vec3(0.0, 0.0, 0.0)
+    seg_end = Vec3(10.0, 0.0, 0.0)
+    pos = Vec3(0.0, 0.0, 0.0)
+
+    cmd = l1_los_guidance(pos, Vec3(0.0, 0.0, 0.0), seg_start, seg_end, cfg)
+    assert cmd.accel_cmd == Vec3(10.0, 0.0, 0.0)
+    assert cmd.velocity_cmd.x == 12.0
+
+    with pytest.raises(ValueError, match="speed must exceed 1e-9"):
+        l1_los_guidance(pos, Vec3(1e-9, 0.0, 0.0), seg_start, seg_end, cfg)
+
+    cmd = l1_los_guidance(pos, Vec3(1.000001e-9, 0.0, 0.0), seg_start, seg_end, cfg)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.velocity_cmd.x == 12.0
+
+    cmd = l1_los_guidance(pos, Vec3(1e-6, 0.0, 0.0), seg_start, seg_end, cfg)
+    assert cmd.accel_cmd == Vec3(0.0, 0.0, 0.0)
+    assert cmd.velocity_cmd.x == 12.0
+
