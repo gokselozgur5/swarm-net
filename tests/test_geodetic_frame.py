@@ -47,6 +47,14 @@ def test_wrap_lon_deg_keeps_positive_antimeridian() -> None:
     assert wrap_lon_deg(181.0) == -179.0
 
 
+def test_in_range_geodetic_lon_stays_exact() -> None:
+    assert wrap_lon_deg(0.1) == 0.1
+    assert wrap_lon_deg(-0.1) == -0.1
+    assert wrap_lon_deg(180.0) == 180.0
+    assert wrap_lon_deg(-180.0) == -180.0
+    assert wrap_lon_deg(0.1 + 360.0) != 0.1
+
+
 def test_coordinate_validation() -> None:
     with pytest.raises(ValueError):
         LlaPoint(90.1, 0.0, 0.0)
