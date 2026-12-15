@@ -36,7 +36,12 @@ class MissionIntervalTick:
         elapsed = now_sec - self.phase_offset_sec
         if elapsed < 0.0:
             return TickOutcome(0, False, 0, self.phase_offset_sec, 0.0)
-        idx = math.floor(elapsed / self.period_sec)
+        ratio = elapsed / self.period_sec
+        whole = math.floor(ratio)
+        nxt = whole + 1.0
+        if 0.0 < nxt - ratio <= 1e-9:
+            ratio = nxt
+        idx = math.floor(ratio)
         scheduled = self.phase_offset_sec + idx * self.period_sec
         next_deadline = self.phase_offset_sec + (idx + 1) * self.period_sec
         if self._last_tick_index is None:
