@@ -331,6 +331,8 @@ class LoRaDutyCycleRegulator:
             raise ValueError("transmit time must be at or after the radio end")
         if last_end is not None and now_s < last_end - 1e-12:
             return deny(DutyDenialReason.RADIO_BUSY, next_slot)
+        if last_end is not None and last_end + self.config.min_gap_s - 1e-12 <= now_s < last_end + self.config.min_gap_s:
+            raise ValueError("transmit time must be at or after the minimum gap")
         if last_end is not None and now_s < last_end + self.config.min_gap_s - 1e-12:
             return deny(DutyDenialReason.MIN_GAP, next_slot)
         if used_s + airtime_s > budget_s + 1e-12:
