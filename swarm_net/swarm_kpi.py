@@ -360,6 +360,9 @@ def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, floa
         form = (scaled_sum / total_w) * largest
     pairs = zip(samples, scaled, strict=True)
     comp = sum(s.completion_rate * w for s, w in pairs) / total_w
+    comps = [s.completion_rate for s in samples]
+    if min(comps) == max(comps):
+        comp = min(comps)
     return (loss, energy, form, comp)
 
 
