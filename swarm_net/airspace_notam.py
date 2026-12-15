@@ -104,6 +104,8 @@ class TfrCylinder:
         dx, dy = p1[0] - p0[0], p1[1] - p0[1]
         ax, ay, sx, sy = p0[0] + t_lo * dx, p0[1] + t_lo * dy, (t_hi - t_lo) * dx, (t_hi - t_lo) * dy
         ss = sx * sx + sy * sy
+        if 0.0 < ss <= 1e-12:
+            raise ValueError("clipped span squared must exceed 1e-12")
         u = 0.0 if ss <= 1e-12 else max(0.0, min(1.0, ((self.center_x - ax) * sx + (self.center_y - ay) * sy) / ss))
         return math.hypot(ax + u * sx - self.center_x, ay + u * sy - self.center_y) <= self.radius_m + margin_m
 
