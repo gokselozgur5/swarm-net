@@ -64,9 +64,8 @@ def test_total_path_length_reports_equal_segments() -> None:
     wp = lambda x, y: SpiralWaypoint(x, y, radius_m=0.0, angle_rad=0.0)
     assert total_path_length([wp(0.0, 0.0), wp(0.1, 0.0)]) == 0.1
 
-    assert total_path_length([wp(0.0, 0.0), wp(0.1, 0.0), wp(0.3, 0.0)]) == (
-        0.30000000000000004
-    )
+    unequal = [wp(0.0, 0.0), wp(0.1, 0.0), wp(0.1 + 0.2, 0.0)]
+    assert total_path_length(unequal) == 0.30000000000000004
 
     assert total_path_length([wp(0.0, 0.0)]) == 0.0
     assert total_path_length([]) == 0.0
