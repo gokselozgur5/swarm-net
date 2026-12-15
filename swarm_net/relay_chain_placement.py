@@ -41,7 +41,11 @@ def plan_relay_chain(src: Point3D, dst: Point3D, cfg: RelayConfig) -> RelayPlan:
     if total_dist == 0.0 or total_dist <= cfg.max_hop_distance_m:
         return RelayPlan(relays=[], hop_count=1, hop_distance_m=total_dist)
 
-    hop_count = math.ceil(total_dist / cfg.max_hop_distance_m)
+    ratio = total_dist / cfg.max_hop_distance_m
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    hop_count = math.ceil(ratio)
     needed = hop_count - 1
     if needed > cfg.max_relays:
         raise ValueError(f"needed {needed} relays, max_relays is {cfg.max_relays}")
