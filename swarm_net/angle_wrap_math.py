@@ -46,6 +46,8 @@ def lerp_angle(a: float, b: float, t: float) -> float:
     a_val = _ensure_finite(a)
     b_val = _ensure_finite(b)
     t_val = min(1.0, max(0.0, _ensure_finite(t)))
+    if a_val == b_val and -_PI < a_val < _PI:
+        return a_val
     return wrap_pi(a_val + shortest_diff(a_val, b_val) * t_val)
 
 
