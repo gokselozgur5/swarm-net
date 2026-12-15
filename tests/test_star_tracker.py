@@ -70,6 +70,35 @@ def test_quaternion_to_matrix_rejects_non_finite_and_keeps_identity() -> None:
         quaternion_to_matrix((float("nan"), 0.0, 0.0, 0.0))
 
 
+def test_right_angle_quaternion_is_a_signed_permutation() -> None:
+    s = math.sqrt(0.5)
+    assert quaternion_to_matrix((s, s, 0.0, 0.0)) == (
+        (1.0, 0.0, 0.0),
+        (0.0, 0.0, -1.0),
+        (0.0, 1.0, 0.0),
+    )
+    assert quaternion_to_matrix((s, 0.0, s, 0.0)) == (
+        (0.0, 0.0, 1.0),
+        (0.0, 1.0, 0.0),
+        (-1.0, 0.0, 0.0),
+    )
+    assert quaternion_to_matrix((s, 0.0, 0.0, s)) == (
+        (0.0, -1.0, 0.0),
+        (1.0, 0.0, 0.0),
+        (0.0, 0.0, 1.0),
+    )
+    assert quaternion_to_matrix((0.0, 1.0, 0.0, 0.0)) == (
+        (1.0, 0.0, 0.0),
+        (0.0, -1.0, 0.0),
+        (0.0, 0.0, -1.0),
+    )
+    assert quaternion_to_matrix((0.6, 0.8, 0.0, 0.0))[1] == (
+        0.0,
+        -0.28000000000000025,
+        -0.96,
+    )
+
+
 def test_rotate_vector_rejects_non_finite_and_keeps_identity() -> None:
     identity = quaternion_to_matrix((1.0, 0.0, 0.0, 0.0))
     assert rotate_vector(identity, (1.0, 0.0, 0.0)) == (1.0, 0.0, 0.0)
