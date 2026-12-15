@@ -86,3 +86,14 @@ def test_modified_tau_rejects_negative_infinite_range_rate() -> None:
     assert modified_tau_s(300.0, 0.0, 150.0) == math.inf
     with pytest.raises(ValueError, match="range_rate_mps must be finite"):
         modified_tau_s(300.0, float("-inf"), 150.0)
+
+
+def test_modified_tau_rejects_closing_rate_at_or_below_floor() -> None:
+    range_m = 151.0
+    dmod_m = 150.0
+    assert modified_tau_s(range_m, 0.0, dmod_m) == math.inf
+    assert modified_tau_s(range_m, 1.0, dmod_m) == math.inf
+    with pytest.raises(ValueError, match="closing rate must exceed 1e-6"):
+        modified_tau_s(range_m, -1e-6, dmod_m)
+    assert modified_tau_s(range_m, -1.0000000000000002e-06, dmod_m) == 999999.9999999999
+    assert modified_tau_s(range_m, -1.0, dmod_m) == 1.0
