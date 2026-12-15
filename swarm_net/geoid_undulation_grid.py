@@ -41,6 +41,18 @@ class GeoidUndulationGrid:
             raise ValueError("coordinates out of grid bounds")
         fy = (lat_deg - self.lat_min_deg) / self.step_deg
         fx = (lon_deg - self.lon_min_deg) / self.step_deg
+
+        def _snap(ratio: float) -> float:
+            whole = math.floor(ratio)
+            nxt = whole + 1.0
+            if 0.0 < nxt - ratio <= 1e-9:
+                ratio = nxt
+            whole = math.floor(ratio)
+            if whole < ratio <= whole + 1e-9:
+                ratio = whole
+            return ratio
+
+        fy, fx = _snap(fy), _snap(fx)
         r0 = min(int(math.floor(fy)), self.rows - 2)
         c0 = min(int(math.floor(fx)), self.cols - 2)
         ty, tx = fy - r0, fx - c0
