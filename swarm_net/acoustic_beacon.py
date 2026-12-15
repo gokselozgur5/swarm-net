@@ -197,6 +197,8 @@ def compute_localization_confidence(
 def _unit_delta(pos: Vec3, src: Vec3) -> tuple[float, float, float, float]:
     dx, dy, dz = pos.x - src.x, pos.y - src.y, pos.z - src.z
     dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if 0.0 < dist < 1e-9:
+        raise ValueError("separation must be at least 1e-9")
     if dist < 1e-9:
         return 1e-9, 0.0, 0.0, 0.0
     return dist, dx / dist, dy / dist, dz / dist
