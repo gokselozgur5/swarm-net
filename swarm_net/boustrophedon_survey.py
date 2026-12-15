@@ -42,7 +42,11 @@ def generate_survey(
     _validate((center_x, center_y, width_m, height_m, lane_spacing_m, heading_rad, overshoot_m), width_m, height_m, lane_spacing_m, overshoot_m)
     half_w = width_m * 0.5 + overshoot_m
     half_h = height_m * 0.5
-    lane_count = math.floor(height_m / lane_spacing_m) + 1
+    ratio = height_m / lane_spacing_m
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = math.nextafter(float(whole), 0.0)
+    lane_count = math.floor(ratio) + 1
     cos_h, sin_h = math.cos(heading_rad), math.sin(heading_rad)
     waypoints: List[SurveyWaypoint] = []
     for i in range(lane_count):
