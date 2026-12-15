@@ -207,6 +207,8 @@ def _binarize_samples(
         sin_s = sum(math.sin(2.0 * math.pi * ((e - t_first) % bp) / bp) for e in edges)
         cos_s = sum(math.cos(2.0 * math.pi * ((e - t_first) % bp) / bp) for e in edges)
         phase = (math.atan2(sin_s, cos_s) / (2.0 * math.pi) * bp) % bp
+        if 0.0 < phase <= 1e-9:
+            raise ValueError("phase must exceed 1e-9")
         t0 = t_first + phase - (bp if phase > 1e-9 else 0.0)
     else:
         t0 = t_first
