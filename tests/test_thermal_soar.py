@@ -219,6 +219,46 @@ def test_equal_lift_east_centroid_stays_exact() -> None:
     assert core.strength_mps == 0.15000000000000002
 
 
+def test_equal_lift_north_centroid_stays_exact() -> None:
+    detector = ThermalDetector(min_lift_mps=0.05, window=10)
+    core = None
+    for y in range(10):
+        core = detector.update(
+            ThermalSample(x=0.0, y=float(y), altitude_m=10.0, vertical_speed_mps=0.1, airspeed_mps=12.0)
+        )
+    assert core is not None
+    assert core.x == 0.0
+    assert core.y == 4.5
+    assert core.strength_mps == 0.1
+
+    detector = ThermalDetector(min_lift_mps=0.05, window=10)
+    core = None
+    for x in range(10):
+        core = detector.update(
+            ThermalSample(
+                x=float(x),
+                y=float(x),
+                altitude_m=10.0,
+                vertical_speed_mps=0.5,
+                airspeed_mps=12.0,
+            )
+        )
+    assert core is not None
+    assert core.x == 4.5
+    assert core.y == 4.5
+    assert core.strength_mps == 0.5
+
+    detector = ThermalDetector(min_lift_mps=0.05, window=2)
+    detector.update(ThermalSample(x=0.0, y=0.0, altitude_m=10.0, vertical_speed_mps=0.1, airspeed_mps=12.0))
+    core = detector.update(
+        ThermalSample(x=1.0, y=2.0, altitude_m=10.0, vertical_speed_mps=0.2, airspeed_mps=12.0)
+    )
+    assert core is not None
+    assert core.x == 0.6666666666666666
+    assert core.y == 1.3333333333333333
+    assert core.strength_mps == 0.15000000000000002
+
+
 def test_rejects_non_finite_window_and_keeps_two_samples() -> None:
     with pytest.raises(ValueError, match="window must be finite"):
         ThermalDetector(window=float("nan"))
