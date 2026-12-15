@@ -3,7 +3,13 @@
 import math
 import pytest
 
-from swarm_net.dubins import DubinsWord, _mod2pi, plan_dubins_path, sample_dubins_path
+from swarm_net.dubins import (
+    DubinsPath,
+    DubinsWord,
+    _mod2pi,
+    plan_dubins_path,
+    sample_dubins_path,
+)
 
 
 def _angle_diff(a: float, b: float) -> float:
@@ -99,3 +105,19 @@ def test_plan_dubins_path_rejects_heading_gap_inside_slop() -> None:
         and nxt.lengths == (0.0, 0.0, 6.283185307178586)
         and nxt.total_length == 6.283185307178586
     )
+
+
+def test_sample_dubins_path_drops_extra_pose_past_integer() -> None:
+    """Do not ceil total/step_size when ratio is one ULP above an integer."""
+    start = (0.0, 0.0, 0.0)
+    radius = 1.0
+    sum_path = DubinsPath(DubinsWord.LSL, (0.1, 0.1, 0.1), radius)
+    assert sum_path.total_length == 0.30000000000000004
+    poses_sum = sample_dubins_path(start, sum_path, step_size=0.1)
+    assert len(poses_sum) == 4
+
+    arc_path = DubinsPath(DubinsWord.LSL, (0.3, 0.0, 0.0), radius)
+    poses_01 = sample_dubins_path(start, arc_path, step_size=0.1)
+    assert len(poses_01) == 4
+    poses_03 = sample_dubins_path(start, arc_path, step_size=0.3)
+    assert len(poses_03) == 2
