@@ -53,7 +53,11 @@ def path_length(waypoints: list[Vec3]) -> float:
     """Compute total Euclidean path length across ordered waypoints."""
     if len(waypoints) < 2:
         return 0.0
-    return sum(a.distance_to(b) for a, b in zip(waypoints, waypoints[1:]))
+    segs = [a.distance_to(b) for a, b in zip(waypoints, waypoints[1:])]
+    total = sum(segs)
+    if min(segs) == max(segs):
+        total = min(segs) * len(segs)
+    return total
 
 
 def plan_expanding_square(
