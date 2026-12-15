@@ -143,3 +143,16 @@ def test_estimate_reports_equal_particle_y() -> None:
     assert filt.estimate()[1] == 0.1
     filt.particles = [[0.0, 0.1, 0.5], [0.0, 0.2, 0.5]]
     assert filt.estimate()[1] == 0.15000000000000002
+
+
+def test_fresh_particle_weights_sum_to_one() -> None:
+    terrain = TerrainMap([[0.0]])
+    common = dict(init_x=0.0, init_y=0.0, init_std=0.0, seed=1)
+    f10 = TerrainNavFilter(terrain, **common, num_particles=10)
+    assert sum(p[2] for p in f10.particles) == 1.0
+    f9 = TerrainNavFilter(terrain, **common, num_particles=9)
+    assert sum(p[2] for p in f9.particles) == 1.0
+    f4 = TerrainNavFilter(terrain, **common, num_particles=4)
+    assert all(p[2] == 0.25 for p in f4.particles)
+    f1 = TerrainNavFilter(terrain, **common, num_particles=1)
+    assert f1.particles[0][2] == 1.0
