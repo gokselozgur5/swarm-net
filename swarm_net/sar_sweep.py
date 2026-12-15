@@ -326,7 +326,11 @@ def plan_parallel_track(
     active_drift = drift or WindDrift()
     spacing = resolve_track_spacing(spec)
     datum = advance_datum(Vec3(spec.datum.x, spec.datum.y, spec.altitude_m), active_drift)
-    n_tracks = max(1, math.ceil(spec.area_height_m / spacing))
+    ratio = spec.area_height_m / spacing
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    n_tracks = max(1, math.ceil(ratio))
     step_y = spec.area_height_m / n_tracks
     half_w = 0.5 * spec.area_width_m
     half_h = 0.5 * spec.area_height_m
