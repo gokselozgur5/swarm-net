@@ -240,6 +240,8 @@ def estimate_next_available_s(
     t_prev = max(now_s, last_end + cfg.min_gap_s) if last_end is not None else now_s
     target_used = max(0.0, budget_s - airtime_s)
     u_prev = window_used_airtime_s(records, t_prev, cfg.window_s)
+    if target_used < u_prev <= target_used + 1e-12:
+        raise ValueError("window airtime must not exceed the duty target")
     if u_prev <= target_used + 1e-12:
         return t_prev
     breakpoints = sorted(
