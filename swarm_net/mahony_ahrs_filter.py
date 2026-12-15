@@ -37,6 +37,8 @@ class MahonyAhrsFilter:
         gx, gy, gz = gyro
         ax, ay, az = accel
         a_norm = math.sqrt(ax * ax + ay * ay + az * az)
+        if 0.0 < a_norm <= 1e-12:
+            raise ValueError("accelerometer norm must exceed 1e-12")
         if a_norm > 1e-12:
             ax, ay, az = ax / a_norm, ay / a_norm, az / a_norm
             qw, qx, qy, qz = self.q
