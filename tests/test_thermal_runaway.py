@@ -43,6 +43,13 @@ def test_cell_imbalance_detects_weakest_cell_and_under_voltage() -> None:
         analyze_cell_imbalance((), cfg)
 
 
+def test_analyze_cell_imbalance_reports_equal_cell_voltage() -> None:
+    assert analyze_cell_imbalance([0.1] * 10).mean_cell_v == 0.1
+    assert analyze_cell_imbalance([3.7] * 10).mean_cell_v == 3.7
+    assert analyze_cell_imbalance([0.1]).mean_cell_v == 0.1
+    assert analyze_cell_imbalance([0.1, 0.2]).mean_cell_v == 0.15000000000000002
+
+
 def test_thermal_slope_and_eta_estimation() -> None:
     cfg = ThermalRunawayConfig(warn_slope_c_per_s=0.25, critical_slope_c_per_s=0.60, ema_alpha=0.5)
     s1 = compute_thermal_slope(30.0, 32.0, dt_s=2.0, prev_ema_slope=None, cfg=cfg)
