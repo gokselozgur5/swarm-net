@@ -26,6 +26,13 @@ def test_warning_and_critical_thresholds() -> None:
     assert ir_crit.severity is CellHealthSeverity.CRITICAL
 
 
+def test_analyze_pack_reports_equal_cell_voltage() -> None:
+    assert analyze_pack([0.1] * 10).mean_v == 0.1
+    assert analyze_pack([3.7] * 10).mean_v == 3.7
+    assert analyze_pack([0.1]).mean_v == 0.1
+    assert analyze_pack([0.1, 0.2]).mean_v == 0.15000000000000002
+
+
 def test_invalid_inputs_rejected() -> None:
     with pytest.raises(ValueError):
         analyze_pack([])
