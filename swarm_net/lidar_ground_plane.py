@@ -120,15 +120,19 @@ def compute_inlier_metrics(
     if threshold_m <= 0.0:
         raise ValueError("threshold_m must be positive")
     indices: list[int] = []
-    sq_sum = 0.0
+    dists: list[float] = []
     for idx, pt in enumerate(points):
         dist = plane.signed_distance(pt)
         if abs(dist) <= threshold_m:
             indices.append(idx)
-            sq_sum += dist * dist
-    if not indices:
+            dists.append(dist)
+    if not dists:
         return [], math.inf
-    return indices, math.sqrt(sq_sum / len(indices))
+    if min(abs(d) for d in dists) == max(abs(d) for d in dists):
+        rms = abs(dists[0])
+    else:
+        rms = math.sqrt(sum(d * d for d in dists) / len(dists))
+    return indices, rms
 
 
 def _smallest_eigenvector_3x3(cov: list[list[float]]) -> Vec3:
