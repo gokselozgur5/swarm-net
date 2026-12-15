@@ -46,6 +46,14 @@ def test_wrap_deg_180_rejects_non_finite_and_keeps_branch_cut() -> None:
         wrap_deg_180(float("nan"))
 
 
+def test_in_range_degree_wrap_stays_exact() -> None:
+    assert wrap_deg_180(0.1) == 0.1
+    assert wrap_deg_180(-0.1) == -0.1
+    assert wrap_deg_180(180.0) == -180.0
+    assert wrap_deg_180(-180.0) == -180.0
+    assert wrap_deg_180(0.1 + 360.0) != 0.1
+
+
 def test_wrap_deg_360_stays_inside_half_open_range() -> None:
     for angle in (-1e-15, -1e-16, -2.8e-14, 360.0, -360.0):
         assert wrap_deg_360(angle) == 0.0
