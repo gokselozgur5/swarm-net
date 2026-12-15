@@ -85,3 +85,48 @@ def test_rejects_catmull_rom_subdivision_count_below_two() -> None:
                 path,
                 SmootherConfig(method=SplineMethod.CATMULL_ROM, subdivisions=n),
             )
+
+
+def test_rejects_waypoint_leg_at_or_below_segment_length_floor() -> None:
+    cfg = SmootherConfig(
+        method=SplineMethod.CHAIKIN,
+        iterations=1,
+        max_turn_rad=math.pi / 4.0,
+    )
+
+    def run(dy: float) -> list:
+        wps = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, dy, 0.0), (1.0, dy, 1.0)]
+        return smooth_waypoints(wps, cfg)
+
+    assert tuple(run(0.0)) == (
+        (0.0, 0.0, 0.0),
+        (0.25, 0.0, 0.0),
+        (0.75, 0.0, 0.0),
+        (1.0, 0.0, 0.0),
+        (1.0, 0.0, 0.0),
+        (1.0, 0.0, 0.25),
+        (1.0, 0.0, 0.75),
+        (1.0, 0.0, 1.0),
+    )
+    with pytest.raises(ValueError, match="segment length must exceed 1e-9"):
+        run(1.9999999999999947e-09)
+    assert tuple(run(2.0000000000000034e-09)) == (
+        (0.0, 0.0, 0.0),
+        (0.25, 0.0, 0.0),
+        (0.75, 0.0, 0.0),
+        (0.880615234375, 6.743164062500011e-10, 0.0322265625),
+        (0.9677734375, 1.3691406250000024e-09, 0.09765625),
+        (1.0, 2.0000000000000034e-09, 0.25),
+        (1.0, 2.0000000000000034e-09, 0.75),
+        (1.0, 2.0000000000000034e-09, 1.0),
+    )
+    assert tuple(run(0.001)) == (
+        (0.0, 0.0, 0.0),
+        (0.25, 0.0, 0.0),
+        (0.75, 0.0, 0.0),
+        (0.880615234375, 0.00033715820312499995, 0.0322265625),
+        (0.9677734375, 0.0006845703125, 0.09765625),
+        (1.0, 0.001, 0.25),
+        (1.0, 0.001, 0.75),
+        (1.0, 0.001, 1.0),
+    )
