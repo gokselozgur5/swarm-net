@@ -135,6 +135,29 @@ def test_window_used_airtime_s_rejects_non_finite_window_s() -> None:
         window_used_airtime_s(records, 100.0, float("nan"))
 
 
+def test_window_used_airtime_reports_equal_overlap() -> None:
+    now_s = 100.0
+    window_s = 100.0
+    air = 0.1
+    ten = tuple(
+        TxRecord(timestamp_s=float(i), airtime_s=air, payload_bytes=1, sf=7) for i in range(10)
+    )
+    assert window_used_airtime_s(ten, now_s=now_s, window_s=window_s) == 1.0
+    air37 = 3.7
+    ten37 = tuple(
+        TxRecord(timestamp_s=float(i), airtime_s=air37, payload_bytes=1, sf=7) for i in range(10)
+    )
+    assert window_used_airtime_s(ten37, now_s=now_s, window_s=window_s) == 37.0
+    one = (TxRecord(timestamp_s=0.0, airtime_s=0.1, payload_bytes=1, sf=7),)
+    assert window_used_airtime_s(one, now_s=now_s, window_s=window_s) == 0.1
+    mixed = (
+        TxRecord(timestamp_s=0.0, airtime_s=0.1, payload_bytes=1, sf=7),
+        TxRecord(timestamp_s=1.0, airtime_s=0.2, payload_bytes=1, sf=7),
+    )
+    assert window_used_airtime_s(mixed, now_s=now_s, window_s=window_s) == 0.30000000000000004
+    assert window_used_airtime_s((), now_s=now_s, window_s=window_s) == 0.0
+
+
 def test_compute_time_on_air_s_rejects_non_finite_preamble_symbols() -> None:
     assert compute_time_on_air_s(LoRaModemParams()) == 0.051455999999999995
     with pytest.raises(ValueError):
