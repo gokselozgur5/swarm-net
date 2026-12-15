@@ -45,6 +45,32 @@ def test_config_validation_and_crc16_vector() -> None:
             validate_modem_config(bad_timing)
 
 
+def test_validate_modem_config_rejects_tone_spacing_inside_slop() -> None:
+    validate_modem_config(ModemConfig(mark_freq_hz=2.0, space_freq_hz=1.0, symbol_duration_s=1.0))
+    validate_modem_config(ModemConfig(mark_freq_hz=2.5, space_freq_hz=1.0, symbol_duration_s=1.0))
+    with pytest.raises(SymbolDurationGuardError) as reach_err:
+        validate_modem_config(
+            ModemConfig(
+                mark_freq_hz=1.0,
+                space_freq_hz=9.999999717180685e-10,
+                symbol_duration_s=1.0,
+            )
+        )
+    assert str(reach_err.value) == "tone spacing * symbol_duration_s must reach 1.0"
+    with pytest.raises(SymbolDurationGuardError) as below_err:
+        validate_modem_config(
+            ModemConfig(
+                mark_freq_hz=1.0,
+                space_freq_hz=1.000000082740371e-09,
+                symbol_duration_s=1.0,
+            )
+        )
+    assert str(below_err.value) == "tone spacing * symbol_duration_s must be >= 1.0"
+    with pytest.raises(SymbolDurationGuardError) as short_err:
+        validate_modem_config(ModemConfig(mark_freq_hz=1.5, space_freq_hz=1.0, symbol_duration_s=1.0))
+    assert str(short_err.value) == "tone spacing * symbol_duration_s must be >= 1.0"
+
+
 def test_frame_build_parse_and_error_paths() -> None:
     payload = b"swarm-ping-42"
     frame = build_frame(payload, seq=7)
