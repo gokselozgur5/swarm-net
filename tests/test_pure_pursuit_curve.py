@@ -42,3 +42,22 @@ def test_rejects_non_finite_config_before_clamp() -> None:
     ):
         with pytest.raises(ValueError, match="lookahead or curvature"):
             compute_pure_pursuit((0.0, 0.0), 0.0, 1.0, path, cfg)
+
+
+def test_rejects_pure_pursuit_segment_at_or_below_length_squared_floor() -> None:
+    pos = (0.0, 0.0)
+    base = (2.0, 0.0)
+
+    def assert_lookahead_at_path_end(dx: float) -> None:
+        cmd = compute_pure_pursuit(pos, 0.0, 0.0, [base, (2.0 + dx, 0.0)])
+        assert cmd.lookahead_point == (2.0, 0.0)
+        assert cmd.curvature_rad_per_m == 0.0
+        assert cmd.yaw_rate_rad_s == 0.0
+        assert cmd.lookahead_distance_m == 2.0
+
+    assert_lookahead_at_path_end(0.0)
+    assert_lookahead_at_path_end(9.999999999177334e-07)
+    assert_lookahead_at_path_end(0.001)
+
+    with pytest.raises(ValueError, match="segment length squared must exceed 1e-12"):
+        compute_pure_pursuit(pos, 0.0, 0.0, [base, (2.0 + 9.999999999177332e-07, 0.0)])
