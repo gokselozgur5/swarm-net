@@ -343,6 +343,9 @@ def _weighted_means(samples: list[KpiSample]) -> tuple[float, float, float, floa
         loss = min(losses)
     pairs = zip(samples, scaled, strict=True)
     energy = sum(s.energy_efficiency * w for s, w in pairs) / total_w
+    energies = [s.energy_efficiency for s in samples]
+    if min(energies) == max(energies):
+        energy = min(energies)
     pairs = zip(samples, scaled, strict=True)
     form = sum(s.formation_error_m * w for s, w in pairs) / total_w
     forms = [s.formation_error_m for s in samples]
