@@ -129,9 +129,14 @@ class TerrainNavFilter:
         if 0.0 < total <= 1e-12:
             raise ValueError("particle weight must exceed 1e-12")
         if not math.isfinite(total) or total <= 1e-12:
-            w = 1.0 / len(self.particles)
-            for p in self.particles:
-                p[2] = w
+            n = len(self.particles)
+            if n == 1:
+                self.particles[0][2] = 1.0
+            else:
+                w = 1.0 / n
+                for p in self.particles[:-1]:
+                    p[2] = w
+                self.particles[-1][2] = 1.0 - sum(p[2] for p in self.particles[:-1])
             return
         for p in self.particles:
             p[2] /= total
