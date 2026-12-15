@@ -184,3 +184,17 @@ def test_tfr_cylinder_intersects_segment_clipped_span_floor() -> None:
         cyl.intersects_segment((1.000001, 0, 0), (1.0, 0, 10))
     assert cyl.intersects_segment((1.00000099, 0, 0), (0.99999999, 0, 10)) is True
     assert cyl.intersects_segment((1.000001, 0, 0), (0.99999, 0, 10)) is True
+
+
+def test_path_length_reports_equal_hops() -> None:
+    p0 = (0.0, 0.0, 0.0)
+    hop_near = (0.1, 0.0, 0.0)
+    hop_far = (0.0, 0.0, 0.0)
+    ten_hops = tuple(hop_near if i % 2 == 0 else hop_far for i in range(10))
+    assert NotamAirspaceGuard._path_length(p0, ten_hops) == 1.0
+    hop_near_37 = (3.7, 0.0, 0.0)
+    ten_hops_37 = tuple(hop_near_37 if i % 2 == 0 else hop_far for i in range(10))
+    assert NotamAirspaceGuard._path_length(p0, ten_hops_37) == 37.0
+    assert NotamAirspaceGuard._path_length(p0, (hop_near,)) == 0.1
+    assert NotamAirspaceGuard._path_length(p0, (hop_near, (0.1 + 0.2, 0.0, 0.0))) == 0.30000000000000004
+    assert NotamAirspaceGuard._path_length(p0, ()) == 0.0
