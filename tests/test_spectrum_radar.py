@@ -149,3 +149,31 @@ def test_cleanest_channels_rejects_non_finite_limit() -> None:
     assert [score.channel_id for score in ranked] == [1]
     with pytest.raises(ValueError):
         radar.cleanest_channels(float("nan"))
+
+
+def test_ingest_rejects_start_frequency_inside_grid_slop() -> None:
+    channels = (ChannelBand(1, 1e9, 1e6),)
+
+    def frame(freq: float) -> SpectrumFrame:
+        return SpectrumFrame(0.0, freq, 1e6, (-90.0,))
+
+    radar = SpectrumRadar(channels)
+    snap = radar.ingest(frame(1e9))
+    again = radar.ingest(frame(1e9))
+    assert snap.noise_floor_dbm == -90.0
+    assert snap.dominant_threat == "none"
+    assert snap.spans == ()
+    assert again.noise_floor_dbm == -90.0
+    assert again.dominant_threat == "none"
+
+    radar = SpectrumRadar(channels)
+    radar.ingest(frame(1e9))
+    with pytest.raises(ValueError, match="start frequency must match the waterfall grid"):
+        radar.ingest(frame(1000000001.0))
+
+    radar = SpectrumRadar(channels)
+    radar.ingest(frame(1e9))
+    with pytest.raises(
+        ValueError, match="frame frequency grid mismatches waterfall window"
+    ):
+        radar.ingest(frame(1000000001.0000001))
