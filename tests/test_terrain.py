@@ -95,6 +95,16 @@ def test_elevation_grid_rejects_non_finite_cell() -> None:
         bad.elevation_at(0.0, 0.0)
 
 
+def test_elevation_snaps_cell_ratio_an_ulp_off_an_integer() -> None:
+    row = tuple(10.0 * c for c in range(6))
+    grid = ElevationGrid(elevations=(row, row), cell_size=0.1)
+    assert grid.elevation_at(0.3, 0.0) == 30.0
+    assert grid.elevation_at(0.1 + 0.1 + 0.1, 0.0) == 30.0
+    assert grid.elevation_at(0.2, 0.0) == 20.0
+    assert grid.elevation_at(0.25, 0.0) == 25.0
+    assert grid.elevation_at(0.4, 0.0) == 40.0
+
+
 def test_vertical_command_rejects_non_finite_z() -> None:
     grid = ElevationGrid(elevations=((0.0, 0.0), (0.0, 0.0)))
     ctrl = AGLController(grid=grid)
