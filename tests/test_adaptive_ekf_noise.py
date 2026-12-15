@@ -53,3 +53,24 @@ def test_update_adaptive_noise_scales_and_clamps() -> None:
         q_scale, r_scale = update_adaptive_noise(state, cfg, 100.0)
     assert r_scale == cfg.max_scale
     assert 1.0 < q_scale <= cfg.max_scale
+
+
+def test_equal_nis_stays_exact() -> None:
+    cfg = AdaptiveNoiseConfig(alpha=0.3)
+    state = AdaptiveNoiseState(ema_nis=0.1)
+    for _ in range(10):
+        update_adaptive_noise(state, cfg, 0.1)
+    assert state.ema_nis == 0.1
+
+    state = AdaptiveNoiseState(ema_nis=0.5)
+    for _ in range(10):
+        update_adaptive_noise(state, cfg, 0.5)
+    assert state.ema_nis == 0.5
+
+    state = AdaptiveNoiseState(ema_nis=1.0)
+    update_adaptive_noise(state, cfg, 1.0)
+    assert state.ema_nis == 1.0
+
+    state = AdaptiveNoiseState(ema_nis=0.1)
+    update_adaptive_noise(state, cfg, 0.2)
+    assert state.ema_nis == 0.13
