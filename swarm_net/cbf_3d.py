@@ -97,6 +97,9 @@ class CBFSafetyFilter:
             raise ValueError("pos and u_nom must contain finite values")
         u = u_nom
         cfg = self.config
+        alt_rhs = -cfg.alpha * (pos[2] - cfg.min_altitude)
+        if alt_rhs - 1e-6 <= u[2] < alt_rhs:
+            raise ValueError("altitude rate must reach the barrier")
         constraints: list[tuple[Vec3, float]] = []
         for obs in obstacles or []:
             diff = _sub(pos, obs.center)
