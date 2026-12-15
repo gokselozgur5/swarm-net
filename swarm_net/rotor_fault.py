@@ -241,6 +241,9 @@ def solve_bounded_allocation(
     m, n = len(b_mat), len(rotors)
     tgt_vec = [target.thrust_n, target.roll_nm, target.pitch_nm, target.yaw_nm][:m]
     u = [0.0] * n
+    for span in (hi[i] - lo[i] for i in range(n)):
+        if 0.0 < span <= 1e-12:
+            raise ValueError("thrust span must exceed 1e-12")
     free = {i for i in range(n) if hi[i] > lo[i] + 1e-12}
     for _ in range(n + 1):
         if not free:
