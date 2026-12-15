@@ -51,7 +51,11 @@ def required_relays(total_distance_m: float, max_hop_range_m: float) -> int:
         raise ValueError("max_hop_range_m must be positive")
     if total_distance_m <= max_hop_range_m:
         return 0
-    return math.ceil(total_distance_m / max_hop_range_m) - 1
+    ratio = total_distance_m / max_hop_range_m
+    whole = math.floor(ratio)
+    if whole < ratio <= whole + 1e-9:
+        ratio = whole
+    return math.ceil(ratio) - 1
 
 
 def hop_margin_db(distance_m: float, cfg: ChainConfig) -> float:
