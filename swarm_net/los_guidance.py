@@ -210,6 +210,8 @@ def pn_intercept_guidance(
     pursuer_speed = _norm(pursuer_vel)
     if 0.0 < pursuer_speed <= _EPS:
         raise ValueError("pursuer speed must exceed 1e-9")
+    if 0.0 < closing <= _EPS:
+        raise ValueError("closing speed must exceed 1e-9")
     if closing > _EPS and pursuer_speed > _EPS:
         a_raw = _scale(_cross(omega, r_hat), config.nav_gain * closing)
         steer = _add(pursuer_vel, a_raw)
