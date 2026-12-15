@@ -38,3 +38,29 @@ def test_tracks_phase_jitter_missed_ticks_and_next_deadline() -> None:
     jump = sched.step(2.6)
     assert jump.fired and jump.tick_index == 3 and jump.missed_ticks == 2
     assert jump.next_deadline_sec == pytest.approx(3.0)
+
+
+def test_step_counts_tick_when_ratio_is_an_ulp_under_an_integer() -> None:
+    o = MissionIntervalTick(0.1).step(0.3)
+    assert o.tick_index == 3
+    assert o.fired is True
+    assert o.missed_ticks == 3
+    assert o.next_deadline_sec == 0.4
+
+    o = MissionIntervalTick(0.1).step(0.1 + 0.1 + 0.1)
+    assert o.tick_index == 3
+    assert o.missed_ticks == 3
+    assert o.next_deadline_sec == 0.4
+    assert o.phase_jitter_sec == 0.0
+
+    o = MissionIntervalTick(0.1).step(0.1)
+    assert o.tick_index == 1
+    assert o.next_deadline_sec == 0.2
+
+    o = MissionIntervalTick(0.1).step(0.2)
+    assert o.tick_index == 2
+    assert o.next_deadline_sec == 0.30000000000000004
+
+    o = MissionIntervalTick(0.1).step(0.25)
+    assert o.tick_index == 2
+    assert o.next_deadline_sec == 0.30000000000000004
