@@ -115,9 +115,15 @@ def quaternion_to_matrix(quat: Quat) -> Mat3:
     if sum(nz) == 1:
         a = x if nz[0] else (y if nz[1] else z)
         if abs(abs(a) - abs(w)) < 1e-15 and abs(w * w + a * a - 1.0) < 1e-15:
-            mat = tuple(
-                tuple(0.0 if abs(entry) < 1e-12 else math.copysign(1.0, entry) for entry in row)
-                for row in mat
+            m = mat
+
+            def _snap(entry: float) -> float:
+                return 0.0 if abs(entry) < 1e-12 else math.copysign(1.0, entry)
+
+            mat = (
+                (_snap(m[0][0]), _snap(m[0][1]), _snap(m[0][2])),
+                (_snap(m[1][0]), _snap(m[1][1]), _snap(m[1][2])),
+                (_snap(m[2][0]), _snap(m[2][1]), _snap(m[2][2])),
             )
     return mat
 
