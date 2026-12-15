@@ -219,3 +219,25 @@ def test_glideslope_rejects_non_finite_config_and_flare_height() -> None:
             validate_glideslope_config(GlideslopeConfig(kp_vertical=bad))
         with pytest.raises(ValueError):
             compute_flare_profile(bad)
+
+
+def test_reject_flare_denominator_at_or_below_1e_9() -> None:
+    """Exponential flare blend requires denom above 1e-9; tiny flare altitudes must fail."""
+    flare_bad = 6e-10
+    cfg_bad = GlideslopeConfig(flare_altitude_m=flare_bad, touchdown_altitude_m=0.0)
+    with pytest.raises(ValueError, match="flare denominator must exceed 1e-9"):
+        compute_flare_profile(flare_bad / 2.0, cfg_bad)
+
+    flare_ok = 6.000001e-10
+    cfg_ok = GlideslopeConfig(flare_altitude_m=flare_ok, touchdown_altitude_m=0.0)
+    mid_ok = compute_flare_profile(flare_ok / 2.0, cfg_ok)
+    assert mid_ok.target_altitude_m == 3.000000166933102e-10
+    assert mid_ok.target_sink_mps == 0.7255211401882788
+    assert mid_ok.flare_progress == 0.5
+
+    flare_large = 1e-6
+    cfg_large = GlideslopeConfig(flare_altitude_m=flare_large, touchdown_altitude_m=0.0)
+    mid_large = compute_flare_profile(flare_large / 2.0, cfg_large)
+    assert mid_large.target_altitude_m == 5.000002083002174e-07
+    assert mid_large.target_sink_mps == 0.725521311940646
+    assert mid_large.flare_progress == 0.5
