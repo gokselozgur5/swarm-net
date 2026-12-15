@@ -63,6 +63,15 @@ def test_record_window_overlap_s_rejects_non_finite_win_end_s() -> None:
         record_window_overlap_s(record, 0.0, float("nan"))
 
 
+def test_contained_record_overlap_is_airtime() -> None:
+    assert record_window_overlap_s(TxRecord(4.0, 0.1, 1, 7), 0.0, 100.0) == 0.1
+    assert record_window_overlap_s(TxRecord(1.0, 0.1, 1, 7), 0.0, 100.0) == 0.1
+    assert record_window_overlap_s(TxRecord(0.0, 0.1, 1, 7), 0.0, 100.0) == 0.1
+    assert record_window_overlap_s(TxRecord(5.0, 3.7, 1, 7), 0.0, 100.0) == 3.7
+    assert record_window_overlap_s(TxRecord(4.0, 0.1, 1, 7), 0.0, 4.05) == 0.04999999999999982
+    assert record_window_overlap_s(TxRecord(50.0, 0.1, 1, 7), 0.0, 10.0) == 0.0
+
+
 def test_window_used_airtime_s_rejects_non_finite_timestamp() -> None:
     assert window_used_airtime_s([TxRecord(0.0, 10.0, 16, 7)], 100.0, 3600.0) == 10.0
     assert window_used_airtime_s([], 100.0, 3600.0) == 0
