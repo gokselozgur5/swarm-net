@@ -371,17 +371,24 @@ def _solve_ray_intersection(
     regularization: float,
 ) -> Vec3:
     dim = 3 if is_3d else 2
+    equal_conf = all(o.confidence == observations[0].confidence for o in observations)
     total_w = sum(o.confidence for o in observations)
-    center = [
-        sum(o.confidence * getattr(o.observer_pos, ax) for o in observations) / total_w
-        for ax in ("x", "y", "z")[:dim]
-    ]
+    if equal_conf:
+        center = [
+            sum(getattr(o.observer_pos, ax) for o in observations) / len(observations)
+            for ax in ("x", "y", "z")[:dim]
+        ]
+    else:
+        center = [
+            sum(o.confidence * getattr(o.observer_pos, ax) for o in observations) / total_w
+            for ax in ("x", "y", "z")[:dim]
+        ]
     a_mat = [[regularization if i == j else 0.0 for j in range(dim)] for i in range(dim)]
     b_vec = [0.0] * dim
     for obs, ray in zip(observations, rays):
         d = (ray.x, ray.y, ray.z) if is_3d else (math.cos(obs.azimuth_rad), math.sin(obs.azimuth_rad))
         p = (obs.observer_pos.x - center[0], obs.observer_pos.y - center[1], obs.observer_pos.z - (center[2] if is_3d else 0.0))
-        w = obs.confidence
+        w = 1.0 if equal_conf else obs.confidence
         for r in range(dim):
             for c in range(dim):
                 proj = (1.0 if r == c else 0.0) - d[r] * d[c]
