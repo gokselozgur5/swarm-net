@@ -57,6 +57,9 @@ class ThermalDetector:
         cx = sum(s.x * s.vertical_speed_mps for s in updrafts) / total_w
         cy = sum(s.y * s.vertical_speed_mps for s in updrafts) / total_w
         strength = total_w / len(updrafts)
+        speeds = [s.vertical_speed_mps for s in updrafts]
+        if min(speeds) == max(speeds):
+            strength = min(speeds)
         confidence = min(1.0, len(updrafts) / self.window)
         return ThermalCore(x=cx, y=cy, strength_mps=strength, confidence=confidence)
 
