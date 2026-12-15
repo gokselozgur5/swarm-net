@@ -5,6 +5,7 @@ import pytest
 
 from swarm_net.archimedean_sar_spiral import (
     SpiralConfig,
+    SpiralWaypoint,
     generate_spiral_waypoints,
     total_path_length,
 )
@@ -44,3 +45,28 @@ def test_spiral_generation_and_length() -> None:
     for a, b in zip(wps, wps[1:]):
         assert b.radius_m >= a.radius_m
     assert total_path_length(wps) > cfg.max_radius_m
+
+
+def test_total_path_length_reports_equal_segments() -> None:
+    """Equal axis hops must total segment length times count."""
+    hop01 = [
+        SpiralWaypoint(x, 0.0, radius_m=0.0, angle_rad=0.0)
+        for x in (0.0, 0.1) * 5 + (0.0,)
+    ]
+    assert total_path_length(hop01) == 1.0
+
+    hop37 = [
+        SpiralWaypoint(x, 0.0, radius_m=0.0, angle_rad=0.0)
+        for x in (0.0, 3.7) * 5 + (0.0,)
+    ]
+    assert total_path_length(hop37) == 37.0
+
+    wp = lambda x, y: SpiralWaypoint(x, y, radius_m=0.0, angle_rad=0.0)
+    assert total_path_length([wp(0.0, 0.0), wp(0.1, 0.0)]) == 0.1
+
+    assert total_path_length([wp(0.0, 0.0), wp(0.1, 0.0), wp(0.3, 0.0)]) == (
+        0.30000000000000004
+    )
+
+    assert total_path_length([wp(0.0, 0.0)]) == 0.0
+    assert total_path_length([]) == 0.0
