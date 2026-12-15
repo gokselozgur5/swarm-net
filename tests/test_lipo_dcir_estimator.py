@@ -151,3 +151,30 @@ def test_rejects_baseline_below_ratio_floor() -> None:
     floor = LipoDcirEstimator(replace(LipoDcirConfig(), baseline_dcir_ohm=1e-9))
     allowed = floor.update(0.05, 2.0)
     assert allowed is not None
+
+
+def test_equal_dcir_stays_exact() -> None:
+    cfg = LipoDcirConfig(ewma_alpha=0.3, baseline_dcir_ohm=0.1, min_delta_i_a=2.0)
+
+    est = LipoDcirEstimator(cfg)
+    for _ in range(10):
+        snap = est.update(0.2, 2.0)
+    assert snap is not None
+    assert snap.dcir_ohm == 0.1
+
+    est = LipoDcirEstimator(cfg)
+    for _ in range(10):
+        snap = est.update(1.0, 2.0)
+    assert snap is not None
+    assert snap.dcir_ohm == 0.5
+
+    est = LipoDcirEstimator(cfg)
+    snap = est.update(0.2, 2.0)
+    assert snap is not None
+    assert snap.dcir_ohm == 0.1
+
+    est = LipoDcirEstimator(cfg)
+    est.update(0.2, 2.0)
+    snap = est.update(0.4, 2.0)
+    assert snap is not None
+    assert snap.dcir_ohm == 0.13
