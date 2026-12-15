@@ -27,6 +27,9 @@ def fit_linear_regression(points: Sequence[Tuple[float, float]]) -> LinearRegres
     n = float(len(points))
     mean_x = sum(x for x, _ in points) / n
     mean_y = sum(y for _, y in points) / n
+    ys = [y for _, y in points]
+    if min(ys) == max(ys):
+        mean_y = min(ys)
     sxx = sum((x - mean_x) ** 2 for x, _ in points)
     if sxx <= sys.float_info.epsilon:
         raise ValueError("x values must have non-zero variance")
