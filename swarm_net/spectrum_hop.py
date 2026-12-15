@@ -58,7 +58,11 @@ class SpectrumHopper:
             metric.noise_dbm = noise_dbm
             metric.loss_rate = loss_rate
         else:
-            metric.noise_dbm = alpha * noise_dbm + (1.0 - alpha) * metric.noise_dbm
+            previous_noise_dbm = metric.noise_dbm
+            if noise_dbm == previous_noise_dbm:
+                metric.noise_dbm = noise_dbm
+            else:
+                metric.noise_dbm = alpha * noise_dbm + (1.0 - alpha) * metric.noise_dbm
             previous_loss_rate = metric.loss_rate
             if loss_rate == previous_loss_rate:
                 metric.loss_rate = loss_rate
