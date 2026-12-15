@@ -65,6 +65,12 @@ def test_wind_triangle_and_limits() -> None:
         solve_wind_triangle(0.0, airspeed_mps=10.0, wind_x_mps=-10.0, wind_y_mps=0.0)
 
 
+def test_zero_wind_keeps_track_heading() -> None:
+    assert solve_wind_triangle(0.1, 20.0, 0.0, 0.0) == (20.0, 0.1, 0.0)
+    assert solve_wind_triangle(-0.1, 20.0, 0.0, 0.0) == (20.0, -0.1, 0.0)
+    assert solve_wind_triangle(0.0, 20.0, 5.0, 0.0)[0] == 25.0
+
+
 def test_tiny_positive_groundspeed_is_accepted() -> None:
     gs, hdg, crab = solve_wind_triangle(0.0, 10.0, -10.0 + 5e-7, 0.0)
     assert 0.0 < gs < 1e-6
