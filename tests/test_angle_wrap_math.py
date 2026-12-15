@@ -43,3 +43,9 @@ def test_circular_mean_valid_and_degenerate() -> None:
         circular_mean([0.0, math.pi])
     with pytest.raises(ValueError):
         circular_mean([0.0, -math.inf])
+
+
+def test_equal_angles_stay_exact() -> None:
+    assert circular_mean([0.1, 0.1]) == 0.1
+    assert circular_mean([1.0, 1.0, 1.0]) == 1.0
+    assert circular_mean([0.1, 0.2]) == 0.15
