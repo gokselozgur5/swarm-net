@@ -66,6 +66,9 @@ class Dcm3x3:
         d = self.data
         _require_finite((*d[0], *d[1], *d[2]), "Dcm3x3")
         sin_pitch = max(-1.0, min(1.0, -d[2][0]))
+        gap = abs(1.0 - abs(sin_pitch))
+        if 0.0 < gap < 1e-7:
+            raise ValueError("pitch sine gap must reach 1e-7")
         pitch_rad = math.asin(sin_pitch)
         if abs(1.0 - abs(sin_pitch)) < 1e-7:
             return EulerAngles(0.0, pitch_rad, math.atan2(-d[0][1], d[1][1]))
