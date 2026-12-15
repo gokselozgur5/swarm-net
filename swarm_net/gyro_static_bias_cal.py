@@ -66,6 +66,9 @@ class GyroStaticBiasCal:
         self._count += 1
         n = float(len(self._window))
         mean = (self._sum[0] / n, self._sum[1] / n, self._sum[2] / n)
+        xs = [sample[0] for sample in self._window]
+        if min(xs) == max(xs):
+            mean = (min(xs), mean[1], mean[2])
         if len(self._window) >= 2:
             var = [sum((x[i] - mean[i]) ** 2 for x in self._window) / n for i in range(3)]
             if any(v > self.config.max_variance for v in var):
