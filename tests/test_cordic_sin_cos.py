@@ -21,6 +21,13 @@ def test_atan2_hypot_quadrants_and_origin() -> None:
         assert abs(hyp - math.hypot(x, y)) < 1e-5
 
 
+def test_in_range_angle_is_not_wrapped() -> None:
+    assert cordic_sin_cos(0.1) != cordic_sin_cos(0.10000000000000009)
+    assert cordic_sin_cos(-0.1) != cordic_sin_cos(-0.10000000000000009)
+    assert cordic_sin_cos(0.1 + 2 * math.pi) != cordic_sin_cos(0.1)
+    assert cordic_sin_cos(math.pi) == cordic_sin_cos(-math.pi)
+
+
 def test_guards() -> None:
     with pytest.raises(ValueError):
         cordic_sin_cos(math.nan)
