@@ -98,6 +98,8 @@ def _clamp_norm(v: Vec3, max_mag: float) -> Vec3:
     if not math.isfinite(max_mag):
         raise ValueError("max_mag must be finite")
     mag = _norm(v)
+    if max_mag < mag <= _EPS:
+        raise ValueError("acceleration norm must exceed 1e-9")
     return v if (mag <= max_mag or mag <= _EPS) else _scale(v, max_mag / mag)
 
 
